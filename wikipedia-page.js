@@ -58,11 +58,15 @@ function wikiUrl(lang, title) {
   return `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
 }
 
-async function wikiGet(url) {
+async function wikiGet(url, attempt = 0) {
   const res = await fetch(url, {
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
     signal: AbortSignal.timeout(20000)
   });
+  if (res.status === 429 && attempt < 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return wikiGet(url, attempt + 1);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const error = new Error('Wikipedia yanıt vermedi.');
@@ -167,18 +171,19 @@ async function gatherTopicStories(lang, query, directPage) {
       title: directPage.title,
       extract: directPage.extract,
       rows: directPage.rows,
-      sections: directPage.sections
+      sections: directPage.sections,
+      links: directPage.links
     });
   }
   let lists = 0;
   for (const title of ordered) {
     if (items.length >= 8) break;
     if (directPage && title.toLowerCase() === String(directPage.title || '').toLowerCase()) continue;
-    if (/^list of /i.test(title) && lists < 2) {
+    if (/^list of /i.test(title) && lists < 1) {
       lists += 1;
       try {
         const page = await loadWikiPage({ lang, title });
-        items.push({ title: page.title, extract: page.extract, rows: page.rows, sections: page.sections });
+        items.push({ title: page.title, extract: page.extract, rows: page.rows, sections: page.sections, links: page.links });
       } catch {}
       continue;
     }
@@ -188,8 +193,16 @@ async function gatherTopicStories(lang, query, directPage) {
     if (/^list of /i.test(title)) return false;
     if (directPage && title.toLowerCase() === String(directPage.title || '').toLowerCase()) return false;
     return !items.some((item) => item.title.toLowerCase() === title.toLowerCase());
-  }).slice(0, 6);
-  const extracts = await fetchWikiExtracts(lang, articleTitles);
+  }).sort((a, b) => caseRank(a) - caseRank(b));
+  const wanted = [];
+  const seenWanted = new Set();
+  caseLinks(items).concat(articleTitles).forEach((title) => {
+    const key = String(title || '').toLowerCase();
+    if (!title || seenWanted.has(key)) return;
+    seenWanted.add(key);
+    wanted.push(title);
+  });
+  const extracts = await fetchWikiExtracts(lang, wanted.slice(0, 10));
   extracts.forEach((item) => items.push(item));
   const rows = rowsFromTopicResults(query, items).slice(0, 50);
   return {
@@ -209,18 +222,40 @@ async function gatherTopicStories(lang, query, directPage) {
 }
 
 async function searchWikiTitles(lang, query) {
+  const terms = caseSearches(query);
+  const term = terms.find((item) => /\bexperiments\b/i.test(item) && !/^list of /i.test(item)) || terms[0];
   const url = new URL(`https://${lang}.wikipedia.org/w/api.php`);
   url.search = new URLSearchParams({
     action: 'query',
     list: 'search',
-    srsearch: query,
-    srlimit: '8',
+    srsearch: term,
+    srlimit: '10',
     srnamespace: '0',
     format: 'json',
     formatversion: '2'
   }).toString();
   const data = await wikiGet(url);
   return (((data.query || {}).search) || []).map((hit) => hit && hit.title).filter(Boolean);
+}
+
+function caseSearches(query) {
+  const q = String(query || '').replace(/\s+/g, ' ').trim();
+  const out = [];
+  const add = (value) => {
+    const text = String(value || '').replace(/\s+/g, ' ').trim();
+    if (!text || out.some((item) => item.toLowerCase() === text.toLowerCase())) return;
+    out.push(text);
+  };
+  add(q);
+  const subject = q.replace(/\b(experimental|experiments|experiment|studies|study)\b/ig, ' ').replace(/\s+/g, ' ').trim();
+  if (subject && subject.toLowerCase() !== q.toLowerCase()) {
+    add(`${subject} experiments`);
+    add(`unethical ${subject} experiments`);
+    add(`list of ${subject} experiments`);
+  } else if (!/^list of /i.test(q)) {
+    add(`list of ${q}`);
+  }
+  return out.slice(0, 4);
 }
 
 async function fetchWikiExtracts(lang, titles) {
@@ -245,6 +280,28 @@ async function fetchWikiExtracts(lang, titles) {
     rows: [],
     sections: []
   })).filter((page) => page.title && !page.title.startsWith('Missing:'));
+}
+
+function caseRank(title) {
+  if (/\b(experiment|experiments|study|studies)\b/i.test(title) && !/^(history of|journal of|list of|introduction to|timeline of)\b/i.test(title)) return 0;
+  if (/^(history of|journal of|timeline of|introduction to)\b/i.test(title) || /\b(journal|dergisi|tarihi)\b/i.test(title)) return 2;
+  return 1;
+}
+
+function caseLinks(items) {
+  const titles = [];
+  const seen = new Set();
+  (items || []).forEach((item) => {
+    (item.links || []).forEach((link) => {
+      const title = String((link && link.title) || '').trim();
+      const key = title.toLowerCase();
+      if (!title || seen.has(key) || !/\b(experiment|experiments|study|studies|effect|trial)\b/i.test(title)) return;
+      if (/^(list of|index of|outline of|history of|journal of|timeline of|introduction to)\b/i.test(title)) return;
+      seen.add(key);
+      titles.push(title);
+    });
+  });
+  return titles.slice(0, 8);
 }
 
 function rowsFromTopicResults(query, items) {
@@ -276,14 +333,25 @@ function storiesFromSections(pageTitle, sections, query) {
 
 function storyFromArticle(title, extract, query) {
   const name = cleanInline(title);
-  if (!name || /^(list of|index of|outline of|timeline of|glossary of|portal:|category:|wikipedia:|file:|help:)/i.test(name)) return null;
+  if (!name || /^(list of|index of|outline of|timeline of|glossary of|portal:|category:|wikipedia:|file:|help:|history of|journal of|introduction to|philosophy of)\b/i.test(name)) return null;
+  if (/\b(journal|dergisi|history of|tarihi)\b/i.test(name)) return null;
+  if (query && name.toLowerCase() === String(query).replace(/\s+/g, ' ').trim().toLowerCase()) return null;
   let text = String(extract || '').replace(/\s+/g, ' ').trim();
   if (!text || /may refer to[:.]/i.test(text) || /bu bir anlam ayr[ıi]m[ıi]/i.test(text)) return null;
   text = text.split(/\s+(?=References\b|See also\b|External links\b|Kaynakça\b)/)[0];
   const sentences = text.split(/(?<=[.!?])\s+/).map((part) => part.trim()).filter(Boolean);
-  const story = sentences.slice(0, 4).join(' ').slice(0, 900).trim();
-  if (story.split(/\s+/).filter(Boolean).length < 25) return null;
-  if (!/\b(?:1[5-9]\d{2}|20\d{2})\b/.test(story) && !/\b(died|killed|murdered|disappeared|arrested|sentenced|experiment|accident|explosion|escaped|convicted|vanished|missing|discovered|collapsed|sank|crashed|outbreak|hostage|kidnapped|trial|prison|attacked|survived)\b/i.test(story)) return null;
+  const definition = (sentence) => /\b(is the scientific study|is a branch of|is a subfield|is an academic discipline|is a peer-reviewed|is a scholarly journal|is a journal|was founded|was established|is the study of|olarak tanımlanır|bilimsel incelenmes|akademik dergi|kurulan dergi)\b/i.test(sentence);
+  const happened = (sentence) => /\b(participants|subjects|volunteers|children|patients|prisoners|students|were told|were asked|were instructed|were assigned|were ordered|administered|conditioned|electric shock|shocked|isolated|obeyed|refused|complied|denek|katılımcı|gönüllü)\b/i.test(sentence);
+  const narrative = sentences.filter((sentence) => happened(sentence) && !definition(sentence));
+  if (!narrative.length) return null;
+  const lead = sentences.find((sentence) => !definition(sentence) && /\b(experiment|study|deney)\b/i.test(sentence));
+  const picked = [];
+  if (lead) picked.push(lead);
+  narrative.forEach((sentence) => {
+    if (!picked.includes(sentence)) picked.push(sentence);
+  });
+  const story = picked.slice(0, 5).join(' ').slice(0, 900).trim();
+  if (story.split(/\s+/).filter(Boolean).length < 12) return null;
   const dateMatch = story.match(/\b(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}|(?:1[5-9]\d{2}|20\d{2}))\b/);
   const date = dateMatch ? dateMatch[0] : '';
   return {

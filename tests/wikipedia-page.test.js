@@ -140,7 +140,12 @@ test('a topic search keeps incident stories and drops a bare definition', () => 
   assert.equal(rows[0].name, 'Milgram experiment');
   assert.equal(rows[0].id, 'milgram-row');
   assert.equal(rows[1].name, 'Stanford prison experiment');
+  assert.match(rows[1].story, /Volunteers were assigned/);
   assert.match(rows[1].story, /1971/);
   assert.equal(rows[1].section, 'psychological experiments');
   assert.equal(wiki.storyFromArticle('Psychology', 'Psychology is the scientific study of mind and behavior. It includes many different approaches and fields of research across ordinary life and learning.', 'psychological experiments'), null);
+  assert.equal(wiki.storyFromArticle('Journal of Experimental Psychology', 'The Journal of Experimental Psychology is a peer-reviewed academic journal. It was founded in 1916 to publish research.', 'experimental psychology'), null);
+  assert.equal(wiki.storyFromArticle('History of psychology', 'The history of psychology studies how the field developed. In 1854 psychology was defined as the scientific study of behavior.', 'experimental psychology'), null);
+  assert.equal(wiki.storyFromArticle('Psikoloji Tarihi', 'Psikoloji, davranış ve zihinsel süreçlerin bilimsel incelenmesi olarak tanımlanır.', 'experimental psychology'), null);
+  assert.equal(wiki.storyFromArticle('Experimental psychology', 'Experimental psychology is the scientific study of behavior. Researchers observe how people think.', 'Experimental psychology'), null);
 });
