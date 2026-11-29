@@ -1,0 +1,129 @@
+/**
+ * Ham taslağı marka anlatıcısına göre 5 İngilizce sahneye böler.
+ * Seslendirme planı marka profilindeki ElevenLabs ayarlarını taşır.
+ * story-reel-script ve belgesel ses yolu bu modülü kullanmaz.
+ */
+
+const { askGeminiJson } = require('./documentary-factory');
+const { brandProfile, BrandProfileError } = require('./config/brandProfiles');
+
+const SCENE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    scenes: {
+      type: 'ARRAY',
+      items: { type: 'STRING' }
+    }
+  },
+  required: ['scenes']
+};
+
+class ScriptRefineError extends Error {
+  constructor(message, statusCode) {
+    super(message);
+    this.name = 'ScriptRefineError';
+    this.statusCode = statusCode || 400;
+  }
+}
+
+function fail(message, statusCode) {
+  throw new ScriptRefineError(message, statusCode);
+}
+
+function wordCount(text) {
+  return String(text || '').trim().split(/\s+/).filter(Boolean).length;
+}
+
+function normalizeScenes(raw) {
+  const scenes = raw && Array.isArray(raw.scenes) ? raw.scenes : null;
+  if (!scenes || scenes.length !== 5) fail('Gemini 5 sahne döndürmedi.', 502);
+  const clean = scenes.map((line) => String(line || '').replace(/\s+/g, ' ').trim());
+  if (clean.some((line) => !line)) fail('Bir sahne boş geldi.', 502);
+  if (clean.some((line) => line.length > 280)) fail('Bir sahne tek başına çok uzun.', 422);
+  const text = clean.join(' ');
+  const words = wordCount(text);
+  if (words < 28 || words > 75) {
+    fail(`Beş sahne ${words} kelime. 18-19 saniye için yaklaşık 42-58 kelime olmalı. Tekrar dene.`, 422);
+  }
+  if (text.length > 900) fail('Birleşik metin ses sınırını aşıyor.', 422);
+  return { scenes: clean, text };
+}
+
+function buildPrompt(profile, draft) {
+  return [
+    profile.geminiInstruction,
+    `Marka: ${profile.name}`,
+    'Ham taslak:',
+    draft
+  ].join('\n\n');
+}
+
+async function refineScript(input, deps) {
+  let profile;
+  try {
+    profile = brandProfile(input && input.brand);
+  } catch (err) {
+    if (err instanceof BrandProfileError) fail(err.message, err.statusCode);
+    throw err;
+  }
+  const draft = String((input && (input.draftText || input.draft)) || '').replace(/\r/g, '').trim();
+  if (draft.length < 8) fail('Taslak en az bir cümle olsun.', 400);
+  if (draft.length > 4000) fail('Taslak 4.000 karakterden kısa olsun.', 400);
+  const ask = (deps && deps.ask) || askGeminiJson;
+  const key = String(
+    (input && (input.apiKey || input.gemini_api_key || input.geminiApiKey))
+    || process.env.GEMINI_API_KEY
+    || process.env.GOOGLE_API_KEY
+    || ''
+  ).trim();
+  const parsed = await ask(key, buildPrompt(profile, draft), SCENE_SCHEMA);
+  const packed = normalizeScenes(parsed);
+  return {
+    ok: true,
+    brand: profile.id,
+    name: profile.name,
+    scenes: packed.scenes,
+    text: packed.text
+  };
+}
+
+function voicePlan(input) {
+  const body = input || {};
+  let profile;
+  try {
+    profile = brandProfile(body.brand, { modelId: body.modelId || body.model_id || '' });
+  } catch (err) {
+    if (err instanceof BrandProfileError) fail(err.message, err.statusCode);
+    throw err;
+  }
+  let text = '';
+  if (Array.isArray(body.scenes)) {
+    if (body.scenes.length !== 5) fail('Seslendirme 5 sahne ister.', 400);
+    const clean = body.scenes.map((line) => String(line || '').replace(/\s+/g, ' ').trim());
+    if (clean.some((line) => !line)) fail('Boş sahne seslendirilmez.', 400);
+    text = clean.join(' ');
+  } else {
+    text = String(body.text || '').replace(/\s+/g, ' ').trim();
+  }
+  if (!text) fail('Seslendirilecek metin boş.', 400);
+  if (text.length > 900) fail('Metin 900 karakterden uzun.', 400);
+  if (!profile.voiceId) {
+    fail(`${profile.name} sesi yok. .env içine ${profile.voiceEnv[0]} yaz. Boşsa ${profile.voiceEnv[1]} kullanılır.`, 400);
+  }
+  return {
+    brand: profile.id,
+    text,
+    voiceId: profile.voiceId,
+    modelId: profile.modelId,
+    voiceSettings: profile.voiceSettings
+  };
+}
+
+module.exports = {
+  SCENE_SCHEMA,
+  ScriptRefineError,
+  normalizeScenes,
+  buildPrompt,
+  refineScript,
+  voicePlan
+};

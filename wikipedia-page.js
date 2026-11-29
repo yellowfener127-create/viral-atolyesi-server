@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const USER_AGENT = 'ViralAtolyesi/1.0 (local documentary tool)';
+const USER_AGENT = 'ViralAtolyesi/1.0 (local story reader; +https://en.wikipedia.org/wiki/User-Agent_policy)';
 const USED_FILE = path.join(__dirname, 'data', 'used_stories.json');
 const MAX_USED = 2000;
 
@@ -58,13 +58,32 @@ function wikiUrl(lang, title) {
   return `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
 }
 
+function wikiWait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function wikiGet(url, attempt = 0) {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-    signal: AbortSignal.timeout(20000)
-  });
-  if (res.status === 429 && attempt < 1) {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+  let res;
+  try {
+    res = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+      signal: AbortSignal.timeout(20000)
+    });
+  } catch (err) {
+    if (attempt < 2) {
+      await wikiWait(1000 * (attempt + 1));
+      return wikiGet(url, attempt + 1);
+    }
+    const error = new Error('Wikipedia yanıt vermedi.');
+    error.statusCode = 502;
+    throw error;
+  }
+  if ((res.status === 429 || res.status === 502 || res.status === 503) && attempt < 3) {
+    const retryAfter = Number(res.headers.get('retry-after'));
+    const wait = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(retryAfter * 1000, 12000)
+      : 1500 * (attempt + 1);
+    await wikiWait(wait);
     return wikiGet(url, attempt + 1);
   }
   const data = await res.json().catch(() => ({}));
@@ -85,7 +104,8 @@ async function wikiGet(url, attempt = 0) {
 async function fetchWikipedia(input) {
   const target = resolveWikiTarget(input);
   const typed = String(input || '').trim();
-  if (/^https?:\/\//i.test(typed)) return loadWikiPage(target);
+  const isUrl = /^https?:\/\//i.test(typed);
+  if (isUrl) return loadWikiPage(target);
   try {
     const page = await loadWikiPage(target);
     if (page.rows.length) return page;
@@ -96,7 +116,7 @@ async function fetchWikipedia(input) {
       return page;
     }
   } catch (err) {
-    if (!err || err.statusCode !== 404) throw err;
+    if (!err || (err.statusCode !== 404 && err.statusCode !== 502)) throw err;
     try {
       const gathered = await gatherTopicStories(target.lang, target.title, null);
       if (gathered.rows.length) return gathered;
@@ -127,16 +147,20 @@ async function loadWikiPage(target) {
     format: 'json',
     formatversion: '2'
   }).toString();
-  const [parsed, queried] = await Promise.all([wikiGet(parseUrl), wikiGet(extractUrl)]);
+  const parsed = await wikiGet(parseUrl);
   const page = parsed.parse;
   if (!page || typeof page.wikitext !== 'string') {
     const error = new Error('Wikipedia sayfası bulunamadı.');
     error.statusCode = 404;
     throw error;
   }
-  const queryPage = (((queried.query || {}).pages) || [])[0] || {};
-  const redirected = Array.isArray(page.redirects) && page.redirects[0] ? page.redirects[0].from : '';
   const built = parseWikitext(page.wikitext, page.title);
+  const redirected = Array.isArray(page.redirects) && page.redirects[0] ? page.redirects[0].from : '';
+  let queryPage = {};
+  if (!built.rows.length) {
+    const queried = await wikiGet(extractUrl);
+    queryPage = (((queried.query || {}).pages) || [])[0] || {};
+  }
   return {
     ok: true,
     lang: target.lang,

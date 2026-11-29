@@ -646,6 +646,29 @@
       </label>
       <button class="tool-btn" type="button" id="reelWriteBtn" onclick="writeReelScript()" style="margin-top:12px">Senaryoyu yaz</button>
       <div class="tool-result" id="reelWriteMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
+      <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
+        <div class="tool-title" style="font-size:14px">5 sahne, marka sesi</div>
+        <div class="tool-desc">Üstteki ham taslak ve görüntü tarzı kullanılır. Gemini taslağın ruhunu bozmadan İngilizceyi düzeltir ve 18-19 saniyelik 5 sahneye böler. Kutuları elle düzeltebilirsin. Seslendir düğmesi videoyu üretmez.</div>
+        <button class="tool-btn" type="button" id="reelRefineBtn" onclick="refineReelScenes()" style="margin-top:8px">Gemini ile 5 Sahneye Böl ve Düzenle</button>
+        <div id="reelSceneBoxes" style="display:grid;gap:8px;margin-top:12px">
+          <label style="font-size:12px;color:var(--muted)">Sahne 1 · Giriş<textarea class="tool-input" id="reelScene1" rows="2" style="margin-top:4px"></textarea></label>
+          <label style="font-size:12px;color:var(--muted)">Sahne 2 · Gelişme<textarea class="tool-input" id="reelScene2" rows="2" style="margin-top:4px"></textarea></label>
+          <label style="font-size:12px;color:var(--muted)">Sahne 3 · Kırılma<textarea class="tool-input" id="reelScene3" rows="2" style="margin-top:4px"></textarea></label>
+          <label style="font-size:12px;color:var(--muted)">Sahne 4 · Gelişme<textarea class="tool-input" id="reelScene4" rows="2" style="margin-top:4px"></textarea></label>
+          <label style="font-size:12px;color:var(--muted)">Sahne 5 · Sonuç<textarea class="tool-input" id="reelScene5" rows="2" style="margin-top:4px"></textarea></label>
+        </div>
+        <div class="mcc-row" style="margin-top:12px;align-items:flex-end">
+          <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:220px">Ses modeli
+            <select class="tool-input" id="reelSceneModel">
+              <option value="eleven_multilingual_v2" selected>Multilingual v2</option>
+              <option value="eleven_v3">v3</option>
+            </select>
+          </label>
+          <button class="tool-btn" type="button" id="reelSpeakBtn" style="width:auto" onclick="voiceReelScenes()">Seslendir (ElevenLabs)</button>
+        </div>
+        <audio id="reelSceneAudio" controls style="display:none;width:100%;margin-top:10px"></audio>
+        <div class="tool-result" id="reelSceneMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
+      </div>
     </div>
     <div class="mcc-panel" id="reel-script">
       <div class="tool-desc">Aynı senaryo iki kartta. Biri diğerinin çevirisi. 80–85 kelime, yazıldığı dilde sayılır.</div>
@@ -4286,6 +4309,112 @@ async function writeReelScript() {
     if (msg) msg.textContent = "Hata: " + ((e && e.message) ? e.message : String(e));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "Senaryoyu yaz"; }
+  }
+}
+
+function reelSceneLines() {
+  const scenes = [];
+  for (let i = 1; i <= 5; i++) {
+    const box = document.getElementById("reelScene" + i);
+    scenes.push(String((box && box.value) || "").replace(/\s+/g, " ").trim());
+  }
+  return scenes;
+}
+
+function showReelSceneMsg(text) {
+  const msg = document.getElementById("reelSceneMsg");
+  if (!msg) return;
+  msg.style.display = "block";
+  msg.textContent = text;
+}
+
+async function refineReelScenes() {
+  const btn = document.getElementById("reelRefineBtn");
+  const brand = String((document.getElementById("reelChannel") || {}).value || "epoch");
+  const draftText = String((document.getElementById("reelStory") || {}).value || "").trim();
+  if (draftText.length < 8) {
+    alert("Ham taslağı birkaç kelimeyle yaz.");
+    return;
+  }
+  const keys = geminiKeysInOrder();
+  if (!keys.length) {
+    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = "5 sahne yazılıyor…"; }
+  showReelSceneMsg("Gemini taslağı bu markanın anlatıcısına göre 5 sahneye bölüyor.");
+  try {
+    let res;
+    let data = {};
+    for (let i = 0; i < keys.length; i++) {
+      res = await fetch(LOCAL_API + "/api/refine-script", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brand: brand, draftText: draftText, gemini_api_key: keys[i] })
+      });
+      data = await res.json().catch(() => ({}));
+      const errText = (data && data.error) ? data.error : "";
+      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === keys.length - 1) break;
+      showReelSceneMsg("Bu Gemini anahtarı dolu. Sıradaki anahtarla yeniden deneniyor…");
+    }
+    if (!res || !res.ok || !data.ok || !Array.isArray(data.scenes) || data.scenes.length !== 5) {
+      throw new Error((data && data.error) ? data.error : "5 sahne gelmedi.");
+    }
+    data.scenes.forEach((line, index) => {
+      const box = document.getElementById("reelScene" + (index + 1));
+      if (box) box.value = line;
+    });
+    showReelSceneMsg("5 sahne hazır. Kutularda düzeltebilir, sonra seslendirebilirsin.");
+  } catch (e) {
+    showReelSceneMsg("Hata: " + ((e && e.message) ? e.message : String(e)));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Gemini ile 5 Sahneye Böl ve Düzenle"; }
+  }
+}
+
+async function voiceReelScenes() {
+  const btn = document.getElementById("reelSpeakBtn");
+  const scenes = reelSceneLines();
+  if (scenes.some((line) => !line)) {
+    showReelSceneMsg("Beş sahne de dolu olmalı.");
+    return;
+  }
+  const brand = String((document.getElementById("reelChannel") || {}).value || "epoch");
+  const modelBox = document.getElementById("reelSceneModel");
+  const modelId = modelBox ? String(modelBox.value || "") : "";
+  if (btn) { btn.disabled = true; btn.textContent = "Seslendiriliyor…"; }
+  showReelSceneMsg("Seçili markanın ses ayarlarıyla okunuyor.");
+  try {
+    const res = await fetch(LOCAL_API + "/api/voice-script", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brand: brand,
+        scenes: scenes,
+        modelId: modelId,
+        elevenlabs_api_key: docElevenKeySaved()
+      })
+    });
+    const type = String(res.headers.get("content-type") || "");
+    if (!res.ok || type.indexOf("audio") === -1) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    }
+    const blob = await res.blob();
+    const audio = document.getElementById("reelSceneAudio");
+    if (audio) {
+      if (audio.dataset.url) URL.revokeObjectURL(audio.dataset.url);
+      const url = URL.createObjectURL(blob);
+      audio.dataset.url = url;
+      audio.src = url;
+      audio.style.display = "block";
+      audio.play().catch(() => {});
+    }
+    showReelSceneMsg("Ses hazır. Oynatıcıda dinleyebilirsin.");
+  } catch (e) {
+    showReelSceneMsg("Hata: " + ((e && e.message) ? e.message : String(e)));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Seslendir (ElevenLabs)"; }
   }
 }
 

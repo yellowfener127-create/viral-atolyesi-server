@@ -1,0 +1,111 @@
+/**
+ * Epoch, Therapy ve Chaos için anlatıcı profili.
+ * Mevcut belgesel ve Reels indirme sesini değiştirmez.
+ * Ses kimliği okunurken marka değişkeni, yoksa ELEVENLABS_VOICE_ID kullanılır.
+ */
+
+const ALLOWED_MODELS = Object.freeze(['eleven_multilingual_v2', 'eleven_v3']);
+
+class BrandProfileError extends Error {
+  constructor(message, statusCode) {
+    super(message);
+    this.name = 'BrandProfileError';
+    this.statusCode = statusCode || 400;
+  }
+}
+
+function brandId(raw) {
+  const value = String(raw || '').trim().toLowerCase();
+  if (value === 'epoch' || value === 'umut' || value === 'epochlab' || value === 'epoch lab') return 'epoch';
+  if (value === 'therapy' || value === 'terapi' || value === 'therapylab' || value === 'therapy lab') return 'therapy';
+  if (value === 'chaos' || value === 'kaos' || value === 'chaoslab' || value === 'chaos lab') return 'chaos';
+  throw new BrandProfileError('Marka epoch, therapy veya chaos olmalı.', 400);
+}
+
+function readVoiceId(names) {
+  for (const name of names) {
+    const value = String(process.env[name] || '').trim();
+    if (/^[A-Za-z0-9]{10,40}$/.test(value)) return value;
+  }
+  return '';
+}
+
+function resolveModelId(explicit) {
+  const asked = String(explicit || '').trim();
+  if (asked) {
+    if (!ALLOWED_MODELS.includes(asked)) {
+      throw new BrandProfileError('Model eleven_multilingual_v2 veya eleven_v3 olmalı.', 400);
+    }
+    return asked;
+  }
+  const fromEnv = String(process.env.ELEVENLABS_MODEL_ID || '').trim();
+  if (ALLOWED_MODELS.includes(fromEnv)) return fromEnv;
+  return 'eleven_multilingual_v2';
+}
+
+const VOICE = {
+  epoch: Object.freeze({
+    stability: 0.65,
+    similarity_boost: 0.80,
+    style: 0.35,
+    use_speaker_boost: true,
+    speed: 0.94
+  }),
+  therapy: Object.freeze({
+    stability: 0.55,
+    similarity_boost: 0.80,
+    style: 0.45,
+    use_speaker_boost: true,
+    speed: 1.00
+  }),
+  chaos: Object.freeze({
+    stability: 0.32,
+    similarity_boost: 0.75,
+    style: 0.75,
+    use_speaker_boost: true,
+    speed: 1.08
+  })
+};
+
+const CHARACTER = {
+  epoch: 'Karanlık, gizemli, masalsı bir anlatıcı. Cümleler ağır ve görselli. Taslakta olmayan espri ekleme.',
+  therapy: 'Net, akıcı, izleyiciye sunum yapan öğretici bir anlatıcı. Olayı sadeleştir, değiştirme.',
+  chaos: 'Enerjik, hareketli, izleyiciyle konuşan, anlatırken eğlenen bir yayıncı. Taslaktaki espri ve ters köşeyi koru.'
+};
+
+function geminiInstruction(id, speed) {
+  return [
+    `Sen ${id} markasının anlatıcısısın. ${CHARACTER[id]}`,
+    'Kullanıcının kendi kafasından yazdığı ham taslağın ruhunu, esprisini, diyalog tonunu ve kurgusunu bozma.',
+    'Yeni bir kişi, yeni bir son, yeni bir tarih veya taslakta olmayan bir neden ekleme.',
+    'Yazım ve İngilizce gramer hatalarını düzelt. Metin Türkçe yazıldıysa doğal, akıcı İngilizceye çevir. Konuşma dili İngilizce kalsın.',
+    `Toplam 18-19 saniyelik akışa uygun olacak şekilde tam 5 sahneye böl. Bu markanın okuma hızı ${speed}. Beş sahne birlikte yaklaşık 42-58 kelime olsun.`,
+    'Sahne 1 giriş. Sahne 2, 3 ve 4 gelişme ve kırılma. Sahne 5 sonuç.',
+    'Soru, şaşırma, espri ve ters köşede düz robotik okuma olmasın. Uygun yerlerde ?, ! ve ... işaretlerini koru ve gerekirse güçlendir.',
+    'Yalnızca geçerli JSON döndür: { "scenes": ["...", "...", "...", "...", "..."] }'
+  ].join('\n');
+}
+
+function brandProfile(raw, options) {
+  const id = brandId(raw);
+  const opts = options || {};
+  const voiceEnv = [`ELEVENLABS_${id.toUpperCase()}_VOICE_ID`, 'ELEVENLABS_VOICE_ID'];
+  const voiceSettings = Object.assign({}, VOICE[id]);
+  return {
+    id,
+    name: id === 'epoch' ? 'Epoch' : id === 'therapy' ? 'Therapy' : 'Chaos',
+    voiceEnv,
+    voiceId: readVoiceId(voiceEnv),
+    modelId: resolveModelId(opts.modelId),
+    voiceSettings,
+    character: CHARACTER[id],
+    geminiInstruction: geminiInstruction(id, voiceSettings.speed)
+  };
+}
+
+module.exports = {
+  ALLOWED_MODELS,
+  BrandProfileError,
+  brandId,
+  brandProfile
+};

@@ -38,6 +38,8 @@ const { fileNameFor } = require('./documentary-meta');
 const { stampDay } = require('./documentary-job');
 const publishQueue = require('./publish-queue');
 const wikiPages = require('./wikipedia-page');
+const scriptRefine = require('./script-refine');
+const { synthesizeSpeechAligned, ElevenLabsHookError } = require('./elevenlabs-hook');
 
 const app = express();
 app.use((req, res, next) => {
@@ -2545,6 +2547,54 @@ app.post('/documentary-keys', (req, res) => {
 
 app.get('/documentary-jobs', (req, res) => {
   res.json({ jobs: listJobs(JOBS_ROOT) });
+});
+
+app.post('/api/refine-script', async (req, res) => {
+  try {
+    const result = await scriptRefine.refineScript({
+      brand: req.body?.brand,
+      draftText: req.body?.draftText || req.body?.draft || '',
+      apiKey: req.body?.gemini_api_key || req.body?.geminiApiKey || ''
+    });
+    return res.json(result);
+  } catch (err) {
+    const code = err && err.statusCode ? err.statusCode : 500;
+    return res.status(code).json({ error: (err && err.message) ? err.message : 'Senaryo düzenlenemedi.' });
+  }
+});
+
+app.post('/api/voice-script', async (req, res) => {
+  try {
+    const plan = scriptRefine.voicePlan({
+      brand: req.body?.brand,
+      scenes: req.body?.scenes,
+      text: req.body?.text,
+      modelId: req.body?.modelId || req.body?.model_id || ''
+    });
+    const explicit = docKeys.resolveElevenKey(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey);
+    const spoken = await synthesizeSpeechAligned({
+      text: plan.text,
+      voiceId: plan.voiceId,
+      modelId: plan.modelId,
+      voiceSettings: plan.voiceSettings,
+      apiKey: explicit || undefined,
+      outDir: path.join(__dirname, 'output', 'brand-speech'),
+      fileName: `${plan.brand}_${Date.now()}.mp3`
+    });
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'no-store');
+    const stream = fs.createReadStream(spoken.filePath);
+    stream.on('error', () => {
+      if (!res.headersSent) res.status(500).json({ error: 'Ses dosyası okunamadı.' });
+    });
+    stream.pipe(res);
+  } catch (err) {
+    if (res.headersSent) return;
+    const fromVoice = err instanceof ElevenLabsHookError ? Number(err.details && err.details.status) : 0;
+    const code = err && err.statusCode ? err.statusCode : (fromVoice || 500);
+    const status = code >= 400 && code < 600 ? code : 500;
+    return res.status(status).json({ error: (err && err.message) ? err.message : 'Ses üretilemedi.' });
+  }
 });
 
 app.post('/story-reel-script', async (req, res) => {

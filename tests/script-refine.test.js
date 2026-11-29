@@ -1,0 +1,112 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { brandProfile } = require('../config/brandProfiles');
+const { normalizeScenes, refineScript, voicePlan, buildPrompt } = require('../script-refine');
+
+const FIVE = [
+  'In 1961 a quiet lab asked ordinary people to obey a stranger.',
+  'They were told the shocks were real... and most of them stayed.',
+  'A man in a gray coat kept saying the test required it. Why?',
+  'The room did not stop him. The white coat did!',
+  'The lesson was not the machine. It was how fast obedience sounds reasonable.'
+];
+
+function withVoiceEnv(fn) {
+  const saved = {
+    ELEVENLABS_EPOCH_VOICE_ID: process.env.ELEVENLABS_EPOCH_VOICE_ID,
+    ELEVENLABS_THERAPY_VOICE_ID: process.env.ELEVENLABS_THERAPY_VOICE_ID,
+    ELEVENLABS_CHAOS_VOICE_ID: process.env.ELEVENLABS_CHAOS_VOICE_ID,
+    ELEVENLABS_VOICE_ID: process.env.ELEVENLABS_VOICE_ID,
+    ELEVENLABS_MODEL_ID: process.env.ELEVENLABS_MODEL_ID
+  };
+  return Promise.resolve()
+    .then(fn)
+    .finally(() => {
+      for (const key of Object.keys(saved)) {
+        if (saved[key] == null) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    });
+}
+
+test('brand voice settings stay on the requested Pro values', () => {
+  const epoch = brandProfile('umut');
+  const therapy = brandProfile('terapi');
+  const chaos = brandProfile('kaos');
+  assert.equal(epoch.id, 'epoch');
+  assert.equal(therapy.id, 'therapy');
+  assert.equal(chaos.id, 'chaos');
+  assert.deepEqual(epoch.voiceSettings, {
+    stability: 0.65,
+    similarity_boost: 0.80,
+    style: 0.35,
+    use_speaker_boost: true,
+    speed: 0.94
+  });
+  assert.equal(therapy.voiceSettings.speed, 1);
+  assert.equal(chaos.voiceSettings.stability, 0.32);
+  assert.equal(chaos.voiceSettings.style, 0.75);
+  assert.equal(chaos.voiceSettings.speed, 1.08);
+  assert.match(chaos.geminiInstruction, /tam 5 sahneye/);
+  assert.match(chaos.geminiInstruction, /\?/);
+  assert.match(epoch.geminiInstruction, /İngilizceye çevir/);
+});
+
+test('brand voice id prefers the brand variable and falls back to the shared one', () => withVoiceEnv(() => {
+  process.env.ELEVENLABS_CHAOS_VOICE_ID = 'chaosvoice1234567890';
+  process.env.ELEVENLABS_VOICE_ID = 'sharedvoice123456789';
+  assert.equal(brandProfile('chaos').voiceId, 'chaosvoice1234567890');
+  delete process.env.ELEVENLABS_CHAOS_VOICE_ID;
+  assert.equal(brandProfile('chaos').voiceId, 'sharedvoice123456789');
+  delete process.env.ELEVENLABS_VOICE_ID;
+  assert.equal(brandProfile('chaos').voiceId, '');
+}));
+
+test('model stays multilingual unless eleven_v3 is asked', () => withVoiceEnv(() => {
+  process.env.ELEVENLABS_MODEL_ID = 'eleven_multilingual_v2';
+  assert.equal(brandProfile('epoch').modelId, 'eleven_multilingual_v2');
+  assert.equal(brandProfile('epoch', { modelId: 'eleven_v3' }).modelId, 'eleven_v3');
+  assert.throws(() => brandProfile('epoch', { modelId: 'eleven_turbo' }), /eleven_v3/);
+}));
+
+test('five scenes keep punctuation and join into one spoken text', () => {
+  const packed = normalizeScenes({ scenes: FIVE });
+  assert.equal(packed.scenes.length, 5);
+  assert.match(packed.text, /real\.\.\./);
+  assert.match(packed.text, /Why\?/);
+  assert.match(packed.text, /did!/);
+  assert.throws(() => normalizeScenes({ scenes: FIVE.slice(0, 4) }), /5 sahne/);
+});
+
+test('refine uses the brand instruction and does not call the network', async () => {
+  let seen = '';
+  const result = await refineScript({
+    brand: 'therapy',
+    draftText: 'Deneklere şokun gerçek olduğu söylendi. Çoğu devam etti.',
+    apiKey: 'test-key'
+  }, {
+    ask: async (key, prompt) => {
+      seen = prompt;
+      assert.equal(key, 'test-key');
+      return { scenes: FIVE };
+    }
+  });
+  assert.equal(result.brand, 'therapy');
+  assert.equal(result.scenes.length, 5);
+  assert.equal(result.text, FIVE.join(' '));
+  assert.match(seen, /öğretici/);
+  assert.match(buildPrompt(brandProfile('epoch'), 'draft'), /masalsı/);
+});
+
+test('voice plan carries the brand settings and refuses a missing voice', () => withVoiceEnv(async () => {
+  process.env.ELEVENLABS_THERAPY_VOICE_ID = 'therapyvoice12345678';
+  process.env.ELEVENLABS_MODEL_ID = 'eleven_multilingual_v2';
+  const plan = voicePlan({ brand: 'therapy', scenes: FIVE });
+  assert.equal(plan.voiceId, 'therapyvoice12345678');
+  assert.equal(plan.modelId, 'eleven_multilingual_v2');
+  assert.equal(plan.voiceSettings.similarity_boost, 0.8);
+  assert.equal(plan.voiceSettings.use_speaker_boost, true);
+  delete process.env.ELEVENLABS_EPOCH_VOICE_ID;
+  delete process.env.ELEVENLABS_VOICE_ID;
+  assert.throws(() => voicePlan({ brand: 'epoch', scenes: FIVE }), /ELEVENLABS_EPOCH_VOICE_ID/);
+}));
