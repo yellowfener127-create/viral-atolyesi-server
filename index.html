@@ -2541,7 +2541,7 @@ function rememberWikiOpen(query) {
   }).catch(() => {});
 }
 
-async function isHistoryQuery(query) {
+function isHistoryQuery(query) {
   const text = String(query || "").trim();
   if (/^https?:\/\/(?:www\.)?history\.com\//i.test(text)) return true;
   const key = text.toLowerCase().replace(/\s+/g, " ");
@@ -2549,7 +2549,7 @@ async function isHistoryQuery(query) {
   return /^(?:topics|articles|news|this-day-in-history)\//i.test(text);
 }
 
-function loadWikiPage(title, channel) {
+async function loadWikiPage(title, channel) {
   const key = WIKI_LISTS[channel] ? channel : (wikiActiveChannel || "epoch");
   const slot = WIKI_LISTS[key];
   const input = document.getElementById(slot.input);
