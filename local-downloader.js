@@ -2555,6 +2555,9 @@ app.post('/api/refine-script', async (req, res) => {
     const result = await scriptRefine.refineScript({
       brand: req.body?.brand,
       draftText: req.body?.draftText || req.body?.draft || '',
+      name: req.body?.name || '',
+      date: req.body?.date || '',
+      place: req.body?.place || '',
       apiKey: req.body?.gemini_api_key || req.body?.geminiApiKey || ''
     });
     return res.json(result);

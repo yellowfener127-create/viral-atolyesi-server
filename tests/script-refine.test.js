@@ -47,9 +47,10 @@ test('brand voice settings stay on the requested Pro values', () => {
   assert.equal(chaos.voiceSettings.stability, 0.32);
   assert.equal(chaos.voiceSettings.style, 0.75);
   assert.equal(chaos.voiceSettings.speed, 1.08);
-  assert.match(chaos.geminiInstruction, /tam 5 sahneye/);
+  assert.match(chaos.geminiInstruction, /Tam 5 sahne/);
   assert.match(chaos.geminiInstruction, /\?/);
-  assert.match(epoch.geminiInstruction, /İngilizceye çevir/);
+  assert.match(epoch.geminiInstruction, /masala çevirme/);
+  assert.match(epoch.geminiInstruction, /düz kelimelerle/);
 });
 
 test('brand voice id prefers the brand variable and falls back to the shared one', () => withVoiceEnv(() => {
@@ -95,7 +96,10 @@ test('refine uses the brand instruction and does not call the network', async ()
   assert.equal(result.scenes.length, 5);
   assert.equal(result.text, FIVE.join(' '));
   assert.match(seen, /öğretici/);
-  assert.match(buildPrompt(brandProfile('epoch'), 'draft'), /masalsı/);
+  const prompt = buildPrompt(brandProfile('epoch'), 'çocuk kuma gömüldü', { name: 'Jane Doe', date: '2014', place: 'Brazil' });
+  assert.match(prompt, /Jane Doe/);
+  assert.match(prompt, /2014/);
+  assert.match(prompt, /isim veya tarih uydurma/);
 });
 
 test('brand narration keeps chaos delivery settings for the wikipedia draft', () => withVoiceEnv(() => {

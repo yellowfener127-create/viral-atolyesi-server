@@ -2695,7 +2695,7 @@ function wikiDraftPanel(id, draft) {
   ).join("");
   return "<details class=\"wiki-draft\"" + (open ? " open" : "") + ">" +
     "<summary>Kendi taslağım</summary>" +
-    "<div class=\"tool-desc\">Listeyi oku, sahneyi kendi cümlenle yaz. Gemini yalnızca düzeltir ve 5 sahneye böler. Soru, şaşırma ve espride ?, ! ve ... bırak; okuma o işaretlere göre ton değiştirir.</div>" +
+    "<div class=\"tool-desc\">Listeyi oku, olayı kendi cümlenle yaz. Gemini masala çevirmez. Satırdaki ismi ve tarihi koyar, noktalama ekler, gereksiz tekrarı atar. Soru ve duraksama için ?, ! ve ... bırak.</div>" +
     "<textarea class=\"tool-input\" rows=\"4\" maxlength=\"4000\" data-wiki-draft=\"" + wikiEsc(id) + "\" placeholder=\"Soru sor, şaşır, espriyi burada kur.\">" + wikiEsc(draft.script || "") + "</textarea>" +
     "<button type=\"button\" class=\"tool-btn\" data-wiki-refine=\"" + wikiEsc(id) + "\">5 sahneye böl</button>" +
     boxes +
@@ -2812,6 +2812,7 @@ async function refineWikiDraft(id) {
   const channelBox = document.querySelector("[data-wiki-channel=\"" + id + "\"]");
   const draftText = String((box && box.value) || wikiDraftOf(id).script || "").trim();
   const brand = String((channelBox && channelBox.value) || wikiDraftOf(id).channel || "epoch");
+  const row = wikiRows.find((item) => item.id === id) || {};
   if (draftText.length < 8) {
     wikiToneNote(id, "Taslak en az bir cümle olsun.");
     return;
@@ -2823,7 +2824,7 @@ async function refineWikiDraft(id) {
   }
   const button = document.querySelector("[data-wiki-refine=\"" + id + "\"]");
   if (button) { button.disabled = true; button.textContent = "Bölünüyor…"; }
-  wikiToneNote(id, "Gemini taslağı bu kanalın anlatıcısına göre düzeltiyor.");
+  wikiToneNote(id, "Gemini olayı düz cümleyle kısaltıyor. İsim ve tarih satırdan gelir.");
   try {
     let res;
     let data = {};
@@ -2831,7 +2832,14 @@ async function refineWikiDraft(id) {
       res = await fetch(LOCAL_API + "/api/refine-script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brand: brand, draftText: draftText, gemini_api_key: keys[i] })
+        body: JSON.stringify({
+          brand: brand,
+          draftText: draftText,
+          name: row.name || "",
+          date: row.date || "",
+          place: row.place || "",
+          gemini_api_key: keys[i]
+        })
       });
       data = await res.json().catch(() => ({}));
       const errText = (data && data.error) ? data.error : "";

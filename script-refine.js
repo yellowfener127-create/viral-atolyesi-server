@@ -42,17 +42,32 @@ function normalizeScenes(raw) {
   if (clean.some((line) => line.length > 280)) fail('Bir sahne tek başına çok uzun.', 422);
   const text = clean.join(' ');
   const words = wordCount(text);
-  if (words < 28 || words > 75) {
-    fail(`Beş sahne ${words} kelime. 18-19 saniye için yaklaşık 42-58 kelime olmalı. Tekrar dene.`, 422);
+  if (words < 32 || words > 90) {
+    fail(`Beş sahne ${words} kelime. Olayı düz cümleyle, yaklaşık 55-75 kelimede anlat. Tekrar dene.`, 422);
   }
   if (text.length > 900) fail('Birleşik metin ses sınırını aşıyor.', 422);
   return { scenes: clean, text };
 }
 
-function buildPrompt(profile, draft) {
+function knownFacts(input) {
+  const body = input || {};
+  const clip = (value, max) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, max);
+  return {
+    name: clip(body.name || body.person, 120),
+    date: clip(body.date || body.when, 80),
+    place: clip(body.place, 120)
+  };
+}
+
+function buildPrompt(profile, draft, facts) {
+  const known = facts || { name: '', date: '', place: '' };
   return [
     profile.geminiInstruction,
     `Marka: ${profile.name}`,
+    'Bilinen kayıt. Yalnızca bunlar gerçek sayılır:',
+    `İsim: ${known.name || 'yok'}`,
+    `Zaman: ${known.date || 'yok'}`,
+    `Yer: ${known.place || 'yok'}`,
     'Ham taslak:',
     draft
   ].join('\n\n');
@@ -76,7 +91,7 @@ async function refineScript(input, deps) {
     || process.env.GOOGLE_API_KEY
     || ''
   ).trim();
-  const parsed = await ask(key, buildPrompt(profile, draft), SCENE_SCHEMA);
+  const parsed = await ask(key, buildPrompt(profile, draft, knownFacts(input)), SCENE_SCHEMA);
   const packed = normalizeScenes(parsed);
   return {
     ok: true,
@@ -123,6 +138,7 @@ module.exports = {
   SCENE_SCHEMA,
   ScriptRefineError,
   normalizeScenes,
+  knownFacts,
   buildPrompt,
   refineScript,
   voicePlan
