@@ -39,6 +39,7 @@ const { stampDay } = require('./documentary-job');
 const publishQueue = require('./publish-queue');
 const wikiPages = require('./wikipedia-page');
 const historyPages = require('./history-page');
+const historyCrawl = require('./history-crawl');
 const reelQuality = require('./reel-quality');
 const scriptRefine = require('./script-refine');
 const { narrationForBrand, BrandProfileError } = require('./config/brandProfiles');
@@ -3560,6 +3561,54 @@ app.post('/api/history/fetch', async (req, res) => {
     return res.json(await historyPages.fetchHistoryList(body.url || body.title || body.slug || body.page));
   } catch (e) {
     return res.status(e && e.statusCode ? e.statusCode : 500).json({ error: (e && e.message) ? e.message : 'History.com okunamadı.' });
+  }
+});
+
+app.post('/api/history/crawl-topic', (req, res) => {
+  try {
+    const body = req.body || {};
+    const job = historyCrawl.startCrawl({
+      brand: body.brand || 'therapy',
+      topicUrl: body.topicUrl || body.url || '',
+      apiKey: body.gemini_api_key || body.geminiApiKey || process.env.GEMINI_API_KEY || ''
+    });
+    return res.json({ ok: true, jobId: job.id, status: job.status, brand: 'therapy' });
+  } catch (e) {
+    return res.status(e && e.statusCode ? e.statusCode : 500).json({ error: (e && e.message) ? e.message : 'Tarama başlamadı.' });
+  }
+});
+
+app.get('/api/history/crawl-status/:jobId', (req, res) => {
+  const job = historyCrawl.getJob(req.params.jobId);
+  if (!job) return res.status(404).json({ error: 'Tarama bulunamadı.' });
+  return res.json(historyCrawl.publicJob(job));
+});
+
+app.get('/api/history/summaries', (req, res) => {
+  const data = historyCrawl.readStore();
+  return res.json({
+    ok: true,
+    topicUrl: data.topicUrl || '',
+    items: (data.items || []).map((item) => ({
+      id: item.id,
+      name: item.name || '',
+      date: item.date || '',
+      place: item.place || '',
+      summary: item.summary || '',
+      url: item.url || '',
+      status: item.used ? 'used' : (item.status || 'pending'),
+      used: Boolean(item.used),
+      error: item.error || '',
+      brand: 'therapy'
+    }))
+  });
+});
+
+app.post('/api/history/crawl-used', (req, res) => {
+  try {
+    return res.json(historyCrawl.markUsed(req.body || {}));
+  } catch (e) {
+    return res.status(500).json({ error: (e && e.message) ? e.message : 'Durum yazılamadı.' });
   }
 });
 

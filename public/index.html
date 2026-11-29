@@ -769,7 +769,9 @@
         <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/topics/inventions', 'therapy')">Science &amp; Inventions</button>
         <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/topics/ancient-history', 'therapy')">Ancient Civilizations</button>
         <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/this-day-in-history', 'therapy')">This Day in History</button>
+        <button class="tool-btn" type="button" id="historyCrawlBtn" style="width:auto" onclick="startHistoryCrawl()">Tüm Makaleleri Tara ve Özetle</button>
       </div>
+      <div id="historyCrawlLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
       <div class="wiki-bar">
         <span class="wiki-list-label">Chaos Lab</span>
         <input class="tool-input" id="wikiQueryChaos" placeholder="Chaos liste linki veya konu" />
@@ -2416,6 +2418,7 @@ let wikiLinks = [];
 let wikiOpenQuery = "";
 let wikiBooted = false;
 let wikiLoading = false;
+let historyCrawlTimer = 0;
 let wikiActiveChannel = "epoch";
 const WIKI_LISTS = {
   epoch: { input: "wikiQuery", button: "wikiLoadBtn", label: "Epoch Lab" },
@@ -2455,6 +2458,8 @@ function wireWikiTable() {
     if (queue) enqueueWikiRow(queue.getAttribute("data-wiki-queue"));
     const historyRead = event.target.closest("[data-history-read]");
     if (historyRead) readHistoryArticle(historyRead.getAttribute("data-history-read"));
+    const historyTransfer = event.target.closest("[data-history-transfer]");
+    if (historyTransfer) transferHistorySummary(historyTransfer.getAttribute("data-history-transfer"));
     const historyCell = event.target.closest("td.wiki-story[data-history-id]");
     if (historyCell && !historyRead) readHistoryArticle(historyCell.getAttribute("data-history-id"));
     const refine = event.target.closest("[data-wiki-refine]");
@@ -2635,6 +2640,101 @@ async function readHistoryArticle(id) {
   }
 }
 
+function historyRowsFromItems(items) {
+  return (Array.isArray(items) ? items : []).map((item) => ({
+    id: item.id,
+    name: item.name || "",
+    date: item.date || "",
+    place: item.place || "",
+    story: item.summary || (item.status === "error" ? (item.error || "Hata") : "Özetleniyor…"),
+    url: item.url || "",
+    crawl: true,
+    crawlStatus: item.used ? "used" : (item.status || "pending")
+  }));
+}
+
+function showHistorySummaries(items, topicUrl) {
+  wikiActiveChannel = "therapy";
+  wikiPageTitle = "History.com";
+  wikiPageUrl = String(topicUrl || wikiPageUrl || "");
+  wikiLinks = [];
+  wikiRows = historyRowsFromItems(items);
+  wikiRows.forEach((row) => {
+    const queued = wikiQueueItem(row.id);
+    if (queued && queued.status !== "error") return;
+    wikiDraft[row.id] = Object.assign(wikiDraftOf(row.id), { channel: "therapy" });
+  });
+  renderWikiLinks();
+  renderWikiRows();
+}
+
+function transferHistorySummary(id) {
+  const row = wikiRows.find((item) => item.id === id);
+  const msg = document.getElementById("wikiMsg");
+  if (!row || !row.story || row.crawlStatus === "error" || row.crawlStatus === "pending") return;
+  rememberWikiDraft(id, { script: row.story, channel: "therapy" });
+  renderWikiRows();
+  const box = document.querySelector("[data-wiki-draft=\"" + id + "\"]");
+  if (box) box.focus();
+  if (msg) msg.textContent = "Özet taslağa geldi. Kendi cümlenle düzelt, sonra 5 sahneye böl.";
+}
+
+async function pollHistoryCrawl(jobId) {
+  const line = document.getElementById("historyCrawlLine");
+  const button = document.getElementById("historyCrawlBtn");
+  try {
+    const res = await fetch(LOCAL_API + "/api/history/crawl-status/" + encodeURIComponent(jobId));
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    if (line) line.textContent = (data.done || 0) + " / " + (data.total || 0) + " makale özetlendi";
+    showHistorySummaries(data.items, data.topicUrl);
+    if (data.status === "done" || data.status === "error") {
+      if (historyCrawlTimer) clearInterval(historyCrawlTimer);
+      historyCrawlTimer = 0;
+      if (button) button.disabled = false;
+      if (data.status === "error" && line) line.textContent = data.error || "Tarama durdu.";
+    }
+  } catch (e) {
+    if (historyCrawlTimer) clearInterval(historyCrawlTimer);
+    historyCrawlTimer = 0;
+    if (button) button.disabled = false;
+    if (line) line.textContent = "Hata: " + ((e && e.message) ? e.message : String(e));
+  }
+}
+
+async function startHistoryCrawl() {
+  const input = document.getElementById("wikiQueryTherapy");
+  const line = document.getElementById("historyCrawlLine");
+  const button = document.getElementById("historyCrawlBtn");
+  const query = String((input && input.value) || "").trim();
+  if (!query || !isHistoryQuery(query)) {
+    if (line) line.textContent = "Therapy kutusuna bir History.com konu linki yaz.";
+    return;
+  }
+  const keys = geminiKeysInOrder();
+  if (!keys.length) {
+    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+    return;
+  }
+  if (button) button.disabled = true;
+  if (line) line.textContent = "Makale linkleri toplanıyor.";
+  try {
+    const res = await fetch(LOCAL_API + "/api/history/crawl-topic", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topicUrl: query, brand: "therapy", gemini_api_key: keys[0] })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    if (historyCrawlTimer) clearInterval(historyCrawlTimer);
+    await pollHistoryCrawl(data.jobId);
+    historyCrawlTimer = setInterval(() => pollHistoryCrawl(data.jobId), 1500);
+  } catch (e) {
+    if (button) button.disabled = false;
+    if (line) line.textContent = "Hata: " + ((e && e.message) ? e.message : String(e));
+  }
+}
+
 function renderWikiLinks() {
   const box = document.getElementById("wikiLinks");
   if (!box) return;
@@ -2682,12 +2782,13 @@ function renderWikiRows() {
     const markLabel = state && state.marked ? "İşareti kaldır" : "İşaretle / Kaldığım Yer";
     const draft = wikiDraftOf(row.id);
     tr.innerHTML =
-      "<td class=\"wiki-name\">" + wikiEsc(row.name) + (used ? "<div class=\"wiki-used-pill\">Kullanıldı</div>" : "") + "</td>" +
+      "<td class=\"wiki-name\">" + wikiEsc(row.name) + (used || row.crawlStatus === "used" ? "<div class=\"wiki-used-pill\">Kullanıldı</div>" : (row.crawlStatus === "error" ? "<div class=\"wiki-used-pill\">Hata</div>" : (row.crawlStatus === "ready" ? "<div class=\"wiki-used-pill\">Hazır</div>" : ""))) + "</td>" +
       "<td class=\"wiki-meta\">" + wikiEsc(row.date) + "</td>" +
       "<td class=\"wiki-meta\">" + wikiEsc(row.place) + "</td>" +
       "<td class=\"wiki-story\"" + (row.url ? " data-history-id=\"" + wikiEsc(row.id) + "\" style=\"cursor:pointer\"" : "") + ">" + wikiEsc(row.story) + "</td>" +
       "<td><div class=\"wiki-actions\">" +
         (row.url ? "<button type=\"button\" class=\"tool-btn\" data-history-read=\"" + wikiEsc(row.id) + "\">Detay oku</button>" : "") +
+        (row.crawl && row.story && row.crawlStatus !== "error" && row.crawlStatus !== "pending" ? "<button type=\"button\" class=\"tool-btn\" data-history-transfer=\"" + wikiEsc(row.id) + "\">Bu Özeti Taslağa Aktar</button>" : "") +
         wikiChannelSelect(row.id, draft.channel) +
         "<textarea class=\"tool-input wiki-queue-opening\" data-wiki-opening=\"" + wikiEsc(row.id) + "\" maxlength=\"500\" placeholder=\"Başta söylenecek söz\">" + wikiEsc(draft.opening) + "</textarea>" +
         wikiDraftPanel(row.id, draft) +
@@ -2723,6 +2824,13 @@ async function saveWikiFlag(row, patch) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data && data.error) ? data.error : "Kayıt yazılamadı.");
   wikiUsed = Array.isArray(data.stories) ? data.stories : wikiUsed;
+  if (row && row.url && /history\.com/i.test(row.url) && patch && patch.video) {
+    fetch(LOCAL_API + "/api/history/crawl-used", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: row.id, url: row.url })
+    }).catch(() => {});
+  }
   renderWikiRows();
 }
 

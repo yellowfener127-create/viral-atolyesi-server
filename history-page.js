@@ -191,7 +191,28 @@ function htmlCards(html) {
   return found;
 }
 
-function dedupeCards(cards, pageUrl) {
+function flightArticleCards(html) {
+  const source = String(html || '');
+  const re = /\\"href\\":\\"(\/(?:articles|news|this-day-in-history)\/[^"\\]+)\\"/g;
+  const found = [];
+  let match = re.exec(source);
+  while (match) {
+    const url = absoluteHistoryUrl(match[1]);
+    if (url) {
+      const window = source.slice(match.index, match.index + 1200);
+      const texts = [...window.matchAll(/\\"children\\":\\"([^"\\]{3,280})\\"/g)]
+        .map((item) => item[1].replace(/\\n/g, ' ').replace(/\\"/g, '"').trim())
+        .filter((text) => !/^https?:/i.test(text) && !text.includes('className'));
+      const name = texts.find((text) => text.length < 140) || '';
+      const story = texts.find((text) => text.length > 40 && text !== name) || '';
+      if (name.length >= 3) found.push({ url, name: name.slice(0, 160), date: '', place: '', story: story.slice(0, 280) });
+    }
+    match = re.exec(source);
+  }
+  return found;
+}
+
+function dedupeCards(cards, pageUrl, limit) {
   const seen = new Set();
   const rows = [];
   cards.forEach((card) => {
@@ -209,7 +230,32 @@ function dedupeCards(cards, pageUrl) {
       section: ''
     });
   });
-  return rows.slice(0, 40);
+  return rows.slice(0, limit || 40);
+}
+
+function collectTopicArticles(html, pageUrl) {
+  const title = pageTitle(html, pageUrl);
+  const rows = dedupeCards(htmlCards(html).concat(flightArticleCards(html)), pageUrl, 60);
+  rows.forEach((row) => {
+    if (!row.place) row.place = title.slice(0, 80);
+  });
+  return { title, url: pageUrl, rows };
+}
+
+function articleReading(html, pageUrl) {
+  const parsed = parseHistoryArticle(html, pageUrl);
+  const paras = [...String(html || '').matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+    .map((match) => stripTags(match[1]))
+    .filter((text) => text.length > 40 && !/^advertisement$/i.test(text))
+    .slice(0, 8);
+  const source = paras.join(' ').replace(/\s+/g, ' ').trim().slice(0, 3500);
+  return {
+    name: parsed.name,
+    date: parsed.date,
+    place: parsed.place,
+    lead: parsed.story,
+    source: source || parsed.story
+  };
 }
 
 function pageTitle(html, pageUrl) {
@@ -334,6 +380,9 @@ module.exports = {
   looksBlocked,
   parseHistoryList,
   parseHistoryArticle,
+  collectTopicArticles,
+  articleReading,
+  fetchHtml,
   fetchHistoryList,
   fetchHistoryArticle
 };
