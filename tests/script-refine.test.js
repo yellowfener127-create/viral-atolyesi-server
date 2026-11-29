@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { brandProfile, narrationForBrand, copyVoiceSettings } = require('../config/brandProfiles');
+const { brandProfile, narrationForBrand, copyVoiceSettings, EPOCH_VOICE_ID } = require('../config/brandProfiles');
 const { normalizeScenes, refineScript, voicePlan, buildPrompt } = require('../script-refine');
 
 const FIVE = [
@@ -111,7 +111,9 @@ test('brand narration keeps chaos delivery settings for the wikipedia draft', ()
   assert.equal(copyVoiceSettings({ stability: 'no' }), null);
   delete process.env.ELEVENLABS_EPOCH_VOICE_ID;
   delete process.env.ELEVENLABS_VOICE_ID;
-  assert.throws(() => narrationForBrand('epoch'), /ELEVENLABS_EPOCH_VOICE_ID/);
+  assert.equal(narrationForBrand('epoch').narrator, EPOCH_VOICE_ID);
+  process.env.ELEVENLABS_EPOCH_VOICE_ID = 'epochoverride12345678';
+  assert.equal(narrationForBrand('epoch').narrator, 'epochoverride12345678');
 }));
 
 test('voice plan carries the brand settings and refuses a missing voice', () => withVoiceEnv(async () => {
@@ -124,5 +126,7 @@ test('voice plan carries the brand settings and refuses a missing voice', () => 
   assert.equal(plan.voiceSettings.use_speaker_boost, true);
   delete process.env.ELEVENLABS_EPOCH_VOICE_ID;
   delete process.env.ELEVENLABS_VOICE_ID;
-  assert.throws(() => voicePlan({ brand: 'epoch', scenes: FIVE }), /ELEVENLABS_EPOCH_VOICE_ID/);
+  assert.equal(voicePlan({ brand: 'epoch', scenes: FIVE }).voiceId, EPOCH_VOICE_ID);
+  delete process.env.ELEVENLABS_THERAPY_VOICE_ID;
+  assert.throws(() => voicePlan({ brand: 'therapy', scenes: FIVE }), /ELEVENLABS_THERAPY_VOICE_ID/);
 }));

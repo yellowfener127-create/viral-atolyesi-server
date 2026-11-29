@@ -43,6 +43,8 @@ function resolveModelId(explicit) {
   return 'eleven_multilingual_v2';
 }
 
+const EPOCH_VOICE_ID = 'G4MBEL8urIiRY12lcDzS';
+
 const VOICE = {
   epoch: Object.freeze({
     stability: 0.65,
@@ -122,16 +124,29 @@ function narrationForBrand(raw) {
   };
 }
 
+function voiceSources(id) {
+  const names = [`ELEVENLABS_${id.toUpperCase()}_VOICE_ID`];
+  if (id !== 'epoch') names.push('ELEVENLABS_VOICE_ID');
+  return names;
+}
+
+function brandVoiceId(id) {
+  const fromEnv = readVoiceId(voiceSources(id));
+  if (fromEnv) return fromEnv;
+  if (id === 'epoch') return EPOCH_VOICE_ID;
+  return '';
+}
+
 function brandProfile(raw, options) {
   const id = brandId(raw);
   const opts = options || {};
-  const voiceEnv = [`ELEVENLABS_${id.toUpperCase()}_VOICE_ID`, 'ELEVENLABS_VOICE_ID'];
+  const voiceEnv = voiceSources(id);
   const voiceSettings = Object.assign({}, VOICE[id]);
   return {
     id,
     name: id === 'epoch' ? 'Epoch' : id === 'therapy' ? 'Therapy' : 'Chaos',
     voiceEnv,
-    voiceId: readVoiceId(voiceEnv),
+    voiceId: brandVoiceId(id),
     modelId: resolveModelId(opts.modelId),
     voiceSettings,
     character: CHARACTER[id],
@@ -144,6 +159,7 @@ module.exports = {
   BrandProfileError,
   brandId,
   brandProfile,
+  EPOCH_VOICE_ID,
   copyVoiceSettings,
   narrationForBrand
 };
