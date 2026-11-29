@@ -750,7 +750,7 @@
 <div class="wrap">
   <div style="margin-bottom:18px">
     <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;margin-bottom:6px">Wikipedia Vaka Okuyucu</div>
-    <div style="font-size:13px;color:var(--muted)">Epoch, Therapy ve Chaos için liste linki ya da bir konu yaz. Konunun sonuçlarından video çıkarılacak hikâyeler liste olur.</div>
+    <div style="font-size:13px;color:var(--muted)">Epoch, Therapy ve Chaos için liste linki ya da bir konu yaz. Therapy kutusuna History.com linki yazarsan o listenin makale kartları gelir.</div>
   </div>
   <div class="tool-card">
     <div class="wiki-lists">
@@ -761,8 +761,14 @@
       </div>
       <div class="wiki-bar">
         <span class="wiki-list-label">Therapy Lab</span>
-        <input class="tool-input" id="wikiQueryTherapy" placeholder="Therapy liste linki veya konu" />
+        <input class="tool-input" id="wikiQueryTherapy" placeholder="Wikipedia konusu veya History.com linki" />
         <button class="tool-btn" type="button" id="wikiLoadTherapy" style="width:auto;white-space:nowrap" onclick="loadWikiPage('', 'therapy')">Listeyi getir</button>
+      </div>
+      <div class="wiki-picks" id="historyPicks" style="margin-top:0">
+        <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/topics/pre-history', 'therapy')">Pre-History</button>
+        <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/topics/inventions', 'therapy')">Science &amp; Inventions</button>
+        <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/topics/ancient-history', 'therapy')">Ancient Civilizations</button>
+        <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/this-day-in-history', 'therapy')">This Day in History</button>
       </div>
       <div class="wiki-bar">
         <span class="wiki-list-label">Chaos Lab</span>
@@ -2447,6 +2453,10 @@ function wireWikiTable() {
     if (mark) toggleWikiMark(mark.getAttribute("data-wiki-mark"));
     if (send) sendWikiToReel(send.getAttribute("data-wiki-send"));
     if (queue) enqueueWikiRow(queue.getAttribute("data-wiki-queue"));
+    const historyRead = event.target.closest("[data-history-read]");
+    if (historyRead) readHistoryArticle(historyRead.getAttribute("data-history-read"));
+    const historyCell = event.target.closest("td.wiki-story[data-history-id]");
+    if (historyCell && !historyRead) readHistoryArticle(historyCell.getAttribute("data-history-id"));
     const refine = event.target.closest("[data-wiki-refine]");
     const speak = event.target.closest("[data-wiki-speak]");
     if (refine) refineWikiDraft(refine.getAttribute("data-wiki-refine"));
@@ -2531,7 +2541,15 @@ function rememberWikiOpen(query) {
   }).catch(() => {});
 }
 
-async function loadWikiPage(title, channel) {
+async function isHistoryQuery(query) {
+  const text = String(query || "").trim();
+  if (/^https?:\/\/(?:www\.)?history\.com\//i.test(text)) return true;
+  const key = text.toLowerCase().replace(/\s+/g, " ");
+  if (/^(pre-history|prehistory|science|inventions|science & inventions|ancient|ancient civilizations|ancient-civilizations|this-day|this day in history|this-day-in-history)$/.test(key)) return true;
+  return /^(?:topics|articles|news|this-day-in-history)\//i.test(text);
+}
+
+function loadWikiPage(title, channel) {
   const key = WIKI_LISTS[channel] ? channel : (wikiActiveChannel || "epoch");
   const slot = WIKI_LISTS[key];
   const input = document.getElementById(slot.input);
@@ -2539,7 +2557,9 @@ async function loadWikiPage(title, channel) {
   const msg = document.getElementById("wikiMsg");
   const buttons = Object.keys(WIKI_LISTS).map((name) => document.getElementById(WIKI_LISTS[name].button)).filter(Boolean);
   if (!query) {
-    if (msg) msg.textContent = slot.label + " için bir Wikipedia başlığı veya linki yaz.";
+    if (msg) msg.textContent = key === "therapy"
+      ? "Therapy için bir Wikipedia konusu veya History.com linki yaz."
+      : (slot.label + " için bir Wikipedia başlığı veya linki yaz.");
     return;
   }
   if (wikiLoading) return;
@@ -2549,9 +2569,10 @@ async function loadWikiPage(title, channel) {
   buttons.forEach((btn) => { btn.disabled = true; });
   const own = document.getElementById(slot.button);
   if (own) own.textContent = "Getiriliyor…";
-  if (msg) msg.textContent = slot.label + " listesi okunuyor.";
+  const history = key === "therapy" && isHistoryQuery(query);
+  if (msg) msg.textContent = history ? "Therapy History.com listesi okunuyor." : (slot.label + " listesi okunuyor.");
   try {
-    const res = await fetch(LOCAL_API + "/wikipedia/page", {
+    const res = await fetch(LOCAL_API + (history ? "/api/history/fetch" : "/wikipedia/page"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(/^https?:\/\//i.test(query) ? { url: query } : { title: query })
@@ -2569,18 +2590,48 @@ async function loadWikiPage(title, channel) {
     });
     if (msg) {
       msg.textContent = wikiRows.length
-        ? (slot.label + " · " + (data.topic ? ("“" + query + "” konusundan ") : (wikiPageTitle + " · ")) + wikiRows.length + " hikâye")
+        ? (history
+          ? ("Therapy Lab · History.com · " + wikiRows.length + " makale. Satıra tıkla, kısa özeti oku, taslağı kendi cümlenle yaz.")
+          : (slot.label + " · " + (data.topic ? ("“" + query + "” konusundan ") : (wikiPageTitle + " · ")) + wikiRows.length + " hikâye"))
         : (slot.label + " · " + wikiPageTitle + " tablosuz bir dizin. Aşağıdan bir liste aç.");
     }
     renderWikiLinks();
     renderWikiRows();
     saveWikiListSlots({ [key]: query, active: key });
-    rememberWikiOpen(query);
+    if (!history) rememberWikiOpen(query);
   } catch (e) {
     if (msg) msg.textContent = "Hata: " + ((e && e.message) ? e.message : String(e));
   } finally {
     wikiLoading = false;
     buttons.forEach((btn) => { btn.disabled = false; btn.textContent = "Listeyi getir"; });
+  }
+}
+
+async function readHistoryArticle(id) {
+  const row = wikiRows.find((item) => item.id === id);
+  const msg = document.getElementById("wikiMsg");
+  if (!row || !row.url) return;
+  if (msg) msg.textContent = "Makalenin kısa özeti okunuyor.";
+  try {
+    const res = await fetch(LOCAL_API + "/api/history/article", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: row.url })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    row.name = data.name || row.name;
+    row.date = data.date || row.date;
+    row.place = data.place || row.place;
+    row.story = data.story || row.story;
+    const queued = wikiQueueItem(row.id);
+    if (!(queued && queued.status !== "error")) {
+      wikiDraft[row.id] = Object.assign(wikiDraftOf(row.id), { channel: "therapy" });
+    }
+    renderWikiRows();
+    if (msg) msg.textContent = "Kısa okuma geldi. Tam sayfa History.com'da. Taslağı kendi cümlenle yaz.";
+  } catch (e) {
+    if (msg) msg.textContent = "Hata: " + ((e && e.message) ? e.message : String(e));
   }
 }
 
@@ -2634,8 +2685,9 @@ function renderWikiRows() {
       "<td class=\"wiki-name\">" + wikiEsc(row.name) + (used ? "<div class=\"wiki-used-pill\">Kullanıldı</div>" : "") + "</td>" +
       "<td class=\"wiki-meta\">" + wikiEsc(row.date) + "</td>" +
       "<td class=\"wiki-meta\">" + wikiEsc(row.place) + "</td>" +
-      "<td class=\"wiki-story\">" + wikiEsc(row.story) + "</td>" +
+      "<td class=\"wiki-story\"" + (row.url ? " data-history-id=\"" + wikiEsc(row.id) + "\" style=\"cursor:pointer\"" : "") + ">" + wikiEsc(row.story) + "</td>" +
       "<td><div class=\"wiki-actions\">" +
+        (row.url ? "<button type=\"button\" class=\"tool-btn\" data-history-read=\"" + wikiEsc(row.id) + "\">Detay oku</button>" : "") +
         wikiChannelSelect(row.id, draft.channel) +
         "<textarea class=\"tool-input wiki-queue-opening\" data-wiki-opening=\"" + wikiEsc(row.id) + "\" maxlength=\"500\" placeholder=\"Başta söylenecek söz\">" + wikiEsc(draft.opening) + "</textarea>" +
         wikiDraftPanel(row.id, draft) +
@@ -2861,6 +2913,7 @@ async function refineWikiDraft(id) {
           name: row.name || "",
           date: row.date || "",
           place: row.place || "",
+          note: /history\.com/i.test(row.url || "") ? (row.story || "") : "",
           gemini_api_key: keys[i]
         })
       });

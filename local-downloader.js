@@ -38,6 +38,7 @@ const { fileNameFor } = require('./documentary-meta');
 const { stampDay } = require('./documentary-job');
 const publishQueue = require('./publish-queue');
 const wikiPages = require('./wikipedia-page');
+const historyPages = require('./history-page');
 const reelQuality = require('./reel-quality');
 const scriptRefine = require('./script-refine');
 const { narrationForBrand, BrandProfileError } = require('./config/brandProfiles');
@@ -2559,6 +2560,7 @@ app.post('/api/refine-script', async (req, res) => {
       name: req.body?.name || '',
       date: req.body?.date || '',
       place: req.body?.place || '',
+      note: req.body?.note || req.body?.summary || '',
       apiKey: req.body?.gemini_api_key || req.body?.geminiApiKey || ''
     });
     return res.json(result);
@@ -3549,6 +3551,24 @@ app.post('/wikipedia/page', async (req, res) => {
     return res.json(await wikiPages.fetchWikipedia(input));
   } catch (e) {
     return res.status(e && e.statusCode ? e.statusCode : 500).json({ error: (e && e.message) ? e.message : 'Wikipedia okunamadı.' });
+  }
+});
+
+app.post('/api/history/fetch', async (req, res) => {
+  try {
+    const body = req.body || {};
+    return res.json(await historyPages.fetchHistoryList(body.url || body.title || body.slug || body.page));
+  } catch (e) {
+    return res.status(e && e.statusCode ? e.statusCode : 500).json({ error: (e && e.message) ? e.message : 'History.com okunamadı.' });
+  }
+});
+
+app.post('/api/history/article', async (req, res) => {
+  try {
+    const body = req.body || {};
+    return res.json(await historyPages.fetchHistoryArticle(body.url || body.title || body.page));
+  } catch (e) {
+    return res.status(e && e.statusCode ? e.statusCode : 500).json({ error: (e && e.message) ? e.message : 'Makale okunamadı.' });
   }
 });
 

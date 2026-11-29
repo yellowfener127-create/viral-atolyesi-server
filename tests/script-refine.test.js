@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { brandProfile, narrationForBrand, copyVoiceSettings, EPOCH_VOICE_ID } = require('../config/brandProfiles');
+const { brandProfile, narrationForBrand, copyVoiceSettings, EPOCH_VOICE_ID, THERAPY_VOICE_ID } = require('../config/brandProfiles');
 const { normalizeScenes, refineScript, voicePlan, buildPrompt } = require('../script-refine');
 
 const FIVE = [
@@ -101,6 +101,10 @@ test('refine uses the brand instruction and does not call the network', async ()
   assert.match(prompt, /Jane Doe/);
   assert.match(prompt, /2014/);
   assert.match(prompt, /isim veya tarih uydurma/);
+  assert.doesNotMatch(prompt, /Konu notu/);
+  const noted = buildPrompt(brandProfile('therapy'), 'draft text here', { name: 'A', date: '', place: '', note: 'A short subject note.' });
+  assert.match(noted, /kopyalama/);
+  assert.match(noted, /short subject/);
 });
 
 test('brand narration keeps chaos delivery settings for the wikipedia draft', () => withVoiceEnv(() => {
@@ -111,10 +115,16 @@ test('brand narration keeps chaos delivery settings for the wikipedia draft', ()
   assert.equal(narration.voiceSettings.speed, 1.08);
   assert.equal(copyVoiceSettings({ stability: 'no' }), null);
   delete process.env.ELEVENLABS_EPOCH_VOICE_ID;
+  delete process.env.ELEVENLABS_THERAPY_VOICE_ID;
   delete process.env.ELEVENLABS_VOICE_ID;
   assert.equal(narrationForBrand('epoch').narrator, EPOCH_VOICE_ID);
+  assert.equal(narrationForBrand('therapy').narrator, THERAPY_VOICE_ID);
+  process.env.ELEVENLABS_VOICE_ID = 'sharedvoice123456789';
+  assert.equal(narrationForBrand('therapy').narrator, THERAPY_VOICE_ID);
   process.env.ELEVENLABS_EPOCH_VOICE_ID = 'epochoverride12345678';
+  process.env.ELEVENLABS_THERAPY_VOICE_ID = 'therapyoverride123456';
   assert.equal(narrationForBrand('epoch').narrator, 'epochoverride12345678');
+  assert.equal(narrationForBrand('therapy').narrator, 'therapyoverride123456');
 }));
 
 test('voice plan carries the brand settings and refuses a missing voice', () => withVoiceEnv(async () => {
@@ -129,5 +139,8 @@ test('voice plan carries the brand settings and refuses a missing voice', () => 
   delete process.env.ELEVENLABS_VOICE_ID;
   assert.equal(voicePlan({ brand: 'epoch', scenes: FIVE }).voiceId, EPOCH_VOICE_ID);
   delete process.env.ELEVENLABS_THERAPY_VOICE_ID;
-  assert.throws(() => voicePlan({ brand: 'therapy', scenes: FIVE }), /ELEVENLABS_THERAPY_VOICE_ID/);
+  delete process.env.ELEVENLABS_VOICE_ID;
+  assert.equal(voicePlan({ brand: 'therapy', scenes: FIVE }).voiceId, THERAPY_VOICE_ID);
+  delete process.env.ELEVENLABS_CHAOS_VOICE_ID;
+  assert.throws(() => voicePlan({ brand: 'chaos', scenes: FIVE }), /ELEVENLABS_CHAOS_VOICE_ID/);
 }));

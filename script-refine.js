@@ -55,7 +55,8 @@ function knownFacts(input) {
   return {
     name: clip(body.name || body.person, 120),
     date: clip(body.date || body.when, 80),
-    place: clip(body.place, 120)
+    place: clip(body.place, 120),
+    note: clip(body.note || body.summary, 280)
   };
 }
 
@@ -68,9 +69,10 @@ function buildPrompt(profile, draft, facts) {
     `İsim: ${known.name || 'yok'}`,
     `Zaman: ${known.date || 'yok'}`,
     `Yer: ${known.place || 'yok'}`,
+    known.note ? `Konu notu. Cümlelerini kopyalama, yalnızca ne hakkında olduğunu hatırla: ${known.note}` : '',
     'Ham taslak:',
     draft
-  ].join('\n\n');
+  ].filter(Boolean).join('\n\n');
 }
 
 async function refineScript(input, deps) {

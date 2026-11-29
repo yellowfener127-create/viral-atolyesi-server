@@ -1,7 +1,7 @@
 /**
  * Epoch, Therapy ve Chaos için anlatıcı profili.
  * Mevcut belgesel ve Reels indirme sesini değiştirmez.
- * Ses kimliği okunurken marka değişkeni, yoksa ELEVENLABS_VOICE_ID kullanılır.
+ * Epoch ve Therapy boşsa yerleşik ses kullanılır. Chaos boşsa ELEVENLABS_VOICE_ID kullanılır.
  */
 
 const ALLOWED_MODELS = Object.freeze(['eleven_multilingual_v2', 'eleven_v3']);
@@ -44,6 +44,7 @@ function resolveModelId(explicit) {
 }
 
 const EPOCH_VOICE_ID = 'G4MBEL8urIiRY12lcDzS';
+const THERAPY_VOICE_ID = 'HzpAee5YG5VpNulBPM3I';
 
 const VOICE = {
   epoch: Object.freeze({
@@ -127,7 +128,7 @@ function narrationForBrand(raw) {
 
 function voiceSources(id) {
   const names = [`ELEVENLABS_${id.toUpperCase()}_VOICE_ID`];
-  if (id !== 'epoch') names.push('ELEVENLABS_VOICE_ID');
+  if (id === 'chaos') names.push('ELEVENLABS_VOICE_ID');
   return names;
 }
 
@@ -135,6 +136,7 @@ function brandVoiceId(id) {
   const fromEnv = readVoiceId(voiceSources(id));
   if (fromEnv) return fromEnv;
   if (id === 'epoch') return EPOCH_VOICE_ID;
+  if (id === 'therapy') return THERAPY_VOICE_ID;
   return '';
 }
 
@@ -161,6 +163,7 @@ module.exports = {
   brandId,
   brandProfile,
   EPOCH_VOICE_ID,
+  THERAPY_VOICE_ID,
   copyVoiceSettings,
   narrationForBrand
 };
