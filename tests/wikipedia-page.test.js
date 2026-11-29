@@ -149,3 +149,10 @@ test('a topic search keeps incident stories and drops a bare definition', () => 
   assert.equal(wiki.storyFromArticle('Psikoloji Tarihi', 'Psikoloji, davranış ve zihinsel süreçlerin bilimsel incelenmesi olarak tanımlanır.', 'experimental psychology'), null);
   assert.equal(wiki.storyFromArticle('Experimental psychology', 'Experimental psychology is the scientific study of behavior. Researchers observe how people think.', 'Experimental psychology'), null);
 });
+
+test('a wikipedia credit keeps the page link and the license note', () => {
+  const credit = wiki.wikiCredit('https://en.wikipedia.org/wiki/List_of_unusual_deaths');
+  assert.match(credit, /https:\/\/en\.wikipedia\.org\/wiki\/List_of_unusual_deaths/);
+  assert.match(credit, /Wikipedia, CC BY-SA 4\.0/);
+  assert.equal(wiki.wikiCredit('https://example.com/wiki/Page'), '');
+});

@@ -80,6 +80,7 @@ function geminiInstruction(id, speed) {
     `Sen ${id} markasının anlatıcısısın. ${CHARACTER[id]}`,
     'Ses karanlık, öğretici veya enerjik olabilir. Metnin kendisi düz kalsın. Masal, şiir veya mecaz olmasın.',
     'Kullanıcının anlattığı olayı aynı sırayla, düz konuşma İngilizcesiyle yaz.',
+    'Kaynak metinde olmayan niyet, duygu, karakter yorumu veya psikoloji ekleme. Taslak söylemiyorsa wanted, felt, believed, obsessed veya benzeri bir iç dünya yazma.',
     'Olayı masala çevirme. Mecaz, ahlak dersi, gölge, günah, hayalet, illüzyon veya fable ekleme. Taslakta olmayan felsefi soru sorma.',
     'Taslak bir soruyla açılıyorsa o soruyu düz kelimelerle koru. Onu bilmeceye çevirme.',
     'Yeni bir kişi, yeni bir son veya taslakta olmayan bir neden ekleme.',

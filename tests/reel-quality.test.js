@@ -127,4 +127,11 @@ test('human ratio, vehicle lock and graphic wording stay nonviolent', () => {
   assert.ok(quality.communityIssues([{ image_prompt: 'how to make a bomb in a kitchen' }]).includes('community_harm'));
   assert.match(quality.issueNote(['community_graphic']), /killed instantly/);
   assert.equal(quality.hookVariants('He drove home.').length, 3);
+  assert.match(quality.characterLock('A 22-year-old girl with red hair walked in.'), /22-year-old girl with red hair/);
+  assert.match(quality.softenHook('Buried alive by friends'), /buried in the sand/i);
+  assert.doesNotMatch(quality.softenHook('Buried alive by friends'), /by friends/i);
+  const locked = [{ narration: 'A 22-year-old girl with red hair walked in.', shots: [{ visual_prompt: 'A street.' }, { visual_prompt: 'A room.' }] }];
+  quality.lockCharacter(locked);
+  assert.match(locked[0].shots[0].visual_prompt, /same person/);
+  assert.match(locked[0].shots[1].visual_prompt, /red hair/);
 });

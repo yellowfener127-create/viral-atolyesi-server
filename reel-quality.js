@@ -80,6 +80,7 @@ function trueEventPrompt(reading, language, note, options) {
     'If the reading is short, open the same event with the ordinary moment around it until the script reaches 70 to 110 spoken words. Say where the person was, what they were doing, and how the thing reached them.',
     'A line like "a helicopter hit his head" can become "he was walking down the road when a helicopter lost altitude and fell onto him."',
     'Keep the same people, the same outcome, and the same cause. Do not invent a new person, a new ending, a court result, a date, or a different cause.',
+    'Do not add an intention, an emotion, a character judgment, or a psychological reading that the reading does not already state.',
     `Narration language: ${language}.`,
     'Five scenes. The five narrations together stay between 70 and 110 spoken words.',
     'Scene 1 is one sentence of 6 to 16 words. Start with He, She, They, A, The, or a name from the reading, then the stake. Do not start with Accidentally, Suddenly, or a bare verb. Do not use the words decapitated or headless. Use "killed instantly" instead.',
@@ -305,6 +306,43 @@ function ensureHumanRatio(scenes) {
   return humanRatio(scenes);
 }
 
+function characterLock(text) {
+  const spoken = String(text || '');
+  const age = (spoken.match(/\b(\d{1,2})[- ]year[- ]old\b/i) || [])[1] || '';
+  const hairMatch = spoken.match(/\b(red|blonde|blond|black|brown|gray|grey|white)[- ]haired\b|\b(red|blonde|blond|black|brown|gray|grey|white) hair\b/i);
+  const hair = hairMatch ? String(hairMatch[1] || hairMatch[2] || '').toLowerCase() : '';
+  const child = /\b(child|children|boy|girl|kid)\b/i.test(spoken);
+  const female = /\b(she|her|hers|woman|women|girl|girls)\b/i.test(spoken);
+  const male = /\b(he|him|his|man|men|boy|boys)\b/i.test(spoken);
+  let person = '';
+  if (female && !male) person = child || (age && Number(age) < 18) ? 'girl' : 'woman';
+  else if (male && !female) person = child || (age && Number(age) < 18) ? 'boy' : 'man';
+  const bits = [age ? `${age}-year-old` : '', person, hair ? `with ${hair} hair` : ''].filter(Boolean);
+  if (!bits.length) return 'The same person stays the same gender and age in every photograph. Do not turn them into a different person.';
+  return `The same person in every photograph: a ${bits.join(' ')}. Do not change their gender, age, or hair.`;
+}
+
+function lockCharacter(scenes) {
+  const spoken = (scenes || []).map((scene) => scene && scene.narration).join(' ');
+  const line = characterLock(spoken);
+  (scenes || []).forEach((scene) => {
+    (scene.shots || []).forEach((shot) => {
+      const prompt = String(shot.visual_prompt || '');
+      if (!prompt || prompt.includes('The same person')) return;
+      shot.visual_prompt = `${line} ${prompt}`;
+    });
+  });
+  return line;
+}
+
+function softenHook(text) {
+  return String(text || '')
+    .replace(/\bburied alive by (?:his |her |their )?friends\b/gi, 'was buried in the sand')
+    .replace(/\b(?:murdered|killed) by (?:his |her |their )?(?:friends|classmates)\b/gi, 'died')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function lockLighting(scenes) {
   const spoken = (scenes || []).map((scene) => scene.narration).join(' ');
   const night = /\b(evening|night|dark)\b/i.test(spoken);
@@ -384,6 +422,9 @@ module.exports = {
   shotCountFor,
   calmText,
   ensureHumanRatio,
+  characterLock,
+  lockCharacter,
+  softenHook,
   lockLighting,
   lockVehicle,
   humanRatio,

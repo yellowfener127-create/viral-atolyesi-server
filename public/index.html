@@ -2404,6 +2404,7 @@ const WIKI_PICKS = [
 ];
 let wikiRows = [];
 let wikiPageTitle = "";
+let wikiPageUrl = "";
 let wikiUsed = [];
 let wikiLinks = [];
 let wikiOpenQuery = "";
@@ -2558,6 +2559,7 @@ async function loadWikiPage(title, channel) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
     wikiPageTitle = data.title || query;
+    wikiPageUrl = String(data.url || "").trim();
     wikiRows = Array.isArray(data.rows) ? data.rows : [];
     wikiLinks = Array.isArray(data.links) ? data.links : [];
     wikiRows.forEach((row) => {
@@ -2803,6 +2805,14 @@ function wikiStoryText(row) {
   return [heading, row.story].filter(Boolean).join("\n\n");
 }
 
+const WIKI_HOOK_SYSTEM = "You write the on-screen hook and the caption for one true-event reel. Output exactly HOOK, CAPTION, and HASHTAGS. The hook is one English line, 53 characters maximum including one emoji. Do not accuse a child, a real victim, their friends, or bystanders. Do not assign guilt or a motive the script does not state. Do not write \"buried alive by friends\" or any line that blames the people who were there. State what happened. The caption is one or two English sentences. No hashtags inside the caption. Then exactly 5 subject hashtags.";
+
+function wikiCredit(url) {
+  const link = String(url || "").trim();
+  if (!/^https:\/\/(?:[a-z0-9-]+\.)?wikipedia\.org\/wiki\/\S+$/i.test(link)) return "";
+  return "Source: " + link + " · Wikipedia, CC BY-SA 4.0";
+}
+
 function wikiBrand(channel) {
   if (channel === "chaos") return "kaos";
   if (channel === "therapy") return "terapi";
@@ -2964,6 +2974,7 @@ async function enqueueWikiRow(id) {
     existing.opening = opening;
     existing.story = story;
     existing.voiceId = wikiQueueVoice();
+    existing.sourceUrl = wikiPageUrl;
     existing.authorDraft = authored;
     existing.authorScenes = authorScenes;
     wikiQueue.splice(wikiQueue.indexOf(existing), 1);
@@ -2976,6 +2987,7 @@ async function enqueueWikiRow(id) {
       channel: channel,
       opening: opening,
       voiceId: wikiQueueVoice(),
+      sourceUrl: wikiPageUrl,
       authorDraft: authored,
       authorScenes: authorScenes,
       status: "queued",
@@ -3124,11 +3136,12 @@ async function produceWikiQueueItemBody(item) {
   item.status = "hook";
   paintWikiQueueButtons();
   const spoken = scenes.map((scene, index) => (index + 1) + ". " + scene.narration).join("\n");
-  const ask = "The spoken script:\n" + spoken + "\nWrite the HOOK, the CAPTION sentences, and exactly 5 hashtags. Do not add any words after the caption emoji.";
-  const reply = await geminiGenerate(keys[0], GEMINI_HOOK_SYSTEM, [{ role: "user", parts: [{ text: ask }] }]);
+  const ask = "The spoken script:\n" + spoken + "\nWrite the HOOK, the CAPTION sentences, and exactly 5 hashtags. Do not accuse a child or a real victim. Do not blame friends or bystanders. Do not write phrases like \"buried alive by friends\". State the event without a motive the script does not state. Do not add any words after the caption emoji.";
+  const reply = await geminiGenerate(keys[0], WIKI_HOOK_SYSTEM, [{ role: "user", parts: [{ text: ask }] }]);
   const split = geminiSplitCopy(reply || "");
   if (!split) throw new Error("Hook ve açıklama ayrılamadı.");
-  const captionText = (split.caption + " " + split.hashtags).trim();
+  const credit = wikiCredit(item.sourceUrl);
+  const captionText = ((split.caption + " " + split.hashtags).trim() + (credit ? " " + credit : "")).trim();
   if (!split.hook || !captionText) throw new Error("Hook ve açıklama boş.");
   item.status = "render";
   paintWikiQueueButtons();

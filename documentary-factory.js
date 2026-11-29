@@ -1967,7 +1967,7 @@ function planFromReelScenes(list) {
     const narration = spokenHookText(scene && scene.narration);
     let image = cleanImagePrompt(scene && (scene.image_prompt || scene.visual_prompt));
     if (!image && narration) {
-      image = `${narration} Show the ordinary people named in this sentence, doing only that action, in the place it names. One vertical photograph. No blood, no corpse, no wound.`;
+      image = `${narration} Show the same person from this film, doing only that action, in the place it names. Keep their gender, age, and hair identical in every photograph. One vertical photograph. No blood, no corpse, no wound.`;
     }
     const anchor = String(scene && scene.anchor_words || '').replace(/\s+/g, ' ').trim().slice(0, 80);
     return {

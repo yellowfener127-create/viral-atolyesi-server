@@ -741,6 +741,12 @@ function saveUsedStory(entry, file) {
   return { ok: true, story: saved, stories: list };
 }
 
+function wikiCredit(url) {
+  const link = String(url || '').trim();
+  if (!/^https:\/\/(?:[a-z0-9-]+\.)?wikipedia\.org\/wiki\/\S+$/i.test(link)) return '';
+  return `Source: ${link} · Wikipedia, CC BY-SA 4.0`;
+}
+
 module.exports = {
   USED_FILE,
   resolveWikiTarget,
@@ -752,5 +758,6 @@ module.exports = {
   readOpenPage,
   saveOpenPage,
   saveUsedStory,
-  storyId
+  storyId,
+  wikiCredit
 };

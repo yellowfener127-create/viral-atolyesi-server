@@ -338,6 +338,7 @@ async function produceRecipe(opts, config, deps) {
     plan.scenes.forEach((scene) => {
       (scene.shots || []).forEach((shot) => { shot.visual_prompt = reelQuality.calmText(shot.visual_prompt); });
     });
+    reelQuality.lockCharacter(plan.scenes);
     reelQuality.lockLighting(plan.scenes);
     reelQuality.lockVehicle(plan.scenes);
     reelQuality.ensureHumanRatio(plan.scenes, 0.4);

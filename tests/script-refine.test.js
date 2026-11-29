@@ -49,6 +49,7 @@ test('brand voice settings stay on the requested Pro values', () => {
   assert.equal(chaos.voiceSettings.speed, 1.08);
   assert.match(chaos.geminiInstruction, /Tam 5 sahne/);
   assert.match(chaos.geminiInstruction, /\?/);
+  assert.match(epoch.geminiInstruction, /psikoloji ekleme/);
   assert.match(epoch.geminiInstruction, /masala çevirme/);
   assert.match(epoch.geminiInstruction, /düz kelimelerle/);
 });

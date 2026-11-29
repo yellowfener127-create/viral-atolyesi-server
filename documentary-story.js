@@ -324,6 +324,7 @@ function momentShotPrompt(narration, count) {
     'Each photograph is the instant being spoken in its own stretch. Simulate that moment. Do not illustrate a different part of the story.',
     'Count the people that stretch names. Put exactly that many ordinary people in the frame, in the place the line puts them. Not silhouettes, not a crowd, and not a missing person.',
     'Describe each person by their role and the action the line gives them, so the photograph shows that person doing that action.',
+    'One film has one main person. Keep that person the same gender, age, and hair in every photograph. Use only appearance facts the script states. Do not invent a different person, and do not turn a girl into a boy or a boy into a girl.',
     'A driving line shows the driver as a normal person in the driver seat, doing what the line says. A passenger who is in that line sits beside them and does what the line says.',
     'A discovery line shows the person who finds the scene, a normal person, doing that discovery.',
     'Never depict blood, a corpse, a wound, or a severed body. If the spoken action is the injury, show the people just before the impact, still whole, doing the action that leads to it.',

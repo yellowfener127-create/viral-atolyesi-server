@@ -38,6 +38,7 @@ const { fileNameFor } = require('./documentary-meta');
 const { stampDay } = require('./documentary-job');
 const publishQueue = require('./publish-queue');
 const wikiPages = require('./wikipedia-page');
+const reelQuality = require('./reel-quality');
 const scriptRefine = require('./script-refine');
 const { narrationForBrand, BrandProfileError } = require('./config/brandProfiles');
 const { synthesizeSpeechAligned, ElevenLabsHookError } = require('./elevenlabs-hook');
@@ -2677,13 +2678,14 @@ async function frameReelToBrand(inFile, brand, hookText, captionText) {
   const hasAudio = await probeHasAudio(inFile);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-reel-frame-'));
   const stem = captionAsFileStem(captionText) || String(captionText || '').trim() || `reel_${Date.now()}`;
-  const filenameBase = (safeName(stem).replace(/[. ]+$/g, '') || `reel_${Date.now()}`).slice(0, 160);
+  const nameCap = /CC BY-SA/i.test(stem) ? 240 : 160;
+  const filenameBase = (safeName(stem).replace(/[. ]+$/g, '') || `reel_${Date.now()}`).slice(0, nameCap);
   let framed = path.join(brandDir, filenameBase.toLowerCase().endsWith('.mp4') ? filenameBase : `${filenameBase}.mp4`);
   if (fs.existsSync(framed)) {
     framed = path.join(brandDir, `${filenameBase.replace(/\.mp4$/i, '')}_${Date.now()}.mp4`);
   }
   const hook = {
-    text: String(hookText || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+    text: reelQuality.softenHook(hookText).slice(0, 120),
     bannerY: 0,
     y: 95,
     boxOpacity: 1,
