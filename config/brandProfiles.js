@@ -86,6 +86,37 @@ function geminiInstruction(id, speed) {
   ].join('\n');
 }
 
+function copyVoiceSettings(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const speed = Number(raw.speed);
+  const stability = Number(raw.stability);
+  const similarity = Number(raw.similarity_boost);
+  const style = Number(raw.style);
+  if (![speed, stability, similarity, style].every((value) => Number.isFinite(value))) return null;
+  return {
+    stability,
+    similarity_boost: similarity,
+    style,
+    use_speaker_boost: raw.use_speaker_boost !== false,
+    speed
+  };
+}
+
+function narrationForBrand(raw) {
+  const profile = brandProfile(raw);
+  if (!profile.voiceId) {
+    throw new BrandProfileError(
+      `${profile.name} sesi yok. .env içine ${profile.voiceEnv[0]} yaz. Boşsa ${profile.voiceEnv[1]} kullanılır.`,
+      400
+    );
+  }
+  return {
+    narrator: profile.voiceId,
+    voiceSettings: copyVoiceSettings(profile.voiceSettings),
+    modelId: profile.modelId
+  };
+}
+
 function brandProfile(raw, options) {
   const id = brandId(raw);
   const opts = options || {};
@@ -107,5 +138,7 @@ module.exports = {
   ALLOWED_MODELS,
   BrandProfileError,
   brandId,
-  brandProfile
+  brandProfile,
+  copyVoiceSettings,
+  narrationForBrand
 };

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { brandProfile } = require('../config/brandProfiles');
+const { brandProfile, narrationForBrand, copyVoiceSettings } = require('../config/brandProfiles');
 const { normalizeScenes, refineScript, voicePlan, buildPrompt } = require('../script-refine');
 
 const FIVE = [
@@ -97,6 +97,18 @@ test('refine uses the brand instruction and does not call the network', async ()
   assert.match(seen, /öğretici/);
   assert.match(buildPrompt(brandProfile('epoch'), 'draft'), /masalsı/);
 });
+
+test('brand narration keeps chaos delivery settings for the wikipedia draft', () => withVoiceEnv(() => {
+  process.env.ELEVENLABS_CHAOS_VOICE_ID = 'chaosvoice1234567890';
+  const narration = narrationForBrand('kaos');
+  assert.equal(narration.narrator, 'chaosvoice1234567890');
+  assert.equal(narration.voiceSettings.style, 0.75);
+  assert.equal(narration.voiceSettings.speed, 1.08);
+  assert.equal(copyVoiceSettings({ stability: 'no' }), null);
+  delete process.env.ELEVENLABS_EPOCH_VOICE_ID;
+  delete process.env.ELEVENLABS_VOICE_ID;
+  assert.throws(() => narrationForBrand('epoch'), /ELEVENLABS_EPOCH_VOICE_ID/);
+}));
 
 test('voice plan carries the brand settings and refuses a missing voice', () => withVoiceEnv(async () => {
   process.env.ELEVENLABS_THERAPY_VOICE_ID = 'therapyvoice12345678';

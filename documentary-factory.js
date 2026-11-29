@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
+const { copyVoiceSettings } = require('./config/brandProfiles');
 const {
   synthesizeSpeechAligned,
   spokenHookText,
@@ -1810,6 +1811,8 @@ async function produceDocumentaryLegacy({
   geminiKey,
   narrator,
   elevenKey,
+  voiceSettings,
+  ttsModel,
   ffmpegPath,
   ffprobePath,
   outFile
@@ -1841,7 +1844,8 @@ async function produceDocumentaryLegacy({
       outDir: input.outDir,
       fileName: input.fileName,
       voiceId: narratorVoice.id,
-      voiceSettings: DOC_VOICE_SETTINGS,
+      voiceSettings: copyVoiceSettings(voiceSettings) || DOC_VOICE_SETTINGS,
+      modelId: ttsModel || undefined,
       apiKey: documentaryKey,
       cache: true
     };
@@ -2090,6 +2094,7 @@ async function produceDocumentary(opts) {
     resolveDocVoice,
     shapeNarration,
     DOC_VOICE_SETTINGS,
+    copyVoiceSettings,
     DOC_VOICES,
     isVoiceFallbackError,
     synthesizeSpeechAligned,

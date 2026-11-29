@@ -304,6 +304,11 @@
   .wiki-actions .tool-btn{width:100%;padding:8px 10px;font-size:12px}
   .wiki-queue-channel,.wiki-queue-opening{width:100%;margin:0}
   .wiki-queue-opening{min-height:52px;resize:vertical}
+  .wiki-draft{border:1px solid var(--border);border-radius:10px;padding:8px;background:#12141c}
+  .wiki-draft summary{cursor:pointer;font-size:12px;font-weight:700}
+  .wiki-draft .tool-desc{margin:6px 0}
+  .wiki-draft textarea{margin-top:4px}
+  .wiki-scene{display:block;font-size:11px;color:var(--muted);margin-top:6px}
   .wiki-queue-error{margin-top:2px;font-size:11px;line-height:1.35;color:#ffb4b4}
   .wiki-queue-ok{margin-top:2px;font-size:11px;line-height:1.35;color:#b7f5c8}
   .wiki-used-pill{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;background:rgba(124,107,255,.28);color:#e4e0ff;font-size:11px;font-weight:700}
@@ -2428,6 +2433,10 @@ function wireWikiTable() {
     if (mark) toggleWikiMark(mark.getAttribute("data-wiki-mark"));
     if (send) sendWikiToReel(send.getAttribute("data-wiki-send"));
     if (queue) enqueueWikiRow(queue.getAttribute("data-wiki-queue"));
+    const refine = event.target.closest("[data-wiki-refine]");
+    const speak = event.target.closest("[data-wiki-speak]");
+    if (refine) refineWikiDraft(refine.getAttribute("data-wiki-refine"));
+    if (speak) speakWikiDraft(speak.getAttribute("data-wiki-speak"));
   });
   body.addEventListener("change", (event) => {
     const channel = event.target.closest("[data-wiki-channel]");
@@ -2436,8 +2445,17 @@ function wireWikiTable() {
   });
   body.addEventListener("input", (event) => {
     const opening = event.target.closest("[data-wiki-opening]");
-    if (!opening) return;
-    rememberWikiDraft(opening.getAttribute("data-wiki-opening"), { opening: opening.value });
+    if (opening) rememberWikiDraft(opening.getAttribute("data-wiki-opening"), { opening: opening.value });
+    const script = event.target.closest("[data-wiki-draft]");
+    if (script) rememberWikiDraft(script.getAttribute("data-wiki-draft"), { script: script.value });
+    const scene = event.target.closest("[data-wiki-scene]");
+    if (scene) {
+      const id = scene.getAttribute("data-wiki-scene");
+      const index = Number(scene.getAttribute("data-scene-index"));
+      const current = wikiDraftOf(id).scenes.slice();
+      current[index] = scene.value;
+      rememberWikiDraft(id, { scenes: current });
+    }
   });
 }
 
@@ -2605,6 +2623,7 @@ function renderWikiRows() {
       "<td><div class=\"wiki-actions\">" +
         wikiChannelSelect(row.id, draft.channel) +
         "<textarea class=\"tool-input wiki-queue-opening\" data-wiki-opening=\"" + wikiEsc(row.id) + "\" maxlength=\"500\" placeholder=\"Başta söylenecek söz\">" + wikiEsc(draft.opening) + "</textarea>" +
+        wikiDraftPanel(row.id, draft) +
         "<button type=\"button\" class=\"tool-btn\" data-wiki-queue=\"" + wikiEsc(row.id) + "\">" + wikiEsc(wikiQueueButtonLabel(queued)) + "</button>" +
         "<div class=\"wiki-queue-note\" data-wiki-note=\"" + wikiEsc(row.id) + "\"></div>" +
         "<button type=\"button\" class=\"tool-btn\" data-wiki-mark=\"" + wikiEsc(row.id) + "\">" + markLabel + "</button>" +
@@ -2659,7 +2678,42 @@ let wikiQueueRunning = false;
 const wikiQueuePending = {};
 
 function wikiDraftOf(id) {
-  return Object.assign({ channel: "epoch", opening: "" }, wikiDraft[id]);
+  const saved = wikiDraft[id] || {};
+  const scenes = Array.isArray(saved.scenes) ? saved.scenes.slice(0, 5) : [];
+  while (scenes.length < 5) scenes.push("");
+  return Object.assign({ channel: "epoch", opening: "", script: "" }, saved, { scenes: scenes });
+}
+
+function wikiDraftPanel(id, draft) {
+  const labels = ["Giriş", "Gelişme", "Kırılma", "Gelişme", "Sonuç"];
+  const scenes = draft.scenes || ["", "", "", "", ""];
+  const open = String(draft.script || "").trim() || scenes.some((line) => String(line || "").trim());
+  const boxes = labels.map((label, index) =>
+    "<label class=\"wiki-scene\">Sahne " + (index + 1) + " · " + label +
+    "<textarea class=\"tool-input\" rows=\"2\" data-wiki-scene=\"" + wikiEsc(id) + "\" data-scene-index=\"" + index + "\">" +
+    wikiEsc(scenes[index] || "") + "</textarea></label>"
+  ).join("");
+  return "<details class=\"wiki-draft\"" + (open ? " open" : "") + ">" +
+    "<summary>Kendi taslağım</summary>" +
+    "<div class=\"tool-desc\">Listeyi oku, sahneyi kendi cümlenle yaz. Gemini yalnızca düzeltir ve 5 sahneye böler. Soru, şaşırma ve espride ?, ! ve ... bırak; okuma o işaretlere göre ton değiştirir.</div>" +
+    "<textarea class=\"tool-input\" rows=\"4\" maxlength=\"4000\" data-wiki-draft=\"" + wikiEsc(id) + "\" placeholder=\"Soru sor, şaşır, espriyi burada kur.\">" + wikiEsc(draft.script || "") + "</textarea>" +
+    "<button type=\"button\" class=\"tool-btn\" data-wiki-refine=\"" + wikiEsc(id) + "\">5 sahneye böl</button>" +
+    boxes +
+    "<button type=\"button\" class=\"tool-btn\" data-wiki-speak=\"" + wikiEsc(id) + "\">Tonu dinle</button>" +
+    "<audio data-wiki-audio=\"" + wikiEsc(id) + "\" controls style=\"display:none;width:100%\"></audio>" +
+    "<div class=\"wiki-queue-note\" data-wiki-tone=\"" + wikiEsc(id) + "\"></div>" +
+    "</details>";
+}
+
+function wikiSceneLines(id) {
+  return Array.from(document.querySelectorAll("[data-wiki-scene=\"" + id + "\"]"))
+    .sort((a, b) => Number(a.getAttribute("data-scene-index")) - Number(b.getAttribute("data-scene-index")))
+    .map((node) => String(node.value || "").replace(/\s+/g, " ").trim());
+}
+
+function wikiToneNote(id, text) {
+  const note = document.querySelector("[data-wiki-tone=\"" + id + "\"]");
+  if (note) note.textContent = text;
 }
 
 function rememberWikiDraft(id, patch) {
@@ -2753,6 +2807,96 @@ async function waitDocumentaryIdle() {
   throw new Error("Üretim kilidi açılmadı.");
 }
 
+async function refineWikiDraft(id) {
+  const box = document.querySelector("[data-wiki-draft=\"" + id + "\"]");
+  const channelBox = document.querySelector("[data-wiki-channel=\"" + id + "\"]");
+  const draftText = String((box && box.value) || wikiDraftOf(id).script || "").trim();
+  const brand = String((channelBox && channelBox.value) || wikiDraftOf(id).channel || "epoch");
+  if (draftText.length < 8) {
+    wikiToneNote(id, "Taslak en az bir cümle olsun.");
+    return;
+  }
+  const keys = geminiKeysInOrder();
+  if (!keys.length) {
+    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+    return;
+  }
+  const button = document.querySelector("[data-wiki-refine=\"" + id + "\"]");
+  if (button) { button.disabled = true; button.textContent = "Bölünüyor…"; }
+  wikiToneNote(id, "Gemini taslağı bu kanalın anlatıcısına göre düzeltiyor.");
+  try {
+    let res;
+    let data = {};
+    for (let i = 0; i < keys.length; i++) {
+      res = await fetch(LOCAL_API + "/api/refine-script", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brand: brand, draftText: draftText, gemini_api_key: keys[i] })
+      });
+      data = await res.json().catch(() => ({}));
+      const errText = (data && data.error) ? data.error : "";
+      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === keys.length - 1) break;
+    }
+    if (!res || !res.ok || !data.ok || !Array.isArray(data.scenes) || data.scenes.length !== 5) {
+      throw new Error((data && data.error) ? data.error : "5 sahne gelmedi.");
+    }
+    rememberWikiDraft(id, { script: draftText, channel: brand, scenes: data.scenes.slice() });
+    data.scenes.forEach((line, index) => {
+      const scene = document.querySelector("[data-wiki-scene=\"" + id + "\"][data-scene-index=\"" + index + "\"]");
+      if (scene) scene.value = line;
+    });
+    wikiToneNote(id, "5 sahne hazır. Düzelt, tonu dinle, sonra kuyruğa ekle.");
+  } catch (e) {
+    wikiToneNote(id, "Hata: " + ((e && e.message) ? e.message : String(e)));
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "5 sahneye böl"; }
+  }
+}
+
+async function speakWikiDraft(id) {
+  const lines = wikiSceneLines(id);
+  if (lines.length !== 5 || lines.some((line) => !line)) {
+    wikiToneNote(id, "Önce 5 sahne dolu olmalı.");
+    return;
+  }
+  const channelBox = document.querySelector("[data-wiki-channel=\"" + id + "\"]");
+  const brand = String((channelBox && channelBox.value) || wikiDraftOf(id).channel || "epoch");
+  const button = document.querySelector("[data-wiki-speak=\"" + id + "\"]");
+  if (button) { button.disabled = true; button.textContent = "Okunuyor…"; }
+  wikiToneNote(id, "Seçili kanalın ses ayarıyla okunuyor.");
+  try {
+    const res = await fetch(LOCAL_API + "/api/voice-script", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brand: brand,
+        scenes: lines,
+        elevenlabs_api_key: docElevenKeySaved()
+      })
+    });
+    const type = String(res.headers.get("content-type") || "");
+    if (!res.ok || type.indexOf("audio") === -1) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    }
+    const blob = await res.blob();
+    const audio = document.querySelector("[data-wiki-audio=\"" + id + "\"]");
+    if (audio) {
+      if (audio.dataset.url) URL.revokeObjectURL(audio.dataset.url);
+      const url = URL.createObjectURL(blob);
+      audio.dataset.url = url;
+      audio.src = url;
+      audio.style.display = "block";
+      audio.play().catch(() => {});
+    }
+    wikiToneNote(id, "Ton hazır. Soru ve espri işaretleri bu okumada duruyor.");
+  } catch (e) {
+    wikiToneNote(id, "Hata: " + ((e && e.message) ? e.message : String(e)));
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Tonu dinle"; }
+  }
+}
+
 async function enqueueWikiRow(id) {
   const row = wikiRows.find((item) => item.id === id);
   if (!row || wikiQueuePending[id]) return;
@@ -2772,6 +2916,17 @@ async function enqueueWikiRow(id) {
     if (msg) msg.textContent = "Bu satır kuyruğa eklenemedi: hikâye çok kısa.";
     return;
   }
+  const scriptBox = document.querySelector("[data-wiki-draft=\"" + id + "\"]");
+  const script = String((scriptBox && scriptBox.value) || draft.script || "").trim();
+  const lines = wikiSceneLines(id);
+  const authored = lines.length === 5 && lines.every(Boolean);
+  if (script && !authored) {
+    delete wikiQueuePending[id];
+    const msg = document.getElementById("wikiMsg");
+    if (msg) msg.textContent = "Taslağı önce 5 sahneye böl. Kuyruk senin cümlelerini öyle kullanır.";
+    return;
+  }
+  const authorScenes = authored ? lines.map((narration) => ({ narration: narration })) : null;
   const keys = geminiKeysInOrder();
   if (!keys.length) {
     delete wikiQueuePending[id];
@@ -2788,6 +2943,8 @@ async function enqueueWikiRow(id) {
     existing.opening = opening;
     existing.story = story;
     existing.voiceId = wikiQueueVoice();
+    existing.authorDraft = authored;
+    existing.authorScenes = authorScenes;
     wikiQueue.splice(wikiQueue.indexOf(existing), 1);
     wikiQueue.push(existing);
   } else {
@@ -2798,6 +2955,8 @@ async function enqueueWikiRow(id) {
       channel: channel,
       opening: opening,
       voiceId: wikiQueueVoice(),
+      authorDraft: authored,
+      authorScenes: authorScenes,
       status: "queued",
       error: "",
       saved: ""
@@ -2837,12 +2996,14 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
         body: JSON.stringify({
           topic: String(scenes[0].narration || item.story).slice(0, 90),
           story_text: item.story,
-          opening_text: item.opening || "",
+          opening_text: item.authorDraft ? "" : (item.opening || ""),
           script_scenes: scenes,
           music_mood: musicMood || "",
           lang: "en",
           channel: item.channel,
-          voice_id: reelDownloadVoiceId(),
+          voice_id: item.authorDraft ? "" : reelDownloadVoiceId(),
+          brand_voice: item.authorDraft ? item.channel : "",
+          author_draft: item.authorDraft === true,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
@@ -2917,6 +3078,11 @@ async function produceWikiQueueItemBody(item) {
   item.status = "script";
   item.error = "";
   paintWikiQueueButtons();
+  let scenes;
+  let musicMood = "";
+  if (item.authorDraft && Array.isArray(item.authorScenes) && item.authorScenes.length === 5) {
+    scenes = item.authorScenes;
+  } else {
   let scriptRes;
   let script = {};
   for (let i = 0; i < keys.length; i++) {
@@ -2930,8 +3096,10 @@ async function produceWikiQueueItemBody(item) {
     if ((scriptRes.ok && script.ok) || !docGeminiRetryable(scriptRes.status, errText) || i === keys.length - 1) break;
   }
   if (!scriptRes.ok || !script.ok) throw new Error((script && script.error) ? script.error : "Senaryo yazılamadı.");
-  const scenes = script.scenes_en;
+  scenes = script.scenes_en;
+  musicMood = script.music_mood || "";
   if (!Array.isArray(scenes) || scenes.length !== 5) throw new Error("Senaryo 5 sahne gelmedi.");
+  }
   item.status = "hook";
   paintWikiQueueButtons();
   const spoken = scenes.map((scene, index) => (index + 1) + ". " + scene.narration).join("\n");
@@ -2944,7 +3112,7 @@ async function produceWikiQueueItemBody(item) {
   item.status = "render";
   paintWikiQueueButtons();
   paintReelProgress(4, "Hazırlanıyor");
-  item.saved = await postWikiDocumentary(item, scenes, script.music_mood, split.hook, captionText);
+  item.saved = await postWikiDocumentary(item, scenes, musicMood, split.hook, captionText);
   paintReelProgress(100, "İndi");
 }
 

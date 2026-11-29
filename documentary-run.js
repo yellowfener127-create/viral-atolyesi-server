@@ -174,7 +174,7 @@ async function produceRecipe(opts, config, deps) {
           plan.words = plan.scenes.reduce((sum, scene) => sum + story.wordCount(scene.narration), 0);
         }
       }
-      if (config.reel_true_event !== false) {
+      if (config.reel_true_event !== false && !opts.authorDraft) {
         const spokenReview = reelQuality.structureIssues(plan.scenes, { ...config, source: pastedStory })
           .filter((item) => !String(item).startsWith('word count') && !String(item).startsWith('community_'));
         if (spokenReview.length) {
@@ -185,7 +185,7 @@ async function produceRecipe(opts, config, deps) {
         throw new deps.DocumentaryError('Senaryo 5 sahneden oluşmalı.', 422);
       }
       const openingRaw = String(opts.openingText || '').replace(/\s+/g, ' ').trim();
-      if (openingRaw) {
+      if (openingRaw && !opts.authorDraft) {
         if (openingRaw.length > 500) throw new deps.DocumentaryError('İlk cümle 500 karakterden kısa olsun.', 400);
         const translated = await deps.askGeminiJson(opts.geminiKey, story.reelOpeningPrompt(openingRaw), story.REEL_OPENING_SCHEMA);
         const english = story.spokenOpening(translated && translated.english);
@@ -236,16 +236,17 @@ async function produceRecipe(opts, config, deps) {
   }
 
   const reelCut = Boolean(pastedStory || givenScenes);
+  const voiceBase = (deps.copyVoiceSettings && deps.copyVoiceSettings(opts.voiceSettings)) || deps.DOC_VOICE_SETTINGS;
   async function narrate(text, fileName, voiceSettings) {
     const request = {
       text,
       outDir: path.join(dir, 'audio'),
       fileName,
       voiceId: narratorVoice.id,
-      voiceSettings: voiceSettings || deps.DOC_VOICE_SETTINGS,
+      voiceSettings: voiceSettings || voiceBase,
       apiKey: documentaryKey,
       cache: true,
-      modelId: config.TTS_MODEL
+      modelId: opts.ttsModel || config.TTS_MODEL
     };
     try {
       return await deps.synthesizeSpeechAligned(request);
@@ -272,8 +273,8 @@ async function produceRecipe(opts, config, deps) {
     }
     const spoken = deps.shapeNarration(plan.scenes[i].narration, i === 0 ? 'urgent hard' : plan.scenes[i].voice_tone);
     const paced = reelCut && config.reel_true_event !== false
-      ? { ...deps.DOC_VOICE_SETTINGS, speed: reelQuality.voiceSpeed(plan.scenes[i], deps.DOC_VOICE_SETTINGS.speed) }
-      : deps.DOC_VOICE_SETTINGS;
+      ? { ...voiceBase, speed: reelQuality.voiceSpeed(plan.scenes[i], voiceBase.speed) }
+      : voiceBase;
     const speech = await narrate(spoken, `raw_${i}.mp3`, paced);
     const fitted = await deps.fitNarration(ffmpegBin, ffprobe, speech.filePath, speech.words, plan.scenes[i].narration, path.join(dir, 'audio', `fit_${i}.mp3`), { keepOpeningPause: false });
     const breathed = await deps.breatheSentences(ffmpegBin, ffprobe, path.join(dir, 'audio', `fit_${i}.mp3`), fitted.words, plan.scenes[i].narration, audioFile);

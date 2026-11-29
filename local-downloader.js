@@ -39,6 +39,7 @@ const { stampDay } = require('./documentary-job');
 const publishQueue = require('./publish-queue');
 const wikiPages = require('./wikipedia-page');
 const scriptRefine = require('./script-refine');
+const { narrationForBrand, BrandProfileError } = require('./config/brandProfiles');
 const { synthesizeSpeechAligned, ElevenLabsHookError } = require('./elevenlabs-hook');
 
 const app = express();
@@ -2742,6 +2743,17 @@ app.post('/documentary', async (req, res) => {
   const hasFfmpeg = await existsOnPath('ffmpeg');
   const hasFfprobe = await existsOnPath('ffprobe');
   if (!hasFfmpeg || !hasFfprobe) return res.status(500).json({ error: 'ffmpeg/ffprobe bulunamadı.' });
+  const authorDraft = req.body?.author_draft === true || req.body?.authorDraft === true;
+  const brandVoice = String(req.body?.brand_voice || req.body?.brandVoice || '').trim();
+  let brandNarration = null;
+  if (brandVoice) {
+    try {
+      brandNarration = narrationForBrand(brandVoice);
+    } catch (err) {
+      const code = err instanceof BrandProfileError && err.statusCode ? err.statusCode : 400;
+      return res.status(code).json({ error: (err && err.message) ? err.message : 'Marka sesi yok.' });
+    }
+  }
   __docInProgress = true;
   writeDocActive({ stage: 'topic', state: 'running', outPath: '' });
   const docDir = getMixDir();
@@ -2765,7 +2777,10 @@ app.post('/documentary', async (req, res) => {
       redditId: String(req.body?.reddit_id || req.body?.redditId || '').trim(),
       geminiKey: String(req.body?.gemini_api_key || req.body?.geminiApiKey || '').trim(),
       elevenKey: docKeys.resolveElevenKey(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey),
-      narrator: documentaryFactory.documentaryVoiceFromRequest(req.body).id,
+      narrator: brandNarration ? brandNarration.narrator : documentaryFactory.documentaryVoiceFromRequest(req.body).id,
+      voiceSettings: brandNarration ? brandNarration.voiceSettings : null,
+      ttsModel: brandNarration ? brandNarration.modelId : '',
+      authorDraft: authorDraft,
       jobDir: req.body?.job_dir ? path.join(JOBS_ROOT, path.basename(String(req.body.job_dir))) : undefined,
       fromStage: req.body?.from_stage || undefined,
       onlyScene: Number.isInteger(req.body?.scene) ? req.body.scene : undefined,
