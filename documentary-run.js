@@ -10,6 +10,7 @@ const { buildMetadata } = require('./documentary-meta');
 const { measureFile, parseEbur128 } = require('./documentary-measure');
 const vision = require('./documentary-vision');
 const reelQuality = require('./reel-quality');
+const reelMotion = require('./reel-motion');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -59,6 +60,28 @@ function motionFilter(duration, motion) {
     return `${head}:z='1.32':x='(iw-iw/zoom)*(1-min(1\\,on/${frames}))':y='(ih-ih/zoom)/2',format=yuv420p`;
   }
   return `${head}:z='1.32':x='(iw-iw/zoom)*min(1\\,on/${frames})':y='(ih-ih/zoom)/2',format=yuv420p`;
+}
+
+function stillArgs(image, dest, duration, motion, layout) {
+  return [
+    '-y', '-loop', '1', '-framerate', '30', '-i', image,
+    '-vf', motionFilter(duration, motion) + cardTail(layout),
+    '-t', duration.toFixed(3),
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
+    '-an', '-movflags', '+faststart', dest
+  ];
+}
+
+function motionFitArgs(src, dest, target, sourceSeconds) {
+  const factor = sourceSeconds > 0 ? target / sourceSeconds : 1;
+  const setpts = Math.abs(factor - 1) < 0.02 ? '' : `,setpts=${factor.toFixed(4)}*PTS`;
+  return [
+    '-y', '-i', src,
+    '-vf', `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30${setpts},format=yuv420p`,
+    '-t', target.toFixed(3),
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
+    '-an', '-movflags', '+faststart', dest
+  ];
 }
 
 function cardTail(layout) {
@@ -427,19 +450,41 @@ async function produceRecipe(opts, config, deps) {
   job.markStage(dir, 'images', { state: 'done' });
   job.markStage(dir, 'render', { state: 'running' });
 
+  let motionPlan = null;
+  if (reelCut) {
+    try {
+      motionPlan = await reelMotion.prepare({
+        shots: clock.shots,
+        jobId: path.basename(dir),
+        imagePath: path.join(dir, 'images', 'shot_0.jpg'),
+        rawDest: path.join(dir, 'images', 'shot_0_motion.mp4'),
+        visual: clock.shots[0] && clock.shots[0].visual_prompt
+      });
+    } catch (err) {
+      const message = String(err && err.message || 'hareket klibi yok').replace(/Bearer\s+\S+/gi, 'Bearer').slice(0, 160);
+      console.warn(`[belgesel] hareket klibi atlandı: ${message}`);
+    }
+  }
+
   const segments = [];
   for (let i = 0; i < clock.shots.length; i++) {
     const shot = clock.shots[i];
-    const segment = path.join(dir, 'images', `shot_${i}.mp4`);
     const duration = Math.max(0.4, (shot.end || 0) - (shot.start || 0) || ((shot.local_end || 0) - (shot.local_start || 0)));
-    await ffmpeg(ffmpegBin, [
-      '-y', '-loop', '1', '-framerate', '30', '-i', path.join(dir, 'images', `shot_${i}.jpg`),
-      '-vf', motionFilter(duration, shot.motion) + cardTail(config.layout),
-      '-t', duration.toFixed(3),
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
-      '-an',
-      '-movflags', '+faststart', segment
-    ]);
+    if (motionPlan && i === motionPlan.index && fs.existsSync(motionPlan.raw)) {
+      const rest = duration - motionPlan.cover;
+      const cover = rest > 0.45 ? motionPlan.cover : duration;
+      const motionSeg = path.join(dir, 'images', `shot_${i}_motion_fit.mp4`);
+      await ffmpeg(ffmpegBin, motionFitArgs(motionPlan.raw, motionSeg, cover, motionPlan.seconds));
+      segments.push(motionSeg);
+      if (rest > 0.45) {
+        const restSeg = path.join(dir, 'images', `shot_${i}_rest.mp4`);
+        await ffmpeg(ffmpegBin, stillArgs(path.join(dir, 'images', `shot_${i}.jpg`), restSeg, rest, shot.motion, config.layout));
+        segments.push(restSeg);
+      }
+      continue;
+    }
+    const segment = path.join(dir, 'images', `shot_${i}.mp4`);
+    await ffmpeg(ffmpegBin, stillArgs(path.join(dir, 'images', `shot_${i}.jpg`), segment, duration, shot.motion, config.layout));
     segments.push(segment);
   }
   const listPath = path.join(dir, 'list.txt');
