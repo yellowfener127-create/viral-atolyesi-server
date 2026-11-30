@@ -39,12 +39,11 @@ async function ffmpeg(bin, args) {
   }
 }
 
-function stillPrompt(visual, periodLock, naturalPeople) {
+function stillPrompt(visual, periodLock) {
   const text = String(visual || '');
   const locked = text.indexOf('Period-accurate') < 0 ? text + periodLock : text;
-  if (naturalPeople) return locked;
-  if (!/\b(person|people|man|woman|boy|girl|figure|silhouette|body|driver|passenger|neighbor|corpse|victim|friend)\b/i.test(locked)) return locked;
-  return `${locked} The people are anonymous silhouettes in the scene, not sharp faces and not a portrait.`;
+  if (!reelQuality.shotHasPerson(locked) || locked.includes('The face is clear')) return locked;
+  return `${locked} The face is clear: eyes, nose, mouth, and hair are visible. Not a silhouette and not a blurred face. The same person stays the same. No famous face.`;
 }
 
 function motionFilter(duration, motion) {
@@ -375,13 +374,53 @@ async function produceRecipe(opts, config, deps) {
   job.writeJson(dir, 'timeline.json', clock);
   const seedBase = crypto.createHash('sha256').update(path.basename(dir)).digest().readUInt32BE(0) % 100000;
   const periodLock = ' One single photograph filling the whole vertical frame. One moment. Period-accurate objects only. No modern clothing, eyeglasses, pens, screens, digital interfaces, or modern hats.';
+  const characterFile = path.join(dir, 'images', 'character.jpg');
+  let characterRef = '';
+  const needsPerson = clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
+  if (needsPerson && deps.downloadReferencedStill && opts.geminiKey) {
+    if (rank(from) > rank('images') && fs.existsSync(characterFile)) {
+      characterRef = characterFile;
+    } else {
+      try {
+        const spoken = plan.scenes.map((scene) => scene.narration).join(' ');
+        await deps.downloadReferencedStill({
+          prompt: reelQuality.characterSheetPrompt(reelQuality.characterLock(spoken)),
+          dest: characterFile,
+          apiKey: opts.geminiKey
+        });
+        characterRef = characterFile;
+        console.log('[belgesel] karakter referansı hazır');
+      } catch (err) {
+        const message = String(err && err.message || 'karakter referansı yazılamadı').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 180);
+        console.warn(`[belgesel] karakter referansı atlandı: ${message}`);
+      }
+    }
+  }
+  async function writeShot(prompt, photo, seed) {
+    const useReference = characterRef && reelQuality.shotHasPerson(prompt);
+    if (useReference) {
+      try {
+        await deps.downloadReferencedStill({
+          prompt,
+          dest: photo,
+          reference: characterRef,
+          apiKey: opts.geminiKey
+        });
+        return;
+      } catch (err) {
+        const message = String(err && err.message || 'karakter karesi yazılamadı').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 180);
+        console.warn(`[belgesel] karakter karesi metne düştü: ${message}`);
+      }
+    }
+    await deps.downloadPollinationsStill(prompt, photo, selected, seed, ffmpegBin);
+  }
   for (let i = 0; i < clock.shots.length; i++) {
     const shot = clock.shots[i];
     if (opts.onlyScene != null && shot.scene !== opts.onlyScene) continue;
     const photo = path.join(dir, 'images', `shot_${i}.jpg`);
     if (rank(from) > rank('images') && fs.existsSync(photo) && opts.onlyScene == null) continue;
-    const prompt = stillPrompt(shot.visual_prompt, periodLock, reelCut);
-    await deps.downloadPollinationsStill(prompt, photo, selected, seedBase + i + 1, ffmpegBin);
+    const prompt = stillPrompt(shot.visual_prompt, periodLock);
+    await writeShot(prompt, photo, seedBase + i + 1);
   }
   if (reelCut && config.infographic_shots === 'on') {
     const spoken = plan.scenes.map((scene) => scene.narration).join(' ');
@@ -439,8 +478,8 @@ async function produceRecipe(opts, config, deps) {
       for (const index of redo) {
         const shot = clock.shots[index];
         const photo = path.join(dir, 'images', `shot_${index}.jpg`);
-        const again = stillPrompt(shot.visual_prompt, periodLock, reelCut);
-        await deps.downloadPollinationsStill(again, photo, selected, seedBase + index + 1 + 50000, ffmpegBin);
+        const again = stillPrompt(shot.visual_prompt, periodLock);
+        await writeShot(again, photo, seedBase + index + 1 + 50000);
       }
       job.writeJson(dir, 'vision.json', { frames, redo });
       console.log(`[belgesel] vision kare=8 yeniden=${redo.length}`);

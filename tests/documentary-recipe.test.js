@@ -313,3 +313,35 @@ test('keys are masked and a finished stage can be skipped', () => {
   assert.equal(isFlat(flat), true);
   assert.equal(tooSimilar(hamming(varied, varied) === 0 ? '1111' : '', ''), false);
 });
+
+test('a person shot keeps the reference face and asks for a clear face', async () => {
+  const { downloadReferencedStill } = require('../documentary-factory');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-face-'));
+  const reference = path.join(dir, 'character.jpg');
+  fs.writeFileSync(reference, Buffer.from('reference-face-bytes'));
+  const dest = path.join(dir, 'shot.jpg');
+  const seen = [];
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(2100, 7)]);
+  await downloadReferencedStill({
+    prompt: 'The same girl sits at a wooden table.',
+    dest,
+    reference,
+    apiKey: 'test-key',
+    fetchImpl: async (url, init) => {
+      seen.push(init);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: jpeg.toString('base64') } }] } }] })
+      };
+    }
+  });
+  const body = JSON.parse(seen[0].body);
+  assert.equal(body.generationConfig.imageConfig.aspectRatio, '9:16');
+  assert.match(body.contents[0].parts[0].text, /reference photograph/);
+  assert.match(body.contents[0].parts[0].text, /The face is clear/);
+  assert.match(body.contents[0].parts[0].text, /No blood/);
+  assert.equal(body.contents[0].parts[1].inlineData.data, fs.readFileSync(reference).toString('base64'));
+  assert.equal(seen[0].headers['x-goog-api-key'], 'test-key');
+  assert.ok(fs.statSync(dest).size > 2048);
+});

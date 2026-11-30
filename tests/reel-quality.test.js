@@ -128,6 +128,13 @@ test('human ratio, vehicle lock and graphic wording stay nonviolent', () => {
   assert.match(quality.issueNote(['community_graphic']), /killed instantly/);
   assert.equal(quality.hookVariants('He drove home.').length, 3);
   assert.match(quality.characterLock('A 22-year-old girl with red hair walked in.'), /22-year-old girl with red hair/);
+  assert.match(quality.characterLock('A 22-year-old girl with red hair walked in.'), /The face is clear/);
+  assert.equal(quality.shotHasPerson('The driver sits in the car.'), true);
+  assert.equal(quality.shotHasPerson('An empty road at dusk.'), false);
+  const sheet = quality.characterSheetPrompt(quality.characterLock('A 22-year-old girl with red hair walked in.'));
+  assert.match(sheet, /red hair/);
+  assert.match(sheet, /No blood/);
+  assert.match(sheet, /real named person/);
   assert.match(quality.softenHook('Buried alive by friends'), /buried in the sand/i);
   assert.doesNotMatch(quality.softenHook('Buried alive by friends'), /by friends/i);
   const locked = [{ narration: 'A 22-year-old girl with red hair walked in.', shots: [{ visual_prompt: 'A street.' }, { visual_prompt: 'A room.' }] }];

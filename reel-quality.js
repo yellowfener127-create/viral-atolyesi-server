@@ -318,8 +318,24 @@ function characterLock(text) {
   if (female && !male) person = child || (age && Number(age) < 18) ? 'girl' : 'woman';
   else if (male && !female) person = child || (age && Number(age) < 18) ? 'boy' : 'man';
   const bits = [age ? `${age}-year-old` : '', person, hair ? `with ${hair} hair` : ''].filter(Boolean);
-  if (!bits.length) return 'The same person stays the same gender and age in every photograph. Do not turn them into a different person.';
-  return `The same person in every photograph: a ${bits.join(' ')}. Do not change their gender, age, or hair.`;
+  const face = 'The face is clear: eyes, nose, mouth, and hair are visible. Not a silhouette and not a blurred face.';
+  if (!bits.length) return `The same person stays the same gender and age in every photograph. Do not turn them into a different person. ${face}`;
+  return `The same person in every photograph: a ${bits.join(' ')}. Do not change their gender, age, or hair. ${face}`;
+}
+
+function shotHasPerson(text) {
+  return /\b(person|people|man|woman|boy|girl|child|driver|passenger|neighbor|friend|figure)\b/i.test(String(text || ''));
+}
+
+function characterSheetPrompt(line) {
+  const who = String(line || '').replace(/\s+/g, ' ').trim();
+  return [
+    who || 'One ordinary person. Keep the same gender and age.',
+    'One reference photograph of that one person, waist up, facing the camera.',
+    'Plain soft background. No text, no logo, no second person.',
+    'Use only the appearance already stated. Do not copy a famous person or a real named person.',
+    'No blood, no corpse, no wound, no injury.'
+  ].join(' ');
 }
 
 function lockCharacter(scenes) {
@@ -423,6 +439,8 @@ module.exports = {
   calmText,
   ensureHumanRatio,
   characterLock,
+  shotHasPerson,
+  characterSheetPrompt,
   lockCharacter,
   softenHook,
   lockLighting,

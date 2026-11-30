@@ -19,6 +19,7 @@ const { loadDocConfig } = require('./documentary-config');
 const { averageHash, isFlat, tooSimilar, isStacked } = require('./documentary-image');
 const storyLib = require('./documentary-story');
 const reelQuality = require('./reel-quality');
+const therapyIntro = require('./therapy-intro');
 const { produceRecipe } = require('./documentary-run');
 
 const OUT_W = 1080;
@@ -418,7 +419,7 @@ function imageDetailRules() {
   return [
     'image_prompt is one concrete English frame, not a search keyword and not a caption.',
     'Write 80 to 120 words. Name the place, the era or the hour, the light that belongs there, at least three objects and their condition, what sits closest to the lens, and how far the camera is. Daylight, overcast, fire, candle, and a plain work lamp are allowed when the scene calls for them. Do not force night. Avoid neon, candy colors, and a cheerful advertisement look.',
-    'If a person is in that moment, show each person the line names, in the place the line puts them, as an anonymous silhouette. Not a sharp face, not a portrait, not a full-HD beauty shot. A line with no person does not gain one. No readable text, no logo, no famous face.',
+    'If a person is in that moment, show that one person with a clear face: eyes, nose, mouth, and hair are visible. Not a silhouette and not a blurred face. Not a famous face. A line with no person does not gain one. No readable text and no logo.',
     'Do not add color grading or a style suffix. The editor locks the look.'
   ].join('\n');
 }
@@ -1030,8 +1031,7 @@ function therapyPlanPrompt(topic, language, retryNote) {
     'Tell the documented experiment: who was tested, what the setup was, and what it revealed. Do not invent a new study. Say "research suggests" for the finding. Scene order is the experiment: who was tested, what was done to them, what they did because of that, what was measured. The method causes the result. Do not add a moral the study itself did not show.',
     narrationPerformanceRules(),
     imageDetailRules(),
-    'Keep faces anonymous or in silhouette.',
-    'Example: "A 1971 basement corridor dressed as a prison, seen from inside a cell door at chest height. Numbered steel doors recede on the left, paint chipped around the hinges. One bare bulb hangs close to the lens, its cord frayed, throwing a hard pool of light on cracked concrete and a dented tin cup in the foreground. A figure stands far back, only a silhouette behind frosted glass, one hand flat on the pane. Dust hangs in the bulb light."',
+    'Example: "A 1971 basement corridor dressed as a prison, seen from inside a cell door at chest height. Numbered steel doors recede on the left, paint chipped around the hinges. One bare bulb hangs close to the lens, its cord frayed, throwing a hard pool of light on cracked concrete and a dented tin cup in the foreground. A person stands far back, face small but visible, one hand flat on the pane. Dust hangs in the bulb light."',
     'voice_tone is a short English direction for the narrator, such as "quiet, clinical, pause after the first sentence".',
     'music_mood is exactly one of mystery, epic, sad, science.',
     'mystery is the hidden design of the study. epic is pressure and rupture. sad is the harm left behind. science is the method and the evidence.',
@@ -1063,7 +1063,7 @@ function chaosPlanPrompt(story, language, retryNote) {
     'music_mood is exactly one of mystery, epic, sad, science.',
     'mystery is secrets and dread. epic is pursuit and rupture. sad is loss and aftermath. science is evidence and explanation.',
     'The music bed is chosen from the local suspense library: tension, mystery, dark investigation, intense thriller, and cinematic anxiety. Pick the closest mood.',
-    'Do not ask for famous living people, logos, or copyrighted film stills. Keep faces anonymous.',
+    'Do not ask for famous living people, logos, or copyrighted film stills.',
     'No markdown and no commentary.',
     retryNote ? `Fix: ${retryNote}` : '',
     'Return only a JSON object with music_mood and a scenes array. Each scene has narration, image_prompt, and voice_tone.',
@@ -1359,6 +1359,64 @@ async function downloadPollinationsStill(prompt, dest, channel, seed, ffmpegPath
   }
   const detail = lastErr && lastErr.message ? lastErr.message : 'görsel inemedi';
   throw new DocumentaryError(`Pollinations görseli üretemedi. ${detail}`.slice(0, 400));
+}
+
+function referencePrompt(prompt, hasReference) {
+  const scene = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
+  const lead = hasReference
+    ? 'Use the person in the reference photograph. Keep the same face, age, gender, and hair. Do not invent a different person.'
+    : 'One person only.';
+  return [
+    lead,
+    scene,
+    'The face is clear: eyes, nose, mouth, and hair are visible. Not a silhouette and not a blurred face.',
+    'One vertical photograph. No text, no logo, no watermark.',
+    'No blood, no corpse, no wound, no injury. Do not copy a famous person or a real named person.'
+  ].join(' ');
+}
+
+async function downloadReferencedStill(opts) {
+  const key = String(opts && opts.apiKey || '').trim();
+  if (!key) throw new DocumentaryError('Gemini API anahtarı yok.', 401);
+  const dest = String(opts.dest || '');
+  if (!dest) throw new DocumentaryError('Görsel yolu yok.');
+  const reference = opts.reference && fs.existsSync(opts.reference) ? opts.reference : '';
+  const fetchImpl = opts.fetchImpl || fetch;
+  const parts = [{ text: referencePrompt(opts.prompt, Boolean(reference)) }];
+  if (reference) {
+    const bytes = await fs.promises.readFile(reference);
+    parts.push({ inlineData: { mimeType: 'image/jpeg', data: bytes.toString('base64') } });
+  }
+  const models = ['gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
+  let last = 'Gemini görsel vermedi.';
+  for (const model of models) {
+    const res = await fetchImpl(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '9:16' } }
+        }),
+        signal: AbortSignal.timeout(opts.timeoutMs || 90000)
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      last = `Gemini görsel vermedi (${res.status}).`;
+      continue;
+    }
+    const image = therapyIntro.imageBytes(data);
+    if (!image || image.length < 2048) {
+      last = 'Gemini görseli boş.';
+      continue;
+    }
+    await fs.promises.mkdir(path.dirname(dest), { recursive: true });
+    await fs.promises.writeFile(dest, image);
+    return dest;
+  }
+  throw new DocumentaryError(last);
 }
 
 function probeImageSize(ffprobePath, filePath) {
@@ -2102,6 +2160,7 @@ async function produceDocumentary(opts) {
     fitNarration,
     breatheSentences,
     downloadPollinationsStill,
+    downloadReferencedStill,
     musicFileForMood,
     mixMusicBed
   });
@@ -2147,5 +2206,6 @@ module.exports = {
   isVoiceFallbackError,
   DOC_VOICES,
   DocumentaryError,
+  downloadReferencedStill,
   OUT_FPS
 };
