@@ -2462,6 +2462,8 @@ function wireWikiTable() {
     if (historyTransfer) transferHistorySummary(historyTransfer.getAttribute("data-history-transfer"));
     const historyCell = event.target.closest("td.wiki-story[data-history-id]");
     if (historyCell && !historyRead) readHistoryArticle(historyCell.getAttribute("data-history-id"));
+    const personRead = event.target.closest("[data-wiki-person]");
+    if (personRead && !historyRead) readWikiPerson(personRead.getAttribute("data-wiki-person"));
     const refine = event.target.closest("[data-wiki-refine]");
     const speak = event.target.closest("[data-wiki-speak]");
     if (refine) refineWikiDraft(refine.getAttribute("data-wiki-refine"));
@@ -2640,6 +2642,28 @@ async function readHistoryArticle(id) {
   }
 }
 
+async function readWikiPerson(id) {
+  const row = wikiRows.find((item) => item.id === id);
+  const msg = document.getElementById("wikiMsg");
+  if (!row || !row.person) return;
+  if (msg) msg.textContent = row.name + " sayfası okunuyor.";
+  try {
+    const res = await fetch(LOCAL_API + "/wikipedia/person", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: row.person })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    row.story = data.story || row.story;
+    if (data.url) row.personUrl = data.url;
+    renderWikiRows();
+    if (msg) msg.textContent = row.name + " sayfasının özeti geldi. Kaybolduğu yer ve bulunduysa bulunduğu yer burada. Taslağı kendi cümlenle yaz.";
+  } catch (e) {
+    if (msg) msg.textContent = "Hata: " + ((e && e.message) ? e.message : String(e));
+  }
+}
+
 function historyRowsFromItems(items) {
   return (Array.isArray(items) ? items : []).map((item) => ({
     id: item.id,
@@ -2782,11 +2806,12 @@ function renderWikiRows() {
     const markLabel = state && state.marked ? "İşareti kaldır" : "İşaretle / Kaldığım Yer";
     const draft = wikiDraftOf(row.id);
     tr.innerHTML =
-      "<td class=\"wiki-name\">" + wikiEsc(row.name) + (used || row.crawlStatus === "used" ? "<div class=\"wiki-used-pill\">Kullanıldı</div>" : (row.crawlStatus === "error" ? "<div class=\"wiki-used-pill\">Hata</div>" : (row.crawlStatus === "ready" ? "<div class=\"wiki-used-pill\">Hazır</div>" : ""))) + "</td>" +
+      "<td class=\"wiki-name\"" + (row.person ? " data-wiki-person=\"" + wikiEsc(row.id) + "\" style=\"cursor:pointer;text-decoration:underline\"" : "") + ">" + wikiEsc(row.name) + (used || row.crawlStatus === "used" ? "<div class=\"wiki-used-pill\">Kullanıldı</div>" : (row.crawlStatus === "error" ? "<div class=\"wiki-used-pill\">Hata</div>" : (row.crawlStatus === "ready" ? "<div class=\"wiki-used-pill\">Hazır</div>" : ""))) + "</td>" +
       "<td class=\"wiki-meta\">" + wikiEsc(row.date) + "</td>" +
       "<td class=\"wiki-meta\">" + wikiEsc(row.place) + "</td>" +
       "<td class=\"wiki-story\"" + (row.url ? " data-history-id=\"" + wikiEsc(row.id) + "\" style=\"cursor:pointer\"" : "") + ">" + wikiEsc(row.story) + "</td>" +
       "<td><div class=\"wiki-actions\">" +
+        (row.person ? "<button type=\"button\" class=\"tool-btn\" data-wiki-person=\"" + wikiEsc(row.id) + "\">Kişi özeti</button>" : "") +
         (row.url ? "<button type=\"button\" class=\"tool-btn\" data-history-read=\"" + wikiEsc(row.id) + "\">Detay oku</button>" : "") +
         (row.crawl && row.story && row.crawlStatus !== "error" && row.crawlStatus !== "pending" ? "<button type=\"button\" class=\"tool-btn\" data-history-transfer=\"" + wikiEsc(row.id) + "\">Bu Özeti Taslağa Aktar</button>" : "") +
         wikiChannelSelect(row.id, draft.channel) +
@@ -3135,7 +3160,7 @@ async function enqueueWikiRow(id) {
     existing.opening = opening;
     existing.story = story;
     existing.voiceId = wikiQueueVoice();
-    existing.sourceUrl = wikiPageUrl;
+    existing.sourceUrl = row.personUrl || wikiPageUrl;
     existing.authorDraft = authored;
     existing.authorScenes = authorScenes;
     wikiQueue.splice(wikiQueue.indexOf(existing), 1);
@@ -3148,7 +3173,7 @@ async function enqueueWikiRow(id) {
       channel: channel,
       opening: opening,
       voiceId: wikiQueueVoice(),
-      sourceUrl: wikiPageUrl,
+      sourceUrl: row.personUrl || wikiPageUrl,
       authorDraft: authored,
       authorScenes: authorScenes,
       status: "queued",

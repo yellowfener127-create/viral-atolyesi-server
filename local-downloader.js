@@ -3545,6 +3545,15 @@ app.get('/wikipedia/page', async (req, res) => {
   }
 });
 
+app.post('/wikipedia/person', async (req, res) => {
+  try {
+    const body = req.body || {};
+    return res.json(await wikiPages.fetchPersonSummary(body.title || body.url || body.page));
+  } catch (e) {
+    return res.status(e && e.statusCode ? e.statusCode : 500).json({ error: (e && e.message) ? e.message : 'Kişi sayfası okunamadı.' });
+  }
+});
+
 app.post('/wikipedia/page', async (req, res) => {
   try {
     const body = req.body || {};

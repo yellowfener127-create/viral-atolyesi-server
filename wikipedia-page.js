@@ -155,6 +155,9 @@ async function loadWikiPage(target) {
     throw error;
   }
   const built = parseWikitext(page.wikitext, page.title);
+  built.rows.forEach((row) => {
+    if (row.person) row.personUrl = wikiUrl(target.lang, row.person);
+  });
   const redirected = Array.isArray(page.redirects) && page.redirects[0] ? page.redirects[0].from : '';
   let queryPage = {};
   if (!built.rows.length) {
@@ -490,7 +493,7 @@ function parseTable(raw) {
       if (!current) current = [];
       const parts = splitCells(line.replace(/^[!|]/, ''));
       parts.forEach((part) => {
-        cell = { header: headerLine, text: part };
+        cell = { header: headerLine, text: stripCellAttrs(part), span: cellSpan(part) };
         current.push(cell);
       });
       return;
@@ -505,13 +508,51 @@ function parseTable(raw) {
     startRow = 1;
   }
   const roles = headers.map(columnRole);
+  let width = headers.length;
+  grid.slice(startRow).forEach((row) => {
+    if (row.length > width) width = row.length;
+  });
+  const spans = new Array(width).fill(0);
+  const carried = new Array(width).fill('');
   const rows = [];
   for (let i = startRow; i < grid.length; i++) {
-    const values = grid[i].map((item) => cleanInline(item.text));
+    const aligned = alignTableRow(grid[i], spans, carried, width);
+    const values = aligned.map((value) => cleanInline(value));
     const row = mapRow(headers, roles, values);
+    const nameIndex = roles.indexOf('name') >= 0 ? roles.indexOf('name') : 0;
+    const person = firstPersonLink(aligned[nameIndex], row.name);
+    if (person) row.person = person;
     if (row.name || row.story) rows.push(row);
   }
   return { headers: headers.filter(Boolean), rows };
+}
+
+function cellSpan(raw) {
+  const match = String(raw || '').match(/rowspan\s*=\s*["']?(\d+)/i);
+  const span = match ? Number(match[1]) : 1;
+  return Number.isFinite(span) && span > 1 ? span : 1;
+}
+
+function alignTableRow(cells, spans, carried, width) {
+  const aligned = new Array(width).fill('');
+  let col = 0;
+  let incoming = 0;
+  while (col < width) {
+    if (spans[col] > 0) {
+      aligned[col] = carried[col];
+      spans[col] -= 1;
+      col += 1;
+      continue;
+    }
+    if (incoming >= cells.length) break;
+    const text = cells[incoming].text || '';
+    aligned[col] = text;
+    carried[col] = text;
+    if ((cells[incoming].span || 1) > 1) spans[col] = cells[incoming].span - 1;
+    incoming += 1;
+    col += 1;
+  }
+  return aligned;
 }
 
 function splitCells(body) {
@@ -530,7 +571,7 @@ function splitCells(body) {
     }
   }
   parts.push(text.slice(start).trim());
-  return parts.map(stripCellAttrs);
+  return parts;
 }
 
 function stripCellAttrs(cell) {
@@ -579,6 +620,100 @@ function mapRow(headers, roles, values) {
     place: row.place.slice(0, 120),
     story: row.story.slice(0, 2500),
     fields: row.fields
+  };
+}
+
+function samePerson(left, right) {
+  const a = String(left || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const b = String(right || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!a || !b) return false;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  const last = a.split(' ').pop();
+  return last.length > 2 && b.includes(last);
+}
+
+function firstPersonLink(raw, displayName) {
+  const source = String(raw || '');
+  const sort = source.match(/\{\{\s*sortname\s*\|([^{}]*)\}\}/i);
+  if (sort) {
+    const positional = sort[1].split('|').map((part) => part.trim()).filter((part) => part && !part.includes('='));
+    const target = positional[2] || [positional[0], positional[1]].filter(Boolean).join(' ');
+    if (target) return target.replace(/_/g, ' ').slice(0, 180);
+  }
+  const re = /\[\[([^\]|#]+)(?:#[^\]|]+)?\|([^\]]+)\]\]|\[\[([^\]|#]+)(?:#[^\]]+)?\]\]/g;
+  let match = re.exec(source);
+  while (match) {
+    const title = String(match[1] || match[3] || '').replace(/_/g, ' ').trim();
+    const label = String(match[2] || title).trim();
+    if (title && !/^(file|image|category|wikipedia|template|help|portal|draft):/i.test(title)) {
+      const shown = displayName || label;
+      if (samePerson(title, shown)) return title.slice(0, 180);
+    }
+    match = re.exec(source);
+  }
+  return '';
+}
+
+function personSummary(wikitext, title) {
+  const source = String(wikitext || '').replace(/<!--[\s\S]*?-->/g, '');
+  const parts = source.split(/^={2,6}\s*[^=\n]+?\s*={2,6}[ \t]*$/gm);
+  const headings = [];
+  const headingRe = /^={2,6}\s*([^=\n]+?)\s*={2,6}[ \t]*$/gm;
+  let heading = headingRe.exec(source);
+  while (heading) {
+    headings.push(cleanInline(heading[1]));
+    heading = headingRe.exec(source);
+  }
+  const lead = cleanInline(parts[0] || '').slice(0, 900);
+  const wanted = /disappear|missing|found|discovery|recover|whereabouts|last seen|investigation|remains|body|vanish|kaybol|bulun/i;
+  const extra = [];
+  headings.forEach((name, index) => {
+    if (!wanted.test(name) || META_SECTION.test(name)) return;
+    const text = cleanInline(parts[index + 1] || '');
+    if (text) extra.push(text.slice(0, 500));
+  });
+  let story = lead;
+  extra.forEach((text) => {
+    if (story.length >= 1400) return;
+    if (!story.toLowerCase().includes(text.slice(0, 40).toLowerCase())) story = `${story} ${text}`.trim();
+  });
+  story = story.replace(/\s+/g, ' ').trim().slice(0, 1400);
+  if (story.length < 40) {
+    const error = new Error('Bu kişi sayfasında okunacak bir özet yok.');
+    error.statusCode = 422;
+    throw error;
+  }
+  return {
+    name: String(title || '').slice(0, 180),
+    story
+  };
+}
+
+async function fetchPersonSummary(input) {
+  const target = resolveWikiTarget(input);
+  const api = `https://${target.lang}.wikipedia.org/w/api.php`;
+  const parseUrl = new URL(api);
+  parseUrl.search = new URLSearchParams({
+    action: 'parse',
+    page: target.title,
+    prop: 'wikitext|displaytitle',
+    redirects: '1',
+    format: 'json',
+    formatversion: '2'
+  }).toString();
+  const parsed = await wikiGet(parseUrl);
+  const page = parsed.parse;
+  if (!page || typeof page.wikitext !== 'string') {
+    const error = new Error('Kişi sayfası bulunamadı.');
+    error.statusCode = 404;
+    throw error;
+  }
+  const summary = personSummary(page.wikitext, page.title);
+  return {
+    ok: true,
+    name: page.title,
+    story: summary.story,
+    url: wikiUrl(target.lang, page.title)
   };
 }
 
@@ -752,6 +887,9 @@ module.exports = {
   resolveWikiTarget,
   parseWikitext,
   fetchWikipedia,
+  fetchPersonSummary,
+  personSummary,
+  firstPersonLink,
   rowsFromTopicResults,
   storyFromArticle,
   readUsedStories,
