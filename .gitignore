@@ -22,3 +22,6 @@ _tmp_*.b64
 output/
 jobs/
 data/
+therapy-intro/*.mp4
+therapy-intro/*.mov
+therapy-intro/*.webm

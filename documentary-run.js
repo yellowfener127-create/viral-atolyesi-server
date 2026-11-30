@@ -10,7 +10,7 @@ const { buildMetadata } = require('./documentary-meta');
 const { measureFile, parseEbur128 } = require('./documentary-measure');
 const vision = require('./documentary-vision');
 const reelQuality = require('./reel-quality');
-const reelMotion = require('./reel-motion');
+const therapyIntro = require('./therapy-intro');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -167,6 +167,7 @@ async function produceRecipe(opts, config, deps) {
   let bible = null;
   let plan = null;
   let critic = null;
+  let therapyOpening = '';
   if (rank(from) <= rank('script') || !job.readJson(dir, 'script.json')) {
     if (givenScenes || pastedStory) {
       plan = givenScenes
@@ -201,9 +202,14 @@ async function produceRecipe(opts, config, deps) {
         const translated = await deps.askGeminiJson(opts.geminiKey, story.reelOpeningPrompt(openingRaw), story.REEL_OPENING_SCHEMA);
         const english = story.spokenOpening(translated && translated.english);
         if (!english) throw new deps.DocumentaryError('İlk cümle İngilizceye çevrilemedi.', 422);
-        plan.scenes[0].narration = story.withOpening(plan.scenes[0].narration, english);
-        plan.words = plan.scenes.reduce((sum, scene) => sum + story.wordCount(scene.narration), 0);
-        console.log('[belgesel] ilk cümle eklendi');
+        if (selected === 'therapy' && therapyIntro.findVideo()) {
+          therapyOpening = english;
+          console.log('[belgesel] ilk cümle masa animasyonunda');
+        } else {
+          plan.scenes[0].narration = story.withOpening(plan.scenes[0].narration, english);
+          plan.words = plan.scenes.reduce((sum, scene) => sum + story.wordCount(scene.narration), 0);
+          console.log('[belgesel] ilk cümle eklendi');
+        }
       }
       bible = { logline: subject, is_fiction: true, scope: subject, core_mechanism: 'the pasted story', hook: plan.scenes[0].narration, final_line: plan.scenes[4].narration };
       critic = { pass: true, issues: [] };
@@ -306,6 +312,16 @@ async function produceRecipe(opts, config, deps) {
     throw error;
   }
   job.markStage(dir, 'tts', { state: 'done' });
+
+  let openingSpeech = null;
+  if (therapyOpening) {
+    const openingFile = path.join(dir, 'audio', 'opening.mp3');
+    const spokenOpening = deps.shapeNarration(therapyOpening, 'quiet');
+    const openingRawSpeech = await narrate(spokenOpening, 'opening_raw.mp3', voiceBase);
+    const openingFit = await deps.fitNarration(ffmpegBin, ffprobe, openingRawSpeech.filePath, openingRawSpeech.words, therapyOpening, path.join(dir, 'audio', 'opening_fit.mp3'), { keepOpeningPause: false });
+    const openingBreath = await deps.breatheSentences(ffmpegBin, ffprobe, path.join(dir, 'audio', 'opening_fit.mp3'), openingFit.words, therapyOpening, openingFile);
+    openingSpeech = { file: openingFile, words: openingBreath.words, duration: openingBreath.duration };
+  }
 
   if (reelCut && config.reel_true_event !== false) {
     for (let i = 1; i < sceneAudio.length; i++) {
@@ -438,32 +454,10 @@ async function produceRecipe(opts, config, deps) {
   job.markStage(dir, 'images', { state: 'done' });
   job.markStage(dir, 'render', { state: 'running' });
 
-  let openingClip = '';
-  const openingPhoto = path.join(dir, 'images', 'shot_0.jpg');
-  if (reelCut && clock.shots[0] && fs.existsSync(openingPhoto)) {
-    const openingDur = Math.max(0.4, (clock.shots[0].end || 0) - (clock.shots[0].start || 0) || ((clock.shots[0].local_end || 0) - (clock.shots[0].local_start || 0)));
-    const plate = path.join(dir, 'images', 'opening_desk.png');
-    const clip = path.join(dir, 'images', 'shot_0_desk.mp4');
-    try {
-      await ffmpeg(ffmpegBin, reelMotion.plateArgs(plate));
-      await ffmpeg(ffmpegBin, reelMotion.openingArgs(plate, openingPhoto, clip, openingDur));
-      openingClip = clip;
-      console.log('[belgesel] açılış masaya bindirildi');
-    } catch (err) {
-      openingClip = '';
-      const message = String(err && err.message || 'açılış karesi').slice(0, 160);
-      console.warn(`[belgesel] açılış zoompan kaldı: ${message}`);
-    }
-  }
-
   const segments = [];
   for (let i = 0; i < clock.shots.length; i++) {
     const shot = clock.shots[i];
     const duration = Math.max(0.4, (shot.end || 0) - (shot.start || 0) || ((shot.local_end || 0) - (shot.local_start || 0)));
-    if (i === 0 && openingClip && fs.existsSync(openingClip)) {
-      segments.push(openingClip);
-      continue;
-    }
     const segment = path.join(dir, 'images', `shot_${i}.mp4`);
     await ffmpeg(ffmpegBin, stillArgs(path.join(dir, 'images', `shot_${i}.jpg`), segment, duration, shot.motion, config.layout));
     segments.push(segment);
@@ -481,18 +475,75 @@ async function produceRecipe(opts, config, deps) {
   }
   const audioList = path.join(dir, 'audio', 'list.txt');
   fs.writeFileSync(audioList, sceneAudio.map((audio) => `file '${String(audio.file).replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
-  const narration = path.join(dir, 'audio', 'narration.mp3');
+  let narration = path.join(dir, 'audio', 'narration.mp3');
   await ffmpeg(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', audioList, '-c:a', 'libmp3lame', '-b:a', '192k', narration]);
-  const voiceDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', narration])).stdout) || 0;
-  const pictureDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', joined])).stdout) || 0;
   let picture = joined;
+  let cueShift = 0;
+  const introFile = selected === 'therapy' ? therapyIntro.findVideo() : '';
+  if (introFile) {
+    try {
+      const cover = path.join(dir, 'images', 'therapy_cover.jpg');
+      const storyText = plan.scenes.map((scene) => scene.narration).join(' ');
+      try {
+        await therapyIntro.makeCover({ apiKey: opts.geminiKey, story: storyText, dest: cover });
+        console.log('[belgesel] therapy kapak tasarlandı');
+      } catch (err) {
+        const fallback = path.join(dir, 'images', 'shot_0.jpg');
+        if (!fs.existsSync(fallback)) throw err;
+        fs.copyFileSync(fallback, cover);
+        console.warn('[belgesel] kapak ilk kareden alındı');
+      }
+      const keyed = path.join(dir, 'images', 'therapy_keyed.mp4');
+      await therapyIntro.keyCover({ ffmpeg: ffmpegBin, intro: introFile, cover, dest: keyed });
+      const introDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', keyed])).stdout) || 0;
+      if (introDur <= therapyIntro.FADE_SEC + 0.2) throw new Error('Masa videosu çok kısa.');
+      const merged = path.join(dir, 'with-intro.mp4');
+      await ffmpeg(ffmpegBin, therapyIntro.joinArgs(keyed, joined, merged, introDur));
+      picture = merged;
+      const offset = Math.max(0, introDur - therapyIntro.FADE_SEC);
+      cueShift = offset;
+      const led = path.join(dir, 'audio', 'narration-led.mp3');
+      const delay = Math.round(offset * 1000);
+      if (openingSpeech && fs.existsSync(openingSpeech.file)) {
+        await ffmpeg(ffmpegBin, [
+          '-y', '-i', openingSpeech.file, '-i', narration,
+          '-filter_complex', `[0:a]atrim=0:${offset.toFixed(3)},afade=t=out:st=${Math.max(0, offset - 0.15).toFixed(3)}:d=0.15,apad=whole_dur=${offset.toFixed(3)}[o];[1:a]adelay=${delay}|${delay}[s];[o][s]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[a]`,
+          '-map', '[a]', '-c:a', 'libmp3lame', '-b:a', '192k', led
+        ]);
+      } else {
+        await ffmpeg(ffmpegBin, [
+          '-y', '-i', narration,
+          '-af', `adelay=${delay}|${delay}`,
+          '-c:a', 'libmp3lame', '-b:a', '192k', led
+        ]);
+      }
+      narration = led;
+      console.log('[belgesel] therapy masa açılışı eklendi');
+    } catch (err) {
+      picture = joined;
+      cueShift = 0;
+      const message = String(err && err.message || 'masa açılışı').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 180);
+      console.warn(`[belgesel] therapy masa açılışı atlandı: ${message}`);
+      if (openingSpeech && fs.existsSync(openingSpeech.file)) {
+        const led = path.join(dir, 'audio', 'narration-led.mp3');
+        const ledList = path.join(dir, 'audio', 'led.txt');
+        fs.writeFileSync(ledList, [openingSpeech.file, path.join(dir, 'audio', 'narration.mp3')].map((file) => `file '${file.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
+        await ffmpeg(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', ledList, '-c:a', 'libmp3lame', '-b:a', '192k', led]);
+        narration = led;
+        cueShift = Number(openingSpeech.duration) || 0;
+      }
+    }
+  }
+  const voiceDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', narration])).stdout) || 0;
+  const pictureDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', picture])).stdout) || 0;
   const reelTail = reelCut && config.reel_tail_fade !== false;
   let target = Math.max(pictureDur, voiceDur);
   if (voiceDur > pictureDur + 0.05) {
+    const source = picture;
     target = voiceDur + (reelTail ? 0.65 : 0.5);
     picture = path.join(dir, 'picture-held.mp4');
     await ffmpeg(ffmpegBin, [
-      '-y', '-i', joined,
+      '-y', '-i', source,
       '-vf', `tpad=stop_mode=clone:stop_duration=${(target - pictureDur).toFixed(3)}`,
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30', '-an',
       '-movflags', '+faststart', picture
@@ -516,7 +567,12 @@ async function produceRecipe(opts, config, deps) {
     hypothesis: 'H3'
   });
   const cues = [];
-  let cursor = 0;
+  if (openingSpeech && cueShift) {
+    timeline.chunkWords(openingSpeech.words).forEach((cue) => {
+      cues.push({ text: cue.text, start: cue.start, end: Math.min(cue.end, cueShift) });
+    });
+  }
+  let cursor = cueShift;
   sceneAudio.forEach((audio) => {
     timeline.chunkWords(audio.words).forEach((cue) => {
       cues.push({ text: cue.text, start: cue.start + cursor, end: cue.end + cursor });
