@@ -290,17 +290,20 @@
   .wiki-pick:hover{color:var(--text);border-color:rgba(124,107,255,.45)}
   .wiki-filter{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;color:var(--text)}
   .wiki-table-wrap{max-height:70vh;overflow:auto;margin-top:12px;border:1px solid var(--border);border-radius:14px}
-  .wiki-table{width:100%;border-collapse:collapse}
+  .wiki-table{width:100%;border-collapse:collapse;table-layout:fixed}
   .wiki-table th{position:sticky;top:0;text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px;background:#141726;border-bottom:1px solid var(--border)}
   .wiki-table td{padding:12px;vertical-align:top;border-bottom:1px solid var(--border);font-size:14px;line-height:1.55}
+  .wiki-facts{width:220px}
+  .wiki-side{width:210px}
   .wiki-section td{font-family:'Bebas Neue',sans-serif;letter-spacing:1px;font-size:18px;background:#101322}
   .wiki-row.marked{background:rgba(212,168,67,.16)}
   .wiki-row.used{background:rgba(124,107,255,.12)}
   .wiki-row.marked.used{box-shadow:inset 3px 0 0 #d4a843}
   .wiki-name{font-weight:700}
-  .wiki-meta{color:var(--muted);white-space:nowrap}
-  .wiki-story{min-width:240px}
-  .wiki-actions{display:flex;flex-direction:column;gap:8px;min-width:210px}
+  .wiki-person-link{cursor:pointer;text-decoration:underline}
+  .wiki-meta{display:block;margin-top:4px;color:var(--muted);white-space:normal;font-size:13px}
+  .wiki-story{min-width:0}
+  .wiki-actions{display:flex;flex-direction:column;gap:8px;min-width:0;width:100%}
   .wiki-actions .tool-btn{width:100%;padding:8px 10px;font-size:12px}
   .wiki-queue-channel,.wiki-queue-opening{width:100%;margin:0}
   .wiki-queue-opening{min-height:52px;resize:vertical}
@@ -793,11 +796,9 @@
       <table class="wiki-table">
         <thead>
           <tr>
-            <th>Kişi / Başlık</th>
-            <th>Tarih</th>
-            <th>Ülke / Yer</th>
+            <th class="wiki-facts">Kişi / Tarih / Yer</th>
             <th>Hikâye</th>
-            <th></th>
+            <th class="wiki-side"></th>
           </tr>
         </thead>
         <tbody id="wikiBody"></tbody>
@@ -2803,7 +2804,7 @@ function renderWikiRows() {
       section = row.section;
       const head = document.createElement("tr");
       head.className = "wiki-section";
-      head.innerHTML = "<td colspan=\"5\">" + wikiEsc(section) + "</td>";
+      head.innerHTML = "<td colspan=\"3\">" + wikiEsc(section) + "</td>";
       body.appendChild(head);
     }
     shown += 1;
@@ -2811,12 +2812,16 @@ function renderWikiRows() {
     tr.className = "wiki-row" + (state && state.marked ? " marked" : "") + (used ? " used" : "");
     const markLabel = state && state.marked ? "İşareti kaldır" : "İşaretle / Kaldığım Yer";
     const draft = wikiDraftOf(row.id);
+    const statusPill = used || row.crawlStatus === "used" ? "<div class=\"wiki-used-pill\">Kullanıldı</div>" : (row.crawlStatus === "error" ? "<div class=\"wiki-used-pill\">Hata</div>" : (row.crawlStatus === "ready" ? "<div class=\"wiki-used-pill\">Hazır</div>" : ""));
     tr.innerHTML =
-      "<td class=\"wiki-name\"" + (row.person ? " data-wiki-person=\"" + wikiEsc(row.id) + "\" style=\"cursor:pointer;text-decoration:underline\"" : "") + ">" + wikiEsc(row.name) + (used || row.crawlStatus === "used" ? "<div class=\"wiki-used-pill\">Kullanıldı</div>" : (row.crawlStatus === "error" ? "<div class=\"wiki-used-pill\">Hata</div>" : (row.crawlStatus === "ready" ? "<div class=\"wiki-used-pill\">Hazır</div>" : ""))) + "</td>" +
-      "<td class=\"wiki-meta\">" + wikiEsc(row.date) + "</td>" +
-      "<td class=\"wiki-meta\">" + wikiEsc(row.place) + "</td>" +
+      "<td class=\"wiki-facts\">" +
+        "<div class=\"wiki-name" + (row.person ? " wiki-person-link\" data-wiki-person=\"" + wikiEsc(row.id) : "") + "\">" + wikiEsc(row.name) + "</div>" +
+        statusPill +
+        (row.date ? "<div class=\"wiki-meta\">" + wikiEsc(row.date) + "</div>" : "") +
+        (row.place ? "<div class=\"wiki-meta\">" + wikiEsc(row.place) + "</div>" : "") +
+      "</td>" +
       "<td class=\"wiki-story\"" + (row.url ? " data-history-id=\"" + wikiEsc(row.id) + "\" style=\"cursor:pointer\"" : "") + ">" + wikiEsc(row.story) + "</td>" +
-      "<td><div class=\"wiki-actions\">" +
+      "<td class=\"wiki-side\"><div class=\"wiki-actions\">" +
         (row.person ? "<button type=\"button\" class=\"tool-btn\" data-wiki-person=\"" + wikiEsc(row.id) + "\">Kişi özeti</button>" : "") +
         (row.url ? "<button type=\"button\" class=\"tool-btn\" data-history-read=\"" + wikiEsc(row.id) + "\">Detay oku</button>" : "") +
         (row.crawl && row.story && row.crawlStatus !== "error" && row.crawlStatus !== "pending" ? "<button type=\"button\" class=\"tool-btn\" data-history-transfer=\"" + wikiEsc(row.id) + "\">Bu Özeti Taslağa Aktar</button>" : "") +
@@ -2833,7 +2838,7 @@ function renderWikiRows() {
   wrap.style.display = wikiRows.length ? "block" : "none";
   if (!shown && wikiRows.length && unusedOnly) {
     const tr = document.createElement("tr");
-    tr.innerHTML = "<td colspan=\"5\" style=\"color:var(--muted)\">Kullanılmayan hikâye kalmadı.</td>";
+    tr.innerHTML = "<td colspan=\"3\" style=\"color:var(--muted)\">Kullanılmayan hikâye kalmadı.</td>";
     body.appendChild(tr);
   }
   paintWikiQueueButtons();
