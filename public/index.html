@@ -5,45 +5,71 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Viral Atölyesi</title>
 <link rel="icon" href="viral-tarayici-logo.svg" type="image/svg+xml"/>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700;900&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,520;9..144,640&family=Outfit:wght@360;480;580;700&display=swap" rel="stylesheet"/>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   :root{
-    --bg:#070812;--surface:#12141f;--card:#181b2a;
-    --border:rgba(255,255,255,0.09);--text:#f5f7fb;--muted:#9aa3b8;
-    --accent:#7c6bff;--accent-2:#3ee0c5;--green:#3ddc97;--blue:#7eb6ff;--gold:#f0c36a;
+    --bg:#10110e;--surface:#171915;--card:#1e211b;
+    --border:rgba(243,238,226,0.10);--text:#f4f0e6;--muted:#a39c90;
+    --accent:#e07a3d;--accent-2:#f0c36a;--green:#8fbf7a;--blue:#9bb0a4;--gold:#f0c36a;
   }
   body{
-    background:
-      radial-gradient(900px 480px at 8% -10%, rgba(124,107,255,0.28), transparent 60%),
-      radial-gradient(800px 420px at 100% 0%, rgba(62,224,197,0.14), transparent 55%),
-      var(--bg);
+    background:var(--bg);
     font-family:'Outfit',sans-serif;color:var(--text);min-height:100vh;
+  }
+  .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+  .rail{
+    position:sticky;top:0;height:100vh;overflow:auto;
+    padding:22px 14px 28px;border-right:1px solid var(--border);background:#141612;
+    display:flex;flex-direction:column;gap:6px;
+  }
+  .rail-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;cursor:pointer}
+  .rail-kicker{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding:14px 10px 6px}
+  .stage{min-width:0}
+  .stage-note{font-size:13px;color:var(--muted)}
+  .start{margin-bottom:28px}
+  .start-kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+  .start-title{font-family:'Fraunces',serif;font-size:52px;font-weight:560;letter-spacing:-.04em;line-height:.95;margin-bottom:12px}
+  .start-lead{max-width:620px;color:var(--muted);font-size:16px;line-height:1.5;margin-bottom:18px}
+  .start-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .start-card{
+    text-align:left;padding:22px;border-radius:18px;border:1px solid var(--border);
+    background:var(--surface);color:var(--text);cursor:pointer;font-family:'Outfit',sans-serif;
+    display:flex;flex-direction:column;gap:8px;min-height:168px;
+  }
+  .start-card:hover{border-color:rgba(224,122,61,.7);transform:translateY(-2px)}
+  .start-card span{font-size:12px;letter-spacing:.14em;color:var(--accent)}
+  .start-card strong{font-family:'Fraunces',serif;font-size:28px;font-weight:560;letter-spacing:-.03em}
+  .start-card em{font-style:normal;color:var(--muted);font-size:14px;line-height:1.45}
+  .search-fold{margin-top:8px;padding-top:8px}
+  @media (max-width:860px){
+    .shell{grid-template-columns:1fr}
+    .rail{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--border)}
+    .nav{flex-direction:row !important;flex-wrap:wrap}
+    .start-grid{grid-template-columns:1fr}
+    .start-title{font-size:38px}
   }
 
   /* HEADER */
   .header{
-    min-height:68px;border-bottom:1px solid var(--border);
-    background:rgba(10,12,22,0.78);backdrop-filter:saturate(1.4) blur(16px);
-    padding:8px 24px;display:flex;align-items:center;flex-wrap:wrap;
+    min-height:64px;border-bottom:1px solid var(--border);
+    background:rgba(16,17,14,0.9);backdrop-filter:blur(16px);
+    padding:14px 28px;display:flex;align-items:center;
     justify-content:space-between;position:sticky;top:0;z-index:50;gap:12px;
   }
   .logo-wrap{display:flex;align-items:center;gap:10px;flex-shrink:0;min-width:0}
-  .brand-logo{
-    width:38px;height:38px;object-fit:contain;flex-shrink:0;display:block;
-    filter:drop-shadow(0 2px 6px rgba(0,0,0,0.55));
-  }
-  .logo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px}
+  .brand-logo{width:34px;height:34px;object-fit:contain;flex-shrink:0;display:block}
+  .logo{font-family:'Fraunces',serif;font-size:22px;letter-spacing:-.03em;font-weight:560}
   .logo span{color:var(--accent)}
-  .nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .nav{display:flex;flex-direction:column;gap:4px}
   .nav-btn{
-    padding:7px 16px;border-radius:20px;border:1px solid var(--border);
-    background:var(--surface);font-family:'Outfit',sans-serif;font-size:12px;
-    font-weight:600;cursor:pointer;transition:all 0.2s;color:var(--muted);
+    width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid transparent;
+    background:transparent;font-family:'Outfit',sans-serif;font-size:14px;
+    font-weight:580;cursor:pointer;color:var(--muted);
   }
-  .nav-btn:hover{color:var(--text);border-color:rgba(124,107,255,0.45)}
-  .nav-btn.active{background:linear-gradient(180deg,#8d7dff,#6a57f2);color:white;border-color:transparent;box-shadow:0 8px 20px rgba(124,107,255,0.35)}
-  .day-badge{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:5px 12px;font-size:11px;color:var(--muted);flex-shrink:0}
+  .nav-btn:hover{color:var(--text);background:rgba(255,255,255,0.04)}
+  .nav-btn.active{background:#2a241c;color:var(--text);border-color:rgba(224,122,61,.45)}
+  .day-badge{background:var(--card);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--muted);flex-shrink:0}
   .day-badge strong{color:var(--text)}
 
   .wrap{max-width:1180px;margin:0 auto;padding:28px 18px}
@@ -78,7 +104,7 @@
     border-radius:9px;font-family:'Outfit',sans-serif;font-size:13px;
     font-weight:700;cursor:pointer;transition:all 0.2s;white-space:nowrap;
   }
-  .save-btn:hover{background:#6a57f2}
+  .save-btn:hover{background:#c8662f}
   .save-btn.saved{background:var(--green)}
   .api-meta{display:flex;align-items:center;justify-content:space-between;margin-top:7px;flex-wrap:wrap;gap:5px}
   .api-hint{font-size:11px;color:var(--muted)}
@@ -98,8 +124,8 @@
     font-weight:600;cursor:pointer;transition:all 0.2s;color:var(--muted);
     display:flex;align-items:center;gap:6px;
   }
-  .sel-btn:hover{border-color:rgba(124,107,255,0.5);color:var(--text)}
-  .sel-btn.active{background:linear-gradient(180deg,#8d7dff,#6a57f2);color:white;border-color:transparent}
+  .sel-btn:hover{border-color:rgba(224,122,61,0.55);color:var(--text)}
+  .sel-btn.active{background:var(--accent);color:#1a120c;border-color:transparent}
   .sel-btn.soon{opacity:0.4;cursor:not-allowed}
   .soon-badge{font-size:9px;background:rgba(255,255,255,0.15);padding:2px 6px;border-radius:4px}
 
@@ -109,7 +135,7 @@
     border-radius:999px;font-family:'Outfit',sans-serif;font-size:13px;
     font-weight:700;cursor:pointer;transition:all 0.2s;
   }
-  .search-btn:hover{background:#6a57f2;transform:translateY(-1px);box-shadow:0 10px 24px rgba(124,107,255,0.35)}
+  .search-btn:hover{background:#c8662f;transform:translateY(-1px)}
   .search-btn:disabled{opacity:0.4;cursor:not-allowed;transform:none;box-shadow:none}
 
   .load-more-row{display:flex;justify-content:center;margin-top:18px}
@@ -119,14 +145,14 @@
     font-family:'Outfit',sans-serif;font-size:13px;font-weight:800;
     cursor:pointer;transition:all 0.2s;
   }
-  .load-more-btn:hover{border-color:rgba(124,107,255,0.45);background:rgba(124,107,255,0.12);transform:translateY(-1px)}
+  .load-more-btn:hover{border-color:rgba(224,122,61,0.5);background:rgba(224,122,61,0.12);transform:translateY(-1px)}
   .load-more-btn:disabled{opacity:0.4;cursor:not-allowed;transform:none}
 
   .err{background:rgba(255,60,60,0.08);border:1px solid rgba(255,60,60,0.2);border-radius:10px;padding:11px 15px;font-size:13px;color:#ff6b6b;margin-bottom:18px;display:none}
 
   /* SECTION */
   .section-header{display:flex;align-items:center;gap:10px;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border)}
-  .section-title{font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:2px}
+  .section-title{font-family:'Fraunces',serif;font-size:22px;letter-spacing:-.03em;font-weight:560}
   .section-title.short{color:var(--gold)}
   .section-count{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:2px 9px;font-size:11px;color:var(--muted)}
   .section-cache{font-size:11px;color:var(--green);margin-left:auto}
@@ -141,7 +167,7 @@
 
   /* CARD */
   .vcard{background:linear-gradient(180deg,#1c2030,#141824);border:1px solid var(--border);border-radius:22px;overflow:hidden;transition:transform 0.25s,box-shadow 0.25s,border-color 0.25s}
-  .vcard:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(0,0,0,0.4);border-color:rgba(124,107,255,0.4)}
+  .vcard:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(0,0,0,0.4);border-color:rgba(224,122,61,0.45)}
   .vcard.short-card{border-color:rgba(255,193,7,0.2)}
   .vcard.short-card:hover{border-color:rgba(255,193,7,0.5)}
   .thumb{position:relative;aspect-ratio:9/16;overflow:hidden;background:#111}
@@ -167,7 +193,7 @@
     text-decoration:none;display:flex;align-items:center;justify-content:center;gap:4px;
     transition:all 0.2s;border:1px solid var(--border);background:var(--surface);color:var(--muted);
   }
-  .cbtn:hover{background:#24283a;color:var(--text);border-color:rgba(124,107,255,0.35)}
+  .cbtn:hover{background:#2a2d26;color:var(--text);border-color:rgba(224,122,61,0.35)}
   .cbtn.dl{background:rgba(41,121,255,0.1);color:#5b9aff;border-color:rgba(41,121,255,0.25)}
   .cbtn.dl:hover{background:rgba(41,121,255,0.2)}
   .copy-row{display:flex;gap:5px;align-items:center}
@@ -188,7 +214,8 @@
   /* EMPTY */
   .empty{text-align:center;padding:70px 20px;color:var(--muted)}
   .empty-icon{font-size:50px;margin-bottom:14px}
-  .empty-h{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;color:var(--text);margin-bottom:7px}
+  .empty-h{font-family:'Fraunces',serif;font-size:22px;letter-spacing:-.03em;color:var(--text);margin-bottom:7px}
+  .page [style*="Bebas Neue"]{font-family:'Fraunces',serif !important;letter-spacing:-.03em !important;font-weight:560 !important}
   .reset-btn{margin-top:14px;padding:9px 20px;background:var(--accent);color:white;border:none;border-radius:9px;font-family:'Outfit',sans-serif;font-size:13px;font-weight:700;cursor:pointer}
 
   /* TOOLS PAGE */
@@ -203,8 +230,8 @@
     background:var(--card);color:var(--muted);cursor:pointer;font-family:'Outfit',sans-serif;
     font-size:11px;font-weight:600;letter-spacing:.02em
   }
-  .mcc-tab:hover{color:var(--text);border-color:rgba(124,107,255,0.45)}
-  .mcc-tab.active{background:linear-gradient(180deg,#8d7dff,#6a57f2);color:#fff;border-color:transparent}
+  .mcc-tab:hover{color:var(--text);border-color:rgba(224,122,61,0.45)}
+  .mcc-tab.active{background:var(--accent);color:#1a120c;border-color:transparent}
   .mcc-panel{display:none;padding:18px 22px 22px}
   .mcc-panel.active{display:block}
   .mcc-panel:not(.active){display:none !important;pointer-events:none !important}
@@ -238,7 +265,7 @@
   .mix-part{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px;padding:8px 0;border-bottom:1px solid #2a2a2a}
   @media (max-width:900px){ .mix-grid{grid-template-columns:1fr} }
   .tool-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent-2),transparent);pointer-events:none}
-  .tool-title{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2px;margin-bottom:6px}
+  .tool-title{font-family:'Fraunces',serif;font-size:22px;letter-spacing:-.03em;font-weight:560;margin-bottom:6px}
   .tool-desc{font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.5}
   .tool-features{margin:8px 0 0 18px;padding:0;font-size:12px;line-height:1.45;color:var(--muted)}
   .tool-features.more{display:none}
@@ -249,7 +276,7 @@
   .tool-input::placeholder{color:#6d7690}
   .platform-select{width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:9px;font-family:'Outfit',sans-serif;font-size:13px;background:var(--card);color:var(--text);outline:none;margin-bottom:10px;cursor:pointer}
   .tool-btn{width:100%;padding:12px;background:var(--accent);color:white;border:none;border-radius:9px;font-family:'Outfit',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:background 0.2s}
-  .tool-btn:hover{background:#6a57f2}
+  .tool-btn:hover{background:#c8662f}
   .tool-btn:disabled{opacity:0.5;cursor:not-allowed}
   .gemini-key-list{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
   .gemini-key-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--card)}
@@ -287,17 +314,17 @@
   .wiki-list-label{width:96px;flex:0 0 96px;font-size:12px;font-weight:700}
   .wiki-picks,.wiki-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .wiki-pick{padding:7px 12px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--muted);cursor:pointer;font-family:'Outfit',sans-serif;font-size:12px;font-weight:600}
-  .wiki-pick:hover{color:var(--text);border-color:rgba(124,107,255,.45)}
+  .wiki-pick:hover{color:var(--text);border-color:rgba(224,122,61,.5)}
   .wiki-filter{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;color:var(--text)}
   .wiki-table-wrap{max-height:70vh;overflow:auto;margin-top:12px;border:1px solid var(--border);border-radius:14px}
   .wiki-table{width:100%;border-collapse:collapse;table-layout:fixed}
-  .wiki-table th{position:sticky;top:0;text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px;background:#141726;border-bottom:1px solid var(--border)}
+  .wiki-table th{position:sticky;top:0;text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px;background:#141612;border-bottom:1px solid var(--border)}
   .wiki-table td{padding:12px;vertical-align:top;border-bottom:1px solid var(--border);font-size:14px;line-height:1.55}
   .wiki-facts{width:220px}
   .wiki-side{width:210px}
-  .wiki-section td{font-family:'Bebas Neue',sans-serif;letter-spacing:1px;font-size:18px;background:#101322}
+  .wiki-section td{font-family:'Fraunces',serif;letter-spacing:-.02em;font-size:20px;background:#141612}
   .wiki-row.marked{background:rgba(212,168,67,.16)}
-  .wiki-row.used{background:rgba(124,107,255,.12)}
+  .wiki-row.used{background:rgba(224,122,61,.10)}
   .wiki-row.marked.used{box-shadow:inset 3px 0 0 #d4a843}
   .wiki-name{font-weight:700}
   .wiki-person-link{cursor:pointer;text-decoration:underline}
@@ -314,31 +341,58 @@
   .wiki-scene{display:block;font-size:11px;color:var(--muted);margin-top:6px}
   .wiki-queue-error{margin-top:2px;font-size:11px;line-height:1.35;color:#ffb4b4}
   .wiki-queue-ok{margin-top:2px;font-size:11px;line-height:1.35;color:#b7f5c8}
-  .wiki-used-pill{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;background:rgba(124,107,255,.28);color:#e4e0ff;font-size:11px;font-weight:700}
+  .wiki-used-pill{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;background:rgba(224,122,61,.22);color:#f6d7c4;font-size:11px;font-weight:700}
 
 </style>
 </head>
 <body>
-
-<div class="header">
-  <div class="logo-wrap" onclick="showPage('tools')" style="cursor:pointer">
-    <img class="brand-logo" src="viral-tarayici-logo.svg" width="38" height="38" alt="Viral Tarayıcı" decoding="async"/>
+<div class="shell">
+<aside class="rail">
+  <div class="rail-brand" onclick="showPage('main')">
+    <img class="brand-logo" src="viral-tarayici-logo.svg" width="34" height="34" alt="Viral Atölyesi" decoding="async"/>
     <div class="logo">Viral <span>Atölyesi</span></div>
   </div>
+  <div class="rail-kicker">Üret</div>
   <div class="nav">
-    <button class="nav-btn active" data-page="main" onclick="showPage('main')">🏠 Ana Sayfa</button>
-    <button class="nav-btn" data-page="mix" onclick="showPage('mix')">🎬 Mix &amp; Derleme</button>
-    <button class="nav-btn" data-page="voice" onclick="showPage('voice')">🎙️ Voice Enjektör</button>
-    <button class="nav-btn" data-page="doc" onclick="showPage('doc')">🎞️ Belgesel Fabrikası</button>
-    <button class="nav-btn" data-page="reel" onclick="showPage('reel')">📖 Hikâye Reels</button>
-    <button class="nav-btn" data-page="wiki" onclick="showPage('wiki')">📚 Wikipedia Vaka Okuyucu</button>
+    <button class="nav-btn active" data-page="main" onclick="showPage('main')">Başlangıç</button>
+    <button class="nav-btn" data-page="wiki" onclick="showPage('wiki')">Listeden üret</button>
+    <button class="nav-btn" data-page="reel" onclick="showPage('reel')">Hikâye</button>
   </div>
+  <div class="rail-kicker">Stüdyo</div>
+  <div class="nav">
+    <button class="nav-btn" data-page="mix" onclick="showPage('mix')">Mix</button>
+    <button class="nav-btn" data-page="voice" onclick="showPage('voice')">Ses</button>
+    <button class="nav-btn" data-page="doc" onclick="showPage('doc')">Belgesel</button>
+    <button class="nav-btn" data-page="tools" onclick="showPage('tools')">Araçlar</button>
+  </div>
+</aside>
+<div class="stage">
+<div class="header">
+  <div class="stage-note" id="stageLabel">Başlangıç. Videoyu soldaki iki kapıdan üret.</div>
   <div class="day-badge" id="dayBadge">📅 <strong>—</strong></div>
 </div>
 
 <!-- ANA SAYFA -->
 <div class="page active" id="page-main">
 <div class="wrap">
+  <div class="start">
+    <p class="start-kicker">Stüdyo</p>
+    <h1 class="start-title">Bugün bir video üret.</h1>
+    <p class="start-lead">Kaybolacak yer yok. Listeden bir olay seç ya da kendi hikâyeni yaz. Mix, ses ve araçlar solda, üretimden sonra.</p>
+    <div class="start-grid">
+      <button type="button" class="start-card" onclick="showPage('wiki')">
+        <span>01</span>
+        <strong>Listeden üret</strong>
+        <em>Epoch, Chaos veya Therapy listesinden bir satır seç. Hikâye sağda geniş durur.</em>
+      </button>
+      <button type="button" class="start-card" onclick="showPage('reel')">
+        <span>02</span>
+        <strong>Kendi hikâyen</strong>
+        <em>Metni yapıştır, kanalı seç, videoyu indir.</em>
+      </button>
+    </div>
+  </div>
+  <div class="search-fold">
   <div class="api-section">
     <div class="api-label">🔑 YouTube API Key</div>
     <div class="api-row">
@@ -377,6 +431,7 @@
   </div>
 
   <div id="results"></div>
+  </div>
 </div>
 </div>
 
@@ -972,6 +1027,8 @@
     </div>
 
   </div>
+</div>
+</div>
 </div>
 </div>
 
@@ -2406,6 +2463,9 @@ function showPage(page) {
   if (pageEl) pageEl.classList.add('active');
   const btn = document.querySelector('.nav-btn[data-page="' + page + '"]');
   if (btn) btn.classList.add('active');
+  const names = { main: 'Başlangıç', wiki: 'Listeden üret', reel: 'Hikâye', mix: 'Mix', voice: 'Ses', doc: 'Belgesel', tools: 'Araçlar' };
+  const label = document.getElementById('stageLabel');
+  if (label) label.textContent = names[page] || page;
   if (page === 'tools') refreshCrushLocalList();
   if (page === 'doc') { refreshDocElevenStatus(); refreshDocJobs(); }
   if (page === 'reel') showReelStep(reelStep);
