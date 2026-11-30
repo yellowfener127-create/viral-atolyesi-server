@@ -1,5 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { brandProfile, narrationForBrand, copyVoiceSettings, EPOCH_VOICE_ID, THERAPY_VOICE_ID } = require('../config/brandProfiles');
 const { normalizeScenes, refineScript, voicePlan, buildPrompt } = require('../script-refine');
 
@@ -17,8 +20,10 @@ function withVoiceEnv(fn) {
     ELEVENLABS_THERAPY_VOICE_ID: process.env.ELEVENLABS_THERAPY_VOICE_ID,
     ELEVENLABS_CHAOS_VOICE_ID: process.env.ELEVENLABS_CHAOS_VOICE_ID,
     ELEVENLABS_VOICE_ID: process.env.ELEVENLABS_VOICE_ID,
-    ELEVENLABS_MODEL_ID: process.env.ELEVENLABS_MODEL_ID
+    ELEVENLABS_MODEL_ID: process.env.ELEVENLABS_MODEL_ID,
+    BRAND_VOICES_FILE: process.env.BRAND_VOICES_FILE
   };
+  process.env.BRAND_VOICES_FILE = path.join(os.tmpdir(), `brand-voices-missing-${process.pid}.json`);
   return Promise.resolve()
     .then(fn)
     .finally(() => {
@@ -143,4 +148,21 @@ test('voice plan carries the brand settings and refuses a missing voice', () => 
   assert.equal(voicePlan({ brand: 'therapy', scenes: FIVE }).voiceId, THERAPY_VOICE_ID);
   delete process.env.ELEVENLABS_CHAOS_VOICE_ID;
   assert.throws(() => voicePlan({ brand: 'chaos', scenes: FIVE }), /ELEVENLABS_CHAOS_VOICE_ID/);
+}));
+
+test('a saved channel voice beats the builtin and the shared voice', () => withVoiceEnv(() => {
+  const file = path.join(os.tmpdir(), `brand-voices-test-${process.pid}.json`);
+  fs.writeFileSync(file, JSON.stringify({
+    therapy: 'savedtherapy12345678',
+    chaos: 'savedchaos1234567890'
+  }));
+  process.env.BRAND_VOICES_FILE = file;
+  delete process.env.ELEVENLABS_THERAPY_VOICE_ID;
+  delete process.env.ELEVENLABS_CHAOS_VOICE_ID;
+  process.env.ELEVENLABS_VOICE_ID = 'sharedvoice123456789';
+  assert.equal(narrationForBrand('therapy').narrator, 'savedtherapy12345678');
+  assert.equal(narrationForBrand('kaos').narrator, 'savedchaos1234567890');
+  process.env.ELEVENLABS_THERAPY_VOICE_ID = 'therapyoverride123456';
+  assert.equal(narrationForBrand('therapy').narrator, 'therapyoverride123456');
+  fs.rmSync(file, { force: true });
 }));

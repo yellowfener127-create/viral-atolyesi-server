@@ -8,6 +8,10 @@ const WIDTH = 1080;
 const HEIGHT = 1920;
 const IMAGE_MODELS = ['gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
 
+function usesChannel(channel) {
+  return channel === 'therapy' || channel === 'chaos';
+}
+
 function findVideo() {
   if (!fs.existsSync(INTRO_DIR)) return '';
   const names = fs.readdirSync(INTRO_DIR);
@@ -248,6 +252,7 @@ module.exports = {
   INTRO_DIR,
   FADE_SEC,
   findVideo,
+  usesChannel,
   isGreen,
   greenBox,
   paintFrame,

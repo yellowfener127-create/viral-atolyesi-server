@@ -202,7 +202,7 @@ async function produceRecipe(opts, config, deps) {
         const translated = await deps.askGeminiJson(opts.geminiKey, story.reelOpeningPrompt(openingRaw), story.REEL_OPENING_SCHEMA);
         const english = story.spokenOpening(translated && translated.english);
         if (!english) throw new deps.DocumentaryError('İlk cümle İngilizceye çevrilemedi.', 422);
-        if (selected === 'therapy' && therapyIntro.findVideo()) {
+        if (therapyIntro.usesChannel(selected) && therapyIntro.findVideo()) {
           therapyOpening = english;
           console.log('[belgesel] ilk cümle masa animasyonunda');
         } else {
@@ -479,7 +479,7 @@ async function produceRecipe(opts, config, deps) {
   await ffmpeg(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', audioList, '-c:a', 'libmp3lame', '-b:a', '192k', narration]);
   let picture = joined;
   let cueShift = 0;
-  const introFile = selected === 'therapy' ? therapyIntro.findVideo() : '';
+  const introFile = therapyIntro.usesChannel(selected) ? therapyIntro.findVideo() : '';
   if (introFile) {
     try {
       const cover = path.join(dir, 'images', 'therapy_cover.jpg');
@@ -518,12 +518,12 @@ async function produceRecipe(opts, config, deps) {
         ]);
       }
       narration = led;
-      console.log('[belgesel] therapy masa açılışı eklendi');
+      console.log('[belgesel] masa açılışı eklendi');
     } catch (err) {
       picture = joined;
       cueShift = 0;
       const message = String(err && err.message || 'masa açılışı').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 180);
-      console.warn(`[belgesel] therapy masa açılışı atlandı: ${message}`);
+      console.warn(`[belgesel] masa açılışı atlandı: ${message}`);
       if (openingSpeech && fs.existsSync(openingSpeech.file)) {
         const led = path.join(dir, 'audio', 'narration-led.mp3');
         const ledList = path.join(dir, 'audio', 'led.txt');

@@ -42,7 +42,7 @@ const historyPages = require('./history-page');
 const historyCrawl = require('./history-crawl');
 const reelQuality = require('./reel-quality');
 const scriptRefine = require('./script-refine');
-const { narrationForBrand, BrandProfileError } = require('./config/brandProfiles');
+const { narrationForBrand, BrandProfileError, readSavedVoices, writeSavedVoice, brandVoiceId } = require('./config/brandProfiles');
 const { synthesizeSpeechAligned, ElevenLabsHookError } = require('./elevenlabs-hook');
 
 const app = express();
@@ -2568,6 +2568,25 @@ app.post('/api/refine-script', async (req, res) => {
   } catch (err) {
     const code = err && err.statusCode ? err.statusCode : 500;
     return res.status(code).json({ error: (err && err.message) ? err.message : 'Senaryo düzenlenemedi.' });
+  }
+});
+
+app.get('/api/brand-voices', (req, res) => {
+  const saved = readSavedVoices();
+  const voices = {};
+  ['epoch', 'therapy', 'chaos'].forEach((id) => {
+    voices[id] = { voiceId: brandVoiceId(id), saved: Boolean(saved[id]) };
+  });
+  return res.json({ ok: true, voices });
+});
+
+app.post('/api/brand-voices', (req, res) => {
+  try {
+    const saved = writeSavedVoice(req.body?.channel || req.body?.brand, req.body?.voiceId || req.body?.voice_id);
+    return res.json({ ok: true, saved });
+  } catch (err) {
+    const code = err instanceof BrandProfileError && err.statusCode ? err.statusCode : 400;
+    return res.status(code).json({ error: (err && err.message) ? err.message : 'Ses kaydedilemedi.' });
   }
 });
 

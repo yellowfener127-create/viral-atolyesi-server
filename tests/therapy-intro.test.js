@@ -47,3 +47,9 @@ test('the cover prompt stays a photograph without injury', () => {
   assert.match(line, /No blood/);
   assert.match(line, /No text/);
 });
+
+test('therapy and chaos share the desk intro', () => {
+  assert.equal(intro.usesChannel('therapy'), true);
+  assert.equal(intro.usesChannel('chaos'), true);
+  assert.equal(intro.usesChannel('epoch'), false);
+});

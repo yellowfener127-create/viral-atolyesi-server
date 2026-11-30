@@ -1,7 +1,10 @@
+const fs = require('fs');
+const path = require('path');
+
 /**
  * Epoch, Therapy ve Chaos için anlatıcı profili.
- * Mevcut belgesel ve Reels indirme sesini değiştirmez.
  * Epoch ve Therapy boşsa yerleşik ses kullanılır. Chaos boşsa ELEVENLABS_VOICE_ID kullanılır.
+ * Panelden kaydedilen ses, yerleşik sesten önce gelir. Kanalın env satırı varsa o kazanır.
  */
 
 const ALLOWED_MODELS = Object.freeze(['eleven_multilingual_v2', 'eleven_v3']);
@@ -132,12 +135,49 @@ function voiceSources(id) {
   return names;
 }
 
+function voicesFile() {
+  return process.env.BRAND_VOICES_FILE || path.join(__dirname, '..', 'data', 'brand-voices.json');
+}
+
+function readSavedVoices() {
+  try {
+    const data = JSON.parse(fs.readFileSync(voicesFile(), 'utf8'));
+    const saved = {};
+    ['epoch', 'therapy', 'chaos'].forEach((id) => {
+      const value = String(data[id] || '').trim();
+      if (/^[A-Za-z0-9]{10,40}$/.test(value)) saved[id] = value;
+    });
+    return saved;
+  } catch {
+    return {};
+  }
+}
+
+function writeSavedVoice(raw, voiceId) {
+  const id = brandId(raw);
+  const value = String(voiceId || '').trim();
+  if (value === 'auq43ws1oslv0tO4BDa7' || !/^[A-Za-z0-9]{10,40}$/.test(value)) {
+    throw new BrandProfileError('Ses kimliği 10-40 harf ve rakam olmalı.', 400);
+  }
+  const saved = readSavedVoices();
+  saved[id] = value;
+  const file = voicesFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(saved));
+  if (fs.existsSync(file)) fs.rmSync(file);
+  fs.renameSync(tmp, file);
+  return saved;
+}
+
 function brandVoiceId(id) {
-  const fromEnv = readVoiceId(voiceSources(id));
-  if (fromEnv) return fromEnv;
+  const explicit = readVoiceId([`ELEVENLABS_${id.toUpperCase()}_VOICE_ID`]);
+  if (explicit) return explicit;
+  const saved = readSavedVoices()[id];
+  if (saved) return saved;
   if (id === 'epoch') return EPOCH_VOICE_ID;
   if (id === 'therapy') return THERAPY_VOICE_ID;
-  return '';
+  return readVoiceId(['ELEVENLABS_VOICE_ID']);
 }
 
 function brandProfile(raw, options) {
@@ -165,5 +205,8 @@ module.exports = {
   EPOCH_VOICE_ID,
   THERAPY_VOICE_ID,
   copyVoiceSettings,
-  narrationForBrand
+  narrationForBrand,
+  readSavedVoices,
+  writeSavedVoice,
+  brandVoiceId
 };

@@ -647,7 +647,7 @@
       <div class="tool-title" style="margin-top:12px">Ham hikâye</div>
       <textarea class="tool-input" id="reelStory" rows="12" maxlength="12000" placeholder="Vakayı buraya yapıştır. Sistem dışarıdan olay eklemez."></textarea>
       <label style="font-size:12px;color:var(--muted);display:block;margin-top:12px">İlk cümle
-        <textarea class="tool-input" id="reelOpening" rows="3" maxlength="500" placeholder="Therapy'de bu cümle masa videosunda okunur. Diğer kanallarda senaryodan önce okunur." style="margin-top:6px"></textarea>
+        <textarea class="tool-input" id="reelOpening" rows="3" maxlength="500" placeholder="Therapy ve Chaos'ta bu cümle masa videosunda okunur. Epoch'ta senaryodan önce okunur." style="margin-top:6px"></textarea>
       </label>
       <button class="tool-btn" type="button" id="reelWriteBtn" onclick="writeReelScript()" style="margin-top:12px">Senaryoyu yaz</button>
       <div class="tool-result" id="reelWriteMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
@@ -750,7 +750,13 @@
 <div class="wrap">
   <div style="margin-bottom:18px">
     <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;margin-bottom:6px">Wikipedia Vaka Okuyucu</div>
-    <div style="font-size:13px;color:var(--muted)">Epoch, Therapy ve Chaos için liste linki ya da bir konu yaz. Therapy kutusuna History.com linki yazarsan o listenin makale kartları gelir.</div>
+    <div style="font-size:13px;color:var(--muted)">Epoch, Therapy ve Chaos için liste linki ya da bir konu yaz. Therapy ve Chaos kutularına masa videosu bağlıdır. Therapy kutusuna History.com linki yazarsan o listenin makale kartları gelir.</div>
+  </div>
+  <div class="tool-card" id="brandVoiceCard" style="margin-bottom:14px">
+    <div class="tool-title" style="font-size:14px">Kanal sesleri</div>
+    <div class="tool-desc">Sesi dinle, seç, kaydet. Kayıt o kanalın videolarında kullanılır.</div>
+    <div id="brandVoiceRows" style="display:grid;gap:10px;margin-top:10px"></div>
+    <div class="tool-result" id="brandVoiceMsg" style="display:none;margin-top:8px;font-size:12px;color:var(--muted)"></div>
   </div>
   <div class="tool-card">
     <div class="wiki-lists">
@@ -2403,7 +2409,7 @@ function showPage(page) {
   if (page === 'doc') { refreshDocElevenStatus(); refreshDocJobs(); }
   if (page === 'reel') showReelStep(reelStep);
   if (page === 'voice') refreshVoiceElevenStatus();
-  if (page === 'wiki') openWikiReader();
+  if (page === 'wiki') { openWikiReader(); loadBrandVoices(); }
 }
 
 const WIKI_PICKS = [
@@ -2815,7 +2821,7 @@ function renderWikiRows() {
         (row.url ? "<button type=\"button\" class=\"tool-btn\" data-history-read=\"" + wikiEsc(row.id) + "\">Detay oku</button>" : "") +
         (row.crawl && row.story && row.crawlStatus !== "error" && row.crawlStatus !== "pending" ? "<button type=\"button\" class=\"tool-btn\" data-history-transfer=\"" + wikiEsc(row.id) + "\">Bu Özeti Taslağa Aktar</button>" : "") +
         wikiChannelSelect(row.id, draft.channel) +
-        "<textarea class=\"tool-input wiki-queue-opening\" data-wiki-opening=\"" + wikiEsc(row.id) + "\" maxlength=\"500\" placeholder=\"Therapy'de masa videosunda okunur\">" + wikiEsc(draft.opening) + "</textarea>" +
+        "<textarea class=\"tool-input wiki-queue-opening\" data-wiki-opening=\"" + wikiEsc(row.id) + "\" maxlength=\"500\" placeholder=\"Therapy ve Chaos'ta masa videosunda okunur\">" + wikiEsc(draft.opening) + "</textarea>" +
         wikiDraftPanel(row.id, draft) +
         "<button type=\"button\" class=\"tool-btn\" data-wiki-queue=\"" + wikiEsc(row.id) + "\">" + wikiEsc(wikiQueueButtonLabel(queued)) + "</button>" +
         "<div class=\"wiki-queue-note\" data-wiki-note=\"" + wikiEsc(row.id) + "\"></div>" +
@@ -2983,6 +2989,126 @@ function paintWikiQueueLine() {
 
 function wikiQueueVoice() {
   return reelDownloadVoiceId();
+}
+
+const BRAND_VOICE_CHOICES = [
+  ["G4MBEL8urIiRY12lcDzS", "Epoch yerleşik"],
+  ["HzpAee5YG5VpNulBPM3I", "Therapy yerleşik"],
+  ["pNInz6obpgDQGcFmaJgB", "Adam"],
+  ["JBFqnCBsd6RMkjVDRZzb", "George"],
+  ["nPczCjzI2devNBz1zQrb", "Brian"],
+  ["SAxJUlDKRc79XAyeWyMu", "Derin hikâye"],
+  ["fCxG8OHm4STbIsWe4aT9", "Harrison Gale"]
+];
+
+function brandVoiceNote(text) {
+  const msg = document.getElementById("brandVoiceMsg");
+  if (!msg) return;
+  msg.style.display = "block";
+  msg.textContent = text;
+}
+
+function paintBrandVoices(voices) {
+  const box = document.getElementById("brandVoiceRows");
+  if (!box) return;
+  const rows = [
+    ["epoch", "Epoch Lab"],
+    ["chaos", "Chaos Lab"],
+    ["therapy", "Therapy Lab"]
+  ];
+  box.innerHTML = rows.map((row) => {
+    const current = voices && voices[row[0]] ? String(voices[row[0]].voiceId || "") : "";
+    const options = BRAND_VOICE_CHOICES.map((choice) => {
+      const selected = choice[0] === current ? " selected" : "";
+      return "<option value=\"" + choice[0] + "\"" + selected + ">" + choice[1] + "</option>";
+    }).join("");
+    const custom = current && BRAND_VOICE_CHOICES.every((choice) => choice[0] !== current)
+      ? "<option value=\"" + current + "\" selected>Kayıtlı " + current.slice(0, 4) + "…" + current.slice(-4) + "</option>"
+      : "";
+    return "<div class=\"mcc-row\" style=\"align-items:flex-end\">" +
+      "<span class=\"wiki-list-label\">" + row[1] + "</span>" +
+      "<select class=\"tool-input\" id=\"brandVoice-" + row[0] + "\" onchange=\"stopDocVoicePreview()\">" + options + custom + "</select>" +
+      "<input class=\"tool-input\" id=\"brandVoiceId-" + row[0] + "\" maxlength=\"40\" placeholder=\"Ses ID\" autocomplete=\"off\" spellcheck=\"false\" />" +
+      "<button class=\"tool-btn\" type=\"button\" style=\"width:auto\" onclick=\"previewBrandVoice('" + row[0] + "')\">5 sn dinle</button>" +
+      "<button class=\"tool-btn\" type=\"button\" style=\"width:auto\" onclick=\"saveBrandVoice('" + row[0] + "')\">Kaydet</button>" +
+      "</div>";
+  }).join("");
+}
+
+async function loadBrandVoices() {
+  try {
+    const res = await fetch(LOCAL_API + "/api/brand-voices");
+    const data = await res.json().catch(() => ({}));
+    paintBrandVoices(data.voices || {});
+  } catch (e) {
+    paintBrandVoices({});
+  }
+}
+
+function brandVoicePick(channel) {
+  const typed = String((document.getElementById("brandVoiceId-" + channel) || {}).value || "").trim();
+  if (typed) return typed;
+  const select = document.getElementById("brandVoice-" + channel);
+  return select ? String(select.value || "").trim() : "";
+}
+
+async function previewBrandVoice(channel) {
+  const picked = brandVoicePick(channel);
+  if (picked === "auq43ws1oslv0tO4BDa7" || !/^[A-Za-z0-9]{10,40}$/.test(picked)) {
+    brandVoiceNote("Ses ID 10-40 harf ve rakam olmalı.");
+    return;
+  }
+  if (docPreviewAudio && !docPreviewAudio.paused) {
+    stopDocVoicePreview();
+    brandVoiceNote("Örnek durduruldu.");
+    return;
+  }
+  brandVoiceNote("5 saniyelik örnek hazırlanıyor.");
+  try {
+    const res = await fetch(LOCAL_API + "/documentary-voice-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voice_id: picked, lang: "en", elevenlabs_api_key: docElevenKeySaved() })
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    if (docPreviewAudio && docPreviewAudio._url) URL.revokeObjectURL(docPreviewAudio._url);
+    const audio = new Audio(url);
+    audio._url = url;
+    docPreviewAudio = audio;
+    audio.ontimeupdate = () => { if (audio.currentTime >= 5) audio.pause(); };
+    await audio.play();
+    brandVoiceNote("Seçili ses konuşuyor.");
+  } catch (e) {
+    brandVoiceNote("Hata: " + ((e && e.message) ? e.message : String(e)));
+  }
+}
+
+async function saveBrandVoice(channel) {
+  const voiceId = brandVoicePick(channel);
+  if (voiceId === "auq43ws1oslv0tO4BDa7" || !/^[A-Za-z0-9]{10,40}$/.test(voiceId)) {
+    brandVoiceNote("Ses ID 10-40 harf ve rakam olmalı.");
+    return;
+  }
+  try {
+    const res = await fetch(LOCAL_API + "/api/brand-voices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ channel: channel, voiceId: voiceId })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    const box = document.getElementById("brandVoiceId-" + channel);
+    if (box) box.value = "";
+    await loadBrandVoices();
+    brandVoiceNote(channel + " sesi kaydedildi.");
+  } catch (e) {
+    brandVoiceNote("Hata: " + ((e && e.message) ? e.message : String(e)));
+  }
 }
 
 function wikiStoryText(row) {
@@ -3220,8 +3346,8 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           music_mood: musicMood || "",
           lang: "en",
           channel: item.channel,
-          voice_id: item.authorDraft ? "" : reelDownloadVoiceId(),
-          brand_voice: item.authorDraft ? item.channel : "",
+          voice_id: "",
+          brand_voice: item.channel,
           author_draft: item.authorDraft === true,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
@@ -4998,7 +5124,8 @@ async function runReel() {
           music_mood: reelPlan.music_mood || "",
           lang: "en",
           channel: channel,
-          voice_id: voiceId,
+          voice_id: "",
+          brand_voice: channel,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
