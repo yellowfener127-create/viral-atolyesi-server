@@ -72,18 +72,6 @@ function stillArgs(image, dest, duration, motion, layout) {
   ];
 }
 
-function motionFitArgs(src, dest, target, sourceSeconds) {
-  const factor = sourceSeconds > 0 ? target / sourceSeconds : 1;
-  const setpts = Math.abs(factor - 1) < 0.02 ? '' : `,setpts=${factor.toFixed(4)}*PTS`;
-  return [
-    '-y', '-i', src,
-    '-vf', `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30${setpts},format=yuv420p`,
-    '-t', target.toFixed(3),
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
-    '-an', '-movflags', '+faststart', dest
-  ];
-}
-
 function cardTail(layout) {
   if (layout !== 'card') return '';
   return ',split[bg][fg];[bg]scale=1080:1920,boxblur=20:5[back];[fg]scale=860:1530:force_original_aspect_ratio=decrease[front];[back][front]overlay=(W-w)/2:(H-h)/2';
@@ -450,19 +438,21 @@ async function produceRecipe(opts, config, deps) {
   job.markStage(dir, 'images', { state: 'done' });
   job.markStage(dir, 'render', { state: 'running' });
 
-  let motionPlan = null;
-  if (reelCut) {
+  let openingClip = '';
+  const openingPhoto = path.join(dir, 'images', 'shot_0.jpg');
+  if (reelCut && clock.shots[0] && fs.existsSync(openingPhoto)) {
+    const openingDur = Math.max(0.4, (clock.shots[0].end || 0) - (clock.shots[0].start || 0) || ((clock.shots[0].local_end || 0) - (clock.shots[0].local_start || 0)));
+    const plate = path.join(dir, 'images', 'opening_desk.png');
+    const clip = path.join(dir, 'images', 'shot_0_desk.mp4');
     try {
-      motionPlan = await reelMotion.prepare({
-        shots: clock.shots,
-        jobId: path.basename(dir),
-        imagePath: path.join(dir, 'images', 'shot_0.jpg'),
-        rawDest: path.join(dir, 'images', 'shot_0_motion.mp4'),
-        visual: clock.shots[0] && clock.shots[0].visual_prompt
-      });
+      await ffmpeg(ffmpegBin, reelMotion.plateArgs(plate));
+      await ffmpeg(ffmpegBin, reelMotion.openingArgs(plate, openingPhoto, clip, openingDur));
+      openingClip = clip;
+      console.log('[belgesel] açılış masaya bindirildi');
     } catch (err) {
-      const message = String(err && err.message || 'hareket klibi yok').replace(/Bearer\s+\S+/gi, 'Bearer').slice(0, 160);
-      console.warn(`[belgesel] hareket klibi atlandı: ${message}`);
+      openingClip = '';
+      const message = String(err && err.message || 'açılış karesi').slice(0, 160);
+      console.warn(`[belgesel] açılış zoompan kaldı: ${message}`);
     }
   }
 
@@ -470,17 +460,8 @@ async function produceRecipe(opts, config, deps) {
   for (let i = 0; i < clock.shots.length; i++) {
     const shot = clock.shots[i];
     const duration = Math.max(0.4, (shot.end || 0) - (shot.start || 0) || ((shot.local_end || 0) - (shot.local_start || 0)));
-    if (motionPlan && i === motionPlan.index && fs.existsSync(motionPlan.raw)) {
-      const rest = duration - motionPlan.cover;
-      const cover = rest > 0.45 ? motionPlan.cover : duration;
-      const motionSeg = path.join(dir, 'images', `shot_${i}_motion_fit.mp4`);
-      await ffmpeg(ffmpegBin, motionFitArgs(motionPlan.raw, motionSeg, cover, motionPlan.seconds));
-      segments.push(motionSeg);
-      if (rest > 0.45) {
-        const restSeg = path.join(dir, 'images', `shot_${i}_rest.mp4`);
-        await ffmpeg(ffmpegBin, stillArgs(path.join(dir, 'images', `shot_${i}.jpg`), restSeg, rest, shot.motion, config.layout));
-        segments.push(restSeg);
-      }
+    if (i === 0 && openingClip && fs.existsSync(openingClip)) {
+      segments.push(openingClip);
       continue;
     }
     const segment = path.join(dir, 'images', `shot_${i}.mp4`);
