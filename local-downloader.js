@@ -2775,7 +2775,7 @@ app.post('/documentary', async (req, res) => {
   let brandNarration = null;
   if (brandVoice) {
     try {
-      brandNarration = narrationForBrand(brandVoice);
+      brandNarration = narrationForBrand(brandVoice, req.body?.tts_model || req.body?.model_id || '');
     } catch (err) {
       const code = err instanceof BrandProfileError && err.statusCode ? err.statusCode : 400;
       return res.status(code).json({ error: (err && err.message) ? err.message : 'Marka sesi yok.' });

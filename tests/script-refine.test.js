@@ -73,6 +73,8 @@ test('model stays multilingual unless eleven_v3 is asked', () => withVoiceEnv(()
   process.env.ELEVENLABS_MODEL_ID = 'eleven_multilingual_v2';
   assert.equal(brandProfile('epoch').modelId, 'eleven_multilingual_v2');
   assert.equal(brandProfile('epoch', { modelId: 'eleven_v3' }).modelId, 'eleven_v3');
+  assert.equal(narrationForBrand('epoch', 'eleven_v3').modelId, 'eleven_v3');
+  assert.equal(narrationForBrand('epoch').modelId, 'eleven_multilingual_v2');
   assert.throws(() => brandProfile('epoch', { modelId: 'eleven_turbo' }), /eleven_v3/);
 }));
 

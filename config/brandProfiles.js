@@ -114,8 +114,8 @@ function copyVoiceSettings(raw) {
   };
 }
 
-function narrationForBrand(raw) {
-  const profile = brandProfile(raw);
+function narrationForBrand(raw, modelId) {
+  const profile = brandProfile(raw, { modelId: modelId || '' });
   if (!profile.voiceId) {
     throw new BrandProfileError(
       `${profile.name} sesi yok. .env içine ${profile.voiceEnv[0]} yaz. Boşsa ${profile.voiceEnv[1]} kullanılır.`,

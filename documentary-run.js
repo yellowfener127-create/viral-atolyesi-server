@@ -196,7 +196,7 @@ async function produceRecipe(opts, config, deps) {
         throw new deps.DocumentaryError('Senaryo 5 sahneden oluşmalı.', 422);
       }
       const openingRaw = String(opts.openingText || '').replace(/\s+/g, ' ').trim();
-      if (openingRaw && !opts.authorDraft) {
+      if (openingRaw) {
         if (openingRaw.length > 500) throw new deps.DocumentaryError('İlk cümle 500 karakterden kısa olsun.', 400);
         const translated = await deps.askGeminiJson(opts.geminiKey, story.reelOpeningPrompt(openingRaw), story.REEL_OPENING_SCHEMA);
         const english = story.spokenOpening(translated && translated.english);
