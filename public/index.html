@@ -9,9 +9,10 @@
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   :root{
-    --bg:#10110e;--surface:#171915;--card:#1e211b;
-    --border:rgba(243,238,226,0.10);--text:#f4f0e6;--muted:#a39c90;
-    --accent:#e07a3d;--accent-2:#f0c36a;--green:#8fbf7a;--blue:#9bb0a4;--gold:#f0c36a;
+    --bg:#C5C5C5;--surface:#B0B1AF;--card:#A5A5A3;
+    --border:#8E8D8C;--text:#1C1C1C;--muted:#4C4644;--faint:#6D6B6A;
+    --accent:#BCAD9C;--accent-2:#8E8D8C;--green:#4A423F;--blue:#8E8D8C;--gold:#4A423F;
+    --epoch:#BCAD9C;--chaos:#1C1C1C;--therapy:#6D6B6A;
   }
   body{
     background:var(--bg);
@@ -20,7 +21,7 @@
   .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
   .rail{
     position:sticky;top:0;height:100vh;overflow:auto;
-    padding:22px 14px 28px;border-right:1px solid var(--border);background:#141612;
+    padding:22px 14px 28px;border-right:1px solid #8E8D8C;background:#A5A5A3;
     display:flex;flex-direction:column;gap:6px;
   }
   .rail-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;cursor:pointer}
@@ -104,7 +105,7 @@
     border-radius:9px;font-family:'Outfit',sans-serif;font-size:13px;
     font-weight:700;cursor:pointer;transition:all 0.2s;white-space:nowrap;
   }
-  .save-btn:hover{background:#c8662f}
+  .save-btn:hover{background:#e4ddd6}
   .save-btn.saved{background:var(--green)}
   .api-meta{display:flex;align-items:center;justify-content:space-between;margin-top:7px;flex-wrap:wrap;gap:5px}
   .api-hint{font-size:11px;color:var(--muted)}
@@ -135,7 +136,7 @@
     border-radius:999px;font-family:'Outfit',sans-serif;font-size:13px;
     font-weight:700;cursor:pointer;transition:all 0.2s;
   }
-  .search-btn:hover{background:#c8662f;transform:translateY(-1px)}
+  .search-btn:hover{background:#e4ddd6;transform:translateY(-1px)}
   .search-btn:disabled{opacity:0.4;cursor:not-allowed;transform:none;box-shadow:none}
 
   .load-more-row{display:flex;justify-content:center;margin-top:18px}
@@ -276,7 +277,7 @@
   .tool-input::placeholder{color:#6d7690}
   .platform-select{width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:9px;font-family:'Outfit',sans-serif;font-size:13px;background:var(--card);color:var(--text);outline:none;margin-bottom:10px;cursor:pointer}
   .tool-btn{width:100%;padding:12px;background:var(--accent);color:white;border:none;border-radius:9px;font-family:'Outfit',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:background 0.2s}
-  .tool-btn:hover{background:#c8662f}
+  .tool-btn:hover{background:#e4ddd6}
   .tool-btn:disabled{opacity:0.5;cursor:not-allowed}
   .gemini-key-list{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
   .gemini-key-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--card)}
@@ -343,6 +344,133 @@
   .wiki-queue-ok{margin-top:2px;font-size:11px;line-height:1.35;color:#b7f5c8}
   .wiki-used-pill{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;background:rgba(224,122,61,.22);color:#f6d7c4;font-size:11px;font-weight:700}
 
+  /* Video Stüdyosu — referans mutfak tonları */
+  :root{
+    --bg:#C5C5C5;--surface:#B0B1AF;--card:#A5A5A3;
+    --border:#8E8D8C;--text:#1C1C1C;--muted:#4C4644;--faint:#6D6B6A;
+    --accent:#BCAD9C;--accent-2:#8E8D8C;--green:#4A423F;--gold:#4A423F;
+    --epoch:#BCAD9C;--chaos:#1C1C1C;--therapy:#6D6B6A;
+  }
+  body{background:#C5C5C5;background-attachment:fixed;color:#1C1C1C}
+  .shell,.stage,.wrap,.tool-card,.wiki-table-wrap{max-width:100%}
+  .rail{background:#A5A5A3;backdrop-filter:none;border-right:1px solid #8E8D8C}
+  .nav-btn{position:relative;border-radius:12px;transition:all .2s;color:#4C4644}
+  .nav-btn:hover{background:#B3B3B1;color:#1C1C1C}
+  .nav-btn.active{background:#BCAD9C;color:#1C1C1C;border-color:transparent;box-shadow:none}
+  .nav-btn.active::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:99px;background:#4A423F}
+  .header{min-height:76px;height:auto;padding:16px 28px;background:#2F2F2F;border-bottom:1px solid #1C1C1C;z-index:40}
+  .top-title{min-width:0;display:flex;flex-direction:column;gap:2px}
+  .top-title h1{font-family:'Fraunces',serif;font-size:26px;line-height:1.15;font-weight:560;letter-spacing:-.03em;white-space:normal;color:#C5C5C5}
+  .header .stage-note{color:#B3B3B1}
+  .top-pills{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .pill,.day-badge{border-radius:999px;border:1px solid #6D6B6A;background:#4A4A4A;padding:6px 12px;font-size:12px;color:#C5C5C5}
+  .day-badge strong{color:#C5C5C5}
+  .pill.ok{color:#BCAD9C;border-color:#8E8D8C}
+  .pill.bad{color:#C5C5C5;border-color:#1C1C1C}
+  .wrap{padding:32px 28px 48px}
+  .page-hint{margin:0 0 18px;color:#4C4644;font-size:14px;line-height:1.5;max-width:720px}
+  .tool-card,.api-section,.mix-slot,.start-card,.vcard{
+    background:#B0B1AF;border:1px solid #8E8D8C;
+    border-radius:18px;box-shadow:0 16px 40px rgba(28,28,28,.12)
+  }
+  .tool-card::before,.api-section::before{background:linear-gradient(90deg,#BCAD9C,#8E8D8C,transparent)}
+  .tool-btn,.save-btn,.search-btn,.reset-btn,#docBuildBtn,#reelBuildBtn,#voiceMixBtn,#crushBtn{
+    background:#BCAD9C;color:#1C1C1C;border:none;border-radius:12px;
+    box-shadow:none;transition:all .2s
+  }
+  .tool-btn:hover,.save-btn:hover,.search-btn:hover,.reset-btn:hover,#docBuildBtn:hover,#reelBuildBtn:hover,#voiceMixBtn:hover,#crushBtn:hover{
+    background:#BBAFA3;filter:none;transform:translateY(-1px)
+  }
+  .save-btn.saved{background:#4A423F;color:#C5C5C5}
+  .mcc-row .tool-btn,.wiki-actions .tool-btn,.gemini-key-actions .tool-btn,.mix-slot .mcc-row .tool-btn{
+    background:#4A4A4A;color:#C5C5C5;border:1px solid #6D6B6A;box-shadow:none;width:auto;filter:none
+  }
+  .mcc-row .tool-btn:hover,.wiki-actions .tool-btn:hover,.gemini-key-actions .tool-btn:hover,.mix-slot .mcc-row .tool-btn:hover{
+    background:#3B3835;border-color:#4C4644;color:#C5C5C5;transform:translateY(-1px);filter:none
+  }
+  .tool-btn[onclick*="clear"],.delete-key-btn{background:#1C1C1C !important;color:#C5C5C5 !important;border:1px solid #4C4644 !important;box-shadow:none !important}
+  .sel-btn,.wiki-pick,.mcc-tab{border-radius:999px;transition:all .2s}
+  .sel-btn.active,.mcc-tab.active{background:#BCAD9C;color:#1C1C1C;border-color:transparent}
+  .start-card{min-height:190px;padding:26px;transition:all .2s}
+  .start-card:hover{transform:translateY(-3px);border-color:#4C4644;box-shadow:0 18px 40px rgba(28,28,28,.16)}
+  .start-card span,.start-kicker,.logo span,.api-hint a,.tool-expand-btn{color:#4A423F}
+  .start-title,.logo,.tool-title,.section-title{color:#1C1C1C}
+  .rail-kicker,.api-hint{color:#4C4644}
+  .tool-desc{color:#4C4644}
+  #brandVoiceRows{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .voice-card{padding:14px;border-radius:16px;background:#A5A5A3;border:1px solid #8E8D8C;display:flex;flex-direction:column;gap:8px}
+  .voice-card.epoch{box-shadow:inset 3px 0 0 #BCAD9C}
+  .voice-card.chaos{box-shadow:inset 3px 0 0 #1C1C1C}
+  .voice-card.therapy{box-shadow:inset 3px 0 0 #6D6B6A}
+  .voice-card .voice-actions{display:flex;gap:8px}
+  .voice-card .tool-btn{width:auto;flex:1}
+  .ch-epoch{color:#4A423F}
+  .ch-chaos{color:#1C1C1C}
+  .ch-therapy{color:#4C4644}
+  .wiki-bar,.wiki-filter{padding:8px 10px;border-radius:14px;border:1px solid #8E8D8C;background:#A5A5A3}
+  .wiki-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .wiki-actions select,.wiki-actions textarea,.wiki-actions details,.wiki-actions .wiki-queue-note,.wiki-actions .wiki-draft{grid-column:1 / -1}
+  .wiki-side{width:248px}
+  #page-reel .mcc-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:16px}
+  #page-reel .mcc-tab{border-radius:12px;text-align:center}
+  .mix-slot .mcc-row{display:flex;flex-wrap:wrap;gap:6px}
+  .mix-slot .mcc-row .tool-btn{flex:1 1 72px;min-width:0;padding:8px 6px;font-size:12px}
+  .mix-slot .mcc-row label{flex:1 1 120px;min-width:0}
+  .studio-group{padding:14px 0;border-top:1px solid #8E8D8C;margin-top:8px}
+  .studio-group:first-child{border-top:0;padding-top:0}
+  #docJobs{display:flex;flex-direction:column;gap:8px}
+  .job-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid #8E8D8C;background:#A5A5A3}
+  .job-row button{border-radius:999px;border:1px solid #6D6B6A;background:#4A4A4A;color:#C5C5C5;padding:6px 10px;cursor:pointer;font-family:'Outfit',sans-serif}
+  .job-pill{border-radius:999px;padding:3px 8px;font-size:11px;font-weight:700}
+  .job-pill.done{background:#BCAD9C;color:#1C1C1C}
+  .job-pill.run{background:#8E8D8C;color:#1C1C1C}
+  .job-pill.bad{background:#1C1C1C;color:#C5C5C5}
+  .tool-features{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+  .tool-features li{padding:10px 12px;border-radius:12px;background:#A5A5A3;border:1px solid #8E8D8C;color:#1C1C1C}
+  #page-tools .mcc-tabs{padding:12px 16px;background:#A5A5A3}
+  .mcc-primary{background:#BCAD9C !important;color:#1C1C1C !important;border:none !important}
+  .api-input,.tool-input,.platform-select,.copy-input,select.tool-input,textarea.tool-input{
+    background:#8E8D8C;color:#1C1C1C;border-color:#6D6B6A
+  }
+  .api-input:focus,.tool-input:focus,.platform-select:focus,.copy-input:focus,select.tool-input:focus,textarea.tool-input:focus{
+    border-color:#BCAD9C
+  }
+  .api-input::placeholder,.tool-input::placeholder,.copy-input::placeholder{color:#4C4644}
+  select option{background:#C5C5C5;color:#1C1C1C}
+  .mcc-renderbar,.gemini-chat{background:#A5A5A3}
+  .gemini-bubble.user{background:#BCAD9C;color:#1C1C1C}
+  .gemini-bubble.model,.gemini-video-drop,.wiki-draft{background:#B3B3B1;color:#1C1C1C}
+  .gemini-video-drop{border-color:#8E8D8C}
+  .gemini-video-drop.drag{background:#A5A5A3;border-color:#BCAD9C}
+  .gemini-chat-notice,.wiki-queue-error,.wiki-queue-ok{color:#1C1C1C}
+  .wiki-table th{background:#A5A5A3;color:#4C4644}
+  .wiki-section td{background:#B0B1AF;color:#1C1C1C}
+  .wiki-row.marked{background:rgba(188,173,156,.45)}
+  .wiki-row.used{background:rgba(76,70,68,.12)}
+  .wiki-row.marked.used{box-shadow:inset 3px 0 0 #4A423F}
+  .wiki-used-pill{background:#BCAD9C;color:#1C1C1C}
+  .skel{background:linear-gradient(90deg,#A5A5A3 25%,#B3B3B1 50%,#A5A5A3 75%)}
+  .tag-animal,.tag-comedy,.tag-hope,.tag-short{background:#A5A5A3;color:#1C1C1C}
+  .cbtn,.cbtn.dl,.load-more-btn{background:#4A4A4A;color:#C5C5C5;border-color:#6D6B6A}
+  .cbtn:hover,.cbtn.dl:hover,.copy-btn:hover,.tool-copy-btn:hover,.load-more-btn:hover{background:#3B3835;color:#C5C5C5;border-color:#4C4644}
+  .sel-btn:hover,.mcc-tab:hover,.wiki-pick:hover{border-color:#4C4644;color:#1C1C1C}
+  .gemini-key-row{background:#A5A5A3;color:#1C1C1C}
+  .gemini-key-row.active{border-color:#BCAD9C;box-shadow:0 0 0 1px #8E8D8C}
+  .gemini-key-badge{background:#BCAD9C;color:#1C1C1C}
+  .key-status.active{color:#4A423F}
+  .key-status.empty{color:#4C4644}
+  .err{background:#A5A5A3;border-color:#4C4644;color:#1C1C1C}
+  .rank,.views-ov,.dur-ov{background:#1C1C1C;color:#C5C5C5}
+  .rank.top,.rank.gold,.dur-ov.short{background:#BCAD9C;color:#1C1C1C}
+  .vcard.short-card,.vcard.short-card:hover{border-color:#8E8D8C}
+  .card-title{color:#1C1C1C}
+  .mix-part{border-bottom-color:#8E8D8C;color:#1C1C1C}
+  .mix-player,.mix-yt{background:#1C1C1C;border-color:#4C4644}
+  #crushPreviewSeek::-webkit-slider-runnable-track,#crushPreviewSeek::-moz-range-track{background:#8E8D8C}
+  #crushPreviewSeek::-webkit-slider-thumb,#crushPreviewSeek::-moz-range-thumb{background:#BCAD9C;border-color:#1C1C1C}
+  #reelProgressBar{background:#BCAD9C !important}
+  .sel-btn.active:hover,.mcc-tab.active:hover,.wiki-pick.active:hover{background:#BBAFA3;color:#1C1C1C;border-color:transparent}
+  @media (max-width:980px){#brandVoiceRows{grid-template-columns:1fr !important}#page-reel .mcc-tabs{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -368,8 +496,14 @@
 </aside>
 <div class="stage">
 <div class="header">
-  <div class="stage-note" id="stageLabel">Başlangıç. Videoyu soldaki iki kapıdan üret.</div>
-  <div class="day-badge" id="dayBadge">📅 <strong>—</strong></div>
+  <div class="top-title">
+    <h1 id="stageTitle">Başlangıç</h1>
+    <p class="stage-note" id="stageLabel">İki kapıdan video üret.</p>
+  </div>
+  <div class="top-pills">
+    <span class="pill" id="linkStatus">Bağlantı bakılıyor</span>
+    <div class="day-badge" id="dayBadge"><strong>—</strong></div>
+  </div>
 </div>
 
 <!-- ANA SAYFA -->
@@ -394,7 +528,8 @@
   </div>
   <div class="search-fold">
   <div class="api-section">
-    <div class="api-label">🔑 YouTube API Key</div>
+    <div class="api-label">Entegrasyonlar</div>
+    <div class="tool-desc" style="margin-bottom:8px">YouTube Data API. Video araması bu anahtarı kullanır.</div>
     <div class="api-row">
       <input class="api-input" type="password" id="apiInput" placeholder="AIzaSy... API key'ini buraya yapıştır"/>
       <button class="save-btn" id="saveBtn" onclick="saveKey()">Kaydet</button>
@@ -437,10 +572,7 @@
 
 <div class="page" id="page-mix">
 <div class="wrap">
-  <div style="margin-bottom:18px">
-    <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;margin-bottom:6px">Mix &amp; Derleme</div>
-    <div style="font-size:13px;color:var(--muted)">Video A ve Video B. Dosyayı seç veya YouTube linkini oynat, saniyeyi işaretle, parçayı sıraya ekle.</div>
-  </div>
+  <p class="page-hint">İki videoyu kes, aralığı işaretle, sıraya ekle.</p>
   <div class="mix-grid">
     <section class="mix-slot">
       <div class="tool-title">Video A</div>
@@ -524,10 +656,7 @@
 
 <div class="page" id="page-voice">
 <div class="wrap">
-  <div style="margin-bottom:18px">
-    <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;margin-bottom:6px">Voice Enjektör</div>
-    <div style="font-size:13px;color:var(--muted)">Video A ve Video B. Parçayı sıraya ekle. Seçtiğin saniye aralığı Gemini'ye gider ve kanca cümlesi kutuya yazılır. İstersen kutuyu sonra değiştirirsin. Renkli kart o parçadan hemen önce sesle açılır, ses bitince parça başlar. Mix &amp; Derleme meme kliplerini kullanmaya devam eder.</div>
-  </div>
+  <p class="page-hint">İki video yan yana. Seçtiğin aralık kanca cümlesine gider.</p>
   <div class="mix-grid">
     <section class="mix-slot">
       <div class="tool-title">Video A</div>
@@ -596,13 +725,12 @@
   </div>
   <div class="tool-card" style="max-width:920px">
     <div class="tool-title">Parça sırası</div>
-    <div class="tool-desc">
-      Parçalar eklediğin sırayla birleşir. Her geçişin arasına pembe, sarı, camgöbeği gibi canlı bir kart girer. Ortadaki yazı ElevenLabs sesiyle aynı anda başlar ve ses bitince birlikte kaybolur.
+    <div class="tool-desc">Parçalar sırayla birleşir. Geçişte renkli kart ve ses birlikte açılır.
       Çıktı: <code>C:\Users\DELL\Videos\Viral Atölyesi İndirilenler\voice\</code>
     </div>
     <div style="margin-top:12px">
       <div class="tool-title" style="font-size:14px">ElevenLabs API</div>
-      <div class="tool-desc">Bu anahtar yalnız Voice Enjektör sesinde kullanılır. Ses kimliği <code>.env</code> içindeki <code>ELEVENLABS_VOICE_ID</code> olarak kalır. Boş bırakıp kaydedersen yine <code>.env</code> anahtarına döner.</div>
+      <div class="tool-desc">Yalnız bu sayfanın sesi. Boş kaydedersen <code>.env</code> anahtarına döner.</div>
       <input class="tool-input" type="password" id="voiceElevenKey" placeholder="sk_... ElevenLabs API key" autocomplete="off" spellcheck="false" />
       <div class="mcc-row" style="margin-top:8px">
         <button class="tool-btn" type="button" style="width:auto" id="voiceElevenSaveBtn" onclick="saveVoiceElevenKey()">Kaydet</button>
@@ -623,11 +751,9 @@
 
 <div class="page" id="page-doc">
 <div class="wrap">
-  <div style="margin-bottom:18px">
-    <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;margin-bottom:6px">Belgesel Fabrikası</div>
-    <div style="font-size:13px;color:var(--muted)">Konu bir dikey belgesele dönüşür. Kanal Epoch, Chaos veya Therapy olabilir. Senaryo Gemini, görüntü Pollinations ile üretilen 9:16 sahne ve sinematik kaydırma, ses seçilen belgesel anlatıcısı. Çıktı 9:16 ve kelime kelime beyaz altyazılıdır.</div>
-  </div>
+  <p class="page-hint">Konuyu yaz, sesi seç, belgeseli kaydet.</p>
   <div class="tool-card" style="max-width:920px">
+    <div class="studio-group">
     <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:420px">Kanal
       <select class="tool-input" id="docChannel" onchange="syncDocChannel()">
         <option value="epoch" selected>Epoch Lab — karanlık tarih</option>
@@ -636,6 +762,8 @@
       </select>
     </label>
     <div class="tool-desc" id="docChannelHint" style="margin-top:8px">Epoch Lab: karanlık tarih ve alternatif tarih. Konu Gemini ile yazılır.</div>
+    </div>
+    <div class="studio-group">
     <div class="tool-title" style="margin-top:12px">Konu</div>
     <textarea class="tool-input" id="docTopic" rows="3" maxlength="240" placeholder="What if Rome never fell?" oninput="docTopicEdited()"></textarea>
     <div class="mcc-row" style="margin-top:10px">
@@ -647,6 +775,8 @@
         </select>
       </label>
     </div>
+    </div>
+    <div class="studio-group">
     <div class="mcc-row" style="margin-top:10px;align-items:flex-end">
       <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:280px">Anlatıcı Sesi Seç
         <select class="tool-input" id="docVoice" onchange="stopDocVoicePreview()">
@@ -663,7 +793,7 @@
     <div class="tool-result" id="docVoicePreviewMsg" style="display:none;margin-top:8px;font-size:12px;color:var(--muted)"></div>
     <div style="margin-top:14px">
       <div class="tool-title" style="font-size:14px">ElevenLabs API</div>
-      <div class="tool-desc">Bu anahtar yalnız belgesel anlatımında kullanılır. Voice Enjektör kendi kutusundaki anahtarı kullanır. Boş bırakıp kaydedersen belgesel yine <code>.env</code> anahtarına döner.</div>
+      <div class="tool-desc">Yalnız belgesel anlatımı. Boş kaydedersen <code>.env</code> anahtarına döner.</div>
       <input class="tool-input" type="password" id="docElevenKey" placeholder="sk_... ElevenLabs API key" autocomplete="off" spellcheck="false" />
       <div class="mcc-row" style="margin-top:8px">
         <button class="tool-btn" type="button" style="width:auto" id="docElevenSaveBtn" onclick="saveDocElevenKey()">Kaydet</button>
@@ -675,7 +805,8 @@
     <div class="tool-desc" style="margin-top:10px">Aktif Gemini anahtarı Araçlar → Gemini listesinden gelir. Görseller Pollinations ile 1080×1920 üretilir. Çıktı: <code>C:\Users\DELL\Videos\Viral Atölyesi İndirilenler\mix\</code></div>
     <div class="tool-result" id="docMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
     <div class="tool-title" style="margin-top:14px;font-size:14px">İşler</div>
-    <div id="docJobs" style="margin-top:8px;font-size:12px;color:var(--muted);white-space:pre-wrap">Henüz iş yok.</div>
+    <div id="docJobs" style="margin-top:8px;font-size:12px;color:var(--muted)">Henüz iş yok.</div>
+    </div>
   </div>
 </div>
 </div>
@@ -683,12 +814,9 @@
 <!-- ARAÇLAR SAYFASI -->
 <div class="page" id="page-reel">
 <div class="wrap">
-  <div style="margin-bottom:18px">
-    <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;margin-bottom:6px">Hikâye Reels</div>
-    <div style="font-size:13px;color:var(--muted)">Ham hikâyeyi yapıştır. Gemini önce metni okur. Sonra o okumaya Reels promptu verilir ve hikâye 80–85 kelimelik senaryoya iner. Video, belgeselle aynı görüntü ve ses hattından üretilir.</div>
-  </div>
+  <p class="page-hint">Metni yapıştır. Beş sahneye iner, sonra video üretilir.</p>
   <div class="tool-card" style="max-width:920px;padding:0">
-    <div class="mcc-tabs" style="padding-top:16px">
+    <div class="mcc-tabs stepper" style="padding-top:16px">
       <button type="button" class="mcc-tab active" id="reelTabStory" onclick="showReelStep('story')">1 · Hikâye</button>
       <button type="button" class="mcc-tab" id="reelTabScript" onclick="showReelStep('script')">2 · Senaryo</button>
       <button type="button" class="mcc-tab" id="reelTabFrame" onclick="showReelStep('frame')">3 · Gemini</button>
@@ -711,7 +839,7 @@
       <div class="tool-result" id="reelWriteMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
       <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
         <div class="tool-title" style="font-size:14px">5 sahne, marka sesi</div>
-        <div class="tool-desc">Üstteki ham taslak ve görüntü tarzı kullanılır. Gemini taslağın ruhunu bozmadan İngilizceyi düzeltir ve 18-19 saniyelik 5 sahneye böler. Kutuları elle düzeltebilirsin. Seslendir düğmesi videoyu üretmez.</div>
+        <div class="tool-desc">Taslağın ruhu kalır. İngilizce düzelir ve 5 sahneye bölünür. Seslendir düğmesi videoyu üretmez.</div>
         <button class="tool-btn" type="button" id="reelRefineBtn" onclick="refineReelScenes()" style="margin-top:8px">Gemini ile 5 Sahneye Böl ve Düzenle</button>
         <div id="reelSceneBoxes" style="display:grid;gap:8px;margin-top:12px">
           <label style="font-size:12px;color:var(--muted)">Sahne 1 · Giriş<textarea class="tool-input" id="reelScene1" rows="2" style="margin-top:4px"></textarea></label>
@@ -779,8 +907,8 @@
           <span id="reelProgressLabel">Hazırlanıyor</span>
           <span id="reelProgressPct">0%</span>
         </div>
-        <div style="height:8px;border-radius:99px;background:#1c1c22;overflow:hidden">
-          <div id="reelProgressBar" style="height:100%;width:0%;background:#8b7cff;transition:width .4s ease"></div>
+        <div style="height:8px;border-radius:99px;background:#8E8D8C;overflow:hidden">
+          <div id="reelProgressBar" style="height:100%;width:0%;background:#BCAD9C;transition:width .4s ease"></div>
         </div>
       </div>
       <div class="tool-result" id="reelMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
@@ -806,10 +934,7 @@
 
 <div class="page" id="page-wiki">
 <div class="wrap">
-  <div style="margin-bottom:18px">
-    <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;margin-bottom:6px">Wikipedia Vaka Okuyucu</div>
-    <div style="font-size:13px;color:var(--muted)">Epoch, Therapy ve Chaos için liste linki ya da bir konu yaz. Therapy ve Chaos kutularına masa videosu bağlıdır. Therapy kutusuna History.com linki yazarsan o listenin makale kartları gelir.</div>
-  </div>
+  <p class="page-hint">Kanalı seç, listeyi getir, satırdan videoya geç.</p>
   <div class="tool-card" id="brandVoiceCard" style="margin-bottom:14px">
     <div class="tool-title" style="font-size:14px">Kanal sesleri</div>
     <div class="tool-desc">Sesi dinle, seç, kaydet. Kayıt o kanalın videolarında kullanılır.</div>
@@ -819,12 +944,12 @@
   <div class="tool-card">
     <div class="wiki-lists">
       <div class="wiki-bar">
-        <span class="wiki-list-label">Epoch Lab</span>
+        <span class="wiki-list-label ch-epoch">Epoch Lab</span>
         <input class="tool-input" id="wikiQuery" placeholder="Epoch liste linki veya konu" />
         <button class="tool-btn" type="button" id="wikiLoadBtn" style="width:auto;white-space:nowrap" onclick="loadWikiPage('', 'epoch')">Listeyi getir</button>
       </div>
       <div class="wiki-bar">
-        <span class="wiki-list-label">Therapy Lab</span>
+        <span class="wiki-list-label ch-therapy">Therapy Lab</span>
         <input class="tool-input" id="wikiQueryTherapy" placeholder="Wikipedia konusu veya History.com linki" />
         <button class="tool-btn" type="button" id="wikiLoadTherapy" style="width:auto;white-space:nowrap" onclick="loadWikiPage('', 'therapy')">Listeyi getir</button>
       </div>
@@ -837,7 +962,7 @@
       </div>
       <div id="historyCrawlLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
       <div class="wiki-bar">
-        <span class="wiki-list-label">Chaos Lab</span>
+        <span class="wiki-list-label ch-chaos">Chaos Lab</span>
         <input class="tool-input" id="wikiQueryChaos" placeholder="Chaos liste linki veya konu" />
         <button class="tool-btn" type="button" id="wikiLoadChaos" style="width:auto;white-space:nowrap" onclick="loadWikiPage('', 'chaos')">Listeyi getir</button>
       </div>
@@ -865,10 +990,7 @@
 
 <div class="page" id="page-tools">
 <div class="wrap">
-  <div style="margin-bottom:24px">
-    <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;margin-bottom:6px">🛠️ Araçlar</div>
-    <div style="font-size:13px;color:var(--muted)">İçerik üretimine yardımcı araçlar</div>
-  </div>
+  <p class="page-hint">Sekmeler aynı render’a gider.</p>
 
   <div class="tools-grid">
 
@@ -952,7 +1074,7 @@
       <input class="tool-input" type="file" id="crushPreviewFile" accept="video/*" />
       <div id="crushBlurPreviewWrap" style="margin-top:10px;">
         <video id="crushPreviewVideo" muted playsinline preload="metadata" style="display:none;width:0;height:0;position:absolute;visibility:hidden"></video>
-        <canvas id="crushBlurCanvas" width="720" height="1280" tabindex="0" style="max-width:100%;max-height:52vh;width:auto;height:auto;border:1px solid #333;border-radius:6px;background:#0a0a0a;display:block;touch-action:none"></canvas>
+        <canvas id="crushBlurCanvas" width="720" height="1280" tabindex="0" style="max-width:100%;max-height:52vh;width:auto;height:auto;border:1px solid #8E8D8C;border-radius:6px;background:#1C1C1C;display:block;touch-action:none"></canvas>
         <div class="mcc-row">
           <button type="button" class="tool-btn" id="crushBlurModeBtn" onclick="toggleCrushBlurDrawMode()">Blur Ekle</button>
           <label style="font-size:11px;color:var(--muted)">Zoom
@@ -972,7 +1094,7 @@
     <div class="mcc-panel" id="mcc-nudge">
       <div class="tool-title" style="font-size:16px">⬍ Video Kaydırma (Manuel)</div>
       <div class="tool-desc">Çerçeve penceresindeki üst kırpım (eski hook gizleme) + dikey kaydırma. Aynı Telif Ezici isteğine gider.</div>
-      <canvas id="crushNudgeCanvas" width="720" height="1280" tabindex="0" style="max-width:100%;max-height:42vh;width:auto;height:auto;border:1px solid #333;border-radius:6px;background:#0a0a0a;display:block;touch-action:none"></canvas>
+      <canvas id="crushNudgeCanvas" width="720" height="1280" tabindex="0" style="max-width:100%;max-height:42vh;width:auto;height:auto;border:1px solid #8E8D8C;border-radius:6px;background:#1C1C1C;display:block;touch-action:none"></canvas>
       <label style="font-size:11px;color:var(--muted);display:block;margin-top:8px">Video dikey kaydır
         <input type="range" id="crushVideoNudgeY" min="-500" max="500" step="1" value="0" style="width:min(100%,320px);vertical-align:middle;margin-left:6px" />
         <span id="crushVideoNudgeYVal" style="font-variant-numeric:tabular-nums">0</span> px
@@ -984,7 +1106,7 @@
       <div style="font-size:12px;color:var(--muted);margin-top:10px">
         <strong>Manuel kırpma:</strong> Tuvalde kutunun kenarlarından tutup küçült.
       </div>
-      <canvas id="crushCropCanvas" width="720" height="1280" tabindex="0" style="max-width:100%;max-height:42vh;width:auto;height:auto;border:1px solid #333;border-radius:6px;background:#0a0a0a;display:block;touch-action:none;margin-top:8px"></canvas>
+      <canvas id="crushCropCanvas" width="720" height="1280" tabindex="0" style="max-width:100%;max-height:42vh;width:auto;height:auto;border:1px solid #8E8D8C;border-radius:6px;background:#1C1C1C;display:block;touch-action:none;margin-top:8px"></canvas>
       <div class="mcc-row">
         <button type="button" class="tool-btn" id="crushCropModeBtn" onclick="toggleCrushCropMode()">Kırpma: KAPALI</button>
         <button type="button" class="tool-btn" onclick="resetCrushCrop()">Kırpma sıfırla</button>
@@ -994,7 +1116,7 @@
     <div class="mcc-panel" id="mcc-hook">
       <div class="tool-title" style="font-size:16px">✍️ Hook &amp; Caption (Manuel)</div>
       <div class="tool-desc">Hook metnini yaz; konumu sürükle. Boş bırakırsan otomatik / Gemini üretir.</div>
-      <canvas id="crushHookCanvas" width="720" height="1280" tabindex="0" style="max-width:100%;max-height:42vh;width:auto;height:auto;border:1px solid #333;border-radius:6px;background:#0a0a0a;display:block;touch-action:none"></canvas>
+      <canvas id="crushHookCanvas" width="720" height="1280" tabindex="0" style="max-width:100%;max-height:42vh;width:auto;height:auto;border:1px solid #8E8D8C;border-radius:6px;background:#1C1C1C;display:block;touch-action:none"></canvas>
       <label style="font-size:11px;color:var(--muted);display:block;margin-top:8px">Hook
         <textarea id="crushHookManual" rows="2" class="tool-input" style="margin-top:4px;resize:vertical;min-height:44px;font-size:12px" placeholder="İngilizce kanca + emoji…"></textarea>
       </label>
@@ -2463,9 +2585,21 @@ function showPage(page) {
   if (pageEl) pageEl.classList.add('active');
   const btn = document.querySelector('.nav-btn[data-page="' + page + '"]');
   if (btn) btn.classList.add('active');
-  const names = { main: 'Başlangıç', wiki: 'Listeden üret', reel: 'Hikâye', mix: 'Mix', voice: 'Ses', doc: 'Belgesel', tools: 'Araçlar' };
+  const names = {
+    main: ['Başlangıç', 'İki kapıdan video üret.'],
+    wiki: ['Listeden üret', 'Satırı seç, videoya çevir.'],
+    reel: ['Hikâye', 'Metin, sahne, üretim.'],
+    mix: ['Mix', 'İki video, bir sıra.'],
+    voice: ['Ses', 'Aralığa ses kartı.'],
+    doc: ['Belgesel', 'Konu, ses, kayıt.'],
+    tools: ['Araçlar', 'Render ve önizleme.']
+  };
+  const pair = names[page] || [page, ''];
+  const title = document.getElementById('stageTitle');
   const label = document.getElementById('stageLabel');
-  if (label) label.textContent = names[page] || page;
+  if (title) title.textContent = pair[0];
+  if (label) label.textContent = pair[1];
+  if (typeof refreshLinkStatus === 'function') refreshLinkStatus();
   if (page === 'tools') refreshCrushLocalList();
   if (page === 'doc') { refreshDocElevenStatus(); refreshDocJobs(); }
   if (page === 'reel') showReelStep(reelStep);
@@ -3090,13 +3224,14 @@ function paintBrandVoices(voices) {
     const custom = current && BRAND_VOICE_CHOICES.every((choice) => choice[0] !== current)
       ? "<option value=\"" + current + "\" selected>Kayıtlı " + current.slice(0, 4) + "…" + current.slice(-4) + "</option>"
       : "";
-    return "<div class=\"mcc-row\" style=\"align-items:flex-end\">" +
-      "<span class=\"wiki-list-label\">" + row[1] + "</span>" +
+    return "<article class=\"voice-card " + row[0] + "\">" +
+      "<div class=\"wiki-list-label ch-" + row[0] + "\">" + row[1] + "</div>" +
       "<select class=\"tool-input\" id=\"brandVoice-" + row[0] + "\" onchange=\"stopDocVoicePreview()\">" + options + custom + "</select>" +
       "<input class=\"tool-input\" id=\"brandVoiceId-" + row[0] + "\" maxlength=\"40\" placeholder=\"Ses ID\" autocomplete=\"off\" spellcheck=\"false\" />" +
-      "<button class=\"tool-btn\" type=\"button\" style=\"width:auto\" onclick=\"previewBrandVoice('" + row[0] + "')\">5 sn dinle</button>" +
-      "<button class=\"tool-btn\" type=\"button\" style=\"width:auto\" onclick=\"saveBrandVoice('" + row[0] + "')\">Kaydet</button>" +
-      "</div>";
+      "<div class=\"voice-actions\">" +
+      "<button class=\"tool-btn\" type=\"button\" onclick=\"previewBrandVoice('" + row[0] + "')\">5 sn dinle</button>" +
+      "<button class=\"tool-btn\" type=\"button\" onclick=\"saveBrandVoice('" + row[0] + "')\">Kaydet</button>" +
+      "</div></article>";
   }).join("");
 }
 
@@ -3579,11 +3714,31 @@ async function sendWikiToReel(id) {
 }
 
 // TARİH
+async function refreshLinkStatus() {
+  const el = document.getElementById("linkStatus");
+  if (!el) return;
+  try {
+    const res = await fetch(LOCAL_API + "/health", { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.ok) {
+      el.textContent = "Downloader bağlı";
+      el.className = "pill ok";
+    } else {
+      el.textContent = "Downloader yok";
+      el.className = "pill bad";
+    }
+  } catch (e) {
+    el.textContent = "Downloader yok";
+    el.className = "pill bad";
+  }
+}
+
 window.onload = function() {
   const d = new Date();
   const days = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
   const months = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
-  document.getElementById("dayBadge").innerHTML = "📅 <strong>" + days[d.getDay()] + ", " + d.getDate() + " " + months[d.getMonth()] + "</strong>";
+  document.getElementById("dayBadge").innerHTML = "<strong>" + days[d.getDay()] + ", " + d.getDate() + " " + months[d.getMonth()] + "</strong>";
+  refreshLinkStatus();
 
   try {
     const stored = localStorage.getItem("yt_api_key");
@@ -4629,10 +4784,13 @@ async function refreshDocJobs() {
     }
     el.innerHTML = jobs.slice(0, 8).map((job) => {
       const id = String(job.id || "").replace(/[^A-Za-z0-9_-]/g, "");
-      return id + " · " + (job.stage || "") + " · " + (job.state || "") +
-        " <button type=\"button\" onclick=\"resumeDocJob('" + id + "')\">devam</button>" +
-        " <button type=\"button\" onclick=\"resumeDocJob('" + id + "', 0)\">sahne 1</button>";
-    }).join("<br>");
+      const state = String(job.state || "");
+      const kind = /error|fail|hata/i.test(state) ? "bad" : (/done|complete|bitti/i.test(state) ? "done" : "run");
+      const pill = kind === "bad" ? "hata" : (kind === "done" ? "tamamlandı" : "devam");
+      return "<div class=\"job-row\"><span>" + id + " · " + (job.stage || "") + "</span><span class=\"job-pill " + kind + "\">" + pill + "</span>" +
+        "<span><button type=\"button\" onclick=\"resumeDocJob('" + id + "')\">devam</button> " +
+        "<button type=\"button\" onclick=\"resumeDocJob('" + id + "', 0)\">sahne 1</button></span></div>";
+    }).join("");
   } catch (e) {
     el.textContent = "İş listesi okunamadı.";
   }
