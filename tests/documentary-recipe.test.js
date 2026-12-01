@@ -6,7 +6,7 @@ const path = require('path');
 const story = require('../documentary-story');
 const timeline = require('../documentary-timeline');
 const { judgeQc } = require('../documentary-qc');
-const { peakHoldFilter, PEAK_CEILINGS } = require('../documentary-run');
+const { peakHoldFilter, PEAK_CEILINGS, makeupGainDb, makeupAttempts } = require('../documentary-run');
 const { buildMetadata, fileNameFor } = require('../documentary-meta');
 const { maskKey } = require('../documentary-keys');
 const { hashValue, stageOutputReady, markStage } = require('../documentary-job');
@@ -249,6 +249,14 @@ test('nine photographs follow the spoken moments', () => {
   assert.match(scenes[0].shots[0].visual_prompt, /moment 0/);
   assert.equal(scenes[4].shots.length, 1);
   assert.equal(story.assignMomentShots(scenes, frames.slice(0, 3)), false);
+});
+
+test('a quiet master gets only the gain the peak ceiling allows', () => {
+  assert.equal(makeupGainDb(-15.4, -2.6), 1.3);
+  assert.equal(makeupGainDb(-14.2, -2), 0);
+  assert.equal(makeupGainDb(-15.4, -1.2), 0);
+  assert.equal(makeupGainDb(-16, -5), 2);
+  assert.deepEqual(makeupAttempts(-15.4, -2.6), [0.5, 0.7, 0.3]);
 });
 
 test('the peak limiter stays under the true-peak gate', () => {

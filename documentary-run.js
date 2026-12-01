@@ -753,6 +753,31 @@ async function produceRecipe(opts, config, deps) {
 }
 
 const PEAK_CEILINGS = Object.freeze([0.707, 0.630, 0.560, 0.450]);
+const LUFS_LOW = -14.8;
+const LUFS_HIGH = -13.1;
+const PEAK_HOLD = -1.3;
+
+function makeupGainDb(lufs, peak) {
+  const loud = Number(lufs);
+  const top = Number(peak);
+  if (!Number.isFinite(loud) || loud >= LUFS_LOW) return 0;
+  const need = -14 - loud;
+  const room = Number.isFinite(top) ? (PEAK_HOLD - top) : 0;
+  if (need < 0.15 || room < 0.15) return 0;
+  return Math.round(Math.min(need, room, 3) * 10) / 10;
+}
+
+function makeupAttempts(lufs, peak) {
+  const wanted = makeupGainDb(lufs, peak);
+  if (!wanted) return [];
+  const safe = Math.round(Math.max(0.3, wanted - 0.8) * 10) / 10;
+  const steps = [safe];
+  const up = Math.round((safe + 0.2) * 10) / 10;
+  const down = Math.round((safe - 0.2) * 10) / 10;
+  if (up < wanted && !steps.includes(up)) steps.push(up);
+  if (down >= 0.3 && !steps.includes(down)) steps.push(down);
+  return steps;
+}
 
 function peakHoldFilter(measured, ceiling) {
   const limit = Number(ceiling).toFixed(3);
@@ -781,14 +806,37 @@ async function masterLoudness(ffmpegBin, sourceFile, destFile) {
       const row = parseEbur128(loud.stderr);
       const peak = row.true_peak_db;
       const lufs = row.lufs;
-      const peakOk = peak == null || peak <= -1.3;
-      const lufsOk = lufs != null && lufs >= -14.8 && lufs <= -13.1;
+      const peakOk = peak == null || peak <= PEAK_HOLD;
+      const lufsOk = lufs != null && lufs >= LUFS_LOW && lufs <= LUFS_HIGH;
       if (!kept || (lufsOk && (peak == null || !kept.peakOk || peak < kept.peak))) {
         await fs.promises.copyFile(scratch, destFile);
         kept = { peak, lufs, peakOk, lufsOk };
       }
       if (peakOk && lufsOk) break;
-      if (lufs != null && lufs < -14.8) break;
+      if (lufs != null && lufs < LUFS_LOW) break;
+    }
+    const gains = kept ? makeupAttempts(kept.lufs, kept.peak) : [];
+    for (const gain of gains) {
+      const lift = `${destFile}.lift.mp4`;
+      try {
+        await ffmpeg(ffmpegBin, [
+          '-y', '-i', destFile,
+          '-af', `volume=${gain.toFixed(1)}dB`,
+          '-c:v', 'copy', '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '192k', '-movflags', '+faststart',
+          lift
+        ]);
+        const lifted = await runCapture(ffmpegBin, ['-hide_banner', '-i', lift, '-af', 'ebur128=peak=true', '-f', 'null', '-']);
+        const row = parseEbur128(lifted.stderr);
+        const peakOk = row.true_peak_db == null || row.true_peak_db <= -1;
+        const lufsOk = row.lufs != null && row.lufs >= -15 && row.lufs <= -13;
+        if (peakOk && lufsOk) {
+          await fs.promises.copyFile(lift, destFile);
+          kept = { peak: row.true_peak_db, lufs: row.lufs, peakOk: row.true_peak_db == null || row.true_peak_db <= PEAK_HOLD, lufsOk: row.lufs >= LUFS_LOW && row.lufs <= LUFS_HIGH, gain };
+          break;
+        }
+      } finally {
+        await fs.promises.unlink(lift).catch(() => {});
+      }
     }
   } finally {
     await fs.promises.unlink(scratch).catch(() => {});
@@ -796,4 +844,4 @@ async function masterLoudness(ffmpegBin, sourceFile, destFile) {
   return kept;
 }
 
-module.exports = { produceRecipe, JOBS_ROOT, scenesFromBeats, motionFilter, peakHoldFilter, PEAK_CEILINGS, masterLoudness };
+module.exports = { produceRecipe, JOBS_ROOT, scenesFromBeats, motionFilter, peakHoldFilter, PEAK_CEILINGS, masterLoudness, makeupGainDb, makeupAttempts };
