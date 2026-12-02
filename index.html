@@ -973,16 +973,16 @@
       </label>
       <div class="tool-title" style="margin-top:12px">Ham hikâye</div>
       <textarea class="tool-input" id="reelStory" rows="12" maxlength="12000" placeholder="Vakayı buraya yapıştır. Sistem dışarıdan olay eklemez."></textarea>
-      <label style="font-size:12px;color:var(--muted);display:block;margin-top:12px">İlk cümle
-        <textarea class="tool-input" id="reelOpening" rows="3" maxlength="500" placeholder="Therapy ve Chaos'ta bu cümle masa videosunda okunur. Epoch'ta senaryodan önce okunur." style="margin-top:6px"></textarea>
-      </label>
       <button class="tool-btn" type="button" id="reelWriteBtn" onclick="writeReelScript()" style="margin-top:12px">Senaryoyu yaz</button>
       <div class="tool-result" id="reelWriteMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
       <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
         <div class="tool-title" style="font-size:14px">5 sahne, marka sesi</div>
         <div class="tool-desc">Taslağın ruhu kalır. İngilizce düzelir ve 5 sahneye bölünür. Seslendir düğmesi videoyu üretmez.</div>
         <button class="tool-btn" type="button" id="reelRefineBtn" onclick="refineReelScenes()" style="margin-top:8px">Gemini ile 5 Sahneye Böl ve Düzenle</button>
-        <div id="reelSceneBoxes" style="display:grid;gap:8px;margin-top:12px">
+        <label style="font-size:12px;color:var(--muted);display:block;margin-top:12px">İlk cümle
+          <textarea class="tool-input" id="reelOpening" rows="2" maxlength="500" placeholder="Therapy ve Chaos'ta bu cümle masa videosunda okunur. Epoch'ta senaryodan önce okunur." style="margin-top:4px"></textarea>
+        </label>
+        <div id="reelSceneBoxes" style="display:grid;gap:8px;margin-top:10px">
           <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel1">Sahne 1 · Giriş</span><textarea class="tool-input" id="reelScene1" rows="2" style="margin-top:4px"></textarea></label>
           <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel2">Sahne 2 · Gelişme</span><textarea class="tool-input" id="reelScene2" rows="2" style="margin-top:4px"></textarea></label>
           <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel3">Sahne 3 · Kırılma</span><textarea class="tool-input" id="reelScene3" rows="2" style="margin-top:4px"></textarea></label>
@@ -997,6 +997,7 @@
             </select>
           </label>
           <button class="tool-btn" type="button" id="reelSpeakBtn" style="width:auto" onclick="voiceReelScenes()">Seslendir (ElevenLabs)</button>
+          <button class="tool-btn mcc-primary" type="button" id="reelScenesToGeminiBtn" style="width:auto" onclick="sendReelScenesToGemini()">Gemini'ye Gönder</button>
         </div>
         <audio id="reelSceneAudio" controls style="display:none;width:100%;margin-top:10px"></audio>
         <div class="tool-result" id="reelSceneMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
@@ -1066,7 +1067,10 @@
       <label style="font-size:12px;color:var(--muted);display:block;margin-top:8px">Caption
         <textarea id="reelFrameCaption" rows="3" class="tool-input" style="margin-top:4px" placeholder="İngilizce açıklama"></textarea>
       </label>
-      <button type="button" class="tool-btn" onclick="showReelStep('make')" style="margin-top:8px">Üretime geç</button>
+      <div class="mcc-row" style="margin-top:10px">
+        <button type="button" class="tool-btn mcc-primary" id="reelFrameBuildBtn" onclick="produceFromReelFrame()">Üret</button>
+        <button type="button" class="tool-btn" onclick="showReelStep('make')">Üretime geç</button>
+      </div>
       <div class="tool-result" id="reelFrameMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
     </div>
   </div>
@@ -5380,21 +5384,28 @@ async function voiceReelScenes() {
     showReelSceneMsg("Beş sahne de dolu olmalı.");
     return;
   }
+  const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim();
   const brand = String((document.getElementById("reelChannel") || {}).value || "epoch");
   const modelBox = document.getElementById("reelSceneModel");
   const modelId = modelBox ? String(modelBox.value || "") : "";
   if (btn) { btn.disabled = true; btn.textContent = "Seslendiriliyor…"; }
-  showReelSceneMsg("Seçili markanın ses ayarlarıyla okunuyor.");
+  const combinedText = opening ? (opening + " " + scenes.join(" ")) : "";
+  const useCombined = Boolean(combinedText && combinedText.length <= 900);
+  showReelSceneMsg(useCombined
+    ? "İlk cümle ve 5 sahne seçili markanın ses ayarlarıyla okunuyor."
+    : "Seçili markanın ses ayarlarıyla okunuyor.");
   try {
+    const payload = {
+      brand: brand,
+      modelId: modelId,
+      elevenlabs_api_key: docElevenKeySaved()
+    };
+    if (useCombined) payload.text = combinedText;
+    else payload.scenes = scenes;
     const res = await fetch(LOCAL_API + "/api/voice-script", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        brand: brand,
-        scenes: scenes,
-        modelId: modelId,
-        elevenlabs_api_key: docElevenKeySaved()
-      })
+      body: JSON.stringify(payload)
     });
     const type = String(res.headers.get("content-type") || "");
     if (!res.ok || type.indexOf("audio") === -1) {
@@ -5686,6 +5697,36 @@ async function runReel() {
   }
 }
 
+function sendReelScenesToGemini() {
+  const scenes = reelSceneLines();
+  if (scenes.length !== 5 || scenes.some((line) => !line)) {
+    showReelSceneMsg("Gemini'ye göndermek için 5 sahne de dolu olmalı.");
+    return;
+  }
+  const channel = String((document.getElementById("reelChannel") || {}).value || "epoch");
+  const prevEn = (reelPlan && Array.isArray(reelPlan.scenes_en)) ? reelPlan.scenes_en : [];
+  const prevTr = (reelPlan && Array.isArray(reelPlan.scenes_tr) && reelPlan.scenes_tr.length === 5) ? reelPlan.scenes_tr : null;
+  reelPlan = Object.assign({}, reelPlan || {}, {
+    ok: true,
+    music_mood: (reelPlan && reelPlan.music_mood) || (channel === "therapy" ? "science" : "mystery"),
+    scenes_en: scenes.map((line, i) => ({
+      narration: line,
+      image_prompt: (prevEn[i] && prevEn[i].image_prompt) ? prevEn[i].image_prompt : "",
+      voice_tone: (prevEn[i] && prevEn[i].voice_tone) ? prevEn[i].voice_tone : ""
+    })),
+    scenes_tr: prevTr || scenes.map((line) => ({ narration: line })),
+    authorDraft: true
+  });
+  paintReelScript();
+  showReelStep("frame");
+  sendReelGemini();
+}
+
+function produceFromReelFrame() {
+  showReelStep("make");
+  runReel();
+}
+
 function sendReelScriptToGemini() {
   const spoken = reelPlan && reelPlan.scenes_en;
   if (!reelPlan || !Array.isArray(spoken) || !spoken.length) {
@@ -5730,8 +5771,9 @@ async function sendReelGemini() {
     return;
   }
   const note = String((document.getElementById("reelGeminiInput") || {}).value || "").trim();
+  const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim();
   const script = spoken.map((scene, index) => (index + 1) + ". " + scene.narration).join("\n");
-  const ask = "The spoken script:\n" + script + (note ? "\n\nNote:\n" + note : "") + "\nWrite the HOOK, the CAPTION sentences, and exactly 5 hashtags. Do not add any words after the caption emoji.";
+  const ask = (opening ? "Opening line:\n" + opening + "\n\n" : "") + "The spoken script:\n" + script + (note ? "\n\nNote:\n" + note : "") + "\nWrite the HOOK, the CAPTION sentences, and exactly 5 hashtags. Do not add any words after the caption emoji.";
   if (btn) btn.disabled = true;
   if (msg) { msg.style.display = "block"; msg.textContent = "Hook yazılıyor…"; }
   reelGeminiLine(note || "Senaryodan hook yaz.");
