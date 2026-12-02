@@ -557,7 +557,8 @@ async function produceRecipe(opts, config, deps) {
   await ffmpeg(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', audioList, '-c:a', 'libmp3lame', '-b:a', '192k', narration]);
   let picture = joined;
   let cueShift = 0;
-  const introFile = therapyIntro.usesChannel(selected) ? therapyIntro.findVideo() : '';
+  const introFile = therapyIntro.usesChannel(selected) ? therapyIntro.pickVideo(selected) : '';
+  let usedIntroName = '';
   if (introFile) {
     try {
       const cover = path.join(dir, 'images', 'therapy_cover.jpg');
@@ -578,6 +579,7 @@ async function produceRecipe(opts, config, deps) {
       const merged = path.join(dir, 'with-intro.mp4');
       await ffmpeg(ffmpegBin, therapyIntro.joinArgs(keyed, joined, merged, introDur));
       picture = merged;
+      usedIntroName = path.basename(introFile);
       const offset = Math.max(0, introDur - therapyIntro.FADE_SEC);
       cueShift = offset;
       const led = path.join(dir, 'audio', 'narration-led.mp3');
@@ -596,7 +598,7 @@ async function produceRecipe(opts, config, deps) {
         ]);
       }
       narration = led;
-      console.log('[belgesel] masa açılışı eklendi');
+      console.log(`[belgesel] masa açılışı eklendi (${usedIntroName}, ses=kapalı)`);
     } catch (err) {
       picture = joined;
       cueShift = 0;
@@ -788,6 +790,7 @@ async function produceRecipe(opts, config, deps) {
     channel: selected,
     job: path.basename(dir),
     lufs: measure.lufs,
+    intro_video: usedIntroName || undefined,
     variation: variationSummary,
     reddit: reddit ? { id: reddit.id, subreddit: reddit.subreddit, title: reddit.title, score: reddit.score } : null
   };

@@ -53,3 +53,36 @@ test('therapy and chaos share the desk intro', () => {
   assert.equal(intro.usesChannel('chaos'), true);
   assert.equal(intro.usesChannel('epoch'), false);
 });
+
+test('therapy picks randomly from the full intro pool without consecutive repeats while chaos stays unchanged', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'therapy-pool-'));
+  try {
+    for (let i = 18; i <= 22; i++) {
+      fs.writeFileSync(path.join(tmpDir, `Video Project ${i}.mp4`), 'stub');
+    }
+    const list = intro.listVideos(tmpDir);
+    assert.equal(list.length, 5);
+
+    const seen = new Set();
+    let prev = '';
+    for (let step = 0; step < 30; step++) {
+      const picked = intro.pickVideo('therapy', { dir: tmpDir, stateFile: null });
+      assert.ok(list.includes(picked));
+      assert.notEqual(picked, prev, 'consecutive therapy renders must not repeat the same intro');
+      prev = picked;
+      seen.add(path.basename(picked));
+    }
+    assert.ok(seen.size >= 3, 'random pool should diversify across multiple intro videos');
+
+    const chaosA = intro.pickVideo('chaos', { dir: tmpDir });
+    const chaosB = intro.pickVideo('chaos', { dir: tmpDir });
+    assert.equal(chaosA, chaosB);
+    assert.equal(chaosA, intro.findVideo(tmpDir));
+    assert.equal(intro.pickVideo('epoch', { dir: tmpDir }), '');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

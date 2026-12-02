@@ -1,24 +1,88 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 const INTRO_DIR = path.join(__dirname, 'therapy-intro');
+const LAST_PICK_FILE = path.join(__dirname, 'jobs', 'therapy_intro_last.json');
 const FADE_SEC = 0.8;
 const WIDTH = 1080;
 const HEIGHT = 1920;
 const IMAGE_MODELS = ['gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
 
+let lastPickedMemory = '';
+
 function usesChannel(channel) {
   return channel === 'therapy' || channel === 'chaos';
 }
 
-function findVideo() {
-  if (!fs.existsSync(INTRO_DIR)) return '';
-  const names = fs.readdirSync(INTRO_DIR);
-  const preferred = names.find((name) => /^intro\.(mp4|mov|webm)$/i.test(name));
-  const any = names.find((name) => /\.(mp4|mov|webm)$/i.test(name));
-  const picked = preferred || any;
-  return picked ? path.join(INTRO_DIR, picked) : '';
+function listVideos(dir) {
+  const folder = dir || INTRO_DIR;
+  if (!fs.existsSync(folder)) return [];
+  return fs.readdirSync(folder)
+    .filter((name) => /\.(mp4|mov|webm)$/i.test(name))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+    .map((name) => path.join(folder, name));
+}
+
+function findVideo(dir) {
+  const videos = listVideos(dir);
+  if (!videos.length) return '';
+  const preferred = videos.find((file) => /^intro\.(mp4|mov|webm)$/i.test(path.basename(file)));
+  return preferred || videos[0];
+}
+
+function readLastPicked(stateFile) {
+  if (stateFile === null) return lastPickedMemory;
+  const target = stateFile || LAST_PICK_FILE;
+  try {
+    if (fs.existsSync(target)) {
+      const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
+      if (parsed && typeof parsed.file === 'string' && parsed.file) return parsed.file;
+    }
+  } catch {}
+  return lastPickedMemory;
+}
+
+function writeLastPicked(filePath, stateFile) {
+  const base = path.basename(String(filePath || ''));
+  if (!base) return;
+  lastPickedMemory = base;
+  if (stateFile === null) return;
+  const target = stateFile || LAST_PICK_FILE;
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, JSON.stringify({ file: base, at: new Date().toISOString() }, null, 2));
+  } catch {}
+}
+
+function pickRandomVideo(opts) {
+  const options = opts || {};
+  const videos = listVideos(options.dir);
+  if (!videos.length) return '';
+  if (videos.length === 1) {
+    if (options.remember !== false) writeLastPicked(videos[0], options.stateFile);
+    return videos[0];
+  }
+  const prevBase = options.avoid !== undefined
+    ? path.basename(String(options.avoid || ''))
+    : readLastPicked(options.stateFile);
+  const candidates = prevBase
+    ? videos.filter((file) => path.basename(file) !== prevBase)
+    : videos;
+  const pool = candidates.length ? candidates : videos;
+  const idx = typeof options.randInt === 'function'
+    ? Math.abs(Math.floor(options.randInt(pool.length))) % pool.length
+    : crypto.randomInt(pool.length);
+  const chosen = pool[idx];
+  if (options.remember !== false) writeLastPicked(chosen, options.stateFile);
+  return chosen;
+}
+
+function pickVideo(channel, opts) {
+  if (channel === 'therapy') return pickRandomVideo(opts);
+  if (channel === 'chaos') return findVideo(opts && opts.dir);
+  return '';
 }
 
 function isGreen(r, g, b) {
@@ -200,6 +264,7 @@ async function keyCover(opts) {
   const quiet = ['-hide_banner', '-loglevel', 'error'];
   const decode = spawn(bin, [
     ...quiet, '-i', opts.intro,
+    '-an',
     '-vf', `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},fps=30`,
     '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'
   ], { windowsHide: true });
@@ -251,7 +316,10 @@ function joinArgs(intro, story, dest, introDur) {
 module.exports = {
   INTRO_DIR,
   FADE_SEC,
+  listVideos,
   findVideo,
+  pickRandomVideo,
+  pickVideo,
   usesChannel,
   isGreen,
   greenBox,
