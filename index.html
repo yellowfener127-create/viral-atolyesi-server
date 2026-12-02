@@ -555,6 +555,13 @@
   .tf-msg.err{color:#fda4af}
   .wiki-pick.therapy-daily-pill{border-color:rgba(16,185,129,.5);color:#6ee7b7;background:rgba(16,185,129,.1)}
   .wiki-pick.therapy-daily-pill:hover{border-color:#10b981;color:#ecfdf5;background:rgba(16,185,129,.22)}
+  /* Tam Otomatik Rastgele Varyasyon Rozeti */
+  .auto-var-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:8px 12px;border-radius:12px;background:rgba(15,23,42,.62);border:1px solid rgba(16,185,129,.3)}
+  .auto-var-badge{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#6ee7b7}
+  .auto-var-dot{width:8px;height:8px;border-radius:999px;background:#10b981;box-shadow:0 0 8px rgba(16,185,129,.75)}
+  .auto-var-seed{font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums}
+  .auto-var-btn{margin-left:auto;padding:5px 10px;border-radius:8px;border:1px solid #334155;background:var(--surface-secondary);color:#e2e8f0;font-size:11px;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .15s}
+  .auto-var-btn:hover{background:var(--surface-secondary-hover);color:#fff;border-color:rgba(16,185,129,.55)}
   @media (max-width:980px){#brandVoiceRows{grid-template-columns:1fr !important}#page-reel .mcc-tabs{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -891,6 +898,11 @@
       </div>
       <div class="tool-result" id="docElevenStatus" style="display:block;margin-top:8px;font-size:12px;color:var(--muted)"></div>
     </div>
+    <div class="auto-var-bar">
+      <span class="auto-var-badge"><span class="auto-var-dot"></span>Rastgele Varyasyon: Aktif</span>
+      <span class="auto-var-seed" data-auto-var-seed>Otomatik tohum hazırlanıyor…</span>
+      <button type="button" class="auto-var-btn" onclick="rollAutoVariationSeed(true)">Yeni Varyasyon Üret</button>
+    </div>
     <button class="tool-btn" type="button" id="docBuildBtn" onclick="runDocumentary()" style="margin-top:12px">Belgeseli Üret ve Kaydet</button>
     <div class="tool-desc" style="margin-top:10px">Aktif Gemini anahtarı Araçlar → Gemini listesinden gelir. Görseller Pollinations ile 1080×1920 üretilir. Çıktı: <code>C:\Users\DELL\Videos\Viral Atölyesi İndirilenler\mix\</code></div>
     <div class="tool-result" id="docMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
@@ -1043,6 +1055,11 @@
         <button class="tool-btn" type="button" id="reelPreviewBtn" onclick="previewReelVoice()">5 sn dinle</button>
       </div>
       <div class="tool-desc" style="margin-top:10px">ElevenLabs anahtarı Belgesel Fabrikası kutusundaki kayıtlı anahtardır.</div>
+      <div class="auto-var-bar">
+        <span class="auto-var-badge"><span class="auto-var-dot"></span>Rastgele Varyasyon: Aktif</span>
+        <span class="auto-var-seed" data-auto-var-seed>Otomatik tohum hazırlanıyor…</span>
+        <button type="button" class="auto-var-btn" onclick="rollAutoVariationSeed(true)">Yeni Varyasyon Üret</button>
+      </div>
       <button class="tool-btn" type="button" id="reelBuildBtn" onclick="runReel()" style="margin-top:12px">Reels videosunu üret ve kaydet</button>
       <div id="reelProgress" style="display:none;margin-top:12px">
         <div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted);margin-bottom:6px">
@@ -1115,6 +1132,11 @@
     </div>
     <div class="wiki-picks" id="wikiPicks"></div>
     <label class="wiki-filter"><input type="checkbox" id="wikiUnusedOnly" onchange="renderWikiRows()" /> Sadece Kullanılmayanları Göster</label>
+    <div class="auto-var-bar" style="margin:8px 0">
+      <span class="auto-var-badge"><span class="auto-var-dot"></span>Rastgele Varyasyon: Aktif</span>
+      <span class="auto-var-seed" data-auto-var-seed>Otomatik tohum hazırlanıyor…</span>
+      <button type="button" class="auto-var-btn" onclick="rollAutoVariationSeed(true)">Yeni Varyasyon Üret</button>
+    </div>
     <div id="wikiQueueLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
     <div id="wikiMsg" style="font-size:12px;color:var(--muted);min-height:18px"></div>
     <div id="wikiLinks" class="wiki-links"></div>
@@ -3806,6 +3828,7 @@ async function enqueueWikiRow(id) {
 
 async function postWikiDocumentary(item, scenes, musicMood, hookText, captionText) {
   const keys = geminiKeysInOrder();
+  const variationSeed = rollAutoVariationSeed(false);
   let res;
   let data = {};
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -3826,6 +3849,7 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           voice_id: "",
           brand_voice: item.channel,
           author_draft: item.authorDraft === true,
+          variation_seed: variationSeed,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
@@ -3842,7 +3866,8 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
   }
   if (res && res.status === 409) throw new Error("Başka bir üretim sürüyordu. Bu vaka atlandı.");
   if (!res || !res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + (res ? res.status : 0)));
-  if (data.framed && data.absPath) return data.file || data.absPath;
+  const varTag = formatVariationLine(data);
+  if (data.framed && data.absPath) return (data.file || data.absPath) + (varTag ? (" · " + varTag) : "");
   const localPath = data.absPath || "";
   if (!localPath) throw new Error("Video yolu gelmedi.");
   const framed = await fetch(LOCAL_API + "/crush", {
@@ -5196,6 +5221,7 @@ async function runDocumentary() {
     msg.style.display = "block";
     msg.textContent = "Senaryo, Pollinations görselleri, ElevenLabs sesi ve montaj sırayla çalışıyor. Bu birkaç dakika sürebilir.";
   }
+  const variationSeed = rollAutoVariationSeed(false);
   try {
     let res;
     let data = {};
@@ -5210,6 +5236,7 @@ async function runDocumentary() {
           channel: channel,
           reddit_id: redditId,
           voice_id: voiceId,
+          variation_seed: variationSeed,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved()
         })
@@ -5225,9 +5252,11 @@ async function runDocumentary() {
     if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
     const scenes = (data.documentary && data.documentary.scenes) ? data.documentary.scenes : [];
     const lines = scenes.map((scene, i) => (i + 1) + ". " + (scene.timestamp_sec || "") + " " + (scene.image_prompt || scene.image_search_query || "") + " [" + (scene.voice_tone || "") + "] — " + scene.narration).join("\n");
+    const varLine = formatVariationLine(data);
     if (msg) {
       msg.textContent =
         "Kaydedildi: " + (data.absPath || "") +
+        (varLine ? ("\nVaryasyon: " + varLine) : "") +
         ((data.documentary && data.documentary.warning) ? ("\nUyarı: " + data.documentary.warning) : "") +
         "\nKanal: " + ((data.documentary && data.documentary.channel) || channel) +
         ((data.documentary && data.documentary.reddit) ? ("\nReddit: r/" + data.documentary.reddit.subreddit + " · " + data.documentary.reddit.title) : "") +
@@ -5621,6 +5650,7 @@ async function runReel() {
   paintReelProgress(4, "Hazırlanıyor");
   startReelPoll();
   reelBusy = true;
+  const variationSeed = rollAutoVariationSeed(false);
   try {
     let res;
     let data = {};
@@ -5635,6 +5665,7 @@ async function runReel() {
         channel: channel,
         voice_id: "",
         brand_voice: channel,
+        variation_seed: variationSeed,
         gemini_api_key: keys[i],
         elevenlabs_api_key: docElevenKeySaved(),
         frame_after: true,
@@ -5674,9 +5705,10 @@ async function runReel() {
       }
     }
     if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    const varLine = formatVariationLine(data);
     if (data.framed && data.absPath) {
       paintReelProgress(100, "İndi");
-      if (msg) msg.textContent = "İndi: " + data.absPath;
+      if (msg) msg.textContent = "İndi: " + data.absPath + (varLine ? ("\nVaryasyon: " + varLine) : "");
       if (reelPlan && reelPlan.dailyFactId && typeof markTherapyFactUsed === "function") markTherapyFactUsed(reelPlan.dailyFactId, true);
       return;
     }
@@ -5686,7 +5718,7 @@ async function runReel() {
     if (btn) btn.textContent = "Çerçeve basılıyor…";
     const saved = await reelApplyFrame();
     paintReelProgress(100, "İndi");
-    if (msg) msg.textContent = "İndi: " + saved;
+    if (msg) msg.textContent = "İndi: " + saved + (varLine ? ("\nVaryasyon: " + varLine) : "");
     if (reelPlan && reelPlan.dailyFactId && typeof markTherapyFactUsed === "function") markTherapyFactUsed(reelPlan.dailyFactId, true);
   } catch (e) {
     if (msg) msg.textContent = "Hata: " + ((e && e.message) ? e.message : String(e));
@@ -7126,6 +7158,38 @@ function quickProduceTherapyDaily() {
   runReel();
 }
 
+let autoVariationSeed = "";
+
+function makeAutoVariationSeed() {
+  try {
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      const buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return buf[0].toString(16).toUpperCase().padStart(8, "0");
+    }
+  } catch (e) {}
+  return Math.floor(Math.random() * 0xffffffff).toString(16).toUpperCase().padStart(8, "0");
+}
+
+function rollAutoVariationSeed(fromButton) {
+  let next = makeAutoVariationSeed();
+  if (next === autoVariationSeed) next = makeAutoVariationSeed();
+  autoVariationSeed = next;
+  const label = "Tohum #" + autoVariationSeed + (fromButton ? " · Yeni rastgele plan hazır" : " · Her üretimde otomatik yenilenir");
+  document.querySelectorAll("[data-auto-var-seed]").forEach((el) => {
+    el.textContent = label;
+  });
+  return autoVariationSeed;
+}
+
+function formatVariationLine(data) {
+  const v = (data && data.variation) || (data && data.documentary && data.documentary.variation) || null;
+  if (!v) return "";
+  if (v.summary) return String(v.summary);
+  if (v.seed) return "#" + v.seed;
+  return "";
+}
+
 function initTherapyDailyFactUi() {
   for (let i = 1; i <= 5; i++) {
     const box = document.getElementById("reelScene" + i);
@@ -7137,6 +7201,7 @@ function initTherapyDailyFactUi() {
     }
   }
   renderTherapyDailyUi();
+  rollAutoVariationSeed(false);
 }
 
 function showMccTab(id) {

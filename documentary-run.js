@@ -11,6 +11,7 @@ const { measureFile, parseEbur128 } = require('./documentary-measure');
 const vision = require('./documentary-vision');
 const reelQuality = require('./reel-quality');
 const therapyIntro = require('./therapy-intro');
+const variationLib = require('./documentary-variation');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -46,25 +47,14 @@ function stillPrompt(visual, periodLock) {
   return `${locked} The face is clear: eyes, nose, mouth, and hair are visible. Not a silhouette and not a blurred face. The same person stays the same. No famous face.`;
 }
 
-function motionFilter(duration, motion) {
-  const frames = Math.max(8, Math.round(Math.max(0.4, Number(duration) || 1) * 30));
-  const head = 'scale=1426:2534:flags=lanczos,zoompan=fps=30:d=1:s=1080x1920';
-  if (motion === 'zoom-in') {
-    return `${head}:z='1+0.32*min(1\\,on/${frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)',format=yuv420p`;
-  }
-  if (motion === 'zoom-out') {
-    return `${head}:z='1.32-0.32*min(1\\,on/${frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)',format=yuv420p`;
-  }
-  if (motion === 'pan-left') {
-    return `${head}:z='1.32':x='(iw-iw/zoom)*(1-min(1\\,on/${frames}))':y='(ih-ih/zoom)/2',format=yuv420p`;
-  }
-  return `${head}:z='1.32':x='(iw-iw/zoom)*min(1\\,on/${frames})':y='(ih-ih/zoom)/2',format=yuv420p`;
+function motionFilter(duration, motion, zoomDelta) {
+  return variationLib.buildMotionFilter(duration, motion, zoomDelta);
 }
 
-function stillArgs(image, dest, duration, motion, layout) {
+function stillArgs(image, dest, duration, motion, layout, zoomDelta) {
   return [
     '-y', '-loop', '1', '-framerate', '30', '-i', image,
-    '-vf', motionFilter(duration, motion) + cardTail(layout),
+    '-vf', motionFilter(duration, motion, zoomDelta) + cardTail(layout),
     '-t', duration.toFixed(3),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
     '-an', '-movflags', '+faststart', dest
@@ -493,24 +483,59 @@ async function produceRecipe(opts, config, deps) {
   job.markStage(dir, 'images', { state: 'done' });
   job.markStage(dir, 'render', { state: 'running' });
 
+  const baseDurations = clock.shots.map((shot) =>
+    Math.max(0.4, (shot.end || 0) - (shot.start || 0) || ((shot.local_end || 0) - (shot.local_start || 0)))
+  );
+  const rawVariation = variationLib.buildVariationPlan(clock.shots.length, opts.variationSeed);
+  const clampedTransitions = variationLib.clampTransitions(baseDurations, rawVariation.transitions);
+  const renderDurations = variationLib.computeRenderDurations(baseDurations, clampedTransitions);
+  const appliedVariation = Object.assign({}, rawVariation, {
+    transitions: clampedTransitions,
+    transitionSummary: clampedTransitions.length
+      ? clampedTransitions.map((t) => (t.type === 'cut' ? 'cut' : `${t.type}(${t.duration.toFixed(2)}s)`)).join(', ')
+      : 'none'
+  });
+  clock.shots.forEach((shot, index) => {
+    const spec = appliedVariation.scenes[index];
+    if (spec) {
+      shot.motion = spec.motion;
+      shot.motion_zoom = spec.zoom;
+    }
+  });
+  job.writeJson(dir, 'variation.json', appliedVariation);
+  console.log(`[belgesel] varyasyon seed=${appliedVariation.seed} hareketler=${appliedVariation.motionSummary} gecisler=${appliedVariation.transitionSummary}`);
+
   const segments = [];
   for (let i = 0; i < clock.shots.length; i++) {
     const shot = clock.shots[i];
-    const duration = Math.max(0.4, (shot.end || 0) - (shot.start || 0) || ((shot.local_end || 0) - (shot.local_start || 0)));
+    const duration = renderDurations[i];
     const segment = path.join(dir, 'images', `shot_${i}.mp4`);
-    await ffmpeg(ffmpegBin, stillArgs(path.join(dir, 'images', `shot_${i}.jpg`), segment, duration, shot.motion, config.layout));
+    await ffmpeg(ffmpegBin, stillArgs(path.join(dir, 'images', `shot_${i}.jpg`), segment, duration, shot.motion, config.layout, shot.motion_zoom));
     segments.push(segment);
   }
   const listPath = path.join(dir, 'list.txt');
   fs.writeFileSync(listPath, segments.map((file) => `file '${file.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
   const joined = path.join(dir, 'joined.mp4');
-  const copied = await runCapture(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', '-movflags', '+faststart', joined]);
-  if (copied.code !== 0) {
-    await ffmpeg(ffmpegBin, [
-      '-y', '-f', 'concat', '-safe', '0', '-i', listPath,
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
-      '-an', '-movflags', '+faststart', joined
-    ]);
+  const transitionArgs = variationLib.buildTransitionJoinArgs(segments, baseDurations, clampedTransitions, joined);
+  let joinedWithTransitions = false;
+  if (transitionArgs) {
+    try {
+      await ffmpeg(ffmpegBin, transitionArgs);
+      joinedWithTransitions = true;
+    } catch (err) {
+      const msg = String(err && err.message || 'geçiş hatası').slice(0, 160);
+      console.warn(`[belgesel] geçiş filtresi atlandı, kesme ile birleştiriliyor: ${msg}`);
+    }
+  }
+  if (!joinedWithTransitions) {
+    const copied = await runCapture(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', '-movflags', '+faststart', joined]);
+    if (copied.code !== 0) {
+      await ffmpeg(ffmpegBin, [
+        '-y', '-f', 'concat', '-safe', '0', '-i', listPath,
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
+        '-an', '-movflags', '+faststart', joined
+      ]);
+    }
   }
   const audioList = path.join(dir, 'audio', 'list.txt');
   fs.writeFileSync(audioList, sceneAudio.map((audio) => `file '${String(audio.file).replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
@@ -730,7 +755,8 @@ async function produceRecipe(opts, config, deps) {
   await fs.promises.mkdir(path.dirname(opts.outFile), { recursive: true });
   await fs.promises.copyFile(current, opts.outFile);
   job.markStage(dir, 'metadata', { state: 'done', file: 'metadata.json' });
-  logRun({ at: new Date().toISOString(), job: path.basename(dir), state: 'done' });
+  const variationSummary = variationLib.summarizeVariation(appliedVariation);
+  logRun({ at: new Date().toISOString(), job: path.basename(dir), state: 'done', variation_seed: appliedVariation.seed });
   return {
     scenes: plan.scenes.map((scene) => ({
       narration: scene.narration,
@@ -748,6 +774,7 @@ async function produceRecipe(opts, config, deps) {
     channel: selected,
     job: path.basename(dir),
     lufs: measure.lufs,
+    variation: variationSummary,
     reddit: reddit ? { id: reddit.id, subreddit: reddit.subreddit, title: reddit.title, score: reddit.score } : null
   };
 }

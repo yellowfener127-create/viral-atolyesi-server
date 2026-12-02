@@ -2808,6 +2808,7 @@ app.post('/documentary', async (req, res) => {
       voiceSettings: brandNarration ? brandNarration.voiceSettings : null,
       ttsModel: brandNarration ? brandNarration.modelId : '',
       authorDraft: authorDraft,
+      variationSeed: String(req.body?.variation_seed || req.body?.variationSeed || '').trim(),
       jobDir: req.body?.job_dir ? path.join(JOBS_ROOT, path.basename(String(req.body.job_dir))) : undefined,
       fromStage: req.body?.from_stage || undefined,
       onlyScene: Number.isInteger(req.body?.scene) ? req.body.scene : undefined,
@@ -2824,6 +2825,7 @@ app.post('/documentary', async (req, res) => {
         savedTo: docDir,
         file: path.basename(outFile),
         absPath: outFile,
+        variation: info && info.variation ? info.variation : null,
         documentary: info
       });
     }
@@ -2842,6 +2844,7 @@ app.post('/documentary', async (req, res) => {
       savedTo: framed.savedTo,
       file: framed.file,
       absPath: framed.absPath,
+      variation: info && info.variation ? info.variation : null,
       documentary: info
     });
   } catch (e) {
