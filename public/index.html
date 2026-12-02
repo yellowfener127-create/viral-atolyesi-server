@@ -562,6 +562,24 @@
   .auto-var-seed{font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums}
   .auto-var-btn{margin-left:auto;padding:5px 10px;border-radius:8px;border:1px solid #334155;background:var(--surface-secondary);color:#e2e8f0;font-size:11px;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .15s}
   .auto-var-btn:hover{background:var(--surface-secondary-hover);color:#fff;border-color:rgba(16,185,129,.55)}
+  /* 5-Sahne Çoklu Üretim Kuyruğu */
+  .rq-box{margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(10,15,29,.65);border:1px solid var(--line-card);display:flex;flex-direction:column;gap:8px}
+  .rq-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .rq-title{font-size:13px;font-weight:600;color:#f8fafc}
+  .rq-line{font-size:12px;color:var(--muted);line-height:1.4}
+  .rq-list{display:grid;gap:6px;max-height:260px;overflow:auto}
+  .rq-item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:rgba(15,23,42,.68);border:1px solid var(--line)}
+  .rq-item.running{border-color:rgba(129,140,248,.6);background:rgba(99,102,241,.1)}
+  .rq-item.done{border-color:rgba(16,185,129,.35)}
+  .rq-item.error{border-color:rgba(244,63,94,.4)}
+  .rq-main{min-width:0;flex:1}
+  .rq-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .rq-order{font-size:11px;font-weight:700;color:#818cf8}
+  .rq-name{font-size:12px;font-weight:600;color:#f1f5f9;word-break:break-word}
+  .rq-note{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.35;word-break:break-word}
+  .rq-note.ok{color:#34d399}
+  .rq-note.err{color:#fda4af}
+  .rq-actions{display:flex;gap:6px;flex-shrink:0;align-items:center}
   @media (max-width:980px){#brandVoiceRows{grid-template-columns:1fr !important}#page-reel .mcc-tabs{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -957,7 +975,7 @@
               <button type="button" class="tool-btn tf-btn-primary" id="tfBuildBtn" onclick="buildTherapyDailyScenes()">5 Sahneye Böl ve Doldur</button>
               <button type="button" class="tool-btn tf-btn-soft" id="tfSaveCustomBtn" onclick="saveManualTherapyFact()">Havuza Kaydet</button>
               <button type="button" class="tool-btn tf-btn-soft" id="tfQuickVoiceBtn" onclick="quickVoiceTherapyDaily()" style="display:none">Sesi Dinle</button>
-              <button type="button" class="tool-btn tf-btn-soft" id="tfQuickProduceBtn" onclick="quickProduceTherapyDaily()" style="display:none">Hızlı Video Üret (FFmpeg)</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="tfQuickProduceBtn" onclick="quickProduceTherapyDaily()" style="display:none">Kuyruğa Ekle ve Üret</button>
             </div>
           </div>
           <div class="tf-active-box" id="tfActiveBox" style="display:none">
@@ -1009,10 +1027,18 @@
             </select>
           </label>
           <button class="tool-btn" type="button" id="reelSpeakBtn" style="width:auto" onclick="voiceReelScenes()">Seslendir (ElevenLabs)</button>
-          <button class="tool-btn mcc-primary" type="button" id="reelScenesToGeminiBtn" style="width:auto" onclick="sendReelScenesToGemini()">Gemini'ye Gönder</button>
         </div>
+        <button class="tool-btn mcc-primary" type="button" id="reelQueueAddBtn" onclick="enqueueReelScenes()" style="margin-top:12px">Üret · Kuyruğa Ekle</button>
         <audio id="reelSceneAudio" controls style="display:none;width:100%;margin-top:10px"></audio>
         <div class="tool-result" id="reelSceneMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
+        <div class="rq-box" id="reelQueueBox">
+          <div class="rq-head">
+            <span class="rq-title">Üretim kuyruğu</span>
+            <button type="button" class="tf-mini-btn" id="reelQueueClearBtn" onclick="clearDoneReelQueue()" style="display:none">Bitenleri temizle</button>
+          </div>
+          <div class="rq-line" id="reelQueueLine">Birden fazla video ekleyebilirsin. Gemini hook/caption + görsel + ses + montaj sırayla otomatik üretilir; sayfa açıkken durmadan devam eder.</div>
+          <div class="rq-list" id="reelQueueList"></div>
+        </div>
       </div>
     </div>
     <div class="mcc-panel" id="reel-script">
@@ -7139,8 +7165,319 @@ function quickVoiceTherapyDaily() {
 
 function quickProduceTherapyDaily() {
   syncTherapyDailyScenesIntoPlan();
-  showReelStep("make");
-  runReel();
+  enqueueReelScenes();
+}
+
+const reelQueue = [];
+let reelQueueSeq = 0;
+let reelQueueRunning = false;
+
+function reelChannelLabel(ch) {
+  if (ch === "therapy") return "Therapy Lab";
+  if (ch === "chaos") return "Chaos Lab";
+  return "Epoch Lab";
+}
+
+function reelQueueStatusBadge(item) {
+  if (item.status === "done") return "<span class=\"job-pill done\">✓ İndi</span>";
+  if (item.status === "error") return "<span class=\"job-pill bad\">Hata</span>";
+  if (item.status === "hook") return "<span class=\"job-pill run\">Hook yazılıyor…</span>";
+  if (item.status === "render") return "<span class=\"job-pill run\">Üretiliyor…</span>";
+  return "<span class=\"tf-pill\">Sırada</span>";
+}
+
+function renderReelQueue() {
+  const line = document.getElementById("reelQueueLine");
+  const list = document.getElementById("reelQueueList");
+  const clearBtn = document.getElementById("reelQueueClearBtn");
+  const doneCount = reelQueue.filter((item) => item.status === "done").length;
+  const waitingCount = reelQueue.filter((item) => item.status === "queued").length;
+  const errorCount = reelQueue.filter((item) => item.status === "error").length;
+  const active = reelQueue.find((item) => item.status === "hook" || item.status === "render");
+
+  if (clearBtn) clearBtn.style.display = doneCount ? "inline-block" : "none";
+  if (line) {
+    if (!reelQueue.length) {
+      line.textContent = "Birden fazla video ekleyebilirsin. Gemini hook/caption + görsel + ses + montaj sırayla otomatik üretilir; sayfa açıkken durmadan devam eder.";
+    } else {
+      const step = !active ? "" : active.status === "hook" ? "hook/caption" : "üretim";
+      line.textContent = "Kuyruk · bitti " + doneCount + " · bekleyen " + waitingCount +
+        (active ? " · şimdi #" + active.order + " (" + step + ")" : "") +
+        (errorCount ? " · hata " + errorCount : "");
+    }
+  }
+  if (!list) return;
+  if (!reelQueue.length) {
+    list.innerHTML = "";
+    return;
+  }
+  list.innerHTML = reelQueue.map((item) => {
+    const cls = item.status === "hook" || item.status === "render"
+      ? " running"
+      : item.status === "done"
+        ? " done"
+        : item.status === "error"
+          ? " error"
+          : "";
+    const noteText = item.hold
+      ? item.hold
+      : item.status === "error"
+        ? item.error
+        : item.status === "done"
+          ? ("İndi: " + (item.saved || ""))
+          : (item.opening ? ("İlk cümle: " + item.opening.slice(0, 90)) : "");
+    const noteCls = item.status === "error" ? " err" : item.status === "done" ? " ok" : "";
+    const actions = item.status === "queued"
+      ? "<button type=\"button\" class=\"tf-mini-btn del\" onclick=\"removeReelQueueItem(" + item.order + ")\">Kaldır</button>"
+      : item.status === "error"
+        ? "<button type=\"button\" class=\"tf-mini-btn go\" onclick=\"retryReelQueueItem(" + item.order + ")\">Tekrar dene</button>" +
+          "<button type=\"button\" class=\"tf-mini-btn del\" onclick=\"removeReelQueueItem(" + item.order + ")\">Sil</button>"
+        : "";
+    return "<div class=\"rq-item" + cls + "\">" +
+      "<div class=\"rq-main\">" +
+        "<div class=\"rq-top\">" +
+          "<span class=\"rq-order\">#" + item.order + "</span>" +
+          "<span class=\"tf-pill\">" + tfEsc(reelChannelLabel(item.channel)) + "</span>" +
+          "<span class=\"rq-name\">" + tfEsc(item.title) + "</span>" +
+          reelQueueStatusBadge(item) +
+        "</div>" +
+        (noteText ? "<div class=\"rq-note" + noteCls + "\">" + tfEsc(noteText) + "</div>" : "") +
+      "</div>" +
+      (actions ? "<div class=\"rq-actions\">" + actions + "</div>" : "") +
+    "</div>";
+  }).join("");
+}
+
+function enqueueReelScenes() {
+  if (typeof syncTherapyDailyScenesIntoPlan === "function") syncTherapyDailyScenesIntoPlan();
+  const lines = reelSceneLines();
+  if (lines.length !== 5 || lines.some((line) => !line)) {
+    showReelSceneMsg("Kuyruğa eklemek için 5 sahne de dolu olmalı.");
+    return;
+  }
+  const keys = geminiKeysInOrder();
+  if (!keys.length) {
+    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+    return;
+  }
+  const channel = String((document.getElementById("reelChannel") || {}).value || "epoch");
+  const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
+  const storyRaw = String((document.getElementById("reelStory") || {}).value || "").trim();
+  const modelEl = document.getElementById("reelSceneModel");
+  const model = (modelEl && modelEl.value) ? String(modelEl.value) : "eleven_multilingual_v2";
+  const sig = channel + "|" + opening + "|" + lines.join("||");
+  const dup = reelQueue.find((it) => it.sig === sig && (it.status === "queued" || it.status === "hook" || it.status === "render"));
+  if (dup) {
+    showReelSceneMsg("Bu 5 sahneli video zaten #" + dup.order + " olarak kuyrukta. Yeni bilgi seçip bir sonrakini ekleyebilirsin.");
+    return;
+  }
+  const prevEn = (reelPlan && Array.isArray(reelPlan.scenes_en)) ? reelPlan.scenes_en : [];
+  const scenes = lines.map((line, i) => ({
+    narration: line,
+    image_prompt: (prevEn[i] && prevEn[i].image_prompt) ? String(prevEn[i].image_prompt) : "",
+    voice_tone: (prevEn[i] && prevEn[i].voice_tone) ? String(prevEn[i].voice_tone) : (channel === "therapy" ? "calm, curious, clear" : "")
+  }));
+  const dailyFactId = (reelPlan && reelPlan.dailyFactId) ? String(reelPlan.dailyFactId) : "";
+  const matchedFact = dailyFactId ? findTherapyFact(dailyFactId) : null;
+  const wasUsedBefore = dailyFactId ? isTherapyFactUsed(dailyFactId) : false;
+  const title = (matchedFact && matchedFact.title)
+    ? matchedFact.title
+    : (lines[0].length > 72 ? lines[0].slice(0, 70).trim() + "…" : lines[0]);
+
+  const item = {
+    order: ++reelQueueSeq,
+    sig: sig,
+    title: title,
+    channel: channel,
+    opening: opening,
+    story: storyRaw || lines.join(" "),
+    scenes: scenes,
+    model: model,
+    musicMood: (reelPlan && reelPlan.music_mood) || (channel === "therapy" ? "science" : "mystery"),
+    fallbackHook: String((document.getElementById("reelFrameHook") || {}).value || "").trim(),
+    fallbackCaption: String((document.getElementById("reelFrameCaption") || {}).value || "").trim(),
+    dailyFactId: dailyFactId,
+    wasUsedBefore: wasUsedBefore,
+    status: "queued",
+    hold: "",
+    error: "",
+    saved: ""
+  };
+  reelQueue.push(item);
+  if (dailyFactId && typeof markTherapyFactUsed === "function") markTherapyFactUsed(dailyFactId, true);
+  renderReelQueue();
+  showReelSceneMsg("✓ #" + item.order + " kuyruğa eklendi. Hemen yeni bir bilgi veya hikâye seçip 3, 5, 10 tane daha ekleyebilirsin.");
+  const qBox = document.getElementById("reelQueueBox");
+  if (qBox && qBox.scrollIntoView) qBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  runReelQueue();
+}
+
+function removeReelQueueItem(order) {
+  const idx = reelQueue.findIndex((it) => it.order === order);
+  if (idx < 0) return;
+  const item = reelQueue[idx];
+  if (item.status === "hook" || item.status === "render") return;
+  reelQueue.splice(idx, 1);
+  if (item.status === "queued" && item.dailyFactId && !item.wasUsedBefore && typeof markTherapyFactUsed === "function") {
+    markTherapyFactUsed(item.dailyFactId, false);
+  }
+  renderReelQueue();
+}
+
+function retryReelQueueItem(order) {
+  const item = reelQueue.find((it) => it.order === order);
+  if (!item || item.status !== "error") return;
+  item.status = "queued";
+  item.error = "";
+  item.hold = "";
+  renderReelQueue();
+  runReelQueue();
+}
+
+function clearDoneReelQueue() {
+  for (let i = reelQueue.length - 1; i >= 0; i--) {
+    if (reelQueue[i].status === "done") reelQueue.splice(i, 1);
+  }
+  renderReelQueue();
+}
+
+async function postReelQueueDocumentary(item, hookText, captionText) {
+  const keys = geminiKeysInOrder();
+  const variationSeed = rollAutoVariationSeed(false);
+  let res;
+  let data = {};
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await waitDocumentaryIdle();
+    for (let i = 0; i < keys.length; i++) {
+      res = await fetch(LOCAL_API + "/documentary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: String(item.scenes[0].narration || item.story).slice(0, 90),
+          story_text: item.story,
+          opening_text: item.opening || "",
+          tts_model: item.model || "eleven_multilingual_v2",
+          script_scenes: item.scenes,
+          music_mood: item.musicMood || "",
+          lang: "en",
+          channel: item.channel,
+          voice_id: "",
+          brand_voice: item.channel,
+          author_draft: true,
+          variation_seed: variationSeed,
+          gemini_api_key: keys[i],
+          elevenlabs_api_key: docElevenKeySaved(),
+          frame_after: true,
+          brand: wikiBrand(item.channel),
+          hook_text: hookText,
+          caption_text: captionText
+        })
+      });
+      data = await res.json().catch(() => ({}));
+      const errText = (data && data.error) ? data.error : "";
+      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === keys.length - 1) break;
+    }
+    if (!(res && res.status === 409 && data.running)) break;
+  }
+  if (res && res.status === 409) throw new Error("Başka bir üretim sürüyordu. Yeniden denenecek.");
+  if (!res || !res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + (res ? res.status : 0)));
+  const varTag = formatVariationLine(data);
+  if (data.framed && data.absPath) return (data.file || data.absPath) + (varTag ? (" · " + varTag) : "");
+  const localPath = data.absPath || "";
+  if (!localPath) throw new Error("Video yolu gelmedi.");
+  const framed = await fetch(LOCAL_API + "/crush", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      local_path: localPath,
+      brand: wikiBrand(item.channel),
+      frame_only: true,
+      hook_text: hookText,
+      caption_text: captionText,
+      manual_start_sec: 0
+    })
+  });
+  const framedData = await framed.json().catch(() => ({}));
+  if (!framed.ok || !framedData.ok) throw new Error((framedData && framedData.error) ? framedData.error : "Çerçeve basılamadı.");
+  return (framedData.file || framedData.absPath || "") + (varTag ? (" · " + varTag) : "");
+}
+
+async function produceReelQueueItem(item) {
+  while (reelBusy) await new Promise((resolve) => setTimeout(resolve, 400));
+  reelBusy = true;
+  try {
+    const keys = geminiKeysInOrder();
+    if (!keys.length) throw new Error("Aktif Gemini anahtarı yok.");
+    item.status = "hook";
+    item.error = "";
+    item.hold = "";
+    renderReelQueue();
+
+    let hookText = "";
+    let captionText = "";
+    const spoken = item.scenes.map((scene, index) => (index + 1) + ". " + scene.narration).join("\n");
+    const ask = (item.opening ? "Opening line:\n" + item.opening + "\n\n" : "") +
+      "The spoken script:\n" + spoken +
+      "\nWrite the HOOK, the CAPTION sentences, and exactly 5 hashtags. Do not add any words after the caption emoji.";
+    try {
+      const reply = await geminiGenerate(keys[0], GEMINI_HOOK_SYSTEM, [{ role: "user", parts: [{ text: ask }] }]);
+      const split = geminiSplitCopy(reply || "");
+      if (split && split.hook && split.caption) {
+        hookText = split.hook;
+        captionText = (split.caption + " " + split.hashtags).trim();
+      }
+    } catch (eHook) {
+      if (!(item.fallbackHook && item.fallbackCaption)) throw eHook;
+    }
+    if (!hookText || !captionText) {
+      if (item.fallbackHook && item.fallbackCaption) {
+        hookText = item.fallbackHook;
+        captionText = item.fallbackCaption;
+      } else {
+        throw new Error("Gemini hook ve açıklama üretemedi.");
+      }
+    }
+
+    item.status = "render";
+    renderReelQueue();
+    paintReelProgress(4, "Kuyruk #" + item.order + " hazırlanıyor");
+    item.saved = await postReelQueueDocumentary(item, hookText, captionText);
+    paintReelProgress(100, "Kuyruk #" + item.order + " indi");
+    if (item.dailyFactId && typeof markTherapyFactUsed === "function") markTherapyFactUsed(item.dailyFactId, true);
+  } finally {
+    reelBusy = false;
+  }
+}
+
+async function runReelQueue() {
+  if (reelQueueRunning) return;
+  reelQueueRunning = true;
+  try {
+    while (true) {
+      const item = reelQueue.find((row) => row.status === "queued");
+      if (!item) break;
+      try {
+        item.hold = "";
+        await produceReelQueueItem(item);
+        item.status = "done";
+        item.error = "";
+      } catch (e) {
+        if (wikiDownloaderDown(e)) {
+          item.status = "queued";
+          item.hold = "İndirici yeniden açılıyor, 5 sn sonra aynı video devam edecek.";
+          renderReelQueue();
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+          continue;
+        }
+        item.status = "error";
+        item.error = (e && e.message) ? e.message : String(e);
+      }
+      renderReelQueue();
+    }
+  } finally {
+    reelQueueRunning = false;
+    if (reelQueue.some((row) => row.status === "queued")) runReelQueue();
+  }
 }
 
 let autoVariationSeed = "";
@@ -7186,6 +7523,7 @@ function initTherapyDailyFactUi() {
     }
   }
   renderTherapyDailyUi();
+  renderReelQueue();
   rollAutoVariationSeed(false);
 }
 
