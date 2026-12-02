@@ -506,6 +506,55 @@
   .wiki-model .tool-btn{width:auto;min-width:64px}
   .wiki-studio .wiki-model .tool-btn.on,.wiki-studio [data-wiki-queue]{background:var(--accent-grad);color:#fff;border:none;box-shadow:0 8px 20px rgba(99,102,241,.28)}
   .wiki-scenes{display:grid;gap:8px}
+  /* Therapy Lab · Her Gün Yeni Bir Bilgi */
+  .start-card.therapy-daily{grid-column:1 / -1;min-height:118px;padding:20px 26px;box-shadow:inset 3px 0 0 #10b981,0 10px 30px -10px rgba(0,0,0,.55);border-color:rgba(16,185,129,.35)}
+  .start-card.therapy-daily:hover{border-color:rgba(6,182,212,.75)}
+  .start-card.therapy-daily span{color:#10b981}
+  .tf-card{margin-bottom:16px;padding:16px 18px;border-radius:16px;background:rgba(10,15,29,.68);border:1px solid rgba(16,185,129,.35);box-shadow:inset 3px 0 0 #10b981}
+  .tf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .tf-title-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .tf-title{font-family:'Fraunces',serif;font-size:17px;font-weight:560;letter-spacing:-.02em}
+  .tf-stats{font-size:11px;padding:3px 10px;border-radius:999px;background:rgba(16,185,129,.14);color:#34d399;border:1px solid rgba(16,185,129,.28)}
+  .tf-body{margin-top:12px;display:flex;flex-direction:column;gap:12px}
+  .tf-body[hidden]{display:none}
+  .tf-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tf-row .tool-btn{width:auto;padding:8px 13px;font-size:12px}
+  .tf-btn-primary{background:linear-gradient(135deg,#10b981 0%,#06b6d4 100%) !important;color:#041318 !important;font-weight:700;border:none !important;box-shadow:0 8px 20px rgba(16,185,129,.25) !important}
+  .tf-btn-primary:hover{filter:brightness(1.08) !important}
+  .tf-btn-soft{background:var(--surface-secondary) !important;color:#e2e8f0 !important;border:1px solid #334155 !important;box-shadow:none !important}
+  .tf-btn-soft:hover{background:var(--surface-secondary-hover) !important;color:#f8fafc !important}
+  .tf-filter{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none;margin-left:auto}
+  .tf-cats{display:flex;gap:6px;flex-wrap:wrap}
+  .tf-cat{padding:4px 10px;border-radius:999px;border:1px solid var(--line-card);background:rgba(15,23,42,.65);color:var(--muted);font-size:11px;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .15s}
+  .tf-cat:hover{border-color:rgba(16,185,129,.55);color:#f8fafc}
+  .tf-cat.active{background:rgba(16,185,129,.2);border-color:#10b981;color:#ecfdf5;font-weight:600}
+  .tf-active-box{padding:10px 12px;border-radius:12px;background:rgba(15,23,42,.72);border:1px solid rgba(16,185,129,.26);display:flex;flex-direction:column;gap:8px}
+  .tf-active-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .tf-active-title{font-size:13px;font-weight:600;color:#f8fafc}
+  .tf-active-text{font-size:12px;color:#cbd5e1;line-height:1.45}
+  .tf-pool{display:grid;gap:6px;max-height:220px;overflow:auto;padding-right:2px}
+  .tf-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,.55);border:1px solid var(--line);transition:border-color .15s,background .15s}
+  .tf-item:hover{border-color:rgba(16,185,129,.42);background:rgba(15,23,42,.85)}
+  .tf-item.selected{border-color:#10b981;background:rgba(16,185,129,.1)}
+  .tf-item.used{opacity:.66}
+  .tf-item-main{min-width:0;flex:1;cursor:pointer}
+  .tf-item-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .tf-item-title{font-size:12px;font-weight:600;color:#f1f5f9}
+  .tf-item-sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .tf-pill{font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(148,163,184,.14);color:#cbd5e1}
+  .tf-pill.used{background:rgba(245,158,11,.18);color:#fbbf24;font-weight:600}
+  .tf-pill.custom{background:rgba(6,182,212,.16);color:#67e8f9}
+  .tf-item-actions{display:flex;gap:5px;flex-shrink:0}
+  .tf-mini-btn{padding:5px 8px;border-radius:8px;border:1px solid #334155;background:var(--surface-secondary);color:#e2e8f0;font-size:11px;cursor:pointer;font-family:'Outfit',sans-serif;white-space:nowrap}
+  .tf-mini-btn:hover{background:var(--surface-secondary-hover);color:#fff}
+  .tf-mini-btn.go{border-color:rgba(16,185,129,.5);color:#6ee7b7}
+  .tf-mini-btn.del{border-color:rgba(244,63,94,.4);color:#fda4af}
+  .tf-lang-select{width:auto !important;padding:7px 10px !important;font-size:12px !important}
+  .tf-msg{font-size:12px;color:#94a3b8;line-height:1.45;min-height:16px}
+  .tf-msg.ok{color:#34d399}
+  .tf-msg.err{color:#fda4af}
+  .wiki-pick.therapy-daily-pill{border-color:rgba(16,185,129,.5);color:#6ee7b7;background:rgba(16,185,129,.1)}
+  .wiki-pick.therapy-daily-pill:hover{border-color:#10b981;color:#ecfdf5;background:rgba(16,185,129,.22)}
   @media (max-width:980px){#brandVoiceRows{grid-template-columns:1fr !important}#page-reel .mcc-tabs{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -559,6 +608,11 @@
         <span>02</span>
         <strong>Kendi hikâyen</strong>
         <em>Metni yapıştır, kanalı seç, videoyu indir.</em>
+      </button>
+      <button type="button" class="start-card therapy-daily" onclick="openTherapyDailyFact()">
+        <span>03 · THERAPY LAB</span>
+        <strong>Her Gün Yeni Bir Bilgi</strong>
+        <em>Hazır havuzdan seç ya da kendi bilgini yaz. Sakin Therapy tonuyla 5 sahneye bölüp hemen üret.</em>
       </button>
     </div>
   </div>
@@ -859,11 +913,62 @@
       <button type="button" class="mcc-tab" id="reelTabMake" onclick="showReelStep('make')">4 · Üretim</button>
     </div>
     <div class="mcc-panel active" id="reel-story">
+      <div class="tf-card" id="therapyDailyCard">
+        <div class="tf-head">
+          <div class="tf-title-wrap">
+            <span class="tf-title ch-therapy">Therapy Lab · Her Gün Yeni Bir Bilgi</span>
+            <span class="tf-stats" id="tfStats">Hazır: 0 · Kullanıldı: 0</span>
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" id="tfToggleBtn" onclick="toggleTherapyDailyPanel()">Gizle</button>
+          </div>
+        </div>
+        <div class="tf-body" id="therapyDailyBody">
+          <div class="tool-desc" style="margin:0">
+            Hazır havuzdan yeni bir bilgi seç veya kendi konunu yaz. Sakin ve merak uyandırıcı Therapy tonuyla otomatik 5 sahneye (Giriş Kancası → Bilgiyi Açma → Detay/Örnek → Neden Önemli → Kapanış) bölünüp aşağıdaki kutulara dolar.
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickTodayTherapyFact()">Günün Bilgisi</button>
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickRandomTherapyFact()">Rastgele Yeni Bilgi</button>
+            <select class="tool-input tf-lang-select" id="tfNarrationLang" onchange="onTherapyLangChange()" title="5 sahne anlatım dili">
+              <option value="en" selected>Anlatım: English (Global)</option>
+              <option value="tr">Anlatım: Türkçe</option>
+            </select>
+            <label class="tf-filter">
+              <input type="checkbox" id="tfHideUsed" onchange="toggleTherapyHideUsed()" />
+              Kullanılanları gizle
+            </label>
+          </div>
+          <div>
+            <textarea class="tool-input" id="tfManualTopic" rows="2" maxlength="1000" placeholder="Kendi bilgini veya konunu yaz (örn. Ahtapotların 3 kalbi vardır, ya da aşağıdan hazır bir bilgi seç)…"></textarea>
+            <div class="tf-row" style="margin-top:8px">
+              <button type="button" class="tool-btn tf-btn-primary" id="tfBuildBtn" onclick="buildTherapyDailyScenes()">5 Sahneye Böl ve Doldur</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="tfSaveCustomBtn" onclick="saveManualTherapyFact()">Havuza Kaydet</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="tfQuickVoiceBtn" onclick="quickVoiceTherapyDaily()" style="display:none">Sesi Dinle</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="tfQuickProduceBtn" onclick="quickProduceTherapyDaily()" style="display:none">Hızlı Video Üret (FFmpeg)</button>
+            </div>
+          </div>
+          <div class="tf-active-box" id="tfActiveBox" style="display:none">
+            <div class="tf-active-top">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="tf-pill" id="tfActiveCat">Bilgi</span>
+                <span class="tf-active-title" id="tfActiveTitle"></span>
+                <span class="tf-pill used" id="tfActiveUsedPill" style="display:none">Kullanıldı</span>
+              </div>
+              <button type="button" class="tf-mini-btn" id="tfActiveMarkBtn" onclick="toggleActiveTherapyUsed()">Kullanıldı İşaretle</button>
+            </div>
+            <div class="tf-active-text" id="tfActiveText"></div>
+          </div>
+          <div class="tf-cats" id="tfCatBar"></div>
+          <div class="tf-pool" id="tfPoolList"></div>
+          <div class="tf-msg" id="tfStatusMsg"></div>
+        </div>
+      </div>
       <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:420px">Görüntü tarzı
-        <select class="tool-input" id="reelChannel">
+        <select class="tool-input" id="reelChannel" onchange="onReelChannelChange()">
           <option value="epoch" selected>Epoch Lab — karanlık tarih</option>
           <option value="chaos">Chaos Lab — korku / gizem</option>
-          <option value="therapy">Therapy Lab — karanlık psikoloji</option>
+          <option value="therapy">Therapy Lab — her gün yeni bir bilgi / psikoloji</option>
         </select>
       </label>
       <div class="tool-title" style="margin-top:12px">Ham hikâye</div>
@@ -878,11 +983,11 @@
         <div class="tool-desc">Taslağın ruhu kalır. İngilizce düzelir ve 5 sahneye bölünür. Seslendir düğmesi videoyu üretmez.</div>
         <button class="tool-btn" type="button" id="reelRefineBtn" onclick="refineReelScenes()" style="margin-top:8px">Gemini ile 5 Sahneye Böl ve Düzenle</button>
         <div id="reelSceneBoxes" style="display:grid;gap:8px;margin-top:12px">
-          <label style="font-size:12px;color:var(--muted)">Sahne 1 · Giriş<textarea class="tool-input" id="reelScene1" rows="2" style="margin-top:4px"></textarea></label>
-          <label style="font-size:12px;color:var(--muted)">Sahne 2 · Gelişme<textarea class="tool-input" id="reelScene2" rows="2" style="margin-top:4px"></textarea></label>
-          <label style="font-size:12px;color:var(--muted)">Sahne 3 · Kırılma<textarea class="tool-input" id="reelScene3" rows="2" style="margin-top:4px"></textarea></label>
-          <label style="font-size:12px;color:var(--muted)">Sahne 4 · Gelişme<textarea class="tool-input" id="reelScene4" rows="2" style="margin-top:4px"></textarea></label>
-          <label style="font-size:12px;color:var(--muted)">Sahne 5 · Sonuç<textarea class="tool-input" id="reelScene5" rows="2" style="margin-top:4px"></textarea></label>
+          <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel1">Sahne 1 · Giriş</span><textarea class="tool-input" id="reelScene1" rows="2" style="margin-top:4px"></textarea></label>
+          <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel2">Sahne 2 · Gelişme</span><textarea class="tool-input" id="reelScene2" rows="2" style="margin-top:4px"></textarea></label>
+          <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel3">Sahne 3 · Kırılma</span><textarea class="tool-input" id="reelScene3" rows="2" style="margin-top:4px"></textarea></label>
+          <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel4">Sahne 4 · Gelişme</span><textarea class="tool-input" id="reelScene4" rows="2" style="margin-top:4px"></textarea></label>
+          <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel5">Sahne 5 · Sonuç</span><textarea class="tool-input" id="reelScene5" rows="2" style="margin-top:4px"></textarea></label>
         </div>
         <div class="mcc-row" style="margin-top:12px;align-items:flex-end">
           <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:220px">Ses modeli
@@ -994,6 +1099,7 @@
         <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/topics/inventions', 'therapy')">Science &amp; Inventions</button>
         <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/topics/ancient-history', 'therapy')">Ancient Civilizations</button>
         <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/this-day-in-history', 'therapy')">This Day in History</button>
+        <button class="wiki-pick therapy-daily-pill" type="button" onclick="openTherapyDailyFact()">Her Gün Yeni Bir Bilgi →</button>
         <button class="tool-btn" type="button" id="historyCrawlBtn" style="width:auto" onclick="startHistoryCrawl()">Tüm Makaleleri Tara ve Özetle</button>
       </div>
       <div id="historyCrawlLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
@@ -3928,6 +4034,7 @@ window.onload = function() {
   try { initVoiceMixerUi(); } catch (e7) {}
   try { refreshDocElevenStatus(); } catch (e8) {}
   try { refreshVoiceElevenStatus(); } catch (e9) {}
+  try { initTherapyDailyFactUi(); } catch (e10) {}
 };
 
 const mixSlots = {
@@ -5471,6 +5578,7 @@ async function runReel() {
   if (reelBusy) return;
   const btn = document.getElementById("reelBuildBtn");
   const msg = document.getElementById("reelMsg");
+  if (typeof syncTherapyDailyScenesIntoPlan === "function") syncTherapyDailyScenesIntoPlan();
   const spokenScenes = reelPlan && reelPlan.scenes_en;
   if (!reelPlan || !Array.isArray(spokenScenes) || spokenScenes.length !== 5) {
     alert("Önce hikâyeden senaryoyu yaz.");
@@ -5506,26 +5614,32 @@ async function runReel() {
     let res;
     let data = {};
     for (let i = 0; i < keys.length; i++) {
+      const docPayload = {
+        topic: String(spokenScenes[0].narration || story).slice(0, 90),
+        story_text: story,
+        opening_text: String((document.getElementById("reelOpening") || {}).value || "").trim(),
+        script_scenes: spokenScenes,
+        music_mood: reelPlan.music_mood || "",
+        lang: "en",
+        channel: channel,
+        voice_id: "",
+        brand_voice: channel,
+        gemini_api_key: keys[i],
+        elevenlabs_api_key: docElevenKeySaved(),
+        frame_after: true,
+        brand: reelBrandName,
+        hook_text: hookReady,
+        caption_text: captionReady
+      };
+      if (reelPlan.authorDraft === true) {
+        docPayload.author_draft = true;
+        const modelEl = document.getElementById("reelSceneModel");
+        if (modelEl && modelEl.value) docPayload.tts_model = modelEl.value;
+      }
       res = await fetch(LOCAL_API + "/documentary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          topic: String(spokenScenes[0].narration || story).slice(0, 90),
-          story_text: story,
-          opening_text: String((document.getElementById("reelOpening") || {}).value || "").trim(),
-          script_scenes: spokenScenes,
-          music_mood: reelPlan.music_mood || "",
-          lang: "en",
-          channel: channel,
-          voice_id: "",
-          brand_voice: channel,
-          gemini_api_key: keys[i],
-          elevenlabs_api_key: docElevenKeySaved(),
-          frame_after: true,
-          brand: reelBrandName,
-          hook_text: hookReady,
-          caption_text: captionReady
-        })
+        body: JSON.stringify(docPayload)
       });
       data = await res.json().catch(() => ({}));
       const errText = (data && data.error) ? data.error : "";
@@ -5544,6 +5658,7 @@ async function runReel() {
       if (active && active.outPath) {
         paintReelProgress(100, "İndi");
         if (msg) msg.textContent = "İndi: " + active.outPath;
+        if (reelPlan && reelPlan.dailyFactId && typeof markTherapyFactUsed === "function") markTherapyFactUsed(reelPlan.dailyFactId, true);
         return;
       }
     }
@@ -5551,6 +5666,7 @@ async function runReel() {
     if (data.framed && data.absPath) {
       paintReelProgress(100, "İndi");
       if (msg) msg.textContent = "İndi: " + data.absPath;
+      if (reelPlan && reelPlan.dailyFactId && typeof markTherapyFactUsed === "function") markTherapyFactUsed(reelPlan.dailyFactId, true);
       return;
     }
     reelOutPath = data.absPath || "";
@@ -5560,6 +5676,7 @@ async function runReel() {
     const saved = await reelApplyFrame();
     paintReelProgress(100, "İndi");
     if (msg) msg.textContent = "İndi: " + saved;
+    if (reelPlan && reelPlan.dailyFactId && typeof markTherapyFactUsed === "function") markTherapyFactUsed(reelPlan.dailyFactId, true);
   } catch (e) {
     if (msg) msg.textContent = "Hata: " + ((e && e.message) ? e.message : String(e));
   } finally {
@@ -5655,6 +5772,1329 @@ async function reelApplyFrame() {
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
   return (data.savedTo || "") + "\\" + (data.file || "");
+}
+
+/* ============================================================
+   THERAPY LAB · HER GÜN YENİ BİR BİLGİ (5 SAHNE HIZLI AKIŞ)
+   Mevcut backend, FFmpeg, TTS ve Epoch/Chaos akışına dokunmaz.
+   ============================================================ */
+const THERAPY_DAILY_STORAGE_KEY = "therapy_daily_facts_v1";
+const THERAPY_SCENE_LABELS_DAILY = [
+  "Sahne 1 · Giriş Kancası",
+  "Sahne 2 · Bilgiyi Açma",
+  "Sahne 3 · Detay / Örnek",
+  "Sahne 4 · Neden Önemli",
+  "Sahne 5 · Kapanış"
+];
+const THERAPY_SCENE_LABELS_DEFAULT = [
+  "Sahne 1 · Giriş",
+  "Sahne 2 · Gelişme",
+  "Sahne 3 · Kırılma",
+  "Sahne 4 · Gelişme",
+  "Sahne 5 · Sonuç"
+];
+
+const THERAPY_DAILY_FACTS = [
+  {
+    id: "tf-zeigarnik-effect",
+    category: "Psikoloji",
+    title: "Zeigarnik Etkisi: Yarım kalan işler neden aklımızdan çıkmaz?",
+    fact: "İnsan beyni tamamlanmış görevleri hızla kapatır, ancak yarım kalan işleri açık bir sekme gibi bellekte aktif tutar. Buna Zeigarnik Etkisi denir.",
+    opening: "Ever wonder why one unfinished task keeps echoing in your head all night?",
+    hook: "Why unfinished tasks never leave your mind 🧠",
+    caption: "Your brain keeps open loops alive until you capture them. One quick note is enough to quiet the noise. #psychology #brainfacts #zeigarnik #mindfulness #dailyfact",
+    scenes_tr: [
+      "Bitirdiğin onca işi unutuyorsun ama yarım kalan tek bir görev gece bile aklından çıkmıyor, değil mi?",
+      "Bunun adı Zeigarnik Etkisi. Beyin, tamamlanmamış işleri açık bir dosya gibi aktif bellekte tutar.",
+      "Garsonlar hesabı ödenmemiş masaların tüm siparişlerini hatırlar ama hesap kapanınca her şeyi anında siler.",
+      "Bu yüzden zihnin yorulduğunda sorun işin büyüklüğü değil, yarım kalmış küçük sekmelerin birikmesidir.",
+      "Bir dahaki sefere kafan dolduğunda yarım işi sadece kâğıda yaz; beynin o sekmeyi güvenle kapatacaktır."
+    ],
+    scenes_en: [
+      "Why do you forget ten finished tasks, yet one unfinished chore keeps looping in your mind?",
+      "Psychologists call this the Zeigarnik Effect. Your brain holds incomplete tasks active like open browser tabs.",
+      "Waiters easily remember complex unpaid orders, yet forget every detail seconds after the bill is settled.",
+      "Mental exhaustion rarely comes from hard work alone. It comes from dozens of quiet open loops.",
+      "Next time your head feels crowded, write the unfinished task down so your mind can finally rest."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a person sitting quietly by a warm desk lamp at dusk looking thoughtful, clean minimalist room, soft natural cinematic lighting",
+      "Vertical macro photograph of a clean wooden desk with an open notebook and a single pen under gentle morning window light, calm minimal aesthetic",
+      "Vertical candid photograph of a calm cafe waiter writing an order on a small notepad in warm sunlight, shallow depth of field, natural documentary style",
+      "Vertical photograph of neatly stacked papers and a ceramic mug on a serene tidy desk, calm cool teal and warm amber tones, natural light",
+      "Vertical peaceful photograph of hands writing a short checklist in a journal beside a cup of tea, soft morning light, calm atmosphere"
+    ]
+  },
+  {
+    id: "tf-brain-20-percent",
+    category: "Beyin",
+    title: "Beyin ağırlığın %2'si ama enerjinin %20'sini tüketiyor",
+    fact: "İnsan beyni vücut ağırlığının yalnızca yaklaşık yüzde ikisini oluşturur, fakat dinlenme hâlinde bile toplam enerjinin yüzde yirmisine yakınını kullanır.",
+    opening: "Even when you sit completely still, one organ is burning a fifth of your energy.",
+    hook: "2% of your body burns 20% of your energy ⚡",
+    caption: "Deep thinking physically drains your battery. Rest is not laziness, it is biological maintenance. #neuroscience #brainfacts #mentalenergy #science #dailyfact",
+    scenes_tr: [
+      "Hiç hareket etmeden bütün gün düşündüğünde neden fiziksel olarak yorgun hissedersin?",
+      "Beynin vücut ağırlığının sadece yüzde ikisi kadar ama günlük enerjinin yaklaşık yüzde yirmisini tek başına tüketir.",
+      "Sen kitap okurken ya da sadece nefes alırken milyarlarca nöron saniyede milyonlarca elektrik sinyali taşır.",
+      "Bu yüzden zihinsel yorgunluk gerçek bir enerji harcamasıdır; tembellik değil, yoğun bir biyolojik çalışmadır.",
+      "Kendini bitkin hissettiğin günlerde birkaç dakikalık sessiz mola, beynine verebileceğin en temiz yakıttır."
+    ],
+    scenes_en: [
+      "Why can sitting quietly and thinking all day leave you feeling physically exhausted?",
+      "Your brain makes up just two percent of your body weight, yet burns roughly twenty percent of your energy.",
+      "Even while you rest, billions of neurons fire nonstop signals to keep memory, breath, and focus alive.",
+      "Mental fatigue is real physical work. Pushing through without breaks slowly drains clarity and calm.",
+      "A five-minute quiet pause with no screens gives your busiest organ the space it needs to recharge."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a person resting peacefully near a sunlit window with soft shadows, serene editorial lighting",
+      "Vertical artistic photograph of warm glowing golden light rays passing through glass onto a minimalist study table, quiet scientific mood",
+      "Vertical close-up photograph of calm rippling water reflecting soft cyan light, symbolizing quiet neural flow, serene clean frame",
+      "Vertical photograph of an open book and reading glasses resting on a clean linen cloth in soft afternoon light",
+      "Vertical peaceful photograph of someone stepping outside onto a quiet balcony breathing fresh air at sunrise, soft light"
+    ]
+  },
+  {
+    id: "tf-spotlight-effect",
+    category: "Psikoloji",
+    title: "Spot Işığı Etkisi: Kimse hatalarına sandığın kadar bakmıyor",
+    fact: "İnsanlar kendi görünümlerine ve küçük hatalarına başkalarının çok dikkat ettiğini sanır; araştırmalar çevredeki insanların bunun yarısından azını fark ettiğini gösterir.",
+    opening: "Remember that small mistake you replayed all week? Almost nobody noticed it.",
+    hook: "Nobody notices your mistakes like you think 💡",
+    caption: "The Spotlight Effect makes us feel watched, when everyone else is busy inside their own thoughts. #psychology #confidence #overthinking #mindset #dailyfact",
+    scenes_tr: [
+      "Geçen hafta yaptığın küçük bir gafı hâlâ hatırlıyorsun ama oradaki kimse büyük ihtimalle fark etmedi bile.",
+      "Psikolojide buna Spot Işığı Etkisi denir; herkesin projektörü bize çevrili sanırız.",
+      "Cornell Üniversitesi'ndeki deneyde ilginç tişört giyen öğrencilerin tahmininin yarısından azı diğerleri tarafından fark edildi.",
+      "Çünkü herkes kendi hayatının merkezinde ve kendi küçük endişeleriyle meşgul.",
+      "Kendine biraz daha hafif davran; üzerindeki o parlak spot ışığı çoğu zaman sadece senin zihninde yanıyor."
+    ],
+    scenes_en: [
+      "That tiny awkward moment you replayed all week? Almost everyone around you already forgot it.",
+      "Psychologists call this the Spotlight Effect. We assume everyone notices our flaws as sharply as we do.",
+      "In a classic Cornell study, students wore bold shirts and overestimated how many people noticed by more than double.",
+      "The quiet truth is simple: everyone else is busy standing under their own imaginary spotlight.",
+      "Letting go of that invisible audience frees up calm energy for simply being yourself."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a person walking peacefully through a softly blurred city sidewalk at golden hour, warm natural tones",
+      "Vertical minimalist photograph of a single soft spotlight beam illuminating a quiet wooden floor, calm cinematic mood",
+      "Vertical candid photograph of students chatting naturally on a sunlit university campus courtyard, shallow depth of field",
+      "Vertical photograph of people passing gently on a quiet urban crosswalk from a calm high angle, soft muted colors",
+      "Vertical serene photograph of a smiling relaxed person sipping coffee by a cafe window in gentle morning light"
+    ]
+  },
+  {
+    id: "tf-octopus-three-hearts",
+    category: "Doğa",
+    title: "Ahtapotların üç kalbi ve her kolunda ayrı sinir ağı vardır",
+    fact: "Ahtapotlar üç kalbe, mavi kana ve dokuz sinir merkezine sahiptir; kollarının her biri kendi başına dokunup karar verebilir.",
+    opening: "Imagine having three hearts and a brain that extends into every arm.",
+    hook: "An octopus has 3 hearts and 9 mini-brains 🐙",
+    caption: "Nature built an entirely different kind of intelligence beneath the waves. #oceanfacts #nature #octopus #science #dailyfact",
+    scenes_tr: [
+      "Üç kalbe ve dokuz ayrı sinir merkezine sahip bir canlıyı hayal edebilir misin?",
+      "Ahtapotların iki kalbi solungaçlara kan pompalar, üçüncüsü tüm bedeni besler ve yüzerken kısa süreliğine durur.",
+      "Üstelik nöronlarının çoğu başında değil kollarındadır; her kol kendi başına tadabilir ve nesneleri kavrayabilir.",
+      "Bu yapı, zekânın doğada tek bir kalıba bağlı kalmadan bambaşka biçimlerde gelişebildiğini gösterir.",
+      "Okyanusun sessiz derinlikleri, bildiğimizi sandığımız kuralları her gün yeniden yazmaya devam ediyor."
+    ],
+    scenes_en: [
+      "Imagine living with three beating hearts and an intelligence spread across all eight arms.",
+      "An octopus uses two hearts for its gills and a third for its body, which actually pauses while it swims.",
+      "Most of its neurons sit inside its arms, letting each arm taste, explore, and solve puzzles independently.",
+      "It proves that nature never limited intelligence to just one blueprint.",
+      "Beneath the quiet ocean surface, evolution created a mind completely unlike our own."
+    ],
+    image_prompts: [
+      "Calm vertical underwater photograph of a graceful octopus gliding through clear deep teal ocean water, soft sunbeams",
+      "Vertical macro underwater photograph of an octopus resting gently on smooth coral rock, crisp natural documentary lighting",
+      "Vertical close-up underwater photograph of an octopus arm softly curling around a smooth seashell, turquoise water",
+      "Vertical serene underwater photograph of soft sunlight shafts piercing calm blue ocean depths, peaceful atmosphere",
+      "Vertical calm photograph of gentle ocean waves glowing in deep emerald twilight from beneath the surface"
+    ]
+  },
+  {
+    id: "tf-honey-never-spoils",
+    category: "Bilim",
+    title: "Saf bal neden binlerce yıl bozulmadan kalabilir?",
+    fact: "Doğal saf balın nem oranı çok düşüktür, yapısı asidiktir ve doğal hidrojen peroksit içerir; bu yüzden bakteriler içinde yaşayamaz.",
+    opening: "Archaeologists found 3,000-year-old honey in ancient tombs, and it was still edible.",
+    hook: "Why pure honey can last 3,000 years 🍯",
+    caption: "Low moisture, natural acidity, and bee enzymes turn honey into nature's timeless vault. #sciencefacts #honey #nature #chemistry #dailyfact",
+    scenes_tr: [
+      "Arkeologlar üç bin yıllık antik mezarlarda bal buldu ve bal hâlâ yenilebilir durumdaydı.",
+      "Saf bal neredeyse hiç serbest su içermez; bakteriler ise yaşamak için neme muhtaçtır.",
+      "Arılar nektarı kanatlarıyla kurutur ve enzimleriyle hafif asidik, koruyucu bir denge oluşturur.",
+      "Tek bir kavanozda hem fizik hem kimya kusursuz bir doğal koruma kalkanı gibi birlikte çalışır.",
+      "Bazen doğanın en sade formülleri, insan yapımı en gelişmiş teknolojilerden bile daha kalıcıdır."
+    ],
+    scenes_en: [
+      "Archaeologists found three-thousand-year-old honey inside ancient Egyptian tombs, and it was still edible.",
+      "Pure honey holds almost no free moisture, making it impossible for most bacteria to survive inside.",
+      "Bees fan nectar dry with their wings and add natural enzymes that keep honey gently acidic.",
+      "Together, simple chemistry and careful design create one of nature's most enduring preservatives.",
+      "Sometimes the quietest natural formulas outlast everything humans try to engineer."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a golden glass jar of pure honey glowing in warm morning sunlight on a stone table",
+      "Vertical macro photograph of translucent amber honey slowly dripping from a wooden dipper, crisp warm natural light",
+      "Vertical close-up photograph of a natural golden honeycomb structure bathed in soft sunlight, serene documentary feel",
+      "Vertical minimalist photograph of a clean ceramic bowl with golden honey and wild chamomile flowers, calm aesthetic",
+      "Vertical warm photograph of an ancient clay vessel on sunlit limestone, subtle timeless museum lighting"
+    ]
+  },
+  {
+    id: "tf-glymphatic-sleep",
+    category: "Beyin",
+    title: "Uyurken beynin kendini gerçek anlamda yıkayıp temizliyor",
+    fact: "Derin uyku sırasında beyin hücreleri hafifçe küçülür ve beyin omurilik sıvısı gün boyu biriken metabolik atıkları temizler.",
+    opening: "While you sleep, your brain quietly turns on its own midnight cleaning cycle.",
+    hook: "Your brain literally washes itself during sleep 🌙",
+    caption: "Deep sleep opens tiny channels that flush out daily cellular waste. Good sleep is clarity tomorrow. #sleep #neuroscience #health #brainfacts #dailyfact",
+    scenes_tr: [
+      "Derin uykuya daldığında beynin kapanmaz; tam tersine gece temizliği başlar.",
+      "Glifatik sistem adı verilen bu süreçte beyin hücreleri hafifçe büzülerek sıvı geçişine alan açar.",
+      "Beyin omurilik sıvısı bu kanallardan akarak gün boyu biriken metabolik artıkları nazikçe temizler.",
+      "Uykusuz bir gecenin ardından zihnin bulanık hissetmesinin en somut biyolojik sebebi budur.",
+      "Bu gece yatağa erken girdiğinde sadece dinlenmiyorsun; yarınki berrak zihnini hazırlıyorsun."
+    ],
+    scenes_en: [
+      "When you fall into deep sleep, your brain does not shut off. It starts a quiet midnight wash.",
+      "Through the glymphatic system, brain cells gently shrink to open tiny pathways for cleansing fluid.",
+      "Cerebrospinal fluid flows through those spaces, flushing away metabolic waste collected all day.",
+      "That is why even one restless night leaves your thoughts feeling foggy and heavy.",
+      "Protecting a calm night of sleep is one of the kindest gifts you can give tomorrow's mind."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a cozy minimalist bedroom bathed in soft cool moonlight through sheer curtains",
+      "Vertical serene macro photograph of gentle clear water waves flowing smoothly over dark river stones, calm cyan light",
+      "Vertical peaceful photograph of a sleeping person resting calmly on clean white linen in soft twilight",
+      "Vertical minimalist photograph of a warm bedside lamp switched off beside a quiet window overlooking night sky",
+      "Vertical serene photograph of soft early morning sunlight streaming across a tidy peaceful room"
+    ]
+  },
+  {
+    id: "tf-frequency-illusion",
+    category: "Psikoloji",
+    title: "Frekans İllüzyonu: Yeni öğrendiğin şeyi neden her yerde görürsün?",
+    fact: "Yeni bir kelime duyduğunda veya yeni bir araba modeli beğendiğinde onu birden her yerde görmeye başlarsın; dünya değişmez, beyninin filtresi güncellenir.",
+    opening: "Ever learn a new word and suddenly hear it three times the very same day?",
+    hook: "Why new words suddenly appear everywhere 👀",
+    caption: "The world didn't change overnight—your brain's attention filter just unlocked a new pattern. #psychology #perception #focus #mindset #dailyfact",
+    scenes_tr: [
+      "Yeni bir kelime öğrenip aynı gün içinde üç kez karşına çıktığına şaşırdığın oldu mu?",
+      "Buna Frekans İllüzyonu ya da Baader-Meinhof fenomeni denir.",
+      "Aslında o kelime hep etrafındaydı ama beynin gereksiz bilgiyi eleyen filtresi onu yeni işaretledi.",
+      "Dikkatini neye verirsen, zihnin o deseni gün boyu otomatik olarak öne çıkarmaya başlar.",
+      "O yüzden sabah zihnine hangi düşünceyi davet ettiğin, gün boyu dünyada ne göreceğini sessizce belirler."
+    ],
+    scenes_en: [
+      "Have you ever learned a new word and suddenly heard it three times the very same day?",
+      "Psychologists call this the Frequency Illusion. The world did not change; your attention filter did.",
+      "Those patterns were always around you, quietly ignored until your brain tagged them as meaningful.",
+      "Whatever you focus on repeatedly becomes what your mind automatically spots in every room.",
+      "Notice what you train your attention on today, because your brain will gladly find more of it."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a person reading a clean hardcover book in a sunlit quiet library, warm natural tones",
+      "Vertical minimalist photograph of a clean camera lens resting on a wooden desk focusing soft window light",
+      "Vertical photograph of calm city streets where one warm emerald leaf stands out clearly on a sidewalk",
+      "Vertical peaceful photograph of someone looking out a train window at soft passing golden landscapes",
+      "Vertical serene photograph of a clear glass prism casting a soft subtle beam of light onto a clean desk"
+    ]
+  },
+  {
+    id: "tf-heart-music-sync",
+    category: "Beden",
+    title: "Kalp atışın dinlediğin müziğin ritmine göre değişiyor",
+    fact: "Araştırmalar, dinlenen müziğin temposu ve duraklamalarının kalp atış hızı ile nefes ritmini farkında olmadan etkilediğini gösteriyor.",
+    opening: "Your heartbeat quietly listens to the tempo of whatever song is playing.",
+    hook: "Your heart actually follows your music tempo 🎵",
+    caption: "Slow tempos gently lower heart rate and deepen breathing—sound is a real physiological cue. #musicscience #calm #bodyfacts #wellness #dailyfact",
+    scenes_tr: [
+      "Dinlediğin şarkı sadece ruh hâlini değil, şu an kalbinin atış hızını da etkiliyor.",
+      "Bilimsel ölçümler, kalp ve solunum ritminin müziğin temposuna doğru nazikçe kaydığını gösteriyor.",
+      "Yavaş ve düzenli bir melodi çaldığında nefesin uzar, nabzın sakinleşir ve kan basıncı yumuşar.",
+      "Üstelik şarkıdaki kısa sessiz duraklamalar bile sinir sisteminde belirgin bir rahatlama yaratır.",
+      "Zihnin hızlandığında tek bir yavaş parça açmak, bedenine güvenli bir tempo hatırlatmanın en kolay yoludur."
+    ],
+    scenes_en: [
+      "The song playing in your headphones is quietly guiding the pace of your own heartbeat.",
+      "Studies show heart rate and breathing naturally drift toward the tempo of the music you hear.",
+      "Slow, steady melodies lengthen your breath and invite your nervous system to soften.",
+      "Even short silent pauses inside a calm track can trigger a measurable drop in tension.",
+      "When your day feels rushed, choosing one slower song is a gentle way to reset your pace."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of minimalist headphones resting on a warm wooden table near a sunlit window",
+      "Vertical serene photograph of vinyl record grooves illuminated by soft warm amber light, shallow depth of field",
+      "Vertical peaceful photograph of a person listening to music with eyes closed on a calm sofa in natural afternoon light",
+      "Vertical minimalist photograph of gentle ripples forming concentric circles on calm dark water",
+      "Vertical cozy photograph of acoustic piano keys bathed in quiet late afternoon sunlight"
+    ]
+  },
+  {
+    id: "tf-wood-wide-web",
+    category: "Doğa",
+    title: "Ağaçlar yer altında mantar ağlarıyla besin ve sinyal paylaşıyor",
+    fact: "Orman toprağının altında mikoriza mantarları ağaç köklerini birbirine bağlar; ağaçlar bu ağ üzerinden karbon, besin ve stres sinyalleri iletebilir.",
+    opening: "Walk into a quiet forest, and there is a living network humming beneath your feet.",
+    hook: "Trees share nutrients underground like a network 🌲",
+    caption: "Beneath every forest floor, fungal threads link roots into a quiet cooperative web. #naturefacts #forest #science #ecology #dailyfact",
+    scenes_tr: [
+      "Sessiz bir ormanda yürürken aslında ayaklarının altında dev bir iletişim ağı çalışıyor.",
+      "Ağaç kökleri, mikoriza adı verilen ince mantar iplikleriyle birbirine bağlanıyor.",
+      "Güneş ışığını bol alan yaşlı ağaçlar bu ağ üzerinden gölgede kalan genç fidanlara besin aktarabiliyor.",
+      "Bir ağaç zarar gördüğünde gönderdiği kimyasal uyarılar komşu ağaçların savunmasını erkenden harekete geçirebiliyor.",
+      "Doğa bize sessizce şunu hatırlatıyor: En güçlü sistemler rekabetten çok görünmeyen bağlarla ayakta kalır."
+    ],
+    scenes_en: [
+      "Step into a quiet forest, and a vast living network is softly active right beneath your boots.",
+      "Microscopic fungal threads connect tree roots underground, earning the nickname the Wood Wide Web.",
+      "Through these channels, older sunlit trees can share carbon and nutrients with shaded seedlings nearby.",
+      "Trees can even pass chemical warning signals along the soil when insects or drought arrive.",
+      "Nature quietly reminds us that resilience often grows through unseen connections, not isolation."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a misty emerald pine forest with soft golden sunlight streaming through tall trunks",
+      "Vertical macro photograph of mossy forest floor soil with delicate pale natural roots and soft dappled sunlight",
+      "Vertical peaceful photograph of a young green sapling growing gently beside a massive ancient tree trunk",
+      "Vertical serene photograph of sunlight glowing through layered green forest canopy from below, calm atmospheric mood",
+      "Vertical calm photograph of a quiet forest walking trail covered in soft pine needles at sunrise"
+    ]
+  },
+  {
+    id: "tf-two-minute-rule",
+    category: "Psikoloji",
+    title: "Başlama direnci neden işin kendisinden daha zordur?",
+    fact: "Erteleme çoğunlukla tembellikten değil, beynin belirsiz ve büyük görevleri küçük bir tehdit gibi algılamasından doğar; 2 dakikalık küçük bir adım bu direnci kırar.",
+    opening: "Procrastination is rarely laziness. It is usually your brain protecting you from overwhelm.",
+    hook: "Why starting feels harder than the work itself ⏳",
+    caption: "Shrink the first step to two calm minutes and resistance fades fast. #psychology #habits #focus #productivity #dailyfact",
+    scenes_tr: [
+      "Bazen on dakikalık basit bir işe başlamak, işi yapmanın kendisinden çok daha ağır gelir.",
+      "Çünkü erteleme çoğu zaman tembellik değil, beynin büyük ve belirsiz görevden kaçınma refleksidir.",
+      "Görevi sadece iki dakikalık küçük bir başlangıca indirdiğinde, beyindeki o direnç alarmı sessizleşir.",
+      "Bir kez hareket başladığında devam etmek için gereken zihinsel enerji yarı yarıya düşer.",
+      "Bugün gözünde büyüyen tek bir işi seç ve sadece ilk iki dakikasını yap; gerisi kendiliğinden gelecektir."
+    ],
+    scenes_en: [
+      "Why does starting a simple ten-minute task often feel heavier than actually doing it?",
+      "Procrastination is rarely laziness. Your brain simply reacts to big, vague tasks like mild stress.",
+      "When you shrink the goal to just two calm minutes, that inner resistance alarm quietly turns down.",
+      "Once momentum begins, the mental friction drops sharply and focus becomes much easier to hold.",
+      "Pick one thing you delayed today and promise yourself just two gentle minutes to begin."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a clean hourglass resting on a minimalist wooden desk in soft morning light",
+      "Vertical photograph of an open blank notebook page with one clean pen ready to write, serene studio lighting",
+      "Vertical close-up photograph of calm hands opening a laptop slowly beside a warm ceramic tea cup",
+      "Vertical minimalist photograph of a neat quiet workspace illuminated by gentle natural daylight",
+      "Vertical serene photograph of a person smiling softly while crossing off one item on a small paper list"
+    ]
+  },
+  {
+    id: "tf-venus-day-year",
+    category: "Bilim",
+    title: "Venüs'te bir gün, bir yıldan daha uzun sürüyor",
+    fact: "Venüs kendi ekseni etrafında o kadar yavaş döner ki bir tam dönüşü 243 Dünya günü sürerken, Güneş etrafındaki bir turu yalnızca 225 Dünya günüdür.",
+    opening: "On Venus, a single day lasts longer than an entire year.",
+    hook: "On Venus, one day is longer than a year 🪐",
+    caption: "Venus spins so slowly—and backwards—that its year finishes before a full rotation completes. #spacefacts #astronomy #science #venus #dailyfact",
+    scenes_tr: [
+      "Bir günün bir yıldan daha uzun sürdüğü bir gezegen kulağa imkânsız gibi geliyor, değil mi?",
+      "Venüs kendi ekseni etrafında o kadar yavaş döner ki tam bir dönüşü 243 Dünya günü sürer.",
+      "Oysa Güneş etrafındaki bir yılı yalnızca 225 Dünya gününde tamamlanır; üstelik ters yöne döner.",
+      "Bu yüzden Venüs'te Güneş batıdan doğar ve gökyüzünde ağır çekimde ilerler.",
+      "Kozmosta zaman bile sandığımız kadar sabit değil; her dünya kendi sessiz ritmiyle dönüyor."
+    ],
+    scenes_en: [
+      "It sounds impossible, yet on Venus a single day lasts longer than an entire year.",
+      "Venus rotates so slowly that one full spin takes two hundred forty-three Earth days.",
+      "Meanwhile, it completes a full orbit around the Sun in just two hundred twenty-five days.",
+      "Even stranger, Venus spins backward, so the Sun slowly rises in the west.",
+      "Out in the quiet cosmos, even time itself follows a completely different rhythm."
+    ],
+    image_prompts: [
+      "Calm vertical astronomical photograph of a glowing golden planet suspended in deep serene dark space, realistic NASA style",
+      "Vertical serene photograph of a quiet starry night sky above calm desert silhouettes at twilight",
+      "Vertical artistic photograph of soft amber clouds glowing gently in warm sunset horizon light",
+      "Vertical calm photograph of a brass telescope pointing toward a peaceful deep indigo evening sky",
+      "Vertical minimalist photograph of soft golden morning light curving across a quiet horizon"
+    ]
+  },
+  {
+    id: "tf-scent-memory",
+    category: "Beyin",
+    title: "Bir koku neden tek saniyede çocukluğuna götürür?",
+    fact: "Koku sinyalleri diğer duyulardan farklı olarak talamustan geçmeden doğrudan duygu ve hafıza merkezleri olan amigdala ve hipokampüse ulaşır.",
+    opening: "One familiar scent can pull back a ten-year-old memory in half a second.",
+    hook: "Why one scent unlocks old memories instantly 🌿",
+    caption: "Smell takes a direct highway straight into your brain's emotion and memory centers. #neuroscience #memory #scent #brainfacts #dailyfact",
+    scenes_tr: [
+      "Yağmur sonrası toprak ya da eski bir parfüm kokusu seni neden saniyesinde yıllar öncesine götürür?",
+      "Çünkü koku, beynin süzgeci olan talamusu atlayıp doğrudan hafıza ve duygu merkezine bağlanan tek duyudur.",
+      "Bir ses ya da görüntü önce işlenir, ama koku doğrudan amigdala ve hipokampüse ulaşır.",
+      "Bu yüzden kokuların uyandırdığı anılar diğer tüm anılardan daha canlı ve duygusal hissedilir.",
+      "Bazen sakinleşmek istediğinde sevdiğin tanıdık bir koku, zihnine güvenli bir anıyı anında geri çağırabilir."
+    ],
+    scenes_en: [
+      "Why can the smell of rain or fresh coffee pull back a ten-year-old memory in a single second?",
+      "Smell is the only sense wired directly into your brain's emotion and memory centers without a detour.",
+      "Sights and sounds pass through a relay station first, while scent goes straight to the hippocampus.",
+      "That shortcut explains why scent memories feel warmer, sharper, and more vivid than photographs.",
+      "A single familiar calm aroma can quietly ground your mind faster than a hundred thoughts."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of rain droplets gently glistening on green leaves in soft morning light",
+      "Vertical close-up photograph of warm rising steam above a ceramic cup of freshly brewed coffee by a window",
+      "Vertical serene photograph of dried lavender stems resting on clean linen in warm gentle sunlight",
+      "Vertical nostalgic photograph of an old open wooden window overlooking a sunlit garden after rain",
+      "Vertical calm photograph of warm cedar wood and a soft glowing candle on a peaceful minimalist shelf"
+    ]
+  },
+  {
+    id: "tf-decision-fatigue",
+    category: "Psikoloji",
+    title: "Karar Yorgunluğu: Akşamları neden daha zor karar veririz?",
+    fact: "Gün içinde yaptığımız yüzlerce küçük seçim zihinsel kontrol kaynağımızı yavaşça azaltır; akşam saatlerinde beyin en kolay veya en dürtüsel seçeneğe yönelir.",
+    opening: "Ever notice how easy choices feel exhausting by eight o'clock at night?",
+    hook: "Why simple choices feel impossible at night 🧠",
+    caption: "Every tiny choice draws from the same quiet mental battery. Simplify the small stuff to protect what matters. #psychology #focus #clarity #dailyfact #mindset",
+    scenes_tr: [
+      "Akşam olduğunda 'ne yesem' gibi küçücük bir soruya bile karar vermekte zorlandığın oluyor mu?",
+      "Buna Karar Yorgunluğu denir. Beynin gün boyu verdiği her küçük karar aynı enerji havuzundan harcar.",
+      "Sabah ne giyeceğinden hangi mesaja döneceğine kadar yüzlerce mikro seçim zihni sessizce yorar.",
+      "Akşam saatlerinde bu kaynak azaldığında beyin ya kararı erteler ya da en kolay seçeneğe kaçar.",
+      "Önemli kararlarını sabahın berrak saatlerine saklamak, zihnine gün boyu ferahlık kazandırır."
+    ],
+    scenes_en: [
+      "Ever stare at a simple dinner menu at night and feel strangely unable to decide?",
+      "Psychologists call this Decision Fatigue. Every tiny choice all day draws from one quiet mental battery.",
+      "What to wear, which message to answer, what to click—hundreds of micro-decisions slowly add up.",
+      "By evening, a tired brain either delays the choice or defaults to the easiest habit.",
+      "Automating small routines in the morning saves your clearest thinking for choices that truly matter."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a quiet minimalist desk at dusk with soft warm lamp light and shadows",
+      "Vertical serene photograph of neatly organized everyday items on a clean wooden tray in morning daylight",
+      "Vertical candid photograph of a thoughtful person looking peacefully out a cafe window in evening light",
+      "Vertical minimalist photograph of two clean paths diverging softly through a calm misty park",
+      "Vertical warm photograph of a tidy peaceful morning breakfast table bathed in crisp early sunlight"
+    ]
+  },
+  {
+    id: "tf-dive-reflex",
+    category: "Beden",
+    title: "Yüzüne soğuk su değdiğinde nabzın saniyeler içinde yavaşlar",
+    fact: "Soğuk su yüz ve göz çevresindeki sinirlere temas ettiğinde memeli dalış refleksi devreye girer; parasempatik sinir sistemi aktive olur ve kalp atışı sakinleşir.",
+    opening: "Splashing cold water on your face triggers an ancient reflex that slows your pulse.",
+    hook: "Why cold water calms your heart in seconds 💧",
+    caption: "The mammalian dive reflex signals your nervous system to slow down and conserve calm energy. #nervoussystem #calm #sciencefacts #health #dailyfact",
+    scenes_tr: [
+      "Çok gerildiğinde yüzünü soğuk suyla yıkayınca neden anında bir ferahlama hissedersin?",
+      "Bu sadece psikolojik değil; memeli dalış refleksi adı verilen yerleşik bir biyolojik mekanizmadır.",
+      "Soğuk su göz çevresindeki sinirlere değdiğinde beyin kalbe otomatik olarak 'yavaşla' sinyali gönderir.",
+      "Sadece birkaç saniye içinde nabız düşer ve parasempatik sinir sistemi sakinleşme moduna geçer.",
+      "Zihnin hızla dolduğunda soğuk bir su teması, bedeninin doğal fren pedalına basmak gibidir."
+    ],
+    scenes_en: [
+      "Why does splashing cool water on your face bring such an instant wave of relief?",
+      "It activates the mammalian dive reflex, an ancient built-in switch inside your nervous system.",
+      "When cool water touches the skin around your eyes and cheeks, your brain signals your heart to slow down.",
+      "Within seconds, your pulse softens and your calm parasympathetic system steps forward.",
+      "Whenever stress speeds up your thoughts, thirty seconds of cool water is a natural reset button."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of crystal clear cool water pouring gently into cupped hands in soft natural morning light",
+      "Vertical serene macro photograph of fresh water droplets sparkling on smooth pale stone, soft cyan light",
+      "Vertical peaceful photograph of a calm sunlit minimalist bathroom sink with clear flowing water",
+      "Vertical artistic photograph of gentle cool blue water ripples expanding smoothly across a quiet surface",
+      "Vertical calm photograph of a refreshed relaxed person taking a peaceful breath by a bright open window"
+    ]
+  },
+  {
+    id: "tf-whale-songs",
+    category: "Doğa",
+    title: "Balinaların şarkıları okyanus boyunca yüzlerce kilometre yol alır",
+    fact: "Su sesi havadan dört kat daha hızlı iletir; mavi ve kambur balinaların düşük frekanslı sesleri okyanus katmanlarında yüzlerce kilometre uzağa ulaşabilir.",
+    opening: "Deep under the ocean, one whale's song can travel across an entire sea.",
+    hook: "A whale song travels hundreds of miles underwater 🐋",
+    caption: "Ocean sound channels carry low whale melodies across vast distances—nature's quiet long-distance call. #ocean #whales #naturefacts #science #dailyfact",
+    scenes_tr: [
+      "Okyanusun karanlık derinliklerinde tek bir balina şarkısının ne kadar uzağa gittiğini biliyor musun?",
+      "Ses suda havadan dört kat daha hızlı ve çok daha az enerji kaybederek ilerler.",
+      "Balinaların düşük frekanslı çağrıları doğal ses kanallarından süzülerek yüzlerce kilometre öteye ulaşabilir.",
+      "Üstelik kambur balinalar her yıl şarkılarını küçük değişikliklerle geliştirip diğer sürülerle paylaşır.",
+      "Bazen en sessiz görünen derinlikler, dünyanın en uzak mesafeleri aşan en zarif iletişimine ev sahipliği yapar."
+    ],
+    scenes_en: [
+      "Deep beneath the waves, a single whale song can cross hundreds of miles of open ocean.",
+      "Sound travels more than four times faster in water than in air, carrying much farther with less loss.",
+      "Low whale notes glide through natural deep-sea channels where sound echoes gently across entire basins.",
+      "Humpback whales even evolve their melodies each season, passing new themes from pod to pod.",
+      "What looks like silent dark water is actually full of patient, far-reaching music."
+    ],
+    image_prompts: [
+      "Calm vertical underwater photograph of a majestic whale gliding peacefully through deep emerald blue ocean water, soft sunrays",
+      "Vertical serene photograph of calm deep blue ocean swells stretching under soft twilight sky",
+      "Vertical underwater photograph of luminous sunlight beams descending through tranquil turquoise water",
+      "Vertical peaceful photograph of two whales swimming gently side by side in clear deep blue sea",
+      "Vertical minimalist photograph of a calm glass-like ocean horizon at quiet sunrise"
+    ]
+  },
+  {
+    id: "tf-new-route-neuroplasticity",
+    category: "Beyin",
+    title: "Farklı bir sokaktan yürümek beynini nasıl tazeliyor?",
+    fact: "Aynı rutini tekrar ettiğimizde beyin otomatik pilota geçer; küçük bir rota veya alışkanlık değişikliği ise nöroplastisiteyi ve dikkat ağlarını yeniden canlandırır.",
+    opening: "Walking one unfamiliar street home quietly wakes up sleeping pathways in your brain.",
+    hook: "One new street wakes up your brain 🚶",
+    caption: "Small doses of everyday novelty nudge neuroplasticity and sharpen presence. #neuroplasticity #brainhealth #habits #mindfulness #dailyfact",
+    scenes_tr: [
+      "Her gün aynı yoldan eve gittiğinde bazen yolculuğu hiç hatırlamadan kapıda buluyorsun kendini, değil mi?",
+      "Çünkü tanıdık rutinlerde beyin enerji tasarrufu yapmak için otomatik pilota geçer.",
+      "Oysa sadece bir sokak değiştirmek bile hipokampüsü ve dikkat ağlarını yeniden uyandırır.",
+      "Küçük yenilikler sinir hücreleri arasında taze bağlantılar kurarak zihinsel esnekliği besler.",
+      "Büyük değişikliklere gerek yok; yarın sadece farklı bir sokaktan yürümek bile zihnine yeni bir pencere açar."
+    ],
+    scenes_en: [
+      "Ever walk your usual route home and arrive at the door barely remembering the trip?",
+      "Familiar routines let your brain slip into autopilot to save energy.",
+      "Simply turning down one unfamiliar street wakes up your hippocampus and sharpens active awareness.",
+      "Gentle everyday novelty encourages neuroplasticity, helping your mind stay flexible and curious.",
+      "You do not need a dramatic life change—one new street tomorrow is enough to refresh your brain."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a peaceful tree-lined neighborhood street dappled with golden morning sunlight",
+      "Vertical photograph of calm footsteps along a quiet sunlit cobblestone pathway surrounded by soft greenery",
+      "Vertical serene photograph of a person walking mindfully down a tranquil park path in warm afternoon light",
+      "Vertical minimalist photograph of a quiet sunny street corner with soft warm shadows and potted plants",
+      "Vertical peaceful photograph of sunlight filtering through fresh green leaves over a calm walking lane"
+    ]
+  },
+  {
+    id: "tf-mere-exposure",
+    category: "Psikoloji",
+    title: "Aşinalık Etkisi: Sık gördüğümüze neden daha kolay güveniriz?",
+    fact: "Psikolog Robert Zajonc'un gösterdiği gibi, insanlar bir yüzü, melodiyi veya fikri tekrar tekrar gördükçe ona karşı farkında olmadan daha sıcak ve güvenli hisseder.",
+    opening: "Why does a song you disliked at first suddenly become your favorite after five listens?",
+    hook: "Why familiarity quietly builds trust 🔁",
+    caption: "The Mere Exposure Effect explains why steady, gentle presence beats loud first impressions. #psychology #trust #habits #humanbehavior #dailyfact",
+    scenes_tr: [
+      "İlk dinlediğinde hiç sevmediğin bir şarkının birkaç gün sonra favorine dönüştüğü oldu mu?",
+      "Psikolojide buna Aşinalık Etkisi denir; beyin tanıdık olanı güvenli olarak kodlar.",
+      "Bir yüzü, fikri ya da melodiyi tekrar gördükçe beynin onu işlemesi kolaylaşır ve bu kolaylık sıcaklık hissi yaratır.",
+      "Bu yüzden insan ilişkilerinde de büyük jestlerden çok istikrarlı ve sakin bir varlık güven inşa eder.",
+      "Bir şeye yeni başlarken yabancı hissetmen çok normal; zihninin alışması için ona sadece biraz zaman tanı."
+    ],
+    scenes_en: [
+      "Why does a song you barely liked on day one become your favorite by the fifth listen?",
+      "Psychologists call this the Mere Exposure Effect. Your brain quietly equates familiarity with safety.",
+      "Each time you see a face or hear a melody, it takes less effort to process, which feels warm and pleasant.",
+      "That is why steady, calm consistency builds deeper trust than loud one-time impressions.",
+      "If a healthy new habit feels strange at first, give it quiet repetition—familiarity will soon turn into ease."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of two warm coffee cups on a quiet wooden cafe table bathed in morning light",
+      "Vertical serene photograph of a calm person smiling gently while greeting a neighbor on a sunlit street",
+      "Vertical minimalist photograph of a familiar worn notebook and tea mug resting peacefully on a desk",
+      "Vertical warm photograph of soft golden sunlight illuminating a calm quiet living room corner",
+      "Vertical peaceful photograph of hands watering a small indoor plant by a bright morning window"
+    ]
+  },
+  {
+    id: "tf-astronauts-taller",
+    category: "Bilim",
+    title: "Uzayda astronotların boyu yaklaşık 3 ila 5 cm uzuyor",
+    fact: "Mikro yerçekimi ortamında omurga diskleri üzerindeki baskı azalır; diskler gevşeyip genişlediği için astronotlar geçici olarak birkaç santimetre daha uzun olur.",
+    opening: "Spend a few weeks in space, and you quietly grow nearly two inches taller.",
+    hook: "Astronauts actually grow taller in space 🚀",
+    caption: "Without gravity compressing the spine, spinal discs expand—reminding us how much weight we carry on Earth. #space #sciencefacts #humanbody #astronomy #dailyfact",
+    scenes_tr: [
+      "Uzaya giden astronotların birkaç hafta içinde yaklaşık üç ila beş santimetre uzadığını biliyor muydun?",
+      "Dünya'da yerçekimi gün boyu omurgandaki diskleri nazikçe aşağı doğru sıkıştırır.",
+      "Uzayda bu baskı ortadan kalkınca omurga diskleri gevşer ve aralarındaki boşluk hafifçe açılır.",
+      "Hatta benzeri her gece uyurken yatay uzandığında senin omurganda da küçük bir ölçekte gerçekleşir.",
+      "Sabahları akşama göre yaklaşık bir santimetre daha uzun uyanman, uykunun bedenindeki yükü gerçekten hafiflettiğinin kanıtıdır."
+    ],
+    scenes_en: [
+      "Spend a few weeks in orbit, and your body quietly grows up to two inches taller.",
+      "On Earth, gravity gently compresses the soft discs between your vertebrae all day long.",
+      "In microgravity, that downward pressure disappears, allowing the spine to relax and lengthen.",
+      "A tiny version of this happens to you every single night when you lie flat to sleep.",
+      "You actually wake up about half an inch taller each morning—proof that rest truly lifts a weight off you."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of Earth's curved glowing blue horizon viewed peacefully from space orbit",
+      "Vertical serene photograph of soft early morning sunlight streaming across a clean quiet minimalist bed",
+      "Vertical minimalist photograph of a person doing a gentle morning stretch beside a bright sunlit window",
+      "Vertical artistic photograph of serene floating white clouds above a calm deep blue atmosphere",
+      "Vertical peaceful photograph of a tranquil starry night sky over a calm silhouette mountain ridge"
+    ]
+  },
+  {
+    id: "tf-yawning-cools-brain",
+    category: "Beden",
+    title: "Esnemek sadece uykusuzluk değil, beyni serinletme mekanizması",
+    fact: "Araştırmalar esnemenin çene hareketiyle kan akışını artırdığını ve serin hava çekerek ısınan beynin sıcaklığını dengelemeye yardımcı olduğunu gösteriyor.",
+    opening: "Yawning isn't just about being sleepy—it helps gently cool down your brain.",
+    hook: "Yawning is your brain's natural cooling fan 🌬️",
+    caption: "A deep yawn boosts blood flow and draws in cooler air to help reset mental alertness. #bodyfacts #neuroscience #science #health #dailyfact",
+    scenes_tr: [
+      "Önemli bir işin ortasında ya da uykun yokken bile neden aniden esnersin?",
+      "Bilim insanları esnemenin beyni hafifçe serinleten doğal bir termostat gibi çalıştığını keşfetti.",
+      "Derin bir esneme sırasında çene esner, başa giden kan akışı artar ve içeri serin hava çekilir.",
+      "Bu küçük sıcaklık dengesi, yorulan dikkati tazelemeye ve beyni yeniden odaklamaya yardımcı olur.",
+      "Bir dahaki sefere esnediğinde kendine kızma; bedenin sadece zihnini tazelemek için sessiz bir mola istiyor."
+    ],
+    scenes_en: [
+      "Why do you sometimes yawn right before a big moment, even when you are not sleepy?",
+      "Researchers found that yawning works like a natural radiator to gently cool an overworked brain.",
+      "Stretching your jaw boosts blood flow while a deep inhale pulls cooler air across sinus pathways.",
+      "That subtle temperature shift helps refresh mental focus and reset drowsiness.",
+      "Next time a yawn arrives, take it as a kind cue from your body to pause and breathe fresh air."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of an open window letting a cool gentle morning breeze move sheer white curtains",
+      "Vertical serene photograph of a person taking a calm refreshing breath outdoors in crisp morning light",
+      "Vertical minimalist photograph of a clean glass of cool water beside a quiet sunlit desk",
+      "Vertical peaceful photograph of fresh green eucalyptus leaves glistening in cool morning mist",
+      "Vertical calm photograph of soft cool sky clouds reflected gently on a quiet lake"
+    ]
+  },
+  {
+    id: "tf-bee-waggle-dance",
+    category: "Doğa",
+    title: "Arılar çiçeklerin yerini 'sallanma dansı' ile tarif ediyor",
+    fact: "Bal arıları kovan içinde yaptıkları sekiz şeklindeki sallanma dansının açısı ve süresiyle diğer arılara güneş açısına göre yön ve mesafe bilgisi verir.",
+    opening: "Honeybees share exact GPS directions to flowers using a tiny dance in the dark.",
+    hook: "Bees give GPS directions with a tiny dance 🐝",
+    caption: "Angle tells direction relative to the sun, and duration tells distance—pure precision inside a beehive. #nature #bees #sciencefacts #biology #dailyfact",
+    scenes_tr: [
+      "Bir bal arısı uzakta güzel bir çiçek bahçesi bulduğunda bunu kovandakilere nasıl anlatır?",
+      "Karanlık kovanın içinde sekiz çizen küçük bir 'sallanma dansı' yapar.",
+      "Dansın açısı çiçeğin Güneş'e göre yönünü, sallanmanın süresi ise tam olarak ne kadar uzak olduğunu gösterir.",
+      "Diğer arılar sadece bu titreşimleri izleyerek kilometrelerce ötedeki aynı çiçeklere kolayca ulaşır.",
+      "Bazen en karmaşık bilgileri bile kelimesiz, sade ve net bir ritimle aktarmak mümkündür."
+    ],
+    scenes_en: [
+      "When a honeybee finds blooming flowers miles away, how does it tell the rest of the hive?",
+      "Inside the dark hive, it performs a tiny figure-eight movement called the waggle dance.",
+      "The angle of the dance shows direction relative to the Sun, while its length measures exact distance.",
+      "Other bees feel the subtle vibrations and fly straight to the same meadow without a map.",
+      "Even the smallest creatures carry astonishing clarity when it is time to share something good."
+    ],
+    image_prompts: [
+      "Calm vertical macro photograph of a honeybee resting gently on a sunlit golden wildflower, soft bokeh background",
+      "Vertical serene photograph of a peaceful sunlit wildflower meadow in soft warm morning light",
+      "Vertical close-up photograph of golden honeycomb illuminated gently by natural warm sunlight",
+      "Vertical calm photograph of sunlight beams shining over blooming lavender fields at golden hour",
+      "Vertical peaceful nature photograph of bees gently pollinating soft yellow blossoms in clear light"
+    ]
+  },
+  {
+    id: "tf-ikea-effect",
+    category: "Psikoloji",
+    title: "IKEA Etkisi: Kendi emeğimizle yaptığımız şeye neden daha çok bağlanırız?",
+    fact: "İnsanlar kendi elleriyle kurdukları veya katkı verdikleri eşyalara ve projelere, hazır alınan benzerlerinden çok daha yüksek değer biçer.",
+    opening: "Why does a meal you cooked yourself taste better than an identical one served to you?",
+    hook: "Why effort makes ordinary things feel special 🛠️",
+    caption: "The IKEA Effect shows that putting a little of ourselves into something turns objects into meaning. #psychology #creativity #mindset #dailyfact #wellbeing",
+    scenes_tr: [
+      "Kendi ellerinle hazırladığın sade bir yemek neden bazen lüks bir restorandakinden daha güzel gelir?",
+      "Psikolojide buna IKEA Etkisi denir; emek verdiğimiz şeylere zihnimiz doğal olarak daha fazla değer biçer.",
+      "Bir mobilyayı kendin kurduğunda ya da bir projeye küçük bir katkı sunduğunda onu artık sadece nesne gibi görmezsin.",
+      "İçine kendi zamanın, sabrın ve dikkatinden bir parça karışmıştır.",
+      "Hayattan daha fazla tat almak istediğinde sadece tüketici kalma; küçük de olsa kendi emeğinle bir şey üret."
+    ],
+    scenes_en: [
+      "Why does a simple meal you cooked yourself often taste better than an identical dish from a restaurant?",
+      "Psychologists call this the IKEA Effect. We naturally value things more when we help create them.",
+      "Building a shelf, sketching a note, or tending a plant attaches a quiet sense of pride to the result.",
+      "Your time and care weave personal meaning into even the simplest everyday object.",
+      "When life feels flat, creating one small thing with your own hands brings warmth back surprisingly fast."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of hands gently preparing a simple homemade herbal tea and bread on a warm wooden kitchen counter",
+      "Vertical serene photograph of tidy minimalist woodworking tools and smooth pale oak wood in soft morning sunlight",
+      "Vertical cozy photograph of hands potting a small green houseplant into a terracotta pot by a sunlit window",
+      "Vertical warm photograph of a hand-painted ceramic mug resting peacefully on a clean linen cloth",
+      "Vertical calm photograph of an artist quietly sketching in a clean notebook in warm afternoon light"
+    ]
+  },
+  {
+    id: "tf-imagined-stress",
+    category: "Beyin",
+    title: "Beyin gerçek tehlike ile hayal edilen endişeyi benzer şekilde işler",
+    fact: "Henüz gerçekleşmemiş bir olumsuz senaryoyu zihinde canlı biçimde kurduğumuzda, amigdala gerçek bir tehdit varmış gibi stres hormonu salgılanmasını tetikleyebilir.",
+    opening: "Your body can react to an imagined worry almost the same way it reacts to real danger.",
+    hook: "Your brain treats imagined worry like danger 🧩",
+    caption: "Noticing a thought as just a thought gives your nervous system permission to stand down. #psychology #anxietyrelief #brainfacts #mindfulness #dailyfact",
+    scenes_tr: [
+      "Henüz hiç yaşanmamış bir senaryoyu düşündüğünde kalbinin gerçekten hızlandığını fark ettin mi?",
+      "Beynin tehlike alarmı olan amigdala, gerçek bir tehdit ile zihinde canlandırılan endişeyi kolayca ayıramaz.",
+      "Sen sadece 'ya şöyle olursa' derken bedenin aynı stres hormonlarını sessizce devreye sokar.",
+      "Ama bunun sadece bir düşünce provası olduğunu fark ettiğin anda o alarm gücü kaybetmeye başlar.",
+      "Zihnin gelecekte fırtına çizdiğinde etrafına bak ve kendine şunu hatırlat: Şu an, tam burada güvendesin."
+    ],
+    scenes_en: [
+      "Have you ever imagined a worst-case scenario and felt your heart actually start to race?",
+      "Your brain's alarm center, the amygdala, struggles to separate real danger from vivid mental rehearsal.",
+      "While you quietly think 'what if,' your body releases the same stress chemistry as a real threat.",
+      "Yet the moment you name it as a thought—not a fact—the alarm begins to soften.",
+      "When your mind paints a storm ahead, look around the quiet room and remind yourself you are safe right now."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of a quiet rainy window looking out onto soft peaceful green trees, gentle cool light",
+      "Vertical serene photograph of a person placing a calm hand over a warm cup of tea on a minimalist table",
+      "Vertical minimalist photograph of calm clearing clouds revealing soft golden sunlight over a quiet lake",
+      "Vertical peaceful photograph of a tranquil sunlit empty room with soft shadows and gentle stillness",
+      "Vertical warm photograph of someone taking a slow peaceful breath outdoors at quiet golden hour"
+    ]
+  },
+  {
+    id: "tf-neutron-star-spoon",
+    category: "Bilim",
+    title: "Bir çay kaşığı nötron yıldızı maddesi milyarlarca ton ağırlığındadır",
+    fact: "Dev bir yıldız çöktüğünde atomların içindeki neredeyse tüm boşluk kapanır; geriye kalan nötron yıldızı maddesinin tek bir çay kaşığı Dünya'daki tüm dağlardan ağır olabilir.",
+    opening: "One tiny teaspoon of a neutron star weighs more than Mount Everest.",
+    hook: "One teaspoon of this star weighs billions of tons ✨",
+    caption: "Ordinary matter is mostly empty space—squeeze that space out and a star shrinks to the size of a city. #spacefacts #physics #astronomy #science #dailyfact",
+    scenes_tr: [
+      "Sadece tek bir çay kaşığı maddenin Everest Dağı'ndan bile ağır olabileceğini düşünebilir misin?",
+      "Dev yıldızlar ömürlerini tamamlarken kendi içine çöker ve nötron yıldızı adı verilen ultra yoğun cisimler oluşur.",
+      "Normal atomların neredeyse tamamı boşluktur; burada o boşluk tamamen sıkışıp kaybolur.",
+      "Koca bir güneşin kütlesi yaklaşık bir şehir büyüklüğündeki sessiz bir küreye sığar.",
+      "Evren bize şunu gösteriyor: Görünüşteki boyut değil, içinde taşınan yoğunluk her şeyi değiştirir."
+    ],
+    scenes_en: [
+      "Can you imagine a single teaspoon of matter weighing more than Mount Everest?",
+      "When a massive star collapses, gravity squeezes out almost all the empty space inside its atoms.",
+      "What remains is a neutron star—an entire sun's mass packed into a sphere the size of a city.",
+      "Just one teaspoon of that dense material would weigh billions of tons here on Earth.",
+      "The universe quietly reminds us how much extraordinary weight can live inside something remarkably small."
+    ],
+    image_prompts: [
+      "Calm vertical astronomical photograph of a luminous pale cyan star shining peacefully in deep dark space",
+      "Vertical minimalist photograph of a clean silver teaspoon resting on dark slate stone in soft dramatic light",
+      "Vertical serene photograph of a calm majestic snow-capped mountain peak under a quiet starry night sky",
+      "Vertical artistic photograph of glowing deep indigo nebula dust swirling softly in tranquil cosmos",
+      "Vertical peaceful night photograph of clear Milky Way stars above a still dark lake reflection"
+    ]
+  },
+  {
+    id: "tf-long-exhale-vagus",
+    category: "Beden",
+    title: "Nefesini aldığından daha uzun vermek sinir sistemini sakinleştirir",
+    fact: "Nefes alırken kalp atışı hafifçe hızlanır, nefes verirken ise vagus siniri devreye girerek nabzı yavaşlatır; nefesi uzun vermek bu sakinleşme sinyalini güçlendirir.",
+    opening: "Making your exhale just two seconds longer than your inhale quietly slows your heart.",
+    hook: "A longer exhale tells your heart to slow down 🌬️",
+    caption: "Every slow exhale nudges the vagus nerve and shifts your body toward calm. Try four in, six out. #breathing #vagusnerve #calm #sciencefacts #dailyfact",
+    scenes_tr: [
+      "Stresli bir anda sadece nefes verişini iki saniye uzatarak kalp ritmini yavaşlatabilirsin.",
+      "Nefes alırken nabzın çok hafif hızlanır, nefes verirken ise vagus siniri kalbe sakinleşme komutu gönderir.",
+      "Örneğin dört saniyede nefes alıp altı saniyede yavaşça verdiğinde sinir sistemin hızla dengeye gelir.",
+      "Bu yöntem hiçbir araç gerektirmez ve her yerde yalnızca birkaç nefes içinde etkisini gösterir.",
+      "Şu an izlerken bile bir kez dene: Dört saniye al, altı saniye ver; omuzlarının nasıl gevşediğini hissedeceksin."
+    ],
+    scenes_en: [
+      "Making your exhale just two seconds longer than your inhale quietly tells your heart to slow down.",
+      "Each inhale slightly speeds your pulse, while every exhale activates the vagus nerve to soften it.",
+      "Breathing in gently for four seconds and exhaling slowly for six shifts your nervous system toward calm.",
+      "It requires no app, no quiet room, and starts working in less than thirty seconds.",
+      "Try one cycle right now—four seconds in, six seconds out—and notice your shoulders drop."
+    ],
+    image_prompts: [
+      "Calm vertical photograph of soft white sunlight filtering through sheer curtains moving gently in a breeze",
+      "Vertical peaceful photograph of a relaxed person sitting serenely by a quiet lake at golden sunrise",
+      "Vertical minimalist photograph of calm ocean tide slowly receding over smooth wet sand in pastel morning light",
+      "Vertical serene photograph of green willow leaves swaying softly in a calm warm breeze",
+      "Vertical warm photograph of a tranquil sunlit room with soft morning shadows and peaceful stillness"
+    ]
+  }
+];
+
+const THERAPY_DAILY_GEMINI_SYSTEM = [
+  "You write short, calm, curiosity-inducing daily knowledge videos for the 'Therapy Lab — Her Gün Yeni Bir Bilgi' channel.",
+  "Tone: calm, clear, warm, fluent, intellectually intriguing. Never dramatic, never clickbait, never dark or fearful.",
+  "Structure into EXACTLY 5 short scenes:",
+  "1. Giriş Kancası (curious calm hook question or surprising opener)",
+  "2. Bilgiyi Açma (clear reveal of the core fact)",
+  "3. Detay / Örnek (concrete everyday example or scientific detail)",
+  "4. Neden Önemli (why it matters for human life, mind, or perspective)",
+  "5. Kapanış (gentle memorable closing thought)",
+  "Total English word count across the 5 scenes: 58 to 78 words. Keep each scene concise and natural when spoken aloud.",
+  "Return ONLY valid JSON with this exact shape:",
+  "{",
+  "  \"title\": \"Short Turkish title (max 70 chars)\",",
+  "  \"category\": \"Psikoloji|Beyin|Bilim|Doğa|Beden|Genel\",",
+  "  \"opening\": \"One short calm English opening sentence (max 110 chars)\",",
+  "  \"scenes_tr\": [\"...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"scenes_en\": [\"...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"image_prompts\": [\"Calm vertical photograph ...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"hook\": \"One calm English hook <= 50 chars with 1 emoji\",",
+  "  \"caption\": \"One or two calm English sentences followed by exactly 5 relevant hashtags\"",
+  "}"
+].join("\n");
+
+let tfSelectedId = "";
+let tfActiveCategory = "Tümü";
+let tfBusy = false;
+
+function tfEsc(text) {
+  return String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function readTherapyDailyState() {
+  const fallback = { used: {}, custom: [], hideUsed: false, collapsed: false, lang: "en" };
+  try {
+    const raw = JSON.parse(localStorage.getItem(THERAPY_DAILY_STORAGE_KEY) || "{}");
+    if (!raw || typeof raw !== "object") return fallback;
+    return {
+      used: (raw.used && typeof raw.used === "object") ? raw.used : {},
+      custom: Array.isArray(raw.custom) ? raw.custom : [],
+      hideUsed: Boolean(raw.hideUsed),
+      collapsed: Boolean(raw.collapsed),
+      lang: raw.lang === "tr" ? "tr" : "en"
+    };
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function saveTherapyDailyState(patch) {
+  const next = Object.assign(readTherapyDailyState(), patch || {});
+  try { localStorage.setItem(THERAPY_DAILY_STORAGE_KEY, JSON.stringify(next)); } catch (e) {}
+  return next;
+}
+
+function allTherapyFacts() {
+  const st = readTherapyDailyState();
+  const custom = st.custom.map((item) => Object.assign({ custom: true, category: item.category || "Özel" }, item));
+  return custom.concat(THERAPY_DAILY_FACTS);
+}
+
+function findTherapyFact(id) {
+  if (!id) return null;
+  return allTherapyFacts().find((item) => item.id === id) || null;
+}
+
+function isTherapyFactUsed(id) {
+  if (!id) return false;
+  const st = readTherapyDailyState();
+  return Boolean(st.used && st.used[id]);
+}
+
+function setTherapyStatus(text, kind) {
+  const el = document.getElementById("tfStatusMsg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "tf-msg" + (kind === "ok" ? " ok" : kind === "err" ? " err" : "");
+}
+
+function setReelSceneLabels(dailyMode) {
+  const labels = dailyMode ? THERAPY_SCENE_LABELS_DAILY : THERAPY_SCENE_LABELS_DEFAULT;
+  for (let i = 0; i < 5; i++) {
+    const span = document.getElementById("reelSceneLabel" + (i + 1));
+    if (span) span.textContent = labels[i];
+  }
+}
+
+function onReelChannelChange() {
+  const ch = String((document.getElementById("reelChannel") || {}).value || "epoch");
+  if (ch === "therapy") {
+    const st = readTherapyDailyState();
+    if (st.collapsed) {
+      saveTherapyDailyState({ collapsed: false });
+      renderTherapyDailyUi();
+    }
+    if (reelPlan && reelPlan.fromDailyFact) setReelSceneLabels(true);
+  } else {
+    setReelSceneLabels(false);
+  }
+}
+
+function toggleTherapyDailyPanel() {
+  const st = readTherapyDailyState();
+  saveTherapyDailyState({ collapsed: !st.collapsed });
+  renderTherapyDailyUi();
+}
+
+function toggleTherapyHideUsed() {
+  const box = document.getElementById("tfHideUsed");
+  saveTherapyDailyState({ hideUsed: Boolean(box && box.checked) });
+  renderTherapyDailyUi();
+}
+
+function onTherapyLangChange() {
+  const sel = document.getElementById("tfNarrationLang");
+  const lang = sel && sel.value === "tr" ? "tr" : "en";
+  saveTherapyDailyState({ lang: lang });
+  if (reelPlan && reelPlan.fromDailyFact) {
+    const targetScenes = lang === "tr" ? reelPlan.scenes_tr : reelPlan.scenes_en_base;
+    if (Array.isArray(targetScenes) && targetScenes.length === 5) {
+      for (let i = 0; i < 5; i++) {
+        const box = document.getElementById("reelScene" + (i + 1));
+        if (box) box.value = targetScenes[i].narration || "";
+      }
+      reelPlan.dailyFactLang = lang;
+      syncTherapyDailyScenesIntoPlan();
+      setTherapyStatus(lang === "tr"
+        ? "5 sahne Türkçe anlatıma geçirildi. Dilersen düzenleyip seslendirebilirsin."
+        : "5 sahne İngilizce (Global) anlatıma geçirildi.", "ok");
+    }
+  }
+}
+
+function openTherapyDailyFact() {
+  showPage("reel");
+  showReelStep("story");
+  const ch = document.getElementById("reelChannel");
+  if (ch) ch.value = "therapy";
+  saveTherapyDailyState({ collapsed: false });
+  renderTherapyDailyUi();
+  if (!tfSelectedId) pickTodayTherapyFact(true);
+  const card = document.getElementById("therapyDailyCard");
+  if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function markTherapyFactUsed(id, usedFlag) {
+  if (!id) return;
+  const st = readTherapyDailyState();
+  const nextUsed = Object.assign({}, st.used);
+  if (usedFlag) {
+    nextUsed[id] = new Date().toISOString();
+  } else {
+    delete nextUsed[id];
+  }
+  saveTherapyDailyState({ used: nextUsed });
+  renderTherapyDailyUi();
+}
+
+function toggleTherapyFactUsed(id) {
+  if (!id) return;
+  const next = !isTherapyFactUsed(id);
+  markTherapyFactUsed(id, next);
+  const item = findTherapyFact(id);
+  setTherapyStatus(
+    (item ? "“" + item.title + "” " : "Bilgi ") + (next ? "Kullanıldı olarak işaretlendi." : "yeniden Kullanılabilir olarak açıldı."),
+    "ok"
+  );
+}
+
+function toggleActiveTherapyUsed() {
+  if (!tfSelectedId) return;
+  toggleTherapyFactUsed(tfSelectedId);
+}
+
+function pickTodayTherapyFact(silent) {
+  const st = readTherapyDailyState();
+  const all = allTherapyFacts();
+  const unused = all.filter((item) => !st.used[item.id]);
+  const pool = unused.length ? unused : all;
+  if (!pool.length) return;
+  const now = new Date();
+  const daySeed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  const chosen = pool[daySeed % pool.length];
+  selectTherapyFact(chosen.id, false);
+  if (!silent) {
+    setTherapyStatus(
+      unused.length
+        ? "Günün önerilen bilgisi seçildi. “5 Sahneye Böl ve Doldur” ile kutuları hemen doldurabilirsin."
+        : "Havuzdaki tüm bilgiler kullanılmış görünüyor; yine de bugünün önerisi seçildi.",
+      "ok"
+    );
+  }
+}
+
+function pickRandomTherapyFact() {
+  const st = readTherapyDailyState();
+  const all = allTherapyFacts();
+  let pool = all.filter((item) => !st.used[item.id]);
+  const allUsed = !pool.length;
+  if (allUsed) pool = all.slice();
+  if (pool.length > 1) {
+    const others = pool.filter((item) => item.id !== tfSelectedId);
+    if (others.length) pool = others;
+  }
+  if (!pool.length) return;
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+  selectTherapyFact(chosen.id, false);
+  setTherapyStatus(
+    allUsed
+      ? "Tüm bilgiler kullanılmış; havuzdan rastgele bir bilgi seçildi."
+      : "Kullanılmamış yeni bir rastgele bilgi seçildi.",
+    "ok"
+  );
+}
+
+function selectTherapyFact(id, autoBuild) {
+  const item = findTherapyFact(id);
+  if (!item) return;
+  tfSelectedId = item.id;
+  const input = document.getElementById("tfManualTopic");
+  if (input) input.value = item.title + " — " + item.fact;
+  renderTherapyDailyUi();
+  if (autoBuild) buildTherapyDailyScenes();
+}
+
+function saveManualTherapyFact() {
+  const input = document.getElementById("tfManualTopic");
+  const raw = String((input && input.value) || "").replace(/\s+/g, " ").trim();
+  if (raw.length < 8) {
+    setTherapyStatus("Havuza kaydetmek için en az birkaç kelimelik bir bilgi veya konu yaz.", "err");
+    return;
+  }
+  const st = readTherapyDailyState();
+  const parts = raw.split(/\s+[—–-]\s+/);
+  const title = (parts[0] || raw).slice(0, 88).trim();
+  const fact = parts.length > 1 ? parts.slice(1).join(" — ").trim() : raw;
+  const norm = raw.toLowerCase();
+  const exists = allTherapyFacts().find((item) =>
+    (item.title + " — " + item.fact).toLowerCase() === norm || item.title.toLowerCase() === title.toLowerCase()
+  );
+  if (exists) {
+    tfSelectedId = exists.id;
+    renderTherapyDailyUi();
+    setTherapyStatus("Bu bilgi havuzda zaten kayıtlı ve seçildi.", "ok");
+    return;
+  }
+  const entry = {
+    id: "tf-custom-" + Date.now().toString(36),
+    category: "Özel",
+    title: title,
+    fact: fact,
+    createdAt: new Date().toISOString()
+  };
+  const nextCustom = [entry].concat(st.custom).slice(0, 120);
+  saveTherapyDailyState({ custom: nextCustom });
+  tfSelectedId = entry.id;
+  renderTherapyDailyUi();
+  setTherapyStatus("Özel bilgin Therapy havuzuna kaydedildi. Artık “Kullanıldı” takibi yapabilirsin.", "ok");
+}
+
+function deleteCustomTherapyFact(id) {
+  const st = readTherapyDailyState();
+  const nextCustom = st.custom.filter((item) => item.id !== id);
+  const nextUsed = Object.assign({}, st.used);
+  delete nextUsed[id];
+  saveTherapyDailyState({ custom: nextCustom, used: nextUsed });
+  if (tfSelectedId === id) tfSelectedId = "";
+  renderTherapyDailyUi();
+  setTherapyStatus("Özel bilgi havuzdan kaldırıldı.", "");
+}
+
+function setTherapyCategory(cat) {
+  tfActiveCategory = cat || "Tümü";
+  renderTherapyDailyUi();
+}
+
+function renderTherapyDailyUi() {
+  const st = readTherapyDailyState();
+  const body = document.getElementById("therapyDailyBody");
+  const toggleBtn = document.getElementById("tfToggleBtn");
+  const hideBox = document.getElementById("tfHideUsed");
+  const langSel = document.getElementById("tfNarrationLang");
+  const stats = document.getElementById("tfStats");
+  const catBar = document.getElementById("tfCatBar");
+  const poolEl = document.getElementById("tfPoolList");
+  const activeBox = document.getElementById("tfActiveBox");
+
+  if (body) body.hidden = Boolean(st.collapsed);
+  if (toggleBtn) toggleBtn.textContent = st.collapsed ? "Aç" : "Gizle";
+  if (hideBox) hideBox.checked = Boolean(st.hideUsed);
+  if (langSel) langSel.value = st.lang === "tr" ? "tr" : "en";
+
+  const all = allTherapyFacts();
+  const usedCount = all.filter((item) => Boolean(st.used[item.id])).length;
+  const freshCount = all.length - usedCount;
+  if (stats) stats.textContent = "Hazır: " + freshCount + " · Kullanıldı: " + usedCount;
+
+  const activeItem = findTherapyFact(tfSelectedId);
+  if (activeBox) {
+    if (activeItem) {
+      const used = Boolean(st.used[activeItem.id]);
+      activeBox.style.display = "flex";
+      const catEl = document.getElementById("tfActiveCat");
+      const titleEl = document.getElementById("tfActiveTitle");
+      const textEl = document.getElementById("tfActiveText");
+      const pillEl = document.getElementById("tfActiveUsedPill");
+      const markBtn = document.getElementById("tfActiveMarkBtn");
+      if (catEl) catEl.textContent = activeItem.category || "Bilgi";
+      if (titleEl) titleEl.textContent = activeItem.title || "";
+      if (textEl) textEl.textContent = activeItem.fact || "";
+      if (pillEl) pillEl.style.display = used ? "inline-block" : "none";
+      if (markBtn) markBtn.textContent = used ? "Kullanılmadı Yap" : "Kullanıldı İşaretle";
+    } else {
+      activeBox.style.display = "none";
+    }
+  }
+
+  const quickVoice = document.getElementById("tfQuickVoiceBtn");
+  const quickProd = document.getElementById("tfQuickProduceBtn");
+  const hasDailyPlan = Boolean(reelPlan && reelPlan.fromDailyFact);
+  if (quickVoice) quickVoice.style.display = hasDailyPlan ? "inline-block" : "none";
+  if (quickProd) quickProd.style.display = hasDailyPlan ? "inline-block" : "none";
+
+  if (catBar) {
+    const cats = ["Tümü", "Psikoloji", "Beyin", "Bilim", "Doğa", "Beden"];
+    if (st.custom.length) cats.push("Özel");
+    if (cats.indexOf(tfActiveCategory) < 0) tfActiveCategory = "Tümü";
+    catBar.innerHTML = cats.map((cat) =>
+      "<button type=\"button\" class=\"tf-cat" + (tfActiveCategory === cat ? " active" : "") + "\" onclick=\"setTherapyCategory('" + tfEsc(cat) + "')\">" + tfEsc(cat) + "</button>"
+    ).join("");
+  }
+
+  if (poolEl) {
+    const visible = all.filter((item) => {
+      if (tfActiveCategory !== "Tümü" && item.category !== tfActiveCategory) return false;
+      if (st.hideUsed && st.used[item.id]) return false;
+      return true;
+    });
+    if (!visible.length) {
+      poolEl.innerHTML = "<div class=\"tool-desc\" style=\"margin:4px 2px\">Bu filtrede gösterilecek bilgi kalmadı. “Kullanılanları gizle” işaretini kaldırabilir veya kendi bilgini ekleyebilirsin.</div>";
+      return;
+    }
+    poolEl.innerHTML = visible.map((item) => {
+      const used = Boolean(st.used[item.id]);
+      const selected = item.id === tfSelectedId;
+      return "<div class=\"tf-item" + (used ? " used" : "") + (selected ? " selected" : "") + "\">" +
+        "<div class=\"tf-item-main\" onclick=\"selectTherapyFact('" + tfEsc(item.id) + "', false)\">" +
+          "<div class=\"tf-item-head\">" +
+            "<span class=\"tf-pill" + (item.custom ? " custom" : "") + "\">" + tfEsc(item.category || "Bilgi") + "</span>" +
+            "<span class=\"tf-item-title\">" + tfEsc(item.title) + "</span>" +
+            (used ? "<span class=\"tf-pill used\">Kullanıldı</span>" : "") +
+          "</div>" +
+          "<div class=\"tf-item-sub\">" + tfEsc(item.fact) + "</div>" +
+        "</div>" +
+        "<div class=\"tf-item-actions\">" +
+          "<button type=\"button\" class=\"tf-mini-btn go\" onclick=\"selectTherapyFact('" + tfEsc(item.id) + "', true)\">5 Sahne</button>" +
+          "<button type=\"button\" class=\"tf-mini-btn\" onclick=\"toggleTherapyFactUsed('" + tfEsc(item.id) + "')\" title=\"Kullanıldı durumunu değiştir\">" + (used ? "Geri al" : "Kullanıldı") + "</button>" +
+          (item.custom ? "<button type=\"button\" class=\"tf-mini-btn del\" onclick=\"deleteCustomTherapyFact('" + tfEsc(item.id) + "')\" title=\"Özel bilgiyi sil\">Sil</button>" : "") +
+        "</div>" +
+      "</div>";
+    }).join("");
+  }
+}
+
+function tfParseJsonReply(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return null;
+  const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  } catch (e) {
+    return null;
+  }
+}
+
+function buildLocalTherapyFiveScenes(rawText) {
+  const clean = String(rawText || "").replace(/\s+/g, " ").trim();
+  const parts = clean.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  const shortTitle = clean.slice(0, 66).replace(/[.,;:\s]+$/, "");
+  let trScenes;
+  if (parts.length >= 5) {
+    trScenes = parts.slice(0, 5);
+  } else {
+    const core = parts[0] || clean;
+    const detail = parts[1] || ("Günlük hayatta fark etmeden yaşadığımız bu detay, " + shortTitle.toLowerCase() + " konusunu bambaşka bir gözle görmemizi sağlıyor.");
+    const impact = parts[2] || "Küçük gibi görünen bu mekanizma, dünyayı ve kendimizi nasıl algıladığımızı sessizce şekillendiriyor.";
+    trScenes = [
+      "Bunu hiç bu açıdan duymuş muydun? Bugünün sakin ama şaşırtıcı bilgisi tam burada başlıyor.",
+      core,
+      detail,
+      impact,
+      "Her gün böyle tek bir net bilgi öğrenmek bile zihnindeki merakı taze tutmaya yeter."
+    ];
+  }
+  const enScenes = [
+    "Have you ever paused to notice this quiet everyday fact?",
+    parts[0] || clean,
+    parts[1] || "Look a little closer, and a simple everyday pattern begins to make surprising sense.",
+    parts[2] || "Small details like this quietly shape how we understand our minds and the world around us.",
+    "Learning just one clear new insight each day keeps curiosity calm and alive."
+  ];
+  const prompts = [
+    "Calm vertical photograph of a thoughtful person beside a warm sunlit window in a minimalist room, soft natural lighting",
+    "Vertical clean editorial photograph illustrating a peaceful scientific curiosity on a sunlit wooden desk, calm teal and warm tones",
+    "Vertical close-up photograph of a clear natural detail bathed in gentle morning daylight, shallow depth of field",
+    "Vertical serene photograph of an open notebook and ceramic tea cup in calm natural light, minimalist atmosphere",
+    "Vertical peaceful photograph of soft golden sunrise light streaming across a tranquil room"
+  ];
+  const hookBase = shortTitle.length > 46 ? shortTitle.slice(0, 45).trim() + "…" : shortTitle;
+  return {
+    title: shortTitle,
+    opening: enScenes[0],
+    scenes_tr: trScenes,
+    scenes_en: enScenes,
+    image_prompts: prompts,
+    hook: (hookBase || "One calm fact for today") + " ✨",
+    caption: "A quiet daily insight from Therapy Lab. Curiosity feels better when it stays clear and calm. #dailyfact #therapylab #science #psychology #mindfulness"
+  };
+}
+
+function applyTherapyFiveScenes(bundle, sourceItem) {
+  const st = readTherapyDailyState();
+  const lang = st.lang === "tr" ? "tr" : "en";
+  const channelEl = document.getElementById("reelChannel");
+  if (channelEl) channelEl.value = "therapy";
+  setReelSceneLabels(true);
+
+  const storyText = sourceItem
+    ? (sourceItem.title + "\n\n" + sourceItem.fact)
+    : String((document.getElementById("tfManualTopic") || {}).value || bundle.title || "").trim();
+  const storyBox = document.getElementById("reelStory");
+  if (storyBox) storyBox.value = storyText;
+
+  const openingBox = document.getElementById("reelOpening");
+  if (openingBox) openingBox.value = String(bundle.opening || bundle.scenes_en[0] || "").trim().slice(0, 500);
+
+  const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
+  const scenesTrObj = bundle.scenes_tr.slice(0, 5).map((line, i) => ({
+    narration: String(line || "").trim(),
+    image_prompt: String(prompts[i] || "").trim(),
+    voice_tone: "calm, curious, clear"
+  }));
+  const scenesEnObj = bundle.scenes_en.slice(0, 5).map((line, i) => ({
+    narration: String(line || "").trim(),
+    image_prompt: String(prompts[i] || "").trim(),
+    voice_tone: "calm, curious, clear"
+  }));
+  const activeSpoken = (lang === "tr" ? scenesTrObj : scenesEnObj).map((s) => Object.assign({}, s));
+
+  for (let i = 0; i < 5; i++) {
+    const box = document.getElementById("reelScene" + (i + 1));
+    if (box) box.value = activeSpoken[i] ? activeSpoken[i].narration : "";
+  }
+
+  reelPlan = {
+    ok: true,
+    music_mood: "science",
+    scenes_tr: scenesTrObj,
+    scenes_en: activeSpoken,
+    scenes_en_base: scenesEnObj,
+    authorDraft: true,
+    fromDailyFact: true,
+    dailyFactId: sourceItem ? sourceItem.id : (tfSelectedId || ""),
+    dailyFactLang: lang
+  };
+  paintReelScript();
+
+  const hookBox = document.getElementById("reelFrameHook");
+  const capBox = document.getElementById("reelFrameCaption");
+  if (hookBox && bundle.hook) hookBox.value = String(bundle.hook).trim();
+  if (capBox && bundle.caption) capBox.value = String(bundle.caption).trim();
+
+  renderTherapyDailyUi();
+}
+
+function syncTherapyDailyScenesIntoPlan() {
+  if (!reelPlan || !reelPlan.fromDailyFact) return;
+  const lines = reelSceneLines();
+  if (lines.length !== 5 || lines.some((l) => !l)) return;
+  for (let i = 0; i < 5; i++) {
+    if (reelPlan.scenes_en && reelPlan.scenes_en[i]) {
+      reelPlan.scenes_en[i].narration = lines[i];
+    }
+    if (reelPlan.dailyFactLang === "tr" && reelPlan.scenes_tr && reelPlan.scenes_tr[i]) {
+      reelPlan.scenes_tr[i].narration = lines[i];
+    }
+  }
+  paintReelScript();
+}
+
+async function buildTherapyDailyScenes() {
+  if (tfBusy) return;
+  const input = document.getElementById("tfManualTopic");
+  const raw = String((input && input.value) || "").replace(/\s+/g, " ").trim();
+  if (raw.length < 6) {
+    setTherapyStatus("Önce bir bilgi/konu yaz ya da “Günün Bilgisi” / “Rastgele Yeni Bilgi” seç.", "err");
+    return;
+  }
+
+  const matched = findTherapyFact(tfSelectedId);
+  const matchesSelected = matched && (
+    raw === (matched.title + " — " + matched.fact) ||
+    raw === matched.title ||
+    raw === matched.fact
+  );
+
+  // Hazır havuzdaki 5 sahneli bilgi ise anında ve kusursuz biçimde doldur
+  if (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length === 5 && Array.isArray(matched.scenes_tr) && matched.scenes_tr.length === 5) {
+    applyTherapyFiveScenes(matched, matched);
+    setTherapyStatus("5 sahne Therapy tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya doğrudan “Hızlı Video Üret” diyebilirsin.", "ok");
+    const boxes = document.getElementById("reelSceneBoxes");
+    if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
+
+  // Manuel bilgi veya özel kayıt -> Gemini anahtarı varsa akıllı 5 sahne, yoksa yerel 5 sahne şablonu
+  const btn = document.getElementById("tfBuildBtn");
+  tfBusy = true;
+  if (btn) { btn.disabled = true; btn.textContent = "5 sahne hazırlanıyor…"; }
+  try {
+    const keys = geminiKeysInOrder();
+    let bundle = null;
+    if (keys.length) {
+      setTherapyStatus("Therapy tonuyla 5 kısa sahne (Giriş Kancası → Bilgiyi Açma → Detay/Örnek → Neden Önemli → Kapanış) yazılıyor…", "");
+      try {
+        const reply = await geminiGenerate(keys[0], THERAPY_DAILY_GEMINI_SYSTEM, [{
+          role: "user",
+          parts: [{ text: "Topic / Fact:\n" + raw }]
+        }]);
+        const parsed = tfParseJsonReply(reply);
+        if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length === 5 && Array.isArray(parsed.scenes_tr) && parsed.scenes_tr.length === 5) {
+          bundle = parsed;
+        }
+      } catch (eGem) {
+        bundle = null;
+      }
+    }
+    const usedFallback = !bundle;
+    if (!bundle) bundle = buildLocalTherapyFiveScenes(raw);
+    applyTherapyFiveScenes(bundle, matchesSelected ? matched : null);
+    setTherapyStatus(
+      usedFallback
+        ? "5 sahne yerel Therapy şablonuyla dolduruldu (Gemini anahtarı ekli değil veya yanıt dönmedi). Kutularda dilediğin gibi düzeltip üretebilirsin."
+        : "5 sahne Gemini ile Therapy tonunda oluşturuldu ve kutulara dolduruldu. Sesi dinleyebilir veya doğrudan videoyu üretebilirsin.",
+      "ok"
+    );
+    const boxes = document.getElementById("reelSceneBoxes");
+    if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } finally {
+    tfBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = "5 Sahneye Böl ve Doldur"; }
+  }
+}
+
+function quickVoiceTherapyDaily() {
+  syncTherapyDailyScenesIntoPlan();
+  voiceReelScenes();
+}
+
+function quickProduceTherapyDaily() {
+  syncTherapyDailyScenesIntoPlan();
+  showReelStep("make");
+  runReel();
+}
+
+function initTherapyDailyFactUi() {
+  for (let i = 1; i <= 5; i++) {
+    const box = document.getElementById("reelScene" + i);
+    if (box && !box.dataset.tfWired) {
+      box.dataset.tfWired = "1";
+      box.addEventListener("input", () => {
+        if (reelPlan && reelPlan.fromDailyFact) syncTherapyDailyScenesIntoPlan();
+      });
+    }
+  }
+  renderTherapyDailyUi();
 }
 
 function showMccTab(id) {
