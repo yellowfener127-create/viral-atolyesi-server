@@ -413,7 +413,7 @@
   .logo span{background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
   .start-title,.logo,.tool-title,.section-title{color:#f8fafc}
   .rail-kicker,.api-hint,.tool-desc{color:#94a3b8}
-  #brandVoiceRows{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  #brandVoiceRows{display:grid !important;grid-template-columns:minmax(0,420px);gap:12px}
   .voice-card{padding:14px;border-radius:16px;background:rgba(15,23,42,.55);border:1px solid var(--line-card);display:flex;flex-direction:column;gap:8px}
   .voice-card.epoch{box-shadow:inset 3px 0 0 #f59e0b;border-color:rgba(245,158,11,.4)}
   .voice-card.chaos{box-shadow:inset 3px 0 0 #ef4444;border-color:rgba(249,115,22,.4)}
@@ -609,7 +609,7 @@
       <button type="button" class="start-card" onclick="showPage('wiki')">
         <span>01</span>
         <strong>Listeden üret</strong>
-        <em>Epoch, Chaos veya Therapy listesinden bir satır seç. Hikâye sağda geniş durur.</em>
+        <em>Epoch Lab listesinden bir satır seç. Hikâye sağda geniş durur.</em>
       </button>
       <button type="button" class="start-card" onclick="showPage('reel')">
         <span>02</span>
@@ -1096,10 +1096,10 @@
 
 <div class="page" id="page-wiki">
 <div class="wrap">
-  <p class="page-hint">Kanalı seç, listeyi getir, satırdan videoya geç.</p>
+  <p class="page-hint">Epoch Lab listesini getir, satırdan videoya geç.</p>
   <div class="tool-card" id="brandVoiceCard" style="margin-bottom:14px">
-    <div class="tool-title" style="font-size:14px">Kanal sesleri</div>
-    <div class="tool-desc">Sesi dinle, seç, kaydet. Kayıt o kanalın videolarında kullanılır.</div>
+    <div class="tool-title" style="font-size:14px">Epoch Lab sesi</div>
+    <div class="tool-desc">Sesi dinle, seç, kaydet. Kayıt Epoch Lab videolarında kullanılır.</div>
     <div id="brandVoiceRows" style="display:grid;gap:10px;margin-top:10px"></div>
     <div class="tool-result" id="brandVoiceMsg" style="display:none;margin-top:8px;font-size:12px;color:var(--muted)"></div>
   </div>
@@ -1109,25 +1109,6 @@
         <span class="wiki-list-label ch-epoch">Epoch Lab</span>
         <input class="tool-input" id="wikiQuery" placeholder="Epoch liste linki veya konu" />
         <button class="tool-btn" type="button" id="wikiLoadBtn" style="width:auto;white-space:nowrap" onclick="loadWikiPage('', 'epoch')">Listeyi getir</button>
-      </div>
-      <div class="wiki-bar">
-        <span class="wiki-list-label ch-therapy">Therapy Lab</span>
-        <input class="tool-input" id="wikiQueryTherapy" placeholder="Wikipedia konusu veya History.com linki" />
-        <button class="tool-btn" type="button" id="wikiLoadTherapy" style="width:auto;white-space:nowrap" onclick="loadWikiPage('', 'therapy')">Listeyi getir</button>
-      </div>
-      <div class="wiki-picks" id="historyPicks" style="margin-top:0">
-        <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/topics/pre-history', 'therapy')">Pre-History</button>
-        <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/topics/inventions', 'therapy')">Science &amp; Inventions</button>
-        <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/topics/ancient-history', 'therapy')">Ancient Civilizations</button>
-        <button class="wiki-pick" type="button" onclick="loadWikiPage('https://www.history.com/this-day-in-history', 'therapy')">This Day in History</button>
-        <button class="wiki-pick therapy-daily-pill" type="button" onclick="openTherapyDailyFact()">Her Gün Yeni Bir Bilgi →</button>
-        <button class="tool-btn" type="button" id="historyCrawlBtn" style="width:auto" onclick="startHistoryCrawl()">Tüm Makaleleri Tara ve Özetle</button>
-      </div>
-      <div id="historyCrawlLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
-      <div class="wiki-bar">
-        <span class="wiki-list-label ch-chaos">Chaos Lab</span>
-        <input class="tool-input" id="wikiQueryChaos" placeholder="Chaos liste linki veya konu" />
-        <button class="tool-btn" type="button" id="wikiLoadChaos" style="width:auto;white-space:nowrap" onclick="loadWikiPage('', 'chaos')">Listeyi getir</button>
       </div>
     </div>
     <div class="wiki-picks" id="wikiPicks"></div>
@@ -2790,9 +2771,7 @@ let wikiLoading = false;
 let historyCrawlTimer = 0;
 let wikiActiveChannel = "epoch";
 const WIKI_LISTS = {
-  epoch: { input: "wikiQuery", button: "wikiLoadBtn", label: "Epoch Lab" },
-  therapy: { input: "wikiQueryTherapy", button: "wikiLoadTherapy", label: "Therapy Lab" },
-  chaos: { input: "wikiQueryChaos", button: "wikiLoadChaos", label: "Chaos Lab" }
+  epoch: { input: "wikiQuery", button: "wikiLoadBtn", label: "Epoch Lab" }
 };
 
 function wikiEsc(text) {
@@ -3419,10 +3398,9 @@ function wikiQueueItem(id) {
   return wikiQueue.find((item) => item && item.id === id) || null;
 }
 
-function wikiChannelSelect(id, channel) {
-  const options = [["epoch", "Epoch Lab"], ["chaos", "Chaos Lab"], ["therapy", "Therapy Lab"]];
+function wikiChannelSelect(id) {
   return "<select class=\"tool-input wiki-queue-channel\" data-wiki-channel=\"" + wikiEsc(id) + "\">" +
-    options.map((opt) => "<option value=\"" + opt[0] + "\"" + (channel === opt[0] ? " selected" : "") + ">" + opt[1] + "</option>").join("") +
+    "<option value=\"epoch\" selected>Epoch Lab</option>" +
     "</select>";
 }
 
@@ -3498,9 +3476,7 @@ function paintBrandVoices(voices) {
   const box = document.getElementById("brandVoiceRows");
   if (!box) return;
   const rows = [
-    ["epoch", "Epoch Lab"],
-    ["chaos", "Chaos Lab"],
-    ["therapy", "Therapy Lab"]
+    ["epoch", "Epoch Lab"]
   ];
   box.innerHTML = rows.map((row) => {
     const current = voices && voices[row[0]] ? String(voices[row[0]].voiceId || "") : "";
