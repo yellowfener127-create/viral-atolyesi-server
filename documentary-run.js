@@ -40,8 +40,12 @@ async function ffmpeg(bin, args) {
   }
 }
 
-function stillPrompt(visual, periodLock) {
+function stillPrompt(visual, periodLock, channel) {
   const text = String(visual || '');
+  if (channel === 'therapy') {
+    const hasLock = text.indexOf('Zero text, zero letters') >= 0;
+    return hasLock ? text : text + periodLock;
+  }
   const locked = text.indexOf('Period-accurate') < 0 ? text + periodLock : text;
   if (!reelQuality.shotHasPerson(locked) || locked.includes('The face is clear')) return locked;
   return `${locked} The face is clear: eyes, nose, mouth, and hair are visible. Not a silhouette and not a blurred face. The same person stays the same. No famous face.`;
@@ -160,7 +164,7 @@ async function produceRecipe(opts, config, deps) {
   if (rank(from) <= rank('script') || !job.readJson(dir, 'script.json')) {
     if (givenScenes || pastedStory) {
       plan = givenScenes
-        ? deps.planFromReelScenes(givenScenes)
+        ? deps.planFromReelScenes(givenScenes, selected)
         : await deps.buildStoryReel(pastedStory, langName, opts.geminiKey);
       if (givenScenes && /^(mystery|epic|sad|science)$/.test(String(opts.musicMood || ''))) plan.music_mood = opts.musicMood;
       if (!givenScenes) {
@@ -337,7 +341,13 @@ async function produceRecipe(opts, config, deps) {
   if (rank(from) <= rank('images') && deps.askGeminiJson && opts.geminiKey) {
     try {
       const spoken = plan.scenes.map((scene) => scene.narration).join('\n');
-      const planned = await deps.askGeminiJson(opts.geminiKey, story.momentShotPrompt(spoken, momentTarget), story.MOMENT_SHOT_SCHEMA);
+      const sceneHints = selected === 'therapy'
+        ? plan.scenes.map((scene) => scene.image_prompt || (scene.shots && scene.shots[0] && scene.shots[0].visual_prompt) || '')
+        : null;
+      const shotPrompt = selected === 'therapy' && typeof story.therapyMomentShotPrompt === 'function'
+        ? story.therapyMomentShotPrompt(spoken, momentTarget, sceneHints)
+        : story.momentShotPrompt(spoken, momentTarget);
+      const planned = await deps.askGeminiJson(opts.geminiKey, shotPrompt, story.MOMENT_SHOT_SCHEMA);
       momentCount = story.assignMomentShots(plan.scenes, planned && planned.shots, momentTarget) || 0;
       if (momentCount) console.log(`[belgesel] an fotoğrafı=${momentCount}`);
     } catch (err) {
@@ -354,19 +364,23 @@ async function produceRecipe(opts, config, deps) {
     plan.scenes.forEach((scene) => {
       (scene.shots || []).forEach((shot) => { shot.visual_prompt = reelQuality.calmText(shot.visual_prompt); });
     });
-    reelQuality.lockCharacter(plan.scenes);
-    reelQuality.lockLighting(plan.scenes);
-    reelQuality.lockVehicle(plan.scenes);
-    reelQuality.ensureHumanRatio(plan.scenes, 0.4);
+    if (selected !== 'therapy') {
+      reelQuality.lockCharacter(plan.scenes);
+      reelQuality.lockLighting(plan.scenes);
+      reelQuality.lockVehicle(plan.scenes);
+      reelQuality.ensureHumanRatio(plan.scenes, 0.4);
+    }
   }
   const clock = timeline.buildTimeline(plan.scenes, sceneAudio);
   if (reelCut && config.reel_variable_cuts !== false) reelQuality.applyVariableCuts(clock.shots, spokenDur);
   job.writeJson(dir, 'timeline.json', clock);
   const seedBase = crypto.createHash('sha256').update(path.basename(dir)).digest().readUInt32BE(0) % 100000;
-  const periodLock = ' One single photograph filling the whole vertical frame. One moment. Period-accurate objects only. No modern clothing, eyeglasses, pens, screens, digital interfaces, or modern hats.';
+  const periodLock = selected === 'therapy'
+    ? ' One single vertical photograph filling the whole 9:16 frame. Clean, bright or balanced studio or natural daylight. Modern realistic objects and clothing allowed. Clearly illustrate the exact concept described. Zero text, zero letters, no labels, no watermark, no logos.'
+    : ' One single photograph filling the whole vertical frame. One moment. Period-accurate objects only. No modern clothing, eyeglasses, pens, screens, digital interfaces, or modern hats.';
   const characterFile = path.join(dir, 'images', 'character.jpg');
   let characterRef = '';
-  const needsPerson = clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
+  const needsPerson = selected !== 'therapy' && clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
   if (needsPerson && deps.downloadReferencedStill && opts.geminiKey) {
     if (rank(from) > rank('images') && fs.existsSync(characterFile)) {
       characterRef = characterFile;
@@ -409,7 +423,7 @@ async function produceRecipe(opts, config, deps) {
     if (opts.onlyScene != null && shot.scene !== opts.onlyScene) continue;
     const photo = path.join(dir, 'images', `shot_${i}.jpg`);
     if (rank(from) > rank('images') && fs.existsSync(photo) && opts.onlyScene == null) continue;
-    const prompt = stillPrompt(shot.visual_prompt, periodLock);
+    const prompt = stillPrompt(shot.visual_prompt, periodLock, selected);
     await writeShot(prompt, photo, seedBase + i + 1);
   }
   if (reelCut && config.infographic_shots === 'on') {
@@ -468,7 +482,7 @@ async function produceRecipe(opts, config, deps) {
       for (const index of redo) {
         const shot = clock.shots[index];
         const photo = path.join(dir, 'images', `shot_${index}.jpg`);
-        const again = stillPrompt(shot.visual_prompt, periodLock);
+        const again = stillPrompt(shot.visual_prompt, periodLock, selected);
         await writeShot(again, photo, seedBase + index + 1 + 50000);
       }
       job.writeJson(dir, 'vision.json', { frames, redo });

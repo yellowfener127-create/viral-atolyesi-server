@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const variation = require('../documentary-variation');
+const factory = require('../documentary-factory');
+const story = require('../documentary-story');
 
 test('consecutive scenes never repeat the same motion across 100 seeds', () => {
   for (let run = 0; run < 100; run++) {
@@ -65,4 +67,28 @@ test('transition duration compensation preserves exact total timeline duration',
 
   const allCuts = clamped.map((t) => ({ ...t, type: 'cut', duration: 0 }));
   assert.equal(variation.buildTransitionJoinArgs(['a.mp4', 'b.mp4'], [2, 2], allCuts, 'out.mp4'), null);
+});
+
+test('therapy visuals use clean bright informative style without affecting epoch or chaos', () => {
+  const therapyLock = factory.styleLockFor('therapy');
+  const epochLock = factory.styleLockFor('epoch');
+  const chaosLock = factory.styleLockFor('chaos');
+  assert.match(therapyLock, /clean informative editorial photograph/i);
+  assert.match(therapyLock, /bright balanced/i);
+  assert.match(therapyLock, /no watermark/i);
+  assert.equal(/clinical|horror|dark/i.test(therapyLock), false);
+  assert.match(epochLock, /period documentary photograph/i);
+  assert.match(chaosLock, /cinematic documentary photograph/i);
+
+  const shotPrompt = story.therapyMomentShotPrompt('Yawning cools an overworked brain.', 9);
+  assert.match(shotPrompt, /scenario-focused/i);
+  assert.match(shotPrompt, /NOT dark psychology/i);
+  assert.match(shotPrompt, /NO watermarks/i);
+
+  const plan = factory.planFromReelScenes([
+    { narration: 'Yawning helps gently cool down an overworked brain.' }
+  ], 'therapy');
+  assert.equal(plan.music_mood, 'science');
+  assert.match(plan.scenes[0].image_prompt, /Clean informative vertical editorial photograph/i);
+  assert.equal(/No blood/i.test(plan.scenes[0].image_prompt), false);
 });

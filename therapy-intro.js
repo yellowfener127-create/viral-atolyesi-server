@@ -81,9 +81,9 @@ function paintFrame(frame, cover, width, height, coverW, coverH) {
 function coverPrompt(story) {
   const subject = String(story || '').replace(/\s+/g, ' ').trim().slice(0, 500);
   return [
-    'Design one horizontal cover photograph for a calm therapy documentary.',
+    'Design one clean, bright, balanced horizontal editorial photograph directly illustrating this informative topic.',
     `Subject: ${subject}`,
-    'One realistic photograph. No text, no letters, no logo, no watermark, no collage.',
+    'Crisp modern studio or natural daylight, clear concrete visual focus, realistic colors. No dark horror mood. No text, no letters, no logo, no watermark, no collage.',
     'No blood, no corpse, no wound, no injury.'
   ].join(' ');
 }

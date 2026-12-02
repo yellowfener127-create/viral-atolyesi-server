@@ -385,7 +385,7 @@ function buildCaptionFilter(words, duration, fontFile) {
 }
 
 const STYLE_LOCK = ', period documentary photograph, natural light for that place and hour, realistic muted colors, no neon, no candy colors, no cartoon saturation, hyper-realistic, film grain';
-const THERAPY_STYLE_LOCK = ', restrained documentary photograph, natural or clinical light that matches the room, realistic muted colors, no neon, no candy colors, no cartoon saturation, hyper-realistic, film grain';
+const THERAPY_STYLE_LOCK = ', clean informative editorial photograph, bright balanced studio or natural daylight, crisp visual clarity, modern realistic colors, zero text, zero letters, no watermark, no logos';
 const CHAOS_STYLE_LOCK = ', cinematic documentary photograph, light that matches the place and the hour, realistic muted colors, no neon, no candy colors, no cartoon saturation, hyper-realistic, film grain';
 const STYLE_MARKS = [
   'cinematic dark horror/mystery documentary still',
@@ -393,6 +393,7 @@ const STYLE_MARKS = [
   'surreal psychological thriller cinematography',
   'period documentary photograph',
   'restrained documentary photograph',
+  'clean informative editorial photograph',
   'cinematic documentary photograph'
 ];
 
@@ -1021,21 +1022,19 @@ function causalDocumentaryRules() {
 
 function therapyPlanPrompt(topic, language, retryNote) {
   return [
-    'You are the director of a vertical documentary about dark psychology and a real psychological experiment.',
-    'Write one plan in the same dark cinematic voice used for history and horror documentaries.',
+    'You are the director of a clean, curiosity-inducing vertical informative short video for Therapy Lab.',
+    'Keep the tone calm, clear, bright, and intellectually engaging. Never force dark, gloomy, horror, or scary imagery.',
     `Topic: ${topic}`,
     `Narration language: ${language}.`,
     causalDocumentaryRules(),
     'Do not write timestamps. Duration is measured from the recording.',
-    openingShockRules(),
-    'Tell the documented experiment: who was tested, what the setup was, and what it revealed. Do not invent a new study. Say "research suggests" for the finding. Scene order is the experiment: who was tested, what was done to them, what they did because of that, what was measured. The method causes the result. Do not add a moral the study itself did not show.',
+    'Explain the real science, human behavior, body, brain, or everyday mechanism clearly and accurately. Do not invent fake studies.',
     narrationPerformanceRules(),
-    imageDetailRules(),
-    'Example: "A 1971 basement corridor dressed as a prison, seen from inside a cell door at chest height. Numbered steel doors recede on the left, paint chipped around the hinges. One bare bulb hangs close to the lens, its cord frayed, throwing a hard pool of light on cracked concrete and a dented tin cup in the foreground. A person stands far back, face small but visible, one hand flat on the pane. Dust hangs in the bulb light."',
-    'voice_tone is a short English direction for the narrator, such as "quiet, clinical, pause after the first sentence".',
-    'music_mood is exactly one of mystery, epic, sad, science.',
-    'mystery is the hidden design of the study. epic is pressure and rupture. sad is the harm left behind. science is the method and the evidence.',
-    'The music bed is chosen from the local suspense library: tension, mystery, dark investigation, intense thriller, and cinematic anxiety. Pick the closest mood.',
+    'image_prompt MUST literally illustrate the exact action, object, physiological mechanism, or visual metaphor spoken in that specific scene.',
+    'Write 50 to 95 concrete English words per image_prompt. Use clean, bright or balanced studio or natural daylight. Every scene must depict a distinct visual subject so consecutive scenes never repeat the same room or object. Modern clothing, modern rooms, clean scientific visual metaphors, and everyday objects are encouraged. Zero readable text, zero letters, no watermark, no logos, no famous faces.',
+    'Example: "A person in crisp modern smart-casual attire stifling a quiet yawn right before stepping into a bright sunlit modern conference room, soft natural daylight through glass windows, clean editorial composition, shallow depth of field, zero text, no watermark."',
+    'voice_tone is a short English direction for the narrator, such as "calm, curious, clear, warm pacing".',
+    'music_mood is exactly one of mystery, epic, sad, science. Prefer science for informative explainers.',
     'Do not ask for famous living people, logos, or copyrighted film stills.',
     'No markdown and no commentary.',
     retryNote ? `Fix: ${retryNote}` : '',
@@ -2020,18 +2019,21 @@ async function produceDocumentaryLegacy({
   }
 }
 
-function planFromReelScenes(list) {
+function planFromReelScenes(list, channel) {
+  const isTherapy = String(channel || '').trim().toLowerCase() === 'therapy';
   const scenes = (Array.isArray(list) ? list : []).slice(0, 5).map((scene) => {
     const narration = spokenHookText(scene && scene.narration);
     let image = cleanImagePrompt(scene && (scene.image_prompt || scene.visual_prompt));
     if (!image && narration) {
-      image = `${narration} Show the same person from this film, doing only that action, in the place it names. Keep their gender, age, and hair identical in every photograph. One vertical photograph. No blood, no corpse, no wound.`;
+      image = isTherapy
+        ? `Clean informative vertical editorial photograph directly illustrating this exact concept: ${narration} Bright balanced natural or studio light, concrete clear subject, modern realistic detail, zero text, zero letters, no watermark.`
+        : `${narration} Show the same person from this film, doing only that action, in the place it names. Keep their gender, age, and hair identical in every photograph. One vertical photograph. No blood, no corpse, no wound.`;
     }
     const anchor = String(scene && scene.anchor_words || '').replace(/\s+/g, ' ').trim().slice(0, 80);
     return {
       narration,
       image_prompt: image,
-      voice_tone: String(scene && (scene.voice_tone || scene.voice_direction) || 'quiet, tense').slice(0, 160),
+      voice_tone: String(scene && (scene.voice_tone || scene.voice_direction) || (isTherapy ? 'calm, curious, clear' : 'quiet, tense')).slice(0, 160),
       timestamp_sec: '',
       shots: image ? [{ visual_prompt: image, anchor_words: anchor }] : []
     };
@@ -2039,7 +2041,7 @@ function planFromReelScenes(list) {
   return {
     scenes,
     words: scenes.reduce((sum, scene) => sum + storyLib.wordCount(scene.narration), 0),
-    music_mood: 'mystery'
+    music_mood: isTherapy ? 'science' : 'mystery'
   };
 }
 

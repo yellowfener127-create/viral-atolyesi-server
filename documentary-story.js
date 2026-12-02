@@ -339,6 +339,27 @@ function momentShotPrompt(narration, count) {
   ].join('\n');
 }
 
+function therapyMomentShotPrompt(narration, count, sceneHints) {
+  const total = Math.max(8, Math.min(24, Math.round(Number(count) || 9)));
+  const hints = Array.isArray(sceneHints)
+    ? sceneHints.map((line, i) => `Scene ${i + 1} visual direction: ${String(line || '').trim()}`).filter((line) => line.length > 26).join('\n')
+    : '';
+  return [
+    `Divide this informative Therapy Lab script into exactly ${total} clean, bright, scenario-focused vertical photographs (9:16), in exact time order from first word to last.`,
+    'Therapy Lab produces clear, uplifting, curiosity-driven educational videos—NOT dark psychology, NOT horror, NOT gloomy or scary scenes.',
+    'Every single photograph MUST literally illustrate the specific event, object, physiological mechanism, or crystal-clear visual metaphor being spoken in that exact stretch.',
+    'Examples of scenario-focused visuals: a person quietly yawning right before stepping into a bright meeting; a sleek glowing translucent glass brain cooling gently from warm amber to crisp cool blue like a thermal radiator; a crisp close-up of someone taking a deep refreshing inhale of cool air; an alert focused person smiling clearly at a sunlit modern desk; a person opening a sunny window to breathe crisp outdoor morning air.',
+    'Lighting & style: clean, bright or balanced studio light or natural daylight, crisp modern editorial clarity, realistic natural colors. Never force dark shadows, horror lighting, prisons, or historical period costumes unless the script explicitly asks for them.',
+    'Visual variety: EVERY consecutive photograph MUST show a genuinely different subject, angle, or visual metaphor matching its own phrase—never repeat generic decorative backgrounds.',
+    'If a person appears, show a natural relatable person with a clear face in modern everyday clothing appropriate to the scene.',
+    'Strictly NO text, NO letters, NO numbers, NO UI labels, NO watermarks, NO logos, NO split screens, NO collages.',
+    'Each visual_prompt is 40 to 80 concrete English words describing the exact subject, action, setting, and bright/balanced lighting.',
+    'anchor_words are 2 to 5 words copied directly from that spoken stretch.',
+    hints ? `Reference scene concepts:\n${hints}` : '',
+    `Script:\n${narration}`
+  ].filter(Boolean).join('\n');
+}
+
 function shareCount(total, scenes) {
   const n = Math.max(1, scenes);
   const base = Math.floor(total / n);
@@ -486,6 +507,7 @@ module.exports = {
   spokenOpening,
   withOpening,
   momentShotPrompt,
+  therapyMomentShotPrompt,
   assignMomentShots,
   reelIssues,
   beatsOf,
