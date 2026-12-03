@@ -473,6 +473,16 @@ async function testFacebookConnection(input, options = {}) {
   };
 }
 
+function isPlatformDisabled(brandKey, platform, storePath) {
+  const target = storePath || process.env.SOCIAL_ACCOUNTS_STORE || DEFAULT_STORE_PATH;
+  const key = normalizeBrandKey(brandKey);
+  if (!key || !platform) return false;
+  const store = readRawStore(target);
+  const ch = store.channels && store.channels[key];
+  if (!ch || !ch[platform] || typeof ch[platform] !== 'object') return false;
+  return ch[platform].enabled === false;
+}
+
 module.exports = {
   DEFAULT_STORE_PATH,
   DEFAULT_ENV_PATH,
@@ -480,6 +490,7 @@ module.exports = {
   normalizeBrandKey,
   parseEnvFile,
   writeEnvPatch,
+  isPlatformDisabled,
   listAccounts,
   saveChannel,
   addChannel,

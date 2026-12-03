@@ -125,3 +125,74 @@ test('testFacebookConnection reports valid page, scopes, and development-mode pu
   assert.equal(res.warnings.length, 1);
   assert.match(res.warnings[0], /Development Mode|Geliştirme Modunda/i);
 });
+
+test('passive platform toggle blocks auto-push in brand-publish even when shared fallback tokens exist', async () => {
+  const brandPublish = require('../brand-publish');
+  const { dir, envPath, storePath } = makeSandbox();
+  const epochDir = path.join(dir, 'Epoch Lab');
+  fs.mkdirSync(epochDir, { recursive: true });
+  const mp4 = path.join(epochDir, 'demo story.mp4');
+  fs.writeFileSync(mp4, 'video');
+  const old = new Date(Date.now() - 5 * 60 * 1000);
+  fs.utimesSync(mp4, old, old);
+
+  // Mark Facebook as Pasif, keep Instagram & YouTube Aktif
+  accounts.saveChannel('EPOCH', {
+    facebook: { enabled: false },
+    instagram: { accountId: 'ig-1', token: 'ig-tok', enabled: true },
+    youtube: { refreshToken: 'yt-tok', enabled: true }
+  }, { envPath, storePath, useProcessEnv: false });
+
+  const prev = {
+    store: process.env.SOCIAL_ACCOUNTS_STORE,
+    dirs: process.env.FACEBOOK_SOURCE_DIRS,
+    slots: process.env.FACEBOOK_POST_SLOTS,
+    fbSharedId: process.env.FACEBOOK_PAGE_ID,
+    fbSharedTok: process.env.FACEBOOK_PAGE_TOKEN,
+    fbEpochId: process.env.FACEBOOK_EPOCH_PAGE_ID,
+    fbEpochTok: process.env.FACEBOOK_EPOCH_ACCESS_TOKEN,
+    igEpochId: process.env.INSTAGRAM_EPOCH_ACCOUNT_ID,
+    igEpochTok: process.env.INSTAGRAM_EPOCH_ACCESS_TOKEN,
+    ytEpochTok: process.env.YOUTUBE_EPOCH_REFRESH_TOKEN
+  };
+  process.env.SOCIAL_ACCOUNTS_STORE = storePath;
+  process.env.FACEBOOK_SOURCE_DIRS = epochDir;
+  process.env.FACEBOOK_POST_SLOTS = '22:00';
+  process.env.FACEBOOK_PAGE_ID = 'shared-fb-should-not-fire';
+  process.env.FACEBOOK_PAGE_TOKEN = 'shared-fb-tok';
+  process.env.FACEBOOK_EPOCH_PAGE_ID = 'epoch-fb-should-not-fire';
+  process.env.FACEBOOK_EPOCH_ACCESS_TOKEN = 'epoch-fb-tok';
+  process.env.INSTAGRAM_EPOCH_ACCOUNT_ID = 'ig-1';
+  process.env.INSTAGRAM_EPOCH_ACCESS_TOKEN = 'ig-tok';
+  process.env.YOUTUBE_EPOCH_REFRESH_TOKEN = 'yt-tok';
+
+  const pushed = [];
+  try {
+    const res = await brandPublish.tick({
+      force: true,
+      silent: true,
+      downloadDir: dir,
+      stateFile: path.join(dir, 'publish-state.json'),
+      parts: { date: '2026-12-03', hour: 22, minute: 0 },
+      now: new Date(),
+      gapMs: 0,
+      postFacebook: async () => { pushed.push('facebook'); return { id: 'fb' }; },
+      postInstagram: async () => { pushed.push('instagram'); return { id: 'ig' }; },
+      postYouTube: async () => { pushed.push('youtube'); return { id: 'yt' }; }
+    });
+    assert.deepEqual(pushed, ['instagram', 'youtube']);
+    assert.equal(res.logs.some((r) => r.platform === 'facebook' && r.event === 'skipped' && /Pasif/i.test(r.message)), true);
+  } finally {
+    const restore = (k, v) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; };
+    restore('SOCIAL_ACCOUNTS_STORE', prev.store);
+    restore('FACEBOOK_SOURCE_DIRS', prev.dirs);
+    restore('FACEBOOK_POST_SLOTS', prev.slots);
+    restore('FACEBOOK_PAGE_ID', prev.fbSharedId);
+    restore('FACEBOOK_PAGE_TOKEN', prev.fbSharedTok);
+    restore('FACEBOOK_EPOCH_PAGE_ID', prev.fbEpochId);
+    restore('FACEBOOK_EPOCH_ACCESS_TOKEN', prev.fbEpochTok);
+    restore('INSTAGRAM_EPOCH_ACCOUNT_ID', prev.igEpochId);
+    restore('INSTAGRAM_EPOCH_ACCESS_TOKEN', prev.igEpochTok);
+    restore('YOUTUBE_EPOCH_REFRESH_TOKEN', prev.ytEpochTok);
+  }
+});

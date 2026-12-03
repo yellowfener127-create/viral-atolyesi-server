@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const facebook = require('./facebook-reels');
+const socialAccounts = require('./social-accounts');
 
 const BRANDS = ['facebook', 'instagram', 'youtube'];
 
@@ -80,6 +81,9 @@ function pairFor(prefix, key, idName, tokenNames, fallbackId, fallbackTokens) {
 }
 
 function targetLabel(name, key, via) {
+  if (via === 'disabled') {
+    return `${name} hesabı Hesaplar / Kanallar ekranında Pasif olarak işaretli.`;
+  }
   if (name === 'facebook') {
     return via === 'incomplete'
       ? `FACEBOOK_${key}_PAGE_ID ve FACEBOOK_${key}_PAGE_TOKEN birlikte dolu olmalı.`
@@ -119,16 +123,26 @@ function decorate(page) {
     via: page.via,
     ready: Boolean(page.ready) && platformOn('facebook')
   };
-  const instagram = pairFor(
-    'INSTAGRAM',
-    page.key,
-    'ACCOUNT_ID',
-    ['ACCESS_TOKEN'],
-    'INSTAGRAM_ACCOUNT_ID',
-    ['INSTAGRAM_ACCESS_TOKEN', 'META_ACCESS_TOKEN']
-  );
-  const youtube = youtubeFor(page.key);
-  instagram.ready = (instagram.via === 'brand' || instagram.via === 'fallback') && platformOn('instagram');
+  if (socialAccounts.isPlatformDisabled(page.key, 'facebook')) {
+    facebookCreds.ready = false;
+    facebookCreds.via = 'disabled';
+  }
+  const instagram = socialAccounts.isPlatformDisabled(page.key, 'instagram')
+    ? { id: '', token: '', via: 'disabled', ready: false }
+    : pairFor(
+      'INSTAGRAM',
+      page.key,
+      'ACCOUNT_ID',
+      ['ACCESS_TOKEN'],
+      'INSTAGRAM_ACCOUNT_ID',
+      ['INSTAGRAM_ACCESS_TOKEN', 'META_ACCESS_TOKEN']
+    );
+  const youtube = socialAccounts.isPlatformDisabled(page.key, 'youtube')
+    ? { ready: false, via: 'disabled', refreshToken: '', id: '', clientId: '', clientSecret: '' }
+    : youtubeFor(page.key);
+  if (instagram.via !== 'disabled') {
+    instagram.ready = (instagram.via === 'brand' || instagram.via === 'fallback') && platformOn('instagram');
+  }
   if (!platformOn('facebook')) facebookCreds.ready = false;
   return {
     key: page.key,

@@ -6,6 +6,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const socialAccounts = require('./social-accounts');
 
 const PUBLISHED = 'paylasildi';
 const MIN_GAP = 30;
@@ -130,6 +131,9 @@ function readCredential(name) {
 }
 
 function credentialsFor(key) {
+  if (socialAccounts.isPlatformDisabled(key, 'facebook')) {
+    return { pageId: '', token: '', via: 'disabled' };
+  }
   const ownId = readCredential(`FACEBOOK_${key}_PAGE_ID`);
   const ownToken = readCredential(`FACEBOOK_${key}_PAGE_TOKEN`) || readCredential(`FACEBOOK_${key}_ACCESS_TOKEN`);
   if (ownId && ownToken) return { pageId: ownId, token: ownToken, via: 'brand' };
@@ -270,9 +274,11 @@ async function tick(options = {}) {
       if (!page.ready) {
         emit({
           event: 'skipped',
-          message: page.via === 'incomplete'
-            ? `${page.folder} ${page.slot.label} atlandı. FACEBOOK_${page.key}_PAGE_ID ve FACEBOOK_${page.key}_PAGE_TOKEN birlikte dolu olmalı.`
-            : `${page.folder} ${page.slot.label} atlandı. FACEBOOK_${page.key}_PAGE_ID / FACEBOOK_${page.key}_PAGE_TOKEN boş. Ortak FACEBOOK_PAGE_ID / FACEBOOK_PAGE_TOKEN de boş.`
+          message: page.via === 'disabled'
+            ? `${page.folder} ${page.slot.label} atlandı. Facebook hesabı Hesaplar / Kanallar ekranında Pasif.`
+            : page.via === 'incomplete'
+              ? `${page.folder} ${page.slot.label} atlandı. FACEBOOK_${page.key}_PAGE_ID ve FACEBOOK_${page.key}_PAGE_TOKEN birlikte dolu olmalı.`
+              : `${page.folder} ${page.slot.label} atlandı. FACEBOOK_${page.key}_PAGE_ID / FACEBOOK_${page.key}_PAGE_TOKEN boş. Ortak FACEBOOK_PAGE_ID / FACEBOOK_PAGE_TOKEN de boş.`
         });
         continue;
       }
