@@ -1,0 +1,488 @@
+/**
+ * Sosyal Medya Hesap ve Kanal Yönetimi.
+ * Epoch, Chaos, Therapy ve yeni eklenen markaların Instagram, YouTube ve Facebook
+ * kimlik bilgilerini tek merkezden okur, düzenler, keys/social-accounts.json + .env + process.env
+ * üzerinde senkronlar. Sunucuyu yeniden başlatmadan sıradaki paylaşımda geçerli olur.
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const DEFAULT_STORE_PATH = path.join(__dirname, 'keys', 'social-accounts.json');
+const DEFAULT_ENV_PATH = path.join(__dirname, '.env');
+
+const BUILTIN_CHANNELS = Object.freeze([
+  { key: 'EPOCH', name: 'Epoch Lab', folder: 'Epoch Lab', accent: 'epoch', slot: '22:00', builtin: true },
+  { key: 'CHAOS', name: 'Chaos Lab', folder: 'Chaos Lab', accent: 'chaos', slot: '22:30', builtin: true },
+  { key: 'THERAPY', name: 'Therapy Lab', folder: 'Therapy Lab', accent: 'therapy', slot: '23:00', builtin: true }
+]);
+
+const BUILTIN_KEYS = new Set(BUILTIN_CHANNELS.map((c) => c.key));
+
+function normalizeBrandKey(raw) {
+  const trMap = {
+    'ç': 'c', 'Ç': 'C', 'ğ': 'g', 'Ğ': 'G', 'ı': 'i', 'İ': 'I',
+    'ö': 'o', 'Ö': 'O', 'ş': 's', 'Ş': 'S', 'ü': 'u', 'Ü': 'U'
+  };
+  const ascii = String(raw || '').replace(/[çÇğĞıİöÖşŞüÜ]/g, (ch) => trMap[ch] || ch);
+  const key = ascii.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24);
+  return key;
+}
+
+function cleanText(raw, maxLen = 200) {
+  return String(raw == null ? '' : raw).replace(/\r?\n/g, ' ').trim().slice(0, maxLen);
+}
+
+function cleanSecret(raw) {
+  return String(raw == null ? '' : raw).replace(/[\r\n]/g, '').trim();
+}
+
+function parseEnvFile(envPath) {
+  const map = {};
+  try {
+    if (!fs.existsSync(envPath)) return map;
+    const raw = fs.readFileSync(envPath, 'utf8');
+    raw.split(/\r?\n/).forEach((line) => {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/);
+      if (!m) return;
+      let val = m[2].trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      map[m[1]] = val;
+    });
+  } catch {}
+  return map;
+}
+
+function formatEnvValue(value) {
+  const str = String(value == null ? '' : value).replace(/[\r\n]/g, '').trim();
+  if (!str) return '';
+  if (/[\s#"'`]/.test(str)) return `"${str.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+  return str;
+}
+
+function writeEnvPatch(envPath, updates, applyToProcess = true) {
+  const entries = Object.entries(updates || {});
+  if (!entries.length) return;
+  let lines = [];
+  if (fs.existsSync(envPath)) {
+    lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  }
+  const seen = new Set();
+  const nextLines = lines.map((line) => {
+    const m = line.match(/^(\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*=)(.*)$/);
+    if (!m) return line;
+    const key = m[2];
+    if (!Object.prototype.hasOwnProperty.call(updates, key)) return line;
+    seen.add(key);
+    const val = updates[key];
+    return `${m[1]}${key}=${formatEnvValue(val)}`;
+  });
+  entries.forEach(([key, val]) => {
+    if (seen.has(key)) return;
+    nextLines.push(`${key}=${formatEnvValue(val)}`);
+  });
+  const out = nextLines.join('\n').replace(/\n*$/, '\n');
+  fs.mkdirSync(path.dirname(envPath), { recursive: true });
+  const tmp = `${envPath}.tmp`;
+  fs.writeFileSync(tmp, out, 'utf8');
+  fs.renameSync(tmp, envPath);
+
+  if (applyToProcess) {
+    entries.forEach(([key, val]) => {
+      process.env[key] = String(val == null ? '' : val).trim();
+    });
+  }
+}
+
+function readRawStore(storePath) {
+  try {
+    if (!fs.existsSync(storePath)) return { channels: {}, order: [] };
+    const parsed = JSON.parse(fs.readFileSync(storePath, 'utf8'));
+    if (!parsed || typeof parsed !== 'object') return { channels: {}, order: [] };
+    return {
+      channels: (parsed.channels && typeof parsed.channels === 'object') ? parsed.channels : {},
+      order: Array.isArray(parsed.order) ? parsed.order : []
+    };
+  } catch {
+    return { channels: {}, order: [] };
+  }
+}
+
+function writeRawStore(storePath, data) {
+  fs.mkdirSync(path.dirname(storePath), { recursive: true });
+  const tmp = `${storePath}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmp, storePath);
+}
+
+function readEnvVal(envMap, name, useProcessEnv) {
+  if (useProcessEnv && Object.prototype.hasOwnProperty.call(process.env, name)) {
+    const v = String(process.env[name] || '').trim();
+    if (v) return v;
+  }
+  return String((envMap && envMap[name]) || '').trim();
+}
+
+function hydrateChannel(meta, stored, envMap, useProcessEnv) {
+  const key = meta.key;
+  const saved = stored && typeof stored === 'object' ? stored : {};
+  const fbSaved = saved.facebook && typeof saved.facebook === 'object' ? saved.facebook : {};
+  const igSaved = saved.instagram && typeof saved.instagram === 'object' ? saved.instagram : {};
+  const ytSaved = saved.youtube && typeof saved.youtube === 'object' ? saved.youtube : {};
+
+  const envFbId = readEnvVal(envMap, `FACEBOOK_${key}_PAGE_ID`, useProcessEnv);
+  const envFbTok = readEnvVal(envMap, `FACEBOOK_${key}_PAGE_TOKEN`, useProcessEnv)
+    || readEnvVal(envMap, `FACEBOOK_${key}_ACCESS_TOKEN`, useProcessEnv);
+  const envIgId = readEnvVal(envMap, `INSTAGRAM_${key}_ACCOUNT_ID`, useProcessEnv);
+  const envIgTok = readEnvVal(envMap, `INSTAGRAM_${key}_ACCESS_TOKEN`, useProcessEnv);
+  const envYtTok = readEnvVal(envMap, `YOUTUBE_${key}_REFRESH_TOKEN`, useProcessEnv);
+
+  const fbEnabled = typeof fbSaved.enabled === 'boolean' ? fbSaved.enabled : Boolean(envFbId && envFbTok);
+  const igEnabled = typeof igSaved.enabled === 'boolean' ? igSaved.enabled : Boolean(envIgId && envIgTok);
+  const ytEnabled = typeof ytSaved.enabled === 'boolean' ? ytSaved.enabled : Boolean(envYtTok);
+
+  return {
+    key,
+    name: cleanText(saved.name || meta.name, 80) || meta.name,
+    folder: cleanText(saved.folder || meta.folder, 80) || meta.folder,
+    accent: meta.accent || saved.accent || 'custom',
+    slot: cleanText(saved.slot || meta.slot || '', 10),
+    builtin: Boolean(meta.builtin),
+    instagram: {
+      name: cleanText(igSaved.name || '', 80),
+      accountId: cleanText(igEnabled ? (envIgId || igSaved.accountId || '') : (igSaved.accountId || envIgId || ''), 80),
+      token: cleanSecret(igEnabled ? (envIgTok || igSaved.token || '') : (igSaved.token || envIgTok || '')),
+      enabled: igEnabled
+    },
+    youtube: {
+      name: cleanText(ytSaved.name || '', 80),
+      channelId: cleanText(ytSaved.channelId || '', 80),
+      refreshToken: cleanSecret(ytEnabled ? (envYtTok || ytSaved.refreshToken || '') : (ytSaved.refreshToken || envYtTok || '')),
+      enabled: ytEnabled
+    },
+    facebook: {
+      name: cleanText(fbSaved.name || '', 80),
+      pageId: cleanText(fbEnabled ? (envFbId || fbSaved.pageId || '') : (fbSaved.pageId || envFbId || ''), 80),
+      token: cleanSecret(fbEnabled ? (envFbTok || fbSaved.token || '') : (fbSaved.token || envFbTok || '')),
+      enabled: fbEnabled
+    }
+  };
+}
+
+function nextSlotAfter(existingSlots) {
+  const parsed = existingSlots
+    .map((s) => {
+      const m = String(s || '').match(/^(\d{1,2}):(\d{2})$/);
+      return m ? (Number(m[1]) * 60 + Number(m[2])) : -1;
+    })
+    .filter((v) => v >= 0);
+  const maxAbs = parsed.length ? Math.max(...parsed) : (23 * 60);
+  const nextAbs = (maxAbs + 30) % (24 * 60);
+  const h = String(Math.floor(nextAbs / 60)).padStart(2, '0');
+  const m = String(nextAbs % 60).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+function listAccounts(options = {}) {
+  const storePath = options.storePath || DEFAULT_STORE_PATH;
+  const envPath = options.envPath || DEFAULT_ENV_PATH;
+  const useProcessEnv = options.useProcessEnv !== false;
+  const envMap = parseEnvFile(envPath);
+  const store = readRawStore(storePath);
+
+  const channels = [];
+  const added = new Set();
+
+  BUILTIN_CHANNELS.forEach((meta) => {
+    channels.push(hydrateChannel(meta, store.channels[meta.key], envMap, useProcessEnv));
+    added.add(meta.key);
+  });
+
+  const customKeys = []
+    .concat(Array.isArray(store.order) ? store.order : [])
+    .concat(Object.keys(store.channels || {}))
+    .filter((k, idx, arr) => k && !added.has(k) && arr.indexOf(k) === idx);
+
+  customKeys.forEach((key) => {
+    const saved = store.channels[key];
+    if (!saved) return;
+    channels.push(hydrateChannel(
+      { key, name: saved.name || key, folder: saved.folder || saved.name || key, accent: 'custom', slot: saved.slot || '', builtin: false },
+      saved,
+      envMap,
+      useProcessEnv
+    ));
+    added.add(key);
+  });
+
+  const youtubeClientReady = Boolean(
+    readEnvVal(envMap, 'YOUTUBE_CLIENT_ID', useProcessEnv) &&
+    readEnvVal(envMap, 'YOUTUBE_CLIENT_SECRET', useProcessEnv)
+  );
+  const graphVersion = readEnvVal(envMap, 'META_GRAPH_VERSION', useProcessEnv) || 'v21.0';
+
+  return {
+    ok: true,
+    graphVersion,
+    youtubeClientReady,
+    channels
+  };
+}
+
+function syncChannelsToEnv(channels, envPath, applyToProcess = true) {
+  const envMap = parseEnvFile(envPath);
+  const updates = {};
+  channels.forEach((ch) => {
+    const key = ch.key;
+    const fbActive = Boolean(ch.facebook && ch.facebook.enabled && ch.facebook.pageId && ch.facebook.token);
+    const igActive = Boolean(ch.instagram && ch.instagram.enabled && ch.instagram.accountId && ch.instagram.token);
+    const ytActive = Boolean(ch.youtube && ch.youtube.enabled && ch.youtube.refreshToken);
+
+    updates[`FACEBOOK_${key}_PAGE_ID`] = fbActive ? ch.facebook.pageId : '';
+    const fbTokenKey = Object.prototype.hasOwnProperty.call(envMap, `FACEBOOK_${key}_PAGE_TOKEN`)
+      ? `FACEBOOK_${key}_PAGE_TOKEN`
+      : `FACEBOOK_${key}_ACCESS_TOKEN`;
+    updates[fbTokenKey] = fbActive ? ch.facebook.token : '';
+    if (fbTokenKey === `FACEBOOK_${key}_PAGE_TOKEN` && Object.prototype.hasOwnProperty.call(envMap, `FACEBOOK_${key}_ACCESS_TOKEN`)) {
+      updates[`FACEBOOK_${key}_ACCESS_TOKEN`] = fbActive ? ch.facebook.token : '';
+    }
+    if (fbTokenKey === `FACEBOOK_${key}_ACCESS_TOKEN` && Object.prototype.hasOwnProperty.call(envMap, `FACEBOOK_${key}_PAGE_TOKEN`)) {
+      updates[`FACEBOOK_${key}_PAGE_TOKEN`] = fbActive ? ch.facebook.token : '';
+    }
+
+    updates[`INSTAGRAM_${key}_ACCOUNT_ID`] = igActive ? ch.instagram.accountId : '';
+    updates[`INSTAGRAM_${key}_ACCESS_TOKEN`] = igActive ? ch.instagram.token : '';
+
+    updates[`YOUTUBE_${key}_REFRESH_TOKEN`] = ytActive ? ch.youtube.refreshToken : '';
+  });
+
+  const hasCustom = channels.some((ch) => !ch.builtin);
+  if (hasCustom || Object.prototype.hasOwnProperty.call(envMap, 'FACEBOOK_SOURCE_DIRS')) {
+    updates.FACEBOOK_SOURCE_DIRS = channels.map((ch) => ch.folder).join('|');
+    const slots = channels.map((ch) => ch.slot).filter(Boolean);
+    if (slots.length === channels.length) {
+      updates.FACEBOOK_POST_SLOTS = slots.join(',');
+    }
+  }
+
+  writeEnvPatch(envPath, updates, applyToProcess);
+}
+
+function saveChannel(rawKey, patch, options = {}) {
+  const storePath = options.storePath || DEFAULT_STORE_PATH;
+  const envPath = options.envPath || DEFAULT_ENV_PATH;
+  const useProcessEnv = options.useProcessEnv !== false;
+  const key = normalizeBrandKey(rawKey);
+  if (!key) throw new Error('Geçersiz kanal anahtarı.');
+
+  const currentList = listAccounts({ storePath, envPath, useProcessEnv }).channels;
+  const existing = currentList.find((c) => c.key === key);
+  if (!existing) throw new Error(`Kanal bulunamadı: ${key}`);
+
+  const next = {
+    key,
+    name: cleanText(patch && patch.name != null ? patch.name : existing.name, 80) || existing.name,
+    folder: existing.builtin ? existing.folder : (cleanText(patch && patch.folder != null ? patch.folder : existing.folder, 80) || existing.folder),
+    accent: existing.accent,
+    slot: cleanText(patch && patch.slot != null ? patch.slot : existing.slot, 10) || existing.slot,
+    builtin: existing.builtin,
+    instagram: {
+      name: cleanText(patch && patch.instagram && patch.instagram.name != null ? patch.instagram.name : existing.instagram.name, 80),
+      accountId: cleanText(patch && patch.instagram && patch.instagram.accountId != null ? patch.instagram.accountId : existing.instagram.accountId, 80),
+      token: cleanSecret(patch && patch.instagram && patch.instagram.token != null ? patch.instagram.token : existing.instagram.token),
+      enabled: patch && patch.instagram && typeof patch.instagram.enabled === 'boolean' ? patch.instagram.enabled : existing.instagram.enabled
+    },
+    youtube: {
+      name: cleanText(patch && patch.youtube && patch.youtube.name != null ? patch.youtube.name : existing.youtube.name, 80),
+      channelId: cleanText(patch && patch.youtube && patch.youtube.channelId != null ? patch.youtube.channelId : existing.youtube.channelId, 80),
+      refreshToken: cleanSecret(patch && patch.youtube && patch.youtube.refreshToken != null ? patch.youtube.refreshToken : existing.youtube.refreshToken),
+      enabled: patch && patch.youtube && typeof patch.youtube.enabled === 'boolean' ? patch.youtube.enabled : existing.youtube.enabled
+    },
+    facebook: {
+      name: cleanText(patch && patch.facebook && patch.facebook.name != null ? patch.facebook.name : existing.facebook.name, 80),
+      pageId: cleanText(patch && patch.facebook && patch.facebook.pageId != null ? patch.facebook.pageId : existing.facebook.pageId, 80),
+      token: cleanSecret(patch && patch.facebook && patch.facebook.token != null ? patch.facebook.token : existing.facebook.token),
+      enabled: patch && patch.facebook && typeof patch.facebook.enabled === 'boolean' ? patch.facebook.enabled : existing.facebook.enabled
+    }
+  };
+
+  const store = readRawStore(storePath);
+  store.channels[key] = next;
+  if (!next.builtin && store.order.indexOf(key) < 0) store.order.push(key);
+  writeRawStore(storePath, store);
+
+  const updatedChannels = currentList.map((c) => (c.key === key ? next : c));
+  syncChannelsToEnv(updatedChannels, envPath, useProcessEnv);
+
+  return { ok: true, channel: next, channels: updatedChannels };
+}
+
+function addChannel(input, options = {}) {
+  const storePath = options.storePath || DEFAULT_STORE_PATH;
+  const envPath = options.envPath || DEFAULT_ENV_PATH;
+  const useProcessEnv = options.useProcessEnv !== false;
+  const name = cleanText(input && input.name, 80);
+  if (name.length < 2) throw new Error('Kanal adı en az 2 karakter olmalı.');
+  const key = normalizeBrandKey((input && input.key) || name);
+  if (!key || key.length < 2) throw new Error('Geçerli bir kanal adı gir.');
+
+  const currentList = listAccounts({ storePath, envPath, useProcessEnv }).channels;
+  if (currentList.some((c) => c.key === key)) {
+    throw new Error(`Bu kanal zaten mevcut (${key}).`);
+  }
+  const folder = cleanText((input && input.folder) || name, 80) || name;
+  const slot = cleanText(input && input.slot, 10) || nextSlotAfter(currentList.map((c) => c.slot));
+  const entry = {
+    key,
+    name,
+    folder,
+    accent: 'custom',
+    slot,
+    builtin: false,
+    instagram: { name: '', accountId: '', token: '', enabled: false },
+    youtube: { name: '', channelId: '', refreshToken: '', enabled: false },
+    facebook: { name: '', pageId: '', token: '', enabled: false }
+  };
+
+  const store = readRawStore(storePath);
+  store.channels[key] = entry;
+  if (store.order.indexOf(key) < 0) store.order.push(key);
+  writeRawStore(storePath, store);
+
+  const nextChannels = currentList.concat([entry]);
+  syncChannelsToEnv(nextChannels, envPath, useProcessEnv);
+  return { ok: true, channel: entry, channels: nextChannels };
+}
+
+function deleteChannel(rawKey, options = {}) {
+  const storePath = options.storePath || DEFAULT_STORE_PATH;
+  const envPath = options.envPath || DEFAULT_ENV_PATH;
+  const useProcessEnv = options.useProcessEnv !== false;
+  const key = normalizeBrandKey(rawKey);
+  if (!key) throw new Error('Geçersiz kanal anahtarı.');
+  if (BUILTIN_KEYS.has(key)) throw new Error('Yerleşik ana kanallar (Epoch, Chaos, Therapy) silinemez.');
+
+  const store = readRawStore(storePath);
+  if (!store.channels[key]) throw new Error('Kanal bulunamadı.');
+  delete store.channels[key];
+  store.order = (store.order || []).filter((k) => k !== key);
+  writeRawStore(storePath, store);
+
+  // Temizlenen kanalın env değişkenlerini boşalt
+  writeEnvPatch(envPath, {
+    [`FACEBOOK_${key}_PAGE_ID`]: '',
+    [`FACEBOOK_${key}_ACCESS_TOKEN`]: '',
+    [`INSTAGRAM_${key}_ACCOUNT_ID`]: '',
+    [`INSTAGRAM_${key}_ACCESS_TOKEN`]: '',
+    [`YOUTUBE_${key}_REFRESH_TOKEN`]: ''
+  }, useProcessEnv);
+
+  const nextList = listAccounts({ storePath, envPath, useProcessEnv }).channels;
+  syncChannelsToEnv(nextList, envPath, useProcessEnv);
+  return { ok: true, channels: nextList };
+}
+
+async function testFacebookConnection(input, options = {}) {
+  const doFetch = options.fetchImpl || fetch;
+  const storePath = options.storePath || DEFAULT_STORE_PATH;
+  const envPath = options.envPath || DEFAULT_ENV_PATH;
+  const useProcessEnv = options.useProcessEnv !== false;
+  const publishQueue = require('./publish-queue');
+  const envMap = parseEnvFile(envPath);
+  const version = readEnvVal(envMap, 'META_GRAPH_VERSION', useProcessEnv) || 'v21.0';
+
+  let pageId = cleanText(input && input.pageId, 80);
+  let token = cleanSecret(input && input.token);
+  if ((!pageId || !token) && input && input.key) {
+    const found = listAccounts({ storePath, envPath, useProcessEnv }).channels.find((c) => c.key === normalizeBrandKey(input.key));
+    if (found && found.facebook) {
+      if (!pageId) pageId = found.facebook.pageId;
+      if (!token) token = found.facebook.token;
+    }
+  }
+  if (!pageId || !token) {
+    return { ok: false, error: 'Page ID ve Page Access Token birlikte dolu olmalı.' };
+  }
+
+  const warnings = [];
+  const pRes = await doFetch(
+    `https://graph.facebook.com/${version}/${encodeURIComponent(pageId)}?fields=id,name,is_published`,
+    { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) }
+  );
+  const pJson = await pRes.json().catch(() => ({}));
+  if (!pRes.ok || !pJson || !pJson.id) {
+    const errMsg = (pJson && pJson.error && (pJson.error.error_user_msg || pJson.error.message)) || `HTTP ${pRes.status}`;
+    return { ok: false, error: `Sayfa bağlantısı başarısız: ${errMsg}` };
+  }
+  if (pJson.is_published === false) warnings.push('Facebook sayfası yayında değil (is_published=false).');
+
+  let tokenInfo = null;
+  try {
+    const dRes = await doFetch(
+      `https://graph.facebook.com/${version}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(token)}`,
+      { signal: AbortSignal.timeout(15000) }
+    );
+    const dJson = await dRes.json().catch(() => ({}));
+    if (dRes.ok && dJson && dJson.data) {
+      tokenInfo = {
+        valid: Boolean(dJson.data.is_valid),
+        type: dJson.data.type || '',
+        appId: dJson.data.app_id || '',
+        appName: dJson.data.application || '',
+        expiresAt: dJson.data.expires_at || 0,
+        scopes: Array.isArray(dJson.data.scopes) ? dJson.data.scopes : []
+      };
+      if (!tokenInfo.valid) warnings.push('Token geçersiz veya süresi dolmuş.');
+      if (!tokenInfo.scopes.includes('pages_manage_posts')) warnings.push('pages_manage_posts izni eksik.');
+      if (!tokenInfo.scopes.includes('pages_read_engagement')) warnings.push('pages_read_engagement izni eksik.');
+    }
+  } catch {}
+
+  let publicVisible = null;
+  try {
+    const rRes = await doFetch(
+      `https://graph.facebook.com/${version}/${encodeURIComponent(pageId)}/video_reels?fields=id,views&limit=1`,
+      { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) }
+    );
+    const rJson = await rRes.json().catch(() => ({}));
+    const latest = rRes.ok && rJson && Array.isArray(rJson.data) ? rJson.data[0] : null;
+    if (latest && latest.id && typeof publishQueue.checkFacebookPublicReel === 'function') {
+      const pub = await publishQueue.checkFacebookPublicReel(latest.id, doFetch);
+      if (pub && pub.checked) {
+        publicVisible = pub.publicVisible;
+        if (pub.publicVisible === false) {
+          warnings.push(`Son API Reels (${latest.id}) herkese açık görünmüyor — Meta uygulaması (${(tokenInfo && tokenInfo.appName) || 'App'}) Geliştirme Modunda (Development Mode) olabilir.`);
+        }
+      }
+    }
+  } catch {}
+
+  return {
+    ok: true,
+    pageId: pJson.id,
+    pageName: pJson.name || '',
+    pagePublished: pJson.is_published !== false,
+    tokenInfo,
+    publicVisible,
+    warnings,
+    summary: warnings.length
+      ? `Bağlandı (${pJson.name}) · Uyarı: ${warnings.join(' ')}`
+      : `Bağlandı: ${pJson.name} · Token geçerli ve izinler tam.`
+  };
+}
+
+module.exports = {
+  DEFAULT_STORE_PATH,
+  DEFAULT_ENV_PATH,
+  BUILTIN_CHANNELS,
+  normalizeBrandKey,
+  parseEnvFile,
+  writeEnvPatch,
+  listAccounts,
+  saveChannel,
+  addChannel,
+  deleteChannel,
+  testFacebookConnection
+};

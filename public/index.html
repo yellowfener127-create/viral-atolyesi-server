@@ -580,7 +580,44 @@
   .rq-note.ok{color:#34d399}
   .rq-note.err{color:#fda4af}
   .rq-actions{display:flex;gap:6px;flex-shrink:0;align-items:center}
-  @media (max-width:980px){#brandVoiceRows{grid-template-columns:1fr !important}#page-reel .mcc-tabs{grid-template-columns:1fr 1fr}}
+  /* Hesaplar / Kanallar Yönetimi */
+  .acc-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .acc-summary{font-size:12px;padding:5px 12px;border-radius:999px;background:rgba(15,23,42,.8);border:1px solid var(--line-card);color:#cbd5e1}
+  .acc-add-box{margin-bottom:16px;padding:16px 18px;border-radius:16px;background:rgba(15,23,42,.78);border:1px solid rgba(129,140,248,.4);display:grid;gap:10px}
+  .acc-add-box[hidden]{display:none}
+  .acc-add-grid{display:grid;grid-template-columns:2fr 1.5fr 1fr;gap:10px}
+  .acc-list{display:grid;gap:16px}
+  .acc-card{padding:18px 20px;border-radius:18px;background:var(--surface-card);border:1px solid var(--line-card);box-shadow:0 10px 30px -10px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:14px}
+  .acc-card.epoch{box-shadow:inset 3px 0 0 #f59e0b,0 10px 30px -10px rgba(0,0,0,.55);border-color:rgba(245,158,11,.35)}
+  .acc-card.chaos{box-shadow:inset 3px 0 0 #ef4444,0 10px 30px -10px rgba(0,0,0,.55);border-color:rgba(249,115,22,.35)}
+  .acc-card.therapy{box-shadow:inset 3px 0 0 #10b981,0 10px 30px -10px rgba(0,0,0,.55);border-color:rgba(16,185,129,.35)}
+  .acc-card.custom{box-shadow:inset 3px 0 0 #818cf8,0 10px 30px -10px rgba(0,0,0,.55);border-color:rgba(129,140,248,.35)}
+  .acc-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .acc-card-title{font-family:'Fraunces',serif;font-size:20px;font-weight:560;letter-spacing:-.02em}
+  .acc-card-meta{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .acc-plat-rows{display:grid;gap:10px}
+  .acc-plat{padding:12px 14px;border-radius:13px;background:rgba(10,15,29,.62);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+  .acc-plat.off{opacity:.72}
+  .acc-plat-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .acc-plat-name{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#f8fafc}
+  .acc-plat-dot{width:8px;height:8px;border-radius:999px;background:#64748b}
+  .acc-plat-dot.on{background:#10b981;box-shadow:0 0 8px rgba(16,185,129,.7)}
+  .acc-switch{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1;cursor:pointer;user-select:none}
+  .acc-fields{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:10px;align-items:end}
+  .acc-field{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);min-width:0}
+  .acc-secret-wrap{display:flex;gap:6px;align-items:center}
+  .acc-secret-wrap .tool-input{flex:1;min-width:0}
+  .acc-eye-btn{flex:0 0 auto;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:var(--surface-secondary);color:#e2e8f0;font-size:12px;cursor:pointer;font-family:'Outfit',sans-serif;white-space:nowrap}
+  .acc-eye-btn:hover{background:var(--surface-secondary-hover);color:#fff}
+  .acc-fb-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .acc-test-res{font-size:12px;line-height:1.4;color:var(--muted)}
+  .acc-test-res.ok{color:#34d399}
+  .acc-test-res.warn{color:#fbbf24}
+  .acc-test-res.err{color:#fda4af}
+  .acc-card-msg{font-size:12px;min-height:16px;color:var(--muted)}
+  .acc-card-msg.ok{color:#34d399}
+  .acc-card-msg.err{color:#fda4af}
+  @media (max-width:980px){#brandVoiceRows{grid-template-columns:1fr !important}#page-reel .mcc-tabs{grid-template-columns:1fr 1fr}.acc-fields,.acc-add-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -601,6 +638,7 @@
     <button class="nav-btn" data-page="mix" onclick="showPage('mix')">Mix</button>
     <button class="nav-btn" data-page="voice" onclick="showPage('voice')">Ses</button>
     <button class="nav-btn" data-page="doc" onclick="showPage('doc')">Belgesel</button>
+    <button class="nav-btn" data-page="accounts" onclick="showPage('accounts')">Hesaplar / Kanallar</button>
     <button class="nav-btn" data-page="tools" onclick="showPage('tools')">Araçlar</button>
   </div>
 </aside>
@@ -1160,6 +1198,43 @@
       </table>
     </div>
   </div>
+</div>
+</div>
+
+<div class="page" id="page-accounts">
+<div class="wrap">
+  <p class="page-hint">Tüm markaların Instagram, YouTube ve Facebook hesaplarını tek ekrandan yönet. Kaydettiğin değişiklikler sunucuyu yeniden başlatmadan sıradaki paylaşımda hemen geçerli olur.</p>
+  <div class="acc-topbar">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span class="acc-summary" id="accSummary">Hesaplar yükleniyor…</span>
+      <span class="acc-summary" id="accYtNote" style="display:none"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button type="button" class="tool-btn tf-btn-soft" style="width:auto" onclick="loadSocialAccounts()">Yenile</button>
+      <button type="button" class="tool-btn mcc-primary" style="width:auto" onclick="toggleAddChannelForm()">+ Yeni Kanal Ekle</button>
+    </div>
+  </div>
+  <div class="acc-add-box" id="accAddBox" hidden>
+    <div class="tool-title" style="font-size:15px">Yeni Kanal / Marka Grubu Oluştur</div>
+    <div class="acc-add-grid">
+      <label class="acc-field">Kanal / Marka Adı
+        <input class="tool-input" id="accNewName" maxlength="60" placeholder="Örn. Bilim Lab" />
+      </label>
+      <label class="acc-field">Video Klasör Adı (opsiyonel)
+        <input class="tool-input" id="accNewFolder" maxlength="60" placeholder="Boş bırakırsan kanal adı olur" />
+      </label>
+      <label class="acc-field">Paylaşım Saati (opsiyonel)
+        <input class="tool-input" id="accNewSlot" maxlength="5" placeholder="Örn. 23:30" />
+      </label>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button type="button" class="tool-btn mcc-primary" style="width:auto" id="accCreateBtn" onclick="createSocialChannel()">Kanalı Oluştur</button>
+      <button type="button" class="tool-btn tf-btn-soft" style="width:auto" onclick="toggleAddChannelForm(false)">Vazgeç</button>
+      <span class="acc-card-msg" id="accAddMsg"></span>
+    </div>
+  </div>
+  <div class="acc-card-msg" id="accGlobalMsg" style="margin-bottom:10px"></div>
+  <div class="acc-list" id="accList"></div>
 </div>
 </div>
 
@@ -2767,6 +2842,7 @@ function showPage(page) {
     mix: ['Mix', 'İki video, bir sıra.'],
     voice: ['Ses', 'Aralığa ses kartı.'],
     doc: ['Belgesel', 'Konu, ses, kayıt.'],
+    accounts: ['Hesaplar / Kanallar', 'Sosyal medya bağlantıları.'],
     tools: ['Araçlar', 'Render ve önizleme.']
   };
   const pair = names[page] || [page, ''];
@@ -2780,6 +2856,7 @@ function showPage(page) {
   if (page === 'reel') showReelStep(reelStep);
   if (page === 'voice') refreshVoiceElevenStatus();
   if (page === 'wiki') { openWikiReader(); loadBrandVoices(); }
+  if (page === 'accounts') loadSocialAccounts();
 }
 
 const WIKI_PICKS = [
@@ -7525,6 +7602,343 @@ function initTherapyDailyFactUi() {
   renderTherapyDailyUi();
   renderReelQueue();
   rollAutoVariationSeed(false);
+}
+
+/* ============================================================
+   HESAPLAR / KANALLAR YÖNETİMİ
+   ============================================================ */
+let socialAccountsCache = [];
+
+function accEsc(v) {
+  return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function accAccentClass(ch) {
+  if (ch.accent === "epoch" || ch.key === "EPOCH") return "epoch";
+  if (ch.accent === "chaos" || ch.key === "CHAOS") return "chaos";
+  if (ch.accent === "therapy" || ch.key === "THERAPY") return "therapy";
+  return "custom";
+}
+
+function accTitleClass(ch) {
+  const a = accAccentClass(ch);
+  if (a === "epoch") return "ch-epoch";
+  if (a === "chaos") return "ch-chaos";
+  if (a === "therapy") return "ch-therapy";
+  return "";
+}
+
+function setAccGlobalMsg(text, kind) {
+  const el = document.getElementById("accGlobalMsg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "acc-card-msg" + (kind === "ok" ? " ok" : kind === "err" ? " err" : "");
+}
+
+function setAccCardMsg(key, text, kind) {
+  const el = document.getElementById("accMsg-" + key);
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "acc-card-msg" + (kind === "ok" ? " ok" : kind === "err" ? " err" : "");
+}
+
+function toggleAddChannelForm(force) {
+  const box = document.getElementById("accAddBox");
+  if (!box) return;
+  box.hidden = typeof force === "boolean" ? !force : !box.hidden;
+  if (!box.hidden) {
+    const inp = document.getElementById("accNewName");
+    if (inp) inp.focus();
+  }
+}
+
+function toggleSocialSecret(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const showing = input.type === "text";
+  input.type = showing ? "password" : "text";
+  if (btn) btn.textContent = showing ? "👁 Göster" : "🙈 Gizle";
+}
+
+function onSocialToggleChange(key, plat, checkbox) {
+  const row = document.getElementById("accRow-" + key + "-" + plat);
+  const dot = document.getElementById("accDot-" + key + "-" + plat);
+  const label = document.getElementById("accState-" + key + "-" + plat);
+  const on = Boolean(checkbox && checkbox.checked);
+  if (row) row.classList.toggle("off", !on);
+  if (dot) dot.classList.toggle("on", on);
+  if (label) label.textContent = on ? "Aktif" : "Pasif";
+}
+
+function renderSocialAccounts(channels, meta) {
+  socialAccountsCache = Array.isArray(channels) ? channels : [];
+  const summary = document.getElementById("accSummary");
+  const ytNote = document.getElementById("accYtNote");
+  const list = document.getElementById("accList");
+
+  let activeTotal = 0;
+  socialAccountsCache.forEach((ch) => {
+    if (ch.instagram && ch.instagram.enabled && ch.instagram.accountId && ch.instagram.token) activeTotal += 1;
+    if (ch.youtube && ch.youtube.enabled && ch.youtube.refreshToken) activeTotal += 1;
+    if (ch.facebook && ch.facebook.enabled && ch.facebook.pageId && ch.facebook.token) activeTotal += 1;
+  });
+  if (summary) {
+    summary.textContent = socialAccountsCache.length + " kanal · " + activeTotal + " / " + (socialAccountsCache.length * 3) + " aktif platform";
+  }
+  if (ytNote && meta) {
+    ytNote.style.display = "inline-block";
+    ytNote.textContent = meta.youtubeClientReady ? "YouTube OAuth istemcisi hazır" : "YouTube OAuth Client ID/Secret (.env) eksik";
+    ytNote.style.color = meta.youtubeClientReady ? "#34d399" : "#fbbf24";
+  }
+  if (!list) return;
+  if (!socialAccountsCache.length) {
+    list.innerHTML = "<div class=\"tool-desc\">Henüz kayıtlı kanal yok.</div>";
+    return;
+  }
+
+  list.innerHTML = socialAccountsCache.map((ch) => {
+    const k = accEsc(ch.key);
+    const accent = accAccentClass(ch);
+    const titleCls = accTitleClass(ch);
+    const ig = ch.instagram || {};
+    const yt = ch.youtube || {};
+    const fb = ch.facebook || {};
+    const activeHere = [
+      Boolean(ig.enabled && ig.accountId && ig.token),
+      Boolean(yt.enabled && yt.refreshToken),
+      Boolean(fb.enabled && fb.pageId && fb.token)
+    ].filter(Boolean).length;
+
+    return "<section class=\"acc-card " + accent + "\" data-acc-key=\"" + k + "\">" +
+      "<div class=\"acc-card-head\">" +
+        "<div>" +
+          "<div class=\"acc-card-title " + titleCls + "\">" + accEsc(ch.name) + "</div>" +
+          "<div class=\"acc-card-meta\">" +
+            "<span>Anahtar: <code>" + k + "</code></span>" +
+            "<span>· Klasör: <code>" + accEsc(ch.folder) + "</code></span>" +
+            (ch.slot ? "<span>· Saat: <strong>" + accEsc(ch.slot) + "</strong></span>" : "") +
+            "<span class=\"tf-pill\">" + activeHere + "/3 aktif</span>" +
+          "</div>" +
+        "</div>" +
+        "<div style=\"display:flex;align-items:center;gap:8px;flex-wrap:wrap\">" +
+          (!ch.builtin ? "<button type=\"button\" class=\"tf-mini-btn del\" onclick=\"deleteSocialChannel('" + k + "')\">Kanalı Sil</button>" : "") +
+          "<button type=\"button\" class=\"tool-btn mcc-primary\" style=\"width:auto\" id=\"accSaveBtn-" + k + "\" onclick=\"saveSocialAccount('" + k + "')\">Kaydet</button>" +
+        "</div>" +
+      "</div>" +
+
+      "<div class=\"acc-plat-rows\">" +
+        /* INSTAGRAM */
+        "<div class=\"acc-plat" + (ig.enabled ? "" : " off") + "\" id=\"accRow-" + k + "-instagram\">" +
+          "<div class=\"acc-plat-head\">" +
+            "<span class=\"acc-plat-name\"><span class=\"acc-plat-dot" + (ig.enabled ? " on" : "") + "\" id=\"accDot-" + k + "-instagram\"></span>Instagram</span>" +
+            "<label class=\"acc-switch\"><input type=\"checkbox\" id=\"acc-" + k + "-ig-enabled\"" + (ig.enabled ? " checked" : "") + " onchange=\"onSocialToggleChange('" + k + "','instagram',this)\" /> <span id=\"accState-" + k + "-instagram\">" + (ig.enabled ? "Aktif" : "Pasif") + "</span></label>" +
+          "</div>" +
+          "<div class=\"acc-fields\">" +
+            "<label class=\"acc-field\">Hesap Adı" +
+              "<input class=\"tool-input\" id=\"acc-" + k + "-ig-name\" value=\"" + accEsc(ig.name || "") + "\" placeholder=\"@hesapadi\" autocomplete=\"off\" />" +
+            "</label>" +
+            "<label class=\"acc-field\">Business Account ID" +
+              "<input class=\"tool-input\" id=\"acc-" + k + "-ig-id\" value=\"" + accEsc(ig.accountId || "") + "\" placeholder=\"178414…\" autocomplete=\"off\" spellcheck=\"false\" />" +
+            "</label>" +
+            "<label class=\"acc-field\">Access Token" +
+              "<div class=\"acc-secret-wrap\">" +
+                "<input class=\"tool-input\" type=\"password\" id=\"acc-" + k + "-ig-token\" value=\"" + accEsc(ig.token || "") + "\" placeholder=\"IG/Meta Access Token\" autocomplete=\"off\" spellcheck=\"false\" />" +
+                "<button type=\"button\" class=\"acc-eye-btn\" onclick=\"toggleSocialSecret('acc-" + k + "-ig-token', this)\">👁 Göster</button>" +
+              "</div>" +
+            "</label>" +
+          "</div>" +
+        "</div>" +
+
+        /* YOUTUBE */
+        "<div class=\"acc-plat" + (yt.enabled ? "" : " off") + "\" id=\"accRow-" + k + "-youtube\">" +
+          "<div class=\"acc-plat-head\">" +
+            "<span class=\"acc-plat-name\"><span class=\"acc-plat-dot" + (yt.enabled ? " on" : "") + "\" id=\"accDot-" + k + "-youtube\"></span>YouTube</span>" +
+            "<label class=\"acc-switch\"><input type=\"checkbox\" id=\"acc-" + k + "-yt-enabled\"" + (yt.enabled ? " checked" : "") + " onchange=\"onSocialToggleChange('" + k + "','youtube',this)\" /> <span id=\"accState-" + k + "-youtube\">" + (yt.enabled ? "Aktif" : "Pasif") + "</span></label>" +
+          "</div>" +
+          "<div class=\"acc-fields\">" +
+            "<label class=\"acc-field\">Kanal Adı" +
+              "<input class=\"tool-input\" id=\"acc-" + k + "-yt-name\" value=\"" + accEsc(yt.name || "") + "\" placeholder=\"@KanalAdi\" autocomplete=\"off\" />" +
+            "</label>" +
+            "<label class=\"acc-field\">Kanal ID (opsiyonel)" +
+              "<input class=\"tool-input\" id=\"acc-" + k + "-yt-id\" value=\"" + accEsc(yt.channelId || "") + "\" placeholder=\"UC…\" autocomplete=\"off\" spellcheck=\"false\" />" +
+            "</label>" +
+            "<label class=\"acc-field\">OAuth Refresh Token" +
+              "<div class=\"acc-secret-wrap\">" +
+                "<input class=\"tool-input\" type=\"password\" id=\"acc-" + k + "-yt-token\" value=\"" + accEsc(yt.refreshToken || "") + "\" placeholder=\"1//09… Refresh Token\" autocomplete=\"off\" spellcheck=\"false\" />" +
+                "<button type=\"button\" class=\"acc-eye-btn\" onclick=\"toggleSocialSecret('acc-" + k + "-yt-token', this)\">👁 Göster</button>" +
+              "</div>" +
+            "</label>" +
+          "</div>" +
+        "</div>" +
+
+        /* FACEBOOK */
+        "<div class=\"acc-plat" + (fb.enabled ? "" : " off") + "\" id=\"accRow-" + k + "-facebook\">" +
+          "<div class=\"acc-plat-head\">" +
+            "<span class=\"acc-plat-name\"><span class=\"acc-plat-dot" + (fb.enabled ? " on" : "") + "\" id=\"accDot-" + k + "-facebook\"></span>Facebook</span>" +
+            "<label class=\"acc-switch\"><input type=\"checkbox\" id=\"acc-" + k + "-fb-enabled\"" + (fb.enabled ? " checked" : "") + " onchange=\"onSocialToggleChange('" + k + "','facebook',this)\" /> <span id=\"accState-" + k + "-facebook\">" + (fb.enabled ? "Aktif" : "Pasif") + "</span></label>" +
+          "</div>" +
+          "<div class=\"acc-fields\">" +
+            "<label class=\"acc-field\">Sayfa Adı" +
+              "<input class=\"tool-input\" id=\"acc-" + k + "-fb-name\" value=\"" + accEsc(fb.name || "") + "\" placeholder=\"Sayfa Adı\" autocomplete=\"off\" />" +
+            "</label>" +
+            "<label class=\"acc-field\">Page ID" +
+              "<input class=\"tool-input\" id=\"acc-" + k + "-fb-id\" value=\"" + accEsc(fb.pageId || "") + "\" placeholder=\"118452…\" autocomplete=\"off\" spellcheck=\"false\" />" +
+            "</label>" +
+            "<label class=\"acc-field\">Page Access Token" +
+              "<div class=\"acc-secret-wrap\">" +
+                "<input class=\"tool-input\" type=\"password\" id=\"acc-" + k + "-fb-token\" value=\"" + accEsc(fb.token || "") + "\" placeholder=\"EAA… Page Access Token\" autocomplete=\"off\" spellcheck=\"false\" />" +
+                "<button type=\"button\" class=\"acc-eye-btn\" onclick=\"toggleSocialSecret('acc-" + k + "-fb-token', this)\">👁 Göster</button>" +
+              "</div>" +
+            "</label>" +
+          "</div>" +
+          "<div class=\"acc-fb-bar\">" +
+            "<button type=\"button\" class=\"tool-btn tf-btn-soft\" style=\"width:auto;padding:7px 12px;font-size:12px\" id=\"accFbTestBtn-" + k + "\" onclick=\"testSocialFacebook('" + k + "')\">Bağlantıyı Test Et</button>" +
+            "<span class=\"acc-test-res\" id=\"accFbTestRes-" + k + "\"></span>" +
+          "</div>" +
+        "</div>" +
+      "</div>" +
+
+      "<div class=\"acc-card-msg\" id=\"accMsg-" + k + "\"></div>" +
+    "</section>";
+  }).join("");
+}
+
+async function loadSocialAccounts() {
+  setAccGlobalMsg("Hesaplar okunuyor…", "");
+  try {
+    const res = await fetch(LOCAL_API + "/api/social-accounts", { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    renderSocialAccounts(data.channels || [], data);
+    setAccGlobalMsg("", "");
+  } catch (e) {
+    setAccGlobalMsg("Hesaplar yüklenemedi (Local Downloader 127.0.0.1:8787 açık olmalı): " + ((e && e.message) ? e.message : String(e)), "err");
+  }
+}
+
+async function saveSocialAccount(key) {
+  const btn = document.getElementById("accSaveBtn-" + key);
+  const val = (id) => String((document.getElementById(id) || {}).value || "").trim();
+  const chk = (id) => Boolean((document.getElementById(id) || {}).checked);
+  const payload = {
+    instagram: {
+      name: val("acc-" + key + "-ig-name"),
+      accountId: val("acc-" + key + "-ig-id"),
+      token: val("acc-" + key + "-ig-token"),
+      enabled: chk("acc-" + key + "-ig-enabled")
+    },
+    youtube: {
+      name: val("acc-" + key + "-yt-name"),
+      channelId: val("acc-" + key + "-yt-id"),
+      refreshToken: val("acc-" + key + "-yt-token"),
+      enabled: chk("acc-" + key + "-yt-enabled")
+    },
+    facebook: {
+      name: val("acc-" + key + "-fb-name"),
+      pageId: val("acc-" + key + "-fb-id"),
+      token: val("acc-" + key + "-fb-token"),
+      enabled: chk("acc-" + key + "-fb-enabled")
+    }
+  };
+  if (btn) { btn.disabled = true; btn.textContent = "Kaydediliyor…"; }
+  setAccCardMsg(key, "Kaydediliyor…", "");
+  try {
+    const res = await fetch(LOCAL_API + "/api/social-accounts/" + encodeURIComponent(key), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    renderSocialAccounts(data.channels || socialAccountsCache);
+    setAccCardMsg(key, "✓ Kaydedildi ve anında aktif edildi. Yeniden başlatmaya gerek yok.", "ok");
+  } catch (e) {
+    setAccCardMsg(key, "Hata: " + ((e && e.message) ? e.message : String(e)), "err");
+  } finally {
+    const freshBtn = document.getElementById("accSaveBtn-" + key);
+    if (freshBtn) { freshBtn.disabled = false; freshBtn.textContent = "Kaydet"; }
+  }
+}
+
+async function createSocialChannel() {
+  const name = String((document.getElementById("accNewName") || {}).value || "").trim();
+  const folder = String((document.getElementById("accNewFolder") || {}).value || "").trim();
+  const slot = String((document.getElementById("accNewSlot") || {}).value || "").trim();
+  const msg = document.getElementById("accAddMsg");
+  const btn = document.getElementById("accCreateBtn");
+  if (name.length < 2) {
+    if (msg) { msg.textContent = "Kanal adı en az 2 karakter olmalı."; msg.className = "acc-card-msg err"; }
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = "Oluşturuluyor…"; }
+  try {
+    const res = await fetch(LOCAL_API + "/api/social-accounts/channel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name, folder: folder, slot: slot })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    ["accNewName", "accNewFolder", "accNewSlot"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    if (msg) msg.textContent = "";
+    toggleAddChannelForm(false);
+    renderSocialAccounts(data.channels || []);
+    setAccGlobalMsg("✓ “" + name + "” kanalı eklendi. Artık Instagram, YouTube ve Facebook bilgilerini girebilirsin.", "ok");
+  } catch (e) {
+    if (msg) { msg.textContent = "Hata: " + ((e && e.message) ? e.message : String(e)); msg.className = "acc-card-msg err"; }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Kanalı Oluştur"; }
+  }
+}
+
+async function deleteSocialChannel(key) {
+  if (!confirm(key + " kanal grubunu silmek istiyor musun?")) return;
+  try {
+    const res = await fetch(LOCAL_API + "/api/social-accounts/" + encodeURIComponent(key), { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    renderSocialAccounts(data.channels || []);
+    setAccGlobalMsg("Kanal silindi.", "");
+  } catch (e) {
+    setAccGlobalMsg("Hata: " + ((e && e.message) ? e.message : String(e)), "err");
+  }
+}
+
+async function testSocialFacebook(key) {
+  const btn = document.getElementById("accFbTestBtn-" + key);
+  const out = document.getElementById("accFbTestRes-" + key);
+  const pageId = String((document.getElementById("acc-" + key + "-fb-id") || {}).value || "").trim();
+  const token = String((document.getElementById("acc-" + key + "-fb-token") || {}).value || "").trim();
+  if (!pageId || !token) {
+    if (out) { out.textContent = "Önce Page ID ve Page Access Token gir."; out.className = "acc-test-res err"; }
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = "Test ediliyor…"; }
+  if (out) { out.textContent = "Meta Graph API kontrol ediliyor…"; out.className = "acc-test-res"; }
+  try {
+    const res = await fetch(LOCAL_API + "/api/social-accounts/test-facebook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: key, pageId: pageId, token: token })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    const nameInput = document.getElementById("acc-" + key + "-fb-name");
+    if (nameInput && !String(nameInput.value || "").trim() && data.pageName) {
+      nameInput.value = data.pageName;
+    }
+    if (out) {
+      out.textContent = data.summary || ("Bağlandı: " + (data.pageName || pageId));
+      out.className = "acc-test-res " + (data.warnings && data.warnings.length ? "warn" : "ok");
+    }
+  } catch (e) {
+    if (out) { out.textContent = "Hata: " + ((e && e.message) ? e.message : String(e)); out.className = "acc-test-res err"; }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Bağlantıyı Test Et"; }
+  }
 }
 
 function showMccTab(id) {

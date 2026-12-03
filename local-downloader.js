@@ -37,6 +37,7 @@ const { JOBS_ROOT } = require('./documentary-run');
 const { fileNameFor } = require('./documentary-meta');
 const { stampDay } = require('./documentary-job');
 const publishQueue = require('./publish-queue');
+const socialAccounts = require('./social-accounts');
 const wikiPages = require('./wikipedia-page');
 const historyPages = require('./history-page');
 const historyCrawl = require('./history-crawl');
@@ -2011,6 +2012,50 @@ app.get('/publish/facebook/check', async (req, res) => {
   try {
     const report = await publishQueue.diagnoseFacebookAccounts({ downloadDir: DOWNLOAD_DIR });
     res.json(report);
+  } catch (e) {
+    res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
+app.get('/api/social-accounts', (req, res) => {
+  try {
+    res.json(socialAccounts.listAccounts());
+  } catch (e) {
+    res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
+app.post('/api/social-accounts/channel', (req, res) => {
+  try {
+    const result = socialAccounts.addChannel(req.body || {});
+    res.json(result);
+  } catch (e) {
+    res.status(400).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
+app.put('/api/social-accounts/:key', (req, res) => {
+  try {
+    const result = socialAccounts.saveChannel(req.params.key, req.body || {});
+    res.json(result);
+  } catch (e) {
+    res.status(400).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
+app.delete('/api/social-accounts/:key', (req, res) => {
+  try {
+    const result = socialAccounts.deleteChannel(req.params.key);
+    res.json(result);
+  } catch (e) {
+    res.status(400).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
+app.post('/api/social-accounts/test-facebook', async (req, res) => {
+  try {
+    const result = await socialAccounts.testFacebookConnection(req.body || {});
+    res.json(result);
   } catch (e) {
     res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
   }
