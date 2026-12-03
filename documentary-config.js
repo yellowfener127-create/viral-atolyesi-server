@@ -23,7 +23,7 @@ const DOC_CONFIG = Object.freeze({
   TTS_MODEL: 'eleven_multilingual_v2',
   duration_range: Object.freeze({
     epoch: Object.freeze([24, 70]),
-    chaos: Object.freeze([24, 70]),
+    chaos: Object.freeze([14, 70]),
     therapy: Object.freeze([24, 70])
   }),
   duration_aim: Object.freeze([40, 50]),

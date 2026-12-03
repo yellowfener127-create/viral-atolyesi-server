@@ -910,8 +910,8 @@
     <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:420px">Kanal
       <select class="tool-input" id="docChannel" onchange="syncDocChannel()">
         <option value="epoch" selected>Epoch Lab — karanlık tarih</option>
-        <option value="chaos">Chaos Lab — Reddit korku / gizem</option>
-        <option value="therapy">Therapy Lab — karanlık psikoloji</option>
+        <option value="chaos">Chaos Lab — dil, kelime ve iletişim sırları</option>
+        <option value="therapy">Therapy Lab — her gün yeni bir bilgi / psikoloji</option>
       </select>
     </label>
     <div class="tool-desc" id="docChannelHint" style="margin-top:8px">Epoch Lab: karanlık tarih ve alternatif tarih. Konu Gemini ile yazılır.</div>
@@ -1035,7 +1035,7 @@
       <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:420px">Görüntü tarzı
         <select class="tool-input" id="reelChannel" onchange="onReelChannelChange()">
           <option value="epoch" selected>Epoch Lab — karanlık tarih</option>
-          <option value="chaos">Chaos Lab — korku / gizem</option>
+          <option value="chaos">Chaos Lab — dil, kelime ve iletişim sırları</option>
           <option value="therapy">Therapy Lab — her gün yeni bir bilgi / psikoloji</option>
         </select>
       </label>
@@ -1048,7 +1048,7 @@
         <div class="tool-desc">Taslağın ruhu kalır. İngilizce düzelir ve 5 sahneye bölünür. Seslendir düğmesi videoyu üretmez.</div>
         <button class="tool-btn" type="button" id="reelRefineBtn" onclick="refineReelScenes()" style="margin-top:8px">Gemini ile 5 Sahneye Böl ve Düzenle</button>
         <label style="font-size:12px;color:var(--muted);display:block;margin-top:12px">İlk cümle
-          <textarea class="tool-input" id="reelOpening" rows="2" maxlength="500" placeholder="Therapy ve Chaos'ta bu cümle masa videosunda okunur. Epoch'ta senaryodan önce okunur." style="margin-top:4px"></textarea>
+          <textarea class="tool-input" id="reelOpening" rows="2" maxlength="500" placeholder="İlgili kanalın intro klasöründe yeşil ekranlı video varsa bu cümle introda okunur; yoksa ilk sahnenin başında okunur." style="margin-top:4px"></textarea>
         </label>
         <div id="reelSceneBoxes" style="display:grid;gap:8px;margin-top:10px">
           <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel1">Sahne 1 · Giriş</span><textarea class="tool-input" id="reelScene1" rows="2" style="margin-top:4px"></textarea></label>
@@ -4997,22 +4997,22 @@ function syncDocChannel() {
   }
   if (box) {
     box.maxLength = channel === "chaos" ? 300 : 240;
-    if (channel === "chaos") box.placeholder = "Boş bırakırsan popüler bir hikaye seçilir. Yazarsan Reddit’te aranır.";
+    if (channel === "chaos") box.placeholder = "Örn: Birinin cümlede 'ama' yerine 've' kullanması iknayı nasıl değiştirir? (Boş bırakırsan otomatik seçilir)";
     else if (channel === "therapy") box.placeholder = "The basement that turned students into guards";
     else box.placeholder = "What if Rome never fell?";
   }
   if (btn) btn.textContent = docRandomLabel(channel);
   if (hint) {
     hint.textContent = channel === "chaos"
-      ? "Chaos Lab: r/LetsNotMeet, r/NoSleep ve r/UnresolvedMysteries. Hikaye Gemini ile kancalı mikro-belgesele çevrilir."
+      ? "Chaos Lab: Dil, kelime ve iletişim sırları — konuşma ipuçları, ikna kalıpları ve anlam kaymaları. 18-19 sn tempolu, aydınlık bilgilendirici görseller ve otomatik varyasyonla üretilir."
       : channel === "therapy"
-        ? "Therapy Lab: karanlık psikoloji ve gerçek deneyler. Stanford, Milgram, üçüzler çalışması gibi konular 50-60 saniyelik mikro-belgesele dönüşür."
+        ? "Therapy Lab: bilgilendirici insan davranışları ve psikoloji. Aydınlık, sahneye özel görsellerle üretilir."
         : "Epoch Lab: karanlık tarih ve alternatif tarih. Konu Gemini ile yazılır.";
   }
 }
 
 function docRandomLabel(channel) {
-  if (channel === "chaos") return "Reddit’ten Hikaye Çek";
+  if (channel === "chaos") return "Rastgele İletişim Sırrı Üret";
   if (channel === "therapy") return "Rastgele Deney Konusu";
   return "Rastgele Viral Konu Üret";
 }
@@ -5046,9 +5046,9 @@ async function docRandomTopic() {
     alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
     return;
   }
-  if (btn) { btn.disabled = true; btn.textContent = channel === "chaos" ? "Hikaye aranıyor…" : "Konu yazılıyor…"; }
+  if (btn) { btn.disabled = true; btn.textContent = channel === "chaos" ? "İletişim sırrı üretiliyor…" : "Konu yazılıyor…"; }
   try {
-    const attempts = channel === "chaos" ? [""] : keys;
+    const attempts = keys.length ? keys : (channel === "chaos" ? [""] : []);
     let res;
     let data = {};
     for (let i = 0; i < attempts.length; i++) {

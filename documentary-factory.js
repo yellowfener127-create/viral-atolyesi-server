@@ -386,7 +386,7 @@ function buildCaptionFilter(words, duration, fontFile) {
 
 const STYLE_LOCK = ', period documentary photograph, natural light for that place and hour, realistic muted colors, no neon, no candy colors, no cartoon saturation, hyper-realistic, film grain';
 const THERAPY_STYLE_LOCK = ', clean informative editorial photograph, bright balanced studio or natural daylight, crisp visual clarity, modern realistic colors, zero text, zero letters, no watermark, no logos';
-const CHAOS_STYLE_LOCK = ', cinematic documentary photograph, light that matches the place and the hour, realistic muted colors, no neon, no candy colors, no cartoon saturation, hyper-realistic, film grain';
+const CHAOS_STYLE_LOCK = ', clean bright informative cinematic documentary photograph, crisp balanced natural or studio daylight, clear legible visual storytelling, modern realistic colors, zero text, zero letters, no watermark, no logos';
 const STYLE_MARKS = [
   'cinematic dark horror/mystery documentary still',
   'cinematic dark historical documentary still',
@@ -394,6 +394,7 @@ const STYLE_MARKS = [
   'period documentary photograph',
   'restrained documentary photograph',
   'clean informative editorial photograph',
+  'clean bright informative cinematic documentary photograph',
   'cinematic documentary photograph'
 ];
 
@@ -865,12 +866,28 @@ async function pullChaosStory({ query, redditId, avoid } = {}) {
 }
 
 async function suggestDocumentaryTopic({ lang, apiKey, avoid, channel }) {
+  const resolved = resolveDocChannel(channel || 'epoch');
+  const therapy = resolved === 'therapy';
+  const chaos = resolved === 'chaos';
   const key = String(apiKey || '').trim();
-  if (!key) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
-  const therapy = resolveDocChannel(channel || 'epoch') === 'therapy';
+  const history = storyLib.readTopicHistory(path.join(__dirname, 'jobs', 'topic_history.jsonl'));
+  if (!key) {
+    if (chaos) {
+      const variationLib = require('./documentary-variation');
+      const v = variationLib.pickChaosVariation({ remember: false });
+      return variationLib.pickChaosTopic({
+        lang,
+        avoid,
+        recent: history.slice(-12),
+        subniche: v.subniche.id,
+        seed: v.seed
+      }).topic;
+    }
+    throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
+  }
   const language = lang === 'tr' ? 'Turkish' : 'English';
   const previous = cleanTopicLine(avoid);
-  const history = storyLib.readTopicHistory(path.join(__dirname, 'jobs', 'topic_history.jsonl'));
+  const chaosVar = chaos ? require('./documentary-variation').pickChaosVariation({ remember: false }) : null;
   const examples = therapy
     ? (lang === 'tr'
       ? [
@@ -883,17 +900,29 @@ async function suggestDocumentaryTopic({ lang, apiKey, avoid, channel }) {
         'The shock test that measured obedience',
         'Three identical strangers and the study they never knew'
       ])
-    : (lang === 'tr'
-      ? [
-        'Nil on yıl kurusaydı ne olurdu?',
-        'Konstantinopolis’i kurtaran fırtına',
-        'İskenderiye kütüphanesi neden yok oldu?'
-      ]
-      : [
-        'What if the Nile had dried up for ten years?',
-        'The storm that saved Constantinople',
-        'Why the Library of Alexandria vanished'
-      ]);
+    : chaos
+      ? (lang === 'tr'
+        ? [
+          'Cümleye tek bir "çünkü" eklemek iknayı neden katlar?',
+          'Birinin "ama" yerine "ve" demesi tartışmayı nasıl çevirir?',
+          'Günlük dildeki bir kelimenin tam tersi anlamdan gelmesi'
+        ]
+        : [
+          'Why adding one word "because" doubles everyday persuasion',
+          'What a sudden switch from "I" to "we" quietly reveals',
+          'Why the word "nice" once meant the exact opposite'
+        ])
+      : (lang === 'tr'
+        ? [
+          'Nil on yıl kurusaydı ne olurdu?',
+          'Konstantinopolis’i kurtaran fırtına',
+          'İskenderiye kütüphanesi neden yok oldu?'
+        ]
+        : [
+          'What if the Nile had dried up for ten years?',
+          'The storm that saved Constantinople',
+          'Why the Library of Alexandria vanished'
+        ]);
   const prompt = (therapy
     ? [
       'Invent one new title for a short, sharp vertical documentary.',
@@ -903,11 +932,20 @@ async function suggestDocumentaryTopic({ lang, apiKey, avoid, channel }) {
       '8 to 16 words. Name the experiment, the test, or the people who were studied.',
       'No self-help, no therapy advice, and no fictional horror.'
     ]
-    : [
-      'Invent one new title for a short, sharp vertical history documentary.',
-      `Write it in ${language}, the way a viewer would read it on screen.`,
-      '8 to 16 words. Concrete place, person from history, or a what-if question.'
-    ]).concat([
+    : chaos
+      ? [
+        'Invent one fresh, curiosity-inducing title for a bright, crisp 18-19 second Chaos Lab short video.',
+        'Niche: Language, Words & Communication Secrets (speech cues people give when talking, persuasion and cognitive framing patterns, surprising word-meaning shifts/etymology, hidden everyday communication dynamics).',
+        chaosVar ? `Focus angle for this run: ${chaosVar.subniche.prompt}` : '',
+        chaosVar ? `Hook style: ${chaosVar.openingPattern.instruction}` : '',
+        `Write it in ${language}, the way a viewer would read it on screen.`,
+        '7 to 14 words. Crisp, concrete, curious, informative—never dark horror or scary clickbait.'
+      ].filter(Boolean)
+      : [
+        'Invent one new title for a short, sharp vertical history documentary.',
+        `Write it in ${language}, the way a viewer would read it on screen.`,
+        '8 to 16 words. Concrete place, person from history, or a what-if question.'
+      ]).concat([
     'Return JSON only: {"topic":"..."}',
     'The topic value is plain text. No label, no parentheses, no asterisk, no quotes inside it.',
     'Do not copy these examples. Match their tone:',
@@ -1042,6 +1080,34 @@ function therapyPlanPrompt(topic, language, retryNote) {
   ].filter(Boolean).join('\n');
 }
 
+function chaosNichePlanPrompt(topic, language, retryNote, variationContext) {
+  const directive = variationContext && variationContext.promptDirective
+    ? String(variationContext.promptDirective)
+    : '';
+  return [
+    'You are the director of a crisp, curiosity-inducing vertical short video for Chaos Lab: Language, Words & Communication Secrets.',
+    'Niche focus: subtle speech cues people give while talking, persuasion and cognitive framing patterns, surprising word-meaning shifts (etymology / semantic drift), and hidden everyday communication dynamics.',
+    'Keep the tone curious, clear, fluent, energetic, and informative. NEVER write dark horror, gloomy mystery, or fear-mongering.',
+    `Topic: ${topic}`,
+    `Narration language: ${language}.`,
+    'Pacing & length: designed for a tight 18 to 19 second short video. Use 5 crisp scenes totaling 46 to 56 spoken words (stay between 42 and 62 words).',
+    'Hook rule (first 2 seconds): Scene 1 MUST be one punchy, curiosity-sparking sentence of 5 to 10 spoken words that hooks the viewer immediately without spoiling the payoff.',
+    'Scenes 2, 3, and 4 unfold the real communication mechanism, persuasion pattern, or word-meaning shift clearly with concrete everyday examples. Scene 5 delivers a memorable, crisp takeaway that pays off Scene 1.',
+    'Do not write timestamps. Duration is measured from the recording.',
+    narrationPerformanceRules(),
+    'Visual style: bright, clean, legible editorial photography concretely illustrating conversation cues, persuasion framing, or word-meaning shifts in sunlit or balanced studio lighting. Never dark, gloomy, or horror scenes.',
+    'Write 50 to 90 concrete English words per image_prompt. Every scene must feature a distinct angle, subject, or clear visual metaphor so consecutive scenes never fall into the same pattern. Zero readable text, zero letters, no speech bubbles, no watermark, no logos, no famous faces.',
+    'Example: "Two colleagues talking across a sunlit modern cafe table as the speaker leans forward with an open-palm gesture while the listener relaxes and nods attentively, warm balanced natural window light, crisp shallow depth of field, clean editorial composition, zero text, no watermark."',
+    directive,
+    'voice_tone is a short English direction for the narrator, such as "curious, crisp, lively, clear conversational pacing".',
+    'music_mood is exactly one of mystery, epic, sad, science. Prefer science for crisp informative communication explainers.',
+    'Do not ask for famous living people, logos, or copyrighted film stills.',
+    'No markdown and no commentary.',
+    retryNote ? `Fix: ${retryNote}` : '',
+    'Return only a JSON object with music_mood and a scenes array. Each scene has narration, image_prompt, and voice_tone.'
+  ].filter(Boolean).join('\n');
+}
+
 function chaosPlanPrompt(story, language, retryNote) {
   return [
     'You are the director of a vertical horror and mystery documentary.',
@@ -1069,7 +1135,7 @@ function chaosPlanPrompt(story, language, retryNote) {
   ].filter(Boolean).join('\n');
 }
 
-async function askGeminiPlan(topic, lang, apiKey, retryNote, source, channel) {
+async function askGeminiPlan(topic, lang, apiKey, retryNote, source, channel, variationContext) {
   const key = String(apiKey || '').trim();
   if (!key) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
   const language = lang === 'tr'
@@ -1079,7 +1145,9 @@ async function askGeminiPlan(topic, lang, apiKey, retryNote, source, channel) {
     ? chaosPlanPrompt(source, language, retryNote)
     : channel === 'therapy'
       ? therapyPlanPrompt(topic, language, retryNote)
-      : [
+      : channel === 'chaos'
+        ? chaosNichePlanPrompt(topic, language, retryNote, variationContext)
+        : [
       'You are the director of a vertical documentary.',
       'Write one plan that the editor, image generator, and voice actor must follow together.',
       `Topic: ${topic}`,
@@ -1189,37 +1257,46 @@ async function askGeminiPlan(topic, lang, apiKey, retryNote, source, channel) {
   throw lastError;
 }
 
-async function buildPlan(topic, lang, apiKey, source, channel) {
+async function buildPlan(topic, lang, apiKey, source, channel, variationContext) {
+  const isChaosNiche = channel === 'chaos' && !(source && source.selftext);
+  const aimWords = isChaosNiche ? 52 : 84;
+  const minUsable = isChaosNiche ? 38 : 60;
+  const maxUsable = isChaosNiche ? 90 : 140;
+  const idealMin = isChaosNiche ? 44 : 75;
+  const idealMax = isChaosNiche ? 62 : 100;
+  const minHookWords = isChaosNiche ? 5 : 6;
   let note = '';
   let lastError = null;
   let closest = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const raw = await askGeminiPlan(topic, lang, apiKey, note, source, channel);
+      const raw = await askGeminiPlan(topic, lang, apiKey, note, source, channel, variationContext);
       const plan = parseScenePlan(raw);
       const scenes = plan.scenes;
       const total = scenes.reduce((sum, scene) => sum + wordCount(scene.narration), 0);
-      const off = Math.abs(total - 84);
-      const usable = total >= 60 && total <= 140;
+      const off = Math.abs(total - aimWords);
+      const usable = total >= minUsable && total <= maxUsable;
       const hookWords = wordCount(scenes[0] && scenes[0].narration);
       const hookSentences = narrationParts(scenes[0] && scenes[0].narration).length;
-      const hookOk = hookWords >= 6 && hookWords <= 14 && hookSentences <= 1;
+      const hookOk = hookWords >= minHookWords && hookWords <= 14 && hookSentences <= 1;
       if (usable && hookOk && (!closest || off < closest.off)) {
         closest = { scenes, words: total, music_mood: plan.music_mood, off };
       }
-      if (usable && hookOk && total >= 75 && total <= 100) {
+      if (usable && hookOk && total >= idealMin && total <= idealMax) {
         return { scenes, words: total, music_mood: plan.music_mood };
       }
       if (!hookOk) {
-        note = 'Scene 1 failed. Rewrite it as one sentence of 6 to 12 spoken words. That sentence is the core claim. Scene 2 is the first cause, and each later scene is the next effect. Do not steal a twist from the ending. Do not write timestamps.';
+        note = isChaosNiche
+          ? 'Scene 1 failed. Rewrite it as one crisp 2-second hook sentence of 5 to 10 spoken words that sparks curiosity without spoiling the answer.'
+          : 'Scene 1 failed. Rewrite it as one sentence of 6 to 12 spoken words. That sentence is the core claim. Scene 2 is the first cause, and each later scene is the next effect. Do not steal a twist from the ending. Do not write timestamps.';
         lastError = new DocumentaryError('Açılış kancası zayıf kaldı. İlk cümle tek, sarsıcı ve yaklaşık 2 saniye olmalı.');
         continue;
       }
-      const gap = total < 84 ? (84 - total) : (total - 84);
-      note = total < 84
-        ? `The narration is ${total} spoken words. Add about ${gap} spoken words of the missing causal step and finish between 80 and 95 words.`
-        : `The narration is ${total} spoken words. Cut about ${gap} spoken words and finish between 80 and 95 words. Keep the cause and the lock ending.`;
-      lastError = new DocumentaryError(`Senaryo ${total} kelime çıktı. 80-95 kelime bekleniyor.`);
+      const gap = total < aimWords ? (aimWords - total) : (total - aimWords);
+      note = total < aimWords
+        ? `The narration is ${total} spoken words. Add about ${gap} spoken words and finish between ${idealMin} and ${idealMax} words.`
+        : `The narration is ${total} spoken words. Cut about ${gap} spoken words and finish between ${idealMin} and ${idealMax} words. Keep the crisp hook and clear payoff.`;
+      lastError = new DocumentaryError(`Senaryo ${total} kelime çıktı. ${idealMin}-${idealMax} kelime bekleniyor.`);
       continue;
     } catch (err) {
       if (err && (err.statusCode === 401 || err.statusCode === 429 || err.statusCode === 503)) throw err;
@@ -2020,20 +2097,24 @@ async function produceDocumentaryLegacy({
 }
 
 function planFromReelScenes(list, channel) {
-  const isTherapy = String(channel || '').trim().toLowerCase() === 'therapy';
+  const ch = String(channel || '').trim().toLowerCase();
+  const isTherapy = ch === 'therapy';
+  const isChaos = ch === 'chaos';
   const scenes = (Array.isArray(list) ? list : []).slice(0, 5).map((scene) => {
     const narration = spokenHookText(scene && scene.narration);
     let image = cleanImagePrompt(scene && (scene.image_prompt || scene.visual_prompt));
     if (!image && narration) {
       image = isTherapy
         ? `Clean informative vertical editorial photograph directly illustrating this exact concept: ${narration} Bright balanced natural or studio light, concrete clear subject, modern realistic detail, zero text, zero letters, no watermark.`
-        : `${narration} Show the same person from this film, doing only that action, in the place it names. Keep their gender, age, and hair identical in every photograph. One vertical photograph. No blood, no corpse, no wound.`;
+        : isChaos
+          ? `Clean, bright, legible vertical editorial photograph concretely illustrating this language, word-meaning, persuasion, or communication cue: ${narration} Sunlit modern setting or crisp balanced studio daylight, expressive relatable visual focus, modern realistic detail, zero text, zero letters, no watermark.`
+          : `${narration} Show the same person from this film, doing only that action, in the place it names. Keep their gender, age, and hair identical in every photograph. One vertical photograph. No blood, no corpse, no wound.`;
     }
     const anchor = String(scene && scene.anchor_words || '').replace(/\s+/g, ' ').trim().slice(0, 80);
     return {
       narration,
       image_prompt: image,
-      voice_tone: String(scene && (scene.voice_tone || scene.voice_direction) || (isTherapy ? 'calm, curious, clear' : 'quiet, tense')).slice(0, 160),
+      voice_tone: String(scene && (scene.voice_tone || scene.voice_direction) || (isTherapy ? 'calm, curious, clear' : isChaos ? 'curious, crisp, lively, clear' : 'quiet, tense')).slice(0, 160),
       timestamp_sec: '',
       shots: image ? [{ visual_prompt: image, anchor_words: anchor }] : []
     };
@@ -2041,7 +2122,7 @@ function planFromReelScenes(list, channel) {
   return {
     scenes,
     words: scenes.reduce((sum, scene) => sum + storyLib.wordCount(scene.narration), 0),
-    music_mood: isTherapy ? 'science' : 'mystery'
+    music_mood: (isTherapy || isChaos) ? 'science' : 'mystery'
   };
 }
 
@@ -2179,6 +2260,8 @@ module.exports = {
   buildPanFilter,
   STYLE_LOCK,
   THERAPY_STYLE_LOCK,
+  CHAOS_STYLE_LOCK,
+  chaosNichePlanPrompt,
   styleLockFor,
   cleanImagePrompt,
   withStyleLock,

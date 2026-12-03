@@ -42,7 +42,7 @@ async function ffmpeg(bin, args) {
 
 function stillPrompt(visual, periodLock, channel) {
   const text = String(visual || '');
-  if (channel === 'therapy') {
+  if (channel === 'therapy' || channel === 'chaos') {
     const hasLock = text.indexOf('Zero text, zero letters') >= 0;
     return hasLock ? text : text + periodLock;
   }
@@ -88,11 +88,11 @@ function scenesFromBeats(beats, deps) {
   }).filter((scene) => scene.narration && scene.image_prompt);
 }
 
-async function buildV2(deps, subject, language, apiKey, channel, config) {
+async function buildV2(deps, subject, language, apiKey, channel, config, variationContext) {
   let bible = null;
   let bibleNote = '';
   for (let attempt = 0; attempt < 3; attempt++) {
-    bible = await deps.askGeminiJson(apiKey, story.biblePrompt(`${subject}\n${bibleNote}`, channel, language), story.BIBLE_SCHEMA);
+    bible = await deps.askGeminiJson(apiKey, story.biblePrompt(`${subject}\n${bibleNote}`, channel, language, variationContext), story.BIBLE_SCHEMA);
     const issues = story.validateBible(bible);
     if (!issues.length) break;
     bibleNote = issues.join('; ');
@@ -109,10 +109,10 @@ async function buildV2(deps, subject, language, apiKey, channel, config) {
   for (let turn = 0; turn < 3; turn++) {
     script = await deps.askGeminiJson(
       apiKey,
-      story.scriptPrompt(bible, language, config.shots_per_scene, note),
+      story.scriptPrompt(bible, language, config.shots_per_scene, note, { channel, variationContext }),
       story.SCRIPT_SCHEMA
     );
-    const issues = story.validateScript(script, bible, config);
+    const issues = story.validateScript(script, bible, config, { channel });
     if (issues.length) {
       note = issues.join('; ');
       continue;
@@ -135,13 +135,28 @@ async function produceRecipe(opts, config, deps) {
   const selected = deps.resolveDocChannel(opts.channel);
   const pastedStory = String(opts.storyText || '').trim();
   const givenScenes = Array.isArray(opts.scriptScenes) ? opts.scriptScenes : null;
+  const chaosVariation = selected === 'chaos'
+    ? variationLib.pickChaosVariation({ seed: opts.variationSeed })
+    : null;
+  const effectiveVariationSeed = (chaosVariation && chaosVariation.seed) || opts.variationSeed;
+  if (chaosVariation) {
+    console.log(`[belgesel] chaos varyasyon seed=${chaosVariation.seed} nis=${chaosVariation.subniche.id} acilis=${chaosVariation.openingPattern.id} stil=${chaosVariation.visualTreatment.id}`);
+  }
   let subject = String(opts.topic || '').replace(/\s+/g, ' ').trim();
   let reddit = null;
   if (pastedStory || givenScenes) {
     if (subject.length < 8) subject = pastedStory.replace(/\s+/g, ' ').slice(0, 90);
-  } else if (selected === 'chaos' && config.CHAOS_SOURCE !== 'original') {
+  } else if (selected === 'chaos' && (opts.redditId || opts.chaosSource === 'reddit')) {
     reddit = await deps.pullChaosStory({ query: subject, redditId: opts.redditId, avoid: '' });
     subject = reddit.title;
+  } else if (selected === 'chaos' && subject.length < 8) {
+    const picked = variationLib.pickChaosTopic({
+      lang: opts.lang,
+      subniche: chaosVariation && chaosVariation.subniche && chaosVariation.subniche.id,
+      seed: chaosVariation && chaosVariation.seed,
+      recent: story.readTopicHistory(HISTORY_FILE).slice(-12)
+    });
+    subject = picked.topic;
   } else if (subject.length < 8) {
     throw new deps.DocumentaryError('Konu en az birkaç kelime olsun.', 400);
   }
@@ -195,9 +210,9 @@ async function produceRecipe(opts, config, deps) {
         const translated = await deps.askGeminiJson(opts.geminiKey, story.reelOpeningPrompt(openingRaw), story.REEL_OPENING_SCHEMA);
         const english = story.spokenOpening(translated && translated.english);
         if (!english) throw new deps.DocumentaryError('İlk cümle İngilizceye çevrilemedi.', 422);
-        if (therapyIntro.usesChannel(selected) && therapyIntro.findVideo()) {
+        if (therapyIntro.hasChannelIntro(selected)) {
           therapyOpening = english;
-          console.log('[belgesel] ilk cümle masa animasyonunda');
+          console.log(`[belgesel] ilk cümle ${selected} intro animasyonunda`);
         } else {
           plan.scenes[0].narration = story.withOpening(plan.scenes[0].narration, english);
           plan.words = plan.scenes.reduce((sum, scene) => sum + story.wordCount(scene.narration), 0);
@@ -209,7 +224,7 @@ async function produceRecipe(opts, config, deps) {
       job.writeJson(dir, 'bible.json', bible);
       job.writeJson(dir, 'critic.json', critic);
     } else if (config.STORY_PIPELINE === 'v2') {
-      const built = await buildV2(deps, subject, langName, opts.geminiKey, selected, config);
+      const built = await buildV2(deps, subject, langName, opts.geminiKey, selected, config, chaosVariation);
       bible = built.bible;
       critic = built.critic;
       job.writeJson(dir, 'bible.json', bible);
@@ -222,12 +237,15 @@ async function produceRecipe(opts, config, deps) {
       }
       const scenes = scenesFromBeats(story.beatsOf(built.script), deps);
       if (scenes.length < 5) throw new deps.DocumentaryError('Senaryo 5 sahneden kısa kaldı.');
-      plan = { scenes, words: scenes.reduce((sum, scene) => sum + story.wordCount(scene.narration), 0), music_mood: built.script.music_mood || 'mystery' };
+      plan = { scenes, words: scenes.reduce((sum, scene) => sum + story.wordCount(scene.narration), 0), music_mood: built.script.music_mood || (selected === 'chaos' ? 'science' : 'mystery') };
     } else {
-      plan = await deps.buildPlan(subject, language, opts.geminiKey, reddit, selected);
+      plan = await deps.buildPlan(subject, language, opts.geminiKey, reddit, selected, chaosVariation);
       plan.scenes.forEach((scene) => {
         scene.shots = [{ visual_prompt: scene.image_prompt, anchor_words: '' }];
       });
+    }
+    if (chaosVariation && plan && plan.scenes && plan.scenes[0] && plan.scenes[0].narration) {
+      variationLib.rememberChaosOpening(plan.scenes[0].narration, { seed: chaosVariation.seed });
     }
     job.writeJson(dir, 'script.json', plan);
     job.markStage(dir, 'script', { state: 'done', file: 'script.json' });
@@ -341,12 +359,14 @@ async function produceRecipe(opts, config, deps) {
   if (rank(from) <= rank('images') && deps.askGeminiJson && opts.geminiKey) {
     try {
       const spoken = plan.scenes.map((scene) => scene.narration).join('\n');
-      const sceneHints = selected === 'therapy'
+      const sceneHints = (selected === 'therapy' || selected === 'chaos')
         ? plan.scenes.map((scene) => scene.image_prompt || (scene.shots && scene.shots[0] && scene.shots[0].visual_prompt) || '')
         : null;
       const shotPrompt = selected === 'therapy' && typeof story.therapyMomentShotPrompt === 'function'
         ? story.therapyMomentShotPrompt(spoken, momentTarget, sceneHints)
-        : story.momentShotPrompt(spoken, momentTarget);
+        : selected === 'chaos' && typeof story.chaosMomentShotPrompt === 'function'
+          ? story.chaosMomentShotPrompt(spoken, momentTarget, sceneHints, chaosVariation)
+          : story.momentShotPrompt(spoken, momentTarget);
       const planned = await deps.askGeminiJson(opts.geminiKey, shotPrompt, story.MOMENT_SHOT_SCHEMA);
       momentCount = story.assignMomentShots(plan.scenes, planned && planned.shots, momentTarget) || 0;
       if (momentCount) console.log(`[belgesel] an fotoğrafı=${momentCount}`);
@@ -364,7 +384,7 @@ async function produceRecipe(opts, config, deps) {
     plan.scenes.forEach((scene) => {
       (scene.shots || []).forEach((shot) => { shot.visual_prompt = reelQuality.calmText(shot.visual_prompt); });
     });
-    if (selected !== 'therapy') {
+    if (selected !== 'therapy' && selected !== 'chaos') {
       reelQuality.lockCharacter(plan.scenes);
       reelQuality.lockLighting(plan.scenes);
       reelQuality.lockVehicle(plan.scenes);
@@ -377,10 +397,12 @@ async function produceRecipe(opts, config, deps) {
   const seedBase = crypto.createHash('sha256').update(path.basename(dir)).digest().readUInt32BE(0) % 100000;
   const periodLock = selected === 'therapy'
     ? ' One single vertical photograph filling the whole 9:16 frame. Clean, bright or balanced studio or natural daylight. Modern realistic objects and clothing allowed. Clearly illustrate the exact concept described. Zero text, zero letters, no labels, no watermark, no logos.'
-    : ' One single photograph filling the whole vertical frame. One moment. Period-accurate objects only. No modern clothing, eyeglasses, pens, screens, digital interfaces, or modern hats.';
+    : selected === 'chaos'
+      ? ' One single vertical photograph filling the whole 9:16 frame. Clean, bright, legible natural daylight or balanced modern studio lighting. Modern relatable people, expressive conversation cues, or concrete visual metaphors illustrating language, persuasion, and word-meaning shifts. Zero text, zero letters, no labels, no watermark, no logos.'
+      : ' One single photograph filling the whole vertical frame. One moment. Period-accurate objects only. No modern clothing, eyeglasses, pens, screens, digital interfaces, or modern hats.';
   const characterFile = path.join(dir, 'images', 'character.jpg');
   let characterRef = '';
-  const needsPerson = selected !== 'therapy' && clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
+  const needsPerson = selected !== 'therapy' && selected !== 'chaos' && clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
   if (needsPerson && deps.downloadReferencedStill && opts.geminiKey) {
     if (rank(from) > rank('images') && fs.existsSync(characterFile)) {
       characterRef = characterFile;
@@ -500,14 +522,22 @@ async function produceRecipe(opts, config, deps) {
   const baseDurations = clock.shots.map((shot) =>
     Math.max(0.4, (shot.end || 0) - (shot.start || 0) || ((shot.local_end || 0) - (shot.local_start || 0)))
   );
-  const rawVariation = variationLib.buildVariationPlan(clock.shots.length, opts.variationSeed);
+  const rawVariation = variationLib.buildVariationPlan(clock.shots.length, effectiveVariationSeed);
   const clampedTransitions = variationLib.clampTransitions(baseDurations, rawVariation.transitions);
   const renderDurations = variationLib.computeRenderDurations(baseDurations, clampedTransitions);
   const appliedVariation = Object.assign({}, rawVariation, {
     transitions: clampedTransitions,
     transitionSummary: clampedTransitions.length
       ? clampedTransitions.map((t) => (t.type === 'cut' ? 'cut' : `${t.type}(${t.duration.toFixed(2)}s)`)).join(', ')
-      : 'none'
+      : 'none',
+    chaos_niche: chaosVariation ? {
+      subniche: chaosVariation.subniche.id,
+      subniche_label: chaosVariation.subniche.label,
+      opening_pattern: chaosVariation.openingPattern.id,
+      opening_label: chaosVariation.openingPattern.label,
+      visual_treatment: chaosVariation.visualTreatment.id,
+      visual_label: chaosVariation.visualTreatment.label
+    } : undefined
   });
   clock.shots.forEach((shot, index) => {
     const spec = appliedVariation.scenes[index];
@@ -557,25 +587,25 @@ async function produceRecipe(opts, config, deps) {
   await ffmpeg(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', audioList, '-c:a', 'libmp3lame', '-b:a', '192k', narration]);
   let picture = joined;
   let cueShift = 0;
-  const introFile = therapyIntro.usesChannel(selected) ? therapyIntro.pickVideo(selected) : '';
+  const introFile = therapyIntro.pickChannelIntro(selected);
   let usedIntroName = '';
   if (introFile) {
     try {
-      const cover = path.join(dir, 'images', 'therapy_cover.jpg');
+      const cover = path.join(dir, 'images', `${selected}_cover.jpg`);
       const storyText = plan.scenes.map((scene) => scene.narration).join(' ');
       try {
-        await therapyIntro.makeCover({ apiKey: opts.geminiKey, story: storyText, dest: cover });
-        console.log('[belgesel] therapy kapak tasarlandı');
+        await therapyIntro.makeCover({ apiKey: opts.geminiKey, story: storyText, channel: selected, dest: cover });
+        console.log(`[belgesel] ${selected} kapak tasarlandı`);
       } catch (err) {
         const fallback = path.join(dir, 'images', 'shot_0.jpg');
         if (!fs.existsSync(fallback)) throw err;
         fs.copyFileSync(fallback, cover);
-        console.warn('[belgesel] kapak ilk kareden alındı');
+        console.warn(`[belgesel] ${selected} kapak ilk kareden alındı`);
       }
-      const keyed = path.join(dir, 'images', 'therapy_keyed.mp4');
+      const keyed = path.join(dir, 'images', `${selected}_keyed.mp4`);
       await therapyIntro.keyCover({ ffmpeg: ffmpegBin, intro: introFile, cover, dest: keyed });
       const introDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', keyed])).stdout) || 0;
-      if (introDur <= therapyIntro.FADE_SEC + 0.2) throw new Error('Masa videosu çok kısa.');
+      if (introDur <= therapyIntro.FADE_SEC + 0.2) throw new Error('İntro videosu çok kısa.');
       const merged = path.join(dir, 'with-intro.mp4');
       await ffmpeg(ffmpegBin, therapyIntro.joinArgs(keyed, joined, merged, introDur));
       picture = merged;
@@ -598,12 +628,12 @@ async function produceRecipe(opts, config, deps) {
         ]);
       }
       narration = led;
-      console.log(`[belgesel] masa açılışı eklendi (${usedIntroName}, ses=kapalı)`);
+      console.log(`[belgesel] ${selected} intro açılışı eklendi (${usedIntroName}, ses=kapalı)`);
     } catch (err) {
       picture = joined;
       cueShift = 0;
-      const message = String(err && err.message || 'masa açılışı').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 180);
-      console.warn(`[belgesel] masa açılışı atlandı: ${message}`);
+      const message = String(err && err.message || 'intro açılışı').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 180);
+      console.warn(`[belgesel] ${selected} intro açılışı atlandı: ${message}`);
       if (openingSpeech && fs.existsSync(openingSpeech.file)) {
         const led = path.join(dir, 'audio', 'narration-led.mp3');
         const ledList = path.join(dir, 'audio', 'led.txt');

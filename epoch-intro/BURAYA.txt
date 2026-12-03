@@ -1,0 +1,4 @@
+Epoch Lab yeşil ekranlı intro videolarını bu klasöre (.mp4, .mov veya .webm) koy.
+Sistem klasördeki tüm videoları otomatik algılar, her üretimde rastgele birini seçer,
+yeşil alana videonun açılış görselini yerleştirir ve intro sesini otomatik kapatır.
+Klasör boşsa intro adımı hata vermeden atlanır.

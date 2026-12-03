@@ -62,8 +62,9 @@ function beatsOf(script) {
   return [];
 }
 
-function validateScript(script, bible, config) {
+function validateScript(script, bible, config, opts) {
   const issues = [];
+  const isChaos = Boolean(opts && opts.channel === 'chaos');
   const beats = beatsOf(script);
   if (beats.length < 5) issues.push('fewer than 5 beats');
   const ids = new Set(((bible && bible.characters) || []).map((item) => item && item.id).filter(Boolean));
@@ -86,9 +87,11 @@ function validateScript(script, bible, config) {
     });
   });
   const hookWords = wordCount(beats[0] && beats[0].narration);
-  if (hookWords > 14 || hookWords < 6) issues.push('hook length');
+  const minHook = isChaos ? 5 : 6;
+  if (hookWords > 14 || hookWords < minHook) issues.push('hook length');
   const target = (config && config.word_target) || { acceptMin: 60, acceptMax: 140 };
-  if (words < target.acceptMin || words > target.acceptMax) issues.push(`word count ${words}`);
+  const minWords = isChaos ? Math.min(target.acceptMin, 38) : target.acceptMin;
+  if (words < minWords || words > target.acceptMax) issues.push(`word count ${words}`);
   const blob = beats.map((beat) => beat && beat.narration).join(' ').toLowerCase();
   if (DREAM_MARKS.some((mark) => blob.indexOf(mark) >= 0)) issues.push('dream or coincidence');
   narrationClaimIssues(blob).forEach((issue) => issues.push(issue));
@@ -142,35 +145,53 @@ function criticFails(critic) {
   return issues.some((issue) => /dream|coincidence|unexplained|scope|hook/i.test(String((issue && (issue.type || issue.fix)) || issue)));
 }
 
-function biblePrompt(topic, channel, language) {
+function biblePrompt(topic, channel, language, variationContext) {
+  const isChaos = String(channel || '').trim().toLowerCase() === 'chaos';
+  const variationBlock = variationContext && variationContext.promptDirective
+    ? String(variationContext.promptDirective)
+    : '';
   return [
     'Write a story bible for one vertical documentary. Return JSON only.',
     `Channel: ${channel}. Language: ${language}.`,
     `Topic: ${topic}`,
     'scope is one main thing. Title, narration, and pictures stay on that one thing.',
-    'core_mechanism is the physical chain: who did what, with which object, and what changed. Empty or unknown is invalid.',
-    'hook is the promise of the first two seconds. final_line pays that promise off.',
+    'core_mechanism is the concrete chain: who says or frames what, which word or communication cue shifts the reaction, and what happens next. Empty or unknown is invalid.',
+    'hook is the curiosity promise of the first two seconds. final_line pays that promise off cleanly.',
     'is_fiction is true unless you include a sources array of real URLs.',
     'Do not accuse a real living person. Therapy uses "research suggests" and does not invent a study.',
-    'Chaos uses the premise only: new characters, new order, no copied sentences, no dream, no coincidence as the answer.',
+    isChaos
+      ? 'Chaos Lab niche is Language, Words & Communication Secrets (speech cues, persuasion and framing patterns, surprising word-meaning shifts, hidden everyday communication dynamics). Keep the tone bright, clear, curious, and informative—NEVER dark horror, gloomy mystery, or fear-mongering. Pace for a crisp 18-19 second short video with an instant 2-second hook.'
+      : 'Chaos uses the premise only: new characters, new order, no copied sentences, no dream, no coincidence as the answer.',
+    variationBlock,
     'forbidden lists title spoilers, scope changes, new characters, and unanswered questions.'
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
-function scriptPrompt(bible, language, shotsPerScene, note) {
+function scriptPrompt(bible, language, shotsPerScene, note, opts) {
+  const isChaos = Boolean(opts && opts.channel === 'chaos');
+  const variationBlock = opts && opts.variationContext && opts.variationContext.promptDirective
+    ? String(opts.variationContext.promptDirective)
+    : '';
   return [
     'Write the spoken script from this bible only. Do not add a new fact.',
     `Language: ${language}.`,
     `Shots per beat: ${shotsPerScene}.`,
-    'Five beats. Each beat has one draft photograph of the moment that beat speaks. A later pass cuts the whole narration into nine moments.',
+    'Five beats. Each beat has one draft photograph of the moment that beat speaks. A later pass cuts the whole narration into moments.',
     'Beats in order: hook, setup, escalation, twist, close.',
-    'Hook is one sentence, 6 to 7 spoken words, no spoiler, no square brackets.',
+    isChaos
+      ? 'Hook is one crisp curiosity-inducing sentence, 5 to 10 spoken words (first 2 seconds), no spoiler, no square brackets.'
+      : 'Hook is one sentence, 6 to 7 spoken words, no spoiler, no square brackets.',
     'Each beat has narration (1 or 2 sentences), voice_direction, and shots.',
     'Each shot has visual_prompt, anchor_words that appear in the narration, location_id, and character_ids.',
-    'visual_prompt is 80 to 120 concrete English words. No readable text, logo, or famous face.',
-    'Aim for 80 to 90 spoken words. Stay between 75 and 100.',
+    isChaos
+      ? 'visual_prompt is 55 to 95 concrete English words depicting bright, clean, legible, sunlit or studio-lit scenes that concretely illustrate conversation cues, persuasion framing, or word-meaning shifts. Never dark horror or gloomy shadows. Zero readable text, zero letters, no watermark, no logos, no famous face.'
+      : 'visual_prompt is 80 to 120 concrete English words. No readable text, logo, or famous face.',
+    isChaos
+      ? 'Pace tightly for an 18 to 19 second informative short video: aim for 48 to 56 spoken words total (stay between 44 and 62). Make every sentence fluent, crisp, and engaging.'
+      : 'Aim for 80 to 90 spoken words. Stay between 75 and 100.',
     'The close pays off the hook. A dream, a coincidence, or an unexplained event cannot be the answer.',
     'A number, year, or proper name must be a claim. Disputed or legendary claims use "one theory holds" or "a legend says". Debunked claims are not stated as fact. The final line is a concrete conclusion, not a slogan.',
+    variationBlock,
     note ? `Fix: ${note}` : '',
     `Bible: ${JSON.stringify(bible)}`
   ].filter(Boolean).join('\n');
@@ -360,6 +381,35 @@ function therapyMomentShotPrompt(narration, count, sceneHints) {
   ].filter(Boolean).join('\n');
 }
 
+function chaosMomentShotPrompt(narration, count, sceneHints, variationContext) {
+  const total = Math.max(8, Math.min(24, Math.round(Number(count) || 9)));
+  const hints = Array.isArray(sceneHints)
+    ? sceneHints.map((line, i) => `Scene ${i + 1} visual direction: ${String(line || '').trim()}`).filter((line) => line.length > 26).join('\n')
+    : '';
+  const treatment = variationContext && variationContext.visualTreatment
+    ? `Visual Framing Treatment (${variationContext.visualTreatment.label}): ${variationContext.visualTreatment.direction}`
+    : '';
+  const seedLine = variationContext && variationContext.seed
+    ? `Variation Seed: #${variationContext.seed} — vary camera angles, compositions, and real-world subjects cleanly across consecutive frames.`
+    : '';
+  return [
+    `Divide this informative Chaos Lab (Language, Words & Communication Secrets) script into exactly ${total} bright, clean, legible vertical editorial photographs (9:16), in exact time order from first word to last.`,
+    'Chaos Lab produces crisp, curiosity-driven educational videos about speech cues, persuasion and framing patterns, surprising word-meaning shifts, and hidden communication dynamics—NEVER dark horror, NOT gloomy mystery, NOT scary or shadowy scenes.',
+    'Every single photograph MUST concretely visualize the conversation cue, persuasion dynamic, or word-meaning shift being spoken in that exact moment.',
+    'Examples of bright, concrete communication visuals: two colleagues speaking across a sunlit modern cafe table as one leans forward with an open-palm gesture; a crisp overhead daylight still-life of an antique leather book opening beside a clean modern notebook showing semantic contrast without readable letters; a calm speaker pausing at a bright studio conference table while listeners shift posture attentively; a minimalist bright studio metaphor of balanced brass scales or two contrasting sunlit pathways.',
+    'Lighting & style: clean, bright, legible natural daylight or balanced modern studio lighting, modern realistic colors, crisp editorial sharpness. Never use dark horror grades, eerie corridors, silhouettes, or gloomy shadows.',
+    'Visual variety: EVERY consecutive photograph MUST depict a genuinely distinct subject, angle, or visual metaphor matching its spoken phrase—never repeat the same scene pattern.',
+    'If people appear, show relatable everyday people with clear natural faces and expressive body language in modern everyday attire.',
+    'Strictly NO text, NO letters, NO numbers, NO speech bubbles, NO UI labels, NO watermarks, NO logos, NO collages.',
+    'Each visual_prompt is 40 to 80 concrete English words describing the exact subject, communication cue or metaphor, setting, and bright legible lighting.',
+    'anchor_words are 2 to 5 words copied directly from that spoken stretch.',
+    seedLine,
+    treatment,
+    hints ? `Reference scene concepts:\n${hints}` : '',
+    `Script:\n${narration}`
+  ].filter(Boolean).join('\n');
+}
+
 function shareCount(total, scenes) {
   const n = Math.max(1, scenes);
   const base = Math.floor(total / n);
@@ -508,6 +558,7 @@ module.exports = {
   withOpening,
   momentShotPrompt,
   therapyMomentShotPrompt,
+  chaosMomentShotPrompt,
   assignMomentShots,
   reelIssues,
   beatsOf,

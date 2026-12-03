@@ -4,13 +4,43 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 const INTRO_DIR = path.join(__dirname, 'therapy-intro');
+const CHAOS_INTRO_DIR = path.join(__dirname, 'chaos-intro');
+const EPOCH_INTRO_DIR = path.join(__dirname, 'epoch-intro');
 const LAST_PICK_FILE = path.join(__dirname, 'jobs', 'therapy_intro_last.json');
+const CHANNEL_INTRO_DIRS = Object.freeze({
+  therapy: INTRO_DIR,
+  chaos: CHAOS_INTRO_DIR,
+  epoch: EPOCH_INTRO_DIR
+});
+const CHANNEL_LAST_PICK_FILES = Object.freeze({
+  therapy: LAST_PICK_FILE,
+  chaos: path.join(__dirname, 'jobs', 'chaos_intro_last.json'),
+  epoch: path.join(__dirname, 'jobs', 'epoch_intro_last.json')
+});
 const FADE_SEC = 0.8;
 const WIDTH = 1080;
 const HEIGHT = 1920;
 const IMAGE_MODELS = ['gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
 
-let lastPickedMemory = '';
+const lastPickedMemoryByKey = new Map();
+
+function normalizeIntroChannel(channel) {
+  const raw = String(channel || '').trim().toLowerCase();
+  if (raw === 'therapy' || raw === 'terapi' || raw === 'therapylab' || raw === 'therapy lab') return 'therapy';
+  if (raw === 'chaos' || raw === 'kaos' || raw === 'chaoslab' || raw === 'chaos lab') return 'chaos';
+  if (raw === 'epoch' || raw === 'umut' || raw === 'epochlab' || raw === 'epoch lab') return 'epoch';
+  return '';
+}
+
+function introDirFor(channel) {
+  const key = normalizeIntroChannel(channel);
+  return key ? CHANNEL_INTRO_DIRS[key] : '';
+}
+
+function lastPickFileFor(channel) {
+  const key = normalizeIntroChannel(channel);
+  return key ? CHANNEL_LAST_PICK_FILES[key] : '';
+}
 
 function usesChannel(channel) {
   return channel === 'therapy' || channel === 'chaos';
@@ -25,6 +55,16 @@ function listVideos(dir) {
     .map((name) => path.join(folder, name));
 }
 
+function listChannelVideos(channel, dirOverride) {
+  const folder = dirOverride || introDirFor(channel);
+  if (!folder) return [];
+  return listVideos(folder);
+}
+
+function hasChannelIntro(channel, dirOverride) {
+  return listChannelVideos(channel, dirOverride).length > 0;
+}
+
 function findVideo(dir) {
   const videos = listVideos(dir);
   if (!videos.length) return '';
@@ -32,8 +72,9 @@ function findVideo(dir) {
   return preferred || videos[0];
 }
 
-function readLastPicked(stateFile) {
-  if (stateFile === null) return lastPickedMemory;
+function readLastPicked(stateFile, memoryKey) {
+  const memKey = String(memoryKey || (stateFile === null ? '__default_mem__' : (stateFile || LAST_PICK_FILE)));
+  if (stateFile === null) return lastPickedMemoryByKey.get(memKey) || '';
   const target = stateFile || LAST_PICK_FILE;
   try {
     if (fs.existsSync(target)) {
@@ -41,13 +82,14 @@ function readLastPicked(stateFile) {
       if (parsed && typeof parsed.file === 'string' && parsed.file) return parsed.file;
     }
   } catch {}
-  return lastPickedMemory;
+  return lastPickedMemoryByKey.get(memKey) || '';
 }
 
-function writeLastPicked(filePath, stateFile) {
+function writeLastPicked(filePath, stateFile, memoryKey) {
   const base = path.basename(String(filePath || ''));
   if (!base) return;
-  lastPickedMemory = base;
+  const memKey = String(memoryKey || (stateFile === null ? '__default_mem__' : (stateFile || LAST_PICK_FILE)));
+  lastPickedMemoryByKey.set(memKey, base);
   if (stateFile === null) return;
   const target = stateFile || LAST_PICK_FILE;
   try {
@@ -61,12 +103,12 @@ function pickRandomVideo(opts) {
   const videos = listVideos(options.dir);
   if (!videos.length) return '';
   if (videos.length === 1) {
-    if (options.remember !== false) writeLastPicked(videos[0], options.stateFile);
+    if (options.remember !== false) writeLastPicked(videos[0], options.stateFile, options.memoryKey);
     return videos[0];
   }
   const prevBase = options.avoid !== undefined
     ? path.basename(String(options.avoid || ''))
-    : readLastPicked(options.stateFile);
+    : readLastPicked(options.stateFile, options.memoryKey);
   const candidates = prevBase
     ? videos.filter((file) => path.basename(file) !== prevBase)
     : videos;
@@ -75,7 +117,7 @@ function pickRandomVideo(opts) {
     ? Math.abs(Math.floor(options.randInt(pool.length))) % pool.length
     : crypto.randomInt(pool.length);
   const chosen = pool[idx];
-  if (options.remember !== false) writeLastPicked(chosen, options.stateFile);
+  if (options.remember !== false) writeLastPicked(chosen, options.stateFile, options.memoryKey);
   return chosen;
 }
 
@@ -83,6 +125,21 @@ function pickVideo(channel, opts) {
   if (channel === 'therapy') return pickRandomVideo(opts);
   if (channel === 'chaos') return findVideo(opts && opts.dir);
   return '';
+}
+
+function pickChannelIntro(channel, opts) {
+  const key = normalizeIntroChannel(channel);
+  if (!key) return '';
+  const options = opts || {};
+  const dir = options.dir || introDirFor(key);
+  if (!dir) return '';
+  const stateFile = options.stateFile !== undefined ? options.stateFile : lastPickFileFor(key);
+  return pickRandomVideo({
+    ...options,
+    dir,
+    stateFile,
+    memoryKey: options.memoryKey || `channel:${key}:${dir}`
+  });
 }
 
 function isGreen(r, g, b) {
@@ -142,8 +199,25 @@ function paintFrame(frame, cover, width, height, coverW, coverH) {
   return true;
 }
 
-function coverPrompt(story) {
+function coverPrompt(story, channel) {
   const subject = String(story || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  const ch = normalizeIntroChannel(channel);
+  if (ch === 'chaos') {
+    return [
+      'Design one clean, bright, legible horizontal editorial photograph concretely illustrating this language, word-meaning, persuasion, or everyday communication insight.',
+      `Subject: ${subject}`,
+      'Crisp natural daylight or balanced modern studio lighting, expressive real conversation or tangible symbolic visual cue, realistic colors. No dark horror mood. No text, no letters, no logo, no watermark, no collage.',
+      'No blood, no corpse, no wound, no injury.'
+    ].join(' ');
+  }
+  if (ch === 'epoch') {
+    return [
+      'Design one realistic horizontal historical documentary photograph directly illustrating this subject.',
+      `Subject: ${subject}`,
+      'Authentic period lighting and natural documentary detail, realistic colors. No text, no letters, no logo, no watermark, no collage.',
+      'No blood, no corpse, no wound, no injury.'
+    ].join(' ');
+  }
   return [
     'Design one clean, bright, balanced horizontal editorial photograph directly illustrating this informative topic.',
     `Subject: ${subject}`,
@@ -168,7 +242,7 @@ async function makeCover(opts) {
   const key = String(opts.apiKey || '').trim();
   if (!key) throw new Error('Gemini API anahtarı yok.');
   const fetchImpl = opts.fetchImpl || fetch;
-  const prompt = coverPrompt(opts.story);
+  const prompt = coverPrompt(opts.story, opts.channel);
   let last = 'Gemini kapak yazmadı.';
   for (const model of IMAGE_MODELS) {
     const res = await fetchImpl(
@@ -315,11 +389,21 @@ function joinArgs(intro, story, dest, introDur) {
 
 module.exports = {
   INTRO_DIR,
+  CHAOS_INTRO_DIR,
+  EPOCH_INTRO_DIR,
+  CHANNEL_INTRO_DIRS,
+  CHANNEL_LAST_PICK_FILES,
   FADE_SEC,
+  normalizeIntroChannel,
+  introDirFor,
+  lastPickFileFor,
   listVideos,
+  listChannelVideos,
+  hasChannelIntro,
   findVideo,
   pickRandomVideo,
   pickVideo,
+  pickChannelIntro,
   usesChannel,
   isGreen,
   greenBox,

@@ -2549,7 +2549,7 @@ app.post('/documentary-topic', async (req, res) => {
     return res.status(e && e.statusCode ? e.statusCode : 400).json({ error: (e && e.message) ? e.message : String(e) });
   }
   try {
-    if (channel === 'chaos') {
+    if (channel === 'chaos' && String(req.body?.source || '').toLowerCase() === 'reddit') {
       const story = await documentaryFactory.pullChaosStory({ avoid });
       return res.json({
         ok: true,
