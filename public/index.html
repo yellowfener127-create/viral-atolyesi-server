@@ -513,6 +513,14 @@
   .start-card.chaos-daily{box-shadow:inset 3px 0 0 #ef4444,0 10px 30px -10px rgba(0,0,0,.55);border-color:rgba(249,115,22,.35)}
   .start-card.chaos-daily:hover{border-color:rgba(249,115,22,.78)}
   .start-card.chaos-daily span{color:#f97316}
+  .start-card.origins-daily{box-shadow:inset 3px 0 0 #38bdf8,0 10px 30px -10px rgba(0,0,0,.55);border-color:rgba(56,189,248,.35)}
+  .start-card.origins-daily:hover{border-color:rgba(99,102,241,.78)}
+  .start-card.origins-daily span{color:#38bdf8}
+  .start-card.myths-daily{box-shadow:inset 3px 0 0 #a855f7,0 10px 30px -10px rgba(0,0,0,.55);border-color:rgba(168,85,247,.35)}
+  .start-card.myths-daily:hover{border-color:rgba(236,72,153,.78)}
+  .start-card.myths-daily span{color:#c084fc}
+  .ch-origins{background:linear-gradient(90deg,#38bdf8,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .ch-myths{background:linear-gradient(90deg,#c084fc,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
   .tf-card{margin-bottom:16px;padding:16px 18px;border-radius:16px;background:rgba(10,15,29,.68);border:1px solid rgba(16,185,129,.35);box-shadow:inset 3px 0 0 #10b981}
   .tf-card.chaos-mode{border-color:rgba(249,115,22,.38);box-shadow:inset 3px 0 0 #ef4444}
   .tf-card.chaos-mode .tf-stats{background:rgba(239,68,68,.14);color:#fb923c;border-color:rgba(249,115,22,.3)}
@@ -524,6 +532,26 @@
   .tf-card.chaos-mode .tf-item.selected{border-color:#f97316;background:rgba(239,68,68,.1)}
   .tf-card.chaos-mode .tf-mini-btn.go{border-color:rgba(249,115,22,.55);color:#fdba74}
   .tf-card.chaos-mode .tf-msg.ok{color:#fb923c}
+  .tf-card.origins-mode{border-color:rgba(56,189,248,.38);box-shadow:inset 3px 0 0 #38bdf8}
+  .tf-card.origins-mode .tf-stats{background:rgba(56,189,248,.14);color:#7dd3fc;border-color:rgba(56,189,248,.3)}
+  .tf-card.origins-mode .tf-btn-primary{background:linear-gradient(135deg,#38bdf8 0%,#6366f1 100%) !important;color:#fff !important;box-shadow:0 8px 20px rgba(56,189,248,.24) !important}
+  .tf-card.origins-mode .tf-cat:hover{border-color:rgba(56,189,248,.58)}
+  .tf-card.origins-mode .tf-cat.active{background:rgba(56,189,248,.2);border-color:#38bdf8;color:#f0f9ff}
+  .tf-card.origins-mode .tf-active-box{border-color:rgba(56,189,248,.3)}
+  .tf-card.origins-mode .tf-item:hover{border-color:rgba(56,189,248,.45)}
+  .tf-card.origins-mode .tf-item.selected{border-color:#38bdf8;background:rgba(56,189,248,.1)}
+  .tf-card.origins-mode .tf-mini-btn.go{border-color:rgba(56,189,248,.55);color:#7dd3fc}
+  .tf-card.origins-mode .tf-msg.ok{color:#7dd3fc}
+  .tf-card.myths-mode{border-color:rgba(168,85,247,.38);box-shadow:inset 3px 0 0 #a855f7}
+  .tf-card.myths-mode .tf-stats{background:rgba(168,85,247,.14);color:#d8b4fe;border-color:rgba(168,85,247,.3)}
+  .tf-card.myths-mode .tf-btn-primary{background:linear-gradient(135deg,#a855f7 0%,#ec4899 100%) !important;color:#fff !important;box-shadow:0 8px 20px rgba(168,85,247,.25) !important}
+  .tf-card.myths-mode .tf-cat:hover{border-color:rgba(168,85,247,.58)}
+  .tf-card.myths-mode .tf-cat.active{background:rgba(168,85,247,.2);border-color:#c084fc;color:#faf5ff}
+  .tf-card.myths-mode .tf-active-box{border-color:rgba(168,85,247,.3)}
+  .tf-card.myths-mode .tf-item:hover{border-color:rgba(168,85,247,.45)}
+  .tf-card.myths-mode .tf-item.selected{border-color:#c084fc;background:rgba(168,85,247,.1)}
+  .tf-card.myths-mode .tf-mini-btn.go{border-color:rgba(168,85,247,.55);color:#e9d5ff}
+  .tf-card.myths-mode .tf-msg.ok{color:#d8b4fe}
   .tf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .tf-title-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .tf-title{font-family:'Fraunces',serif;font-size:17px;font-weight:560;letter-spacing:-.02em}
@@ -689,6 +717,16 @@
         <span>03 · THERAPY LAB</span>
         <strong>Her Gün Yeni Bir Bilgi</strong>
         <em>Hazır havuzdan seç ya da kendi bilgini yaz. Sakin Therapy tonuyla 5 sahneye bölüp hemen üret.</em>
+      </button>
+      <button type="button" class="start-card origins-daily" onclick="openOriginsDailyFact()">
+        <span>04 · KÖKEN NİŞİ</span>
+        <strong>Eşyaların &amp; Alışkanlıkların Bilinmeyen Kökeni</strong>
+        <em>Günlük eşyaların tasarım sırlarını ve alışkanlıkların kökenini hazır havuzdan seç ya da kendi konunu yaz.</em>
+      </button>
+      <button type="button" class="start-card myths-daily" onclick="openMythsDailyFact()">
+        <span>05 · GERÇEK NİŞİ</span>
+        <strong>Efsaneler vs. Gerçekler</strong>
+        <em>Doğru sanılan yaygın efsaneler ile bilimsel ve tarihsel gerçekleri 5 sahnede net biçimde ayırıp üret.</em>
       </button>
     </div>
   </div>
@@ -1094,6 +1132,108 @@
           <div class="tf-cats" id="cfCatBar"></div>
           <div class="tf-pool" id="cfPoolList"></div>
           <div class="tf-msg" id="cfStatusMsg"></div>
+        </div>
+      </div>
+      <div class="tf-card origins-mode" id="originsDailyCard" style="display:none">
+        <div class="tf-head">
+          <div class="tf-title-wrap">
+            <span class="tf-title ch-origins">Eşyaların &amp; Alışkanlıkların Bilinmeyen Kökeni</span>
+            <span class="tf-stats" id="ofStats">Hazır: 0 · Kullanıldı: 0</span>
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" id="ofToggleBtn" onclick="toggleOriginsDailyPanel()">Gizle</button>
+          </div>
+        </div>
+        <div class="tf-body" id="originsDailyBody">
+          <div class="tool-desc" style="margin:0">
+            Hazır havuzdan günlük bir eşya veya alışkanlık kökeni seç ya da kendi konunu yaz. Aydınlık, nesne ve detayı somutlaştıran bilgilendirici tonla otomatik 5 sahneye (Giriş Kancası → Kökeni Açma → Tasarım/Tarih Detayı → Neden Hâlâ Böyle → Kapanış) bölünüp aşağıdaki kutulara dolar.
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickTodayOriginsFact()">Günün Kökeni</button>
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickRandomOriginsFact()">Rastgele Yeni Köken</button>
+            <select class="tool-input tf-lang-select" id="ofNarrationLang" onchange="onOriginsLangChange()" title="5 sahne anlatım dili">
+              <option value="en" selected>Anlatım: English (Global)</option>
+              <option value="tr">Anlatım: Türkçe</option>
+            </select>
+            <label class="tf-filter">
+              <input type="checkbox" id="ofHideUsed" onchange="toggleOriginsHideUsed()" />
+              Kullanılanları gizle
+            </label>
+          </div>
+          <div>
+            <textarea class="tool-input" id="ofManualTopic" rows="2" maxlength="1000" placeholder="Kendi eşya veya alışkanlık kökenini yaz (örn. Kot pantolondaki küçük cep aslında ne için yapıldı?)…"></textarea>
+            <div class="tf-row" style="margin-top:8px">
+              <button type="button" class="tool-btn tf-btn-primary" id="ofBuildBtn" onclick="buildOriginsDailyScenes()">5 Sahneye Böl ve Doldur</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="ofSaveCustomBtn" onclick="saveManualOriginsFact()">Havuza Kaydet</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="ofQuickVoiceBtn" onclick="quickVoiceOriginsDaily()" style="display:none">Sesi Dinle</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="ofQuickProduceBtn" onclick="quickProduceOriginsDaily()" style="display:none">Kuyruğa Ekle ve Üret</button>
+            </div>
+          </div>
+          <div class="tf-active-box" id="ofActiveBox" style="display:none">
+            <div class="tf-active-top">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="tf-pill" id="ofActiveCat">Köken</span>
+                <span class="tf-active-title" id="ofActiveTitle"></span>
+                <span class="tf-pill used" id="ofActiveUsedPill" style="display:none">Kullanıldı</span>
+              </div>
+              <button type="button" class="tf-mini-btn" id="ofActiveMarkBtn" onclick="toggleActiveOriginsUsed()">Kullanıldı İşaretle</button>
+            </div>
+            <div class="tf-active-text" id="ofActiveText"></div>
+          </div>
+          <div class="tf-cats" id="ofCatBar"></div>
+          <div class="tf-pool" id="ofPoolList"></div>
+          <div class="tf-msg" id="ofStatusMsg"></div>
+        </div>
+      </div>
+      <div class="tf-card myths-mode" id="mythsDailyCard" style="display:none">
+        <div class="tf-head">
+          <div class="tf-title-wrap">
+            <span class="tf-title ch-myths">Efsaneler vs. Gerçekler</span>
+            <span class="tf-stats" id="mfStats">Hazır: 0 · Kullanıldı: 0</span>
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" id="mfToggleBtn" onclick="toggleMythsDailyPanel()">Gizle</button>
+          </div>
+        </div>
+        <div class="tf-body" id="mythsDailyBody">
+          <div class="tool-desc" style="margin:0">
+            Hazır havuzdan doğru sanılan bir efsane seç ya da kendi konunu yaz. Aydınlık, efsane ile gerçeği net biçimde ayıran bilgilendirici tonla otomatik 5 sahneye (Yaygın Efsane → Gerçek Ne? → Kanıt → Neden Yanlış Biliniyor? → Kapanış) bölünüp aşağıdaki kutulara dolar.
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickTodayMythsFact()">Günün Gerçeği</button>
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickRandomMythsFact()">Rastgele Yeni Efsane</button>
+            <select class="tool-input tf-lang-select" id="mfNarrationLang" onchange="onMythsLangChange()" title="5 sahne anlatım dili">
+              <option value="en" selected>Anlatım: English (Global)</option>
+              <option value="tr">Anlatım: Türkçe</option>
+            </select>
+            <label class="tf-filter">
+              <input type="checkbox" id="mfHideUsed" onchange="toggleMythsHideUsed()" />
+              Kullanılanları gizle
+            </label>
+          </div>
+          <div>
+            <textarea class="tool-input" id="mfManualTopic" rows="2" maxlength="1000" placeholder="Kendi efsane vs. gerçek konunu yaz (örn. Japon balıklarının hafızası gerçekten 3 saniye mi?)…"></textarea>
+            <div class="tf-row" style="margin-top:8px">
+              <button type="button" class="tool-btn tf-btn-primary" id="mfBuildBtn" onclick="buildMythsDailyScenes()">5 Sahneye Böl ve Doldur</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="mfSaveCustomBtn" onclick="saveManualMythsFact()">Havuza Kaydet</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="mfQuickVoiceBtn" onclick="quickVoiceMythsDaily()" style="display:none">Sesi Dinle</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="mfQuickProduceBtn" onclick="quickProduceMythsDaily()" style="display:none">Kuyruğa Ekle ve Üret</button>
+            </div>
+          </div>
+          <div class="tf-active-box" id="mfActiveBox" style="display:none">
+            <div class="tf-active-top">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="tf-pill" id="mfActiveCat">Gerçek</span>
+                <span class="tf-active-title" id="mfActiveTitle"></span>
+                <span class="tf-pill used" id="mfActiveUsedPill" style="display:none">Kullanıldı</span>
+              </div>
+              <button type="button" class="tf-mini-btn" id="mfActiveMarkBtn" onclick="toggleActiveMythsUsed()">Kullanıldı İşaretle</button>
+            </div>
+            <div class="tf-active-text" id="mfActiveText"></div>
+          </div>
+          <div class="tf-cats" id="mfCatBar"></div>
+          <div class="tf-pool" id="mfPoolList"></div>
+          <div class="tf-msg" id="mfStatusMsg"></div>
         </div>
       </div>
       <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:420px">Görüntü tarzı
@@ -6820,9 +6960,13 @@ function setTherapyStatus(text, kind) {
 function setReelSceneLabels(dailyMode) {
   const labels = dailyMode === "chaos"
     ? CHAOS_SCENE_LABELS_DAILY
-    : dailyMode
-      ? THERAPY_SCENE_LABELS_DAILY
-      : THERAPY_SCENE_LABELS_DEFAULT;
+    : dailyMode === "origins"
+      ? ORIGINS_SCENE_LABELS_DAILY
+      : dailyMode === "myths"
+        ? MYTHS_SCENE_LABELS_DAILY
+        : dailyMode
+          ? THERAPY_SCENE_LABELS_DAILY
+          : THERAPY_SCENE_LABELS_DEFAULT;
   for (let i = 0; i < 5; i++) {
     const span = document.getElementById("reelSceneLabel" + (i + 1));
     if (span) span.textContent = labels[i];
@@ -6831,16 +6975,9 @@ function setReelSceneLabels(dailyMode) {
 
 function onReelChannelChange() {
   const ch = String((document.getElementById("reelChannel") || {}).value || "epoch");
-  syncReelDailyPanels(ch);
-  if (ch === "therapy") {
-    const st = readTherapyDailyState();
-    if (st.collapsed) {
-      saveTherapyDailyState({ collapsed: false });
-    }
-    renderTherapyDailyUi();
-    if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel !== "chaos") setReelSceneLabels(true);
-    else setReelSceneLabels(false);
-  } else if (ch === "chaos") {
+  if (ch === "chaos") {
+    activeDailyNiche = "chaos";
+    syncReelDailyPanels("chaos");
     const st = readChaosDailyState();
     if (st.collapsed) {
       saveChaosDailyState({ collapsed: false });
@@ -6849,7 +6986,27 @@ function onReelChannelChange() {
     if (!cfSelectedId) pickTodayChaosFact(true);
     if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === "chaos") setReelSceneLabels("chaos");
     else setReelSceneLabels(false);
+  } else if (ch === "therapy") {
+    const target = (activeDailyNiche === "origins" || activeDailyNiche === "myths") ? activeDailyNiche : "therapy";
+    activeDailyNiche = target;
+    syncReelDailyPanels(target);
+    if (target === "therapy") {
+      const st = readTherapyDailyState();
+      if (st.collapsed) saveTherapyDailyState({ collapsed: false });
+      renderTherapyDailyUi();
+    } else if (target === "origins") {
+      renderOriginsDailyUi();
+    } else if (target === "myths") {
+      renderMythsDailyUi();
+    }
+    if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === target) {
+      setReelSceneLabels(target === "therapy" ? true : target);
+    } else {
+      setReelSceneLabels(false);
+    }
   } else {
+    activeDailyNiche = "therapy";
+    syncReelDailyPanels("therapy");
     setReelSceneLabels(false);
   }
 }
@@ -6891,6 +7048,7 @@ function openTherapyDailyFact() {
   showReelStep("story");
   const ch = document.getElementById("reelChannel");
   if (ch) ch.value = "therapy";
+  activeDailyNiche = "therapy";
   syncReelDailyPanels("therapy");
   saveTherapyDailyState({ collapsed: false });
   renderTherapyDailyUi();
@@ -7073,7 +7231,7 @@ function renderTherapyDailyUi() {
 
   const quickVoice = document.getElementById("tfQuickVoiceBtn");
   const quickProd = document.getElementById("tfQuickProduceBtn");
-  const hasDailyPlan = Boolean(reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel !== "chaos");
+  const hasDailyPlan = Boolean(reelPlan && reelPlan.fromDailyFact && (!reelPlan.dailyFactChannel || reelPlan.dailyFactChannel === "therapy"));
   if (quickVoice) quickVoice.style.display = hasDailyPlan ? "inline-block" : "none";
   if (quickProd) quickProd.style.display = hasDailyPlan ? "inline-block" : "none";
 
@@ -7234,9 +7392,11 @@ function applyTherapyFiveScenes(bundle, sourceItem) {
   if (hookBox && bundle.hook) hookBox.value = String(bundle.hook).trim();
   if (capBox && bundle.caption) capBox.value = String(bundle.caption).trim();
 
+  activeDailyNiche = "therapy";
   syncReelDailyPanels("therapy");
   renderTherapyDailyUi();
   renderChaosDailyUi();
+  if (typeof renderOtherDailyPanels === "function") renderOtherDailyPanels("");
 }
 
 function syncTherapyDailyScenesIntoPlan() {
@@ -8145,17 +8305,18 @@ function setChaosStatus(text, kind) {
   el.className = "tf-msg" + (kind === "ok" ? " ok" : kind === "err" ? " err" : "");
 }
 
-function syncReelDailyPanels(channel) {
-  const ch = String(channel || (document.getElementById("reelChannel") || {}).value || "epoch");
-  const tfCard = document.getElementById("therapyDailyCard");
-  const cfCard = document.getElementById("chaosDailyCard");
-  if (ch === "chaos") {
-    if (tfCard) tfCard.style.display = "none";
-    if (cfCard) cfCard.style.display = "block";
-  } else {
-    if (cfCard) cfCard.style.display = "none";
-    if (tfCard) tfCard.style.display = "block";
-  }
+function syncReelDailyPanels(mode) {
+  const raw = String(mode || activeDailyNiche || (document.getElementById("reelChannel") || {}).value || "therapy");
+  const target = (raw === "chaos" || raw === "origins" || raw === "myths") ? raw : "therapy";
+  const cards = {
+    therapy: document.getElementById("therapyDailyCard"),
+    chaos: document.getElementById("chaosDailyCard"),
+    origins: document.getElementById("originsDailyCard"),
+    myths: document.getElementById("mythsDailyCard")
+  };
+  Object.keys(cards).forEach((key) => {
+    if (cards[key]) cards[key].style.display = (key === target) ? "block" : "none";
+  });
 }
 
 function toggleChaosDailyPanel() {
@@ -8195,6 +8356,7 @@ function openChaosDailyFact() {
   showReelStep("story");
   const ch = document.getElementById("reelChannel");
   if (ch) ch.value = "chaos";
+  activeDailyNiche = "chaos";
   syncReelDailyPanels("chaos");
   saveChaosDailyState({ collapsed: false });
   renderChaosDailyUi();
@@ -8525,8 +8687,10 @@ function applyChaosFiveScenes(bundle, sourceItem) {
   if (hookBox && bundle.hook) hookBox.value = String(bundle.hook).trim();
   if (capBox && bundle.caption) capBox.value = String(bundle.caption).trim();
 
+  activeDailyNiche = "chaos";
   renderChaosDailyUi();
   renderTherapyDailyUi();
+  if (typeof renderOtherDailyPanels === "function") renderOtherDailyPanels("");
 }
 
 async function buildChaosDailyScenes() {
@@ -8601,6 +8765,1904 @@ function quickProduceChaosDaily() {
   enqueueReelScenes();
 }
 
+/* ============================================================
+   04 · EŞYALARIN & ALIŞKANLIKLARIN BİLİNMEYEN KÖKENİ
+   03 · Therapy Lab ile birebir aynı mantık ve 5-sahne akışı.
+   ============================================================ */
+const ORIGINS_DAILY_STORAGE_KEY = "origins_daily_facts_v1";
+const ORIGINS_SCENE_LABELS_DAILY = [
+  "Sahne 1 · Giriş Kancası",
+  "Sahne 2 · Kökeni Açma",
+  "Sahne 3 · Tasarım / Tarih Detayı",
+  "Sahne 4 · Neden Hâlâ Böyle",
+  "Sahne 5 · Kapanış"
+];
+
+const ORIGINS_DAILY_FACTS = [
+  {
+    id: "of-jeans-tiny-pocket",
+    category: "Günlük Eşyalar",
+    title: "Kot pantolondaki küçücük cep aslında ne için tasarlandı?",
+    fact: "Kot pantolonun sağ ön cebindeki o minik cep 1873'te bozuk para değil, kovboyların ve madencilerin cep saatlerini kırmadan taşıması için yapıldı.",
+    opening: "That tiny pocket on your jeans was never meant for coins at all.",
+    hook: "The real reason jeans have that tiny pocket 👖",
+    caption: "Levi Strauss added the fifth pocket in 1873 to protect pocket watches—and the design outlived the watch itself. #designhistory #origins #everydayobjects #facts #curiosity",
+    scenes_tr: [
+      "Kot pantolonundaki o küçücük cep hiçbir zaman bozuk para koyman için tasarlanmadı.",
+      "Bin sekiz yüz yetmiş üçte ilk kot pantolonlar dikildiğinde, bu bölme cep saatlerini korumak için eklendi.",
+      "Kovboylar ve demiryolu işçileri zincirli saatlerini kırılmadan taşıyabilmek için tam bu dar cebe yerleştiriyordu.",
+      "Kol saatleri yaygınlaşınca işlevi azaldı ama o minik cep kot tasarımının imzası olarak yüz elli yıldır kaldı.",
+      "Her gün giydiğin pantolon, aslında cebinde on dokuzuncu yüzyıldan kalma bir tasarım mirası taşıyor."
+    ],
+    scenes_en: [
+      "That tiny pocket on your jeans was never designed to hold loose coins.",
+      "When classic blue jeans debuted in 1873, makers added it specifically for pocket watches.",
+      "Ranchers and miners slipped chained watches inside so they would not scratch or shatter during work.",
+      "Wristwatches replaced pocket watches long ago, yet the fifth pocket stayed as a timeless design signature.",
+      "Every time you pull on denim, you carry a piece of nineteenth-century engineering on your hip."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of crisp blue denim jeans showing the small fifth pocket in natural morning daylight, sharp fabric detail, zero text, no watermark",
+      "Bright crisp studio tabletop photograph of a gleaming brass antique pocket watch resting neatly beside folded blue denim fabric in clear window light, zero text, no watermark",
+      "Clean sunlit vertical editorial photograph of a gloved craftsperson tucking a brass pocket watch gently into a sturdy denim pocket outdoors in warm daylight, zero text, no watermark",
+      "Bright modern minimalist flat-lay photograph of crisp blue jeans beside a modern minimalist wristwatch on a clean oak table in balanced studio light, zero text, no watermark",
+      "Uplifting bright vertical photograph of a person wearing fresh blue denim jeans walking down a sunny city street in crisp natural daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-pen-cap-hole",
+    category: "Tasarım Sırları",
+    title: "Tükenmez kalem kapağının ucundaki minik delik hayat kurtarıyor",
+    fact: "Tükenmez kalem kapaklarındaki o küçük delik mürekkebi kurutmamak için değil, kapak yanlışlıkla yutulursa hava geçişini sürdürmek için tasarlandı.",
+    opening: "The tiny hole at the tip of a ballpoint pen cap is a lifesaving feature.",
+    hook: "Why ballpoint pen caps have a hole at the top 🖊️",
+    caption: "Added in 1991 by BIC engineers, that small opening allows airflow if a cap is accidentally swallowed. #design #safety #everydayobjects #engineering #origins",
+    scenes_tr: [
+      "Tükenmez kalem kapağının tepesindeki o küçücük deliğin mürekkep için yapıldığını sanıyorsan yanılıyorsun.",
+      "Aslında bu detay bin dokuz yüz doksan birde tamamen insan hayatını korumak için eklendi.",
+      "Kalem kapağını ağzında tutarken yanlışlıkla yutan bir kişinin nefes borusu tamamen tıkanmasın diye hava kanalı bırakıldı.",
+      "Bu küçücük açıklık, acil yardım gelene kadar akciğerlere hava geçişini sürdürebiliyor.",
+      "Bazen fark etmediğimiz en basit plastik tasarım detayı bile dünyanın en akıllı güvenlik mühendisliğidir."
+    ],
+    scenes_en: [
+      "The tiny hole at the tip of a ballpoint pen cap has nothing to do with keeping ink fresh.",
+      "Engineers introduced it in 1991 as a quiet, lifesaving safety feature.",
+      "If someone chewing a pen cap accidentally swallows it, the vent keeps air flowing past the blockage.",
+      "That millimeter-wide channel gives doctors precious extra minutes to help safely.",
+      "Some of the smartest engineering on Earth hides inside the cheapest object on your desk."
+    ],
+    image_prompts: [
+      "Clean bright vertical macro studio photograph of a translucent modern ballpoint pen cap highlighting the small circular vent hole at its tip in crisp studio daylight, zero text, no watermark",
+      "Bright editorial vertical photograph of an industrial designer sketching clean geometric product outlines at a sunlit white studio table, natural light, zero text, no watermark",
+      "Crisp bright studio scientific visual metaphor of clear air streamlines flowing smoothly through a clean translucent hollow cylinder on a bright white backdrop, zero text, no watermark",
+      "Clean bright vertical editorial photograph of a tidy sunlit school desk with neat pens and blank notebooks in soft morning window light, zero text, no watermark",
+      "Uplifting bright close-up photograph of a hand clicking a sleek modern pen gently over a bright wooden desk in warm daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-airplane-window-hole",
+    category: "Tasarım Sırları",
+    title: "Uçak penceresindeki iğne deliği ne işe yarıyor?",
+    fact: "Uçak camındaki o minicik delik 'bleed hole' olarak adlandırılır; çok katmanlı camlar arasındaki kabin basıncını dengeleyip dış camın yükü taşımasını sağlar.",
+    opening: "That pinhole in every airplane window quietly protects you at thirty thousand feet.",
+    hook: "What the tiny hole in airplane windows really does ✈️",
+    caption: "Known as a bleed hole, it balances cabin pressure across three acrylic panes and prevents fogging. #aviation #design #engineering #travel #origins",
+    scenes_tr: [
+      "Uçak penceresinin alt kısmında duran o minicik iğne deliğine bakıp hiç merak ettin mi?",
+      "Aslında baktığın pencere tek cam değil, üç ayrı akrilik katmandan oluşan bir güvenlik kalkanıdır.",
+      "Ortadaki camda bulunan bu 'dengeleme deliği', kabin basıncını katmanlar arasında eşitler ve asıl yükü en güçlü dış cama verir.",
+      "Aynı delik ayrıca nemin dışarı atılmasını sağlayarak camın buğulanıp buzlanmasını önler.",
+      "Bir sonraki uçuşunda bulutlara bakarken, o küçücük deliğin sessizce basıncı dengelediğini hatırlayacaksın."
+    ],
+    scenes_en: [
+      "Ever stare at the tiny pinhole near the bottom of an airplane window and wonder why it is there?",
+      "Every airplane window actually has three separate acrylic panes protecting the cabin.",
+      "That tiny bleed hole sits in the middle pane, equalizing air pressure so the tough outer pane carries the full load.",
+      "It also lets trapped moisture escape so the glass stays crystal clear instead of frosting over.",
+      "Next time you watch clouds roll by, remember that pinhole is quietly keeping the view safe."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of an oval airplane cabin window overlooking fluffy white clouds and bright blue sky, highlighting the tiny pinhole at the bottom, crisp daylight, zero text, no watermark",
+      "Crisp bright studio visual metaphor of three parallel transparent acrylic plates arranged neatly in bright sunlit studio light showing clear layered depth, zero text, no watermark",
+      "Bright editorial vertical photograph of a calm traveler smiling softly while looking out a sunlit airplane window above bright sunlit clouds, natural colors, zero text, no watermark",
+      "Clean bright macro photograph of crystal-clear sunlight shining through spotless airplane glass with golden horizon clouds outside, zero text, no watermark",
+      "Uplifting bright vertical photograph of a sleek passenger airplane wing gliding smoothly above bright sunlit clouds in a clear blue sky, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-keyboard-qwerty",
+    category: "Günlük Eşyalar",
+    title: "Klavye harfleri neden alfabetik değil de QWERTY diziliminde?",
+    fact: "QWERTY dizilimi 1870'lerde mekanik daktilolarda sık yan yana basılan harf kollarının birbirine takılıp sıkışmasını önlemek için geliştirildi.",
+    opening: "Your phone keyboard is still shaped by a mechanical jam from the 1870s.",
+    hook: "Why keyboards are QWERTY instead of A-B-C ⌨️",
+    caption: "Christopher Sholes separated common letter pairs so steel typewriter arms wouldn't clash—and we never switched back. #designhistory #qwerty #tech #origins #habits",
+    scenes_tr: [
+      "Telefonunda her gün kullandığın klavyenin düzeni, yüz elli yıl önceki mekanik bir arıza yüzünden böyle.",
+      "İlk daktilolar alfabetik sırayla yapılmıştı ama hızlı yazıldığında metal harf kolları birbirine çarpıp sıkışıyordu.",
+      "Mucit Christopher Sholes sık kullanılan harfleri birbirinden ayırarak bin sekiz yüz yetmişlerde QWERTY düzenini oluşturdu.",
+      "Artık metal kollar yok ama milyonlarca insanın parmak hafızası bu düzene alıştığı için hiç değişmedi.",
+      "Modern dokunmatik ekranında bile aslında on dokuzuncu yüzyıldan kalma bir daktilo çözümüyle yazıyorsun."
+    ],
+    scenes_en: [
+      "The keyboard on your sleek smartphone is still arranged to solve an 1870s typewriter jam.",
+      "Early mechanical typewriters used alphabetical keys, causing neighboring steel arms to collide and stick.",
+      "Inventor Christopher Sholes spaced frequent letter pairs apart, creating the classic QWERTY layout.",
+      "Even though modern screens have zero moving metal arms, global muscle memory kept the layout alive.",
+      "Every text you tap today echoes a clever fix invented for brass and steel machines."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of a sleek minimalist modern white mechanical keyboard on a sunlit wooden desk, crisp natural daylight, zero readable letters, no watermark",
+      "Bright crisp studio tabletop photograph of a restored vintage brass and cream mechanical typewriter showing its metallic typebars in clean sunlit window light, zero text, no watermark",
+      "Clean editorial macro photograph of neat silver typewriter striker arms fanned cleanly in bright daylight, shallow depth of field, zero text, no watermark",
+      "Warm bright vertical photograph of hands comfortably typing smoothly on a sleek modern laptop in a sunlit workspace, natural realistic colors, zero text, no watermark",
+      "Minimalist bright flat-lay photograph placing a sleek modern smartphone beside vintage mechanical gears on a clean white oak desk in daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-handshake-origin",
+    category: "Alışkanlıklar",
+    title: "El sıkışma alışkanlığı neden sağ elle ve sallayarak yapılır?",
+    fact: "Antik çağlarda el sıkışmak iki yabancının avuçlarında gizli silah taşımadığını göstermesinin ve kol yeninde bıçak olmadığını doğrulamasının barış işaretiydi.",
+    opening: "A polite handshake started as a clever ancient weapon check.",
+    hook: "Why humans shake hands—the real ancient reason 🤝",
+    caption: "Extending an open right hand proved peace, and a gentle shake confirmed nothing was hidden up the sleeve. #habits #history #origins #culture #etiquette",
+    scenes_tr: [
+      "Yeni biriyle tanıştığında refleks olarak sağ elini uzatmanın kökeni binlerce yıl öncesine dayanıyor.",
+      "Antik çağlarda çoğu insan silahını sağ eliyle tuttuğu için, boş sağ eli uzatmak 'barışçıl geliyorum' demekti.",
+      "Ellerin kısa bir hareketle yukarı aşağı sallanmasının ise kol yeninde gizli bir hançer olmadığını göstermek için doğduğu düşünülüyor.",
+      "Aradan binlerce yıl geçti, artık kimse kılıç taşımıyor ama güven göstergesi olarak bu jest hâlâ yaşıyor.",
+      "Her samimi el sıkışma, insanlık tarihinin en eski 'sana güveniyorum' işaretidir."
+    ],
+    scenes_en: [
+      "Reaching out your right hand to greet a stranger began thousands of years ago as a peace check.",
+      "In the ancient world, most weapons were held in the right hand, so extending an empty palm proved no threat.",
+      "Historians believe the gentle up-and-down shake even showed nothing sharp was hidden inside the sleeve.",
+      "Swords vanished centuries ago, yet the gesture stayed as humanity's universal sign of trust.",
+      "Every warm handshake today still carries an ancient promise of open, peaceful intent."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two smiling people shaking hands warmly in a sunlit modern courtyard, crisp natural daylight, zero text, no watermark",
+      "Bright crisp museum editorial photograph of a sunlit ancient Greek marble relief carving depicting two figures clasping right hands in peace, natural daylight, zero text, no watermark",
+      "Clean bright vertical close-up photograph of an open welcoming human hand extended warmly in natural morning window light, realistic skin tones, zero text, no watermark",
+      "Warm bright vertical photograph of two smiling business colleagues greeting each other comfortably in a bright airy modern office, natural colors, zero text, no watermark",
+      "Uplifting bright vertical photograph of diverse friendly people chatting happily outdoors in warm golden daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-clinking-glasses",
+    category: "Alışkanlıklar",
+    title: "Kadeh tokuşturma ve 'şerefe' geleneği nereden geliyor?",
+    fact: "İçecekleri tokuşturma geleneğinin kökeninde hem şölenlerde tüm beş duyuyu (görme, koklama, tatma, dokunma ve ses) birleştirmek hem de güven paylaşımı yer alır.",
+    opening: "Why do people instinctively tap their glasses together before taking a sip?",
+    hook: "Why we clink glasses together before drinking 🥂",
+    caption: "Tapping glasses adds sound to sight, smell, touch, and taste—turning a drink into a five-sense celebration. #traditions #habits #origins #culture #facts",
+    scenes_tr: [
+      "Kutlamalarda bardakları birbirine hafifçe vurup çınlatma alışkanlığı neredeyse tüm kültürlerde ortak.",
+      "Eski Avrupa şölenlerinde bu hareketin içeceğe beşinci duyuyu, yani sesi katmak için yapıldığı anlatılır.",
+      "Göz rengini görür, burun kokusunu alır, el bardağı tutar, dil tadar; çınlama sesiyle beş duyu tamamlanır.",
+      "Ayrıca bardakları yaklaştırıp göz teması kurmak, sofradaki dostluk ve karşılıklı güvenin simgesi hâline geldi.",
+      "Her küçük bardak çınlaması, bir anı sadece içmek değil birlikte kutlamak için doğmuş eski bir ritüel."
+    ],
+    scenes_en: [
+      "Across almost every culture, people instinctively tap their glasses together before taking the first sip.",
+      "One classic origin comes from old European banquets designed to engage all five human senses at once.",
+      "You see the drink, smell the aroma, hold the glass, taste the flavor—and the crisp chime adds sound.",
+      "Bringing glasses close while making eye contact also became a warm symbol of shared trust at the table.",
+      "That cheerful clink turns an ordinary sip into a tiny celebration of being together."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two sparkling clear crystal glasses of golden sparkling juice gently clinking in warm sunlit outdoor terrace light, crisp natural clarity, zero text, no watermark",
+      "Bright crisp macro photograph of sunlit bubbles rising cleanly inside clear glass tumblers on a sunlit linen banquet table, natural daylight, zero text, no watermark",
+      "Warm bright vertical photograph of smiling friends making warm eye contact across a sunlit wooden dinner table raising glasses joyfully, natural colors, zero text, no watermark",
+      "Clean bright minimalist studio photograph of a sunlit crystal glass casting shimmering light patterns on a clean white surface, zero text, no watermark",
+      "Uplifting bright vertical photograph of a happy outdoor afternoon gathering with fresh citrus drinks on a sunlit garden table, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-keyboard-f-j-bumps",
+    category: "Tasarım Sırları",
+    title: "Klavyedeki F ve J tuşlarının üstündeki minik çıkıntılar",
+    fact: "F ve J tuşlarındaki kabartmalar 2002'de patentlendi; gözünü ekrandan ayırmadan iki işaret parmağını doğru başlangıç noktasına yerleştirmeni sağlar.",
+    opening: "Those two tiny bumps on your keyboard were patented to guide your fingers blind.",
+    hook: "Why F and J keys have tiny raised bumps ⌨️",
+    caption: "Patented in 2002 by June Botich, those tactile ridges anchor touch-typists without ever looking down. #design #everydayobjects #ergonomics #origins #tech",
+    scenes_tr: [
+      "Klavyene dokunduğunda F ve J tuşlarının üzerindeki o iki küçücük kabartmayı mutlaka hissetmişsindir.",
+      "Bu dokunsal işaretler, gözünü ekrandan hiç ayırmadan parmaklarını doğru yere oturtabilmen için tasarlandı.",
+      "Sol işaret parmağın F'ye, sağ işaret parmağın J'ye değdiğinde diğer sekiz parmağın da otomatik olarak kendi sırasına yerleşir.",
+      "Aynı tasarım fikri telefon tuşlarındaki ve hesap makinelerindeki beş rakamının üzerindeki minik noktada da kullanılır.",
+      "Küçücük bir kabartma, insan elinin bakmadan bile dünyayı okuyabilmesi için yapılmış sessiz bir pusuladır."
+    ],
+    scenes_en: [
+      "Run your fingers across any keyboard and you will feel two tiny raised ridges on F and J.",
+      "Those tactile bumps were patented to anchor your hands on the home row without looking down.",
+      "When your index fingers feel those two marks, all eight remaining fingers naturally fall into place.",
+      "You can spot the same smart touch-guide on the center number five of calculators and keypads.",
+      "Two tiny dots of plastic act like a quiet compass guiding millions of hands every second."
+    ],
+    image_prompts: [
+      "Clean bright macro vertical photograph of sleek modern light-gray keyboard keys illuminated by angled morning window light clearly showing two tiny tactile home-row bumps, zero readable letters, no watermark",
+      "Bright editorial vertical photograph of hands poised naturally over a clean sunlit modern laptop keyboard typing effortlessly, natural daylight, zero text, no watermark",
+      "Crisp bright studio macro photograph of fingertips gently touching clean textured minimalist ceramic keys in balanced studio light, zero text, no watermark",
+      "Clean bright flat-lay photograph of a sleek minimalist numeric keypad and notebook on a sunlit wooden office desk, realistic colors, zero text, no watermark",
+      "Uplifting bright vertical photograph of a relaxed focused writer smiling at a sunlit modern desk with clean daylight streaming through windows, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-pot-handle-hole",
+    category: "Günlük Eşyalar",
+    title: "Tencere ve tava sapındaki deliğin gizli ikinci görevi",
+    fact: "Tava sapındaki delik sadece duvara asmak için değil, yemek karıştırırken kirlenen tahta kaşığı tezgâha koymadan dik biçimde tutmak için de kullanılır.",
+    opening: "The hole in your frying pan handle does far more than hang on a kitchen hook.",
+    hook: "The clever second use of a frying pan handle hole 🍳",
+    caption: "Slide your wooden spoon handle straight through that slot so sauce drips right back into the pan. #kitchen #design #everydayobjects #origins #lifetips",
+    scenes_tr: [
+      "Tava ve tencere saplarının ucundaki deliği sadece mutfak duvarına asmak için mi sanıyordun?",
+      "Aslında bu basit açıklığın yemek yaparken çok işe yarayan ikinci bir görevi daha var.",
+      "Yemeği karıştırdığın tahta kaşığın sapını bu delikten geçirdiğinde, kaşık doğrudan tavanın üzerinde dengede durur.",
+      "Böylece soslar tezgâha değil tekrar tencerenin içine damlar ve mutfağın tertemiz kalır.",
+      "İyi mutfak tasarımı, tek bir küçücük oyukla iki günlük derdi aynı anda sessizce çözer."
+    ],
+    scenes_en: [
+      "Most people think the hole in a frying pan handle is only for hanging it on a wall.",
+      "It actually pulls double duty right while you are cooking dinner.",
+      "Slide the handle of your wooden stirring spoon through that slot, and it balances neatly above the pan.",
+      "Any drips fall straight back into the meal instead of staining your kitchen counter.",
+      "Smart everyday design solves two tiny daily annoyances with one simple cut."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a gleaming stainless steel frying pan on a sunlit modern kitchen stove with a wooden spoon resting neatly through the handle hole, crisp daylight, zero text, no watermark",
+      "Bright crisp studio tabletop photograph of clean modern copper and steel cookware hanging neatly in a sunlit minimalist kitchen, realistic colors, zero text, no watermark",
+      "Warm bright macro photograph of a clean beechwood cooking spoon balanced securely in the oval slot of a shiny steel pan handle in natural morning light, zero text, no watermark",
+      "Clean sunlit editorial photograph of a spotless bright marble kitchen countertop with fresh herbs and tidy cooking utensils, crisp natural light, zero text, no watermark",
+      "Uplifting bright vertical photograph of a smiling home cook stirring a colorful fresh vegetable pan in a sunlit airy kitchen, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-button-side-shirts",
+    category: "Gündelik Detaylar",
+    title: "Kadın ve erkek gömlek düğmeleri neden farklı taraftadır?",
+    fact: "Erkek gömleklerinde düğmeler sağda, kadın gömleklerinde ise soldadır; kökeni yüzyıllar önce varlıklı kadınların hizmetçiler tarafından giydirilmesine dayanır.",
+    opening: "Ever notice men's and women's shirt buttons sit on opposite sides?",
+    hook: "Why shirt buttons sit on opposite sides 👔",
+    caption: "A centuries-old tailoring habit from when wealthy women were dressed by assistants never went away. #fashionhistory #origins #everydayobjects #design #facts",
+    scenes_tr: [
+      "Erkek gömleklerinde düğmelerin sağda, kadın gömleklerinde ise solda olduğunu hiç fark ettin mi?",
+      "Bu kural modern bir moda tercihi değil, düğmelerin çok pahalı olduğu yüzyıllardan kalma bir terzilik geleneği.",
+      "Eskiden varlıklı kadınlar karmaşık elbiselerini yardımcılarının desteğiyle giyerdi; karşıdan bakan sağ elli yardımcının iliklemesi için düğmeler sol tarafa dikildi.",
+      "Erkekler ise kendi ceket ve gömleklerini sağ elleriyle tek başlarına iliklediği için düğmeler sağda kaldı.",
+      "Bugün herkes kendi giyiniyor ama yüzyıllık terzi kalıbı gardırobunda sessizce yaşamaya devam ediyor."
+    ],
+    scenes_en: [
+      "Have you ever noticed men's shirt buttons sit on the right while women's sit on the left?",
+      "This quirk dates back centuries to when buttons were luxury items worn mostly by the wealthy.",
+      "Wealthy women were often dressed by servants, so tailors put buttons on the left for a right-handed helper facing them.",
+      "Men typically buttoned their own coats with their right hand, keeping men's buttons on the right.",
+      "Everyone dresses themselves today, yet that centuries-old tailoring pattern still hangs in every closet."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of two crisp freshly pressed cotton shirts—one sky blue, one crisp white—side by side on a sunlit tailor table showing clean pearl buttons, zero text, no watermark",
+      "Bright crisp studio tabletop photograph of pearlescent sewing buttons, linen thread spools, and brass tailor shears in clear morning window light, zero text, no watermark",
+      "Clean sunlit editorial vertical photograph of a skilled tailor neatly stitching a crisp cotton cuff at a bright studio workbench, realistic colors, zero text, no watermark",
+      "Warm bright vertical photograph of a neatly organized minimalist sunlit wardrobe displaying crisp cotton shirts in natural daylight, zero text, no watermark",
+      "Uplifting bright vertical photograph of a smiling person buttoning a fresh crisp linen shirt beside a sunny bedroom window, natural light, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-clock-clockwise",
+    category: "Gündelik Detaylar",
+    title: "Saatler neden hep sağa doğru (saat yönünde) döner?",
+    fact: "Mekanik saatler Kuzey Yarımküre'de icat edildi; güneş saatlerinin gölgesi kuzey yarımkürede soldan sağa doğru döndüğü için saat ibreleri bu yönü kopyaladı.",
+    opening: "Clocks move clockwise simply because of where the first sundials were built.",
+    hook: "Why clocks tick clockwise and not the other way 🕰️",
+    caption: "In the Northern Hemisphere, a sundial's shadow sweeps left to right—early clockmakers simply matched the sun. #time #origins #science #history #everydayobjects",
+    scenes_tr: [
+      "Dünyadaki tüm saat ibrelerinin neden sağa doğru döndüğünü hiç düşündün mü?",
+      "Bunun sebebi mekanik saatlerden çok önce kullanılan güneş saatleriydi.",
+      "Kuzey Yarımküre'de güneş gökyüzünde doğudan batıya ilerlerken, güneş saatinin gölgesi soldan sağa doğru döner.",
+      "İlk mekanik saat ustaları Avrupa'da yaşadığı için ibreleri insanların zaten alıştığı bu gölge yönünde tasarladı.",
+      "Mekanik saat Güney Yarımküre'de icat edilseydi, bugün tüm dünya saat yönünü tam tersi kabul edecekti."
+    ],
+    scenes_en: [
+      "Ever wonder why every clock hand on Earth sweeps to the right instead of the left?",
+      "The answer comes straight from the shadows of ancient sundials.",
+      "In the Northern Hemisphere, as the sun crosses the southern sky, a sundial's shadow rotates left to right.",
+      "When early mechanical clocks were built in Europe, makers simply copied that familiar shadow path.",
+      "Had mechanical clocks been invented in the Southern Hemisphere, clockwise would run the exact opposite way."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of a classic sunlit stone garden sundial casting a crisp diagonal shadow across carved stone in clear morning sunlight, zero readable text, no watermark",
+      "Bright crisp studio tabletop photograph of a minimalist modern brass analog wall clock bathed in clean warm sunlight on a pale backdrop, realistic detail, zero text, no watermark",
+      "Clean sunlit vertical photograph of golden morning sun rays arcing peacefully over a bright sunlit botanical garden terrace, natural colors, zero text, no watermark",
+      "Bright editorial macro photograph of gleaming brass watchmaker gears arranged neatly on a sunlit clean wooden craft desk, zero text, no watermark",
+      "Uplifting bright vertical photograph of a sunlit European town square clock tower rising against a clear vivid blue sky, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-padlock-tiny-hole",
+    category: "Tasarım Sırları",
+    title: "Asma kilidin altındaki minik delik ne işe yarar?",
+    fact: "Asma kilidin anahtar deliğinin yanındaki küçük delik hem yağmur suyunun dışarı akıp pası önlemesi hem de gerektiğinde kilidi yağlayabilmek için vardır.",
+    opening: "That tiny extra hole under a padlock quietly saves it from rusting shut.",
+    hook: "What the tiny second hole on a padlock is for 🔒",
+    caption: "It drains rainwater out of the lock body and doubles as an easy port for lubricating oil. #design #everydayobjects #engineering #origins #facts",
+    scenes_tr: [
+      "Asma kilidin altına baktığında anahtar yuvasının yanında duran o küçücük deliği fark ettin mi?",
+      "Çoğu kişi onu üretim izi sanır ama aslında kilidin ömrünü uzatan iki akıllı görevi vardır.",
+      "Birincisi tahliye kanalıdır: Yağmurlu havalarda içeri sızan su buradan dışarı akar ve mekanizma paslanmaz.",
+      "İkincisi bakım noktasıdır: Kilit zor dönmeye başladığında birkaç damla yağ doğrudan bu delikten içeri verilir.",
+      "Dışarıda yıllarca yağmura dayanan bir kilidin sırrı, altındaki o toplu iğne başı kadar delikte saklı."
+    ],
+    scenes_en: [
+      "Look under a brass padlock and you will spot a tiny pinhole right next to the keyhole.",
+      "It is not a manufacturing flaw—it performs two clever jobs that keep the lock working for years.",
+      "First, it acts as a drain so rainwater escapes instead of freezing or rusting the pins inside.",
+      "Second, it serves as an oiling port whenever the lock needs a quick drop of lubricant.",
+      "One tiny hole at the bottom is why outdoor locks survive winters without seizing shut."
+    ],
+    image_prompts: [
+      "Clean bright vertical macro studio photograph of the underside of a gleaming solid brass padlock clearly showing the small circular drainage pinhole beside the keyhole in crisp studio light, zero text, no watermark",
+      "Bright editorial vertical photograph of a sturdy brass padlock hanging neatly on a sunlit painted wooden garden gate with fresh morning dew droplets, natural colors, zero text, no watermark",
+      "Crisp bright studio tabletop photograph of a small precision brass oil dropper resting beside a gleaming padlock on a clean oak workbench, natural daylight, zero text, no watermark",
+      "Clean bright macro photograph of golden sunlight sparkling across clean brushed brass metal hardware on a sunny outdoor latch, zero text, no watermark",
+      "Uplifting bright vertical photograph of a tidy sunlit workshop wall displaying neatly organized brass keys and tools in warm morning light, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-knock-on-wood",
+    category: "Alışkanlıklar",
+    title: "'Tahtaya vur' alışkanlığı nereden geliyor?",
+    fact: "İyi bir şey söyledikten sonra tahtaya vurma alışkanlığı, eski kültürlerde ağaçların koruyucu ruhlar barındırdığına inanılması ve şansı koruma ritüellerinden doğdu.",
+    opening: "Knocking on wood after good news is an ancient forest habit we still do indoors.",
+    hook: "Why people still knock on wood for good luck 🌳",
+    caption: "Long before wooden desks existed, people touched living tree trunks to thank nature and invite protection. #habits #traditions #history #origins #culture",
+    scenes_tr: [
+      "İyi bir şey söylediğinde farkında olmadan elini uzatıp masaya üç kez vurduğun oldu mu?",
+      "'Tahtaya vur' alışkanlığı modern bir refleks gibi görünse de kökleri binlerce yıllık doğa inançlarına uzanır.",
+      "Eski topluluklar büyük meşe ve dişbudak ağaçlarının koruyucu bir güç taşıdığına inanır, şükretmek için gövdelerine dokunurdu.",
+      "İnsanlar şehirlerde evlerin içine taşındığında, yaşayan ağacın yerini odadaki ahşap masa ve kapılar aldı.",
+      "Bugün masaya hafifçe vurduğunda aslında insanlığın doğayla kurduğu en eski alışkanlıklardan birini sürdürüyorsun."
+    ],
+    scenes_en: [
+      "Ever share good news and instinctively tap your knuckles twice on the nearest wooden table?",
+      "Knocking on wood feels casual today, yet it reaches back to ancient reverence for living trees.",
+      "Early cultures believed sturdy oaks and forest trees held protective spirits, so people touched bark for safety.",
+      "When life moved indoors, wooden tables and doorframes quietly stood in for living tree trunks.",
+      "Every casual tap on a desk carries a playful echo of humanity's oldest connection to the forest."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of a hand gently knocking with relaxed knuckles on a warm sunlit solid oak wooden table, crisp natural window light, zero text, no watermark",
+      "Bright sunlit vertical photograph of a magnificent ancient oak tree trunk bathed in golden morning sunlight inside a lush green park, natural realistic colors, zero text, no watermark",
+      "Warm bright editorial photograph of a person gently placing an open palm against smooth sunlit tree bark in a peaceful bright forest, natural light, zero text, no watermark",
+      "Clean bright vertical photograph of two smiling friends chatting happily across a warm wooden cafe table in clear morning daylight, zero text, no watermark",
+      "Minimalist bright studio macro photograph of warm natural oak wood grain glowing softly in clean morning sunlight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-bubble-wrap-wallpaper",
+    category: "Günlük Eşyalar",
+    title: "Patpat (balonlu naylon) aslında duvar kâğıdı olarak icat edildi",
+    fact: "1957'de iki mühendis iki duş perdesini ısıtıp birleştirerek üç boyutlu modern duvar kâğıdı üretmeye çalıştı; kimse almayınca koruyucu ambalaj oldu.",
+    opening: "Bubble wrap was invented to decorate living room walls, not protect packages.",
+    hook: "Bubble wrap started as failed 3D wallpaper 📦",
+    caption: "When nobody wanted textured plastic walls in 1957, its inventors pitched it to protect IBM computers instead. #inventions #origins #everydayobjects #design #facts",
+    scenes_tr: [
+      "Kargoları açarken patlatmaya bayıldığımız balonlu naylon, aslında kargo için icat edilmedi.",
+      "Bin dokuz yüz elli yedide iki mühendis, dokulu ve modern bir üç boyutlu duvar kâğıdı yapmak için iki plastik perdeyi birbirine yapıştırdı.",
+      "Ortaya hava kabarcıklarıyla dolu ilginç bir malzeme çıktı ama kimse bunu salon duvarına asmak istemedi.",
+      "Mucitler vazgeçmek yerine ürünü hassas bilgisayarları taşımak için koruyucu ambalaj olarak sundu ve bir anda devrim yarattı.",
+      "Tarihin en sevilen ambalaj malzemesi, aslında başarısız bir iç dekorasyon fikrinin akıllıca yeniden doğuşudur."
+    ],
+    scenes_en: [
+      "Everyone loves popping bubble wrap, yet it was never invented to protect packages.",
+      "In 1957, two engineers sealed two shower curtains together hoping to create trendy 3D wallpaper.",
+      "Homeowners wanted nothing to do with bumpy plastic walls, leaving the inventors with a flop.",
+      "Then they reimagined it as protective cushioning for fragile IBM computers, and it changed shipping forever.",
+      "One of the world's favorite everyday materials began as a failed wallpaper experiment."
+    ],
+    image_prompts: [
+      "Clean bright vertical macro studio photograph of crisp transparent bubble wrap sheets sparkling cleanly under bright studio daylight on a white surface, zero text, no watermark",
+      "Bright editorial vertical photograph of a clean sunlit mid-century modern design studio desk with drafting tools and clear plastic prototypes, natural light, zero text, no watermark",
+      "Clean bright vertical photograph of a careful craftsperson wrapping a delicate white ceramic vase gently in fresh transparent bubble wrap on a sunlit wooden table, zero text, no watermark",
+      "Crisp bright studio tabletop photograph of neat recyclable cardboard shipping boxes beside rolls of sparkling clear bubble wrap in airy studio daylight, zero text, no watermark",
+      "Uplifting bright close-up photograph of smiling hands playfully pinching clear transparent air bubbles in warm morning window light, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-gas-gauge-arrow",
+    category: "Tasarım Sırları",
+    title: "Araba yakıt göstergesindeki küçücük ok işareti",
+    fact: "Gösterge panelindeki pompa simgesinin yanındaki küçük üçgen ok, yakıt deposu kapağının aracın sağında mı solunda mı olduğunu tek bakışta gösterir.",
+    opening: "A tiny triangle on your car dashboard saves you from pulling up to the wrong pump.",
+    hook: "The tiny dashboard arrow every driver misses ⛽",
+    caption: "Proposed by a Ford engineer in 1986 after getting caught in the rain, that little arrow points straight to your fuel door. #cars #design #everydayobjects #origins #lifetips",
+    scenes_tr: [
+      "Kiralık ya da yeni bir araçla benzinliğe girdiğinde depo kapağının hangi tarafta olduğunu hiç şaşırdın mı?",
+      "Aslında arabadan inmene hiç gerek yok; cevap tam önünde, yakıt göstergesindeki pompa simgesinin yanında duruyor.",
+      "O küçük üçgen ok, yakıt deposu kapağının aracın sağında mı yoksa solunda mı olduğunu doğrudan işaret eder.",
+      "Bu pratik fikir bin dokuz yüz seksen altıda yağmur altında yanlış pompaya yanaşan bir otomotiv mühendisinin aklına geldi.",
+      "Küçücük bir üçgen simge, o günden beri milyonlarca sürücüyü her gün aynı küçük zahmetten kurtarıyor."
+    ],
+    scenes_en: [
+      "Ever pull into a gas station in an unfamiliar car and forget which side the fuel door sits on?",
+      "You never have to step out and check—the answer sits right on your dashboard.",
+      "Look beside the little fuel-pump icon: a tiny triangle arrow points directly to your gas cap side.",
+      "A Ford engineer pitched the idea in 1986 after getting soaked in the rain at the wrong pump.",
+      "One tiny arrow on a dial has quietly saved millions of drivers from awkward U-turns ever since."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of a crisp modern car dashboard instrument gauge illuminated cleanly in daylight showing a minimalist fuel dial needle, zero text, no watermark",
+      "Bright sunlit vertical photograph of a clean modern car parked smoothly beside a bright modern fuel station canopy on a clear sunny day, realistic colors, zero text, no watermark",
+      "Crisp bright editorial photograph of a smiling driver glancing calmly at a clean modern car dashboard while holding the steering wheel in warm daylight, zero text, no watermark",
+      "Clean minimalist bright studio photograph of a polished metallic directional arrow emblem resting on a clean white drafting surface, crisp studio light, zero text, no watermark",
+      "Uplifting bright vertical photograph of a scenic sunlit coastal highway seen cleanly through a spotless car windshield on a bright clear morning, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-soda-tab-straw",
+    category: "Günlük Eşyalar",
+    title: "Teneke içecek kapağındaki açma halkasının pratik tasarımı",
+    fact: "Teneke kutuların açma halkası 1975'te çevreyi kirleten kopan halkaların yerine tasarlandı; ayrıca çevrilip deliğinden pipet geçirildiğinde pipeti sabit tutar.",
+    opening: "The stay-on soda can tab was invented to stop litter—and quietly holds your straw too.",
+    hook: "Why soda cans switched to stay-on pull tabs 🥤",
+    caption: "Before 1975, pull tabs detached completely and littered parks—the stay-tab fixed pollution and added a straw lock. #design #everydayobjects #origins #engineering #facts",
+    scenes_tr: [
+      "Teneke içecek kutusunu açtıktan sonra kapağın üstünde kalan halkanın neden kopmadığını hiç düşündün mü?",
+      "Bin dokuz yüz yetmiş beşten önce bu halkalar tamamen kopuyordu ve parklarla plajlarda milyonlarca keskin metal çöp oluşturuyordu.",
+      "Mühendis Daniel Cudzik, kutuya bağlı kalan bugünkü 'stay-tab' kapağını geliştirerek bu kirliliği büyük ölçüde bitirdi.",
+      "Üstelik halkayı açtıktan sonra yüz seksen derece çevirip içinden pipet geçirdiğinde, pipetin gazla yukarı kaymasını da engeller.",
+      "Tek bir alüminyum dokunuşu hem doğayı korudu hem de günlük kullanımı çok daha pratik hâle getirdi."
+    ],
+    scenes_en: [
+      "Ever notice how a modern soda can tab stays attached instead of pulling completely off?",
+      "Before 1975, pull tabs detached completely, scattering millions of sharp aluminum rings across beaches and parks.",
+      "Engineer Daniel Cudzik invented the stay-on tab to end that litter while opening with a single lever motion.",
+      "As a neat bonus, rotating the ring over the opening holds a drinking straw steady in fizzy drinks.",
+      "One clever fold of aluminum cleaned up streets worldwide and upgraded an everyday drink."
+    ],
+    image_prompts: [
+      "Clean bright vertical macro studio photograph of a chilled condensation-beaded silver aluminum beverage can top showing the crisp stay-on pull tab in bright daylight, zero text, no watermark",
+      "Bright sunlit vertical photograph of a clean sandy sunny beach sparkling cleanly under clear blue sky with zero litter, natural realistic colors, zero text, no watermark",
+      "Crisp bright studio tabletop photograph of a chilled sparkling drink can with a clean reusable striped straw threaded neatly through the rotated top tab, balanced studio light, zero text, no watermark",
+      "Clean bright editorial photograph of neat precision aluminum metalwork sketches on a bright sunlit industrial design table, zero text, no watermark",
+      "Uplifting bright vertical photograph of a refreshed person enjoying a cold fizzy drink on a sunlit wooden picnic table in summer daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-notebook-margins",
+    category: "Gündelik Detaylar",
+    title: "Defter sayfalarının kenarındaki o kırmızı dikey çizgi neden var?",
+    fact: "Defter kenarlarındaki boş marj çizgileri başlangıçta not almak için değil, eski çağlarda kâğıt kenarlarını kemiren farelerden yazıyı korumak için bırakılırdı.",
+    opening: "The blank margin on your notebook paper began as protection against hungry mice.",
+    hook: "Why notebook pages have that wide side margin 📓",
+    caption: "Wide margins protected valuable writing from frayed edges and nibbling mice long before teachers used them for notes. #history #everydayobjects #origins #paper #design",
+    scenes_tr: [
+      "Okul defterlerinin sol kenarındaki o geniş boşluğun sadece öğretmen notları için çizildiğini mi sanıyordun?",
+      "Aslında sayfa kenar boşlukları kâğıdın çok değerli olduğu dönemlerde tamamen pratik bir koruma amacıyla doğdu.",
+      "Eski evlerde ve arşivlerde fareler kitap ve defterlerin dış kenarlarını kemiriyordu; yazı kenardan uzak tutulursa bilgi kurtuluyordu.",
+      "Ayrıca zamanla yıpranan, ıslanan veya kıvrılan sayfa uçları da ana metne zarar vermemiş oluyordu.",
+      "Bugün evlerimizde bu sorun yok ama o koruyucu boşluk, düzenli yazmanın vazgeçilmez standardı olarak kaldı."
+    ],
+    scenes_en: [
+      "You might think the wide margin on lined notebook paper was created for teacher comments.",
+      "Historically, wide blank borders served a far more practical job: shielding words from damage.",
+      "In older homes and archives, mice often chewed the outer edges of stored books and ledgers.",
+      "Keeping ink safely away from the rim also protected writing from frayed corners, dampness, and thumb wear.",
+      "Today it simply keeps our notes tidy, carrying an old survival trick onto every crisp new page."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of an open crisp white lined notebook on a sunlit wooden desk showing the clean vertical margin line, natural daylight, zero text, no watermark",
+      "Bright crisp editorial photograph of vintage leather-bound archival books stacked neatly on sunlit oak library shelves, natural colors, zero text, no watermark",
+      "Clean bright studio macro photograph of a fountain pen resting calmly on crisp cream stationery paper with wide clean margins in warm morning light, zero text, no watermark",
+      "Warm bright vertical photograph of a student writing neatly in a fresh sunlit notebook beside a bright window, crisp realistic colors, zero text, no watermark",
+      "Minimalist bright flat-lay photograph of crisp white paper pages fanning cleanly across a sunlit modern oak desk, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-red-carpet-origin",
+    category: "Alışkanlıklar",
+    title: "Önemli konuklara neden 'kırmızı halı' serilir?",
+    fact: "Kırmızı halı geleneği antik Yunan tragedyası Agamemnon'da (M.Ö. 458) krallara ayrılan değerli kızıl dokuma yolundan gelir; 1902'de lüks trenlerle modernleşti.",
+    opening: "Rolling out the red carpet goes back over two thousand years to ancient Greece.",
+    hook: "How the 'red carpet' VIP tradition really started 🎬",
+    caption: "First mentioned in 458 BC and revived by a luxury 1902 New York train, crimson dye once signaled rare prestige. #culture #history #origins #traditions #facts",
+    scenes_tr: [
+      "Ödül törenlerinde ve açılışlarda serilen kırmızı halının hikâyesi aslında iki bin beş yüz yıl öncesine uzanıyor.",
+      "Bilinen en eski kayıt, milattan önce dört yüz elli sekizde yazılan antik Yunan oyunu Agamemnon'da geçer.",
+      "O çağda koyu kırmızı boya son derece nadir ve pahalı olduğu için, üzerinde yürümek yalnızca krallara layık görülürdü.",
+      "Modern 'VIP kırmızı halı' kavramı ise bin dokuz yüz ikide New York'ta lüks bir yolcu treninin yolcularını yönlendirmek için halı sermesiyle yeniden doğdu.",
+      "O günden beri kırmızı bir kumaş şeridi, dünyanın her yerinde özel konuk karşılamanın simgesi hâline geldi."
+    ],
+    scenes_en: [
+      "Rolling out a crimson carpet for special guests is a tradition over two thousand years old.",
+      "Its earliest known mention appears in the ancient Greek play Agamemnon from 458 BC.",
+      "Back then, rich scarlet dye was extraordinarily rare and costly—reserved strictly for royalty.",
+      "Modern VIP red carpets took off in 1902 when a luxury New York passenger train laid one down to guide travelers.",
+      "Soon movie premieres adopted the gesture, turning simple scarlet cloth into a global symbol of honor."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a crisp plush crimson red carpet unrolling neatly along sunlit white marble stairs, bright clear daylight, zero text, no watermark",
+      "Bright sunlit architectural vertical photograph of classical ancient Greek limestone steps glowing under warm Mediterranean sky, realistic natural colors, zero text, no watermark",
+      "Crisp bright studio tabletop photograph of rich crimson silk fabric folds beside natural mineral pigment bowls in clear sunlit studio light, zero text, no watermark",
+      "Bright editorial vertical photograph of a gleaming vintage luxury brass-trimmed passenger train waiting cleanly at a sunlit grand railway platform, natural light, zero text, no watermark",
+      "Uplifting bright vertical photograph of a grand sunlit modern theater entrance framed by polished brass railings and a tidy crimson runner, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-bless-you-sneeze",
+    category: "Alışkanlıklar",
+    title: "Biri hapşırdığında neden hemen 'Çok yaşa' deriz?",
+    fact: "Hapşırana iyi dilek söyleme alışkanlığı antik Roma ve ortaçağda hapşırığın yaklaşan hastalığın ilk işareti sayılmasıyla sağlık dileği olarak yerleşti.",
+    opening: "Saying bless you after a sneeze started as a heartfelt health wish centuries ago.",
+    hook: "Why we say 'bless you' after every sneeze 🤧",
+    caption: "Across languages—çok yaşa, salud, gesundheit—humans turned a tiny reflex into a universal wish for good health. #habits #culture #origins #history #language",
+    scenes_tr: [
+      "Yanında biri hapşırdığı an düşünmeden 'Çok yaşa' ya da 'Sağlıkla' demen neredeyse otomatik bir refleks.",
+      "Bu geleneğin izleri antik Roma'ya kadar uzanıyor; o dönemde insanlar hapşıran kişiye doğrudan 'sağlıklı ol' diye seslenirdi.",
+      "Tıbbın sınırlı olduğu çağlarda ani bir hapşırık, yaklaşan ağır bir hastalığın ilk uyarısı olarak görülüyordu.",
+      "Bu yüzden Türkçede 'Çok yaşa', Almancada 'Gesundheit', İspanyolcada 'Salud' gibi hep sağlık ve uzun ömür dilekleri yerleşti.",
+      "Bugün basit bir nezaket cümlesi gibi görünse de, aslında insanın birbirine duyduğu en eski şefkat reflekslerinden biri."
+    ],
+    scenes_en: [
+      "When someone nearby sneezes, saying bless you or good health pops out before you even think.",
+      "The custom goes back to ancient Rome, where people wished sneezers vitality and safety right away.",
+      "Centuries ago, before modern medicine, a sudden sneeze was feared as the first warning sign of serious illness.",
+      "That is why languages worldwide chose health wishes—gesundheit in German, salud in Spanish, and long life in Turkish.",
+      "What feels like simple politeness today began as a warm reflex of caring for the person next to you."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a person holding a crisp white cotton handkerchief gently in a sunlit bright spring park as a friend smiles warmly beside them, natural daylight, zero text, no watermark",
+      "Bright sunlit architectural vertical photograph of an airy ancient Roman marble courtyard bathed in warm afternoon sunlight, realistic colors, zero text, no watermark",
+      "Warm bright editorial photograph of a fresh cup of herbal chamomile tea with lemon slices on a sunlit wooden table beside blooming flowers, crisp natural light, zero text, no watermark",
+      "Clean bright vertical photograph of friendly neighbors smiling warmly at each other along a sunny tree-lined street, natural realistic colors, zero text, no watermark",
+      "Uplifting bright vertical photograph of sunlit golden sunlight filtering through green spring blossoms against a clear blue sky, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-coffee-cup-sleeve",
+    category: "Günlük Eşyalar",
+    title: "Karton kahve bardağındaki oluklu kâğıt kılıf nasıl doğdu?",
+    fact: "1991'de Jay Sorensen elini yakan sıcak kahve yüzünden iç içe iki bardak israfını bitirmek için tek parça oluklu kâğıt kılıfı (Java Jacket) tasarladı.",
+    opening: "One burned hand in a coffee drive-through invented the cardboard cup sleeve.",
+    hook: "How one spilled coffee invented the cup sleeve ☕",
+    caption: "Before 1991, cafes double-cupped hot drinks—one simple corrugated cardboard ring saved billions of paper cups. #inventions #coffee #design #origins #everydayobjects",
+    scenes_tr: [
+      "Kafelerde sıcak kahve bardağının etrafına geçirilen o oluklu karton kılıf aslında oldukça yeni bir buluş.",
+      "Bin dokuz yüz doksan bire kadar sıcak kahve el yakmasın diye kafeler iki karton bardağı iç içe geçiriyordu.",
+      "Bir gün arabasında sıcak kahvesini elinden düşüren Jay Sorensen, hem eli koruyan hem de ikinci bardak israfını bitiren ince bir halka tasarladı.",
+      "Oluklu kartonun içindeki minik hava boşlukları ısıyı kesti ve milyarlarca fazladan kâğıt bardağın çöpe gitmesini önledi.",
+      "Günlük hayatın en sıradan küçük sıkıntıları, çoğu zaman en zarif ve çevreci çözümleri doğurur."
+    ],
+    scenes_en: [
+      "That simple corrugated sleeve around your morning coffee cup is surprisingly modern.",
+      "Until 1991, cafes stacked two paper cups together just so hot coffee would not burn your fingers.",
+      "After burning his hand at a drive-through, Jay Sorensen sketched a lightweight corrugated cardboard ring.",
+      "Tiny air channels inside the cardboard block heat cleanly while saving billions of extra paper cups.",
+      "Sometimes one minor everyday frustration sparks a simple design the whole world adopts overnight."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of a crisp white paper coffee cup wrapped in a clean natural kraft corrugated cardboard sleeve on a sunlit wooden cafe counter, zero text, no watermark",
+      "Bright macro studio photograph of the wavy corrugated flutes inside natural kraft cardboard illuminated cleanly in morning daylight, crisp texture, zero text, no watermark",
+      "Warm bright vertical photograph of a friendly barista handing a sleeved hot coffee cup across a sunlit modern cafe bar, realistic natural colors, zero text, no watermark",
+      "Clean minimalist flat-lay photograph of natural kraft cardboard sketches and a clean pencil on a bright oak design desk, natural window light, zero text, no watermark",
+      "Uplifting bright vertical photograph of a smiling person walking through a sunny morning park holding a warm coffee cup comfortably, crisp daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "of-pompom-beanie",
+    category: "Gündelik Detaylar",
+    title: "Kışlık berelerin tepesindeki ponpon aslında koruma içindi",
+    fact: "Bere tepesindeki ponpon süs olsun diye değil, 18. yüzyılda alçak tavanlı gemilerde çalışan Fransız denizcilerin başlarını çarpmaması için yastık olarak doğdu.",
+    opening: "The fluffy pom-pom on top of your winter beanie started as a sailor's helmet.",
+    hook: "The surprising practical origin of beanie pom-poms 🧶",
+    caption: "French sailors wore thick woolen pom-poms to cushion their heads beneath low wooden ship ceilings in rough seas. #fashionhistory #origins #everydayobjects #design #facts",
+    scenes_tr: [
+      "Kışlık berelerin tepesindeki o yumuşacık ponponun sadece sevimli görünmek için yapıldığını mı sanıyordun?",
+      "Aslında bu detay on sekizinci yüzyılda Fransız denizciler için tamamen koruyucu bir yastık olarak doğdu.",
+      "Eski ahşap gemilerin alt güverteleri çok alçaktı ve dalgalı denizde denizciler başlarını sık sık kirişlere çarpıyordu.",
+      "Şapkaların tepesine dikilen kalın yün yumak, darbe emici küçük bir tampon görevi görüyordu.",
+      "Zamanla gemi tavanları yükseldi ama o denizci icadı kış modasının en eğlenceli parçası olarak kaldı."
+    ],
+    scenes_en: [
+      "You might think the fluffy pom-pom on top of a winter beanie is purely decorative.",
+      "Back in the 1700s, it actually served as a tiny built-in cushion for French sailors.",
+      "Below deck on wooden ships, ceilings were painfully low and rough waves constantly tossed crew members upward.",
+      "A thick woolen pom-pom sewn onto their caps softened bumps against heavy oak beams.",
+      "Ship ceilings eventually grew taller, yet that clever sailor fix survived as our coziest winter style."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of a cozy knit cream and navy wool winter beanie with a fluffy yarn pom-pom resting on a sunlit wooden bench, crisp daylight, zero text, no watermark",
+      "Bright crisp editorial photograph of a restored historic wooden sailing ship deck gleaming under a clear sunny blue sky, natural colors, zero text, no watermark",
+      "Warm bright studio macro photograph of soft spun natural wool yarn strands arranged neatly in clear morning studio light, realistic texture, zero text, no watermark",
+      "Clean bright vertical photograph of a smiling person wearing a cozy knit pom-pom beanie outdoors on a crisp sunny winter morning, natural light, zero text, no watermark",
+      "Uplifting bright flat-lay photograph of neatly folded colorful wool winter scarves and beanies on a clean pale wooden table in sunlit daylight, zero text, no watermark"
+    ]
+  }
+];
+
+const ORIGINS_DAILY_GEMINI_SYSTEM = [
+  "You write clean, bright, curiosity-inducing short videos for 'Eşyaların & Alışkanlıkların Bilinmeyen Kökeni'.",
+  "Niche: surprising real origins, hidden engineering/design reasons behind everyday objects, and how common human habits began.",
+  "Tone: curious, clear, warm, fluent, informative. Never dark, gloomy, or scary.",
+  "Structure into EXACTLY 5 short scenes:",
+  "1. Giriş Kancası (curious hook about an everyday object or habit)",
+  "2. Kökeni Açma (clear reveal of why it was originally created)",
+  "3. Tasarım / Tarih Detayı (concrete historical or practical detail)",
+  "4. Neden Hâlâ Böyle (why it survived into modern life)",
+  "5. Kapanış (memorable closing insight)",
+  "Total English word count across the 5 scenes: 55 to 74 words. Concise and natural when spoken aloud.",
+  "CRITICAL VISUAL RULES for image_prompts (array of 5 vertical 9:16 English prompts):",
+  "- Each image_prompt MUST concretely illustrate the specific object, design detail, or everyday habit spoken in that scene.",
+  "- Use clean, bright natural daylight or balanced modern studio lighting. NEVER dark horror or gloomy aesthetics.",
+  "- Make all 5 visual subjects genuinely DISTINCT from each other.",
+  "- Strictly NO text, NO letters, NO numbers, NO watermarks, NO logos in any image_prompt.",
+  "Return ONLY valid JSON with this exact shape:",
+  "{",
+  "  \"title\": \"Short Turkish title (max 70 chars)\",",
+  "  \"category\": \"Günlük Eşyalar|Tasarım Sırları|Alışkanlıklar|Gündelik Detaylar|Özel\",",
+  "  \"opening\": \"One short clear English opening sentence (max 110 chars)\",",
+  "  \"scenes_tr\": [\"...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"scenes_en\": [\"...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"image_prompts\": [\"Clean bright vertical editorial photograph showing scene 1 ...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
+  "  \"caption\": \"One or two clear English sentences followed by exactly 5 relevant hashtags\"",
+  "}"
+].join("\n");
+
+/* ============================================================
+   05 · EFSANELER VS. GERÇEKLER
+   03 · Therapy Lab ile birebir aynı mantık ve 5-sahne akışı.
+   ============================================================ */
+const MYTHS_DAILY_STORAGE_KEY = "myths_daily_facts_v1";
+const MYTHS_SCENE_LABELS_DAILY = [
+  "Sahne 1 · Yaygın Efsane",
+  "Sahne 2 · Gerçek Ne?",
+  "Sahne 3 · Bilimsel / Tarihsel Kanıt",
+  "Sahne 4 · Neden Yanlış Biliniyor?",
+  "Sahne 5 · Kapanış"
+];
+
+const MYTHS_DAILY_FACTS = [
+  {
+    id: "mf-goldfish-memory",
+    category: "Bilim & Doğa",
+    title: "Japon balıklarının hafızası gerçekten 3 saniye mi?",
+    fact: "Efsane: Japon balıkları her şeyi 3 saniyede unutur. Gerçek: Bilimsel deneyler japon balıklarının renkleri, labirentleri ve sesleri aylarca hatırlayabildiğini kanıtladı.",
+    opening: "Everyone repeats the three-second goldfish memory myth—science says it is completely false.",
+    hook: "Myth vs Fact: 3-second goldfish memory? 🐠",
+    caption: "Studies show goldfish remember feeding cues, colors, and routes for months—not three seconds. #mythvsfact #science #nature #animals #facts",
+    scenes_tr: [
+      "Efsane der ki, japon balıklarının hafızası sadece üç saniyedir ve her turda akvaryumu yeniden keşfederler.",
+      "Gerçek ise bambaşka: Bilimsel deneyler japon balıklarının öğrendiklerini aylarca hatırlayabildiğini gösteriyor.",
+      "Araştırmacılar balıklara belirli bir ses çaldığında yem düğmesine basmayı öğretti ve balıklar bunu beş ay sonra bile unutmadı.",
+      "Bu yanlış inanış muhtemelen insanlara küçük fanuslarda balık beslerken vicdan rahatlatmak için zamanla yayıldı.",
+      "Doğada sık tekrarlanan efsaneler değil, dikkatli gözlem ve deneyler gerçeği gösterir."
+    ],
+    scenes_en: [
+      "The myth says goldfish have a three-second memory and forget the bowl on every lap.",
+      "The reality is completely different: experiments prove goldfish remember learned skills for months.",
+      "Scientists trained goldfish to push a lever at specific sound cues, and they recalled it five months later.",
+      "The three-second myth likely spread to make tiny cramped fishbowls seem harmless.",
+      "Next time someone repeats a common animal cliché, remember real science is far more fascinating."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a vibrant orange goldfish swimming gracefully inside a large crystal-clear sunlit planted aquarium, crisp natural daylight, zero text, no watermark",
+      "Bright crisp studio scientific photograph of a clean illuminated aquatic research tank with colorful geometric feeding markers in clear laboratory daylight, zero text, no watermark",
+      "Clean macro underwater photograph of an attentive goldfish gliding smoothly through sparkling sunlit green aquatic plants, realistic vivid colors, zero text, no watermark",
+      "Bright editorial minimalist photograph of a clean glass prism separating clear white sunlight cleanly on a pale studio tabletop, zero text, no watermark",
+      "Uplifting bright vertical photograph of a thriving spacious sunlit aquarium glowing cleanly in a bright modern living room, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-ten-percent-brain",
+    category: "İnsan & Beden",
+    title: "Beynimizin gerçekten sadece %10'unu mu kullanıyoruz?",
+    fact: "Efsane: İnsanlar beyninin yalnızca %10'unu kullanır. Gerçek: fMRI taramaları gün boyunca beynin neredeyse tamamının aktif çalıştığını kanıtlar.",
+    opening: "You do not use only ten percent of your brain—you use virtually all of it.",
+    hook: "Myth vs Fact: Do we only use 10% of our brain? 🧠",
+    caption: "Modern brain scans show almost every region lights up across a normal day—even while you sleep. #neuroscience #mythvsfact #brain #science #facts",
+    scenes_tr: [
+      "Filmlerden sıkça duyduğun o meşhur efsane: 'İnsanlar beyninin yalnızca yüzde onunu kullanır.'",
+      "Gerçek şu: Modern beyin görüntüleme taramaları, gün içinde beynimizin neredeyse tamamını kullandığımızı gösteriyor.",
+      "Yürürken, konuşurken, hatta uyurken bile beynin farklı bölgeleri kesintisiz biçimde elektrik sinyali üretir.",
+      "Evrimsel olarak vücut enerjisinin yüzde yirmisini harcayan bir organın yüzde doksanının boş durması zaten imkânsızdır.",
+      "Potansiyelini açmanın yolu 'uyuyan bir bölgeyi' değil, zaten çalışan sinir ağlarını yeni becerilerle güçlendirmektir."
+    ],
+    scenes_en: [
+      "Movies love the myth that humans only unlock ten percent of their brain.",
+      "The scientific fact: fMRI brain scans prove we use virtually every region across a single day.",
+      "Talking, walking, remembering, and even dreaming activate distinct neural networks around the clock.",
+      "Evolution would never spend twenty percent of your daily energy powering an organ that sat mostly idle.",
+      "Growing sharper is not about waking a sleeping zone—it is about training the full brain you already use."
+    ],
+    image_prompts: [
+      "Clean bright studio scientific visual metaphor of a luminous translucent glass human brain fully illuminated with balanced warm golden and sky-blue light on a clean bright backdrop, zero text, no watermark",
+      "Bright crisp medical editorial photograph of a clean sunlit modern neuroscience studio monitor displaying abstract glowing balanced neural waveforms, zero readable text, no watermark",
+      "Clean bright vertical photograph of a curious person solving a wooden geometric puzzle on a sunlit oak desk in natural morning light, zero text, no watermark",
+      "Crisp bright studio macro visual of interconnected glowing crystal pathways lighting evenly across a clean white studio frame, zero text, no watermark",
+      "Uplifting bright vertical photograph of a smiling person learning a musical instrument beside a sunny bright window, natural realistic colors, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-great-wall-space",
+    category: "Tarih & Kültür",
+    title: "Çin Seddi uzaydan çıplak gözle gerçekten görünüyor mu?",
+    fact: "Efsane: Çin Seddi uzaydan çıplak gözle görülebilen tek insan yapısıdır. Gerçek: Astronotlar duvarın çok dar ve çevreyle aynı renkte olduğu için çıplak gözle seçilemediğini doğruladı.",
+    opening: "Astronauts confirmed the Great Wall of China is not visible from space by eye.",
+    hook: "Myth vs Fact: Great Wall visible from space? 🛰️",
+    caption: "At just a few meters wide and matching the surrounding rock, the Wall blends right into the terrain from orbit. #space #mythvsfact #history #science #astronomy",
+    scenes_tr: [
+      "Okul yıllarından beri duyduğumuz en popüler efsane: 'Çin Seddi uzaydan çıplak gözle görülebilen tek insan yapısıdır.'",
+      "Gerçek ise farklı: Uluslararası Uzay İstasyonu'ndaki astronotlar duvarın çıplak gözle seçilemediğini defalarca doğruladı.",
+      "Çin Seddi binlerce kilometre uzun olsa da yalnızca birkaç metre genişliğindedir ve çevresindeki kaya rengiyle neredeyse aynıdır.",
+      "Aslında bu iddia ilk uzay uçuşundan bile iki yüz yıl önce, on sekizinci yüzyılda yazılmış bir mektupta tahmin olarak ortaya atıldı.",
+      "Uzaydan çıplak gözle seçilebilen insan izleri tek bir duvar değil, gece parlayan dev şehir ışıkları ve büyük barajlardır."
+    ],
+    scenes_en: [
+      "Generations heard the famous claim that the Great Wall of China is visible from space by naked eye.",
+      "The truth: astronauts aboard the Space Station confirmed it is virtually impossible to spot without zoom lenses.",
+      "Although thousands of miles long, the wall is only a few meters wide and matches the exact color of surrounding hills.",
+      "Surprisingly, the myth began in an 1754 letter—more than two centuries before any human ever reached orbit.",
+      "From space, what truly stands out are sprawling city lights at night and massive bright reservoirs."
+    ],
+    image_prompts: [
+      "Clean bright vertical aerial editorial photograph of the sunlit Great Wall of China winding gracefully along lush green and stone mountain ridges under a bright clear blue sky, zero text, no watermark",
+      "Bright crisp vertical orbital view photograph of sunlit Earth's curved blue horizon, white clouds, and brown continents seen from space, clean scientific clarity, zero text, no watermark",
+      "Clean sunlit vertical photograph of stone masonry along the Great Wall blending naturally into surrounding pale mountain rock in clear daylight, zero text, no watermark",
+      "Bright editorial tabletop photograph of a brass telescope and clean vintage geographic globe bathed in warm morning window light, zero text, no watermark",
+      "Crisp bright vertical editorial photograph of a sparkling sunlit river delta and bright coastal terrain seen from high altitude, natural realistic colors, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-napoleon-height",
+    category: "Tarih & Kültür",
+    title: "Napolyon gerçekten çok kısa boylu muydu?",
+    fact: "Efsane: Napolyon olağanüstü kısaydı. Gerçek: Yaklaşık 1.69 metre boyundaydı ve yaşadığı 19. yüzyıl Fransa ortalamasının üzerindeydi; kafa karışıklığı ölçü birimlerinden doğdu.",
+    opening: "Napoleon Bonaparte was actually taller than the average French man of his era.",
+    hook: "Myth vs Fact: Was Napoleon actually short? 🎩",
+    caption: "French inches were longer than British inches—turning 5'2\" in French units into roughly 5'7\" in modern height. #history #mythvsfact #napoleon #facts #culture",
+    scenes_tr: [
+      "Tarihte kısa boy deyince akla ilk Napolyon gelir, hatta bu adla bir psikoloji terimi bile türetilmiştir.",
+      "Gerçek şu: Napolyon yaklaşık bir altmış dokuz boyundaydı ve yaşadığı dönemdeki Fransız erkek ortalamasından uzundu.",
+      "Yanlış anlama iki sebepten doğdu: Fransız inç ölçüsü İngiliz inçinden daha uzundu; beş feet iki Fransız inçi, bugünkü ölçüyle bir altmış dokuz ediyordu.",
+      "İngiliz karikatüristler de savaş propagandası olarak onu bilerek minicik çizdi ve yanındaki uzun boylu muhafızları bu algıyı pekiştirdi.",
+      "Tarihteki pek çok ünlü klişe, aslında bir ölçü birimi çevirisi ve eski bir karikatürün mirasıdır."
+    ],
+    scenes_en: [
+      "History loves picturing Napoleon Bonaparte as remarkably tiny.",
+      "The historical fact: Napoleon stood around five foot seven—slightly taller than the average French man of his time.",
+      "Confusion came from measurement units: French inches were longer than British inches, making his recorded height sound shorter.",
+      "British wartime cartoonists also mocked him as miniature, and his tall Imperial Guard made him look smaller beside them.",
+      "One of history's most famous stereotypes started from a unit conversion error and clever satire."
+    ],
+    image_prompts: [
+      "Clean bright vertical museum editorial photograph of a sunlit classical French marble bust and polished brass measuring calipers on a clean gallery plinth, natural daylight, zero text, no watermark",
+      "Bright crisp studio tabletop photograph of two different antique brass measuring rulers placed side by side on a sunlit oak table showing clear scale contrast, zero text, no watermark",
+      "Clean sunlit editorial photograph of historic Parisian classical stone architecture glowing under a vivid clear blue sky, natural realistic colors, zero text, no watermark",
+      "Bright minimalist editorial tabletop photograph of vintage watercolor brushes and clean sketch paper in warm sunlit studio light, zero text, no watermark",
+      "Clean bright vertical photograph of a curious museum visitor reading calmly in a sunlit bright European history gallery, natural light, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-bulls-hate-red",
+    category: "Bilim & Doğa",
+    title: "Boğalar gerçekten kırmızı renge mi sinirlenir?",
+    fact: "Efsane: Boğalar kırmızı görünce öfkelenir. Gerçek: Sığırlar kırmızı-yeşil renk körüdür; boğayı harekete geçiren renk değil, kumaşın hızlı sallanma hareketidir.",
+    opening: "Bulls do not charge at the color red—they cannot even see red clearly.",
+    hook: "Myth vs Fact: Do bulls really hate red? 🐂",
+    caption: "Cattle are red-green colorblind; it is the swift flapping motion of the cape that grabs their focus. #animals #science #mythvsfact #nature #facts",
+    scenes_tr: [
+      "Kırmızı bir kumaş görünce öfkelenen boğa görüntüsü neredeyse herkesin zihninde yer etmiştir.",
+      "Bilimsel gerçek ise şaşırtıcı: Boğalar kırmızı ve yeşili ayırt edemeyen kısmi renk körü hayvanlardır.",
+      "Arenada boğayı harekete geçiren şey pelerinin rengi değil, ani ve hızlı biçimde sallanma hareketidir.",
+      "Pelerinler geleneksel olarak kırmızı seçilir; bunun sebebi boğayı kışkırtmak değil, seyircinin gözünde dramatik bir kontrast yaratmaktır.",
+      "Mavi ya da beyaz bir bez de aynı hızla sallandığında boğa tamamen aynı tepkiyi verir."
+    ],
+    scenes_en: [
+      "Everyone has heard that waving a red cloth sends a bull into an instant rage.",
+      "The biological fact: bulls are red-green colorblind and see red as a muted grayish yellow.",
+      "What actually triggers a bull's reaction is the sudden fluttering motion of the cape, not its color.",
+      "Traditional capes are dyed red purely for theatrical contrast in front of human spectators.",
+      "Wave a bright white or blue sheet at the same speed, and a bull reacts the exact same way."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a strong calm brown bull standing peacefully in a sunlit green hillside pasture under clear blue sky, crisp natural daylight, zero text, no watermark",
+      "Bright crisp studio scientific visual metaphor of two clean color filter lenses—one vivid red, one muted warm gray—held side by side in bright sunlight, zero text, no watermark",
+      "Clean sunlit vertical photograph of a crisp bright blue linen cloth fluttering dynamically in fresh wind against a bright sunlit courtyard wall, realistic colors, zero text, no watermark",
+      "Bright editorial photograph of sunlit Spanish sandstone arena arches glowing cleanly in warm afternoon light, clear blue sky, zero text, no watermark",
+      "Uplifting bright vertical photograph of peaceful cattle grazing calmly across a sunlit golden meadow in crisp morning daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-shaving-thicker-hair",
+    category: "İnsan & Beden",
+    title: "Tıraş olmak kılları gerçekten daha kalın ve gür mü çıkarır?",
+    fact: "Efsane: Tıraş edilen kıllar daha kalın ve hızlı uzar. Gerçek: Tıraş kıl kökünü değiştirmez; sadece kılın ince ucunu küt kestiği için uzarken daha sert hissedilir.",
+    opening: "Shaving never makes hair grow back thicker—it is purely a tactile illusion.",
+    hook: "Myth vs Fact: Does shaving make hair grow thicker? 🪒",
+    caption: "Clinical studies since 1928 confirm shaving leaves follicles untouched—a blunt tip just feels coarser than a tapered one. #science #mythvsfact #bodyfacts #health #facts",
+    scenes_tr: [
+      "Yıllardır tekrarlanan en yaygın bakım efsanesi: 'Tıraş olursan kıllar daha kalın ve hızlı çıkar.'",
+      "Dermatoloji araştırmalarının kanıtladığı gerçek ise net: Tıraş olmak kıl kökünü, kalınlığını ya da uzama hızını hiç değiştirmez.",
+      "Doğal bir kılın ucu kalem ucu gibi incedir; jilet bu ince ucu düz ve küt biçimde keser.",
+      "Kıl yeniden yüzeye çıktığında o küt uç ele daha sert ve göze biraz daha koyu görünür, kalınlaşmış sanılır.",
+      "Yani gördüğün fark biyolojik bir kalınlaşma değil, yalnızca kesim açısının yarattığı basit bir optik yanılsamadır."
+    ],
+    scenes_en: [
+      "Almost everyone has been warned that shaving makes hair grow back thicker and faster.",
+      "Medical fact: clinical tests since 1928 prove shaving never changes hair thickness, color, or growth speed.",
+      "Unshaven hair naturally tapers to a soft narrow point, while a razor slices it flat into a blunt edge.",
+      "As that flat tip pushes out, it feels slightly coarser and looks stubbier—creating a convincing illusion.",
+      "Your follicle beneath the skin never even knows a razor passed above it."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a sleek chrome safety razor resting neatly beside a fresh white cotton towel on a sunlit marble bathroom counter, crisp natural light, zero text, no watermark",
+      "Crisp bright studio macro visual metaphor showing a sharpened wooden pencil tip beside a clean flat-cut wooden dowel in clear sunlit studio light, zero text, no watermark",
+      "Clean bright scientific editorial photograph of a sunlit modern dermatology research studio desk with a crisp microscope and clean glass slides, zero text, no watermark",
+      "Warm bright vertical photograph of a smiling refreshed person looking calmly in a sunlit bright bathroom mirror during morning routine, realistic colors, zero text, no watermark",
+      "Minimalist bright studio macro photograph of clean sunlit water droplets glistening on polished stainless steel, crisp natural light, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-lightning-twice",
+    category: "Bilim & Doğa",
+    title: "Yıldırım aynı yere gerçekten iki kez düşmez mi?",
+    fact: "Efsane: Yıldırım aynı yere iki kez düşmez. Gerçek: Yıldırım en kısa ve iletken yolu seçer; yüksek kuleler ve paratonerler her yıl onlarca kez aynı noktadan yıldırım alır.",
+    opening: "Lightning does not avoid old spots—it happily strikes the exact same tower dozens of times.",
+    hook: "Myth vs Fact: Does lightning never strike twice? ⚡",
+    caption: "The Empire State Building gets hit about twenty-five times every single year—lightning simply follows physics. #weather #science #mythvsfact #nature #facts",
+    scenes_tr: [
+      "'Yıldırım aynı yere iki kez düşmez' sözü günlük dilde çok kullanılır ama doğa yasalarına tamamen aykırıdır.",
+      "Gerçek şu: Yıldırımın hafızası yoktur; sadece elektriğin toprağa ulaşabileceği en kısa ve en yüksek yolu seçer.",
+      "Örneğin New York'taki Empire State Binası yılda ortalama yirmi beş kez yıldırım alır, hatta tek bir fırtınada sekiz kez vurulduğu kaydedilmiştir.",
+      "Bu efsane sadece çok nadir bir olayın iki kez yaşanmayacağını anlatan bir mecaz olarak doğdu ama gerçek sanıldı.",
+      "Yıldırım için tek kural vardır: En yüksek ve en iletken nokta neresiyse tekrar tekrar orayı seçer."
+    ],
+    scenes_en: [
+      "People love saying lightning never strikes the same place twice, yet physics says the exact opposite.",
+      "Lightning has no memory—it simply follows the tallest, most conductive path between cloud and ground.",
+      "New York's Empire State Building gets struck roughly twenty-five times every single year.",
+      "The saying began as a figure of speech for rare luck, not as a real weather rule.",
+      "In storms, tall towers and lightning rods attract repeat strikes over and over again."
+    ],
+    image_prompts: [
+      "Clean bright dramatic daylight-twilight editorial photograph of a tall modern silver skyscraper spire rising cleanly beneath crisp bright sunlit cumulonimbus clouds, sharp realistic detail, zero text, no watermark",
+      "Bright crisp scientific studio visual metaphor of a polished copper lightning rod pointing cleanly skyward against a bright clear blue sky with soft white clouds, zero text, no watermark",
+      "Clean editorial vertical photograph of the sunlit Empire State Building spire gleaming clearly against a bright airy New York skyline, realistic colors, zero text, no watermark",
+      "Crisp bright studio tabletop photograph of a clean glass weather barometer and brass compass resting on a sunlit oak desk, zero text, no watermark",
+      "Uplifting bright vertical photograph of golden sunbeams breaking cleanly through clearing afternoon clouds over a sunlit city horizon, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-cracking-knuckles",
+    category: "İnsan & Beden",
+    title: "Parmak çıtlatmak gerçekten eklem kireçlenmesi yapar mı?",
+    fact: "Efsane: Parmak çıtlatmak kireçlenme (artrit) yapar. Gerçek: Çıtırtı sesi eklem sıvısındaki gaz kabarcıklarından gelir; 60 yıllık deney ve klinik çalışmalar artritle bağ bulmadı.",
+    opening: "A doctor cracked only his left hand for sixty years to test the arthritis myth.",
+    hook: "Myth vs Fact: Does cracking knuckles hurt joints? 🖐️",
+    caption: "Dr. Donald Unger won an Ig Nobel Prize after 60 years showed zero arthritis difference between his two hands. #health #science #mythvsfact #bodyfacts #facts",
+    scenes_tr: [
+      "Çocukluğundan beri 'Parmaklarını çıtlatma, ileride kireçlenme olur' uyarısını mutlaka duymuşsundur.",
+      "Bilimsel gerçek ise farklı: Çıtlatma sesi kemiklerin sürtünmesinden değil, eklem sıvısındaki minik gaz kabarcıklarının oluşup patlamasından gelir.",
+      "Doktor Donald Unger bu efsaneyi test etmek için altmış yıl boyunca sadece sol elini çıtlattı, sağ eline hiç dokunmadı.",
+      "Altmış yılın sonunda çekilen röntgenlerde iki eli arasında kireçlenme açısından hiçbir fark bulunmadı.",
+      "Geniş tıbbi araştırmalar da parmak çıtlatmanın artrite yol açmadığını doğruluyor; yine de aşırı zorlamamak en sağlıklısı."
+    ],
+    scenes_en: [
+      "Almost everyone grew up hearing that cracking your knuckles guarantees arthritis later in life.",
+      "The medical fact: that pop comes from tiny gas bubbles forming inside joint fluid, not grinding bones.",
+      "Doctor Donald Unger tested the myth by cracking only his left hand for sixty straight years.",
+      "Six decades later, X-rays showed zero difference in arthritis between his left and right hands.",
+      "Large clinical studies agree: knuckle cracking may annoy the room, yet it does not cause arthritis."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial close-up photograph of relaxed human hands gently interlacing fingers in warm sunlit window light, crisp realistic skin detail, zero text, no watermark",
+      "Crisp bright studio scientific visual metaphor of tiny sparkling transparent micro-bubbles rising gently through clear pure liquid inside a clean glass cylinder, bright studio light, zero text, no watermark",
+      "Bright editorial vertical photograph of a friendly smiling senior doctor examining clean translucent studio models on a sunlit wooden desk, natural colors, zero text, no watermark",
+      "Clean bright vertical photograph of two open healthy hands resting flat side by side on a sunlit pale oak tabletop in clear morning daylight, zero text, no watermark",
+      "Uplifting bright vertical photograph of a relaxed person stretching their fingers calmly at a bright sunlit modern workspace, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-vikings-horned-helmets",
+    category: "Tarih & Kültür",
+    title: "Vikingler gerçekten boynuzlu miğfer mi takıyordu?",
+    fact: "Efsane: Viking savaşçıları boynuzlu miğfer takardı. Gerçek: Arkeolojik kazılarda tek bir boynuzlu Viking savaş miğferi bile bulunmadı; bu görüntü 19. yüzyıl opera kostümünden doğdu.",
+    opening: "Real Viking warriors never wore horned helmets into battle.",
+    hook: "Myth vs Fact: Did Vikings wear horned helmets? ⚔️",
+    caption: "Not a single horned Viking battle helmet has ever been excavated—the look was invented for an 1876 opera costume. #history #vikings #mythvsfact #archaeology #facts",
+    scenes_tr: [
+      "Viking deyince herkesin gözünde iki yanında dev boynuzlar olan o meşhur savaş miğferi canlanır.",
+      "Arkeolojik gerçek ise net: Bugüne kadar yapılan kazılarda tek bir tane bile boynuzlu Viking savaş miğferi bulunmadı.",
+      "Gerçek Viking miğferleri sade, yuvarlak ve demirden yapılmıştı; çünkü savaşta boynuzlar rakibin tutabileceği tehlikeli bir zayıflık olurdu.",
+      "Bu efsane bin sekiz yüz yetmiş altıda Richard Wagner'in opera oyunu için kostüm tasarımcısının sahnede görkem katmak amacıyla boynuz eklemesiyle yayıldı.",
+      "Yani dünyaca ünlü Viking imajı aslında tarih kitaplarından değil, on dokuzuncu yüzyıl tiyatro sahnesinden geliyor."
+    ],
+    scenes_en: [
+      "Picture a Viking warrior, and you almost certainly imagine giant curved horns on a metal helmet.",
+      "The archaeological fact: not one horned Viking battle helmet has ever been discovered.",
+      "Real Viking helmets were smooth, rounded iron caps—horns would have been easy for opponents to grab in combat.",
+      "The iconic look was actually invented in 1876 by a costume designer for Richard Wagner's opera stage.",
+      "One dramatic theater costume quietly rewrote how the entire modern world imagines Viking history."
+    ],
+    image_prompts: [
+      "Clean bright vertical museum editorial photograph of an authentic smooth rounded medieval Scandinavian iron helmet displayed cleanly under bright gallery daylight, zero text, no watermark",
+      "Bright sunlit architectural vertical photograph of a serene Nordic fjord with clear blue water and green hills under bright crisp sunlight, realistic colors, zero text, no watermark",
+      "Clean bright studio tabletop photograph of a restored wooden Viking ship model and polished iron craft tools in warm sunlit museum light, zero text, no watermark",
+      "Bright editorial vertical photograph of a classic sunlit European opera house stage curtain and golden theater balcony in warm daylight, zero text, no watermark",
+      "Clean bright vertical photograph of a smiling historian examining clean archaeological artifacts at a sunlit bright research table, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-sugar-hyperactive-kids",
+    category: "İnsan & Beden",
+    title: "Şeker yemek çocukları gerçekten hiperaktif mi yapıyor?",
+    fact: "Efsane: Şeker çocuklarda ani hiperaktivite patlaması yaratır. Gerçek: Çift kör bilimsel deneyler şekerin davranışta hiperaktivite yaratmadığını; heyecanın ortam ve beklentiden geldiğini gösterdi.",
+    opening: "Double-blind studies found sugar does not actually make kids hyperactive.",
+    hook: "Myth vs Fact: Does sugar really make kids hyper? 🍬",
+    caption: "In blind tests, parents only rated kids as hyper when they merely believed their child had eaten sugar. #science #mythvsfact #parenting #psychology #health",
+    scenes_tr: [
+      "Doğum günü partilerinde coşan çocukları görünce herkes 'Çok şeker yedi, ondan hiperaktif oldu' der.",
+      "Bilimsel deneylerin gösterdiği gerçek ise şaşırtıcı: Onlarca çift kör çalışmada şekerin çocuklarda hiperaktivite yarattığına dair kanıt bulunmadı.",
+      "Hatta bir deneyde çocuklara şekersiz içecek verildi ama annelere 'şekerli' dendi; anneler çocuklarının aniden çok hareketlendiğini bildirdi.",
+      "Partilerdeki yüksek enerjinin asıl sebebi şeker değil; arkadaşlarla bir araya gelmenin, oyunların ve kutlama ortamının yarattığı heyecandır.",
+      "Elbette fazla şeker sağlık için azaltılmalı ama o ani enerji patlaması şekerden değil, çocuk olmanın saf sevincinden geliyor."
+    ],
+    scenes_en: [
+      "Whenever kids bounce off the walls at a birthday party, everyone immediately blames the cake.",
+      "The scientific fact: dozens of double-blind studies found zero link between sugar and sudden hyperactivity.",
+      "In one famous study, parents told their child had sugar rated them hyper—even when the drink was sugar-free.",
+      "The real energy burst comes from party excitement, games, friends, and parental expectation.",
+      "Limiting excess sugar is still smart for health, yet that joyful burst of energy is pure childhood excitement."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of cheerful colorful birthday balloons floating in a sunlit bright family living room, crisp natural daylight, zero text, no watermark",
+      "Bright crisp studio tabletop photograph of fresh vibrant strawberries and crisp apple slices beside a tiny cupcake on a sunlit white ceramic plate, zero text, no watermark",
+      "Warm bright vertical editorial photograph of smiling children playing happily outdoors on a sunny green park lawn, natural realistic colors, zero text, no watermark",
+      "Clean bright editorial photograph of a smiling parent pouring clear refreshing water into sunlit glass cups on a bright wooden kitchen table, zero text, no watermark",
+      "Uplifting bright vertical photograph of colorful wooden building blocks stacked neatly on a sunlit playroom floor in clear afternoon light, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-chameleon-camouflage",
+    category: "Bilim & Doğa",
+    title: "Bukalemunlar gerçekten sadece kamuflaj için mi renk değiştirir?",
+    fact: "Efsane: Bukalemunlar arka plana uymak için renk değiştirir. Gerçek: Renk değişiminin ana amacı iletişim, ruh hâli sinyali ve güneş ışığında vücut ısısını ayarlamaktır.",
+    opening: "Chameleons do not change color mainly to blend into the background.",
+    hook: "Myth vs Fact: Why chameleons really change color 🦎",
+    caption: "Color shifts are mostly social signals and temperature control—using microscopic skin crystals called iridophores. #nature #science #mythvsfact #animals #biology",
+    scenes_tr: [
+      "Bukalemunların tek amacının arkalarındaki duvara ya da yaprağa benzeyip saklanmak olduğu en yaygın doğa efsanelerinden biridir.",
+      "Gerçek ise çok daha ilginç: Bukalemunlar renk değişimini öncelikle iletişim kurmak ve vücut ısısını dengelemek için kullanır.",
+      "Sabah serinliğinde güneşten daha fazla ısı emmek için koyulaşır, sıcakta ışığı yansıtmak için açık renklere dönerler.",
+      "Ayrıca heyecanlandıklarında ya da başka bir bukalemuna mesaj verirken parlak sarı, turuncu ve mavi tonlara bürünürler.",
+      "Yani bukalemunun derisi yalnızca bir saklanma pelerini değil, canlı bir duygu ve termostat ekranıdır."
+    ],
+    scenes_en: [
+      "Most people think chameleons change color simply to match whatever wall or leaf sits behind them.",
+      "The biological fact: their primary reasons are social communication and controlling body temperature.",
+      "On cool mornings they darken to absorb warm sunlight, and in midday heat they lighten to reflect rays.",
+      "When signaling rivals or mates, tiny skin crystals shift rapidly into vivid yellows, blues, and oranges.",
+      "A chameleon's skin is less a hiding cloak and more a living mood ring and natural thermostat."
+    ],
+    image_prompts: [
+      "Clean bright vertical macro editorial photograph of a vibrant green and turquoise chameleon perched calmly on a sunlit tropical branch, crisp natural daylight, zero text, no watermark",
+      "Bright crisp studio macro photograph of glistening iridescent natural crystals refracting bright sunlight into vivid green and blue hues on a light backdrop, zero text, no watermark",
+      "Clean sunlit vertical wildlife photograph of a vivid yellow-and-green chameleon basking peacefully in warm golden morning sunlight on fresh leaves, realistic colors, zero text, no watermark",
+      "Bright editorial close-up photograph of lush sunlit emerald tropical leaves catching clear morning sunlight, crisp natural clarity, zero text, no watermark",
+      "Uplifting bright vertical photograph of a colorful chameleon looking curiously forward with sharp eyes in clear sunny daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-cold-weather-flu",
+    category: "Günlük Yanılgılar",
+    title: "Soğuk hava tek başına gerçekten hasta eder mi?",
+    fact: "Efsane: Üşümek doğrudan grip veya nezle yapar. Gerçek: Hastalığa soğuk değil virüsler yol açar; soğuk ve kuru hava sadece kapalı alanlarda virüs bulaşmasını ve burun savunmasının zayıflamasını kolaylaştırır.",
+    opening: "Cold air itself cannot give you a cold—only viruses can.",
+    hook: "Myth vs Fact: Does cold air make you sick? ❄️",
+    caption: "Viruses cause colds, not chilly breezes—winter spikes happen mostly because dry indoor air and crowded rooms help them spread. #health #science #mythvsfact #winter #facts",
+    scenes_tr: [
+      "'Islak saçla çıkma, soğukta üşütüp hasta olursun' cümlesi neredeyse her evde yankılanır.",
+      "Tıbbi gerçek şu: Soğuk hava tek başına asla nezle ya da grip yapmaz; hastalığı yalnızca virüsler oluşturur.",
+      "Kışın daha sık hastalanmamızın iki temel sebebi vardır: İnsanlar kapalı ve havasız mekânlarda daha yakın durur, kuru hava ise virüslerin havada daha uzun kalmasını sağlar.",
+      "Ayrıca çok soğuk hava burun içindeki lokal bağışıklık savunmasını geçici olarak biraz yavaşlatabilir.",
+      "Yani üşümekten korunmak rahatlık verir ama asıl koruma el hijyeni ve kapalı ortamları sık sık havalandırmaktır."
+    ],
+    scenes_en: [
+      "Everyone has heard that stepping outside into cold air with damp hair will instantly give you a cold.",
+      "The medical fact: chilly weather alone cannot make you sick—only respiratory viruses can.",
+      "Winter spikes happen mainly because people gather indoors with less fresh air, and dry air lets viruses linger longer.",
+      "Very cold air can slightly slow local immune defenses inside your nose, making viral entry a bit easier.",
+      "A warm coat keeps you comfortable, yet fresh ventilation and handwashing are what actually stop colds."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a smiling person wearing a cozy knit scarf breathing crisp fresh air in a sunlit snowy winter park, bright clear blue sky, zero text, no watermark",
+      "Bright editorial vertical photograph of a person opening a crisp sunny apartment window wide to let fresh sunlit winter air flow into a tidy bright living room, natural light, zero text, no watermark",
+      "Clean bright studio scientific photograph of fresh clean water vapor and sunlit air beams inside a bright airy room, crisp realistic colors, zero text, no watermark",
+      "Warm bright vertical photograph of clean hands washing gently with crisp clear water and white soap foam in a sunlit modern bathroom, natural daylight, zero text, no watermark",
+      "Uplifting bright vertical photograph of a cheerful healthy person enjoying a sunny crisp winter walk along a bright tree-lined trail, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-einstein-failed-math",
+    category: "Tarih & Kültür",
+    title: "Albert Einstein okulda matematikten gerçekten kaldı mı?",
+    fact: "Efsane: Einstein okulda matematikte başarısızdı. Gerçek: On beş yaşında ileri kalkülüs çözüyordu; efsane İsviçre'deki 6'lık not sisteminin Almanya ile ters okunmasından doğdu.",
+    opening: "Albert Einstein never failed math—he mastered calculus before turning fifteen.",
+    hook: "Myth vs Fact: Did Einstein really fail math? 📐",
+    caption: "Switzerland flipped its grading scale so 6 meant top marks—leading later biographers to misread his brilliant report card. #history #einstein #mythvsfact #science #facts",
+    scenes_tr: [
+      "Matematikten zorlanan öğrencilere moral vermek için hep 'Einstein da matematikten kalmıştı' denir.",
+      "Tarihsel gerçek ise tam tersi: Einstein on beş yaşına gelmeden ileri düzey diferansiyel ve integral hesapları çözebiliyordu.",
+      "Bu efsane İsviçre'deki lise karnesinin yanlış yorumlanmasından doğdu.",
+      "İsviçre'de en yüksek not altı iken Almanya'da altı en düşük nottu; yıllar sonra karnesine bakanlar en yüksek notlarını başarısızlık sandı.",
+      "Einstein gerçekten de bazı kurallara baş kaldıran bir öğrenciydi ama matematikte her zaman sınıfının en iyisiydi."
+    ],
+    scenes_en: [
+      "People love comforting stressed students by claiming Albert Einstein failed math in school.",
+      "The historical truth: Einstein excelled at math and mastered advanced calculus before turning fifteen.",
+      "The myth began when later writers misread his Swiss high-school report card.",
+      "In Switzerland, six was the highest top grade—whereas in Germany, six was a failing mark.",
+      "Einstein challenged rigid rules, yet in mathematics he was a prodigy from the very beginning."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a sunlit university classroom chalkboard with clean geometric chalk arcs and brass compass on a wooden ledge, crisp natural daylight, zero readable text, no watermark",
+      "Bright crisp studio tabletop photograph of an open vintage cream linen notebook beside a polished brass protractor and fountain pen in warm morning window light, zero text, no watermark",
+      "Clean sunlit architectural vertical photograph of a historic sunlit Swiss university courtyard bathed in crisp Alpine daylight, realistic colors, zero text, no watermark",
+      "Warm bright vertical photograph of a curious smiling young student working neatly with geometric wooden models at a sunlit oak desk, natural daylight, zero text, no watermark",
+      "Minimalist bright studio photograph of a clear glass prism and sleek brass geometry instruments gleaming in pure morning sunlight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-bats-are-blind",
+    category: "Bilim & Doğa",
+    title: "Yarasalar gerçekten kör müdür?",
+    fact: "Efsane: Yarasalar tamamen kördür. Gerçek: Hiçbir yarasa türü kör değildir; hepsi görebilir ve pek çoğu düşük ışıkta insanlardan bile daha iyi görür, ses dalgalarını ek avantaj olarak kullanır.",
+    opening: "'Blind as a bat' is a classic phrase—yet not a single bat species is blind.",
+    hook: "Myth vs Fact: Are bats actually blind? 🦇",
+    caption: "Every single bat species can see—many fruit bats even see better at twilight than humans do. #nature #mythvsfact #science #wildlife #facts",
+    scenes_tr: [
+      "'Yarasa gibi kör' deyimi birçok dilde kullanılır ama doğada kör olan tek bir yarasa türü bile yoktur.",
+      "Bilimsel gerçek şu: Tüm yarasaların çalışan gözleri vardır ve birçoğu alacakaranlıkta insanlardan bile daha net görür.",
+      "Meyve yarasaları tamamen keskin görme ve koku duyularıyla yollarını bulur.",
+      "Böcek avlayan türler ise karanlıkta milimetrik hassasiyet kazanmak için görme duyusuna ek olarak ses yankılarını kullanır.",
+      "Yani yarasalar görme eksikliğinden değil, doğanın en gelişmiş çift algı sistemine sahip oldukları için sesle yön bulur."
+    ],
+    scenes_en: [
+      "People say blind as a bat all the time, yet not a single bat species on Earth is blind.",
+      "The biological fact: every bat can see, and many spot details in dim twilight better than humans.",
+      "Large fruit bats rely primarily on sharp eyesight and keen smell to navigate sunlit canopies at dusk.",
+      "Insect-hunting bats simply add echolocation on top of vision for pinpoint accuracy in pitch darkness.",
+      "Far from being blind, bats carry one of nature's most upgraded dual-sensor navigation systems."
+    ],
+    image_prompts: [
+      "Clean bright vertical wildlife editorial photograph of a gentle golden fruit bat with large bright expressive eyes resting calmly on a sunlit tropical fig branch at golden hour, realistic colors, zero text, no watermark",
+      "Bright crisp studio scientific visual metaphor of smooth concentric clear light ripples expanding across pure sunlit water in a clean glass basin, zero text, no watermark",
+      "Clean sunlit vertical nature photograph of lush golden sunset light streaming gently through tropical orchard leaves and ripe figs, warm balanced daylight, zero text, no watermark",
+      "Bright editorial vertical photograph of a calm sunlit twilight sky turning clear pastel amber and bright sky blue over green hills, zero text, no watermark",
+      "Uplifting bright wildlife photograph of clear sunlit canopy treetops teeming with natural daytime vitality, crisp natural light, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-coffee-dehydrates",
+    category: "Günlük Yanılgılar",
+    title: "Kahve vücudu gerçekten susuz mu bırakır?",
+    fact: "Efsane: Kahve içmek vücuttaki suyu kurutur. Gerçek: Araştırmalar düzenli kahve tüketenlerde ölçülü kahvenin neredeyse su kadar sıvı dengesi sağladığını kanıtladı.",
+    opening: "Your morning coffee does not actually dehydrate you.",
+    hook: "Myth vs Fact: Does coffee really dehydrate you? ☕",
+    caption: "Controlled hydration studies show moderate coffee hydrates nearly as well as water for regular drinkers. #coffee #health #mythvsfact #science #nutrition",
+    scenes_tr: [
+      "Bir fincan kahve içtiğinde vücudundaki bütün suyu kaybettiğine dair uyarıyı mutlaka duymuşsundur.",
+      "Bilimsel gerçek ise farklı: Kontrollü klinik çalışmalar, ölçülü kahvenin düzenli tüketicilerde susuzluk yaratmadığını kanıtladı.",
+      "Kafeinin hafif idrar söktürücü etkisi vardır ancak kahvenin yüzde doksan sekizinden fazlası zaten sudur.",
+      "Vücut düzenli kahve tüketimine hızla uyum sağlar ve içtiğin fincan günlük sıvı alımına neredeyse su kadar katkı sunar.",
+      "Elbette saf su içmek hâlâ en iyisi; ama sabah kahvenin seni kuruttuğundan endişe etmene hiç gerek yok."
+    ],
+    scenes_en: [
+      "Many people believe every cup of coffee quietly drains water straight out of your body.",
+      "The scientific fact: controlled hydration studies prove moderate coffee does not dehydrate regular drinkers.",
+      "Caffeine has a mild diuretic effect, yet a brewed cup of coffee is over ninety-eight percent water.",
+      "For habitual drinkers, the body adapts quickly and coffee contributes almost as much fluid as plain water.",
+      "Plain water is still your best base—just enjoy your morning coffee without worrying it dries you out."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a steaming ceramic cup of freshly brewed coffee beside a sparkling clear glass of pure water on a sunlit oak breakfast table, natural daylight, zero text, no watermark",
+      "Bright crisp macro studio photograph of pure golden espresso crema swirling cleanly in clear morning sunlight, realistic natural colors, zero text, no watermark",
+      "Clean bright scientific studio visual metaphor of two matching clear glass beakers—one pure water, one rich amber coffee—evenly balanced in crisp studio daylight, zero text, no watermark",
+      "Warm bright vertical editorial photograph of a smiling refreshed person sipping morning coffee comfortably by a bright sunlit cafe window, natural light, zero text, no watermark",
+      "Uplifting bright flat-lay photograph of roasted coffee beans, a clean glass carafe of water, and fresh citrus on a sunlit white marble counter, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-tongue-taste-map",
+    category: "İnsan & Beden",
+    title: "Dilin gerçekten ayrı ayrı tat bölgeleri (tat haritası) var mı?",
+    fact: "Efsane: Dilin ucu sadece tatlıyı, yanları ekşiyi, arkası acıyı algılar. Gerçek: Dilin üzerindeki tüm tat tomurcukları beş temel tadın hepsini birden algılayabilir.",
+    opening: "That famous tongue taste map from school textbooks is completely wrong.",
+    hook: "Myth vs Fact: Does your tongue have taste zones? 👅",
+    caption: "Every region of your tongue with taste buds can sense sweet, salty, sour, bitter, and umami alike. #biology #science #mythvsfact #bodyfacts #facts",
+    scenes_tr: [
+      "Okul kitaplarında hepimizin ezberlediği o ünlü dil haritası: Ucu tatlıyı, yanları ekşiyi, arkası ise acıyı tadar.",
+      "Bilimsel gerçek şu: Böyle keskin bir tat haritası yok; dilindeki tüm tat tomurcukları her beş tadı da algılayabilir.",
+      "Bu yanılgı bin dokuz yüz birde yapılan bir Alman tezinin kırk yıl sonra İngilizceye yanlış çevrilmesiyle ders kitaplarına girdi.",
+      "Aslında orijinal çalışma sadece bazı bölgelerde çok hafif hassasiyet farkı olduğunu söylemişti, diğer tatları kapatmıyordu.",
+      "Şu an dilinin ucuna bir damla limon değdirsen ekşiyi anında hissedersin; kanıtı bu kadar basit."
+    ],
+    scenes_en: [
+      "Remember that textbook tongue map claiming the tip only tastes sweet and the back only tastes bitter?",
+      "The biological fact: taste buds across your entire tongue can detect all five basic flavors.",
+      "The myth began when a 1901 German paper was mistranslated into English forty years later.",
+      "The original data showed only tiny sensitivity variations—never exclusive zones for single tastes.",
+      "Touch a drop of lemon to the very tip of your tongue right now, and you can bust the myth yourself."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial flat-lay photograph of vibrant fresh citrus lemon slices, sweet ripe berries, crisp sea salt, and dark cacao squares arranged neatly on a sunlit white marble board, zero text, no watermark",
+      "Bright crisp studio macro photograph of glistening fresh yellow lemon droplets catching clear morning sunlight on clean white ceramic, zero text, no watermark",
+      "Clean bright editorial photograph of an open modern biology illustration notebook beside a fresh green apple on a sunlit desk, zero readable text, no watermark",
+      "Warm bright vertical photograph of a smiling person happily tasting fresh sunlit fruit at a bright modern kitchen island, realistic colors, zero text, no watermark",
+      "Uplifting bright studio photograph of colorful fresh wholesome ingredients arranged symmetrically in crisp natural daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-swimming-after-eating",
+    category: "Günlük Yanılgılar",
+    title: "Yemekten hemen sonra yüzmek gerçekten kramp yapıp boğar mı?",
+    fact: "Efsane: Yemekten sonra 30-60 dakika beklemeden yüzmek tehlikeli kramp yapar. Gerçek: Tıp kurumları yemek sonrası hafif yüzmenin boğulma riskini artırdığına dair hiçbir kanıt olmadığını açıkladı.",
+    opening: "Waiting an hour after lunch before swimming is a poolside myth, not medical science.",
+    hook: "Myth vs Fact: Wait 1 hour after eating to swim? 🏊",
+    caption: "The American Red Cross reviewed decades of data and found no evidence that eating before swimming causes drowning cramps. #health #summer #mythvsfact #science #facts",
+    scenes_tr: [
+      "Yaz tatillerinin değişmez kuralı: 'Yemek yedin, en az bir saat beklemeden sakın denize girme.'",
+      "Tıbbi gerçek ise farklı: Kızılhaç ve spor hekimliği araştırmaları yemek sonrası yüzmenin tehlikeli kramp ya da boğulma yarattığına dair hiçbir kanıt bulmadı.",
+      "Eskiden sindirim sırasında tüm kanın mideye gidip kasları oksijensiz bıraktığı sanılıyordu.",
+      "Oysa insan vücudu hem hafif sindirimi hem de sakin yüzmeyi rahatlıkla aynı anda destekleyecek kadar kan dolaşımına sahiptir.",
+      "Ağır bir öğün sonrası yüksek tempolu yarış yüzmesi sadece hafif mide rahatsızlığı verebilir ama normal yüzme tamamen güvenlidir."
+    ],
+    scenes_en: [
+      "Almost every kid spent summer afternoons staring at the pool, forced to wait an hour after lunch.",
+      "The medical fact: major safety reviews found zero evidence that eating before swimming causes dangerous cramps.",
+      "The old fear assumed digestion pulled too much blood away from your arms and legs.",
+      "In reality, your circulatory system easily powers both digestion and casual swimming at the same time.",
+      "A giant meal before intense racing might feel uncomfortable, yet a relaxed swim right after lunch is completely fine."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of sparkling crystal-clear turquoise swimming pool water rippling peacefully in bright summer sunshine, crisp daylight, zero text, no watermark",
+      "Bright sunlit vertical photograph of a fresh healthy summer fruit bowl resting neatly on a white poolside table beside clean sunglasses, natural realistic colors, zero text, no watermark",
+      "Clean bright editorial photograph of a happy relaxed swimmer gliding smoothly through sunlit clear blue pool water, sharp natural light, zero text, no watermark",
+      "Warm bright vertical photograph of smiling family members relaxing comfortably on sunlit white lounge chairs by a sparkling bright pool, zero text, no watermark",
+      "Uplifting bright vertical photograph of golden summer sun glistening across calm turquoise coastal sea water under a vivid clear sky, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-ostrich-head-sand",
+    category: "Bilim & Doğa",
+    title: "Devekuşları tehlike görünce başını gerçekten kuma mı gömer?",
+    fact: "Efsane: Devekuşları korkunca başını kuma sokar. Gerçek: Başını kuma soksa nefes alamazdı; uzaktan öyle görünmesinin sebebi yerdeki yuvalarında yumurtaları çevirmesi veya alçalıp gizlenmesidir.",
+    opening: "Ostriches never bury their heads in the sand when danger approaches.",
+    hook: "Myth vs Fact: Do ostriches bury their heads? 🦩",
+    caption: "Burying their heads would stop them breathing—from afar, turning eggs in ground nests just looks that way. #wildlife #mythvsfact #nature #animals #facts",
+    scenes_tr: [
+      "Sorunlardan kaçan insanlar için hep 'devekuşu gibi başını kuma gömdü' deriz.",
+      "Doğadaki gerçek ise bambaşka: Hiçbir devekuşu korktuğunda başını kuma gömmez; öyle yapsa nefes alamazdı.",
+      "Tehlike gördüklerinde saatte yetmiş kilometre hızla koşar ya da uzun boyunlarını yere düz yatırıp çalı gibi kamufle olurlar.",
+      "Ayrıca yumurtalarını toprağa açtıkları sığ yuvalara koydukları için gagalarıyla yumurtaları çevirirken uzaktan başları toprağın içindeymiş gibi görünür.",
+      "Binlerce yıl önce Romalı bir yazarın uzaktan yaptığı bu yanlış gözlem, bugün hâlâ en meşhur deyimlerimizden biri."
+    ],
+    scenes_en: [
+      "We call ignoring a problem burying your head in the sand like an ostrich.",
+      "The wildlife fact: ostriches never stick their heads underground—they would not be able to breathe.",
+      "When threatened, they sprint up to forty miles per hour or lie flat on the grass to blend in.",
+      "The illusion happens when they dip their long necks into shallow ground nests to gently rotate their eggs.",
+      "One ancient Roman writer's misreading from afar turned good parenting into a two-thousand-year-old myth."
+    ],
+    image_prompts: [
+      "Clean bright vertical wildlife editorial photograph of an alert ostrich standing tall in a sunlit golden savanna meadow under a vivid clear blue sky, crisp daylight, zero text, no watermark",
+      "Bright crisp wildlife photograph of a fast-running ostrich striding gracefully across bright sunlit dry savanna grass, sharp natural detail, zero text, no watermark",
+      "Clean sunlit nature macro photograph of smooth cream-colored ostrich eggs resting safely inside a shallow sunlit sandy ground nest, realistic colors, zero text, no watermark",
+      "Bright editorial vertical photograph of a curious ostrich lowering its graceful neck gently toward tall golden grass in warm morning daylight, zero text, no watermark",
+      "Uplifting bright landscape photograph of sunlit wide open African savanna hills glowing under crisp morning sunlight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-carrots-night-vision",
+    category: "Tarih & Kültür",
+    title: "Havuç yemek gerçekten karanlıkta süper görüş mü sağlar?",
+    fact: "Efsane: Havuç gece görüşünü olağanüstü güçlendirir. Gerçek: A vitamini normal göz sağlığını korur ama karanlıkta süper görüş vermez; efsane 2. Dünya Savaşı'nda gizli radar teknolojisini saklamak için yayıldı.",
+    opening: "The myth that carrots give you night vision began as clever wartime propaganda.",
+    hook: "Myth vs Fact: Do carrots give night vision? 🥕",
+    caption: "During WWII, Britain praised pilots' carrot diets to hide their brand-new airborne radar technology. #history #mythvsfact #nutrition #ww2 #facts",
+    scenes_tr: [
+      "'Bol havuç ye, karanlıkta çok iyi görürsün' sözünün arkasında aslında zekice bir savaş sırrı yatıyor.",
+      "Gerçek şu: Havuçtaki A vitamini göz sağlığını korur ama sağlıklı bir göze karanlıkta süper görüş kazandırmaz.",
+      "Bu efsane İkinci Dünya Savaşı'nda İngilizlerin gece uçakları tespit eden yeni radar teknolojisini gizlemek için yaydığı bir hikâyeydi.",
+      "Gazetelerde pilotların karanlıkta isabetli uçmasının sırrının bol havuç yemek olduğu duyuruldu ve halk buna inandı.",
+      "Havuç elbette harika bir sebze ama gece görüşü efsanesi mutfaktan değil, gizli bir istihbarat kampanyasından çıktı."
+    ],
+    scenes_en: [
+      "You probably grew up hearing that eating extra carrots gives you superhuman night vision.",
+      "The scientific fact: vitamin A supports normal healthy eyesight, yet it cannot boost vision beyond normal in the dark.",
+      "The myth took off during World War Two as a clever British cover story to hide brand-new radar technology.",
+      "Newspapers credited pilots' nighttime accuracy to eating piles of carrots—and the whole world believed it.",
+      "Carrots are still a great crunchy snack, just thank wartime secrecy rather than superpowers for the legend."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of fresh vibrant orange organic carrots with lush green leafy tops arranged cleanly on a sunlit rustic oak kitchen table, crisp daylight, zero text, no watermark",
+      "Bright crisp studio tabletop photograph of gleaming vintage brass radar dials and clean aviation maps bathed in warm sunlit museum light, zero readable text, no watermark",
+      "Clean bright editorial macro photograph of freshly sliced crisp bright orange carrot rounds sparkling in clear morning window light, realistic colors, zero text, no watermark",
+      "Warm bright vertical photograph of a smiling person preparing a fresh colorful sunlit salad at a clean bright modern kitchen counter, natural daylight, zero text, no watermark",
+      "Uplifting bright vertical photograph of a sunny green vegetable garden row glowing under clear blue morning skies, zero text, no watermark"
+    ]
+  },
+  {
+    id: "mf-glass-is-liquid",
+    category: "Bilim & Doğa",
+    title: "Eski pencerelerdeki camların altı gerçekten cam aktığı için mi kalın?",
+    fact: "Efsane: Cam çok yavaş akan bir sıvıdır ve eski camlar yüzyıllar içinde aşağı doğru akmıştır. Gerçek: Cam oda sıcaklığında katıdır; eski camlar elle üretilirken eşit kalınlıkta olmadığı için kalın kenarı alta yerleştirilirdi.",
+    opening: "Old cathedral windows are not thicker at the bottom because glass slowly flows.",
+    hook: "Myth vs Fact: Does old window glass flow? 🪟",
+    caption: "Glass is rigid at room temperature—medieval glassmakers simply installed uneven panes heavy side down. #physics #mythvsfact #science #architecture #facts",
+    scenes_tr: [
+      "Eski katedral pencerelerinin alt kısmının daha kalın olmasını görüp 'Cam aslında çok yavaş akan bir sıvıdır' diyenleri duymuşsundur.",
+      "Fiziksel gerçek ise net: Cam oda sıcaklığında tamamen katı davranır; yerçekimiyle fark edilir biçimde akması evrenin yaşından bile uzun sürer.",
+      "Eski dönemlerde camlar üfleme ve döndürme yöntemiyle elle yapıldığı için her noktasının kalınlığı eşit çıkmıyordu.",
+      "Cam ustaları pencereyi takarken denge ve sağlamlık için en kalın kenarı bilinçli olarak aşağı yerleştiriyordu.",
+      "Hatta bazı tarihi pencerelerde kalın kısmın üstte kaldığı örnekler bile bu efsaneyi tek bakışta çürütüyor."
+    ],
+    scenes_en: [
+      "Tour guides often claim antique windows are thicker at the bottom because glass slowly flows like a liquid.",
+      "The physics fact: glass stays completely rigid at room temperature—flowing visibly would take longer than the age of the universe.",
+      "Centuries ago, hand-spun glass panes naturally came out thicker on one edge than the other.",
+      "Smart glaziers simply mounted the heavier, thicker edge at the bottom for stability.",
+      "In fact, several medieval windows were accidentally installed thicker side up—proving gravity never melted them down."
+    ],
+    image_prompts: [
+      "Clean bright vertical architectural editorial photograph of sunlit clear historic leaded glass window panes glowing with pure morning sunlight inside a bright white stone hall, zero text, no watermark",
+      "Bright crisp studio macro photograph of pure sunlight refracting cleanly through thick hand-crafted clear glass waves on a sunlit white surface, realistic light, zero text, no watermark",
+      "Clean sunlit editorial photograph of a traditional glassmaker workshop table displaying gleaming smooth glass cylinders in bright natural daylight, zero text, no watermark",
+      "Bright editorial vertical photograph of a sunlit modern glass architectural atrium filled with crisp natural morning daylight and clear reflections, zero text, no watermark",
+      "Uplifting bright vertical photograph of golden sunlight sparkling across spotless clear glass panes overlooking a sunny green courtyard, zero text, no watermark"
+    ]
+  }
+];
+
+const MYTHS_DAILY_GEMINI_SYSTEM = [
+  "You write clean, bright, curiosity-inducing short videos for 'Efsaneler vs. Gerçekler'.",
+  "Niche: separating widely believed popular/internet myths from clear scientific, historical, or practical facts.",
+  "Tone: curious, clear, engaging, fair, informative. Never dark, gloomy, or sensationalist fear-mongering.",
+  "Structure into EXACTLY 5 short scenes:",
+  "1. Yaygın Efsane (hook presenting the famous myth people believe)",
+  "2. Gerçek Ne? (clear, crisp reveal of the real fact)",
+  "3. Bilimsel / Tarihsel Kanıt (concrete experiment, measurement, or historical proof)",
+  "4. Neden Yanlış Biliniyor? (interesting reason how the myth originally started)",
+  "5. Kapanış (memorable closing insight)",
+  "Total English word count across the 5 scenes: 55 to 74 words. Concise and natural when spoken aloud.",
+  "CRITICAL VISUAL RULES for image_prompts (array of 5 vertical 9:16 English prompts):",
+  "- Each image_prompt MUST concretely illustrate the myth vs. reality contrast or scientific/historical proof spoken in that scene.",
+  "- Use clean, bright natural daylight or balanced modern studio lighting. NEVER dark horror or gloomy aesthetics.",
+  "- Make all 5 visual subjects genuinely DISTINCT from each other.",
+  "- Strictly NO text, NO letters, NO numbers, NO watermarks, NO logos in any image_prompt.",
+  "Return ONLY valid JSON with this exact shape:",
+  "{",
+  "  \"title\": \"Short Turkish title (max 70 chars)\",",
+  "  \"category\": \"Bilim & Doğa|Tarih & Kültür|İnsan & Beden|Günlük Yanılgılar|Özel\",",
+  "  \"opening\": \"One short clear English opening sentence (max 110 chars)\",",
+  "  \"scenes_tr\": [\"...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"scenes_en\": [\"...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"image_prompts\": [\"Clean bright vertical editorial photograph showing scene 1 ...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
+  "  \"caption\": \"One or two clear English sentences followed by exactly 5 relevant hashtags\"",
+  "}"
+].join("\n");
+
+let activeDailyNiche = "therapy";
+
+function makeDailyNicheController(cfg) {
+  let selectedId = "";
+  let activeCategory = "Tümü";
+  let busy = false;
+
+  function readState() {
+    const fallback = { used: {}, custom: [], hideUsed: false, collapsed: false, lang: "en" };
+    try {
+      const raw = JSON.parse(localStorage.getItem(cfg.storageKey) || "{}");
+      if (!raw || typeof raw !== "object") return fallback;
+      return {
+        used: (raw.used && typeof raw.used === "object") ? raw.used : {},
+        custom: Array.isArray(raw.custom) ? raw.custom : [],
+        hideUsed: Boolean(raw.hideUsed),
+        collapsed: Boolean(raw.collapsed),
+        lang: raw.lang === "tr" ? "tr" : "en"
+      };
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function saveState(patch) {
+    const next = Object.assign(readState(), patch || {});
+    try { localStorage.setItem(cfg.storageKey, JSON.stringify(next)); } catch (e) {}
+    return next;
+  }
+
+  function allFacts() {
+    const st = readState();
+    const custom = st.custom.map((item) => Object.assign({ custom: true, category: item.category || "Özel" }, item));
+    return custom.concat(cfg.facts);
+  }
+
+  function findFact(id) {
+    if (!id) return null;
+    return allFacts().find((item) => item.id === id) || null;
+  }
+
+  function isUsed(id) {
+    if (!id) return false;
+    const st = readState();
+    return Boolean(st.used && st.used[id]);
+  }
+
+  function setStatus(text, kind) {
+    const el = document.getElementById(cfg.prefix + "StatusMsg");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "tf-msg" + (kind === "ok" ? " ok" : kind === "err" ? " err" : "");
+  }
+
+  function togglePanel() {
+    const st = readState();
+    saveState({ collapsed: !st.collapsed });
+    render();
+  }
+
+  function toggleHideUsed() {
+    const box = document.getElementById(cfg.prefix + "HideUsed");
+    saveState({ hideUsed: Boolean(box && box.checked) });
+    render();
+  }
+
+  function onLangChange() {
+    const sel = document.getElementById(cfg.prefix + "NarrationLang");
+    const lang = sel && sel.value === "tr" ? "tr" : "en";
+    saveState({ lang: lang });
+    if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === cfg.nicheId) {
+      const targetScenes = lang === "tr" ? reelPlan.scenes_tr : reelPlan.scenes_en_base;
+      if (Array.isArray(targetScenes) && targetScenes.length === 5) {
+        for (let i = 0; i < 5; i++) {
+          const box = document.getElementById("reelScene" + (i + 1));
+          if (box) box.value = targetScenes[i].narration || "";
+        }
+        reelPlan.dailyFactLang = lang;
+        syncTherapyDailyScenesIntoPlan();
+        setStatus(lang === "tr"
+          ? "5 sahne Türkçe anlatıma geçirildi. Dilersen düzenleyip seslendirebilirsin."
+          : "5 sahne İngilizce (Global) anlatıma geçirildi.", "ok");
+      }
+    }
+  }
+
+  function openPanel() {
+    showPage("reel");
+    showReelStep("story");
+    const ch = document.getElementById("reelChannel");
+    if (ch) ch.value = cfg.backendChannel;
+    activeDailyNiche = cfg.nicheId;
+    syncReelDailyPanels(cfg.nicheId);
+    saveState({ collapsed: false });
+    render();
+    if (!selectedId) pickToday(true);
+    const card = document.getElementById(cfg.cardId);
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function markUsed(id, usedFlag) {
+    if (!id) return;
+    const st = readState();
+    const nextUsed = Object.assign({}, st.used);
+    if (usedFlag) nextUsed[id] = new Date().toISOString();
+    else delete nextUsed[id];
+    saveState({ used: nextUsed });
+    render();
+  }
+
+  function toggleFactUsed(id) {
+    if (!id) return;
+    const next = !isUsed(id);
+    markUsed(id, next);
+    const item = findFact(id);
+    setStatus(
+      (item ? "“" + item.title + "” " : "Konu ") + (next ? "Kullanıldı olarak işaretlendi." : "yeniden Kullanılabilir olarak açıldı."),
+      "ok"
+    );
+  }
+
+  function toggleActiveUsed() {
+    if (!selectedId) return;
+    toggleFactUsed(selectedId);
+  }
+
+  function pickToday(silent) {
+    const st = readState();
+    const all = allFacts();
+    const unused = all.filter((item) => !st.used[item.id]);
+    const pool = unused.length ? unused : all;
+    if (!pool.length) return;
+    const now = new Date();
+    const daySeed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+    const chosen = pool[daySeed % pool.length];
+    selectFact(chosen.id, false);
+    if (!silent) {
+      setStatus(
+        unused.length
+          ? cfg.todayPickedMsg
+          : "Havuzdaki tüm konular kullanılmış görünüyor; yine de bugünün önerisi seçildi.",
+        "ok"
+      );
+    }
+  }
+
+  function pickRandom() {
+    const st = readState();
+    const all = allFacts();
+    let pool = all.filter((item) => !st.used[item.id]);
+    const allUsed = !pool.length;
+    if (allUsed) pool = all.slice();
+    if (pool.length > 1) {
+      const others = pool.filter((item) => item.id !== selectedId);
+      if (others.length) pool = others;
+    }
+    if (!pool.length) return;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    selectFact(chosen.id, false);
+    setStatus(
+      allUsed
+        ? "Tüm konular kullanılmış; havuzdan rastgele bir konu seçildi."
+        : "Kullanılmamış yeni bir rastgele konu seçildi.",
+      "ok"
+    );
+  }
+
+  function selectFact(id, autoBuild) {
+    const item = findFact(id);
+    if (!item) return;
+    selectedId = item.id;
+    const input = document.getElementById(cfg.prefix + "ManualTopic");
+    if (input) input.value = item.title + " — " + item.fact;
+    render();
+    if (autoBuild) buildScenes();
+  }
+
+  function saveManualFact() {
+    const input = document.getElementById(cfg.prefix + "ManualTopic");
+    const raw = String((input && input.value) || "").replace(/\s+/g, " ").trim();
+    if (raw.length < 8) {
+      setStatus("Havuza kaydetmek için en az birkaç kelimelik bir konu yaz.", "err");
+      return;
+    }
+    const st = readState();
+    const parts = raw.split(/\s+[—–-]\s+/);
+    const title = (parts[0] || raw).slice(0, 88).trim();
+    const fact = parts.length > 1 ? parts.slice(1).join(" — ").trim() : raw;
+    const norm = raw.toLowerCase();
+    const exists = allFacts().find((item) =>
+      (item.title + " — " + item.fact).toLowerCase() === norm || item.title.toLowerCase() === title.toLowerCase()
+    );
+    if (exists) {
+      selectedId = exists.id;
+      render();
+      setStatus("Bu konu havuzda zaten kayıtlı ve seçildi.", "ok");
+      return;
+    }
+    const entry = {
+      id: cfg.prefix + "-custom-" + Date.now().toString(36),
+      category: "Özel",
+      title: title,
+      fact: fact,
+      createdAt: new Date().toISOString()
+    };
+    const nextCustom = [entry].concat(st.custom).slice(0, 120);
+    saveState({ custom: nextCustom });
+    selectedId = entry.id;
+    render();
+    setStatus("Özel konun havuza kaydedildi. Artık “Kullanıldı” takibi yapabilirsin.", "ok");
+  }
+
+  function deleteCustomFact(id) {
+    const st = readState();
+    const nextCustom = st.custom.filter((item) => item.id !== id);
+    const nextUsed = Object.assign({}, st.used);
+    delete nextUsed[id];
+    saveState({ custom: nextCustom, used: nextUsed });
+    if (selectedId === id) selectedId = "";
+    render();
+    setStatus("Özel konu havuzdan kaldırıldı.", "");
+  }
+
+  function setCategory(cat) {
+    activeCategory = cat || "Tümü";
+    render();
+  }
+
+  function render() {
+    const st = readState();
+    const body = document.getElementById(cfg.bodyId);
+    const toggleBtn = document.getElementById(cfg.prefix + "ToggleBtn");
+    const hideBox = document.getElementById(cfg.prefix + "HideUsed");
+    const langSel = document.getElementById(cfg.prefix + "NarrationLang");
+    const stats = document.getElementById(cfg.prefix + "Stats");
+    const catBar = document.getElementById(cfg.prefix + "CatBar");
+    const poolEl = document.getElementById(cfg.prefix + "PoolList");
+    const activeBox = document.getElementById(cfg.prefix + "ActiveBox");
+
+    if (body) body.hidden = Boolean(st.collapsed);
+    if (toggleBtn) toggleBtn.textContent = st.collapsed ? "Aç" : "Gizle";
+    if (hideBox) hideBox.checked = Boolean(st.hideUsed);
+    if (langSel) langSel.value = st.lang === "tr" ? "tr" : "en";
+
+    const all = allFacts();
+    const usedCount = all.filter((item) => Boolean(st.used[item.id])).length;
+    const freshCount = all.length - usedCount;
+    if (stats) stats.textContent = "Hazır: " + freshCount + " · Kullanıldı: " + usedCount;
+
+    const activeItem = findFact(selectedId);
+    if (activeBox) {
+      if (activeItem) {
+        const used = Boolean(st.used[activeItem.id]);
+        activeBox.style.display = "flex";
+        const catEl = document.getElementById(cfg.prefix + "ActiveCat");
+        const titleEl = document.getElementById(cfg.prefix + "ActiveTitle");
+        const textEl = document.getElementById(cfg.prefix + "ActiveText");
+        const pillEl = document.getElementById(cfg.prefix + "ActiveUsedPill");
+        const markBtn = document.getElementById(cfg.prefix + "ActiveMarkBtn");
+        if (catEl) catEl.textContent = activeItem.category || cfg.defaultBadge;
+        if (titleEl) titleEl.textContent = activeItem.title || "";
+        if (textEl) textEl.textContent = activeItem.fact || "";
+        if (pillEl) pillEl.style.display = used ? "inline-block" : "none";
+        if (markBtn) markBtn.textContent = used ? "Kullanılmadı Yap" : "Kullanıldı İşaretle";
+      } else {
+        activeBox.style.display = "none";
+      }
+    }
+
+    const quickVoice = document.getElementById(cfg.prefix + "QuickVoiceBtn");
+    const quickProd = document.getElementById(cfg.prefix + "QuickProduceBtn");
+    const hasPlan = Boolean(reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === cfg.nicheId);
+    if (quickVoice) quickVoice.style.display = hasPlan ? "inline-block" : "none";
+    if (quickProd) quickProd.style.display = hasPlan ? "inline-block" : "none";
+
+    if (catBar) {
+      const cats = ["Tümü"].concat(cfg.categories);
+      if (st.custom.length) cats.push("Özel");
+      if (cats.indexOf(activeCategory) < 0) activeCategory = "Tümü";
+      catBar.innerHTML = cats.map((cat) =>
+        "<button type=\"button\" class=\"tf-cat" + (activeCategory === cat ? " active" : "") + "\" onclick=\"" + cfg.fnPrefix + "SetCategory('" + tfEsc(cat) + "')\">" + tfEsc(cat) + "</button>"
+      ).join("");
+    }
+
+    if (poolEl) {
+      const visible = all.filter((item) => {
+        if (activeCategory !== "Tümü" && item.category !== activeCategory) return false;
+        if (st.hideUsed && st.used[item.id]) return false;
+        return true;
+      });
+      if (!visible.length) {
+        poolEl.innerHTML = "<div class=\"tool-desc\" style=\"margin:4px 2px\">Bu filtrede gösterilecek konu kalmadı. “Kullanılanları gizle” işaretini kaldırabilir veya kendi konunu ekleyebilirsin.</div>";
+        return;
+      }
+      poolEl.innerHTML = visible.map((item) => {
+        const used = Boolean(st.used[item.id]);
+        const selected = item.id === selectedId;
+        return "<div class=\"tf-item" + (used ? " used" : "") + (selected ? " selected" : "") + "\">" +
+          "<div class=\"tf-item-main\" onclick=\"" + cfg.fnPrefix + "Select('" + tfEsc(item.id) + "', false)\">" +
+            "<div class=\"tf-item-head\">" +
+              "<span class=\"tf-pill" + (item.custom ? " custom" : "") + "\">" + tfEsc(item.category || cfg.defaultBadge) + "</span>" +
+              "<span class=\"tf-item-title\">" + tfEsc(item.title) + "</span>" +
+              (used ? "<span class=\"tf-pill used\">Kullanıldı</span>" : "") +
+            "</div>" +
+            "<div class=\"tf-item-sub\">" + tfEsc(item.fact) + "</div>" +
+          "</div>" +
+          "<div class=\"tf-item-actions\">" +
+            "<button type=\"button\" class=\"tf-mini-btn go\" onclick=\"" + cfg.fnPrefix + "Select('" + tfEsc(item.id) + "', true)\">5 Sahne</button>" +
+            "<button type=\"button\" class=\"tf-mini-btn\" onclick=\"" + cfg.fnPrefix + "ToggleUsed('" + tfEsc(item.id) + "')\" title=\"Kullanıldı durumunu değiştir\">" + (used ? "Geri al" : "Kullanıldı") + "</button>" +
+            (item.custom ? "<button type=\"button\" class=\"tf-mini-btn del\" onclick=\"" + cfg.fnPrefix + "DeleteCustom('" + tfEsc(item.id) + "')\" title=\"Özel konuyu sil\">Sil</button>" : "") +
+          "</div>" +
+        "</div>";
+      }).join("");
+    }
+  }
+
+  function applyFiveScenes(bundle, sourceItem) {
+    const st = readState();
+    const lang = st.lang === "tr" ? "tr" : "en";
+    const channelEl = document.getElementById("reelChannel");
+    if (channelEl) channelEl.value = cfg.backendChannel;
+    activeDailyNiche = cfg.nicheId;
+    syncReelDailyPanels(cfg.nicheId);
+    setReelSceneLabels(cfg.nicheId);
+
+    const storyText = sourceItem
+      ? (sourceItem.title + "\n\n" + sourceItem.fact)
+      : String((document.getElementById(cfg.prefix + "ManualTopic") || {}).value || bundle.title || "").trim();
+    const storyBox = document.getElementById("reelStory");
+    if (storyBox) storyBox.value = storyText;
+
+    const openingBox = document.getElementById("reelOpening");
+    if (openingBox) openingBox.value = String(bundle.opening || bundle.scenes_en[0] || "").trim().slice(0, 500);
+
+    const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
+    const scenesTrObj = bundle.scenes_tr.slice(0, 5).map((line, i) => ({
+      narration: String(line || "").trim(),
+      image_prompt: String(prompts[i] || "").trim(),
+      voice_tone: "calm, curious, clear"
+    }));
+    const scenesEnObj = bundle.scenes_en.slice(0, 5).map((line, i) => ({
+      narration: String(line || "").trim(),
+      image_prompt: String(prompts[i] || "").trim(),
+      voice_tone: "calm, curious, clear"
+    }));
+    const activeSpoken = (lang === "tr" ? scenesTrObj : scenesEnObj).map((s) => Object.assign({}, s));
+
+    for (let i = 0; i < 5; i++) {
+      const box = document.getElementById("reelScene" + (i + 1));
+      if (box) box.value = activeSpoken[i] ? activeSpoken[i].narration : "";
+    }
+
+    reelPlan = {
+      ok: true,
+      music_mood: "science",
+      scenes_tr: scenesTrObj,
+      scenes_en: activeSpoken,
+      scenes_en_base: scenesEnObj,
+      authorDraft: true,
+      fromDailyFact: true,
+      dailyFactChannel: cfg.nicheId,
+      dailyFactId: sourceItem ? sourceItem.id : (selectedId || ""),
+      dailyFactLang: lang
+    };
+    paintReelScript();
+
+    const hookBox = document.getElementById("reelFrameHook");
+    const capBox = document.getElementById("reelFrameCaption");
+    if (hookBox && bundle.hook) hookBox.value = String(bundle.hook).trim();
+    if (capBox && bundle.caption) capBox.value = String(bundle.caption).trim();
+
+    render();
+    renderTherapyDailyUi();
+    renderChaosDailyUi();
+    if (typeof renderOtherDailyPanels === "function") renderOtherDailyPanels(cfg.nicheId);
+  }
+
+  async function buildScenes() {
+    if (busy) return;
+    const input = document.getElementById(cfg.prefix + "ManualTopic");
+    const raw = String((input && input.value) || "").replace(/\s+/g, " ").trim();
+    if (raw.length < 6) {
+      setStatus("Önce bir konu yaz ya da havuzdan bir konu seç.", "err");
+      return;
+    }
+    const matched = findFact(selectedId);
+    const matchesSelected = matched && (
+      raw === (matched.title + " — " + matched.fact) ||
+      raw === matched.title ||
+      raw === matched.fact
+    );
+    if (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length === 5 && Array.isArray(matched.scenes_tr) && matched.scenes_tr.length === 5) {
+      applyFiveScenes(matched, matched);
+      setStatus("5 sahne " + cfg.label + " tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya kuyruğa ekleyebilirsin.", "ok");
+      const boxes = document.getElementById("reelSceneBoxes");
+      if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return;
+    }
+
+    const btn = document.getElementById(cfg.prefix + "BuildBtn");
+    busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "5 sahne hazırlanıyor…"; }
+    try {
+      const keys = geminiKeysInOrder();
+      let bundle = null;
+      if (keys.length) {
+        setStatus(cfg.label + " için 5 kısa sahne Gemini ile yazılıyor…", "");
+        try {
+          const reply = await geminiGenerate(keys[0], cfg.geminiSystem, [{
+            role: "user",
+            parts: [{ text: cfg.geminiPrefix + "\n" + raw }]
+          }]);
+          const parsed = tfParseJsonReply(reply);
+          if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length === 5 && Array.isArray(parsed.scenes_tr) && parsed.scenes_tr.length === 5) {
+            bundle = parsed;
+          }
+        } catch (eGem) {
+          bundle = null;
+        }
+      }
+      const usedFallback = !bundle;
+      if (!bundle) bundle = cfg.buildLocal(raw);
+      applyFiveScenes(bundle, matchesSelected ? matched : null);
+      setStatus(
+        usedFallback
+          ? "5 sahne yerel şablonla dolduruldu (Gemini anahtarı ekli değil veya yanıt dönmedi). Düzenleyip kuyruğa ekleyebilirsin."
+          : "5 sahne Gemini ile oluşturuldu ve kutulara dolduruldu. Sesi dinleyebilir veya kuyruğa ekleyebilirsin.",
+        "ok"
+      );
+      const boxes = document.getElementById("reelSceneBoxes");
+      if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } finally {
+      busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = "5 Sahneye Böl ve Doldur"; }
+    }
+  }
+
+  return {
+    readState, saveState, allFacts, findFact, isUsed, setStatus,
+    togglePanel, toggleHideUsed, onLangChange, openPanel, markUsed,
+    toggleFactUsed, toggleActiveUsed, pickToday, pickRandom, selectFact,
+    saveManualFact, deleteCustomFact, setCategory, render, applyFiveScenes, buildScenes
+  };
+}
+
+function buildLocalOriginsFiveScenes(rawText) {
+  const clean = String(rawText || "").replace(/\s+/g, " ").trim();
+  const parts = clean.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  const shortTitle = clean.slice(0, 66).replace(/[.,;:\s]+$/, "");
+  const trScenes = parts.length >= 5 ? parts.slice(0, 5) : [
+    "Her gün kullandığımız bu detayın aslında bambaşka bir amaçla doğduğunu biliyor muydun?",
+    parts[0] || clean,
+    parts[1] || ("İlk ortaya çıktığında tamamen pratik bir ihtiyacı çözen " + shortTitle.toLowerCase() + " zamanla standart hâline geldi."),
+    parts[2] || "İlk işlevi değişse bile tasarım mirası ve insan alışkanlığı onu bugüne kadar taşıdı.",
+    "Etrafındaki en sıradan eşyalar bile aslında geçmişten kalan akıllı hikâyeler taşır."
+  ];
+  const enScenes = [
+    "Did you know this everyday detail was originally built for a completely different reason?",
+    parts[0] || clean,
+    parts[1] || "When it first appeared, it solved a concrete practical problem that everyone faced daily.",
+    parts[2] || "Even after modern life changed, smart design habits kept that clever feature alive.",
+    "The most ordinary objects around you often hide the smartest stories from history."
+  ];
+  const visualAngles = [
+    "clean bright close-up photograph of the everyday object in natural morning window light",
+    "crisp studio tabletop historical visual illustrating its original practical design in bright daylight",
+    "warm editorial close-up showing the exact mechanical or everyday detail cleanly",
+    "bright modern lifestyle photograph contrasting the classic feature in contemporary daily life",
+    "uplifting bright vertical photograph highlighting everyday curiosity in clean sunlit space"
+  ];
+  const prompts = enScenes.map((line, i) =>
+    "Clean bright informative vertical 9:16 editorial photograph concretely illustrating (" + shortTitle + "): " +
+    String(line || shortTitle).slice(0, 140) + " — " + visualAngles[i] + ", crisp modern daylight, zero text, zero letters, no watermark."
+  );
+  const hookBase = shortTitle.length > 46 ? shortTitle.slice(0, 45).trim() + "…" : shortTitle;
+  return {
+    title: shortTitle,
+    opening: enScenes[0],
+    scenes_tr: trScenes,
+    scenes_en: enScenes,
+    image_prompts: prompts,
+    hook: (hookBase || "The hidden origin behind an everyday object") + " 🔍",
+    caption: "Every everyday design detail has a surprising real origin. #origins #design #everydayobjects #history #facts"
+  };
+}
+
+function buildLocalMythsFiveScenes(rawText) {
+  const clean = String(rawText || "").replace(/\s+/g, " ").trim();
+  const parts = clean.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  const shortTitle = clean.slice(0, 66).replace(/[.,;:\s]+$/, "");
+  const trScenes = parts.length >= 5 ? parts.slice(0, 5) : [
+    "Yıllardır herkesin kesin doğru sandığı bu ünlü efsaneyi sen de mutlaka duymuşsundur.",
+    parts[0] || clean,
+    parts[1] || "Bilimsel ölçümler ve gerçek kayıtlar ise yaygın söylentinin tam tersini net biçimde gösteriyor.",
+    parts[2] || "Bu yanlış inanış kulaktan kulağa tekrarla yerleşti ama kanıta dayalı bakıldığında hızla çözülüyor.",
+    "Çok tekrarlanan bir cümle her zaman doğru değildir; gerçeği her zaman kanıt ve gözlem belirler."
+  ];
+  const enScenes = [
+    "Almost everyone repeats this famous claim as absolute fact—yet science tells a different story.",
+    parts[0] || clean,
+    parts[1] || "Real experiments and historical records clearly contradict the popular rumor.",
+    parts[2] || "The myth stuck mainly because it sounded catchy enough to repeat without checking.",
+    "Hearing a claim a hundred times does not make it true—real evidence is always more interesting."
+  ];
+  const visualAngles = [
+    "bright clean editorial photograph symbolizing the familiar popular belief in clear daylight",
+    "crisp bright studio visual metaphor clearly separating illusion from verifiable reality",
+    "clean modern scientific or historical proof scene bathed in bright natural daylight",
+    "minimalist bright studio still life illustrating clarity and careful observation",
+    "uplifting bright vertical photograph conveying clear enlightened curiosity in sunlit space"
+  ];
+  const prompts = enScenes.map((line, i) =>
+    "Clean bright legible vertical 9:16 editorial photograph clearly contrasting myth and reality (" + shortTitle + "): " +
+    String(line || shortTitle).slice(0, 140) + " — " + visualAngles[i] + ", crisp modern daylight, zero text, zero letters, no watermark."
+  );
+  const hookBase = shortTitle.length > 46 ? shortTitle.slice(0, 45).trim() + "…" : shortTitle;
+  return {
+    title: shortTitle,
+    opening: enScenes[0],
+    scenes_tr: trScenes,
+    scenes_en: enScenes,
+    image_prompts: prompts,
+    hook: (hookBase || "Myth vs Fact: What is actually true?") + " ✅",
+    caption: "Separating popular myths from clear scientific and historical reality. #mythvsfact #science #facts #curiosity #truth"
+  };
+}
+
+const originsDailyCtrl = makeDailyNicheController({
+  nicheId: "origins",
+  label: "Eşyaların & Alışkanlıkların Bilinmeyen Kökeni",
+  storageKey: ORIGINS_DAILY_STORAGE_KEY,
+  facts: ORIGINS_DAILY_FACTS,
+  categories: ["Günlük Eşyalar", "Tasarım Sırları", "Alışkanlıklar", "Gündelik Detaylar"],
+  defaultBadge: "Köken",
+  cardId: "originsDailyCard",
+  bodyId: "originsDailyBody",
+  prefix: "of",
+  fnPrefix: "originsDaily",
+  backendChannel: "therapy",
+  geminiSystem: ORIGINS_DAILY_GEMINI_SYSTEM,
+  geminiPrefix: "Everyday Object / Habit Origin Topic:",
+  todayPickedMsg: "Günün köken hikâyesi seçildi. “5 Sahneye Böl ve Doldur” ile kutuları hemen doldurabilirsin.",
+  buildLocal: buildLocalOriginsFiveScenes
+});
+
+const mythsDailyCtrl = makeDailyNicheController({
+  nicheId: "myths",
+  label: "Efsaneler vs. Gerçekler",
+  storageKey: MYTHS_DAILY_STORAGE_KEY,
+  facts: MYTHS_DAILY_FACTS,
+  categories: ["Bilim & Doğa", "Tarih & Kültür", "İnsan & Beden", "Günlük Yanılgılar"],
+  defaultBadge: "Gerçek",
+  cardId: "mythsDailyCard",
+  bodyId: "mythsDailyBody",
+  prefix: "mf",
+  fnPrefix: "mythsDaily",
+  backendChannel: "therapy",
+  geminiSystem: MYTHS_DAILY_GEMINI_SYSTEM,
+  geminiPrefix: "Myth vs. Fact Topic:",
+  todayPickedMsg: "Günün efsane vs. gerçek konusu seçildi. “5 Sahneye Böl ve Doldur” ile kutuları hemen doldurabilirsin.",
+  buildLocal: buildLocalMythsFiveScenes
+});
+
+function renderOtherDailyPanels(skipId) {
+  if (skipId !== "origins") originsDailyCtrl.render();
+  if (skipId !== "myths") mythsDailyCtrl.render();
+}
+
+function openOriginsDailyFact() { originsDailyCtrl.openPanel(); }
+function toggleOriginsDailyPanel() { originsDailyCtrl.togglePanel(); }
+function toggleOriginsHideUsed() { originsDailyCtrl.toggleHideUsed(); }
+function onOriginsLangChange() { originsDailyCtrl.onLangChange(); }
+function pickTodayOriginsFact(silent) { originsDailyCtrl.pickToday(silent); }
+function pickRandomOriginsFact() { originsDailyCtrl.pickRandom(); }
+function buildOriginsDailyScenes() { return originsDailyCtrl.buildScenes(); }
+function saveManualOriginsFact() { originsDailyCtrl.saveManualFact(); }
+function toggleActiveOriginsUsed() { originsDailyCtrl.toggleActiveUsed(); }
+function originsDailySelect(id, auto) { originsDailyCtrl.selectFact(id, auto); }
+function originsDailyToggleUsed(id) { originsDailyCtrl.toggleFactUsed(id); }
+function originsDailyDeleteCustom(id) { originsDailyCtrl.deleteCustomFact(id); }
+function originsDailySetCategory(cat) { originsDailyCtrl.setCategory(cat); }
+function findOriginsFact(id) { return originsDailyCtrl.findFact(id); }
+function isOriginsFactUsed(id) { return originsDailyCtrl.isUsed(id); }
+function markOriginsFactUsed(id, flag) { originsDailyCtrl.markUsed(id, flag); }
+function renderOriginsDailyUi() { originsDailyCtrl.render(); }
+function quickVoiceOriginsDaily() { syncTherapyDailyScenesIntoPlan(); voiceReelScenes(); }
+function quickProduceOriginsDaily() { syncTherapyDailyScenesIntoPlan(); enqueueReelScenes(); }
+
+function openMythsDailyFact() { mythsDailyCtrl.openPanel(); }
+function toggleMythsDailyPanel() { mythsDailyCtrl.togglePanel(); }
+function toggleMythsHideUsed() { mythsDailyCtrl.toggleHideUsed(); }
+function onMythsLangChange() { mythsDailyCtrl.onLangChange(); }
+function pickTodayMythsFact(silent) { mythsDailyCtrl.pickToday(silent); }
+function pickRandomMythsFact() { mythsDailyCtrl.pickRandom(); }
+function buildMythsDailyScenes() { return mythsDailyCtrl.buildScenes(); }
+function saveManualMythsFact() { mythsDailyCtrl.saveManualFact(); }
+function toggleActiveMythsUsed() { mythsDailyCtrl.toggleActiveUsed(); }
+function mythsDailySelect(id, auto) { mythsDailyCtrl.selectFact(id, auto); }
+function mythsDailyToggleUsed(id) { mythsDailyCtrl.toggleFactUsed(id); }
+function mythsDailyDeleteCustom(id) { mythsDailyCtrl.deleteCustomFact(id); }
+function mythsDailySetCategory(cat) { mythsDailyCtrl.setCategory(cat); }
+function findMythsFact(id) { return mythsDailyCtrl.findFact(id); }
+function isMythsFactUsed(id) { return mythsDailyCtrl.isUsed(id); }
+function markMythsFactUsed(id, flag) { mythsDailyCtrl.markUsed(id, flag); }
+function renderMythsDailyUi() { mythsDailyCtrl.render(); }
+function quickVoiceMythsDaily() { syncTherapyDailyScenesIntoPlan(); voiceReelScenes(); }
+function quickProduceMythsDaily() { syncTherapyDailyScenesIntoPlan(); enqueueReelScenes(); }
+
 const reelQueue = [];
 let reelQueueSeq = 0;
 let reelQueueRunning = false;
@@ -8666,11 +10728,16 @@ function renderReelQueue() {
         ? "<button type=\"button\" class=\"tf-mini-btn go\" onclick=\"retryReelQueueItem(" + item.order + ")\">Tekrar dene</button>" +
           "<button type=\"button\" class=\"tf-mini-btn del\" onclick=\"removeReelQueueItem(" + item.order + ")\">Sil</button>"
         : "";
+    const nicheTag = item.dailyFactChannel === "origins"
+      ? "Köken · " + reelChannelLabel(item.channel)
+      : item.dailyFactChannel === "myths"
+        ? "Efsane vs. Gerçek · " + reelChannelLabel(item.channel)
+        : reelChannelLabel(item.channel);
     return "<div class=\"rq-item" + cls + "\">" +
       "<div class=\"rq-main\">" +
         "<div class=\"rq-top\">" +
           "<span class=\"rq-order\">#" + item.order + "</span>" +
-          "<span class=\"tf-pill\">" + tfEsc(reelChannelLabel(item.channel)) + "</span>" +
+          "<span class=\"tf-pill\">" + tfEsc(nicheTag) + "</span>" +
           "<span class=\"rq-name\">" + tfEsc(item.title) + "</span>" +
           reelQueueStatusBadge(item) +
         "</div>" +
@@ -8679,6 +10746,30 @@ function renderReelQueue() {
       (actions ? "<div class=\"rq-actions\">" + actions + "</div>" : "") +
     "</div>";
   }).join("");
+}
+
+function findDailyFactByNiche(niche, id) {
+  if (!id) return null;
+  if (niche === "chaos") return findChaosFact(id);
+  if (niche === "origins") return findOriginsFact(id);
+  if (niche === "myths") return findMythsFact(id);
+  return findTherapyFact(id);
+}
+
+function isDailyFactUsedByNiche(niche, id) {
+  if (!id) return false;
+  if (niche === "chaos") return isChaosFactUsed(id);
+  if (niche === "origins") return isOriginsFactUsed(id);
+  if (niche === "myths") return isMythsFactUsed(id);
+  return isTherapyFactUsed(id);
+}
+
+function markDailyFactUsedByNiche(niche, id, flag) {
+  if (!id) return;
+  if (niche === "chaos" && typeof markChaosFactUsed === "function") markChaosFactUsed(id, flag);
+  else if (niche === "origins" && typeof markOriginsFactUsed === "function") markOriginsFactUsed(id, flag);
+  else if (niche === "myths" && typeof markMythsFactUsed === "function") markMythsFactUsed(id, flag);
+  else if (typeof markTherapyFactUsed === "function") markTherapyFactUsed(id, flag);
 }
 
 function enqueueReelScenes() {
@@ -8714,12 +10805,8 @@ function enqueueReelScenes() {
   }));
   const dailyFactId = (reelPlan && reelPlan.dailyFactId) ? String(reelPlan.dailyFactId) : "";
   const dailyFactChannel = (reelPlan && reelPlan.dailyFactChannel) ? String(reelPlan.dailyFactChannel) : (channel === "chaos" ? "chaos" : "therapy");
-  const matchedFact = dailyFactId
-    ? (dailyFactChannel === "chaos" ? findChaosFact(dailyFactId) : findTherapyFact(dailyFactId))
-    : null;
-  const wasUsedBefore = dailyFactId
-    ? (dailyFactChannel === "chaos" ? isChaosFactUsed(dailyFactId) : isTherapyFactUsed(dailyFactId))
-    : false;
+  const matchedFact = findDailyFactByNiche(dailyFactChannel, dailyFactId);
+  const wasUsedBefore = isDailyFactUsedByNiche(dailyFactChannel, dailyFactId);
   const title = (matchedFact && matchedFact.title)
     ? matchedFact.title
     : (lines[0].length > 72 ? lines[0].slice(0, 70).trim() + "…" : lines[0]);
@@ -8745,10 +10832,7 @@ function enqueueReelScenes() {
     saved: ""
   };
   reelQueue.push(item);
-  if (dailyFactId) {
-    if (dailyFactChannel === "chaos" && typeof markChaosFactUsed === "function") markChaosFactUsed(dailyFactId, true);
-    else if (typeof markTherapyFactUsed === "function") markTherapyFactUsed(dailyFactId, true);
-  }
+  if (dailyFactId) markDailyFactUsedByNiche(dailyFactChannel, dailyFactId, true);
   renderReelQueue();
   showReelSceneMsg("✓ #" + item.order + " kuyruğa eklendi. Hemen yeni bir bilgi veya hikâye seçip 3, 5, 10 tane daha ekleyebilirsin.");
   const qBox = document.getElementById("reelQueueBox");
@@ -8763,8 +10847,7 @@ function removeReelQueueItem(order) {
   if (item.status === "hook" || item.status === "render") return;
   reelQueue.splice(idx, 1);
   if (item.status === "queued" && item.dailyFactId && !item.wasUsedBefore) {
-    if (item.dailyFactChannel === "chaos" && typeof markChaosFactUsed === "function") markChaosFactUsed(item.dailyFactId, false);
-    else if (typeof markTherapyFactUsed === "function") markTherapyFactUsed(item.dailyFactId, false);
+    markDailyFactUsedByNiche(item.dailyFactChannel, item.dailyFactId, false);
   }
   renderReelQueue();
 }
@@ -8888,10 +10971,7 @@ async function produceReelQueueItem(item) {
     paintReelProgress(4, "Kuyruk #" + item.order + " hazırlanıyor");
     item.saved = await postReelQueueDocumentary(item, hookText, captionText);
     paintReelProgress(100, "Kuyruk #" + item.order + " indi");
-    if (item.dailyFactId) {
-      if (item.dailyFactChannel === "chaos" && typeof markChaosFactUsed === "function") markChaosFactUsed(item.dailyFactId, true);
-      else if (typeof markTherapyFactUsed === "function") markTherapyFactUsed(item.dailyFactId, true);
-    }
+    if (item.dailyFactId) markDailyFactUsedByNiche(item.dailyFactChannel, item.dailyFactId, true);
   } finally {
     reelBusy = false;
   }
@@ -8973,6 +11053,8 @@ function initTherapyDailyFactUi() {
   syncReelDailyPanels();
   renderTherapyDailyUi();
   renderChaosDailyUi();
+  renderOriginsDailyUi();
+  renderMythsDailyUi();
   renderReelQueue();
   rollAutoVariationSeed(false);
 }
