@@ -510,7 +510,20 @@
   .start-card.therapy-daily{grid-column:1 / -1;min-height:118px;padding:20px 26px;box-shadow:inset 3px 0 0 #10b981,0 10px 30px -10px rgba(0,0,0,.55);border-color:rgba(16,185,129,.35)}
   .start-card.therapy-daily:hover{border-color:rgba(6,182,212,.75)}
   .start-card.therapy-daily span{color:#10b981}
+  .start-card.chaos-daily{box-shadow:inset 3px 0 0 #ef4444,0 10px 30px -10px rgba(0,0,0,.55);border-color:rgba(249,115,22,.35)}
+  .start-card.chaos-daily:hover{border-color:rgba(249,115,22,.78)}
+  .start-card.chaos-daily span{color:#f97316}
   .tf-card{margin-bottom:16px;padding:16px 18px;border-radius:16px;background:rgba(10,15,29,.68);border:1px solid rgba(16,185,129,.35);box-shadow:inset 3px 0 0 #10b981}
+  .tf-card.chaos-mode{border-color:rgba(249,115,22,.38);box-shadow:inset 3px 0 0 #ef4444}
+  .tf-card.chaos-mode .tf-stats{background:rgba(239,68,68,.14);color:#fb923c;border-color:rgba(249,115,22,.3)}
+  .tf-card.chaos-mode .tf-btn-primary{background:linear-gradient(135deg,#ef4444 0%,#f97316 100%) !important;color:#fff !important;box-shadow:0 8px 20px rgba(239,68,68,.26) !important}
+  .tf-card.chaos-mode .tf-cat:hover{border-color:rgba(249,115,22,.58)}
+  .tf-card.chaos-mode .tf-cat.active{background:rgba(239,68,68,.2);border-color:#f97316;color:#fff7ed}
+  .tf-card.chaos-mode .tf-active-box{border-color:rgba(249,115,22,.3)}
+  .tf-card.chaos-mode .tf-item:hover{border-color:rgba(249,115,22,.45)}
+  .tf-card.chaos-mode .tf-item.selected{border-color:#f97316;background:rgba(239,68,68,.1)}
+  .tf-card.chaos-mode .tf-mini-btn.go{border-color:rgba(249,115,22,.55);color:#fdba74}
+  .tf-card.chaos-mode .tf-msg.ok{color:#fb923c}
   .tf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .tf-title-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .tf-title{font-family:'Fraunces',serif;font-size:17px;font-weight:560;letter-spacing:-.02em}
@@ -646,7 +659,7 @@
 <div class="header">
   <div class="top-title">
     <h1 id="stageTitle">Başlangıç</h1>
-    <p class="stage-note" id="stageLabel">İki kapıdan video üret.</p>
+    <p class="stage-note" id="stageLabel">Üç kanaldan video üret.</p>
   </div>
   <div class="top-pills">
     <span class="pill" id="linkStatus">Bağlantı bakılıyor</span>
@@ -660,17 +673,17 @@
   <div class="start">
     <p class="start-kicker">Stüdyo</p>
     <h1 class="start-title">Bugün bir video üret.</h1>
-    <p class="start-lead">Kaybolacak yer yok. Listeden bir olay seç ya da kendi hikâyeni yaz. Mix, ses ve araçlar solda, üretimden sonra.</p>
+    <p class="start-lead">Kaybolacak yer yok. Epoch listesinden seç, Chaos ile iletişim sırrı ya da Therapy ile günün bilgisini 5 sahnede hemen üret.</p>
     <div class="start-grid">
       <button type="button" class="start-card" onclick="showPage('wiki')">
-        <span>01</span>
+        <span>01 · EPOCH LAB</span>
         <strong>Listeden üret</strong>
         <em>Epoch Lab listesinden bir satır seç. Hikâye sağda geniş durur.</em>
       </button>
-      <button type="button" class="start-card" onclick="showPage('reel')">
-        <span>02</span>
-        <strong>Kendi hikâyen</strong>
-        <em>Metni yapıştır, kanalı seç, videoyu indir.</em>
+      <button type="button" class="start-card chaos-daily" onclick="openChaosDailyFact()">
+        <span>02 · CHAOS LAB</span>
+        <strong>Dil, Kelime &amp; İletişim Sırları</strong>
+        <em>Hazır havuzdan seç ya da kendi konunu yaz. Akıcı Chaos tonuyla 5 sahneye bölüp hemen üret.</em>
       </button>
       <button type="button" class="start-card therapy-daily" onclick="openTherapyDailyFact()">
         <span>03 · THERAPY LAB</span>
@@ -1030,6 +1043,57 @@
           <div class="tf-cats" id="tfCatBar"></div>
           <div class="tf-pool" id="tfPoolList"></div>
           <div class="tf-msg" id="tfStatusMsg"></div>
+        </div>
+      </div>
+      <div class="tf-card chaos-mode" id="chaosDailyCard" style="display:none">
+        <div class="tf-head">
+          <div class="tf-title-wrap">
+            <span class="tf-title ch-chaos">Chaos Lab · Dil, Kelime &amp; İletişim Sırları</span>
+            <span class="tf-stats" id="cfStats">Hazır: 0 · Kullanıldı: 0</span>
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" id="cfToggleBtn" onclick="toggleChaosDailyPanel()">Gizle</button>
+          </div>
+        </div>
+        <div class="tf-body" id="chaosDailyBody">
+          <div class="tool-desc" style="margin:0">
+            Hazır havuzdan yeni bir iletişim sırrı seç veya kendi konunu yaz. Merak uyandıran, net ve akıcı Chaos tonuyla (18–19 sn tempoya uygun) otomatik 5 sahneye (Giriş Kancası → İpucunu Açma → Somut Örnek → Gizli Dinamik → Kapanış) bölünüp aşağıdaki kutulara dolar.
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickTodayChaosFact()">Günün Sırrı</button>
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickRandomChaosFact()">Rastgele Yeni Sır</button>
+            <select class="tool-input tf-lang-select" id="cfNarrationLang" onchange="onChaosLangChange()" title="5 sahne anlatım dili">
+              <option value="en" selected>Anlatım: English (Global)</option>
+              <option value="tr">Anlatım: Türkçe</option>
+            </select>
+            <label class="tf-filter">
+              <input type="checkbox" id="cfHideUsed" onchange="toggleChaosHideUsed()" />
+              Kullanılanları gizle
+            </label>
+          </div>
+          <div>
+            <textarea class="tool-input" id="cfManualTopic" rows="2" maxlength="1000" placeholder="Kendi iletişim sırrını veya kelime hikâyeni yaz (örn. Cümlede 'ama' yerine 've' kullanmak iknayı nasıl değiştirir?)…"></textarea>
+            <div class="tf-row" style="margin-top:8px">
+              <button type="button" class="tool-btn tf-btn-primary" id="cfBuildBtn" onclick="buildChaosDailyScenes()">5 Sahneye Böl ve Doldur</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="cfSaveCustomBtn" onclick="saveManualChaosFact()">Havuza Kaydet</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="cfQuickVoiceBtn" onclick="quickVoiceChaosDaily()" style="display:none">Sesi Dinle</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="cfQuickProduceBtn" onclick="quickProduceChaosDaily()" style="display:none">Kuyruğa Ekle ve Üret</button>
+            </div>
+          </div>
+          <div class="tf-active-box" id="cfActiveBox" style="display:none">
+            <div class="tf-active-top">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="tf-pill" id="cfActiveCat">İletişim</span>
+                <span class="tf-active-title" id="cfActiveTitle"></span>
+                <span class="tf-pill used" id="cfActiveUsedPill" style="display:none">Kullanıldı</span>
+              </div>
+              <button type="button" class="tf-mini-btn" id="cfActiveMarkBtn" onclick="toggleActiveChaosUsed()">Kullanıldı İşaretle</button>
+            </div>
+            <div class="tf-active-text" id="cfActiveText"></div>
+          </div>
+          <div class="tf-cats" id="cfCatBar"></div>
+          <div class="tf-pool" id="cfPoolList"></div>
+          <div class="tf-msg" id="cfStatusMsg"></div>
         </div>
       </div>
       <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:420px">Görüntü tarzı
@@ -6754,7 +6818,11 @@ function setTherapyStatus(text, kind) {
 }
 
 function setReelSceneLabels(dailyMode) {
-  const labels = dailyMode ? THERAPY_SCENE_LABELS_DAILY : THERAPY_SCENE_LABELS_DEFAULT;
+  const labels = dailyMode === "chaos"
+    ? CHAOS_SCENE_LABELS_DAILY
+    : dailyMode
+      ? THERAPY_SCENE_LABELS_DAILY
+      : THERAPY_SCENE_LABELS_DEFAULT;
   for (let i = 0; i < 5; i++) {
     const span = document.getElementById("reelSceneLabel" + (i + 1));
     if (span) span.textContent = labels[i];
@@ -6763,13 +6831,24 @@ function setReelSceneLabels(dailyMode) {
 
 function onReelChannelChange() {
   const ch = String((document.getElementById("reelChannel") || {}).value || "epoch");
+  syncReelDailyPanels(ch);
   if (ch === "therapy") {
     const st = readTherapyDailyState();
     if (st.collapsed) {
       saveTherapyDailyState({ collapsed: false });
-      renderTherapyDailyUi();
     }
-    if (reelPlan && reelPlan.fromDailyFact) setReelSceneLabels(true);
+    renderTherapyDailyUi();
+    if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel !== "chaos") setReelSceneLabels(true);
+    else setReelSceneLabels(false);
+  } else if (ch === "chaos") {
+    const st = readChaosDailyState();
+    if (st.collapsed) {
+      saveChaosDailyState({ collapsed: false });
+    }
+    renderChaosDailyUi();
+    if (!cfSelectedId) pickTodayChaosFact(true);
+    if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === "chaos") setReelSceneLabels("chaos");
+    else setReelSceneLabels(false);
   } else {
     setReelSceneLabels(false);
   }
@@ -6812,6 +6891,7 @@ function openTherapyDailyFact() {
   showReelStep("story");
   const ch = document.getElementById("reelChannel");
   if (ch) ch.value = "therapy";
+  syncReelDailyPanels("therapy");
   saveTherapyDailyState({ collapsed: false });
   renderTherapyDailyUi();
   if (!tfSelectedId) pickTodayTherapyFact(true);
@@ -6993,7 +7073,7 @@ function renderTherapyDailyUi() {
 
   const quickVoice = document.getElementById("tfQuickVoiceBtn");
   const quickProd = document.getElementById("tfQuickProduceBtn");
-  const hasDailyPlan = Boolean(reelPlan && reelPlan.fromDailyFact);
+  const hasDailyPlan = Boolean(reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel !== "chaos");
   if (quickVoice) quickVoice.style.display = hasDailyPlan ? "inline-block" : "none";
   if (quickProd) quickProd.style.display = hasDailyPlan ? "inline-block" : "none";
 
@@ -7143,6 +7223,7 @@ function applyTherapyFiveScenes(bundle, sourceItem) {
     scenes_en_base: scenesEnObj,
     authorDraft: true,
     fromDailyFact: true,
+    dailyFactChannel: "therapy",
     dailyFactId: sourceItem ? sourceItem.id : (tfSelectedId || ""),
     dailyFactLang: lang
   };
@@ -7153,7 +7234,9 @@ function applyTherapyFiveScenes(bundle, sourceItem) {
   if (hookBox && bundle.hook) hookBox.value = String(bundle.hook).trim();
   if (capBox && bundle.caption) capBox.value = String(bundle.caption).trim();
 
+  syncReelDailyPanels("therapy");
   renderTherapyDailyUi();
+  renderChaosDailyUi();
 }
 
 function syncTherapyDailyScenesIntoPlan() {
@@ -7241,6 +7324,1279 @@ function quickVoiceTherapyDaily() {
 }
 
 function quickProduceTherapyDaily() {
+  syncTherapyDailyScenesIntoPlan();
+  enqueueReelScenes();
+}
+
+/* ============================================================
+   CHAOS LAB · DİL, KELİME & İLETİŞİM SIRLARI (5 SAHNE HIZLI AKIŞ)
+   Therapy'nin "Her Gün Yeni Bir Bilgi" mantığıyla birebir aynı çalışır.
+   ============================================================ */
+const CHAOS_DAILY_STORAGE_KEY = "chaos_daily_facts_v1";
+const CHAOS_SCENE_LABELS_DAILY = [
+  "Sahne 1 · Giriş Kancası",
+  "Sahne 2 · İpucunu Açma",
+  "Sahne 3 · Somut Örnek",
+  "Sahne 4 · Gizli Dinamik",
+  "Sahne 5 · Kapanış"
+];
+
+const CHAOS_DAILY_FACTS = [
+  {
+    id: "cf-because-effect",
+    category: "İkna & Yanılgı",
+    title: "Tek bir 'çünkü' kelimesi ikna oranını neden katlar?",
+    fact: "Harvard'da yapılan fotokopi sırası deneyinde ricaya sadece 'çünkü' kelimesiyle basit bir sebep eklemek bile onay oranını %60'tan %93'e çıkardı.",
+    opening: "One ordinary word quietly makes people say yes almost every single time.",
+    hook: "One word raises 'yes' from 60% to 93% 🗣️",
+    caption: "In Ellen Langer's classic study, adding 'because' triggered an automatic fairness shortcut in listeners. #persuasion #communication #psychology #words #speaking",
+    scenes_tr: [
+      "Cümlene tek bir kelime ekleyerek karşındakinin evet deme ihtimalini yüzde doksanın üstüne çıkarabilirsin.",
+      "Harvard'daki fotokopi sırası deneyinde insanlar sıraya geçmek için sadece 'çünkü acelem var' dediğinde yüzde doksan üç onay aldı.",
+      "Şaşırtıcı olan şuydu: 'Çünkü fotokopi çekmem lazım' gibi bariz bir sebep bile neredeyse aynı etkiyi yarattı.",
+      "Beyin, 'çünkü' kelimesini duyduğunda mantıklı bir gerekçe geldiğini varsayıp savunmayı otomatik olarak indirir.",
+      "Bir dahaki sefere bir şey isterken ricana kısa bir 'çünkü' ekle; cevabın nasıl yumuşadığını hemen göreceksin."
+    ],
+    scenes_en: [
+      "Adding one simple word to a request can lift yes from sixty percent to ninety-three.",
+      "In a famous Harvard copy-line study, people cut ahead simply by adding the word because.",
+      "Even an obvious reason like because I need copies worked nearly as well as a real emergency.",
+      "Our brain hears because as a fairness cue and relaxes resistance before analyzing the logic.",
+      "Next time you ask a favor, attach a short because and watch how fast people agree."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two coworkers talking warmly beside a sunlit modern office printer as one makes a polite open-palm gesture, crisp natural daylight, zero text, no watermark",
+      "Bright modern documentary vertical photograph of a friendly queue in a sunlit bright university copy room with a smiling student stepping forward politely, realistic colors, zero text, no watermark",
+      "Clean editorial studio tabletop still life of crisp white blank paper sheets stacked neatly beside a brass key in bright natural window light, minimalist composition, zero text, no watermark",
+      "Clean bright vertical editorial close-up of a listener nodding calmly with relaxed eyebrows during a sunlit conversation, balanced studio daylight, zero text, no watermark",
+      "Uplifting bright vertical photograph of two people shaking hands warmly across a sunlit wooden cafe table, clear natural lighting, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-but-to-and",
+    category: "İkna & Yanılgı",
+    title: "Cümlede 'ama' yerine 've' kullanmak savunmayı nasıl indirir?",
+    fact: "'Ama' kelimesi kendinden önce söylenen her şeyi zihinde siler; yerine 've' koymak iki fikri çatıştırmadan yan yana getirir.",
+    opening: "One three-letter word quietly erases every compliment you say before it.",
+    hook: "Stop saying 'but'—try this one word instead ✨",
+    caption: "Replacing 'but' with 'and' keeps both truths alive without triggering defensiveness. #communication #persuasion #speakingtips #language #relationships",
+    scenes_tr: [
+      "Birine iltifat edip hemen ardından 'ama' dediğinde, önceki tüm cümlen zihninde anında silinir.",
+      "Çünkü beyin 'ama' kelimesini bir uyarı zili gibi algılar ve yalnızca sonrasında gelen eleştiriye odaklanır.",
+      "'Fikrin güzel ama bütçemiz dar' yerine 'Fikrin güzel ve bütçemizi koruyacak yolu bulabiliriz' demeyi dene.",
+      "Tek harflik bu değişim, iki cümleyi çatışan iki taraf olmaktan çıkarıp ortak bir çözüme dönüştürür.",
+      "Bugün bir tartışmada 'ama' diyeceğin an dur ve 've' koy; karşı tarafın ses tonu anında değişecektir."
+    ],
+    scenes_en: [
+      "The moment you say but, the listener's brain erases everything positive you said before it.",
+      "Linguists note that but acts like an alarm bell signaling contradiction and triggering instant defense.",
+      "Swap great idea, but it costs too much for great idea, and let's fit the budget.",
+      "That tiny word turns an argument between opponents into two teammates solving one shared problem.",
+      "Try replacing but with and once today, and notice how quickly the whole room softens."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two colleagues speaking across a sunlit modern glass meeting table as one leans back slightly guarded, natural daylight, zero text, no watermark",
+      "Crisp bright studio visual metaphor of two clean wooden puzzle pieces separated slightly on a sunlit white surface, clear minimalist editorial light, zero text, no watermark",
+      "Warm bright vertical photograph of two smiling coworkers pointing together at blank sketching sheets on a sunlit wooden desk, natural daylight, zero text, no watermark",
+      "Clean minimalist studio still life of two wooden puzzle pieces snapping neatly together under bright warm sunlight, crisp detail, zero text, no watermark",
+      "Bright uplifting vertical photograph of two friends laughing calmly over coffee by a sunny window in a modern cafe, natural realistic colors, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-nice-meaning-shift",
+    category: "Anlam Kaymaları",
+    title: "'Nice' kelimesi yüzyıllar önce neden 'ahmak' demekti?",
+    fact: "Bugün 'hoş ve nazik' anlamındaki 'nice', Latince 'bilmeyen' (nescius) kökünden gelir; 14. yüzyılda birine 'nice' demek hakaretti.",
+    opening: "Calling someone nice today is polite, yet centuries ago it was a sharp insult.",
+    hook: "'Nice' used to mean foolish—here is how it flipped 📖",
+    caption: "Words evolve through centuries of everyday speech: ignorant became fussy, then precise, then pleasant. #etymology #words #language #historyofwords #linguistics",
+    scenes_tr: [
+      "Bugün birine 'nice' demek nazik bir iltifat ama altı yüz yıl önce bu kelime açık bir hakaretti.",
+      "Kelime, Latincede 'bilmeyen, cahil' anlamına gelen nescius kökünden İngilizceye 'ahmak' anlamıyla girdi.",
+      "Zamanla önce 'aşırı titiz', sonra 'ince ayrıntılara dikkat eden', ardından 'zarif' anlamına kaydı.",
+      "On sekizinci yüzyıla gelindiğinde ise bugünkü 'hoş ve sevimli' anlamı tamamen yerleşti.",
+      "Günlük dilde masumca kullandığımız kelimeler bile yüzyıllar içinde tam tersi anlamlara evrilebiliyor."
+    ],
+    scenes_en: [
+      "Calling someone nice today sounds kind, yet six hundred years ago it meant foolish.",
+      "The word entered English from Latin nescius, meaning ignorant, and was used as an insult.",
+      "Over centuries, foolish shifted to overly fussy, then to finely precise, and finally to refined.",
+      "By the seventeen-hundreds, its harsh edge vanished and nice settled into warm and pleasant.",
+      "Every time you give a casual compliment, you may be echoing a centuries-old flip in meaning."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a smiling person offering a warm compliment to a friend on a sunlit city sidewalk, crisp natural daylight, zero text, no watermark",
+      "Crisp bright studio tabletop photograph of an open antique leather-bound book beside a brass magnifying glass in clear morning window light, no readable text, no watermark",
+      "Clean bright minimalist studio visual metaphor of a polished brass compass needle rotating smoothly over a light marble surface, crisp daylight, zero text, no watermark",
+      "Bright vertical editorial photograph of a sunlit modern botanical tea salon with warm sunlight across clean porcelain cups, realistic colors, zero text, no watermark",
+      "Clean bright vertical photograph of a curious reader closing a crisp notebook beside a sunlit window smiling thoughtfully, natural daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-two-second-silence",
+    category: "Gizli Dinamikler",
+    title: "Karşındaki sustuktan sonra 2 saniye beklemek neyi ortaya çıkarır?",
+    fact: "İnsanlar konuşma sonrası oluşan kısa sessizliği doldurma eğilimindedir; sakin bir iki saniyelik bekleme çoğu zaman asıl düşünceyi açığa çıkarır.",
+    opening: "Waiting two quiet seconds after someone finishes talking reveals what they really meant.",
+    hook: "What a 2-second pause reveals in any talk ⏳",
+    caption: "Most people rush to fill silence, often sharing the honest detail they held back at first. #communication #negotiation #listening #dynamics #speaking",
+    scenes_tr: [
+      "Birinin gerçekten ne düşündüğünü duymak istiyorsan, sözünü bitirdiği an hemen cevap verme.",
+      "Sadece iki saniye sakin bir göz temasıyla bekle ve yüz ifadeni açık tut.",
+      "İnsan beyni konuşmadaki kısa boşlukları rahatsız edici bulur ve o sessizliği ek bir açıklamayla doldurur.",
+      "İşte o ikinci cümlede çoğu zaman ilk başta saklanan gerçek endişe ya da asıl teklif ortaya çıkar.",
+      "İyi iletişimciler daha çok konuşanlar değil, doğru iki saniyede susabilenlerdir."
+    ],
+    scenes_en: [
+      "If you want the honest answer in a conversation, wait two seconds after they finish.",
+      "Hold calm eye contact without interrupting and let a brief pocket of air sit between you.",
+      "Humans naturally feel an urge to fill short conversational silence with one more clarifying thought.",
+      "That extra sentence is usually where the real hesitation, price, or hidden motive comes out.",
+      "Strong communicators do not talk faster—they let two quiet seconds do the heavy lifting."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two people talking across a sunlit modern wooden table as the listener stays calm and attentive, crisp natural daylight, zero text, no watermark",
+      "Bright editorial close-up vertical photograph of a calm attentive listener maintaining warm eye contact by a sunny office window, shallow depth of field, zero text, no watermark",
+      "Crisp bright studio tabletop photograph of a clean glass hourglass with fine white sand falling slowly under soft daylight, minimalist editorial look, zero text, no watermark",
+      "Clean bright vertical photograph of a speaker leaning forward expressively with open hands sharing an honest detail in a sunlit modern room, natural colors, zero text, no watermark",
+      "Uplifting bright vertical editorial photograph of a composed negotiator nodding calmly with a subtle confident smile in crisp studio daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-i-to-we-shift",
+    category: "Konuşma İpuçları",
+    title: "Cümle ortasında 'ben' yerine 'biz' demek neyi ele verir?",
+    fact: "İnsanlar başarıyı sahiplenirken sıkça 'ben', sorumluluktan uzaklaşırken veya gerilim yükselirken farkında olmadan 'biz' ya da edilgen dil kullanır.",
+    opening: "Notice the exact moment someone switches from I to we in the middle of a story.",
+    hook: "What switching from 'I' to 'we' quietly reveals 🔍",
+    caption: "Pronouns are the hardest words to fake—they reveal ownership, comfort, and psychological distance in real time. #languagecues #communication #linguistics #psychology #speaking",
+    scenes_tr: [
+      "Birinin anlattığı olayda cümle ortasında 'ben' yerine 'biz' demeye başladığı anı hiç fark ettin mi?",
+      "Dil psikolojisinde zamirler, insanın bilinçli olarak en zor kontrol ettiği küçük ipuçlarıdır.",
+      "Kişi bir karardan gurur duyduğunda 'ben yaptım' der; risk veya mahcubiyet arttığında 'biz böyle düşündük' kalıbına kayar.",
+      "Benzer şekilde 'hata yaptım' yerine 'bazı hatalar yapıldı' demek sorumlulukla araya mesafe koyar.",
+      "Konuşurken söylenen büyük cümlelerden çok, bu küçücük zamir değişimleri gerçek sahiplenmeyi ele verir."
+    ],
+    scenes_en: [
+      "Pay attention when someone suddenly switches from I to we halfway through an explanation.",
+      "Pronouns are tiny function words that speakers rarely edit consciously while talking.",
+      "When people feel proud, they naturally say I built this; when risk rises, they shift to we.",
+      "Dropping pronouns entirely—like mistakes were made—quietly creates psychological distance from responsibility.",
+      "Listening to small pronoun shifts tells you far more than the loudest headline claim."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a speaker explaining a project at a sunlit modern studio desk with expressive hands, crisp natural daylight, zero text, no watermark",
+      "Bright editorial close-up vertical photograph of two coworkers conversing in a sunny glass corridor, clear natural faces and posture, zero text, no watermark",
+      "Clean minimalist bright studio metaphor of one wooden pawn standing forward beside a neatly aligned group of pawns on a sunlit oak table, zero text, no watermark",
+      "Crisp bright vertical photograph of an office team gathered calmly around a clean sunlit conference table discussing openly, natural realistic colors, zero text, no watermark",
+      "Bright editorial vertical portrait of an attentive listener tilting their head slightly in quiet realization in warm daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-clue-ball-of-yarn",
+    category: "Anlam Kaymaları",
+    title: "'Clue' (ipucu) kelimesi aslında bir yumak ipti",
+    fact: "İngilizcedeki 'clue' kelimesi, Yunan mitolojisinde labirentten çıkış yolunu bulmak için kullanılan 'clew' yani ip yumağından gelir.",
+    opening: "Every time you say clue, you are actually talking about a ball of yarn.",
+    hook: "The word 'clue' started as a ball of yarn 🧶",
+    caption: "From Ariadne's thread guiding Theseus out of the labyrinth to modern detective work—language remembers old stories. #etymology #words #mythology #language #facts",
+    scenes_tr: [
+      "Bugün dedektiflerin aradığı 'clue' yani ipucu kelimesi, aslında basit bir ip yumağı demekti.",
+      "Eski İngilizcede 'clew' olarak yazılan kelime, sarılmış bir iplik yumağını anlatıyordu.",
+      "Yunan mitolojisinde Ariadne, Theseus'a dev labirentten çıkabilmesi için bir ip yumağı verdi.",
+      "Bu hikâye o kadar yayıldı ki, karmaşık bir gizemi çözen her küçük ize mecazi olarak 'clue' denmeye başlandı.",
+      "Türkçedeki 'ipucu' kelimesi de aynı somut imgeyi taşır: Bir ipin ucunu yakalarsan bütün düğüm çözülür."
+    ],
+    scenes_en: [
+      "Every time you hunt for a clue, you are actually naming an old ball of yarn.",
+      "Centuries ago, the word was spelled clew and simply meant a tightly wound skein of thread.",
+      "In Greek myth, Ariadne handed Theseus a clew of yarn so he could trace his way out of the labyrinth.",
+      "Readers loved the image so much that anything guiding you through a puzzle became a clue.",
+      "Even modern mystery language still carries an ancient thread waiting to be followed."
+    ],
+    image_prompts: [
+      "Clean bright vertical studio tabletop photograph of a neat natural cream ball of yarn resting on a sunlit oak table with a single thread trailing gently, crisp daylight, zero text, no watermark",
+      "Bright editorial macro photograph of woven linen thread unwinding cleanly across a smooth sunlit limestone surface, realistic natural texture, zero text, no watermark",
+      "Clean sunlit architectural vertical photograph of a bright minimalist stone courtyard maze bathed in warm Mediterranean daylight, crisp shadows, zero text, no watermark",
+      "Clean bright studio editorial photograph of a brass magnifying glass resting beside a sleek modern notebook and a neat coil of twine, balanced daylight, zero text, no watermark",
+      "Crisp bright vertical close-up of hands gently untangling a single golden thread in warm sunlit studio light, clean realistic colors, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-what-instead-of-why",
+    category: "Gizli Dinamikler",
+    title: "'Neden?' yerine 'Seni buna ne yönlendirdi?' diye sormak",
+    fact: "'Neden böyle yaptın?' sorusu beyinde sorgulanma ve savunma refleksi tetiklerken, 'Ne' veya 'Nasıl' ile başlayan sorular iş birliği ve net açıklama açar.",
+    opening: "Asking why often puts people on trial, while asking what opens the whole truth.",
+    hook: "Swap 'why' for 'what' to stop instant defense 💬",
+    caption: "Small question framing shifts a conversation from blame to clarity in seconds. #communication #questions #leadership #persuasion #speaking",
+    scenes_tr: [
+      "Birine 'Neden böyle yaptın?' diye sorduğunda, en masum tonda bile karşındaki anında savunmaya geçer.",
+      "Çünkü çocukluktan beri 'neden' sorusunu çoğu zaman hata yaptığımızda ve hesap verirken duyduk.",
+      "Aynı soruyu 'Seni bu karara ne yönlendirdi?' ya da 'Burada nasıl bir yol izledin?' diye çevir.",
+      "Savunma duvarı iner; kişi kendini haklı çıkarmak yerine gerçek süreci ve sebebini rahatça anlatır.",
+      "Daha dürüst cevaplar almak için tonunu değil, sorunun ilk kelimesini değiştirmen yeter."
+    ],
+    scenes_en: [
+      "Asking why did you do that instantly puts even calm people on the defensive.",
+      "From childhood on, why questions often arrive right before blame, scolding, or justification.",
+      "Reframe the same question as what led you to choose that path or how did that unfold.",
+      "Defensiveness drops immediately, and people walk you through the real facts instead of excuses.",
+      "Better answers rarely need a louder voice—just a smarter first word in your question."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two people talking across a bright sunlit desk as one sits with crossed arms looking slightly guarded, natural daylight, zero text, no watermark",
+      "Crisp bright studio visual metaphor of a small wooden bridge connecting two clean sunlit platforms over calm clear water, minimalist daylight look, zero text, no watermark",
+      "Warm bright vertical photograph of a friendly manager leaning slightly forward with open posture listening curiously to a colleague in a sunlit studio, zero text, no watermark",
+      "Bright editorial vertical photograph of a coworker smiling comfortably while explaining an idea with open hand gestures in a sunlit workspace, zero text, no watermark",
+      "Clean uplifting vertical photograph of two teammates nodding in clear agreement beside a bright modern window, natural colors, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-mirror-last-three-words",
+    category: "Konuşma İpuçları",
+    title: "Karşındakinin son 3 kelimesini aynalamak konuşmayı nasıl açar?",
+    fact: "FBI müzakere uzmanlarının kullandığı 'aynalama' tekniğinde, karşındakinin son iki-üç kelimesini meraklı bir soru tonuyla tekrarlamak onu derinleştirmeye davet eder.",
+    opening: "Repeating someone's last three words as a calm question unlocks hidden details.",
+    hook: "The 3-word mirroring trick negotiators love 🎯",
+    caption: "Curious mirroring makes speakers feel truly heard and naturally prompts them to expand their real point. #negotiation #communication #listening #mirroring #psychology",
+    scenes_tr: [
+      "Profesyonel müzakerecilerin en sevdiği iletişim tekniği yalnızca üç kelimeden oluşuyor.",
+      "Karşındaki bir cümleyi bitirdiğinde, son iki ya da üç kelimesini yumuşak bir soru tonuyla tekrarla.",
+      "Örneğin 'Bu hafta zamanımız çok dar' dediğinde, sadece 'Zamanımız çok dar?' diye sor ve bekle.",
+      "İnsan beyni kendi kelimelerini duyduğunda anlaşıldığını hisseder ve savunma kurmadan detayı kendisi açar.",
+      "Uzun sorular sormak yerine bu sade aynalama tekniği, tek hamlede hem güven hem netlik kazandırır."
+    ],
+    scenes_en: [
+      "One of the sharpest negotiation tools ever taught uses just three words.",
+      "When someone finishes a key line, calmly repeat their last two or three words as a gentle question.",
+      "If they say the timeline feels too tight, simply reply too tight and pause.",
+      "Hearing their own words signals genuine attention and invites them to explain the real obstacle.",
+      "Instead of pushing harder, soft mirroring lets the other person hand you the missing piece."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two professionals seated comfortably in a sunlit modern lounge having an engaging conversation, crisp natural light, zero text, no watermark",
+      "Bright editorial close-up vertical photograph of an attentive listener smiling gently with raised curious eyebrows in natural window light, zero text, no watermark",
+      "Crisp bright minimalist studio metaphor of two identical clear glass water tumblers reflecting bright morning sunlight symmetrically on a white tabletop, zero text, no watermark",
+      "Warm bright vertical photograph of a speaker opening up enthusiastically with natural hand gestures during a cafe conversation, realistic colors, zero text, no watermark",
+      "Clean bright vertical photograph of two colleagues wrapping up a productive meeting with relaxed smiles in a sunlit workspace, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-thank-you-not-sorry",
+    category: "Konuşma İpuçları",
+    title: "'Özür dilerim' yerine 'Teşekkür ederim' demenin gizli etkisi",
+    fact: "Küçük gecikmelerde 'Geç kaldığım için özür dilerim' yerine 'Sabırla beklediğin için teşekkür ederim' demek odağı senin hatandan karşındakinin erdemine taşır.",
+    opening: "Saying thank you for waiting hits far better than sorry I am late.",
+    hook: "Say 'thank you' instead of 'sorry' for small slips 🌟",
+    caption: "Shifting from self-blame to gratitude elevates the listener and keeps respect balanced. #communication #etiquette #persuasion #mindset #words",
+    scenes_tr: [
+      "Beş dakika geç kaldığında 'Özür dilerim' yerine 'Beklediğin için teşekkür ederim' demeyi hiç denedin mi?",
+      "'Özür dilerim' cümlesi karşındakinin zihninde doğrudan senin hatanı ve gecikmeyi büyütür.",
+      "'Sabırla beklediğin için teşekkürler' dediğinde ise odak noktası karşındakinin nezaketine ve sabrına kayar.",
+      "İnsanlar bir kusuru affetmekten çok, kendi olumlu davranışlarının takdir edilmesinden hoşlanır.",
+      "Büyük hatalarda elbette samimi özür gerekir; ama günlük ufak aksaklıklarda teşekkür, ilişkiyi çok daha sıcak tutar."
+    ],
+    scenes_en: [
+      "Next time you arrive five minutes late, try thank you for waiting instead of sorry I am late.",
+      "Over-apologizing keeps the spotlight locked onto your mistake and puts you on the back foot.",
+      "Thanking someone for their patience shifts the spotlight onto their kindness and generosity.",
+      "People feel far warmer when praised for a positive trait than when asked to forgive a minor slip.",
+      "Save apologies for real harm—for small delays, crisp gratitude builds instant respect."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a smiling person arriving warmly at a sunlit outdoor cafe table where a friend welcomes them, natural daylight, zero text, no watermark",
+      "Bright minimalist editorial photograph of a sleek wristwatch on a sunlit wooden table beside two warm ceramic coffee cups, crisp natural light, zero text, no watermark",
+      "Warm bright vertical close-up photograph of a friend smiling genuinely with relaxed eyes across a sunlit table, natural realistic colors, zero text, no watermark",
+      "Clean bright studio still life of a small bouquet of fresh yellow wildflowers beside a warm cup of tea on a bright oak table, zero text, no watermark",
+      "Uplifting bright vertical photograph of two friends walking happily together down a tree-lined sunlit street talking warmly, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-illusion-of-choice",
+    category: "İkna & Yanılgı",
+    title: "İki net seçenek sunmak 'hayır' cevabını nasıl azaltır?",
+    fact: "'Toplantı yapalım mı?' sorusu evet/hayır ikilemi yaratır; 'Salı mı daha uygun yoksa Perşembe mi?' sorusu zihni doğrudan seçim moduna geçirir.",
+    opening: "Offering two clear options quietly steers people away from saying no.",
+    hook: "How two clear options cut 'no' in half 🔀",
+    caption: "Choice architecture turns a yes-or-no friction point into an easy preference decision. #persuasion #communication #psychology #framing #negotiation",
+    scenes_tr: [
+      "Birine 'Bu hafta görüşelim mi?' diye sorduğunda, beyninin ilk üreteceği seçeneklerden biri 'hayır' olur.",
+      "Bunun yerine 'Salı öğleden sonra mı daha rahat yoksa Perşembe sabahı mı?' diye sor.",
+      "İletişim psikolojisinde buna seçenek çerçeveleme denir; zihin 'yapalım mı' sorusunu atlayıp iki seçenek arasında tercih yapar.",
+      "Üstelik karşındaki kendini baskı altında değil, kontrol sahibi ve özgür hisseder.",
+      "Net bir sonuca hızlıca ulaşmak istediğinde açık uçlu soru yerine iki makul seçenek sun."
+    ],
+    scenes_en: [
+      "Asking can we meet this week invites an easy no before the person even checks their calendar.",
+      "Instead, ask does Tuesday afternoon or Thursday morning work better for you.",
+      "This framing nudges the brain past yes-or-no friction and straight into picking a preference.",
+      "Even better, the other person still feels fully in control rather than pushed into a corner.",
+      "Whenever a simple decision stalls, offer two clear choices and watch momentum return."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a person looking thoughtfully at an open blank paper planner on a sunlit modern wooden desk, crisp natural daylight, zero text, no watermark",
+      "Crisp bright studio tabletop visual metaphor of two neat colored wooden blocks placed side by side on a clean sunlit surface, balanced daylight, zero text, no watermark",
+      "Warm bright vertical photograph of two colleagues smiling while comparing two clean color swatches on a bright studio desk, natural colors, zero text, no watermark",
+      "Clean bright editorial photograph of a person tapping a fountain pen lightly on a tidy desk looking decisive and relaxed in sunlit office light, zero text, no watermark",
+      "Uplifting bright vertical photograph of two business partners nodding happily across a sunlit glass conference table, crisp daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-awful-meaning-shift",
+    category: "Anlam Kaymaları",
+    title: "'Awful' kelimesi eskiden 'hayranlık uyandıran' demekti",
+    fact: "İngilizcedeki 'awful', kelimesi kelimesine 'awe-full' yani hayranlık ve huşu dolu anlamına geliyordu; zamanla korkutucu ve berbat anlamına kaydı.",
+    opening: "Calling a view awful used to be the highest praise you could give it.",
+    hook: "'Awful' once meant breathtaking and full of awe 🏔️",
+    caption: "Awe-full and awe-some started as twins—then everyday speech sent them in opposite directions. #etymology #language #words #semanticshift #linguistics",
+    scenes_tr: [
+      "Bugün 'awful' berbat demek ama birkaç yüzyıl önce bir manzaraya 'awful' demek en büyük övgüydü.",
+      "Kelime tam anlamıyla 'awe-full', yani derin hayranlık ve huşu uyandıran anlamına geliyordu.",
+      "Eski seyahatnamelerde görkemli dağlar ve katedraller hayranlıkla 'awful' diye tanımlanırdı.",
+      "Fakat büyük hayranlık duygusu hafif bir ürpertiyle yan yana durduğu için kelime zamanla 'korkunç' ve 'kötü' anlamına kaydı.",
+      "İlginç olan şu: Aynı kökten gelen 'awesome' olumlu tarafta kalırken, ikizi 'awful' tam tersi uca savruldu."
+    ],
+    scenes_en: [
+      "Centuries ago, calling a cathedral awful was one of the grandest compliments in English.",
+      "The word literally meant awe-full—filled with breathtaking wonder and deep reverence.",
+      "Old travelers happily described towering mountains and sunlit halls as truly awful.",
+      "Because intense awe sits close to trembling fear, everyday usage slowly dragged awful toward terrible.",
+      "Its twin word awesome stayed positive, proving how speech can split two sister words apart."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a sunlit majestic marble cathedral arch with warm golden morning rays streaming down, crisp natural clarity, zero text, no watermark",
+      "Bright crisp vertical landscape photograph of towering sunlit alpine peaks under a clear blue sky inspiring pure wonder, natural realistic colors, zero text, no watermark",
+      "Clean bright studio tabletop photograph of an open vintage travel journal beside a brass compass in warm morning window light, no readable text, no watermark",
+      "Minimalist bright studio visual metaphor of two matching glass prisms splitting a clean white light beam in opposite directions, crisp studio lighting, zero text, no watermark",
+      "Bright editorial vertical photograph of a curious person smiling in quiet fascination inside a sunlit historic museum hall, natural daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-just-word-shrinks",
+    category: "Konuşma İpuçları",
+    title: "Cümle başındaki 'sadece' kelimesi mesajını nasıl küçültür?",
+    fact: "'Sadece bir şey soracaktım' veya 'Sadece hatırlatmak istedim' gibi yumuşatıcılar, farkında olmadan kendi fikrinin değerini baştan düşürür.",
+    opening: "Starting your message with just quietly tells people your point is small.",
+    hook: "Delete 'just' from your messages and watch this ✍️",
+    caption: "Trimming tiny hedge words makes polite communication sound clear, confident, and grounded. #communication #confidence #writing #speaking #language",
+    scenes_tr: [
+      "Mesajlarına sık sık 'Sadece bir şey soracaktım' diye başlıyorsan, mesajının gücünü ilk kelimede düşürüyorsun.",
+      "Dil biliminde buna küçültücü filtre denir; kişi kibar görünmek için kendi talebini önemsizleştirir.",
+      "'Sadece hatırlatmak istedim' yerine doğrudan 'Yarınki teslimi hatırlatmak istedim' yazdığında cümle hâlâ kibardır.",
+      "Ama bu kez çekingen değil; net, saygılı ve ciddiye alınması gereken bir ton kazanır.",
+      "Bir sonraki e-postanı göndermeden önce içindeki gereksiz 'sadece' kelimelerini sil; farkı hemen hissedeceksin."
+    ],
+    scenes_en: [
+      "Starting a note with I just wanted to check quietly shrinks your authority before people finish reading.",
+      "Linguists call just a hedge word—we sprinkle it in to sound polite, yet it signals hesitation.",
+      "Compare I just had one quick thought with I have a clear suggestion for our plan.",
+      "The second line stays warm and respectful, while sounding grounded and easy to trust.",
+      "Before sending your next message, cut one unnecessary just and notice how crisp your voice feels."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of hands typing cleanly on a sleek laptop at a sunlit modern wooden desk, balanced natural daylight, zero text, no watermark",
+      "Bright crisp studio tabletop photograph of a minimalist fountain pen next to a clean white notepad on a sunlit oak surface, zero text, no watermark",
+      "Warm bright vertical editorial photograph of a confident smiling professional presenting a clear point across a sunlit modern meeting table, natural colors, zero text, no watermark",
+      "Clean minimalist bright studio metaphor of a single sharp spotlight illuminating a smooth geometric brass cube on a light backdrop, zero text, no watermark",
+      "Uplifting bright vertical photograph of a relaxed person smiling with quiet confidence by a sunny studio window holding a coffee mug, natural daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-anchoring-first-number",
+    category: "İkna & Yanılgı",
+    title: "İlk söylenen rakamın zihinde kurduğu görünmez çıpa",
+    fact: "Pazarlıkta veya karar anlarında ortaya atılan ilk sayı zihinde bir referans çıpası oluşturur; sonraki tüm tahminler o sayıya yakın kalır.",
+    opening: "The very first number spoken in a room quietly pulls every estimate toward it.",
+    hook: "Why the first number spoken wins the room ⚓",
+    caption: "Anchoring bias works even when people know the first figure is arbitrary—awareness is your best shield. #persuasion #anchoring #negotiation #psychology #decisions",
+    scenes_tr: [
+      "Bir pazarlıkta masaya konan ilk rakam, kabul edilmese bile bütün konuşmanın yönünü sessizce belirler.",
+      "Psikolojide buna Çıpa Etkisi denir; insan beyni belirsiz bir değer biçerken ilk duyduğu sayıya tutunur.",
+      "Deneylerde katılımcılar önce yüksek bir rastgele sayı gördüğünde, tamamen alakasız bir ürüne bile daha yüksek fiyat biçti.",
+      "Bu yüzden ilk teklifi mantıklı bir araştırmayla veren taraf, tartışmanın çerçevesini baştan çizer.",
+      "Karşından abartılı bir ilk rakam geldiğinde ise onu nazikçe kenara bırakıp kendi verinle yeni bir çıpa at."
+    ],
+    scenes_en: [
+      "Even when nobody accepts it, the first number spoken in a negotiation pulls every later offer toward it.",
+      "Psychologists call this the Anchoring Effect—our brain grabs the first figure as a reference point.",
+      "In studies, even seeing a random high number made people estimate higher prices for everyday objects.",
+      "Setting a well-researched opening figure calmly defines the zone where agreement happens.",
+      "And if someone drops an extreme anchor first, reset the conversation with your own clear benchmark."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two people reviewing figures calmly across a sunlit bright studio conference table, natural daylight, zero text, no watermark",
+      "Crisp bright minimalist studio metaphor of a gleaming brass balance scale tipped gently on a clean light marble tabletop, natural daylight, zero text, no watermark",
+      "Bright editorial vertical photograph of a thoughtful shopper comparing two clean minimalist ceramic pieces in a sunlit design boutique, realistic colors, zero text, no watermark",
+      "Clean bright vertical photograph of a composed negotiator gesturing smoothly with calm confidence in a sunlit modern office, natural daylight, zero text, no watermark",
+      "Bright editorial studio tabletop photograph of a clean wooden ruler and brass weight aligned neatly in crisp morning light, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-salary-salt-origin",
+    category: "Anlam Kaymaları",
+    title: "'Salary' (maaş) kelimesinin tuzla şaşırtıcı bağı",
+    fact: "İngilizcedeki 'salary' kelimesi Latince 'sal' (tuz) kökünden gelen 'salarium' sözcüğünden türemiştir; antik Roma'da tuz hayati bir değer taşıyordu.",
+    opening: "Every payday, the word salary quietly points back to a pinch of salt.",
+    hook: "Why the word 'salary' comes from salt 🧂",
+    caption: "From Roman salarium to modern paychecks—ancient necessities still shape everyday money words. #etymology #words #history #language #facts",
+    scenes_tr: [
+      "İngilizcedeki maaş anlamına gelen 'salary' kelimesi, aslında mutfağındaki tuzdan geliyor.",
+      "Latincede tuz 'sal' demektir; antik Roma'da askerlere tuz alabilmeleri için verilen ödenek 'salarium' olarak anılırdı.",
+      "Buzdolabının olmadığı o çağda tuz, yiyecekleri koruyan en değerli ticaret ürünlerinden biriydi.",
+      "Zamanla 'salarium' yalnızca tuz ödeneğini değil, düzenli çalışma karşılığı alınan tüm maaşları anlatmaya başladı.",
+      "Bugün 'işinin hakkını veren' anlamındaki 'worth your salt' deyimi de tam bu eski kökten geliyor."
+    ],
+    scenes_en: [
+      "Every time you hear the word salary, you are hearing the ancient Latin word for salt.",
+      "Salt was sal in Latin, and Roman soldiers received a stipend called salarium tied to buying salt.",
+      "Long before refrigeration, salt preserved food and carried immense everyday trade value.",
+      "Over time, salarium expanded from a salt allowance into any regular wage paid for steady work.",
+      "That is also why the phrase worth your salt still means earning your keep today."
+    ],
+    image_prompts: [
+      "Clean bright vertical studio tabletop photograph of sparkling pure white sea salt crystals in a small sunlit terracotta bowl on warm oak wood, crisp daylight, zero text, no watermark",
+      "Bright editorial macro photograph of coarse mineral salt grains catching warm morning sunlight beside antique bronze coins, clean natural light, zero text, no watermark",
+      "Clean sunlit architectural vertical photograph of warm Roman travertine stone columns bathed in crisp Mediterranean daylight, realistic colors, zero text, no watermark",
+      "Bright modern editorial vertical photograph of a tidy sunlit desk with a clean leather wallet and minimal brass pen in natural daylight, zero text, no watermark",
+      "Crisp bright vertical photograph of a smiling artisan measuring pure sea salt in a bright sunlit kitchen studio, natural light, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-to-be-honest-cue",
+    category: "Konuşma İpuçları",
+    title: "Sık sık 'açıkçası / dürüst olmak gerekirse' demek neyi işaret eder?",
+    fact: "'Dürüst olmak gerekirse' gibi ön ekler her zaman yalan belirtisi değildir; çoğu zaman kişinin söylemekten çekindiği nazik bir itirazı yumuşatma sinyalidir.",
+    opening: "When someone starts with to be honest, listen closely to the very next clause.",
+    hook: "What 'to be honest' actually signals in speech 🎙️",
+    caption: "It rarely signals deception—most often it marks a polite boundary or an awkward truth coming next. #languagecues #communication #psychology #listening #speaking",
+    scenes_tr: [
+      "Birinin cümlesine 'Açıkçası' ya da 'Dürüst olmak gerekirse' diye başlaması ne anlama gelir?",
+      "Yaygın sanının aksine bu ifade otomatik olarak yalan belirtisi değildir.",
+      "Dil bilimciler bunun bir 'yumuşatma yastığı' olduğunu söylüyor: Kişi, karşısındakini kırmaktan çekindiği bir gerçeği söylemeye hazırlanıyordur.",
+      "Örneğin 'Açıkçası bu plan beni biraz düşündürüyor' diyen biri, aslında nazikçe itiraz kapısını aralıyordur.",
+      "Bu ifadeyi duyduğunda savunmaya geçmek yerine merakla dinlersen, konuşmanın en samimi kısmını yakalarsın."
+    ],
+    scenes_en: [
+      "When someone opens with to be honest, they are rarely trying to deceive you.",
+      "Linguists see it as a soft social cushion before a mildly uncomfortable truth.",
+      "The speaker expects you might disagree, so they signal sincerity to soften the landing.",
+      "Lines like honestly, I am unsure about this schedule are really polite ways of raising a real concern.",
+      "When you hear that cue, lean in with curiosity—the most candid insight is coming right next."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two friends talking earnestly across a sunlit modern wooden coffee table, crisp natural daylight, zero text, no watermark",
+      "Bright editorial close-up vertical photograph of a thoughtful speaker pausing gently with an open honest expression in warm window light, zero text, no watermark",
+      "Clean bright vertical photograph of an attentive listener nodding warmly with relaxed posture in a bright airy living room, natural realistic colors, zero text, no watermark",
+      "Crisp bright minimalist studio metaphor of a clear glass cup half filled with pure water sparkling in bright sunlight on a white table, zero text, no watermark",
+      "Uplifting bright vertical photograph of two colleagues smiling in genuine mutual understanding in a sunlit bright office, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-loss-framing",
+    category: "İkna & Yanılgı",
+    title: "Aynı cümle kayıp diliyle söylendiğinde beyin neden iki kat tepki verir?",
+    fact: "İnsan beyni kazanmanın sevincinden çok, elindekini kaybetmenin acısına daha güçlü tepki verir; aynı bilgi iki farklı çerçevede tamamen farklı karar üretir.",
+    opening: "The exact same offer feels twice as urgent when framed around what you might lose.",
+    hook: "Why loss framing hits twice as hard as gain ⚖️",
+    caption: "Kahneman and Tversky showed that how a fact is worded can flip choices even when the math is identical. #framing #persuasion #psychology #communication #decisions",
+    scenes_tr: [
+      "Matematiksel olarak birebir aynı iki cümle, insanlara tamamen zıt kararlar aldırabilir.",
+      "'Yüzde doksan başarı şansı' dendiğinde insanlar rahatlar; 'Yüzde on başarısızlık riski' dendiğinde hemen tedirgin olur.",
+      "Nobel ödüllü araştırmalar, insan beyninin bir şeyi kaybetme hissine kazanma sevincinden yaklaşık iki kat güçlü tepki verdiğini gösteriyor.",
+      "Bu yüzden reklamlar ve konuşmalar sıkça 'kazanacağın şey' yerine 'kaçıracağın fırsat' çerçevesini kullanır.",
+      "Önemli bir karar vermeden önce duyduğun cümleyi tersine çevirip oku; çerçevenin büyüsü anında çözülür."
+    ],
+    scenes_en: [
+      "Two mathematically identical statements can make the exact same audience choose opposite actions.",
+      "Ninety percent fat-free sounds reassuring, while ten percent fat triggers instant hesitation.",
+      "Behavioral research shows humans feel the sting of a loss roughly twice as strongly as an equal gain.",
+      "That is why persuasive messages often spotlight what you might miss rather than what you could win.",
+      "Before making a big choice, flip the sentence around in your head to see the bare numbers clearly."
+    ],
+    image_prompts: [
+      "Clean bright minimalist studio photograph of a polished brass balance scale holding two identical clear glass spheres in bright daylight, zero text, no watermark",
+      "Bright editorial vertical photograph of a thoughtful person comparing two crisp ceramic cups on a sunlit modern kitchen counter, natural colors, zero text, no watermark",
+      "Crisp bright studio tabletop metaphor of two clean symmetrical wooden frames casting soft parallel light on a light surface, zero text, no watermark",
+      "Clean bright vertical editorial photograph of a smiling consumer examining a fresh green apple calmly in a bright sunlit market, natural light, zero text, no watermark",
+      "Bright uplifting vertical photograph of a clear-minded person writing neatly in a sunlit notebook beside a window, crisp natural daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-deadline-origin",
+    category: "Anlam Kaymaları",
+    title: "'Deadline' (son teslim tarihi) kelimesinin şaşırtıcı kökeni",
+    fact: "'Deadline' kelimesi 19. yüzyılda bir zaman sınırı değil, geçilmemesi gereken fiziksel bir çizgiydi; 1920'lerde gazeteciler bunu baskı saatine uyarladı.",
+    opening: "Deadline had nothing to do with clocks or calendars when it first appeared.",
+    hook: "'Deadline' started as a real line, not time ⏰",
+    caption: "Newspaper editors in the 1920s turned a literal boundary line into the printing press cutoff we know today. #etymology #words #journalism #language #facts",
+    scenes_tr: [
+      "Ofislerde her gün duyduğumuz 'deadline' kelimesi, ortaya çıktığında zamanla hiç ilgili değildi.",
+      "On dokuzuncu yüzyılda bu sözcük, kelimesi kelimesine 'geçilmemesi gereken sınır çizgisi' anlamında fiziksel bir hattı anlatıyordu.",
+      "Matbaalarda ise baskı silindirinin dışına taşan yazıların kesildiği o net sınıra bu ad verilmeye başlandı.",
+      "Bin dokuz yüz yirmilerde gazeteciler, haberin baskıya yetişmesi gereken son dakikayı da 'deadline' diye adlandırdı.",
+      "Böylece fiziksel bir sınır çizgisi, modern iş hayatının en tanıdık zaman kavramına dönüştü."
+    ],
+    scenes_en: [
+      "When the word deadline first entered English, it had nothing to do with calendars or clocks.",
+      "In the eighteen-hundreds, it meant a literal boundary line you were not allowed to cross.",
+      "Soon printers used the term for the rigid guideline on a press beyond which type would not print.",
+      "By the nineteen-twenties, newspaper editors borrowed it for the final cutoff minute before the presses rolled.",
+      "A physical margin line quietly evolved into the modern clock every busy workplace watches today."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a sleek minimalist desk clock resting on a sunlit modern wooden desk, crisp natural daylight, zero text, no watermark",
+      "Crisp bright studio tabletop photograph of a clean brass ruler drawing a straight neat line across bright cream drafting paper, natural morning light, zero text, no watermark",
+      "Bright editorial vertical photograph of classic metal printing press rollers gleaming in clean sunlit workshop light, realistic textures, zero text, no watermark",
+      "Clean bright vertical photograph of a focused modern journalist checking a crisp wristwatch by a sunlit newsroom window, natural realistic colors, zero text, no watermark",
+      "Bright uplifting vertical photograph of a calm professional closing a tidy notebook after finishing work on time in warm afternoon sunlight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-name-attention-trigger",
+    category: "Gizli Dinamikler",
+    title: "Konuşmada kişinin adını kullanmak beyinde neden anında dikkat açar?",
+    fact: "Kokteyl Partisi Etkisi nedeniyle insan beyni gürültülü bir odada bile kendi adını anında süzer ve duyar; doğal dozda isim kullanmak yakınlık kurar.",
+    opening: "Even in a noisy crowded room, one sound cuts straight through to your attention.",
+    hook: "Why your own name cuts through any noisy room 🔊",
+    caption: "The Cocktail Party Effect keeps your brain tuned to your name—used warmly, it builds instant connection. #communication #psychology #socialskills #listening #dynamics",
+    scenes_tr: [
+      "Kalabalık ve gürültülü bir odada hiçbir konuşmayı dinlemezken bile, biri adını fısıldadığı an başını çevirirsin.",
+      "Bilişsel psikolojide buna Kokteyl Partisi Etkisi denir; beynin kendi adına karşı özel bir radar taşır.",
+      "Bir sohbette karşındakinin adını abartmadan, selamlaşırken ve önemli bir noktada kullanmak anında sıcaklık yaratır.",
+      "Aşırı tekrar yapay gelir; ama doğal dozda isimle hitap etmek 'seni gerçekten görüyorum' mesajı verir.",
+      "Yeni tanıştığın birinin adını ilk üç saniyede bir kez tekrar etmek hem hafızanı hem kurduğun bağı güçlendirir."
+    ],
+    scenes_en: [
+      "Even inside a loud, crowded room, one quiet word cuts straight through the noise: your name.",
+      "Psychologists call this the Cocktail Party Effect—your brain runs a dedicated filter for it.",
+      "Using someone's name naturally once at greeting and once at a warm moment builds instant rapport.",
+      "Overusing it feels scripted, yet one genuine mention signals real presence and respect.",
+      "Repeat a new acquaintance's name once in the first three seconds—you will remember them and they will feel seen."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of smiling people chatting warmly inside a sunlit airy modern cafe with soft bokeh depth, natural daylight, zero text, no watermark",
+      "Bright editorial close-up vertical photograph of a person turning their head with a warm curious smile in crisp natural afternoon light, zero text, no watermark",
+      "Warm bright vertical photograph of two new acquaintances greeting each other with a friendly handshake in a sunlit bright lobby, realistic colors, zero text, no watermark",
+      "Crisp bright studio visual metaphor of a clear tuning fork gently shimmering in clean morning sunlight over a smooth oak surface, zero text, no watermark",
+      "Uplifting bright vertical photograph of two people smiling comfortably during an engaging sunlit conversation by a glass window, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-downward-inflection",
+    category: "Konuşma İpuçları",
+    title: "Cümle sonunda ses tonunu aşağı indirmek neden güven verir?",
+    fact: "Düz cümlelerin sonunda sesi soru sorar gibi yukarı kaldırmak (uptalk) kararsızlık hissi verirken, cümleyi sakin ve aşağı inen bir tonla bitirmek netlik ve güven yaratır.",
+    opening: "Raising your voice at the end of a statement makes confidence sound like a question.",
+    hook: "How your last syllable shifts your confidence 🎵",
+    caption: "Ending key statements on a calm downward inflection signals clarity and grounded authority without sounding stiff. #voice #speaking #communication #confidence #tips",
+    scenes_tr: [
+      "Çok doğru bir fikir söylerken bile cümlenin son hecesini yukarı kaldırıyorsan, karşındaki bunu bir soru gibi algılar.",
+      "Dil biliminde 'uptalk' denen bu tonlama, dinleyicide farkında olmadan 'onay bekliyor' hissi yaratır.",
+      "Bunun yerine cümleyi nokta koyar gibi sakin ve hafifçe aşağı inen bir tonla bitir.",
+      "Aynı kelimeler bir anda daha net, daha sakin ve daha güvenilir duyulmaya başlar.",
+      "Önemli bir öneri sunarken sesini yükseltmene gerek yok; sadece cümlenin son kelimesini yere sağlam bas."
+    ],
+    scenes_en: [
+      "When your pitch rises at the end of a statement, even a brilliant idea sounds like a hesitant question.",
+      "Linguists call this uptalk—listeners subconsciously hear a request for permission instead of clarity.",
+      "Land the final word on a calm, steady downward inflection, as if placing a clean period.",
+      "The exact same sentence immediately sounds grounded, calm, and easy to follow.",
+      "You never need to speak louder to sound confident—just land your last syllable cleanly."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a speaker presenting calmly at a sunlit modern studio table with relaxed confident posture, crisp natural daylight, zero text, no watermark",
+      "Crisp bright studio tabletop photograph of a sleek minimalist broadcast microphone bathed in warm natural window light, clean realistic detail, zero text, no watermark",
+      "Bright editorial vertical photograph of attentive colleagues listening smoothly to a calm speaker in a bright modern sunlit room, natural colors, zero text, no watermark",
+      "Minimalist bright studio visual metaphor of smooth golden sand ripples settling cleanly into a steady horizontal line in bright sunlight, zero text, no watermark",
+      "Uplifting bright vertical portrait of a poised smiling speaker finishing a talk calmly in warm natural studio daylight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-labeling-technique",
+    category: "İkna & Yanılgı",
+    title: "Duyguyu yargılamadan adlandırmak gerilimi nasıl anında düşürür?",
+    fact: "İletişimde 'Bunun seni zorladığı belli oluyor' gibi yargısız bir gözlem cümlesi, beyindeki tehdit tepkisini yatıştırıp mantıklı diyaloğu hızla geri getirir.",
+    opening: "Naming someone's frustration calmly cools tension faster than arguing the facts.",
+    hook: "One calm phrase that melts tension in seconds 🧊",
+    caption: "Tactical labeling acknowledges the emotion without agreeing or fighting—opening the door to real solutions. #communication #conflict #persuasion #listening #empathy",
+    scenes_tr: [
+      "Karşındaki gerginken ona mantıklı kanıtlar sıralamak çoğu zaman ateşi söndürmez, tam tersine büyütür.",
+      "Bunun yerine duygusunu yargılamadan adlandır: 'Bu gecikmenin işini zorlaştırdığı belli oluyor.'",
+      "İletişim biliminde buna etiketleme denir; kişi anlaşıldığını hissettiği an beyindeki savunma tepkisi hızla düşer.",
+      "Dikkat et: Haklı olduğunu kabul etmek zorunda değilsin; yalnızca onun bakış açısını gördüğünü göstermen yeter.",
+      "Gergin bir konuşmada ilk cümlen açıklama değil, sakin bir gözlem olsun; çözüm kendiliğinden açılır."
+    ],
+    scenes_en: [
+      "Throwing pure logic at a frustrated person rarely calms them down—it usually makes them push harder.",
+      "Instead, calmly label what you see: it sounds like this delay threw off your whole week.",
+      "Negotiators call this labeling—once someone feels accurately heard, emotional heat drops fast.",
+      "Notice you do not have to surrender your point; you simply show you understand their reality.",
+      "Start tough conversations with one calm observation, and problem-solving becomes effortless."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two people talking calmly across a sunlit wooden table as one listens with gentle empathy, natural daylight, zero text, no watermark",
+      "Bright editorial close-up vertical photograph of a calm speaker resting an open relaxed hand on a clean sunlit desk during a respectful talk, zero text, no watermark",
+      "Crisp bright studio visual metaphor of a smooth glass prism turning harsh glare into soft balanced rainbow light on a bright white surface, zero text, no watermark",
+      "Warm bright vertical photograph of a visibly relieved person exhaling and smiling softly during a sunlit office conversation, natural colors, zero text, no watermark",
+      "Uplifting bright vertical photograph of two teammates sketching solutions together peacefully in crisp morning sunlight, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-sarcasm-origin",
+    category: "Anlam Kaymaları",
+    title: "'Sarcasm' (kinaye) kelimesinin şaşırtıcı Yunanca kökeni",
+    fact: "İngilizcedeki 'sarcasm' sözcüğü Yunanca 'sarkazein' (öfkeden dudağını ısırmak / iğneleyici alay etmek) kökünden gelir; bugün günlük esprinin parçası oldu.",
+    opening: "The word sarcasm started with a surprisingly vivid physical gesture in ancient Greece.",
+    hook: "The surprising Greek root of the word 'sarcasm' 🏛️",
+    caption: "From biting one's lip in sharp Greek rhetoric to everyday dry wit—tone carries half the meaning. #etymology #sarcasm #language #words #communication",
+    scenes_tr: [
+      "Günlük esprilerde sıkça kullandığımız 'sarcasm' yani iğneleyici alay kelimesinin çok çarpıcı bir kökeni var.",
+      "Kelime, antik Yunancada 'dudağını ısırarak alay etmek' anlamına gelen 'sarkazein' fiilinden doğdu.",
+      "O dönemde kelimeler tamamen olumlu görünse de ses tonu ve mimik tam tersi bir eleştiri taşıyordu.",
+      "Bu yüzden yazışmalarda kinaye sıkça yanlış anlaşılır; çünkü kelimenin anlamını belirleyen ses tonu ekranda kaybolur.",
+      "Aynı cümle sıcak bir tonda iltifat, keskin bir tonda ise iğneleme olabilir; anlamın yarısı nasıl söylediğindedir."
+    ],
+    scenes_en: [
+      "The word sarcasm traces back to a vivid ancient Greek phrase about biting your lip in dry mockery.",
+      "In Greek, sarkazein described speaking words that sounded sweet while the tone delivered a sting.",
+      "Even thousands of years later, sarcasm still depends almost entirely on vocal pitch and expression.",
+      "That is why dry humor often misfires over text messages—without tone, the brain reads words literally.",
+      "The exact same sentence can charm or bruise depending purely on the melody of your voice."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a smiling friend making a playful witty remark across a sunlit outdoor cafe table, crisp natural daylight, zero text, no watermark",
+      "Bright crisp architectural vertical photograph of sunlit classical Greek marble reliefs glowing under clear blue skies, natural realistic detail, zero text, no watermark",
+      "Clean bright editorial vertical photograph of a person looking puzzled while reading a phone in a sunlit modern room, clean natural light, zero text, no watermark",
+      "Minimalist bright studio metaphor of two identical theatrical ceramic masks—one warm smile, one raised eyebrow—in crisp balanced studio daylight, zero text, no watermark",
+      "Uplifting bright vertical photograph of two friends laughing warmly together in sunlit afternoon light, realistic natural colors, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-micro-yes-ladder",
+    category: "Gizli Dinamikler",
+    title: "Zor bir konuşmaya küçük bir ortak noktayla başlamak",
+    fact: "İnsanlar art arda katıldıkları küçük gerçeklerin ardından yeni bir fikri dinlemeye daha açık olur; sohbete ortak zeminle başlamak direnci kırar.",
+    opening: "Starting a hard talk with one shared truth melts resistance before you make your point.",
+    hook: "Start tough talks with one small shared yes 🤝",
+    caption: "Building common ground first tells the listener you are on the same side of the table. #communication #persuasion #leadership #dynamics #speaking",
+    scenes_tr: [
+      "Zor bir konuyu konuşurken doğrudan itirazınla başlarsan, karşındaki daha ilk saniyede kalkanını kaldırır.",
+      "Bunun yerine ikinizin de kesinlikle katılacağı küçük bir ortak gerçekle başla.",
+      "'İkimiz de bu projenin zamanında ve kaliteli bitmesini istiyoruz' gibi sade bir cümle, zihni 'evet' ritmine sokar.",
+      "Araştırmalar, küçük bir ortak noktada buluşan kişilerin ardından gelen farklı öneriyi çok daha sakin dinlediğini gösteriyor.",
+      "Karşındakini ikna etmenin en kısa yolu, önce aynı tarafta durduğunuzu hatırlatmaktır."
+    ],
+    scenes_en: [
+      "Opening a tough conversation with your objection puts the other person's shield up in one second.",
+      "Instead, start with one simple truth you both already agree on.",
+      "Saying we both want this launch to succeed calmly puts both minds into a cooperative yes rhythm.",
+      "Once people feel you share the same goal, they listen to different solutions without taking it personally.",
+      "Before presenting a bold idea, anchor the room in one clear piece of common ground."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two colleagues sitting side by side rather than across from each other at a sunlit modern studio desk, crisp daylight, zero text, no watermark",
+      "Crisp bright studio tabletop visual metaphor of two clean parallel wooden tracks converging smoothly onto one sunlit oak path, minimalist light, zero text, no watermark",
+      "Warm bright vertical photograph of a speaker smiling calmly and gesturing openly toward a shared bright workspace table, realistic colors, zero text, no watermark",
+      "Clean bright vertical photograph of two attentive coworkers nodding in quiet agreement over coffee in a sunlit room, natural daylight, zero text, no watermark",
+      "Uplifting bright vertical photograph of a team collaborating smoothly around a tidy sunlit wooden table, crisp realistic clarity, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-pacing-contrast",
+    category: "Gizli Dinamikler",
+    title: "Hızlı konuşan karşısında tempoyu yavaşlatmanın gücü",
+    fact: "Gergin veya telaşlı bir konuşmacıya aynı hızla karşılık vermek gerilimi tırmandırır; bilinçli olarak tempoyu hafifçe düşürmek odanın enerjisini dengeler.",
+    opening: "When someone speaks fast in a tense moment, slowing your own pace shifts the room.",
+    hook: "Slow down your voice to calm any tense room 🎙️",
+    caption: "Calm vocal pacing acts as a social metronome—steady rhythm projects quiet leadership. #communication #voice #leadership #calm #dynamics",
+    scenes_tr: [
+      "Karşındaki heyecanla veya telaşla çok hızlı konuşurken, farkında olmadan senin de hızın artar.",
+      "Oysa bilinçli olarak cümlelerini biraz yavaşlattığında, sohbetin bütün ritmi senin eline geçer.",
+      "Sakin ve ölçülü konuşma temposu, dinleyicinin sinir sistemine 'kontrol bende, panik yok' sinyali gönderir.",
+      "Üstelik bir iki dakika içinde karşındaki kişi de fark etmeden senin daha dengeli hızına uyum sağlamaya başlar.",
+      "Bir odada en çok dinlenen kişi en hızlı konuşan değil, temposunu koruyabilendir."
+    ],
+    scenes_en: [
+      "When someone rushes through a tense conversation, our instinct is to speed up right alongside them.",
+      "Instead, deliberately slow your own pace by just ten percent and pause cleanly between thoughts.",
+      "A steady unhurried cadence signals grounded control and quietly lowers stress across the table.",
+      "Within a minute, the faster speaker almost always begins matching your calmer rhythm unconsciously.",
+      "In any room, the calmest tempo naturally becomes the voice everyone trusts."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of a poised calm leader speaking smoothly at a sunlit modern conference table while others listen attentively, natural daylight, zero text, no watermark",
+      "Crisp bright studio tabletop photograph of a classic wooden metronome resting on a sunlit oak desk in clean balanced light, zero text, no watermark",
+      "Warm bright vertical close-up photograph of a composed speaker taking an unhurried breath with relaxed shoulders near a bright studio window, realistic colors, zero text, no watermark",
+      "Clean bright editorial vertical photograph of a previously tense colleague visibly relaxing and listening calmly in sunlit office daylight, zero text, no watermark",
+      "Uplifting bright vertical photograph of a smooth harmonious conversation unfolding in a sunlit minimalist studio lounge, zero text, no watermark"
+    ]
+  },
+  {
+    id: "cf-paraphrase-loop",
+    category: "Gizli Dinamikler",
+    title: "'Doğru mu anladım?' özetleme döngüsü güveni neden anında kurar?",
+    fact: "Kendi fikrini anlatmadan önce karşındakinin söylediklerini tek cümleyle özetleyip onay almak, dinleyiciyi savunmadan çıkarıp iş birliğine açar.",
+    opening: "Summarizing someone's point in one crisp sentence earns instant permission to share yours.",
+    hook: "One summarizing line that makes people listen 🧠",
+    caption: "People only open their ears after they know you understood their side—paraphrasing unlocks that door fast. #listening #communication #persuasion #relationships #speaking",
+    scenes_tr: [
+      "İnsanlar kendi sözlerinin anlaşıldığından emin olana kadar, senin en iyi fikrini bile gerçekten dinlemez.",
+      "Sıra sana geldiğinde hemen kendi önerini söylemek yerine, önce onların ana noktasını tek cümleyle özetle.",
+      "'Yani önceliğin hızdan çok kaliteyi korumak, doğru mu anladım?' gibi sade bir onay sorusu sor.",
+      "Karşındaki 'Evet, tam olarak bu' dediği an zihni tamamen açılır ve artık senin fikrini duymaya hazırdır.",
+      "Önce anlaşıldığını hissettirmek, bir konuşmada güven kazanmanın en dürüst ve en hızlı yoludur."
+    ],
+    scenes_en: [
+      "People rarely absorb your best point until they feel certain you truly understood theirs.",
+      "Before sharing your view, summarize their core priority in one clean, accurate sentence.",
+      "Ask a simple check like so protecting quality matters more than speed here—did I get that right.",
+      "The moment they answer yes, exactly, their mental guard drops and they genuinely listen to you.",
+      "Summarizing first is the fastest, most honest shortcut to trust in any conversation."
+    ],
+    image_prompts: [
+      "Clean bright vertical editorial photograph of two people having a thoughtful respectful discussion across a sunlit cafe table, crisp natural daylight, zero text, no watermark",
+      "Bright editorial close-up vertical photograph of an engaged listener jotting a quick outline on a clean blank notebook in natural window light, zero text, no watermark",
+      "Warm bright vertical photograph of a speaker leaning forward with an open sincere expression confirming understanding in a sunlit modern room, realistic colors, zero text, no watermark",
+      "Clean minimalist bright studio metaphor of two clear interlocking wooden rings resting neatly on a sunlit pale stone surface, crisp daylight, zero text, no watermark",
+      "Uplifting bright vertical photograph of two smiling coworkers nodding warmly in clear mutual agreement by a sunlit glass window, zero text, no watermark"
+    ]
+  }
+];
+
+const CHAOS_DAILY_GEMINI_SYSTEM = [
+  "You write crisp, curiosity-inducing short videos for the 'Chaos Lab — Dil, Kelime & İletişim Sırları' channel.",
+  "Niche: subtle speech cues people give while talking, persuasion and cognitive framing patterns, surprising word-meaning shifts (etymology/semantic drift), and hidden everyday communication dynamics.",
+  "Tone: curious, clear, fluent, lively, informative. NEVER dark horror, gloomy mystery, or fear-mongering.",
+  "Pacing: tuned for an 18-19 second short video with an instant hook in the first 2 seconds.",
+  "Structure into EXACTLY 5 short scenes:",
+  "1. Giriş Kancası (punchy 2-second hook sentence, 5-10 spoken words)",
+  "2. İpucunu Açma (clear reveal of the word/persuasion/communication secret)",
+  "3. Somut Örnek (concrete everyday example or surprising origin)",
+  "4. Gizli Dinamik (why the brain or listener responds this way)",
+  "5. Kapanış (crisp memorable takeaway that pays off Scene 1)",
+  "Total English word count across the 5 scenes: 46 to 58 words. Keep every sentence punchy and natural when spoken aloud.",
+  "CRITICAL VISUAL RULES for image_prompts (array of 5 vertical 9:16 English prompts):",
+  "- Each image_prompt MUST concretely illustrate the speech cue, persuasion framing, or word-meaning shift spoken in that specific scene.",
+  "- Use clean, bright, legible natural daylight or balanced modern studio lighting. NEVER dark horror, gloomy corridors, or silhouettes.",
+  "- Make all 5 visual subjects genuinely DISTINCT from each other (vary angles, subjects, and metaphors).",
+  "- Strictly NO text, NO letters, NO numbers, NO speech bubbles, NO watermarks, NO logos in any image_prompt.",
+  "Return ONLY valid JSON with this exact shape:",
+  "{",
+  "  \"title\": \"Short Turkish title (max 70 chars)\",",
+  "  \"category\": \"Konuşma İpuçları|İkna & Yanılgı|Anlam Kaymaları|Gizli Dinamikler|Özel\",",
+  "  \"opening\": \"One short punchy English opening sentence (max 105 chars)\",",
+  "  \"scenes_tr\": [\"...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"scenes_en\": [\"...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"image_prompts\": [\"Clean bright vertical editorial photograph showing scene 1 ...\", \"...\", \"...\", \"...\", \"...\"],",
+  "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
+  "  \"caption\": \"One or two crisp English sentences followed by exactly 5 relevant hashtags\"",
+  "}"
+].join("\n");
+
+let cfSelectedId = "";
+let cfActiveCategory = "Tümü";
+let cfBusy = false;
+
+function readChaosDailyState() {
+  const fallback = { used: {}, custom: [], hideUsed: false, collapsed: false, lang: "en" };
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHAOS_DAILY_STORAGE_KEY) || "{}");
+    if (!raw || typeof raw !== "object") return fallback;
+    return {
+      used: (raw.used && typeof raw.used === "object") ? raw.used : {},
+      custom: Array.isArray(raw.custom) ? raw.custom : [],
+      hideUsed: Boolean(raw.hideUsed),
+      collapsed: Boolean(raw.collapsed),
+      lang: raw.lang === "tr" ? "tr" : "en"
+    };
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function saveChaosDailyState(patch) {
+  const next = Object.assign(readChaosDailyState(), patch || {});
+  try { localStorage.setItem(CHAOS_DAILY_STORAGE_KEY, JSON.stringify(next)); } catch (e) {}
+  return next;
+}
+
+function allChaosFacts() {
+  const st = readChaosDailyState();
+  const custom = st.custom.map((item) => Object.assign({ custom: true, category: item.category || "Özel" }, item));
+  return custom.concat(CHAOS_DAILY_FACTS);
+}
+
+function findChaosFact(id) {
+  if (!id) return null;
+  return allChaosFacts().find((item) => item.id === id) || null;
+}
+
+function isChaosFactUsed(id) {
+  if (!id) return false;
+  const st = readChaosDailyState();
+  return Boolean(st.used && st.used[id]);
+}
+
+function setChaosStatus(text, kind) {
+  const el = document.getElementById("cfStatusMsg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "tf-msg" + (kind === "ok" ? " ok" : kind === "err" ? " err" : "");
+}
+
+function syncReelDailyPanels(channel) {
+  const ch = String(channel || (document.getElementById("reelChannel") || {}).value || "epoch");
+  const tfCard = document.getElementById("therapyDailyCard");
+  const cfCard = document.getElementById("chaosDailyCard");
+  if (ch === "chaos") {
+    if (tfCard) tfCard.style.display = "none";
+    if (cfCard) cfCard.style.display = "block";
+  } else {
+    if (cfCard) cfCard.style.display = "none";
+    if (tfCard) tfCard.style.display = "block";
+  }
+}
+
+function toggleChaosDailyPanel() {
+  const st = readChaosDailyState();
+  saveChaosDailyState({ collapsed: !st.collapsed });
+  renderChaosDailyUi();
+}
+
+function toggleChaosHideUsed() {
+  const box = document.getElementById("cfHideUsed");
+  saveChaosDailyState({ hideUsed: Boolean(box && box.checked) });
+  renderChaosDailyUi();
+}
+
+function onChaosLangChange() {
+  const sel = document.getElementById("cfNarrationLang");
+  const lang = sel && sel.value === "tr" ? "tr" : "en";
+  saveChaosDailyState({ lang: lang });
+  if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === "chaos") {
+    const targetScenes = lang === "tr" ? reelPlan.scenes_tr : reelPlan.scenes_en_base;
+    if (Array.isArray(targetScenes) && targetScenes.length === 5) {
+      for (let i = 0; i < 5; i++) {
+        const box = document.getElementById("reelScene" + (i + 1));
+        if (box) box.value = targetScenes[i].narration || "";
+      }
+      reelPlan.dailyFactLang = lang;
+      syncTherapyDailyScenesIntoPlan();
+      setChaosStatus(lang === "tr"
+        ? "5 sahne Türkçe anlatıma geçirildi. Dilersen düzenleyip seslendirebilirsin."
+        : "5 sahne İngilizce (Global) anlatıma geçirildi.", "ok");
+    }
+  }
+}
+
+function openChaosDailyFact() {
+  showPage("reel");
+  showReelStep("story");
+  const ch = document.getElementById("reelChannel");
+  if (ch) ch.value = "chaos";
+  syncReelDailyPanels("chaos");
+  saveChaosDailyState({ collapsed: false });
+  renderChaosDailyUi();
+  if (!cfSelectedId) pickTodayChaosFact(true);
+  const card = document.getElementById("chaosDailyCard");
+  if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function markChaosFactUsed(id, usedFlag) {
+  if (!id) return;
+  const st = readChaosDailyState();
+  const nextUsed = Object.assign({}, st.used);
+  if (usedFlag) {
+    nextUsed[id] = new Date().toISOString();
+  } else {
+    delete nextUsed[id];
+  }
+  saveChaosDailyState({ used: nextUsed });
+  renderChaosDailyUi();
+}
+
+function toggleChaosFactUsed(id) {
+  if (!id) return;
+  const next = !isChaosFactUsed(id);
+  markChaosFactUsed(id, next);
+  const item = findChaosFact(id);
+  setChaosStatus(
+    (item ? "“" + item.title + "” " : "Konu ") + (next ? "Kullanıldı olarak işaretlendi." : "yeniden Kullanılabilir olarak açıldı."),
+    "ok"
+  );
+}
+
+function toggleActiveChaosUsed() {
+  if (!cfSelectedId) return;
+  toggleChaosFactUsed(cfSelectedId);
+}
+
+function pickTodayChaosFact(silent) {
+  const st = readChaosDailyState();
+  const all = allChaosFacts();
+  const unused = all.filter((item) => !st.used[item.id]);
+  const pool = unused.length ? unused : all;
+  if (!pool.length) return;
+  const now = new Date();
+  const daySeed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  const chosen = pool[daySeed % pool.length];
+  selectChaosFact(chosen.id, false);
+  if (!silent) {
+    setChaosStatus(
+      unused.length
+        ? "Günün iletişim sırrı seçildi. “5 Sahneye Böl ve Doldur” ile kutuları hemen doldurabilirsin."
+        : "Havuzdaki tüm konular kullanılmış görünüyor; yine de bugünün önerisi seçildi.",
+      "ok"
+    );
+  }
+}
+
+function pickRandomChaosFact() {
+  const st = readChaosDailyState();
+  const all = allChaosFacts();
+  let pool = all.filter((item) => !st.used[item.id]);
+  const allUsed = !pool.length;
+  if (allUsed) pool = all.slice();
+  if (pool.length > 1) {
+    const others = pool.filter((item) => item.id !== cfSelectedId);
+    if (others.length) pool = others;
+  }
+  if (!pool.length) return;
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+  selectChaosFact(chosen.id, false);
+  setChaosStatus(
+    allUsed
+      ? "Tüm konular kullanılmış; havuzdan rastgele bir iletişim sırrı seçildi."
+      : "Kullanılmamış yeni bir rastgele iletişim sırrı seçildi.",
+    "ok"
+  );
+}
+
+function selectChaosFact(id, autoBuild) {
+  const item = findChaosFact(id);
+  if (!item) return;
+  cfSelectedId = item.id;
+  const input = document.getElementById("cfManualTopic");
+  if (input) input.value = item.title + " — " + item.fact;
+  renderChaosDailyUi();
+  if (autoBuild) buildChaosDailyScenes();
+}
+
+function saveManualChaosFact() {
+  const input = document.getElementById("cfManualTopic");
+  const raw = String((input && input.value) || "").replace(/\s+/g, " ").trim();
+  if (raw.length < 8) {
+    setChaosStatus("Havuza kaydetmek için en az birkaç kelimelik bir iletişim sırrı veya konu yaz.", "err");
+    return;
+  }
+  const st = readChaosDailyState();
+  const parts = raw.split(/\s+[—–-]\s+/);
+  const title = (parts[0] || raw).slice(0, 88).trim();
+  const fact = parts.length > 1 ? parts.slice(1).join(" — ").trim() : raw;
+  const norm = raw.toLowerCase();
+  const exists = allChaosFacts().find((item) =>
+    (item.title + " — " + item.fact).toLowerCase() === norm || item.title.toLowerCase() === title.toLowerCase()
+  );
+  if (exists) {
+    cfSelectedId = exists.id;
+    renderChaosDailyUi();
+    setChaosStatus("Bu konu Chaos havuzunda zaten kayıtlı ve seçildi.", "ok");
+    return;
+  }
+  const entry = {
+    id: "cf-custom-" + Date.now().toString(36),
+    category: "Özel",
+    title: title,
+    fact: fact,
+    createdAt: new Date().toISOString()
+  };
+  const nextCustom = [entry].concat(st.custom).slice(0, 120);
+  saveChaosDailyState({ custom: nextCustom });
+  cfSelectedId = entry.id;
+  renderChaosDailyUi();
+  setChaosStatus("Özel konun Chaos havuzuna kaydedildi. Artık “Kullanıldı” takibi yapabilirsin.", "ok");
+}
+
+function deleteCustomChaosFact(id) {
+  const st = readChaosDailyState();
+  const nextCustom = st.custom.filter((item) => item.id !== id);
+  const nextUsed = Object.assign({}, st.used);
+  delete nextUsed[id];
+  saveChaosDailyState({ custom: nextCustom, used: nextUsed });
+  if (cfSelectedId === id) cfSelectedId = "";
+  renderChaosDailyUi();
+  setChaosStatus("Özel konu havuzdan kaldırıldı.", "");
+}
+
+function setChaosCategory(cat) {
+  cfActiveCategory = cat || "Tümü";
+  renderChaosDailyUi();
+}
+
+function renderChaosDailyUi() {
+  const st = readChaosDailyState();
+  const body = document.getElementById("chaosDailyBody");
+  const toggleBtn = document.getElementById("cfToggleBtn");
+  const hideBox = document.getElementById("cfHideUsed");
+  const langSel = document.getElementById("cfNarrationLang");
+  const stats = document.getElementById("cfStats");
+  const catBar = document.getElementById("cfCatBar");
+  const poolEl = document.getElementById("cfPoolList");
+  const activeBox = document.getElementById("cfActiveBox");
+
+  if (body) body.hidden = Boolean(st.collapsed);
+  if (toggleBtn) toggleBtn.textContent = st.collapsed ? "Aç" : "Gizle";
+  if (hideBox) hideBox.checked = Boolean(st.hideUsed);
+  if (langSel) langSel.value = st.lang === "tr" ? "tr" : "en";
+
+  const all = allChaosFacts();
+  const usedCount = all.filter((item) => Boolean(st.used[item.id])).length;
+  const freshCount = all.length - usedCount;
+  if (stats) stats.textContent = "Hazır: " + freshCount + " · Kullanıldı: " + usedCount;
+
+  const activeItem = findChaosFact(cfSelectedId);
+  if (activeBox) {
+    if (activeItem) {
+      const used = Boolean(st.used[activeItem.id]);
+      activeBox.style.display = "flex";
+      const catEl = document.getElementById("cfActiveCat");
+      const titleEl = document.getElementById("cfActiveTitle");
+      const textEl = document.getElementById("cfActiveText");
+      const pillEl = document.getElementById("cfActiveUsedPill");
+      const markBtn = document.getElementById("cfActiveMarkBtn");
+      if (catEl) catEl.textContent = activeItem.category || "İletişim";
+      if (titleEl) titleEl.textContent = activeItem.title || "";
+      if (textEl) textEl.textContent = activeItem.fact || "";
+      if (pillEl) pillEl.style.display = used ? "inline-block" : "none";
+      if (markBtn) markBtn.textContent = used ? "Kullanılmadı Yap" : "Kullanıldı İşaretle";
+    } else {
+      activeBox.style.display = "none";
+    }
+  }
+
+  const quickVoice = document.getElementById("cfQuickVoiceBtn");
+  const quickProd = document.getElementById("cfQuickProduceBtn");
+  const hasChaosPlan = Boolean(reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === "chaos");
+  if (quickVoice) quickVoice.style.display = hasChaosPlan ? "inline-block" : "none";
+  if (quickProd) quickProd.style.display = hasChaosPlan ? "inline-block" : "none";
+
+  if (catBar) {
+    const cats = ["Tümü", "Konuşma İpuçları", "İkna & Yanılgı", "Anlam Kaymaları", "Gizli Dinamikler"];
+    if (st.custom.length) cats.push("Özel");
+    if (cats.indexOf(cfActiveCategory) < 0) cfActiveCategory = "Tümü";
+    catBar.innerHTML = cats.map((cat) =>
+      "<button type=\"button\" class=\"tf-cat" + (cfActiveCategory === cat ? " active" : "") + "\" onclick=\"setChaosCategory('" + tfEsc(cat) + "')\">" + tfEsc(cat) + "</button>"
+    ).join("");
+  }
+
+  if (poolEl) {
+    const visible = all.filter((item) => {
+      if (cfActiveCategory !== "Tümü" && item.category !== cfActiveCategory) return false;
+      if (st.hideUsed && st.used[item.id]) return false;
+      return true;
+    });
+    if (!visible.length) {
+      poolEl.innerHTML = "<div class=\"tool-desc\" style=\"margin:4px 2px\">Bu filtrede gösterilecek konu kalmadı. “Kullanılanları gizle” işaretini kaldırabilir veya kendi konunu ekleyebilirsin.</div>";
+      return;
+    }
+    poolEl.innerHTML = visible.map((item) => {
+      const used = Boolean(st.used[item.id]);
+      const selected = item.id === cfSelectedId;
+      return "<div class=\"tf-item" + (used ? " used" : "") + (selected ? " selected" : "") + "\">" +
+        "<div class=\"tf-item-main\" onclick=\"selectChaosFact('" + tfEsc(item.id) + "', false)\">" +
+          "<div class=\"tf-item-head\">" +
+            "<span class=\"tf-pill" + (item.custom ? " custom" : "") + "\">" + tfEsc(item.category || "İletişim") + "</span>" +
+            "<span class=\"tf-item-title\">" + tfEsc(item.title) + "</span>" +
+            (used ? "<span class=\"tf-pill used\">Kullanıldı</span>" : "") +
+          "</div>" +
+          "<div class=\"tf-item-sub\">" + tfEsc(item.fact) + "</div>" +
+        "</div>" +
+        "<div class=\"tf-item-actions\">" +
+          "<button type=\"button\" class=\"tf-mini-btn go\" onclick=\"selectChaosFact('" + tfEsc(item.id) + "', true)\">5 Sahne</button>" +
+          "<button type=\"button\" class=\"tf-mini-btn\" onclick=\"toggleChaosFactUsed('" + tfEsc(item.id) + "')\" title=\"Kullanıldı durumunu değiştir\">" + (used ? "Geri al" : "Kullanıldı") + "</button>" +
+          (item.custom ? "<button type=\"button\" class=\"tf-mini-btn del\" onclick=\"deleteCustomChaosFact('" + tfEsc(item.id) + "')\" title=\"Özel konuyu sil\">Sil</button>" : "") +
+        "</div>" +
+      "</div>";
+    }).join("");
+  }
+}
+
+function buildLocalChaosFiveScenes(rawText) {
+  const clean = String(rawText || "").replace(/\s+/g, " ").trim();
+  const parts = clean.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  const shortTitle = clean.slice(0, 66).replace(/[.,;:\s]+$/, "");
+  let trScenes;
+  if (parts.length >= 5) {
+    trScenes = parts.slice(0, 5);
+  } else {
+    const core = parts[0] || clean;
+    const detail = parts[1] || ("Günlük konuşmalarda fark etmeden geçen bu kelime seçimi, " + shortTitle.toLowerCase() + " dinamiğini anında değiştirir.");
+    const impact = parts[2] || "Dinleyicinin beyni büyük cümlelerden önce bu küçük dil ipuçlarına tepki verir.";
+    trScenes = [
+      "Tek bir kelime seçiminin bir konuşmayı saniyeler içinde nasıl çevirdiğini fark ettin mi?",
+      core,
+      detail,
+      impact,
+      "Bir sonraki sohbetinde bu küçük ayrıntıyı dene; karşındakinin tepkisi anında değişecektir."
+    ];
+  }
+  const enScenes = [
+    "Notice how one tiny word choice quietly flips an entire conversation.",
+    parts[0] || clean,
+    parts[1] || "In everyday dialogue, this small phrasing shift changes how listeners react instantly.",
+    parts[2] || "Our brain reads subtle language cues before we even finish weighing the logic.",
+    "Try this simple shift in your next conversation and watch the whole room respond."
+  ];
+  const visualAngles = [
+    "two colleagues speaking warmly across a sunlit modern cafe table with expressive open-palm gestures",
+    "crisp bright studio tabletop visual metaphor of clean symbolic objects illustrating a word shift in natural daylight",
+    "close-up editorial photograph of an attentive listener leaning forward in a sunlit modern room",
+    "clean bright studio visual of balanced brass scales or contrasting sunlit pages without readable text",
+    "uplifting bright vertical photograph of two people smiling in clear mutual understanding by a sunlit window"
+  ];
+  const prompts = enScenes.map((line, i) =>
+    "Clean, bright, legible vertical 9:16 editorial photograph concretely illustrating (" + shortTitle + "): " +
+    String(line || shortTitle).slice(0, 140) + " — " + visualAngles[i] + ", crisp modern daylight, zero text, zero letters, no watermark."
+  );
+  const hookBase = shortTitle.length > 46 ? shortTitle.slice(0, 45).trim() + "…" : shortTitle;
+  return {
+    title: shortTitle,
+    opening: enScenes[0],
+    scenes_tr: trScenes,
+    scenes_en: enScenes,
+    image_prompts: prompts,
+    hook: (hookBase || "One word cue that shifts every talk") + " 🗣️",
+    caption: "A crisp language and communication insight from Chaos Lab. Small words carry big influence. #communication #language #persuasion #words #speaking"
+  };
+}
+
+function applyChaosFiveScenes(bundle, sourceItem) {
+  const st = readChaosDailyState();
+  const lang = st.lang === "tr" ? "tr" : "en";
+  const channelEl = document.getElementById("reelChannel");
+  if (channelEl) channelEl.value = "chaos";
+  syncReelDailyPanels("chaos");
+  setReelSceneLabels("chaos");
+
+  const storyText = sourceItem
+    ? (sourceItem.title + "\n\n" + sourceItem.fact)
+    : String((document.getElementById("cfManualTopic") || {}).value || bundle.title || "").trim();
+  const storyBox = document.getElementById("reelStory");
+  if (storyBox) storyBox.value = storyText;
+
+  const openingBox = document.getElementById("reelOpening");
+  if (openingBox) openingBox.value = String(bundle.opening || bundle.scenes_en[0] || "").trim().slice(0, 500);
+
+  const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
+  const scenesTrObj = bundle.scenes_tr.slice(0, 5).map((line, i) => ({
+    narration: String(line || "").trim(),
+    image_prompt: String(prompts[i] || "").trim(),
+    voice_tone: "curious, crisp, lively, clear"
+  }));
+  const scenesEnObj = bundle.scenes_en.slice(0, 5).map((line, i) => ({
+    narration: String(line || "").trim(),
+    image_prompt: String(prompts[i] || "").trim(),
+    voice_tone: "curious, crisp, lively, clear"
+  }));
+  const activeSpoken = (lang === "tr" ? scenesTrObj : scenesEnObj).map((s) => Object.assign({}, s));
+
+  for (let i = 0; i < 5; i++) {
+    const box = document.getElementById("reelScene" + (i + 1));
+    if (box) box.value = activeSpoken[i] ? activeSpoken[i].narration : "";
+  }
+
+  reelPlan = {
+    ok: true,
+    music_mood: "science",
+    scenes_tr: scenesTrObj,
+    scenes_en: activeSpoken,
+    scenes_en_base: scenesEnObj,
+    authorDraft: true,
+    fromDailyFact: true,
+    dailyFactChannel: "chaos",
+    dailyFactId: sourceItem ? sourceItem.id : (cfSelectedId || ""),
+    dailyFactLang: lang
+  };
+  paintReelScript();
+
+  const hookBox = document.getElementById("reelFrameHook");
+  const capBox = document.getElementById("reelFrameCaption");
+  if (hookBox && bundle.hook) hookBox.value = String(bundle.hook).trim();
+  if (capBox && bundle.caption) capBox.value = String(bundle.caption).trim();
+
+  renderChaosDailyUi();
+  renderTherapyDailyUi();
+}
+
+async function buildChaosDailyScenes() {
+  if (cfBusy) return;
+  const input = document.getElementById("cfManualTopic");
+  const raw = String((input && input.value) || "").replace(/\s+/g, " ").trim();
+  if (raw.length < 6) {
+    setChaosStatus("Önce bir iletişim sırrı/konu yaz ya da “Günün Sırrı” / “Rastgele Yeni Sır” seç.", "err");
+    return;
+  }
+
+  const matched = findChaosFact(cfSelectedId);
+  const matchesSelected = matched && (
+    raw === (matched.title + " — " + matched.fact) ||
+    raw === matched.title ||
+    raw === matched.fact
+  );
+
+  if (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length === 5 && Array.isArray(matched.scenes_tr) && matched.scenes_tr.length === 5) {
+    applyChaosFiveScenes(matched, matched);
+    setChaosStatus("5 sahne Chaos (Dil, Kelime & İletişim Sırları) tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya doğrudan kuyruğa ekleyebilirsin.", "ok");
+    const boxes = document.getElementById("reelSceneBoxes");
+    if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
+
+  const btn = document.getElementById("cfBuildBtn");
+  cfBusy = true;
+  if (btn) { btn.disabled = true; btn.textContent = "5 sahne hazırlanıyor…"; }
+  try {
+    const keys = geminiKeysInOrder();
+    let bundle = null;
+    if (keys.length) {
+      setChaosStatus("Chaos tonuyla 5 kısa sahne (Giriş Kancası → İpucunu Açma → Somut Örnek → Gizli Dinamik → Kapanış) yazılıyor…", "");
+      try {
+        const reply = await geminiGenerate(keys[0], CHAOS_DAILY_GEMINI_SYSTEM, [{
+          role: "user",
+          parts: [{ text: "Language / Communication Topic:\n" + raw }]
+        }]);
+        const parsed = tfParseJsonReply(reply);
+        if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length === 5 && Array.isArray(parsed.scenes_tr) && parsed.scenes_tr.length === 5) {
+          bundle = parsed;
+        }
+      } catch (eGem) {
+        bundle = null;
+      }
+    }
+    const usedFallback = !bundle;
+    if (!bundle) bundle = buildLocalChaosFiveScenes(raw);
+    applyChaosFiveScenes(bundle, matchesSelected ? matched : null);
+    setChaosStatus(
+      usedFallback
+        ? "5 sahne yerel Chaos şablonuyla dolduruldu (Gemini anahtarı ekli değil veya yanıt dönmedi). Kutularda düzenleyip kuyruğa ekleyebilirsin."
+        : "5 sahne Gemini ile Chaos (Dil, Kelime & İletişim Sırları) tonunda oluşturuldu ve kutulara dolduruldu.",
+      "ok"
+    );
+    const boxes = document.getElementById("reelSceneBoxes");
+    if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } finally {
+    cfBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = "5 Sahneye Böl ve Doldur"; }
+  }
+}
+
+function quickVoiceChaosDaily() {
+  syncTherapyDailyScenesIntoPlan();
+  voiceReelScenes();
+}
+
+function quickProduceChaosDaily() {
   syncTherapyDailyScenesIntoPlan();
   enqueueReelScenes();
 }
@@ -7352,11 +8708,18 @@ function enqueueReelScenes() {
   const scenes = lines.map((line, i) => ({
     narration: line,
     image_prompt: (prevEn[i] && prevEn[i].image_prompt) ? String(prevEn[i].image_prompt) : "",
-    voice_tone: (prevEn[i] && prevEn[i].voice_tone) ? String(prevEn[i].voice_tone) : (channel === "therapy" ? "calm, curious, clear" : "")
+    voice_tone: (prevEn[i] && prevEn[i].voice_tone)
+      ? String(prevEn[i].voice_tone)
+      : (channel === "therapy" ? "calm, curious, clear" : channel === "chaos" ? "curious, crisp, lively, clear" : "")
   }));
   const dailyFactId = (reelPlan && reelPlan.dailyFactId) ? String(reelPlan.dailyFactId) : "";
-  const matchedFact = dailyFactId ? findTherapyFact(dailyFactId) : null;
-  const wasUsedBefore = dailyFactId ? isTherapyFactUsed(dailyFactId) : false;
+  const dailyFactChannel = (reelPlan && reelPlan.dailyFactChannel) ? String(reelPlan.dailyFactChannel) : (channel === "chaos" ? "chaos" : "therapy");
+  const matchedFact = dailyFactId
+    ? (dailyFactChannel === "chaos" ? findChaosFact(dailyFactId) : findTherapyFact(dailyFactId))
+    : null;
+  const wasUsedBefore = dailyFactId
+    ? (dailyFactChannel === "chaos" ? isChaosFactUsed(dailyFactId) : isTherapyFactUsed(dailyFactId))
+    : false;
   const title = (matchedFact && matchedFact.title)
     ? matchedFact.title
     : (lines[0].length > 72 ? lines[0].slice(0, 70).trim() + "…" : lines[0]);
@@ -7370,10 +8733,11 @@ function enqueueReelScenes() {
     story: storyRaw || lines.join(" "),
     scenes: scenes,
     model: model,
-    musicMood: (reelPlan && reelPlan.music_mood) || (channel === "therapy" ? "science" : "mystery"),
+    musicMood: (reelPlan && reelPlan.music_mood) || ((channel === "therapy" || channel === "chaos") ? "science" : "mystery"),
     fallbackHook: String((document.getElementById("reelFrameHook") || {}).value || "").trim(),
     fallbackCaption: String((document.getElementById("reelFrameCaption") || {}).value || "").trim(),
     dailyFactId: dailyFactId,
+    dailyFactChannel: dailyFactChannel,
     wasUsedBefore: wasUsedBefore,
     status: "queued",
     hold: "",
@@ -7381,7 +8745,10 @@ function enqueueReelScenes() {
     saved: ""
   };
   reelQueue.push(item);
-  if (dailyFactId && typeof markTherapyFactUsed === "function") markTherapyFactUsed(dailyFactId, true);
+  if (dailyFactId) {
+    if (dailyFactChannel === "chaos" && typeof markChaosFactUsed === "function") markChaosFactUsed(dailyFactId, true);
+    else if (typeof markTherapyFactUsed === "function") markTherapyFactUsed(dailyFactId, true);
+  }
   renderReelQueue();
   showReelSceneMsg("✓ #" + item.order + " kuyruğa eklendi. Hemen yeni bir bilgi veya hikâye seçip 3, 5, 10 tane daha ekleyebilirsin.");
   const qBox = document.getElementById("reelQueueBox");
@@ -7395,8 +8762,9 @@ function removeReelQueueItem(order) {
   const item = reelQueue[idx];
   if (item.status === "hook" || item.status === "render") return;
   reelQueue.splice(idx, 1);
-  if (item.status === "queued" && item.dailyFactId && !item.wasUsedBefore && typeof markTherapyFactUsed === "function") {
-    markTherapyFactUsed(item.dailyFactId, false);
+  if (item.status === "queued" && item.dailyFactId && !item.wasUsedBefore) {
+    if (item.dailyFactChannel === "chaos" && typeof markChaosFactUsed === "function") markChaosFactUsed(item.dailyFactId, false);
+    else if (typeof markTherapyFactUsed === "function") markTherapyFactUsed(item.dailyFactId, false);
   }
   renderReelQueue();
 }
@@ -7520,7 +8888,10 @@ async function produceReelQueueItem(item) {
     paintReelProgress(4, "Kuyruk #" + item.order + " hazırlanıyor");
     item.saved = await postReelQueueDocumentary(item, hookText, captionText);
     paintReelProgress(100, "Kuyruk #" + item.order + " indi");
-    if (item.dailyFactId && typeof markTherapyFactUsed === "function") markTherapyFactUsed(item.dailyFactId, true);
+    if (item.dailyFactId) {
+      if (item.dailyFactChannel === "chaos" && typeof markChaosFactUsed === "function") markChaosFactUsed(item.dailyFactId, true);
+      else if (typeof markTherapyFactUsed === "function") markTherapyFactUsed(item.dailyFactId, true);
+    }
   } finally {
     reelBusy = false;
   }
@@ -7599,7 +8970,9 @@ function initTherapyDailyFactUi() {
       });
     }
   }
+  syncReelDailyPanels();
   renderTherapyDailyUi();
+  renderChaosDailyUi();
   renderReelQueue();
   rollAutoVariationSeed(false);
 }

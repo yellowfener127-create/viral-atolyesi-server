@@ -217,3 +217,59 @@ test('chaos automatic variation engine diversifies seed, sub-niche, opening patt
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('chaos daily UI mirrors therapy daily flow with 24 language & communication secrets and stays synced', () => {
+  const pub = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const root = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.equal(pub, root, 'public/index.html and index.html must stay byte-for-byte synced');
+
+  assert.match(pub, /onclick="openChaosDailyFact\(\)"/);
+  assert.match(pub, /02 · CHAOS LAB/);
+  assert.match(pub, /Dil, Kelime &amp; İletişim Sırları/);
+  assert.equal(pub.includes('<strong>Kendi hikâyen</strong>'), false);
+
+  const neededIds = [
+    'chaosDailyCard', 'chaosDailyBody', 'cfStats', 'cfToggleBtn',
+    'cfNarrationLang', 'cfHideUsed', 'cfManualTopic', 'cfBuildBtn',
+    'cfSaveCustomBtn', 'cfQuickVoiceBtn', 'cfQuickProduceBtn',
+    'cfActiveBox', 'cfActiveCat', 'cfActiveTitle', 'cfActiveText',
+    'cfActiveUsedPill', 'cfActiveMarkBtn', 'cfCatBar', 'cfPoolList', 'cfStatusMsg'
+  ];
+  for (const id of neededIds) {
+    assert.ok(pub.includes(`id="${id}"`), `Missing DOM id: ${id}`);
+  }
+
+  const script = pub.match(/<script[^>]*>([\s\S]*?)<\/script>/i)[1];
+  assert.doesNotThrow(() => new Function(script), 'Inline JS syntax must compile cleanly');
+
+  const start = script.indexOf('const CHAOS_DAILY_FACTS = [');
+  const end = script.indexOf('const CHAOS_DAILY_GEMINI_SYSTEM = [');
+  assert.ok(start > 0 && end > start);
+  const facts = new Function(script.slice(start, end) + '; return CHAOS_DAILY_FACTS;')();
+  assert.equal(facts.length, 24);
+  const ids = new Set();
+  const cats = new Set();
+  for (const f of facts) {
+    assert.ok(f.id && !ids.has(f.id), `Duplicate or missing id: ${f.id}`);
+    ids.add(f.id);
+    cats.add(f.category);
+    assert.ok(f.title && f.fact && f.opening && f.hook && f.caption, `Missing fields in ${f.id}`);
+    assert.ok(f.hook.length <= 53, `Hook > 53 chars in ${f.id}: ${f.hook.length}`);
+    assert.equal(f.scenes_tr.length, 5, `scenes_tr != 5 in ${f.id}`);
+    assert.equal(f.scenes_en.length, 5, `scenes_en != 5 in ${f.id}`);
+    assert.equal(f.image_prompts.length, 5, `image_prompts != 5 in ${f.id}`);
+    for (const p of f.image_prompts) {
+      assert.match(p, /zero text|no readable text/i);
+      assert.match(p, /no watermark/i);
+    }
+  }
+  assert.deepEqual([...cats].sort(), ['Anlam Kaymaları', 'Gizli Dinamikler', 'Konuşma İpuçları', 'İkna & Yanılgı']);
+
+  const fbStart = script.indexOf('function buildLocalChaosFiveScenes(');
+  const fbEnd = script.indexOf('function applyChaosFiveScenes(');
+  const buildLocal = new Function(script.slice(fbStart, fbEnd) + '; return buildLocalChaosFiveScenes;')();
+  const sample = buildLocal('Bir konuşmada iki saniye susmak karşı tarafı nasıl açar?');
+  assert.equal(sample.scenes_tr.length, 5);
+  assert.equal(sample.scenes_en.length, 5);
+  assert.equal(sample.image_prompts.length, 5);
+});
