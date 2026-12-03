@@ -194,8 +194,18 @@ async function readResponse(res) {
 }
 
 function httpError(prefix, res) {
-  const msg = (res.json && res.json.error && (res.json.error.message || res.json.error)) || res.text || `HTTP ${res.status}`;
-  const err = new PublishError(`${prefix}: ${typeof msg === 'string' ? msg : JSON.stringify(msg)}`, { status: res.status });
+  const errObj = res && res.json && res.json.error;
+  const msg = (errObj && (errObj.error_user_msg || errObj.message || errObj)) || res.text || `HTTP ${res.status}`;
+  const metaParts = [];
+  if (errObj && errObj.code != null) metaParts.push(`code=${errObj.code}`);
+  if (errObj && errObj.error_subcode != null) metaParts.push(`subcode=${errObj.error_subcode}`);
+  if (errObj && errObj.fbtrace_id) metaParts.push(`trace=${errObj.fbtrace_id}`);
+  const detail = metaParts.length ? ` (${metaParts.join(', ')})` : '';
+  const err = new PublishError(`${prefix}: ${typeof msg === 'string' ? msg : JSON.stringify(msg)}${detail}`, {
+    status: res.status,
+    fbCode: errObj && errObj.code,
+    fbSubcode: errObj && errObj.error_subcode
+  });
   return err;
 }
 
@@ -262,15 +272,94 @@ async function postInstagram(item) {
   return { id: result.json.id };
 }
 
-async function postFacebook(item) {
+function facebookCopy(caption) {
+  let text = String(caption || '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
+  // Ham tarih-slug dosya adını okunaklı açıklamaya çevir (örn. 20261201_epoch_bruno-vanished-...)
+  const slugMatch = text.match(/^\d{8}_(?:epoch|chaos|therapy|terapi|kaos|umut)_([a-z0-9-]+)$/i);
+  if (slugMatch) {
+    const readable = slugMatch[1].replace(/-+/g, ' ').trim();
+    text = readable ? (readable.charAt(0).toUpperCase() + readable.slice(1)) : text;
+  }
+  // Windows dosya adı kırpılmasından kalan kopuk "Source:" veya tek harf kuyruklarını temizle
+  text = text
+    .replace(/\s+So(?:ur(?:ce)?)?$/i, '')
+    .replace(/([A-Za-z0-9])_(?=\s|$)/g, (m, ch, offset, full) => {
+      const before = full.slice(0, offset);
+      return /\b(what|why|how|who|where|when|was|were|did|do|does|can|could|would|should|is|are)\b[^.!?]*$/i.test(before)
+        ? `${ch}?`
+        : ch;
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+  const description = text.slice(0, 5000);
+  const withoutTags = description.replace(/(?:^|\s)#[A-Za-z0-9_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const firstSentence = (withoutTags.split(/(?<=[.!?])\s+/)[0] || withoutTags || description).trim();
+  const title = firstSentence.slice(0, 100);
+  return { title, description };
+}
+
+async function pollFacebookReelStatus({ videoId, token, version, fetchImpl, sleepFn, maxAttempts = 12, intervalMs = 3000 }) {
+  const doFetch = fetchImpl || fetch;
+  const wait = sleepFn || sleep;
+  let last = null;
+  for (let i = 0; i < maxAttempts; i++) {
+    if (i > 0) await wait(intervalMs);
+    const res = await doFetch(
+      `https://graph.facebook.com/${version}/${encodeURIComponent(videoId)}?fields=status,published,privacy,permalink_url,post_id`,
+      { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) }
+    );
+    const parsed = await readResponse(res);
+    if (!res.ok || !parsed.json) continue;
+    last = parsed.json;
+    const st = last.status || {};
+    const procErr = st.processing_phase && st.processing_phase.error;
+    const pubErr = st.publishing_phase && st.publishing_phase.error;
+    if (procErr) {
+      throw new PublishError(`Facebook video işleme hatası: ${procErr.message || JSON.stringify(procErr)}`, { status: 422 });
+    }
+    if (pubErr) {
+      throw new PublishError(`Facebook Reels yayınlama hatası: ${pubErr.message || JSON.stringify(pubErr)}`, { status: 422 });
+    }
+    const pubStatus = st.publishing_phase && st.publishing_phase.status;
+    const videoStatus = String(st.video_status || '').toLowerCase();
+    if (videoStatus === 'error') {
+      throw new PublishError(`Facebook video durumu error döndü: ${scrub(JSON.stringify(st))}`, { status: 422 });
+    }
+    if (pubStatus === 'complete' || videoStatus === 'ready') {
+      return last;
+    }
+  }
+  return last;
+}
+
+async function checkFacebookPublicReel(videoId, fetchImpl) {
+  const doFetch = fetchImpl || fetch;
+  try {
+    const res = await doFetch(`https://www.facebook.com/reel/${encodeURIComponent(videoId)}/`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(15000)
+    });
+    const html = await res.text();
+    const hasOgTitle = /property="og:title"\s+content="[^"]+"/i.test(html);
+    return { checked: true, httpStatus: res.status, publicVisible: hasOgTitle };
+  } catch (err) {
+    return { checked: false, publicVisible: null, error: scrub(err && err.message ? err.message : String(err)) };
+  }
+}
+
+async function postFacebook(item, options = {}) {
+  const doFetch = options.fetchImpl || fetch;
+  const wait = options.sleepFn || sleep;
   const token = String((item && item.token) || process.env.FACEBOOK_PAGE_TOKEN || process.env.META_ACCESS_TOKEN || '').trim();
   const pageId = String((item && item.pageId) || process.env.FACEBOOK_PAGE_ID || '').trim();
   if (!pageId || !token) {
     throw new PublishError('Facebook sayfası ayarlı değil (FACEBOOK_PAGE_ID, FACEBOOK_PAGE_TOKEN).', { skip: true });
   }
   const version = GRAPH_VERSION();
+  const copy = facebookCopy(item && item.caption);
   const video = await fs.promises.readFile(item.videoPath);
-  const start = await fetch(`https://graph.facebook.com/${version}/${encodeURIComponent(pageId)}/video_reels`, {
+  const start = await doFetch(`https://graph.facebook.com/${version}/${encodeURIComponent(pageId)}/video_reels`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ upload_phase: 'start' }),
@@ -280,35 +369,176 @@ async function postFacebook(item) {
   if (!start.ok || !started.json || !started.json.video_id || !started.json.upload_url) {
     throw httpError('Facebook yükleme açılmadı', started);
   }
-  const upload = await fetch(started.json.upload_url, {
+  const videoId = String(started.json.video_id);
+  const upload = await doFetch(started.json.upload_url, {
     method: 'POST',
     headers: {
       Authorization: `OAuth ${token}`,
       offset: '0',
       file_size: String(video.length),
+      'Content-Length': String(video.length),
       'Content-Type': 'application/octet-stream'
     },
     body: video,
     signal: AbortSignal.timeout(180000)
   });
   const uploaded = await readResponse(upload);
-  if (!upload.ok) throw httpError('Facebook video yüklenemedi', uploaded);
-  const finish = await fetch(`https://graph.facebook.com/${version}/${encodeURIComponent(pageId)}/video_reels`, {
+  if (!upload.ok || (uploaded.json && uploaded.json.success === false)) {
+    throw httpError('Facebook video yüklenemedi', uploaded);
+  }
+  const finishPayload = {
+    upload_phase: 'finish',
+    video_id: videoId,
+    video_state: 'PUBLISHED',
+    description: copy.description
+  };
+  if (copy.title) finishPayload.title = copy.title;
+  const finish = await doFetch(`https://graph.facebook.com/${version}/${encodeURIComponent(pageId)}/video_reels`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      upload_phase: 'finish',
-      video_id: started.json.video_id,
-      video_state: 'PUBLISHED',
-      description: String(item.caption || '').slice(0, 5000)
-    }),
+    body: JSON.stringify(finishPayload),
     signal: AbortSignal.timeout(30000)
   });
   const finished = await readResponse(finish);
-  if (!finish.ok) {
-    throw new PublishError(`Facebook yayınlanamadı: ${finished.text || finish.status}`, { status: finish.status, uncertain: true });
+  if (!finish.ok || (finished.json && finished.json.success === false)) {
+    throw new PublishError(
+      `Facebook yayınlanamadı: ${(finished.json && finished.json.error && finished.json.error.message) || finished.text || finish.status}`,
+      { status: finish.status, uncertain: true }
+    );
   }
-  return { id: started.json.video_id };
+
+  const warnings = [];
+  let node = null;
+  if (options.pollStatus !== false) {
+    try {
+      node = await pollFacebookReelStatus({
+        videoId,
+        token,
+        version,
+        fetchImpl: doFetch,
+        sleepFn: wait,
+        maxAttempts: Number.isFinite(options.pollAttempts) ? options.pollAttempts : 12,
+        intervalMs: Number.isFinite(options.pollIntervalMs) ? options.pollIntervalMs : 3000
+      });
+    } catch (err) {
+      if (err instanceof PublishError) throw err;
+      warnings.push(`Durum sorgusu atlandı: ${scrub(err && err.message ? err.message : String(err))}`);
+    }
+  }
+  if (node) {
+    if (node.published === false) {
+      warnings.push('Video Meta tarafında published=false (yayınlanmamış) görünüyor.');
+    }
+    const privacyVal = node.privacy && node.privacy.value;
+    if (privacyVal && privacyVal !== 'EVERYONE') {
+      warnings.push(`Görünürlük EVERYONE değil (${privacyVal}).`);
+    }
+    const copyright = node.status && node.status.copyright_check_status;
+    if (copyright && copyright.matches_found) {
+      warnings.push('Meta telif kontrolünde eşleşme bulundu (erişim kısıtlanabilir).');
+    }
+  }
+  let publicCheck = null;
+  if (options.checkPublic !== false) {
+    publicCheck = await checkFacebookPublicReel(videoId, doFetch);
+    if (publicCheck && publicCheck.checked && publicCheck.publicVisible === false) {
+      warnings.push('DİKKAT: Video oturumsuz/herkese açık görünmüyor (og:title yok). Meta Developer uygulamanız Geliştirme Modunda (Development Mode) veya pages_manage_posts izni Standart Erişimde olabilir; bu durum otomatik paylaşımlarda erişimi 0-5 görüntülenmeye düşürür. Meta for Developers panelinden uygulamayı Live (Canlı) moda alın.');
+    }
+  }
+  if (warnings.length) {
+    logEvent({
+      event: 'warning',
+      platform: 'facebook',
+      videoId,
+      message: warnings.join(' | ')
+    });
+  } else {
+    logEvent({
+      event: 'verified',
+      platform: 'facebook',
+      videoId,
+      message: `Reels hazır ve herkese açık doğrulandı (${(node && node.permalink_url) || `/reel/${videoId}/`}).`
+    });
+  }
+  return {
+    id: videoId,
+    postId: (finished.json && finished.json.post_id) || (node && node.post_id) || '',
+    permalink: (node && node.permalink_url) || `/reel/${videoId}/`,
+    published: node ? node.published : undefined,
+    privacy: node && node.privacy ? node.privacy.value : '',
+    publicVisible: publicCheck ? publicCheck.publicVisible : null,
+    warnings
+  };
+}
+
+async function diagnoseFacebookAccounts(options = {}) {
+  const doFetch = options.fetchImpl || fetch;
+  const version = GRAPH_VERSION();
+  const fb = require('./facebook-reels');
+  const built = fb.pages(options.downloadDir);
+  const report = [];
+  for (const page of built.pages) {
+    if (!page.ready) {
+      report.push({ folder: page.folder, ready: false, via: page.via, issues: ['Page ID veya token eksik.'] });
+      continue;
+    }
+    const row = { folder: page.folder, pageId: page.pageId, ready: true, via: page.via, issues: [] };
+    try {
+      const pRes = await doFetch(`https://graph.facebook.com/${version}/${encodeURIComponent(page.pageId)}?fields=id,name,is_published`, {
+        headers: { Authorization: `Bearer ${page.token}` },
+        signal: AbortSignal.timeout(15000)
+      });
+      const p = await readResponse(pRes);
+      if (pRes.ok && p.json) {
+        row.pageName = p.json.name || '';
+        row.pagePublished = p.json.is_published;
+        if (p.json.is_published === false) row.issues.push('Facebook sayfası yayında değil (is_published=false).');
+      } else {
+        row.issues.push(httpError('Sayfa okunamadı', p).message);
+      }
+
+      const dRes = await doFetch(`https://graph.facebook.com/${version}/debug_token?input_token=${encodeURIComponent(page.token)}&access_token=${encodeURIComponent(page.token)}`, {
+        signal: AbortSignal.timeout(15000)
+      });
+      const d = await readResponse(dRes);
+      if (dRes.ok && d.json && d.json.data) {
+        const info = d.json.data;
+        row.appId = info.app_id || '';
+        row.appName = info.application || '';
+        row.tokenType = info.type || '';
+        row.tokenValid = Boolean(info.is_valid);
+        row.scopes = Array.isArray(info.scopes) ? info.scopes : [];
+        if (!info.is_valid) row.issues.push('Token geçersiz veya süresi dolmuş.');
+        if (!row.scopes.includes('pages_manage_posts')) row.issues.push('pages_manage_posts izni eksik.');
+        if (!row.scopes.includes('pages_read_engagement')) row.issues.push('pages_read_engagement izni eksik.');
+      }
+
+      const rRes = await doFetch(`https://graph.facebook.com/${version}/${encodeURIComponent(page.pageId)}/video_reels?fields=id,created_time,published,privacy,views,status&limit=1`, {
+        headers: { Authorization: `Bearer ${page.token}` },
+        signal: AbortSignal.timeout(15000)
+      });
+      const r = await readResponse(rRes);
+      const latest = rRes.ok && r.json && Array.isArray(r.json.data) ? r.json.data[0] : null;
+      if (latest && latest.id) {
+        const pub = await checkFacebookPublicReel(latest.id, doFetch);
+        row.latestReel = {
+          id: latest.id,
+          created: latest.created_time,
+          views: latest.views,
+          published: latest.published,
+          privacy: latest.privacy && latest.privacy.value,
+          publicVisible: pub.publicVisible
+        };
+        if (pub.checked && pub.publicVisible === false) {
+          row.issues.push(`Son API Reels (${latest.id}) herkese açık görünmüyor. Meta uygulaması (${row.appName || row.appId || 'App'}) Geliştirme Modunda (Development Mode) olabilir; Live moda geçirin.`);
+        }
+      }
+    } catch (err) {
+      row.issues.push(scrub(err && err.message ? err.message : String(err)));
+    }
+    report.push(row);
+  }
+  return { ok: true, graphVersion: version, pages: report };
 }
 
 function youtubePrivacy() {
@@ -677,7 +907,7 @@ function startScheduler(options = {}) {
       downloadDir,
       gapMs: gapMs(),
       retryMs: Number(process.env.PUBLISH_RETRY_MS) > 0 ? Number(process.env.PUBLISH_RETRY_MS) : 120000,
-      postFacebook: (item) => postFacebook(item),
+      postFacebook: (item) => attempt(() => postFacebook(item), { retryDelays: [15000, 30000] }),
       postInstagram: (item) => postInstagram(item),
       postYouTube: (item) => postYouTube(item)
     }).catch((err) => logEvent({ event: 'tick-error', platform: 'publish', message: err && err.message ? err.message : String(err) }));
@@ -730,6 +960,10 @@ module.exports = {
   configured,
   PublishError,
   postFacebook,
+  facebookCopy,
+  pollFacebookReelStatus,
+  checkFacebookPublicReel,
+  diagnoseFacebookAccounts,
   postInstagram,
   postYouTube,
   youtubeCopy

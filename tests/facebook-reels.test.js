@@ -227,3 +227,82 @@ test('one page id posts only one video in a day', async () => {
   delete process.env.FACEBOOK_SOURCE_DIRS;
   delete process.env.FACEBOOK_POST_SLOTS;
 });
+
+test('caption sidecar preserves full untruncated caption and moves with mp4', () => {
+  const dir = tempDir();
+  const file = writeMp4(dir, 'Truncated filename #tag1 #ta.mp4', 5 * 60 * 1000);
+  const full = 'Full clean caption with question? 😱 #tag1 #tag2 #tag3 #tag4 #tag5';
+  fs.writeFileSync(`${file}.caption.txt`, full, 'utf8');
+  assert.equal(reels.captionFromFile(file), full);
+  const dest = reels.moveToPublished(file);
+  assert.equal(fs.existsSync(`${file}.caption.txt`), false);
+  assert.equal(fs.existsSync(`${dest}.caption.txt`), true);
+  assert.equal(reels.captionFromFile(dest), full);
+});
+
+test('facebookCopy cleans slug and truncated filename artifacts and builds title + description', () => {
+  const queue = require('../publish-queue');
+  const fromSlug = queue.facebookCopy('20261201_epoch_bruno-vanished-in-the-deep-jungle-after-climbing-a-peak');
+  assert.equal(fromSlug.title, 'Bruno vanished in the deep jungle after climbing a peak');
+  assert.equal(fromSlug.description, 'Bruno vanished in the deep jungle after climbing a peak');
+
+  const fromBroken = queue.facebookCopy('Can you guess what happened_ 😱 #mystery #story #crime #coldcase #history So');
+  assert.equal(fromBroken.description, 'Can you guess what happened? 😱 #mystery #story #crime #coldcase #history');
+  assert.equal(fromBroken.title, 'Can you guess what happened?');
+});
+
+test('postFacebook completes 3-phase video_reels, polls status, and flags hidden development-mode reels', async () => {
+  const queue = require('../publish-queue');
+  const dir = tempDir();
+  const file = writeMp4(dir, 'sample.mp4', 5 * 60 * 1000);
+  const calls = [];
+  const fakeFetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET', headers: init.headers || {}, body: init.body });
+    if (String(url).includes('/video_reels') && String(init.body || '').includes('"start"')) {
+      return new Response(JSON.stringify({ video_id: 'vid-999', upload_url: 'https://rupload.facebook.com/video-upload/v21.0/vid-999' }), { status: 200 });
+    }
+    if (String(url).startsWith('https://rupload.facebook.com/')) {
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    }
+    if (String(url).includes('/video_reels') && String(init.body || '').includes('"finish"')) {
+      return new Response(JSON.stringify({ success: true, post_id: 'post-999' }), { status: 200 });
+    }
+    if (String(url).includes('/vid-999?fields=status')) {
+      return new Response(JSON.stringify({
+        id: 'vid-999',
+        published: true,
+        privacy: { value: 'EVERYONE' },
+        permalink_url: '/reel/vid-999/',
+        status: {
+          video_status: 'ready',
+          processing_phase: { status: 'complete' },
+          publishing_phase: { status: 'complete' },
+          copyright_check_status: { status: 'complete', matches_found: false }
+        }
+      }), { status: 200 });
+    }
+    if (String(url).includes('https://www.facebook.com/reel/vid-999/')) {
+      return new Response('<html><head><title>Facebook</title></head><body></body></html>', { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const res = await queue.postFacebook(
+    { videoPath: file, caption: 'Why your brain washes itself during sleep. 💤 #sleep #brain #science #health #daily', pageId: 'page-1', token: 'tok-1' },
+    { fetchImpl: fakeFetch, sleepFn: async () => {}, pollAttempts: 2, pollIntervalMs: 1 }
+  );
+  assert.equal(res.id, 'vid-999');
+  assert.equal(res.postId, 'post-999');
+  assert.equal(res.publicVisible, false);
+  assert.equal(res.warnings.length, 1);
+  assert.match(res.warnings[0], /Development Mode|Geliştirme Modunda/i);
+
+  const uploadCall = calls.find((c) => c.url.startsWith('https://rupload.facebook.com/'));
+  assert.equal(uploadCall.headers['Content-Length'], '5');
+
+  const finishCall = calls.find((c) => c.url.includes('/video_reels') && String(c.body || '').includes('"finish"'));
+  const finishBody = JSON.parse(finishCall.body);
+  assert.equal(finishBody.video_state, 'PUBLISHED');
+  assert.equal(finishBody.title, 'Why your brain washes itself during sleep.');
+  assert.match(finishBody.description, /#sleep/);
+});

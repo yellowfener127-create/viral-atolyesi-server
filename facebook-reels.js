@@ -168,7 +168,18 @@ function pages(downloadDir) {
   return { pages: list, warnings };
 }
 
+function captionSidecarPath(file) {
+  return `${file}.caption.txt`;
+}
+
 function captionFromFile(file) {
+  try {
+    const side = captionSidecarPath(file);
+    if (file && fs.existsSync(side)) {
+      const full = fs.readFileSync(side, 'utf8').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (full) return full;
+    }
+  } catch {}
   return path.basename(file, path.extname(file)).replace(/\s+/g, ' ').trim();
 }
 
@@ -200,6 +211,10 @@ function moveToPublished(file) {
   let dest = path.join(destDir, path.basename(file));
   if (fs.existsSync(dest)) dest = path.join(destDir, `${stem}_${Date.now()}${ext}`);
   fs.renameSync(file, dest);
+  try {
+    const side = captionSidecarPath(file);
+    if (fs.existsSync(side)) fs.renameSync(side, captionSidecarPath(dest));
+  } catch {}
   return dest;
 }
 

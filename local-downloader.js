@@ -2007,6 +2007,15 @@ app.get('/publish/queue', (req, res) => {
   res.json(publishQueue.snapshot());
 });
 
+app.get('/publish/facebook/check', async (req, res) => {
+  try {
+    const report = await publishQueue.diagnoseFacebookAccounts({ downloadDir: DOWNLOAD_DIR });
+    res.json(report);
+  } catch (e) {
+    res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
 app.get('/mix-file', (req, res) => {
   const name = path.basename(String(req.query.name || ''));
   if (!name || !/\.(mp4|mov|webm|mkv|m4v)$/i.test(name)) {
@@ -2737,6 +2746,10 @@ async function frameReelToBrand(inFile, brand, hookText, captionText) {
       tmpDir
     });
     await run('ffmpeg', [...plan.ffmpegArgsTail, framed], { timeoutMs: 8 * 60 * 1000 });
+    const fullCaption = String(captionText || '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (fullCaption) {
+      try { fs.writeFileSync(`${framed}.caption.txt`, fullCaption, 'utf8'); } catch {}
+    }
     return { savedTo: brandDir, file: path.basename(framed), absPath: framed };
   } finally {
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
