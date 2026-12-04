@@ -813,7 +813,11 @@ async function produceRecipe(opts, config, deps) {
   await ffmpeg(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', audioList, '-c:a', 'libmp3lame', '-b:a', '192k', narration]);
   let picture = joined;
   let cueShift = 0;
-  const introFile = therapyIntro.pickChannelIntro(selected);
+  // Yeşil ekranlı intro havuzu (therapy-intro, chaos-intro, epoch-intro) devre dışı;
+  // video doğrudan 0. saniyeden sahne akışıyla başlar.
+  const introFile = shouldAttachGreenScreenIntro({ renderMode, enableGreenScreenIntro: opts.enableGreenScreenIntro })
+    ? therapyIntro.pickChannelIntro(selected)
+    : '';
   let usedIntroName = '';
   if (introFile) {
     try {
@@ -915,7 +919,7 @@ async function produceRecipe(opts, config, deps) {
     });
     cursor += Number(audio.duration) || 0;
   });
-  const hook = timeline.distinctHook(plan.scenes[0] && plan.scenes[0].narration);
+  const hook = isStoryboardRender ? '' : timeline.distinctHook(plan.scenes[0] && plan.scenes[0].narration);
   const assFile = path.join(dir, 'subs.ass');
   fs.writeFileSync(assFile, timeline.buildAss(cues, hook), 'utf8');
   const escaped = assFile.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
@@ -1053,6 +1057,15 @@ async function produceRecipe(opts, config, deps) {
   };
 }
 
+function shouldAttachGreenScreenIntro(opts) {
+  const options = opts || {};
+  const mode = sceneAnimator.normalizeRenderMode(options.renderMode);
+  // Yeşil ekranlı intro bağlama/bindirme mantığı tamamen devre dışı:
+  // animasyon ve varsayılan üretimlerde video doğrudan 0. saniyeden sahne akışıyla başlar.
+  if (mode !== 'kenburns') return false;
+  return options.enableGreenScreenIntro === true && process.env.ENABLE_GREEN_SCREEN_INTRO === '1';
+}
+
 const PEAK_CEILINGS = Object.freeze([0.707, 0.630, 0.560, 0.450]);
 const LUFS_LOW = -14.8;
 const LUFS_HIGH = -13.1;
@@ -1145,4 +1158,4 @@ async function masterLoudness(ffmpegBin, sourceFile, destFile) {
   return kept;
 }
 
-module.exports = { produceRecipe, JOBS_ROOT, scenesFromBeats, motionFilter, peakHoldFilter, PEAK_CEILINGS, masterLoudness, makeupGainDb, makeupAttempts };
+module.exports = { produceRecipe, JOBS_ROOT, scenesFromBeats, motionFilter, peakHoldFilter, PEAK_CEILINGS, masterLoudness, makeupGainDb, makeupAttempts, shouldAttachGreenScreenIntro };

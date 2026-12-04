@@ -306,3 +306,60 @@ test('UI HTML synced with exact 4 storyboard_anim buttons, render button and val
     assert.doesNotThrow(() => new Function(m[1]), 'inline script parses cleanly');
   }
 });
+
+test('green-screen intro attachment is disabled so videos start directly at 0.00s', () => {
+  const docRun = require('../documentary-run');
+  assert.equal(docRun.shouldAttachGreenScreenIntro({ renderMode: 'storyboard_anim' }), false);
+  assert.equal(docRun.shouldAttachGreenScreenIntro({ renderMode: 'vector_card' }), false);
+  assert.equal(docRun.shouldAttachGreenScreenIntro({ renderMode: 'animated' }), false);
+  assert.equal(docRun.shouldAttachGreenScreenIntro({ renderMode: 'kenburns' }), false);
+  assert.equal(docRun.shouldAttachGreenScreenIntro({ renderMode: 'storyboard_anim', enableGreenScreenIntro: true }), false);
+});
+
+test('SAFE_ZONES and computeStageGeometry guarantee zero vertical overlap across hook, text, card, subtitles, bottom label, and progress bar', () => {
+  const z = renderer.SAFE_ZONES;
+  assert.ok(z.hookBanner.yMax < z.stepBar.yMin, 'hook banner separated from step bar');
+  assert.ok(z.stepBar.yMax < z.bodyText.yMin, 'step bar separated from body text');
+  assert.ok(z.bodyText.yMax < z.cardStage.yMin, 'body text separated from illustration card');
+  assert.ok(z.cardStage.yMax < z.subtitleCorridor.yMin, 'card separated from ASS subtitle corridor');
+  assert.ok(z.subtitleCorridor.yMax < z.bottomLabel.yMin, 'subtitle corridor separated from bottom label');
+  assert.ok(z.bottomLabel.yMax < z.progressBar.yMin, 'bottom label separated from progress bar');
+
+  for (const zone of ['top', 'center', 'bottom', 'split_horizontal', 'full_stage']) {
+    const geom = renderer.computeStageGeometry({ layout: { zone } });
+    const cardTop1080 = geom.cardBox.y * 2;
+    const cardBot1080 = (geom.cardBox.y + geom.cardBox.h) * 2;
+    const wl = renderer.layoutHighlightedWords({
+      text_layers: { body_text: 'Arılar nektardaki suyu uçurup doğal koruma kalkanı kurarak balı korur.' },
+      emphasis: { highlight_words: ['arılar', 'koruma'] }
+    }, geom.textBox1080);
+    const textTop = Math.min(...wl.tokens.map((t) => t.y));
+    const textBot = Math.max(...wl.tokens.map((t) => t.y + wl.fontSize));
+
+    assert.ok(cardTop1080 > z.stepBar.yMax, `card below step bar & hook banner for ${zone}`);
+    assert.ok(cardBot1080 < z.subtitleCorridor.yMin, `card above subtitle corridor for ${zone}`);
+    assert.ok(textTop > z.stepBar.yMax, `body text below step bar & hook banner for ${zone}`);
+    assert.ok(textBot < z.subtitleCorridor.yMin, `body text above subtitle corridor for ${zone}`);
+    // Card and body text never overlap each other
+    assert.ok(textBot < cardTop1080 || cardBot1080 < textTop, `body text and card do not overlap for ${zone}`);
+  }
+});
+
+test('rich concept-accurate motifs classify bee/honey, honeycomb, shield, comparison bars, timeline, water, eye, and dialogue', () => {
+  assert.equal(renderer.classifyVisualMotif({ name: 'Uçan arı ve bal kavanozu' }), 'bee_honey');
+  assert.equal(renderer.classifyVisualMotif({ name: 'Altıgen bal peteği' }), 'honeycomb');
+  assert.equal(renderer.classifyVisualMotif({ name: 'Bakteri koruma kalkanı' }), 'shield_protect');
+  assert.equal(renderer.classifyVisualMotif({ name: 'Karşılaştırma sütun grafiği' }), 'comparison_bars');
+  assert.equal(renderer.classifyVisualMotif({ name: 'Antik Mısır zaman çizelgesi süreç adımları' }), 'process_timeline');
+  assert.equal(renderer.classifyVisualMotif({ name: 'Su nem damlası buharlaşma' }), 'water_molecule');
+  assert.equal(renderer.classifyVisualMotif({ name: 'Frekans illüzyonu odak gözü' }), 'eye_perception');
+  assert.equal(renderer.classifyVisualMotif({ name: 'İkna dili diyalog konuşma balonu' }), 'word_speech');
+
+  // Empty elements[] auto-composes rich concept-matched illustrations from block context
+  const resolved = renderer.resolveBlockIllustrations({
+    text_layers: { top_text: 'Bal ve Arılar', body_text: 'Arılar nektardan bal üretir.' },
+    elements: []
+  });
+  assert.ok(resolved.length >= 2);
+  assert.equal(resolved[0]._resolvedMotif, 'bee_honey');
+});
