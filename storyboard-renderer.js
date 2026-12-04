@@ -219,9 +219,6 @@ function buildStaticBackdrop(bgRgb, accentRgb, secondaryRgb, blockIndex, totalBl
       drawCircle(buf, CANVAS_W, CANVAS_H, x, y, 1.2, accentRgb, 0.12, false);
     }
   }
-  // Yumuşak köşe renk parıltısı
-  drawCircle(buf, CANVAS_W, CANVAS_H, 76, 110, 95, accentRgb, 0.09, true);
-  drawCircle(buf, CANVAS_W, CANVAS_H, 465, 650, 110, secondaryRgb, 0.09, true);
 
   // Üst güvenli sahne adım göstergesi (y = 74 -> 1080p'de y=148)
   const count = Math.max(1, Math.min(14, Number(totalBlocks) || 5));
@@ -821,6 +818,21 @@ function drawStoryboardFrame(frameBuf, staticBackdrop, block, theme, t, duration
   const cardRgb = parseHexRgb(layout.card_color || theme.card_color, [255, 255, 255]);
   const hlRgb = parseHexRgb((block.emphasis && block.emphasis.highlight_color) || '#FACC15', [250, 204, 21]);
   const secondaryRgb = parseHexRgb(theme.secondary_color, [6, 182, 212]);
+  const phase = (block.index || 0) * 1.15;
+
+  // 0. Canlı stüdyo ortam hareketi (yumuşak süzülen ışık küreleri + mikro parçacıklar)
+  // Hem görsel canlılık sağlar hem de tüm karelerde akıcı hareketi korur (donuk kare algısı oluşmaz).
+  const orb1X = Math.round(115 + Math.sin(t * 1.55 + phase) * 85);
+  const orb1Y = Math.round(145 + Math.cos(t * 1.25 + phase) * 55);
+  const orb2X = Math.round(420 + Math.cos(t * 1.45 + phase) * 80);
+  const orb2Y = Math.round(775 + Math.sin(t * 1.65 + phase) * 65);
+  drawCircle(frameBuf, CANVAS_W, CANVAS_H, orb1X, orb1Y, 96, accentRgb, 0.14, true);
+  drawCircle(frameBuf, CANVAS_W, CANVAS_H, orb2X, orb2Y, 108, secondaryRgb, 0.14, true);
+  for (let pIdx = 0; pIdx < 6; pIdx++) {
+    const px = Math.round(36 + ((pIdx * 89 + phase * 31) % 458) + Math.sin(t * 1.9 + pIdx * 1.3) * 16);
+    const py = Math.round(920 - (((t * (38 + pIdx * 7) + pIdx * 145) % 860)));
+    drawCircle(frameBuf, CANVAS_W, CANVAS_H, px, py, 3.2 + (pIdx % 2), pIdx % 2 === 0 ? accentRgb : secondaryRgb, 0.24, false);
+  }
 
   // 1. Vurgulu kelimelerin arka plan sarı/accent pill kutuları (animasyonlu açılış!)
   const empStyle = (block.emphasis && block.emphasis.style) || 'pill_accent';
@@ -839,17 +851,22 @@ function drawStoryboardFrame(frameBuf, staticBackdrop, block, theme, t, duration
     }
   }
 
-  // 2. Ana Kart / Sahne Çerçevesi (renkli dış kenarlık + yaylı giriş animasyonu!)
+  // 2. Ana Kart / Sahne Çerçevesi (renkli dış kenarlık + yaylı giriş + hafif canlı süzülme!)
   const enter = easeOutCubic(clamp01(t / 0.45));
   const cb = geom.cardBox;
   const slideOffset = layout.zone === 'top' ? -45 * (1 - enter) : 55 * (1 - enter);
-  const card = { x: cb.x, y: Math.round(cb.y + slideOffset), w: cb.w, h: cb.h };
+  const gentleFloat = Math.sin(t * 2.8 + phase) * 4.5 * enter;
+  const card = { x: cb.x, y: Math.round(cb.y + slideOffset + gentleFloat), w: cb.w, h: cb.h };
 
   // Kart yumuşak gölge + renkli dış çerçeve + iç gövde
   drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, card.x + 4, card.y + 6, card.w, card.h, 18, [15, 23, 42], 0.16);
   // Mavi / vurgulu dış kart çerçevesi (kalın belirgin dış kenar)
   drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, card.x - 4, card.y - 4, card.w + 8, card.h + 8, 20, accentRgb, 0.96);
   drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, card.x + 2, card.y + 2, card.w - 4, card.h - 4, 15, cardRgb, 0.98);
+  // Kart üst kenarında akıcı ışık yansıması şeridi
+  const sheenSpan = Math.max(40, card.w - 92);
+  const sheenX = card.x + 14 + Math.round(((t * 145 + phase * 40) % sheenSpan));
+  drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, sheenX, card.y + 8, 64, 5, 3, accentRgb, 0.34);
 
   if (layout.card_type === 'comparison_card') {
     const halfW = Math.floor((card.w - 28) / 2);

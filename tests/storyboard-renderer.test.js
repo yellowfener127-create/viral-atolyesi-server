@@ -279,6 +279,11 @@ test('renderStoryboardStillJpg and renderFullStoryboard produce valid 1080x1920 
     assert.equal(aStream, undefined, 'storyboard visual layer is silent (-an) for TTS mux');
     const dur = Number(info.format && info.format.duration);
     assert.ok(dur >= 3.4 && dur <= 4.4, `duration ~4.0s (got ${dur})`);
+
+    // Must have zero false-positive freeze events under documentary-measure freezedetect (-60dB / 0.5s)
+    const measure = require('../documentary-measure');
+    const m = await measure.measureFile(mp4Path);
+    assert.equal(m.freeze_events, 0, 'continuous ambient motion prevents false freeze QC rejection');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -293,6 +298,7 @@ test('UI HTML synced with exact 4 storyboard_anim buttons, render button and val
   assert.equal(matches.length, 4, 'exact 4 storyboard_anim mode buttons (1 per production panel)');
   assert.ok(pubHtml.includes('id="reelSbRenderBtn"'), 'direct MP4 render button in storyboard box');
   assert.ok(pubHtml.includes('async function renderCurrentReelStoryboard()'), 'renderCurrentReelStoryboard function present');
+  assert.ok(pubHtml.includes('.rq-note.err{display:block;'), 'queue error text overrides global .err display:none');
 
   const scripts = [...pubHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length > 0);
