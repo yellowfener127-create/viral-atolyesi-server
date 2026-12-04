@@ -1,0 +1,824 @@
+/**
+ * Gemini "Görsel Hikâye Senaristi" (Multi-Pass Visual Story Director).
+ * Videoyu tek bir dar çağrıda yüzeysel geçmez; çok aşamalı (pass-based) çalışır:
+ *   Pass 1 — Genel görsel tema, karakter/stil sistemi ve zaman dilimi haritası (ör. 0-3 sn, 3-6 sn...)
+ *   Pass 2 — Her zaman dilimi / sahne bloğu için ayrı derinleştirme çağrısı:
+ *            yerleşim/kart tipi/rengi, karakter/nesne/simge listesi ve hareketleri,
+ *            üst/alt metin + konuşma satırı, vurgulanacak kelimeler/adedi/stili ve tipografi.
+ *   Pass 3 — Doğrulama, normalizasyon, yapılandırılmış JSON + okunabilir Markdown kaydı.
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const LAYOUT_ZONES = Object.freeze([
+  'top',
+  'center',
+  'bottom',
+  'split_horizontal',
+  'split_vertical',
+  'full_stage'
+]);
+
+const CARD_TYPES = Object.freeze([
+  'speech_bubble',
+  'comparison_card',
+  'ranking_card',
+  'insight_card',
+  'diagram_stage',
+  'character_spotlight'
+]);
+
+const ELEMENT_KINDS = Object.freeze([
+  'character',
+  'object',
+  'icon',
+  'ui_card',
+  'arrow',
+  'badge'
+]);
+
+const EMPHASIS_STYLES = Object.freeze([
+  'pill_accent',
+  'underline',
+  'color_pop',
+  'scale_pulse',
+  'bold_glow'
+]);
+
+const DEFAULT_PALETTES = Object.freeze({
+  therapy: {
+    bg_color: '#F4FBF8',
+    card_color: '#FFFFFF',
+    accent_color: '#10B981',
+    secondary_color: '#06B6D4',
+    text_color: '#0F172A',
+    highlight_color: '#059669'
+  },
+  chaos: {
+    bg_color: '#FFF8F2',
+    card_color: '#FFFFFF',
+    accent_color: '#F97316',
+    secondary_color: '#F59E0B',
+    text_color: '#18181B',
+    highlight_color: '#EA580C'
+  },
+  epoch: {
+    bg_color: '#FAF6EE',
+    card_color: '#FFFDF8',
+    accent_color: '#D97706',
+    secondary_color: '#334155',
+    text_color: '#1C1917',
+    highlight_color: '#B45309'
+  }
+});
+
+const BEAT_MAP_SCHEMA = Object.freeze({
+  type: 'OBJECT',
+  properties: {
+    visual_theme: {
+      type: 'OBJECT',
+      properties: {
+        style_name: { type: 'STRING' },
+        bg_color: { type: 'STRING' },
+        card_color: { type: 'STRING' },
+        accent_color: { type: 'STRING' },
+        secondary_color: { type: 'STRING' },
+        text_color: { type: 'STRING' },
+        recurring_character: { type: 'STRING' },
+        typography_family: { type: 'STRING' },
+        pacing_note: { type: 'STRING' }
+      },
+      required: ['style_name', 'bg_color', 'card_color', 'accent_color', 'text_color']
+    },
+    blocks: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          index: { type: 'INTEGER' },
+          start_sec: { type: 'NUMBER' },
+          end_sec: { type: 'NUMBER' },
+          spoken_segment: { type: 'STRING' },
+          visual_goal: { type: 'STRING' },
+          layout_hint: { type: 'STRING' },
+          card_type_hint: { type: 'STRING' },
+          transition_out: { type: 'STRING' }
+        },
+        required: ['start_sec', 'end_sec', 'spoken_segment', 'visual_goal']
+      }
+    }
+  },
+  required: ['visual_theme', 'blocks']
+});
+
+const BLOCK_DETAIL_SCHEMA = Object.freeze({
+  type: 'OBJECT',
+  properties: {
+    layout: {
+      type: 'OBJECT',
+      properties: {
+        zone: { type: 'STRING' },
+        card_type: { type: 'STRING' },
+        bg_color: { type: 'STRING' },
+        card_color: { type: 'STRING' },
+        accent_color: { type: 'STRING' }
+      },
+      required: ['zone', 'card_type', 'bg_color', 'card_color', 'accent_color']
+    },
+    elements: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          id: { type: 'STRING' },
+          kind: { type: 'STRING' },
+          name: { type: 'STRING' },
+          position: { type: 'STRING' },
+          color: { type: 'STRING' },
+          state: { type: 'STRING' },
+          motion: {
+            type: 'OBJECT',
+            properties: {
+              action: { type: 'STRING' },
+              direction: { type: 'STRING' },
+              easing: { type: 'STRING' },
+              timing_sec: { type: 'STRING' },
+              loop: { type: 'BOOLEAN' }
+            },
+            required: ['action', 'direction']
+          }
+        },
+        required: ['kind', 'name', 'position', 'motion']
+      }
+    },
+    text_layers: {
+      type: 'OBJECT',
+      properties: {
+        top_text: { type: 'STRING' },
+        body_text: { type: 'STRING' },
+        bottom_text: { type: 'STRING' },
+        spoken_line: { type: 'STRING' }
+      },
+      required: ['body_text', 'spoken_line']
+    },
+    emphasis: {
+      type: 'OBJECT',
+      properties: {
+        highlight_words: { type: 'ARRAY', items: { type: 'STRING' } },
+        highlight_count: { type: 'INTEGER' },
+        style: { type: 'STRING' },
+        highlight_color: { type: 'STRING' }
+      },
+      required: ['highlight_words', 'highlight_count', 'style']
+    },
+    typography: {
+      type: 'OBJECT',
+      properties: {
+        font_family: { type: 'STRING' },
+        title_size: { type: 'INTEGER' },
+        body_size: { type: 'INTEGER' },
+        weight: { type: 'STRING' },
+        alignment: { type: 'STRING' },
+        text_color: { type: 'STRING' }
+      },
+      required: ['font_family', 'title_size', 'body_size', 'weight']
+    },
+    transition_out: {
+      type: 'OBJECT',
+      properties: {
+        type: { type: 'STRING' },
+        duration_sec: { type: 'NUMBER' }
+      },
+      required: ['type', 'duration_sec']
+    },
+    director_note: { type: 'STRING' }
+  },
+  required: ['layout', 'elements', 'text_layers', 'emphasis', 'typography', 'director_note']
+});
+
+function paletteFor(channel) {
+  const key = String(channel || '').trim().toLowerCase();
+  return DEFAULT_PALETTES[key] || DEFAULT_PALETTES.therapy;
+}
+
+function cleanHex(raw, fallback) {
+  const txt = String(raw || '').trim();
+  if (/^#[0-9A-Fa-f]{6}$/.test(txt)) return txt.toUpperCase();
+  if (/^#[0-9A-Fa-f]{3}$/.test(txt)) {
+    return `#${txt[1]}${txt[1]}${txt[2]}${txt[2]}${txt[3]}${txt[3]}`.toUpperCase();
+  }
+  return fallback;
+}
+
+function pickAllowed(raw, allowed, fallback) {
+  const clean = String(raw || '').trim().toLowerCase();
+  return allowed.includes(clean) ? clean : fallback;
+}
+
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function normalizeSpokenInput(opts) {
+  const scenes = Array.isArray(opts.scenes) ? opts.scenes : [];
+  const sceneLines = scenes
+    .map((sc) => (typeof sc === 'string' ? sc : String((sc && sc.narration) || '')))
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  const narration = String(opts.narration || '').replace(/\s+/g, ' ').trim() || sceneLines.join(' ');
+  const topic = String(opts.topic || '').replace(/\s+/g, ' ').trim() || (sceneLines[0] || narration).slice(0, 90);
+  const words = narration.split(/\s+/).filter(Boolean).length;
+  const rawDur = Number(opts.totalDuration);
+  const totalDuration = Number.isFinite(rawDur) && rawDur >= 6
+    ? round2(rawDur)
+    : round2(Math.max(12, Math.min(60, words > 0 ? words / 2.6 : 18)));
+  return { topic, narration, sceneLines, totalDuration };
+}
+
+/**
+ * Pass 1 prompt: Genel Görsel Sistem + Zaman Dilimi Akış Haritası.
+ */
+function buildBeatMapPrompt(ctx) {
+  const blockTarget = Math.max(4, Math.min(12, Math.round(ctx.totalDuration / 3)));
+  const pal = paletteFor(ctx.channel);
+  return [
+    'You are the Lead Visual Director and Visual Story Scriptwriter ("Görsel Hikâye Senaristi") for a 9:16 vertical short-form video.',
+    'PASS 1 OF 2 — GLOBAL VISUAL SYSTEM & TIME-SLICE MAP.',
+    'Do NOT write a shallow summary. Divide the entire video into crisp, fast-paced visual time blocks (typically 2.5 to 3.5 seconds each, e.g., 0-3s, 3-6s, 6-9s...) covering from 0.0s to the full duration with zero gaps or overlaps.',
+    `Channel: ${ctx.channel}. Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}.`,
+    `Topic: ${ctx.topic}`,
+    `Total target duration: ${ctx.totalDuration.toFixed(1)} seconds (~${blockTarget} visual blocks).`,
+    `Recommended clean palette baseline: bg=${pal.bg_color}, card=${pal.card_color}, accent=${pal.accent_color}, text=${pal.text_color}.`,
+    'Keep the vertical 9:16 safe area in mind: top header y=120..220, main visual/card stage y=240..1080 (right clearance >= 120px), subtitle lane y=1100..1270, bottom progress lane y=1360..1430.',
+    'Specify a consistent visual_theme (including a recurring_character description so characters never morph randomly across scenes) and an ordered blocks array.',
+    `Allowed layout_hint values: ${LAYOUT_ZONES.join(', ')}.`,
+    `Allowed card_type_hint values: ${CARD_TYPES.join(', ')}.`,
+    ctx.sceneLines.length
+      ? `Spoken scenes:\n${ctx.sceneLines.map((l, i) => `${i + 1}. ${l}`).join('\n')}`
+      : `Full narration:\n${ctx.narration}`,
+    'Return valid JSON only matching the schema.'
+  ].join('\n');
+}
+
+/**
+ * Pass 2 prompt: Tek bir zaman dilimi bloğu için derinleştirilmiş Görsel Hikâye Senaryosu.
+ */
+function buildBlockDetailPrompt(ctx, visualTheme, block, prevDetail) {
+  return [
+    'You are the Lead Visual Director and Visual Story Scriptwriter ("Görsel Hikâye Senaristi").',
+    `PASS 2 OF 2 — DEEP VISUAL & ANIMATION DIRECTIVE FOR TIME BLOCK #${block.index + 1} (${block.start_sec.toFixed(1)}s – ${block.end_sec.toFixed(1)}s).`,
+    'Design this exact time-slice in concrete, machine-executable detail so a renderer/animator can draw and animate every element without guessing.',
+    `Channel: ${ctx.channel}. Topic: ${ctx.topic}.`,
+    `Global visual_theme: ${JSON.stringify(visualTheme)}`,
+    `Current time-slice: ${block.start_sec.toFixed(1)}s to ${block.end_sec.toFixed(1)}s (${round2(block.end_sec - block.start_sec)}s).`,
+    `Spoken segment during this block: "${block.spoken_segment}"`,
+    `Visual goal from Pass 1: ${block.visual_goal}`,
+    `Suggested layout_hint: ${block.layout_hint || 'center'} | card_type_hint: ${block.card_type_hint || 'insight_card'}`,
+    prevDetail
+      ? `Previous block used layout=${prevDetail.layout.zone}/${prevDetail.layout.card_type} and primary motion="${(prevDetail.elements[0] && prevDetail.elements[0].motion && prevDetail.elements[0].motion.action) || 'none'}". Vary the visual composition and motion so consecutive blocks stay dynamic.`
+      : 'This is the opening hook block (0s start): create an immediate visual hook in the first 1.2 seconds.',
+    'REQUIRED DETAILS:',
+    `1. layout: zone (${LAYOUT_ZONES.join('|')}), card_type (${CARD_TYPES.join('|')}), bg_color, card_color, accent_color (hex).`,
+    `2. elements (2 to 5 concrete on-screen items): characters, scene objects, icons, arrows, badges, or UI cards. For EACH item define kind (${ELEMENT_KINDS.join('|')}), name, position, color, state, and exact motion (action such as "cars lining up in traffic", "headlights blinking", "speech bubble popping in", "arrow sweeping right", direction, easing, timing_sec, loop).`,
+    '3. text_layers: concise top_text (short header/tag), body_text (on-card visual text), bottom_text (optional micro-cue), and spoken_line.',
+    `4. emphasis: pick 1 to 3 exact key words from body_text/spoken_line in highlight_words, set highlight_count to match highlight_words.length, choose style (${EMPHASIS_STYLES.join('|')}), and highlight_color.`,
+    '5. typography: font_family, title_size (28-46), body_size (22-38), weight (bold|semibold|regular), alignment (left|center), text_color.',
+    '6. transition_out: type (cut|fade|dissolve|smoothleft|smoothright|smoothup) and duration_sec (0 to 0.4).',
+    '7. director_note: one crisp sentence describing the full visual choreography of this time block.',
+    'Return valid JSON only.'
+  ].join('\n');
+}
+
+function splitIntoTimeSlices(ctx) {
+  const rawUnits = ctx.sceneLines.length >= 2
+    ? ctx.sceneLines
+    : ctx.narration.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  const units = rawUnits.length ? rawUnits : [ctx.topic || 'Visual story beat'];
+  const desiredCount = Math.max(4, Math.min(10, Math.round(ctx.totalDuration / 3)));
+
+  let segments = [];
+  if (units.length >= desiredCount) {
+    segments = units.slice(0, desiredCount);
+    if (units.length > desiredCount) {
+      segments[desiredCount - 1] = `${segments[desiredCount - 1]} ${units.slice(desiredCount).join(' ')}`.trim();
+    }
+  } else {
+    // Uzun cümleleri 2.5-3.5 sn'lik bloklara böl
+    for (const line of units) {
+      const words = line.split(/\s+/).filter(Boolean);
+      if (words.length > 14 && segments.length + 1 < desiredCount) {
+        const mid = Math.ceil(words.length / 2);
+        segments.push(words.slice(0, mid).join(' '));
+        segments.push(words.slice(mid).join(' '));
+      } else {
+        segments.push(line);
+      }
+    }
+  }
+  while (segments.length < 3) {
+    segments.push(segments[segments.length - 1] || ctx.topic);
+  }
+
+  const weights = segments.map((s) => Math.max(4, s.split(/\s+/).filter(Boolean).length));
+  const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+  let cursor = 0;
+  return segments.map((seg, i) => {
+    const start = round2(cursor);
+    const span = i === segments.length - 1
+      ? Math.max(1.2, round2(ctx.totalDuration - start))
+      : Math.max(1.5, round2((weights[i] / totalW) * ctx.totalDuration));
+    const end = i === segments.length - 1 ? round2(ctx.totalDuration) : round2(Math.min(ctx.totalDuration - 0.5, start + span));
+    cursor = end;
+    return {
+      index: i,
+      start_sec: start,
+      end_sec: Math.max(round2(start + 0.6), end),
+      spoken_segment: seg
+    };
+  });
+}
+
+function extractHighlightWords(text, maxCount) {
+  const stop = new Set([
+    'the', 'and', 'for', 'that', 'this', 'with', 'from', 'into', 'your', 'they', 'them', 'have', 'when', 'what', 'why', 'how',
+    'bir', 've', 'ile', 'ama', 'için', 'gibi', 'daha', 'çok', 'olan', 'olarak', 'bu', 'şu', 'de', 'da', 'mi', 'mı', 'ne'
+  ]);
+  const tokens = String(text || '')
+    .replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü%]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !stop.has(w.toLowerCase()));
+  const unique = [];
+  for (const tok of tokens) {
+    if (!unique.some((u) => u.toLowerCase() === tok.toLowerCase())) unique.push(tok);
+    if (unique.length >= (maxCount || 2)) break;
+  }
+  if (!unique.length) {
+    const first = String(text || '').trim().split(/\s+/).filter(Boolean)[0];
+    if (first) unique.push(first);
+  }
+  return unique;
+}
+
+function fallbackBeatMap(ctx) {
+  const pal = paletteFor(ctx.channel);
+  const slices = splitIntoTimeSlices(ctx);
+  const zones = ['center', 'split_horizontal', 'top', 'center', 'bottom', 'split_vertical'];
+  const cards = ['speech_bubble', 'comparison_card', 'diagram_stage', 'ranking_card', 'insight_card', 'character_spotlight'];
+  return {
+    visual_theme: {
+      style_name: `${ctx.channel} clean editorial vector storyboard`,
+      bg_color: pal.bg_color,
+      card_color: pal.card_color,
+      accent_color: pal.accent_color,
+      secondary_color: pal.secondary_color,
+      text_color: pal.text_color,
+      recurring_character: 'Friendly consistent minimalist vector narrator with clear expressive face and gestures',
+      typography_family: 'Segoe UI',
+      pacing_note: '2.5-3.5s crisp visual beats with alternating card layouts and clear word highlights'
+    },
+    blocks: slices.map((sl, i) => ({
+      index: i,
+      start_sec: sl.start_sec,
+      end_sec: sl.end_sec,
+      spoken_segment: sl.spoken_segment,
+      visual_goal: i === 0
+        ? 'Immediate opening visual hook establishing the core curiosity'
+        : i === slices.length - 1
+          ? 'Clear visual payoff and takeaway badge'
+          : `Illustrate spoken concept #${i + 1} with dynamic objects and clear visual hierarchy`,
+      layout_hint: zones[i % zones.length],
+      card_type_hint: cards[i % cards.length],
+      transition_out: i === slices.length - 1 ? 'fade' : (i % 2 === 0 ? 'smoothleft' : 'dissolve')
+    }))
+  };
+}
+
+function fallbackBlockDetail(ctx, visualTheme, block, prevDetail) {
+  const pal = paletteFor(ctx.channel);
+  const lower = String(block.spoken_segment || '').toLowerCase();
+  const prevCard = prevDetail && prevDetail.layout ? prevDetail.layout.card_type : '';
+  const prevZone = prevDetail && prevDetail.layout ? prevDetail.layout.zone : '';
+
+  let cardType = pickAllowed(block.card_type_hint, CARD_TYPES, 'insight_card');
+  if (/\b(myth|fact|instead|but|opposite|efsane|gerçek|yerine|oysa)\b/i.test(lower)) cardType = 'comparison_card';
+  else if (/\b(car|traffic|road|light|brain|water|signal|araba|trafik|far|beyin|ışık)\b/i.test(lower)) cardType = 'diagram_stage';
+  else if (/(\d+%|\b(percent|first|second|three|yüzde|adım|saniye)\b)/i.test(lower)) cardType = 'ranking_card';
+  else if (block.index === 0 || /\?/.test(block.spoken_segment)) cardType = 'speech_bubble';
+  if (cardType === prevCard) {
+    cardType = CARD_TYPES.find((c) => c !== prevCard) || 'insight_card';
+  }
+
+  let zone = pickAllowed(block.layout_hint, LAYOUT_ZONES, 'center');
+  if (zone === prevZone) {
+    zone = LAYOUT_ZONES.find((z) => z !== prevZone) || 'center';
+  }
+
+  const hlWords = extractHighlightWords(block.spoken_segment, 2);
+  const dur = Math.max(0.6, round2(block.end_sec - block.start_sec));
+  const elements = [
+    {
+      id: `el_char_${block.index}`,
+      kind: 'character',
+      name: visualTheme.recurring_character || 'Consistent vector narrator',
+      position: zone === 'split_horizontal' ? 'left' : 'bottom',
+      color: visualTheme.accent_color || pal.accent_color,
+      state: block.index === 0 ? 'curious_pointing' : 'explaining_open_palm',
+      motion: {
+        action: 'spring entrance with gentle breathing bob',
+        direction: 'up',
+        easing: 'ease_out',
+        timing_sec: `0.0-${Math.min(0.6, dur).toFixed(1)}`,
+        loop: true
+      }
+    },
+    {
+      id: `el_card_${block.index}`,
+      kind: 'ui_card',
+      name: `${cardType} visual panel`,
+      position: zone === 'bottom' ? 'center' : 'top',
+      color: visualTheme.card_color || pal.card_color,
+      state: 'active',
+      motion: {
+        action: cardType === 'comparison_card' ? 'two-column split slide-in reveal' : 'crisp card pop and glide',
+        direction: block.index % 2 === 0 ? 'right' : 'up',
+        easing: 'ease_out',
+        timing_sec: `0.1-${Math.min(0.8, dur).toFixed(1)}`,
+        loop: false
+      }
+    },
+    {
+      id: `el_cue_${block.index}`,
+      kind: cardType === 'diagram_stage' ? 'object' : 'arrow',
+      name: cardType === 'diagram_stage' ? 'Scene concept visual object' : 'Directional focus arrow & badge',
+      position: 'right',
+      color: visualTheme.accent_color || pal.accent_color,
+      state: 'highlighted',
+      motion: {
+        action: cardType === 'diagram_stage' ? 'sequential motion and soft pulse highlight' : 'sweep in toward key highlighted word',
+        direction: 'left',
+        easing: 'ease_in_out',
+        timing_sec: `0.3-${dur.toFixed(1)}`,
+        loop: true
+      }
+    }
+  ];
+
+  const words = String(block.spoken_segment || '').split(/\s+/).filter(Boolean);
+  const shortBody = words.slice(0, 12).join(' ');
+  const style = EMPHASIS_STYLES[block.index % EMPHASIS_STYLES.length];
+
+  return {
+    layout: {
+      zone,
+      card_type: cardType,
+      bg_color: cleanHex(visualTheme.bg_color, pal.bg_color),
+      card_color: cleanHex(visualTheme.card_color, pal.card_color),
+      accent_color: cleanHex(visualTheme.accent_color, pal.accent_color)
+    },
+    elements,
+    text_layers: {
+      top_text: `SAHNE ${block.index + 1}`,
+      body_text: shortBody,
+      bottom_text: hlWords.join(' · '),
+      spoken_line: block.spoken_segment
+    },
+    emphasis: {
+      highlight_words: hlWords,
+      highlight_count: hlWords.length,
+      style,
+      highlight_color: cleanHex(visualTheme.accent_color, pal.highlight_color)
+    },
+    typography: {
+      font_family: visualTheme.typography_family || 'Segoe UI',
+      title_size: 38,
+      body_size: 30,
+      weight: 'bold',
+      alignment: zone === 'split_horizontal' ? 'left' : 'center',
+      text_color: cleanHex(visualTheme.text_color, pal.text_color)
+    },
+    transition_out: {
+      type: block.transition_out || 'fade',
+      duration_sec: 0.25
+    },
+    director_note: `${block.start_sec.toFixed(1)}-${block.end_sec.toFixed(1)}s: ${cardType} in ${zone} zone highlighting ${hlWords.length} word(s) (${hlWords.join(', ')}).`
+  };
+}
+
+function normalizeTheme(raw, channel) {
+  const pal = paletteFor(channel);
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    style_name: String(src.style_name || `${channel} clean visual storyboard`).trim().slice(0, 120),
+    bg_color: cleanHex(src.bg_color, pal.bg_color),
+    card_color: cleanHex(src.card_color, pal.card_color),
+    accent_color: cleanHex(src.accent_color, pal.accent_color),
+    secondary_color: cleanHex(src.secondary_color, pal.secondary_color),
+    text_color: cleanHex(src.text_color, pal.text_color),
+    recurring_character: String(src.recurring_character || 'Consistent expressive vector narrator').trim().slice(0, 220),
+    typography_family: String(src.typography_family || 'Segoe UI').trim().slice(0, 60),
+    pacing_note: String(src.pacing_note || 'Short 2.5-3.5s visual time blocks with dynamic element motion').trim().slice(0, 180)
+  };
+}
+
+function normalizeBeatMap(raw, ctx) {
+  const fb = fallbackBeatMap(ctx);
+  const theme = normalizeTheme(raw && raw.visual_theme, ctx.channel);
+  const rawBlocks = Array.isArray(raw && raw.blocks) && raw.blocks.length >= 2 ? raw.blocks : fb.blocks;
+
+  let prevEnd = 0;
+  const blocks = rawBlocks.slice(0, 16).map((b, i) => {
+    const start = i === 0 ? 0 : round2(Math.max(prevEnd, Number(b && b.start_sec) || prevEnd));
+    let end = round2(Number(b && b.end_sec) || (start + 3));
+    if (end <= start + 0.4) end = round2(start + 2.5);
+    prevEnd = end;
+    return {
+      index: i,
+      start_sec: start,
+      end_sec: end,
+      spoken_segment: String((b && b.spoken_segment) || (fb.blocks[i] && fb.blocks[i].spoken_segment) || ctx.topic).replace(/\s+/g, ' ').trim(),
+      visual_goal: String((b && b.visual_goal) || 'Clarify spoken beat visually').replace(/\s+/g, ' ').trim(),
+      layout_hint: pickAllowed(b && b.layout_hint, LAYOUT_ZONES, LAYOUT_ZONES[i % LAYOUT_ZONES.length]),
+      card_type_hint: pickAllowed(b && b.card_type_hint, CARD_TYPES, CARD_TYPES[i % CARD_TYPES.length]),
+      transition_out: String((b && b.transition_out) || 'fade').trim().toLowerCase()
+    };
+  });
+
+  // Toplam süreye hizala (son bloğun bitişi tutarlı olsun)
+  if (blocks.length && Math.abs(blocks[blocks.length - 1].end_sec - ctx.totalDuration) > 0.5) {
+    const rawTotal = blocks[blocks.length - 1].end_sec || ctx.totalDuration;
+    const scale = ctx.totalDuration / rawTotal;
+    let cur = 0;
+    for (let i = 0; i < blocks.length; i++) {
+      blocks[i].start_sec = round2(cur);
+      blocks[i].end_sec = i === blocks.length - 1
+        ? round2(ctx.totalDuration)
+        : round2(Math.max(cur + 0.8, blocks[i].end_sec * scale));
+      cur = blocks[i].end_sec;
+    }
+  }
+
+  return { visual_theme: theme, blocks };
+}
+
+function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
+  const fb = fallbackBlockDetail(ctx, theme, block, prevDetail);
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const layoutSrc = src.layout && typeof src.layout === 'object' ? src.layout : {};
+  const layout = {
+    zone: pickAllowed(layoutSrc.zone, LAYOUT_ZONES, fb.layout.zone),
+    card_type: pickAllowed(layoutSrc.card_type, CARD_TYPES, fb.layout.card_type),
+    bg_color: cleanHex(layoutSrc.bg_color, fb.layout.bg_color),
+    card_color: cleanHex(layoutSrc.card_color, fb.layout.card_color),
+    accent_color: cleanHex(layoutSrc.accent_color, fb.layout.accent_color)
+  };
+
+  const rawElements = Array.isArray(src.elements) && src.elements.length ? src.elements : fb.elements;
+  const elements = rawElements.slice(0, 6).map((el, idx) => {
+    const m = el && el.motion && typeof el.motion === 'object' ? el.motion : {};
+    return {
+      id: String((el && el.id) || `el_${block.index}_${idx}`).trim().slice(0, 48),
+      kind: pickAllowed(el && el.kind, ELEMENT_KINDS, 'object'),
+      name: String((el && el.name) || 'Visual element').replace(/\s+/g, ' ').trim().slice(0, 120),
+      position: String((el && el.position) || 'center').trim().toLowerCase().slice(0, 32),
+      color: cleanHex(el && el.color, layout.accent_color),
+      state: String((el && el.state) || 'active').trim().slice(0, 80),
+      motion: {
+        action: String(m.action || 'smooth entrance motion').replace(/\s+/g, ' ').trim().slice(0, 160),
+        direction: String(m.direction || 'up').trim().toLowerCase().slice(0, 32),
+        easing: String(m.easing || 'ease_out').trim().toLowerCase().slice(0, 32),
+        timing_sec: String(m.timing_sec || `0.0-${round2(block.end_sec - block.start_sec)}`).trim().slice(0, 32),
+        loop: Boolean(m.loop)
+      }
+    };
+  });
+
+  const textSrc = src.text_layers && typeof src.text_layers === 'object' ? src.text_layers : {};
+  const text_layers = {
+    top_text: String(textSrc.top_text || fb.text_layers.top_text).replace(/\s+/g, ' ').trim().slice(0, 90),
+    body_text: String(textSrc.body_text || fb.text_layers.body_text).replace(/\s+/g, ' ').trim().slice(0, 180),
+    bottom_text: String(textSrc.bottom_text || fb.text_layers.bottom_text).replace(/\s+/g, ' ').trim().slice(0, 110),
+    spoken_line: String(textSrc.spoken_line || block.spoken_segment).replace(/\s+/g, ' ').trim().slice(0, 260)
+  };
+
+  const empSrc = src.emphasis && typeof src.emphasis === 'object' ? src.emphasis : {};
+  const rawWords = Array.isArray(empSrc.highlight_words)
+    ? empSrc.highlight_words.map((w) => String(w || '').trim()).filter(Boolean).slice(0, 5)
+    : [];
+  const highlight_words = rawWords.length ? rawWords : fb.emphasis.highlight_words;
+  const emphasis = {
+    highlight_words,
+    highlight_count: highlight_words.length,
+    style: pickAllowed(empSrc.style, EMPHASIS_STYLES, fb.emphasis.style),
+    highlight_color: cleanHex(empSrc.highlight_color, layout.accent_color)
+  };
+
+  const typoSrc = src.typography && typeof src.typography === 'object' ? src.typography : {};
+  const clamp = (n, min, max, def) => {
+    const v = Number(n);
+    return Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : def;
+  };
+  const typography = {
+    font_family: String(typoSrc.font_family || fb.typography.font_family).trim().slice(0, 60),
+    title_size: clamp(typoSrc.title_size, 22, 64, fb.typography.title_size),
+    body_size: clamp(typoSrc.body_size, 18, 48, fb.typography.body_size),
+    weight: String(typoSrc.weight || fb.typography.weight).trim().toLowerCase().slice(0, 24),
+    alignment: String(typoSrc.alignment || fb.typography.alignment).trim().toLowerCase().slice(0, 16),
+    text_color: cleanHex(typoSrc.text_color, theme.text_color)
+  };
+
+  const trSrc = src.transition_out && typeof src.transition_out === 'object' ? src.transition_out : {};
+  const trDur = Number(trSrc.duration_sec);
+  const transition_out = {
+    type: String(trSrc.type || block.transition_out || 'fade').trim().toLowerCase().slice(0, 24),
+    duration_sec: Number.isFinite(trDur) ? round2(Math.max(0, Math.min(0.6, trDur))) : 0.25
+  };
+
+  return {
+    index: block.index,
+    start_sec: block.start_sec,
+    end_sec: block.end_sec,
+    duration_sec: round2(Math.max(0.4, block.end_sec - block.start_sec)),
+    visual_goal: block.visual_goal,
+    layout,
+    elements,
+    text_layers,
+    emphasis,
+    typography,
+    transition_out,
+    director_note: String(src.director_note || fb.director_note).replace(/\s+/g, ' ').trim().slice(0, 280)
+  };
+}
+
+function validateStoryboard(storyboard) {
+  const issues = [];
+  if (!storyboard || typeof storyboard !== 'object') return ['storyboard missing'];
+  if (!storyboard.visual_theme || typeof storyboard.visual_theme !== 'object') issues.push('visual_theme missing');
+  const blocks = Array.isArray(storyboard.blocks) ? storyboard.blocks : [];
+  if (!blocks.length) issues.push('blocks empty');
+  let prevEnd = -0.01;
+  blocks.forEach((b, i) => {
+    if (!(b.end_sec > b.start_sec)) issues.push(`block ${i} invalid duration`);
+    if (b.start_sec < prevEnd - 0.05) issues.push(`block ${i} overlaps previous`);
+    prevEnd = b.end_sec;
+    if (!b.layout || !LAYOUT_ZONES.includes(b.layout.zone)) issues.push(`block ${i} invalid layout.zone`);
+    if (!b.layout || !CARD_TYPES.includes(b.layout.card_type)) issues.push(`block ${i} invalid layout.card_type`);
+    if (!Array.isArray(b.elements) || !b.elements.length) issues.push(`block ${i} missing elements`);
+    else if (b.elements.some((el) => !el.motion || !el.motion.action)) issues.push(`block ${i} element missing motion`);
+    if (!b.emphasis || !Array.isArray(b.emphasis.highlight_words) || !b.emphasis.highlight_words.length) {
+      issues.push(`block ${i} missing highlight_words`);
+    }
+    if (!b.emphasis || b.emphasis.highlight_count !== b.emphasis.highlight_words.length) {
+      issues.push(`block ${i} highlight_count mismatch`);
+    }
+    if (!b.typography || !b.typography.font_family) issues.push(`block ${i} missing typography`);
+  });
+  return issues;
+}
+
+/**
+ * Okunabilir sahne-sahne Görsel Hikâye Senaryosu (Markdown) üretir.
+ */
+function formatReadableStoryboard(sb) {
+  const theme = sb.visual_theme || {};
+  const lines = [
+    `# Görsel Hikâye Senaryosu — ${sb.topic || 'Video'}`,
+    '',
+    `- **Kanal:** ${sb.channel} | **Dil:** ${sb.lang} | **Toplam Süre:** ${Number(sb.total_duration_sec || 0).toFixed(1)} sn | **Blok Sayısı:** ${(sb.blocks || []).length}`,
+    `- **Üretim Aşamaları:** Pass 1 (Zaman Haritası) + Pass 2 (${sb.pass_stats ? sb.pass_stats.detail_passes : 0} Sahne Derinleştirme) · Kaynak: ${sb.source || 'gemini_multipass'}`,
+    `- **Genel Stil:** ${theme.style_name || '-'} | Arka Plan: \`${theme.bg_color}\` · Kart: \`${theme.card_color}\` · Vurgu: \`${theme.accent_color}\``,
+    `- **Tutarlı Karakter:** ${theme.recurring_character || '-'}`,
+    `- **Tipografi:** ${theme.typography_family || 'Segoe UI'}`,
+    '',
+    '---',
+    ''
+  ];
+  (sb.blocks || []).forEach((b) => {
+    lines.push(`## Blok ${b.index + 1} · ${b.start_sec.toFixed(1)}s – ${b.end_sec.toFixed(1)}s (${b.duration_sec.toFixed(1)} sn)`);
+    lines.push(`- **Yerleşim & Kart:** \`${b.layout.zone}\` / \`${b.layout.card_type}\` (Zemin: \`${b.layout.bg_color}\`, Kart: \`${b.layout.card_color}\`, Vurgu: \`${b.layout.accent_color}\`)`);
+    lines.push(`- **Sözlü Satır:** "${b.text_layers.spoken_line}"`);
+    lines.push(`- **Ekran Metinleri:** Üst: \`${b.text_layers.top_text || '-'}\` | Gövde: \`${b.text_layers.body_text}\` | Alt: \`${b.text_layers.bottom_text || '-'}\``);
+    lines.push(`- **Kelime Vurgusu (${b.emphasis.highlight_count} kelime):** [${b.emphasis.highlight_words.join(', ')}] · Stil: \`${b.emphasis.style}\` (\`${b.emphasis.highlight_color}\`)`);
+    lines.push(`- **Tipografi:** ${b.typography.font_family} · Başlık ${b.typography.title_size}px / Gövde ${b.typography.body_size}px · ${b.typography.weight} · ${b.typography.alignment}`);
+    lines.push('- **Sahne Öğeleri ve Hareketleri:**');
+    (b.elements || []).forEach((el) => {
+      lines.push(`  - **[${el.kind}] ${el.name}** (${el.position}, \`${el.color}\`, durum: ${el.state}) → *${el.motion.action}* (yön: ${el.motion.direction}, easing: ${el.motion.easing}, zaman: ${el.motion.timing_sec}s${el.motion.loop ? ', döngü' : ''})`);
+    });
+    lines.push(`- **Çıkış Geçişi:** \`${b.transition_out.type}\` (${b.transition_out.duration_sec}s)`);
+    lines.push(`- **Yönetmen Notu:** ${b.director_note}`);
+    lines.push('');
+  });
+  return lines.join('\n');
+}
+
+function saveVisualStoryboard(dir, storyboard) {
+  fs.mkdirSync(dir, { recursive: true });
+  const jsonPath = path.join(dir, 'visual_storyboard.json');
+  const mdPath = path.join(dir, 'visual_storyboard.md');
+  const readable = formatReadableStoryboard(storyboard);
+  fs.writeFileSync(jsonPath, JSON.stringify(storyboard, null, 2), 'utf8');
+  fs.writeFileSync(mdPath, readable, 'utf8');
+  return { jsonPath, mdPath, readable };
+}
+
+/**
+ * Çok aşamalı (Pass-Based) Görsel Hikâye Senaryosu üreticisi.
+ * Pass 1: Genel tema ve zaman dilimi haritası (1 Gemini çağrısı)
+ * Pass 2: Her zaman dilimi bloğu için ayrı derinleştirme (N Gemini çağrısı)
+ * Herhangi bir çağrı başarısız olursa yerel yapılandırılmış yedekle süreci kilitlemeden tamamlar.
+ */
+async function generateVisualStoryboard(opts) {
+  const options = opts || {};
+  const channel = String(options.channel || 'therapy').trim().toLowerCase();
+  const lang = String(options.lang || 'en').trim().toLowerCase() === 'tr' ? 'tr' : 'en';
+  const ctx = {
+    ...normalizeSpokenInput(options),
+    channel,
+    lang
+  };
+  const apiKey = String(options.apiKey || '').trim();
+  const askJson = typeof options.askJson === 'function' ? options.askJson : null;
+
+  let pass1Gemini = false;
+  let rawBeatMap = null;
+  if (apiKey && askJson) {
+    try {
+      rawBeatMap = await askJson(apiKey, buildBeatMapPrompt(ctx), BEAT_MAP_SCHEMA);
+      if (rawBeatMap && Array.isArray(rawBeatMap.blocks) && rawBeatMap.blocks.length >= 2) {
+        pass1Gemini = true;
+      }
+    } catch (err) {
+      rawBeatMap = null;
+    }
+  }
+  const beatMap = normalizeBeatMap(rawBeatMap, ctx);
+
+  const detailedBlocks = [];
+  let detailGeminiCount = 0;
+  let detailFallbackCount = 0;
+  let prevDetail = null;
+
+  for (let i = 0; i < beatMap.blocks.length; i++) {
+    const block = beatMap.blocks[i];
+    let rawDetail = null;
+    if (apiKey && askJson) {
+      try {
+        const prompt = buildBlockDetailPrompt(ctx, beatMap.visual_theme, block, prevDetail);
+        rawDetail = await askJson(apiKey, prompt, BLOCK_DETAIL_SCHEMA);
+        if (rawDetail && rawDetail.layout && Array.isArray(rawDetail.elements) && rawDetail.elements.length) {
+          detailGeminiCount++;
+        } else {
+          rawDetail = null;
+          detailFallbackCount++;
+        }
+      } catch (err) {
+        rawDetail = null;
+        detailFallbackCount++;
+      }
+    } else {
+      detailFallbackCount++;
+    }
+    const normalized = normalizeBlockDetail(rawDetail, ctx, beatMap.visual_theme, block, prevDetail);
+    detailedBlocks.push(normalized);
+    prevDetail = normalized;
+  }
+
+  const storyboard = {
+    version: '1.0',
+    generated_at: new Date().toISOString(),
+    topic: ctx.topic,
+    channel,
+    lang,
+    total_duration_sec: ctx.totalDuration,
+    source: (pass1Gemini || detailGeminiCount > 0) ? 'gemini_multipass' : 'local_fallback',
+    pass_stats: {
+      pass1_gemini: pass1Gemini,
+      detail_passes: detailedBlocks.length,
+      detail_gemini: detailGeminiCount,
+      detail_fallback: detailFallbackCount
+    },
+    visual_theme: beatMap.visual_theme,
+    blocks: detailedBlocks
+  };
+  storyboard.validation_issues = validateStoryboard(storyboard);
+  return storyboard;
+}
+
+module.exports = {
+  LAYOUT_ZONES,
+  CARD_TYPES,
+  ELEMENT_KINDS,
+  EMPHASIS_STYLES,
+  DEFAULT_PALETTES,
+  BEAT_MAP_SCHEMA,
+  BLOCK_DETAIL_SCHEMA,
+  buildBeatMapPrompt,
+  buildBlockDetailPrompt,
+  fallbackBeatMap,
+  fallbackBlockDetail,
+  validateStoryboard,
+  formatReadableStoryboard,
+  saveVisualStoryboard,
+  generateVisualStoryboard
+};

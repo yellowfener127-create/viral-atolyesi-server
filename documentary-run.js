@@ -14,6 +14,7 @@ const therapyIntro = require('./therapy-intro');
 const variationLib = require('./documentary-variation');
 const sceneAnimator = require('./local-scene-animator');
 const vectorCardAnimator = require('./vector-card-animator');
+const visualStoryboard = require('./visual-storyboard');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -397,6 +398,33 @@ async function produceRecipe(opts, config, deps) {
   if (reelCut && config.reel_variable_cuts !== false) reelQuality.applyVariableCuts(clock.shots, spokenDur);
   job.writeJson(dir, 'timeline.json', clock);
   const renderMode = sceneAnimator.normalizeRenderMode(opts.renderMode);
+  let storyboardSummary = null;
+  const wantStoryboard = opts.visualStoryboard === true || (opts.visualStoryboard !== false && (renderMode === 'vector_card' || renderMode === 'animated'));
+  if (wantStoryboard && rank(from) <= rank('images')) {
+    try {
+      const sb = await visualStoryboard.generateVisualStoryboard({
+        topic: subject,
+        scenes: plan.scenes,
+        totalDuration: spokenDur,
+        channel: selected,
+        lang: language,
+        apiKey: opts.geminiKey,
+        askJson: deps.askGeminiJson
+      });
+      visualStoryboard.saveVisualStoryboard(dir, sb);
+      storyboardSummary = {
+        blocks: sb.blocks.length,
+        source: sb.source,
+        pass_stats: sb.pass_stats,
+        file_json: 'visual_storyboard.json',
+        file_md: 'visual_storyboard.md'
+      };
+      console.log(`[belgesel] görsel hikâye senaryosu hazır (blok=${sb.blocks.length}, kaynak=${sb.source})`);
+    } catch (err) {
+      const msg = String(err && err.message || 'görsel hikâye senaryosu').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 160);
+      console.warn(`[belgesel] görsel hikâye senaryosu atlandı: ${msg}`);
+    }
+  }
   const vectorPlan = renderMode === 'vector_card'
     ? vectorCardAnimator.buildVectorPlan(
       clock.shots.map((shot) => {
@@ -936,6 +964,7 @@ async function produceRecipe(opts, config, deps) {
     lufs: measure.lufs,
     intro_video: usedIntroName || undefined,
     variation: variationSummary,
+    visual_storyboard: storyboardSummary || undefined,
     reddit: reddit ? { id: reddit.id, subreddit: reddit.subreddit, title: reddit.title, score: reddit.score } : null
   };
 }

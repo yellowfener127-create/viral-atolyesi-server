@@ -31,6 +31,7 @@ const crush = require('./crush-pipeline');
 const compilationMixer = require('./compilation-mixer');
 const voiceInjector = require('./voice-injector');
 const documentaryFactory = require('./documentary-factory');
+const visualStoryboard = require('./visual-storyboard');
 const docKeys = require('./documentary-keys');
 const { listJobs } = require('./documentary-job');
 const { JOBS_ROOT } = require('./documentary-run');
@@ -2678,6 +2679,54 @@ app.post('/api/voice-script', async (req, res) => {
   }
 });
 
+app.post('/api/visual-storyboard', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const topic = String(body.topic || '').replace(/\s+/g, ' ').trim();
+    const narration = String(body.narration || body.story_text || '').replace(/\s+/g, ' ').trim();
+    const scenes = Array.isArray(body.scenes) ? body.scenes : (Array.isArray(body.script_scenes) ? body.script_scenes : []);
+    if (!topic && !narration && !scenes.length) {
+      return res.status(400).json({ error: 'Konu, anlatım veya sahne listesi gerekli.' });
+    }
+    let channel = 'therapy';
+    try {
+      channel = documentaryFactory.resolveDocChannel(body.channel || 'therapy');
+    } catch {
+      channel = 'therapy';
+    }
+    const lang = String(body.lang || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
+    const geminiKey = String(body.gemini_api_key || body.geminiApiKey || '').trim();
+    const totalDuration = Number(body.total_duration || body.totalDuration) || undefined;
+
+    const storyboard = await visualStoryboard.generateVisualStoryboard({
+      topic,
+      narration,
+      scenes,
+      totalDuration,
+      channel,
+      lang,
+      apiKey: geminiKey,
+      askJson: documentaryFactory.askGeminiJson
+    });
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const saveDir = path.join(JOBS_ROOT, 'storyboards', `${stamp}_${channel}`);
+    const saved = visualStoryboard.saveVisualStoryboard(saveDir, storyboard);
+    return res.json({
+      ok: true,
+      storyboard,
+      readable: saved.readable,
+      files: {
+        json: saved.jsonPath,
+        md: saved.mdPath
+      }
+    });
+  } catch (e) {
+    const code = e && e.statusCode ? e.statusCode : 500;
+    return res.status(code).json({ error: (e && e.message) ? e.message : 'Görsel hikâye senaryosu oluşturulamadı.' });
+  }
+});
+
 app.post('/story-reel-script', async (req, res) => {
   const source = String(req.body?.story || '').trim();
   if (source.length < 40) return res.status(400).json({ error: 'Hikâye en az birkaç cümle olsun.' });
@@ -2868,6 +2917,7 @@ app.post('/documentary', async (req, res) => {
       authorDraft: authorDraft,
       variationSeed: String(req.body?.variation_seed || req.body?.variationSeed || '').trim(),
       renderMode: String(req.body?.render_mode || req.body?.renderMode || 'kenburns').trim(),
+      visualStoryboard: req.body?.visual_storyboard === true ? true : (req.body?.visual_storyboard === false ? false : undefined),
       jobDir: req.body?.job_dir ? path.join(JOBS_ROOT, path.basename(String(req.body.job_dir))) : undefined,
       fromStage: req.body?.from_stage || undefined,
       onlyScene: Number.isInteger(req.body?.scene) ? req.body.scene : undefined,
