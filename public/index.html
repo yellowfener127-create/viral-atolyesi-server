@@ -1298,7 +1298,8 @@
               <button type="button" class="tf-mini-btn go" id="reelSbModeReadable" onclick="setReelStoryboardView('readable')">Okunabilir Plan</button>
               <button type="button" class="tf-mini-btn" id="reelSbModeJson" onclick="setReelStoryboardView('json')">Yapılandırılmış JSON</button>
               <button type="button" class="tf-mini-btn" onclick="copyReelStoryboard()">Kopyala</button>
-              <button type="button" class="tf-mini-btn go" id="reelSbRenderBtn" onclick="renderCurrentReelStoryboard()">Animasyonu Render Et (MP4)</button>
+              <button type="button" class="tf-mini-btn" id="reelSbRenderBtn" onclick="renderCurrentReelStoryboard()">Animasyonu Önizle (MP4)</button>
+              <button type="button" class="tf-mini-btn go" id="reelSbProduceBtn" onclick="produceCurrentReelStoryboard()">Ses + İntro ile Kuyruğa Ekle</button>
               <button type="button" class="tf-mini-btn del" onclick="document.getElementById('reelStoryboardBox').style.display='none'">Gizle</button>
             </div>
           </div>
@@ -4209,6 +4210,7 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           author_draft: item.authorDraft === true,
           variation_seed: variationSeed,
           render_mode: item.renderMode || getSelectedRenderMode(),
+          storyboard: item.storyboard || undefined,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
@@ -10896,6 +10898,11 @@ function enqueueReelScenes() {
     ? matchedFact.title
     : (lines[0].length > 72 ? lines[0].slice(0, 70).trim() + "…" : lines[0]);
 
+  const selectedRenderMode = getSelectedRenderMode();
+  const matchedStoryboard = (selectedRenderMode === "storyboard_anim" && reelStoryboardState && reelStoryboardState.data && reelStoryboardState.sig === sig)
+    ? reelStoryboardState.data
+    : null;
+
   const item = {
     order: ++reelQueueSeq,
     sig: sig,
@@ -10908,7 +10915,8 @@ function enqueueReelScenes() {
     musicMood: (reelPlan && reelPlan.music_mood) || ((channel === "therapy" || channel === "chaos") ? "science" : "mystery"),
     fallbackHook: String((document.getElementById("reelFrameHook") || {}).value || "").trim(),
     fallbackCaption: String((document.getElementById("reelFrameCaption") || {}).value || "").trim(),
-    renderMode: getSelectedRenderMode(),
+    renderMode: selectedRenderMode,
+    storyboard: matchedStoryboard,
     dailyFactId: dailyFactId,
     dailyFactChannel: dailyFactChannel,
     wasUsedBefore: wasUsedBefore,
@@ -10980,6 +10988,7 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           author_draft: true,
           variation_seed: variationSeed,
           render_mode: item.renderMode || getSelectedRenderMode(),
+          storyboard: item.storyboard || undefined,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
@@ -11152,6 +11161,8 @@ async function buildReelVisualStoryboard() {
     if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
     reelStoryboardState.data = data.storyboard;
     reelStoryboardState.readable = data.readable || "";
+    const curOpening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
+    reelStoryboardState.sig = channel + "|" + curOpening + "|" + lines.join("||");
     if (box) box.style.display = "flex";
     const ps = (data.storyboard && data.storyboard.pass_stats) || {};
     if (meta) {
@@ -11194,17 +11205,30 @@ async function renderCurrentReelStoryboard() {
     if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
     if (wrap) wrap.style.display = "block";
     if (vMeta) {
-      vMeta.textContent = "Render tamamlandı (" + (data.blocks || 0) + " blok · " + Number(data.duration || 0).toFixed(1) + " sn · " + (data.fps || 30) + "fps · " + data.filename + ")";
+      const recTag = (data.recoveredBlocks > 0) ? (" · " + data.recoveredBlocks + " blok güvenli toparlandı") : "";
+      vMeta.textContent = "Render tamamlandı (" + (data.blocks || 0) + " blok · " + Number(data.duration || 0).toFixed(1) + " sn · " + (data.fps || 30) + "fps" + recTag + " · " + (data.filename || data.file || "") + ")";
     }
     if (vid && data.url) {
-      vid.src = LOCAL_API + data.url + "?t=" + Date.now();
+      vid.src = LOCAL_API + data.url + (data.url.indexOf("?") >= 0 ? "&t=" : "?t=") + Date.now();
       vid.load();
     }
   } catch (e) {
     showReelSceneMsg("Animasyon render hatası: " + ((e && e.message) ? e.message : String(e)));
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "Animasyonu Render Et (MP4)"; }
+    if (btn) { btn.disabled = false; btn.textContent = "Animasyonu Önizle (MP4)"; }
   }
+}
+
+function produceCurrentReelStoryboard() {
+  if (!reelStoryboardState.data) {
+    showReelSceneMsg("Önce 'Görsel Hikâye Senaryosu (Gemini)' ile senaryoyu oluştur.");
+    return;
+  }
+  setSelectedRenderMode("storyboard_anim");
+  const channel = String((document.getElementById("reelChannel") || {}).value || "epoch");
+  const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
+  reelStoryboardState.sig = channel + "|" + opening + "|" + reelSceneLines().join("||");
+  enqueueReelScenes();
 }
 
 const RENDER_MODE_STORAGE_KEY = "va_render_mode_v1";

@@ -2742,14 +2742,29 @@ app.post('/api/render-storyboard', async (req, res) => {
     fs.mkdirSync(outDir, { recursive: true });
     const fileName = `storyboard_${stamp}_${channel}.mp4`;
     const dest = path.join(outDir, fileName);
-    await storyboardRenderer.renderFullStoryboard({
+    const renderRes = await storyboardRenderer.renderFullStoryboard({
       storyboard,
+      sceneAudio: Array.isArray(body.scene_audio) ? body.scene_audio : undefined,
       workDir,
       dest,
       targetDuration: Number(body.target_duration || storyboard.total_duration_sec) || undefined,
       ffmpegPath: 'ffmpeg'
     });
-    return res.json({ ok: true, file: fileName, savedTo: outDir, absPath: dest, blocks: storyboard.blocks.length });
+    return res.json({
+      ok: true,
+      file: fileName,
+      filename: fileName,
+      url: '/mix-file?name=' + encodeURIComponent(fileName),
+      duration: renderRes && renderRes.totalDuration ? renderRes.totalDuration : (Number(storyboard.total_duration_sec) || 0),
+      fps: storyboardRenderer.FPS,
+      savedTo: outDir,
+      absPath: dest,
+      blocks: storyboard.blocks.length,
+      renderedBlocks: renderRes ? renderRes.renderedBlocks : storyboard.blocks.length,
+      recoveredBlocks: renderRes ? renderRes.recoveredBlocks : 0,
+      warnings: renderRes && Array.isArray(renderRes.warnings) ? renderRes.warnings : [],
+      audioSync: renderRes ? renderRes.audioSync : null
+    });
   } catch (e) {
     return res.status(500).json({ error: (e && e.message) ? e.message : 'Storyboard render edilemedi.' });
   }
@@ -2946,6 +2961,7 @@ app.post('/documentary', async (req, res) => {
       variationSeed: String(req.body?.variation_seed || req.body?.variationSeed || '').trim(),
       renderMode: String(req.body?.render_mode || req.body?.renderMode || 'kenburns').trim(),
       visualStoryboard: req.body?.visual_storyboard === true ? true : (req.body?.visual_storyboard === false ? false : undefined),
+      storyboard: (req.body?.storyboard && Array.isArray(req.body.storyboard.blocks) && req.body.storyboard.blocks.length) ? req.body.storyboard : undefined,
       jobDir: req.body?.job_dir ? path.join(JOBS_ROOT, path.basename(String(req.body.job_dir))) : undefined,
       fromStage: req.body?.from_stage || undefined,
       onlyScene: Number.isInteger(req.body?.scene) ? req.body.scene : undefined,

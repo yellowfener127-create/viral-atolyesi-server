@@ -404,7 +404,18 @@ async function produceRecipe(opts, config, deps) {
   const wantStoryboard = opts.visualStoryboard === true || renderMode === 'storyboard_anim' || (opts.visualStoryboard !== false && (renderMode === 'vector_card' || renderMode === 'animated'));
   if (wantStoryboard) {
     const existingSbPath = path.join(dir, 'visual_storyboard.json');
-    if (rank(from) > rank('images') && fs.existsSync(existingSbPath)) {
+    if (opts.storyboard && Array.isArray(opts.storyboard.blocks) && opts.storyboard.blocks.length) {
+      builtStoryboard = opts.storyboard;
+      try { visualStoryboard.saveVisualStoryboard(dir, builtStoryboard); } catch {}
+      storyboardSummary = {
+        blocks: builtStoryboard.blocks.length,
+        source: builtStoryboard.source || 'studio_provided',
+        pass_stats: builtStoryboard.pass_stats || null,
+        file_json: 'visual_storyboard.json',
+        file_md: 'visual_storyboard.md'
+      };
+      console.log(`[belgesel] stüdyodan gelen görsel hikâye senaryosu kullanılıyor (blok=${builtStoryboard.blocks.length})`);
+    } else if (rank(from) > rank('images') && fs.existsSync(existingSbPath)) {
       try {
         builtStoryboard = JSON.parse(fs.readFileSync(existingSbPath, 'utf8'));
       } catch {}
@@ -434,6 +445,15 @@ async function produceRecipe(opts, config, deps) {
         const msg = String(err && err.message || 'görsel hikâye senaryosu').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 160);
         console.warn(`[belgesel] görsel hikâye senaryosu atlandı: ${msg}`);
       }
+    }
+    if (builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length) {
+      const synced = storyboardRenderer.alignStoryboardToAudio(builtStoryboard, sceneAudio, { targetDuration: spokenDur });
+      builtStoryboard = synced.storyboard;
+      job.writeJson(dir, 'visual_storyboard_aligned.json', builtStoryboard);
+      if (storyboardSummary) {
+        storyboardSummary.audio_sync = builtStoryboard.audio_sync;
+      }
+      console.log(`[belgesel] görsel hikâye ses senkronu tamamlandı (yöntem=${synced.method}, süre=${synced.totalDuration.toFixed(2)}s, vurgulanan=${synced.syncedHighlightsCount})`);
     }
   }
   const vectorPlan = renderMode === 'vector_card'
@@ -674,18 +694,27 @@ async function produceRecipe(opts, config, deps) {
   if (isStoryboardRender) {
     try {
       const sbWork = path.join(dir, 'storyboard_render');
-      await storyboardRenderer.renderFullStoryboard({
+      const sbRes = await storyboardRenderer.renderFullStoryboard({
         storyboard: builtStoryboard,
+        sceneAudio,
+        fallbackPhotoDir: path.join(dir, 'images'),
         workDir: sbWork,
         dest: joined,
         targetDuration: spokenDur,
         ffmpegPath: ffmpegBin
       });
       renderedFullStoryboard = fs.existsSync(joined);
-      appliedVariation.animated_rendered = builtStoryboard.blocks.length;
-      appliedVariation.animated_fallbacks = 0;
+      appliedVariation.animated_rendered = sbRes.renderedBlocks;
+      appliedVariation.animated_fallbacks = sbRes.recoveredBlocks;
+      appliedVariation.storyboard_sync = sbRes.audioSync || builtStoryboard.audio_sync || null;
+      if (sbRes.warnings && sbRes.warnings.length) {
+        appliedVariation.storyboard_warnings = sbRes.warnings;
+      }
       job.writeJson(dir, 'variation.json', appliedVariation);
-      console.log(`[belgesel] görsel hikâye senaryosu kare-kare render tamamlandı (${builtStoryboard.blocks.length} blok)`);
+      console.log(
+        `[belgesel] görsel hikâye senaryosu kare-kare render tamamlandı` +
+        ` (blok=${builtStoryboard.blocks.length}, normal=${sbRes.renderedBlocks}, toparlanan=${sbRes.recoveredBlocks})`
+      );
     } catch (err) {
       const msg = String(err && err.message || 'storyboard render hatası').slice(0, 160);
       console.warn(`[belgesel] storyboard animasyon atlandı, güvenli Ken Burns yedeğine düşüldü: ${msg}`);

@@ -501,14 +501,252 @@ function normalizeToken(word) {
 }
 
 /**
+ * Seslendirme süreleri ve kelime zaman damgalarına (sceneAudio[]) göre
+ * Görsel Hikâye Senaryosundaki tüm zaman dilimlerini, geçişleri ve kelime vurgularını
+ * konuşma akışıyla birebir hizalar (kopma veya kayma oluşmaz).
+ */
+function alignStoryboardToAudio(storyboard, sceneAudio, opts) {
+  const options = opts || {};
+  const srcBlocks = Array.isArray(storyboard && storyboard.blocks) ? storyboard.blocks : [];
+  if (!srcBlocks.length) {
+    return { storyboard, aligned: false, totalDuration: 0, syncedHighlightsCount: 0, method: 'empty' };
+  }
+
+  const audioList = Array.isArray(sceneAudio) ? sceneAudio.filter(Boolean) : [];
+  const sceneWindows = [];
+  const globalWords = [];
+  let cursor = 0;
+  audioList.forEach((audio, idx) => {
+    const dur = Math.max(0, Number(audio && audio.duration) || 0);
+    sceneWindows.push({ index: idx, start: cursor, end: cursor + dur, duration: dur });
+    const words = Array.isArray(audio && audio.words) ? audio.words : [];
+    words.forEach((w) => {
+      const raw = String((w && w.word) || '').trim();
+      const norm = normalizeToken(raw);
+      const ws = cursor + Math.max(0, Number(w && w.start) || 0);
+      const we = cursor + Math.max(Number(w && w.start) || 0, Number(w && w.end) || (Number(w && w.start) || 0) + 0.12);
+      if (raw) {
+        globalWords.push({ word: raw, norm, start: ws, end: we, sceneIndex: idx });
+      }
+    });
+    cursor += dur;
+  });
+
+  const rawDurs = srcBlocks.map((b) => Math.max(0.6, Number(b.duration_sec || ((Number(b.end_sec) || 0) - (Number(b.start_sec) || 0))) || 2.5));
+  const rawSum = rawDurs.reduce((a, b) => a + b, 0) || 1;
+  const totalAudioDur = cursor > 0.5
+    ? Math.round(cursor * 1000) / 1000
+    : (Number(options.targetDuration) > 0.5 ? Math.round(Number(options.targetDuration) * 1000) / 1000 : Math.round(rawSum * 1000) / 1000);
+
+  let intervals = null;
+  let method = 'proportional';
+
+  // 1) Sahne sayısı ile blok sayısı birebir aynıysa her bloğu ilgili seslendirme sahnesine kilitle
+  if (sceneWindows.length && sceneWindows.length === srcBlocks.length && cursor > 0.5) {
+    intervals = sceneWindows.map((win) => ({
+      start: win.start,
+      end: win.end,
+      duration: Math.max(0.6, win.duration)
+    }));
+    method = 'scene_exact';
+  }
+
+  // 2) Bloklarda scene_index tanımlıysa her sahne penceresini kendi bloklarına orantılı böl
+  if (!intervals && sceneWindows.length && cursor > 0.5 && srcBlocks.every((b) => Number.isInteger(Number(b.scene_index)))) {
+    const grouped = new Map();
+    srcBlocks.forEach((b, i) => {
+      const sIdx = Math.max(0, Math.min(sceneWindows.length - 1, Number(b.scene_index)));
+      if (!grouped.has(sIdx)) grouped.set(sIdx, []);
+      grouped.get(sIdx).push(i);
+    });
+    if (grouped.size >= Math.min(2, sceneWindows.length)) {
+      intervals = new Array(srcBlocks.length);
+      for (const [sIdx, idxs] of grouped.entries()) {
+        const win = sceneWindows[sIdx];
+        const sumLocal = idxs.reduce((a, idx) => a + rawDurs[idx], 0) || 1;
+        let localCur = win.start;
+        idxs.forEach((bIdx, pos) => {
+          const share = pos === idxs.length - 1 ? Math.max(0.4, win.end - localCur) : Math.max(0.4, (win.duration * rawDurs[bIdx]) / sumLocal);
+          intervals[bIdx] = { start: localCur, end: Math.min(win.end, localCur + share), duration: share };
+          localCur += share;
+        });
+      }
+      if (intervals.every(Boolean)) method = 'scene_grouped';
+      else intervals = null;
+    }
+  }
+
+  // 3) Farklı blok sayısında kelime eşleştirme (spoken word anchor) ile hizala
+  if (!intervals && globalWords.length >= srcBlocks.length && cursor > 0.5) {
+    const anchors = [0];
+    let searchFrom = 0;
+    let matchedCount = 1;
+    for (let i = 1; i < srcBlocks.length; i++) {
+      const b = srcBlocks[i] || {};
+      const phrase = String(
+        b.narration_excerpt ||
+        (b.text_layers && (b.text_layers.spoken_line || b.text_layers.body_text)) ||
+        ''
+      );
+      const tokens = phrase.split(/\s+/).map(normalizeToken).filter((t) => t.length >= 2);
+      let foundIdx = -1;
+      if (tokens.length) {
+        const maxLook = Math.min(globalWords.length - 1, searchFrom + Math.max(18, Math.ceil((globalWords.length / srcBlocks.length) * 2.4)));
+        // 2 kelimelik tam eşleşme öncelikli
+        if (tokens.length >= 2) {
+          for (let j = searchFrom + 1; j <= maxLook - 1; j++) {
+            if (globalWords[j].norm === tokens[0] && globalWords[j + 1].norm === tokens[1]) {
+              foundIdx = j;
+              break;
+            }
+          }
+        }
+        // Tek güçlü kelime eşleşmesi (>= 3 harf)
+        if (foundIdx < 0) {
+          const keyTok = tokens.find((t) => t.length >= 3) || tokens[0];
+          for (let j = searchFrom + 1; j <= maxLook; j++) {
+            if (globalWords[j].norm === keyTok) {
+              foundIdx = j;
+              break;
+            }
+          }
+        }
+      }
+      if (foundIdx > searchFrom) {
+        anchors.push(globalWords[foundIdx].start);
+        searchFrom = foundIdx;
+        matchedCount++;
+      } else {
+        anchors.push(null);
+      }
+    }
+    if (matchedCount >= Math.ceil(srcBlocks.length * 0.5)) {
+      // Eşleşmeyen ara blokları komşu çapalar arasında doğrusal doldur
+      for (let i = 1; i < anchors.length; i++) {
+        if (anchors[i] != null) continue;
+        let nextKnown = i + 1;
+        while (nextKnown < anchors.length && anchors[nextKnown] == null) nextKnown++;
+        const prevT = anchors[i - 1];
+        const nextT = nextKnown < anchors.length ? anchors[nextKnown] : totalAudioDur;
+        const step = (nextT - prevT) / (nextKnown - (i - 1));
+        anchors[i] = prevT + step;
+      }
+      // Monotonluk ve minimum süre (0.6s) garantisi
+      const minDur = Math.min(0.6, totalAudioDur / Math.max(1, srcBlocks.length));
+      for (let i = 1; i < anchors.length; i++) {
+        const minAllowed = anchors[i - 1] + minDur;
+        const maxAllowed = totalAudioDur - (anchors.length - i) * minDur;
+        anchors[i] = Math.max(minAllowed, Math.min(maxAllowed, anchors[i]));
+      }
+      intervals = anchors.map((st, idx) => {
+        const en = idx === anchors.length - 1 ? totalAudioDur : anchors[idx + 1];
+        return { start: st, end: en, duration: Math.max(0.4, en - st) };
+      });
+      method = 'word_anchor';
+    }
+  }
+
+  // 4) Güvenli orantılı dağıtım (toplam ses süresiyle 0 sapma)
+  if (!intervals) {
+    let run = 0;
+    intervals = rawDurs.map((d, idx) => {
+      const share = idx === rawDurs.length - 1
+        ? Math.max(0.4, totalAudioDur - run)
+        : Math.max(0.4, (d / rawSum) * totalAudioDur);
+      const out = { start: run, end: Math.min(totalAudioDur, run + share), duration: share };
+      run += share;
+      return out;
+    });
+    method = cursor > 0.5 ? 'audio_proportional' : 'storyboard_duration';
+  }
+
+  let syncedHighlightsCount = 0;
+  const alignedBlocks = srcBlocks.map((b, idx) => {
+    const iv = intervals[idx];
+    const startSec = Math.round(iv.start * 1000) / 1000;
+    const endSec = Math.round(iv.end * 1000) / 1000;
+    const durSec = Math.max(0.5, Math.round((endSec - startSec) * 1000) / 1000);
+    const oldDur = rawDurs[idx] || durSec;
+    const scaleRatio = durSec / Math.max(0.2, oldDur);
+
+    // Blok zaman penceresine düşen seslendirme kelimelerini yerel zamana çevir
+    const blockWordTimings = globalWords
+      .filter((w) => {
+        const mid = (w.start + w.end) * 0.5;
+        return mid >= startSec - 0.08 && mid <= endSec + 0.08;
+      })
+      .map((w) => ({
+        word: w.word,
+        norm: w.norm,
+        localStart: Math.max(0, Math.round((w.start - startSec) * 1000) / 1000),
+        localEnd: Math.max(0, Math.round((w.end - startSec) * 1000) / 1000)
+      }));
+
+    if (blockWordTimings.length && b.emphasis && Array.isArray(b.emphasis.highlight_words)) {
+      const wtSet = new Set(blockWordTimings.map((wt) => wt.norm));
+      for (const hw of b.emphasis.highlight_words) {
+        if (wtSet.has(normalizeToken(hw))) syncedHighlightsCount++;
+      }
+    }
+
+    // Öğelerin motion.timing_sec aralıklarını hizalanmış blok süresine orantıla
+    const elements = Array.isArray(b.elements)
+      ? b.elements.map((el) => {
+        if (!el || typeof el !== 'object') return el;
+        const motion = el.motion && typeof el.motion === 'object' ? Object.assign({}, el.motion) : el.motion;
+        if (motion && typeof motion === 'object' && motion.timing_sec) {
+          const oldWin = parseTimingWindow(motion.timing_sec, oldDur);
+          const ns = Math.max(0, Math.min(durSec - 0.1, oldWin.start * scaleRatio));
+          const ne = Math.max(ns + 0.15, Math.min(durSec, oldWin.end * scaleRatio));
+          motion.timing_sec = `${ns.toFixed(2)}-${ne.toFixed(2)}`;
+        }
+        return Object.assign({}, el, { motion });
+      })
+      : [];
+
+    return Object.assign({}, b, {
+      index: idx,
+      start_sec: startSec,
+      end_sec: endSec,
+      duration_sec: durSec,
+      word_timings: blockWordTimings,
+      elements
+    });
+  });
+
+  const alignedStoryboard = Object.assign({}, storyboard, {
+    total_duration_sec: totalAudioDur,
+    audio_sync: {
+      aligned: cursor > 0.5,
+      method,
+      total_duration_sec: totalAudioDur,
+      synced_highlights: syncedHighlightsCount,
+      block_count: alignedBlocks.length
+    },
+    blocks: alignedBlocks
+  });
+
+  return {
+    storyboard: alignedStoryboard,
+    aligned: cursor > 0.5,
+    totalDuration: totalAudioDur,
+    syncedHighlightsCount,
+    method
+  };
+}
+
+/**
  * Metni satırlara böler ve metin içindeki her kelimenin kesin (x, y) konumu ile
  * Gemini'nin seçtiği `emphasis.highlight_words` vurgusunu hesaplar.
+ * Blokta seslendirme kelime zamanları (`word_timings`) varsa vurgu anını konuşma anına kilitler.
  */
 function layoutHighlightedWords(block, textBox1080) {
   const text = (block.text_layers && (block.text_layers.body_text || block.text_layers.spoken_line)) || '';
   const typo = block.typography || {};
   const emp = block.emphasis || {};
   const hlSet = new Set((emp.highlight_words || []).map(normalizeToken).filter(Boolean));
+  const wordTimings = Array.isArray(block.word_timings) ? block.word_timings : [];
+  const blockDur = Math.max(0.6, Number(block.duration_sec || ((Number(block.end_sec) || 0) - (Number(block.start_sec) || 0))) || 2.5);
   const fontSize = Math.max(26, Math.min(44, Number(typo.title_size) || 36));
   const lineH = Math.round(fontSize * 1.62);
   const lines = wrapLines(text, textBox1080.maxChars || 28, textBox1080.maxLines || 4);
@@ -516,11 +754,13 @@ function layoutHighlightedWords(block, textBox1080) {
 
   const tokens = [];
   let hlOrder = 0;
+  let timingCursor = 0;
   lines.forEach((line, lineIdx) => {
     const words = line.split(/\s+/).filter(Boolean);
     const meta = words.map((w) => {
-      const isHighlighted = Boolean(normalizeToken(w) && hlSet.has(normalizeToken(w)));
-      return { word: w, isHighlighted, wPx: estimateWordWidthPx(w, fontSize), pad: isHighlighted ? 12 : 0 };
+      const norm = normalizeToken(w);
+      const isHighlighted = Boolean(norm && hlSet.has(norm));
+      return { word: w, norm, isHighlighted, wPx: estimateWordWidthPx(w, fontSize), pad: isHighlighted ? 12 : 0 };
     });
     const totalLineW = meta.reduce((a, m) => a + m.wPx + m.pad * 2, 0) + Math.max(0, words.length - 1) * spaceW;
     let cursorX = typo.alignment === 'left'
@@ -530,6 +770,30 @@ function layoutHighlightedWords(block, textBox1080) {
 
     meta.forEach((m) => {
       cursorX += m.pad;
+      let appearAt = 0;
+      let audioSynced = false;
+      if (m.isHighlighted) {
+        let hitTiming = null;
+        if (wordTimings.length && m.norm) {
+          for (let k = timingCursor; k < wordTimings.length; k++) {
+            if (wordTimings[k].norm === m.norm) {
+              hitTiming = wordTimings[k];
+              timingCursor = k + 1;
+              break;
+            }
+          }
+          if (!hitTiming) {
+            hitTiming = wordTimings.find((wt) => wt.norm === m.norm) || null;
+          }
+        }
+        if (hitTiming) {
+          appearAt = Number(Math.max(0.05, Math.min(blockDur - 0.15, hitTiming.localStart - 0.06)).toFixed(2));
+          audioSynced = true;
+        } else {
+          appearAt = Number((0.18 + hlOrder * 0.22).toFixed(2));
+        }
+        hlOrder++;
+      }
       tokens.push({
         word: m.word,
         x: cursorX,
@@ -537,9 +801,9 @@ function layoutHighlightedWords(block, textBox1080) {
         w: m.wPx,
         h: fontSize,
         isHighlighted: m.isHighlighted,
-        appearAt: m.isHighlighted ? Number((0.18 + hlOrder * 0.22).toFixed(2)) : 0
+        appearAt,
+        audioSynced
       });
-      if (m.isHighlighted) hlOrder++;
       cursorX += m.wPx + m.pad + spaceW;
     });
   });
@@ -605,57 +869,63 @@ function drawStoryboardFrame(frameBuf, staticBackdrop, block, theme, t, duration
   }
 
   // 3. Gemini'nin tanımladığı sahne öğeleri (elements[]) katman katman ve canlı hareketle çizilir!
+  // Tek bir bozuk öğe tüm kareyi çökertmesin diye öğe bazlı güvenli koruma uygulanır.
   const elements = Array.isArray(block.elements) ? block.elements : [];
   let drewTraffic = false;
   elements.forEach((el, idx) => {
-    const motif = classifyVisualMotif(el);
-    const elRgb = parseHexRgb(el.color, accentRgb);
-    const pos = String(el.position || 'center').toLowerCase();
-    const cx = pos.includes('left')
-      ? card.x + Math.round(card.w * 0.25)
-      : pos.includes('right')
-        ? card.x + Math.round(card.w * 0.75)
-        : card.x + Math.round(card.w * 0.5);
-    const cy = pos.includes('top')
-      ? card.y + Math.round(card.h * 0.34)
-      : pos.includes('bottom')
-        ? card.y + Math.round(card.h * 0.68)
-        : card.y + Math.round(card.h * 0.52);
+    if (!el || typeof el !== 'object') return;
+    try {
+      const motif = classifyVisualMotif(el);
+      const elRgb = parseHexRgb(el.color, accentRgb);
+      const pos = String(el.position || 'center').toLowerCase();
+      const cx = pos.includes('left')
+        ? card.x + Math.round(card.w * 0.25)
+        : pos.includes('right')
+          ? card.x + Math.round(card.w * 0.75)
+          : card.x + Math.round(card.w * 0.5);
+      const cy = pos.includes('top')
+        ? card.y + Math.round(card.h * 0.34)
+        : pos.includes('bottom')
+          ? card.y + Math.round(card.h * 0.68)
+          : card.y + Math.round(card.h * 0.52);
 
-    if (motif === 'traffic_scene') {
-      if (!drewTraffic) {
-        drawTrafficAnimation(frameBuf, card, t, duration, el, elRgb);
-        drewTraffic = true;
+      if (motif === 'traffic_scene') {
+        if (!drewTraffic) {
+          drawTrafficAnimation(frameBuf, card, t, duration, el, elRgb);
+          drewTraffic = true;
+        }
+      } else if (motif === 'blinking_lights') {
+        if (!drewTraffic) {
+          const blinkA = 0.35 + 0.65 * Math.abs(Math.sin(t * 9.5));
+          drawCircle(frameBuf, CANVAS_W, CANVAS_H, cx - 28, cy, 24, [254, 240, 138], blinkA, true);
+          drawCircle(frameBuf, CANVAS_W, CANVAS_H, cx + 28, cy, 24, [254, 240, 138], blinkA, true);
+        }
+      } else if (motif === 'brain_signal') {
+        drawBrainAnimation(frameBuf, cx, cy, t, elRgb);
+      } else if (motif === 'clock_anim') {
+        drawClockAnimation(frameBuf, cx, cy, t, elRgb);
+      } else if (motif === 'lightbulb') {
+        drawLightbulbAnimation(frameBuf, cx, cy, t, elRgb);
+      } else if (motif === 'sound_waves') {
+        drawSoundWavesAnimation(frameBuf, cx, cy, t, elRgb);
+      } else if (motif === 'arrow') {
+        drawArrowAnimation(frameBuf, cx, cy, t, (el.motion && el.motion.direction) || 'right', elRgb);
+      } else if (motif === 'badge') {
+        drawBadgeAnimation(frameBuf, card.x + card.w - 38, card.y + 34, t, elRgb);
+      } else if (motif === 'character') {
+        const charX = drewTraffic ? card.x + 56 : cx;
+        const charY = drewTraffic ? card.y + card.h - 46 : cy + 10;
+        drawAnimatedCharacter(frameBuf, charX, charY, t, elRgb);
+      } else {
+        // Akıllı hareketli nesne/simge (hiçbir öğe hareketsiz kalmaz!)
+        const driftX = Math.cos(t * 2.4 + idx) * 10;
+        const driftY = Math.sin(t * 2.8 + idx) * 8;
+        drawCircle(frameBuf, CANVAS_W, CANVAS_H, cx + driftX, cy + driftY, 34, elRgb, 0.22, true);
+        drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, cx - 22 + driftX, cy - 22 + driftY, 44, 44, 12, elRgb, 0.88);
+        drawCircle(bufOrNull(frameBuf), CANVAS_W, CANVAS_H, cx + driftX, cy + driftY, 9, [255, 255, 255], 0.92, false);
       }
-    } else if (motif === 'blinking_lights') {
-      if (!drewTraffic) {
-        const blinkA = 0.35 + 0.65 * Math.abs(Math.sin(t * 9.5));
-        drawCircle(frameBuf, CANVAS_W, CANVAS_H, cx - 28, cy, 24, [254, 240, 138], blinkA, true);
-        drawCircle(frameBuf, CANVAS_W, CANVAS_H, cx + 28, cy, 24, [254, 240, 138], blinkA, true);
-      }
-    } else if (motif === 'brain_signal') {
-      drawBrainAnimation(frameBuf, cx, cy, t, elRgb);
-    } else if (motif === 'clock_anim') {
-      drawClockAnimation(frameBuf, cx, cy, t, elRgb);
-    } else if (motif === 'lightbulb') {
-      drawLightbulbAnimation(frameBuf, cx, cy, t, elRgb);
-    } else if (motif === 'sound_waves') {
-      drawSoundWavesAnimation(frameBuf, cx, cy, t, elRgb);
-    } else if (motif === 'arrow') {
-      drawArrowAnimation(frameBuf, cx, cy, t, (el.motion && el.motion.direction) || 'right', elRgb);
-    } else if (motif === 'badge') {
-      drawBadgeAnimation(frameBuf, card.x + card.w - 38, card.y + 34, t, elRgb);
-    } else if (motif === 'character') {
-      const charX = drewTraffic ? card.x + 56 : cx;
-      const charY = drewTraffic ? card.y + card.h - 46 : cy + 10;
-      drawAnimatedCharacter(frameBuf, charX, charY, t, elRgb);
-    } else {
-      // Akıllı hareketli nesne/simge (hiçbir öğe hareketsiz kalmaz!)
-      const driftX = Math.cos(t * 2.4 + idx) * 10;
-      const driftY = Math.sin(t * 2.8 + idx) * 8;
-      drawCircle(frameBuf, CANVAS_W, CANVAS_H, cx + driftX, cy + driftY, 34, elRgb, 0.22, true);
-      drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, cx - 22 + driftX, cy - 22 + driftY, 44, 44, 12, elRgb, 0.88);
-      drawCircle(bufOrNull(frameBuf), CANVAS_W, CANVAS_H, cx + driftX, cy + driftY, 9, [255, 255, 255], 0.92, false);
+    } catch {
+      // Bozuk tek öğe atlanır, diğer katmanlar ve kart çizilmeye devam eder
     }
   });
 
@@ -829,14 +1099,86 @@ async function renderStoryboardStillJpg(opts) {
   return { dest };
 }
 
+function sanitizeBlockForRecovery(block, index, duration, theme) {
+  const b = block && typeof block === 'object' ? block : {};
+  const cleanText = (val, maxLen) => String(val || '')
+    .replace(/[^\p{L}\p{N}\s.,?!\-:]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+  const rawBody = (b.text_layers && (b.text_layers.body_text || b.text_layers.spoken_line)) || b.narration_excerpt || '';
+  const rawTop = (b.text_layers && b.text_layers.top_text) || `SAHNE ${index + 1}`;
+  return {
+    index,
+    duration_sec: Math.max(0.6, Number(duration) || 2.0),
+    layout: {
+      zone: 'center',
+      card_type: 'insight_card',
+      bg_color: (theme && theme.bg_color) || '#F4FBF8',
+      card_color: '#FFFFFF',
+      accent_color: (theme && theme.accent_color) || '#2563EB'
+    },
+    text_layers: {
+      top_text: cleanText(rawTop, 42) || `SAHNE ${index + 1}`,
+      body_text: cleanText(rawBody, 95)
+    },
+    emphasis: {
+      highlight_words: [],
+      highlight_color: '#FACC15',
+      style: 'pill_accent'
+    },
+    typography: {
+      title_size: 34,
+      weight: 'bold',
+      alignment: 'center',
+      text_color: '#0F172A'
+    },
+    elements: [
+      { kind: 'badge', name: 'info badge', position: 'top_right', color: (theme && theme.accent_color) || '#2563EB' }
+    ]
+  };
+}
+
+async function renderFallbackStillSegment(ffmpegBin, dest, duration, theme, fallbackPhoto) {
+  const dur = Math.max(0.5, Number(duration) || 2.0);
+  if (fallbackPhoto && fs.existsSync(fallbackPhoto)) {
+    const child = spawn(ffmpegBin, [
+      '-hide_banner', '-loglevel', 'error', '-y',
+      '-loop', '1', '-i', fallbackPhoto,
+      '-vf', `scale=${OUT_W}:${OUT_H}:force_original_aspect_ratio=increase,crop=${OUT_W}:${OUT_H},format=yuv420p`,
+      '-t', dur.toFixed(3), '-r', String(FPS),
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
+      '-an', '-movflags', '+faststart', dest
+    ], { windowsHide: true });
+    const code = await new Promise((resolve, reject) => {
+      child.on('error', reject);
+      child.on('close', resolve);
+    });
+    if (code === 0 && fs.existsSync(dest)) return;
+  }
+  const bgHex = hexToFfmpegColor(theme && theme.bg_color, '0xF4FBF8');
+  const child = spawn(ffmpegBin, [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', `color=c=${bgHex}:s=${OUT_W}x${OUT_H}:r=${FPS}:d=${dur.toFixed(3)}`,
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
+    '-an', '-movflags', '+faststart', dest
+  ], { windowsHide: true });
+  const code = await new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', resolve);
+  });
+  if (code !== 0) throw new Error(`fallback segment exit ${code}`);
+}
+
 /**
- * Bir Görsel Hikâye Senaryosunun TÜM zaman dilimlerini sırayla render edip
+ * Bir Görsel Hikâye Senaryosunun TÜM zaman dilimlerini seslendirmeyle hizalayarak sırayla render edip
  * geçişlerle (xfade) tek bir akıcı 1080x1920 30fps sessiz MP4 videosunda birleştirir.
+ * Tek bir blokta hata oluşursa tüm render'ı çökertmeden güvenli şekilde toparlar.
  */
 async function renderFullStoryboard(opts) {
-  const storyboard = opts.storyboard;
-  const blocks = Array.isArray(storyboard && storyboard.blocks) ? storyboard.blocks : [];
-  if (!blocks.length) throw new Error('Görsel hikâye senaryosunda zaman bloğu yok.');
+  const rawStoryboard = opts.storyboard;
+  const rawBlocks = Array.isArray(rawStoryboard && rawStoryboard.blocks) ? rawStoryboard.blocks : [];
+  if (!rawBlocks.length) throw new Error('Görsel hikâye senaryosunda zaman bloğu yok.');
   const workDir = opts.workDir;
   const dest = opts.dest;
   const ffmpegBin = opts.ffmpegPath || 'ffmpeg';
@@ -844,12 +1186,14 @@ async function renderFullStoryboard(opts) {
 
   fs.mkdirSync(workDir, { recursive: true });
 
-  // Hedef toplam süre verilmişse blok sürelerini ona tam orantılı ölçekle
-  const rawDurs = blocks.map((b) => Math.max(0.6, Number(b.duration_sec || (b.end_sec - b.start_sec)) || 2.5));
-  const rawSum = rawDurs.reduce((a, b) => a + b, 0) || 1;
-  const targetTotal = Number(opts.targetDuration) > 1 ? Number(opts.targetDuration) : rawSum;
-  const baseDurations = rawDurs.map((d) => Math.max(0.6, Math.round((d * (targetTotal / rawSum)) * 1000) / 1000));
+  // Seslendirme verisi varsa zaman dilimlerini ve vurgulanan kelimeleri sesle birebir hizala
+  const syncInfo = alignStoryboardToAudio(rawStoryboard, opts.sceneAudio, {
+    targetDuration: opts.targetDuration
+  });
+  const storyboard = syncInfo.storyboard;
+  const blocks = storyboard.blocks;
 
+  const baseDurations = blocks.map((b) => Math.max(0.5, Number(b.duration_sec) || 2.0));
   const rawTransitions = blocks.slice(0, -1).map((b, i) => ({
     index: i,
     type: (b.transition_out && b.transition_out.type) || 'fade',
@@ -858,23 +1202,79 @@ async function renderFullStoryboard(opts) {
   const clampedTransitions = variationLib.clampTransitions(baseDurations, rawTransitions);
   const renderDurations = variationLib.computeRenderDurations(baseDurations, clampedTransitions);
 
+  const renderFn = typeof opts.renderBlockFn === 'function' ? opts.renderBlockFn : renderStoryboardBlock;
   const segments = [];
+  let renderedBlocks = 0;
+  let recoveredBlocks = 0;
+  const warnings = [];
+
   for (let i = 0; i < blocks.length; i++) {
     const segPath = path.join(workDir, `sb_block_${i}.mp4`);
-    await renderStoryboardBlock({
-      block: blocks[i],
-      theme: storyboard.visual_theme,
-      dest: segPath,
-      duration: renderDurations[i],
-      totalBlocks: blocks.length,
-      ffmpegPath: ffmpegBin
-    });
+    let ok = false;
+    try {
+      await renderFn({
+        block: blocks[i],
+        theme: storyboard.visual_theme,
+        dest: segPath,
+        duration: renderDurations[i],
+        totalBlocks: blocks.length,
+        ffmpegPath: ffmpegBin
+      });
+      if (fs.existsSync(segPath) && fs.statSync(segPath).size > 512) {
+        ok = true;
+        renderedBlocks++;
+      } else {
+        throw new Error('boş segment çıktısı');
+      }
+    } catch (err) {
+      const reason = String((err && err.message) || 'blok çizim hatası').slice(0, 140);
+      warnings.push(`blok_${i}: ${reason}`);
+      // 1. Güvenli temizlenmiş kart yedeğiyle aynı stil içinde toparla
+      try {
+        const safeBlock = sanitizeBlockForRecovery(blocks[i], i, renderDurations[i], storyboard.visual_theme);
+        await renderStoryboardBlock({
+          block: safeBlock,
+          theme: storyboard.visual_theme,
+          dest: segPath,
+          duration: renderDurations[i],
+          totalBlocks: blocks.length,
+          ffmpegPath: ffmpegBin
+        });
+        if (fs.existsSync(segPath) && fs.statSync(segPath).size > 512) {
+          ok = true;
+          recoveredBlocks++;
+        }
+      } catch {
+        // 2. Son güvenlik ağı: yedek kare veya temiz tema zeminli video
+        const fallbackPhoto = opts.fallbackPhotoDir
+          ? (fs.existsSync(path.join(opts.fallbackPhotoDir, `shot_${i}.jpg`))
+            ? path.join(opts.fallbackPhotoDir, `shot_${i}.jpg`)
+            : path.join(opts.fallbackPhotoDir, 'shot_0.jpg'))
+          : '';
+        await renderFallbackStillSegment(ffmpegBin, segPath, renderDurations[i], storyboard.visual_theme, fallbackPhoto);
+        ok = true;
+        recoveredBlocks++;
+      }
+    }
+    if (!ok) throw new Error(`Storyboard blok ${i} üretilemedi.`);
     segments.push(segPath);
   }
 
+  const resultMeta = {
+    dest,
+    segments,
+    transitions: clampedTransitions,
+    renderedBlocks,
+    recoveredBlocks,
+    warnings,
+    totalDuration: syncInfo.totalDuration,
+    audioSync: storyboard.audio_sync,
+    alignedStoryboard: storyboard
+  };
+
   if (segments.length === 1) {
     fs.copyFileSync(segments[0], dest);
-    return { dest, segments, transitions: clampedTransitions };
+    return resultMeta;
   }
 
   const joinArgs = variationLib.buildTransitionJoinArgs(segments, baseDurations, clampedTransitions, dest);
@@ -887,7 +1287,7 @@ async function renderFullStoryboard(opts) {
       child.on('close', resolve);
     });
     if (code === 0) {
-      return { dest, segments, transitions: clampedTransitions };
+      return resultMeta;
     }
   }
 
@@ -900,7 +1300,7 @@ async function renderFullStoryboard(opts) {
     concatChild.on('close', resolve);
   });
   if (cCode !== 0) throw new Error('Storyboard segmentleri birleştirilemedi.');
-  return { dest, segments, transitions: clampedTransitions };
+  return resultMeta;
 }
 
 module.exports = {
@@ -912,6 +1312,8 @@ module.exports = {
   parseHexRgb,
   classifyVisualMotif,
   computeStageGeometry,
+  alignStoryboardToAudio,
+  sanitizeBlockForRecovery,
   layoutHighlightedWords,
   buildStaticBackdrop,
   drawStoryboardFrame,
