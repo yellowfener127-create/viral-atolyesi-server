@@ -11,13 +11,20 @@
     "local-downloader": "node local-downloader.js",
     "test": "node --test tests/documentary-phase0.test.js tests/documentary-recipe.test.js tests/wikipedia-page.test.js tests/script-refine.test.js tests/history-page.test.js tests/history-crawl.test.js tests/therapy-intro.test.js",
     "doc:measure": "node documentary-measure.js",
-    "doc:dry-run": "node documentary-dry-run.js"
+    "doc:dry-run": "node documentary-dry-run.js",
+    "remotion:check": "node remotion/cli.js check",
+    "remotion:render": "node remotion/cli.js render"
   },
   "dependencies": {
+    "@remotion/bundler": "^4.0.548",
+    "@remotion/renderer": "^4.0.548",
     "cors": "^2.8.5",
     "express": "^4.18.2",
     "ffmpeg-static": "^5.2.0",
     "google-auth-library": "^10.6.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.548",
     "youtube-transcript": "^1.2.1"
   }
 }

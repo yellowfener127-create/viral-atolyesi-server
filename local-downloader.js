@@ -33,6 +33,7 @@ const voiceInjector = require('./voice-injector');
 const documentaryFactory = require('./documentary-factory');
 const visualStoryboard = require('./visual-storyboard');
 const storyboardRenderer = require('./storyboard-renderer');
+const remotionRenderer = require('./remotion-renderer');
 const docKeys = require('./documentary-keys');
 const { listJobs } = require('./documentary-job');
 const { JOBS_ROOT } = require('./documentary-run');
@@ -2767,6 +2768,75 @@ app.post('/api/render-storyboard', async (req, res) => {
     });
   } catch (e) {
     return res.status(500).json({ error: (e && e.message) ? e.message : 'Storyboard render edilemedi.' });
+  }
+});
+
+app.get('/api/remotion/status', (_req, res) => {
+  return res.json(Object.assign({ ok: true }, remotionRenderer.checkRemotionAvailability()));
+});
+
+app.post('/api/render-remotion', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const storyboard = body.storyboard;
+    if (!storyboard || !Array.isArray(storyboard.blocks) || !storyboard.blocks.length) {
+      return res.status(400).json({ error: 'Geçerli bir storyboard JSON (blocks[]) gerekli.' });
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const channel = String(storyboard.channel || 'therapy').replace(/[^a-z0-9_-]/gi, '') || 'therapy';
+    const outDir = getMixDir();
+    fs.mkdirSync(outDir, { recursive: true });
+    const fileName = `remotion_${stamp}_${channel}.mp4`;
+    const dest = path.join(outDir, fileName);
+    const targetDuration = Number(body.target_duration || storyboard.total_duration_sec) || undefined;
+    const sceneAudio = Array.isArray(body.scene_audio) ? body.scene_audio : undefined;
+
+    let engine = 'remotion';
+    let fallbackUsed = false;
+    let fallbackReason = '';
+    let renderRes = null;
+
+    try {
+      renderRes = await remotionRenderer.renderRemotionStoryboard({
+        storyboard,
+        sceneAudio,
+        dest,
+        targetDuration
+      });
+    } catch (remErr) {
+      fallbackUsed = true;
+      engine = 'storyboard_fallback';
+      fallbackReason = String((remErr && remErr.message) || 'Remotion hatası').slice(0, 200);
+      const workDir = path.join(JOBS_ROOT, 'storyboards', `${stamp}_${channel}_remotion_fb`);
+      renderRes = await storyboardRenderer.renderFullStoryboard({
+        storyboard,
+        sceneAudio,
+        workDir,
+        dest,
+        targetDuration,
+        ffmpegPath: 'ffmpeg'
+      });
+    }
+
+    return res.json({
+      ok: true,
+      engine,
+      fallbackUsed,
+      fallbackReason: fallbackReason || undefined,
+      file: fileName,
+      filename: fileName,
+      url: '/mix-file?name=' + encodeURIComponent(fileName),
+      duration: renderRes && renderRes.totalDuration ? renderRes.totalDuration : (Number(storyboard.total_duration_sec) || 0),
+      fps: remotionRenderer.FPS,
+      savedTo: outDir,
+      absPath: dest,
+      blocks: storyboard.blocks.length,
+      renderedBlocks: renderRes ? renderRes.renderedBlocks : storyboard.blocks.length,
+      recoveredBlocks: renderRes ? (renderRes.recoveredBlocks || 0) : 0,
+      audioSync: renderRes ? renderRes.audioSync : null
+    });
+  } catch (e) {
+    return res.status(500).json({ error: (e && e.message) ? e.message : 'Remotion render edilemedi.' });
   }
 });
 

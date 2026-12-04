@@ -1028,6 +1028,7 @@
         <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
         <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
         <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
+        <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
       </div>
     </div>
     <button class="tool-btn" type="button" id="docBuildBtn" onclick="runDocumentary()" style="margin-top:12px">Belgeseli Üret ve Kaydet</button>
@@ -1320,6 +1321,7 @@
             <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
             <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
             <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
+            <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
           </div>
         </div>
         <button class="tool-btn mcc-primary" type="button" id="reelQueueAddBtn" onclick="enqueueReelScenes()" style="margin-top:12px">Üret · Kuyruğa Ekle</button>
@@ -1390,6 +1392,7 @@
           <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
           <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
           <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
+          <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
         </div>
       </div>
       <button class="tool-btn" type="button" id="reelBuildBtn" onclick="runReel()" style="margin-top:12px">Reels videosunu üret ve kaydet</button>
@@ -1460,6 +1463,7 @@
         <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
         <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
         <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
+        <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
       </div>
     </div>
     <div id="wikiQueueLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
@@ -10818,13 +10822,15 @@ function renderReelQueue() {
         "<div class=\"rq-top\">" +
           "<span class=\"rq-order\">#" + item.order + "</span>" +
           "<span class=\"tf-pill\">" + tfEsc(nicheTag) + "</span>" +
-          (item.renderMode === "storyboard_anim"
-            ? "<span class=\"tf-pill custom\">Senaryo Animasyonu</span>"
-            : item.renderMode === "vector_card"
-              ? "<span class=\"tf-pill custom\">Vektör Kart</span>"
-              : item.renderMode === "animated"
-                ? "<span class=\"tf-pill custom\">Yerel Animasyon</span>"
-                : "") +
+          (item.renderMode === "remotion"
+            ? "<span class=\"tf-pill custom\">Remotion</span>"
+            : item.renderMode === "storyboard_anim"
+              ? "<span class=\"tf-pill custom\">Senaryo Animasyonu</span>"
+              : item.renderMode === "vector_card"
+                ? "<span class=\"tf-pill custom\">Vektör Kart</span>"
+                : item.renderMode === "animated"
+                  ? "<span class=\"tf-pill custom\">Yerel Animasyon</span>"
+                  : "") +
           "<span class=\"rq-name\">" + tfEsc(item.title) + "</span>" +
           reelQueueStatusBadge(item) +
         "</div>" +
@@ -10899,7 +10905,7 @@ function enqueueReelScenes() {
     : (lines[0].length > 72 ? lines[0].slice(0, 70).trim() + "…" : lines[0]);
 
   const selectedRenderMode = getSelectedRenderMode();
-  const matchedStoryboard = (selectedRenderMode === "storyboard_anim" && reelStoryboardState && reelStoryboardState.data && reelStoryboardState.sig === sig)
+  const matchedStoryboard = ((selectedRenderMode === "storyboard_anim" || selectedRenderMode === "remotion") && reelStoryboardState && reelStoryboardState.data && reelStoryboardState.sig === sig)
     ? reelStoryboardState.data
     : null;
 
@@ -11191,9 +11197,10 @@ async function renderCurrentReelStoryboard() {
   const vMeta = document.getElementById("reelStoryboardVideoMeta");
   const vid = document.getElementById("reelStoryboardVideo");
   const channel = String((document.getElementById("reelChannel") || {}).value || "therapy");
-  if (btn) { btn.disabled = true; btn.textContent = "Kare kare render ediliyor (30fps)…"; }
+  const useRemotion = getSelectedRenderMode() === "remotion";
+  if (btn) { btn.disabled = true; btn.textContent = useRemotion ? "Remotion render ediliyor (30fps)…" : "Kare kare render ediliyor (30fps)…"; }
   try {
-    const res = await fetch(LOCAL_API + "/api/render-storyboard", {
+    const res = await fetch(LOCAL_API + (useRemotion ? "/api/render-remotion" : "/api/render-storyboard"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -11205,8 +11212,9 @@ async function renderCurrentReelStoryboard() {
     if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
     if (wrap) wrap.style.display = "block";
     if (vMeta) {
+      const engTag = data.engine === "remotion" ? "Remotion · " : (data.fallbackUsed ? "Yedek Motor · " : "");
       const recTag = (data.recoveredBlocks > 0) ? (" · " + data.recoveredBlocks + " blok güvenli toparlandı") : "";
-      vMeta.textContent = "Render tamamlandı (" + (data.blocks || 0) + " blok · " + Number(data.duration || 0).toFixed(1) + " sn · " + (data.fps || 30) + "fps" + recTag + " · " + (data.filename || data.file || "") + ")";
+      vMeta.textContent = engTag + "Render tamamlandı (" + (data.blocks || 0) + " blok · " + Number(data.duration || 0).toFixed(1) + " sn · " + (data.fps || 30) + "fps" + recTag + " · " + (data.filename || data.file || "") + ")";
     }
     if (vid && data.url) {
       vid.src = LOCAL_API + data.url + (data.url.indexOf("?") >= 0 ? "&t=" : "?t=") + Date.now();
@@ -11224,7 +11232,9 @@ function produceCurrentReelStoryboard() {
     showReelSceneMsg("Önce 'Görsel Hikâye Senaryosu (Gemini)' ile senaryoyu oluştur.");
     return;
   }
-  setSelectedRenderMode("storyboard_anim");
+  if (getSelectedRenderMode() !== "remotion") {
+    setSelectedRenderMode("storyboard_anim");
+  }
   const channel = String((document.getElementById("reelChannel") || {}).value || "epoch");
   const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
   reelStoryboardState.sig = channel + "|" + opening + "|" + reelSceneLines().join("||");
@@ -11236,6 +11246,7 @@ const RENDER_MODE_STORAGE_KEY = "va_render_mode_v1";
 function getSelectedRenderMode() {
   try {
     const saved = localStorage.getItem(RENDER_MODE_STORAGE_KEY);
+    if (saved === "remotion") return "remotion";
     if (saved === "storyboard_anim") return "storyboard_anim";
     if (saved === "vector_card") return "vector_card";
     return saved === "animated" ? "animated" : "kenburns";
@@ -11245,7 +11256,7 @@ function getSelectedRenderMode() {
 }
 
 function setSelectedRenderMode(mode) {
-  const clean = mode === "storyboard_anim" ? "storyboard_anim" : mode === "vector_card" ? "vector_card" : mode === "animated" ? "animated" : "kenburns";
+  const clean = mode === "remotion" ? "remotion" : mode === "storyboard_anim" ? "storyboard_anim" : mode === "vector_card" ? "vector_card" : mode === "animated" ? "animated" : "kenburns";
   try { localStorage.setItem(RENDER_MODE_STORAGE_KEY, clean); } catch (e) {}
   syncRenderModeUi();
 }
@@ -11255,13 +11266,15 @@ function syncRenderModeUi() {
   document.querySelectorAll("[data-rm-opt]").forEach((btn) => {
     btn.classList.toggle("active", btn.getAttribute("data-rm-opt") === mode);
   });
-  const hint = mode === "storyboard_anim"
-    ? "Aktif: Görsel Senaryo Animasyonu (Gemini çok aşamalı zaman dilimlerini 30fps kare-kare nesneler, kartlar, yanıp sönen vurgular ve sarı kelime boyamalarıyla çizer)."
-    : mode === "vector_card"
-      ? "Aktif: Vektör Kart & Karakter (ücretsiz · yerel · tutarlı karakter, konuşma balonu, karşılaştırma/sıralama kartı, vurgu rozeti ve alt ilerleme çubuğu)."
-      : mode === "animated"
-        ? "Aktif: Yerel Animasyonlu (ücretsiz · sınırsız · paralaks, odak ışığı, katman kayması ve ilerleme şeridi)."
-        : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
+  const hint = mode === "remotion"
+    ? "Aktif: Remotion (yerel React/HTML/CSS/SVG motoru · ses senkronlu zaman blokları, hareketli SVG sahneler, çakışmasız güvenli alan ve otomatik yedek koruma)."
+    : mode === "storyboard_anim"
+      ? "Aktif: Görsel Senaryo Animasyonu (Gemini çok aşamalı zaman dilimlerini 30fps kare-kare nesneler, kartlar, yanıp sönen vurgular ve sarı kelime boyamalarıyla çizer)."
+      : mode === "vector_card"
+        ? "Aktif: Vektör Kart & Karakter (ücretsiz · yerel · tutarlı karakter, konuşma balonu, karşılaştırma/sıralama kartı, vurgu rozeti ve alt ilerleme çubuğu)."
+        : mode === "animated"
+          ? "Aktif: Yerel Animasyonlu (ücretsiz · sınırsız · paralaks, odak ışığı, katman kayması ve ilerleme şeridi)."
+          : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
   document.querySelectorAll("[data-rm-hint]").forEach((el) => {
     el.textContent = hint;
   });

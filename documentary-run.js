@@ -16,6 +16,7 @@ const sceneAnimator = require('./local-scene-animator');
 const vectorCardAnimator = require('./vector-card-animator');
 const visualStoryboard = require('./visual-storyboard');
 const storyboardRenderer = require('./storyboard-renderer');
+const remotionRenderer = require('./remotion-renderer');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -401,7 +402,7 @@ async function produceRecipe(opts, config, deps) {
   const renderMode = sceneAnimator.normalizeRenderMode(opts.renderMode);
   let builtStoryboard = null;
   let storyboardSummary = null;
-  const wantStoryboard = opts.visualStoryboard === true || renderMode === 'storyboard_anim' || (opts.visualStoryboard !== false && (renderMode === 'vector_card' || renderMode === 'animated'));
+  const wantStoryboard = opts.visualStoryboard === true || renderMode === 'storyboard_anim' || renderMode === 'remotion' || (opts.visualStoryboard !== false && (renderMode === 'vector_card' || renderMode === 'animated'));
   if (wantStoryboard) {
     const existingSbPath = path.join(dir, 'visual_storyboard.json');
     if (opts.storyboard && Array.isArray(opts.storyboard.blocks) && opts.storyboard.blocks.length) {
@@ -477,7 +478,8 @@ async function produceRecipe(opts, config, deps) {
       : ' One single photograph filling the whole vertical frame. One moment. Period-accurate objects only. No modern clothing, eyeglasses, pens, screens, digital interfaces, or modern hats.';
   const characterFile = path.join(dir, 'images', 'character.jpg');
   let characterRef = '';
-  const isStoryboardRender = renderMode === 'storyboard_anim' && Boolean(builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length);
+  const isRemotionRender = renderMode === 'remotion' && Boolean(builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length);
+  const isStoryboardRender = (renderMode === 'storyboard_anim' || isRemotionRender) && Boolean(builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length);
   const needsPerson = !vectorPlan && !isStoryboardRender && selected !== 'therapy' && selected !== 'chaos' && clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
   if (needsPerson && deps.downloadReferencedStill && opts.geminiKey) {
     if (rank(from) > rank('images') && fs.existsSync(characterFile)) {
@@ -668,7 +670,10 @@ async function produceRecipe(opts, config, deps) {
       { seed: appliedVariation.seed, channel: selected }
     )
     : null;
-  if (isStoryboardRender) {
+  if (isRemotionRender) {
+    appliedVariation.render_mode = 'remotion';
+    appliedVariation.animated_summary = `${builtStoryboard.blocks.length} zaman dilimi (Remotion React/SVG)`;
+  } else if (isStoryboardRender) {
     appliedVariation.render_mode = 'storyboard_anim';
     appliedVariation.animated_summary = `${builtStoryboard.blocks.length} zaman dilimi (kare-kare storyboard)`;
   } else if (vectorPlan) {
@@ -691,7 +696,32 @@ async function produceRecipe(opts, config, deps) {
 
   const joined = path.join(dir, 'joined.mp4');
   let renderedFullStoryboard = false;
-  if (isStoryboardRender) {
+  if (isRemotionRender) {
+    try {
+      const remRes = await remotionRenderer.renderRemotionStoryboard({
+        storyboard: builtStoryboard,
+        sceneAudio,
+        dest: joined,
+        targetDuration: spokenDur
+      });
+      renderedFullStoryboard = fs.existsSync(joined);
+      appliedVariation.remotion_used = true;
+      appliedVariation.animated_rendered = remRes.renderedBlocks;
+      appliedVariation.animated_fallbacks = 0;
+      appliedVariation.storyboard_sync = remRes.audioSync || builtStoryboard.audio_sync || null;
+      job.writeJson(dir, 'variation.json', appliedVariation);
+      console.log(
+        `[belgesel] Remotion render tamamlandı` +
+        ` (blok=${remRes.blocks}, kare=${remRes.totalFrames}, süre=${remRes.totalDuration.toFixed(2)}s)`
+      );
+    } catch (err) {
+      const msg = String(err && err.message || 'remotion render hatası').slice(0, 180);
+      appliedVariation.remotion_used = false;
+      appliedVariation.remotion_fallback_reason = msg;
+      console.warn(`[belgesel] Remotion atlandı, yerel storyboard animasyon yedeğine düşülüyor: ${msg}`);
+    }
+  }
+  if (isStoryboardRender && !renderedFullStoryboard) {
     try {
       const sbWork = path.join(dir, 'storyboard_render');
       const sbRes = await storyboardRenderer.renderFullStoryboard({
