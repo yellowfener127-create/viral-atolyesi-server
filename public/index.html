@@ -1026,6 +1026,7 @@
       <div class="rm-seg">
         <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
         <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
+        <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
       </div>
     </div>
     <button class="tool-btn" type="button" id="docBuildBtn" onclick="runDocumentary()" style="margin-top:12px">Belgeseli Üret ve Kaydet</button>
@@ -1296,6 +1297,7 @@
           <div class="rm-seg">
             <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
             <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
+            <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
           </div>
         </div>
         <button class="tool-btn mcc-primary" type="button" id="reelQueueAddBtn" onclick="enqueueReelScenes()" style="margin-top:12px">Üret · Kuyruğa Ekle</button>
@@ -1364,6 +1366,7 @@
         <div class="rm-seg">
           <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
           <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
+          <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
         </div>
       </div>
       <button class="tool-btn" type="button" id="reelBuildBtn" onclick="runReel()" style="margin-top:12px">Reels videosunu üret ve kaydet</button>
@@ -1432,6 +1435,7 @@
       <div class="rm-seg">
         <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
         <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
+        <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
       </div>
     </div>
     <div id="wikiQueueLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
@@ -10789,7 +10793,11 @@ function renderReelQueue() {
         "<div class=\"rq-top\">" +
           "<span class=\"rq-order\">#" + item.order + "</span>" +
           "<span class=\"tf-pill\">" + tfEsc(nicheTag) + "</span>" +
-          (item.renderMode === "animated" ? "<span class=\"tf-pill custom\">Yerel Animasyon</span>" : "") +
+          (item.renderMode === "vector_card"
+            ? "<span class=\"tf-pill custom\">Vektör Kart</span>"
+            : item.renderMode === "animated"
+              ? "<span class=\"tf-pill custom\">Yerel Animasyon</span>"
+              : "") +
           "<span class=\"rq-name\">" + tfEsc(item.title) + "</span>" +
           reelQueueStatusBadge(item) +
         "</div>" +
@@ -11067,6 +11075,7 @@ const RENDER_MODE_STORAGE_KEY = "va_render_mode_v1";
 function getSelectedRenderMode() {
   try {
     const saved = localStorage.getItem(RENDER_MODE_STORAGE_KEY);
+    if (saved === "vector_card") return "vector_card";
     return saved === "animated" ? "animated" : "kenburns";
   } catch (e) {
     return "kenburns";
@@ -11074,7 +11083,7 @@ function getSelectedRenderMode() {
 }
 
 function setSelectedRenderMode(mode) {
-  const clean = mode === "animated" ? "animated" : "kenburns";
+  const clean = mode === "vector_card" ? "vector_card" : mode === "animated" ? "animated" : "kenburns";
   try { localStorage.setItem(RENDER_MODE_STORAGE_KEY, clean); } catch (e) {}
   syncRenderModeUi();
 }
@@ -11084,9 +11093,11 @@ function syncRenderModeUi() {
   document.querySelectorAll("[data-rm-opt]").forEach((btn) => {
     btn.classList.toggle("active", btn.getAttribute("data-rm-opt") === mode);
   });
-  const hint = mode === "animated"
-    ? "Aktif: Yerel Animasyonlu (ücretsiz · sınırsız · paralaks, odak ışığı, katman kayması ve ilerleme şeridi)."
-    : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
+  const hint = mode === "vector_card"
+    ? "Aktif: Vektör Kart & Karakter (ücretsiz · yerel · tutarlı karakter, konuşma balonu, karşılaştırma/sıralama kartı, vurgu rozeti ve alt ilerleme çubuğu)."
+    : mode === "animated"
+      ? "Aktif: Yerel Animasyonlu (ücretsiz · sınırsız · paralaks, odak ışığı, katman kayması ve ilerleme şeridi)."
+      : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
   document.querySelectorAll("[data-rm-hint]").forEach((el) => {
     el.textContent = hint;
   });

@@ -13,6 +13,7 @@ const reelQuality = require('./reel-quality');
 const therapyIntro = require('./therapy-intro');
 const variationLib = require('./documentary-variation');
 const sceneAnimator = require('./local-scene-animator');
+const vectorCardAnimator = require('./vector-card-animator');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -395,6 +396,20 @@ async function produceRecipe(opts, config, deps) {
   const clock = timeline.buildTimeline(plan.scenes, sceneAudio);
   if (reelCut && config.reel_variable_cuts !== false) reelQuality.applyVariableCuts(clock.shots, spokenDur);
   job.writeJson(dir, 'timeline.json', clock);
+  const renderMode = sceneAnimator.normalizeRenderMode(opts.renderMode);
+  const vectorPlan = renderMode === 'vector_card'
+    ? vectorCardAnimator.buildVectorPlan(
+      clock.shots.map((shot) => {
+        const sc = plan.scenes[shot.scene] || {};
+        return {
+          narration: sc.narration || '',
+          anchor_words: shot.anchor_words || '',
+          visual_prompt: shot.visual_prompt || ''
+        };
+      }),
+      { seed: effectiveVariationSeed || path.basename(dir), channel: selected }
+    )
+    : null;
   const seedBase = crypto.createHash('sha256').update(path.basename(dir)).digest().readUInt32BE(0) % 100000;
   const periodLock = selected === 'therapy'
     ? ' One single vertical photograph filling the whole 9:16 frame. Clean, bright or balanced studio or natural daylight. Modern realistic objects and clothing allowed. Clearly illustrate the exact concept described. Zero text, zero letters, no labels, no watermark, no logos.'
@@ -403,7 +418,7 @@ async function produceRecipe(opts, config, deps) {
       : ' One single photograph filling the whole vertical frame. One moment. Period-accurate objects only. No modern clothing, eyeglasses, pens, screens, digital interfaces, or modern hats.';
   const characterFile = path.join(dir, 'images', 'character.jpg');
   let characterRef = '';
-  const needsPerson = selected !== 'therapy' && selected !== 'chaos' && clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
+  const needsPerson = !vectorPlan && selected !== 'therapy' && selected !== 'chaos' && clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
   if (needsPerson && deps.downloadReferencedStill && opts.geminiKey) {
     if (rank(from) > rank('images') && fs.existsSync(characterFile)) {
       characterRef = characterFile;
@@ -446,6 +461,23 @@ async function produceRecipe(opts, config, deps) {
     if (opts.onlyScene != null && shot.scene !== opts.onlyScene) continue;
     const photo = path.join(dir, 'images', `shot_${i}.jpg`);
     if (rank(from) > rank('images') && fs.existsSync(photo) && opts.onlyScene == null) continue;
+    if (vectorPlan && vectorPlan.scenes[i]) {
+      try {
+        await vectorCardAnimator.renderVectorStillJpg({
+          workDir: dir,
+          dest: photo,
+          spec: vectorPlan.scenes[i],
+          channel: selected,
+          sceneIndex: i,
+          totalScenes: clock.shots.length,
+          runFfmpeg: (args) => ffmpeg(ffmpegBin, args)
+        });
+        continue;
+      } catch (err) {
+        const msg = String(err && err.message || 'vektör kare hatası').slice(0, 160);
+        console.warn(`[belgesel] vektör kapak karesi atlandı (shot_${i}), standart görsele düşüldü: ${msg}`);
+      }
+    }
     const prompt = stillPrompt(shot.visual_prompt, periodLock, selected);
     await writeShot(prompt, photo, seedBase + i + 1);
   }
@@ -467,7 +499,7 @@ async function produceRecipe(opts, config, deps) {
       }
     }
   }
-  if (rank(from) <= rank('images') && deps.askGeminiVision) {
+  if (!vectorPlan && rank(from) <= rank('images') && deps.askGeminiVision) {
     const samples = vision.sampleTimes(clock.duration, 8).map((time, index) => {
       const shotIndex = vision.shotAt(clock.shots, time);
       const shot = clock.shots[shotIndex];
@@ -547,7 +579,6 @@ async function produceRecipe(opts, config, deps) {
       shot.motion_zoom = spec.zoom;
     }
   });
-  const renderMode = sceneAnimator.normalizeRenderMode(opts.renderMode);
   const animationPlan = renderMode === 'animated'
     ? sceneAnimator.buildAnimationPlan(
       clock.shots.map((shot) => {
@@ -561,7 +592,11 @@ async function produceRecipe(opts, config, deps) {
       { seed: appliedVariation.seed, channel: selected }
     )
     : null;
-  if (animationPlan) {
+  if (vectorPlan) {
+    appliedVariation.render_mode = 'vector_card';
+    appliedVariation.vector_scenes = vectorPlan.scenes;
+    appliedVariation.animated_summary = vectorPlan.summary;
+  } else if (animationPlan) {
     appliedVariation.render_mode = 'animated';
     appliedVariation.animated_scenes = animationPlan.scenes;
     appliedVariation.animated_summary = animationPlan.summary;
@@ -572,7 +607,7 @@ async function produceRecipe(opts, config, deps) {
   console.log(
     `[belgesel] varyasyon seed=${appliedVariation.seed} mod=${appliedVariation.render_mode}` +
     ` hareketler=${appliedVariation.motionSummary} gecisler=${appliedVariation.transitionSummary}` +
-    (animationPlan ? ` animasyon=${animationPlan.summary}` : '')
+    (vectorPlan ? ` vektor=${vectorPlan.summary}` : animationPlan ? ` animasyon=${animationPlan.summary}` : '')
   );
 
   const segments = [];
@@ -583,8 +618,27 @@ async function produceRecipe(opts, config, deps) {
     const duration = renderDurations[i];
     const photoPath = path.join(dir, 'images', `shot_${i}.jpg`);
     const segment = path.join(dir, 'images', `shot_${i}.mp4`);
-    let renderedAnimated = false;
-    if (animationPlan && animationPlan.scenes[i]) {
+    let renderedSpecial = false;
+    if (vectorPlan && vectorPlan.scenes[i]) {
+      try {
+        await vectorCardAnimator.renderVectorScene({
+          workDir: dir,
+          dest: segment,
+          duration,
+          spec: vectorPlan.scenes[i],
+          channel: selected,
+          sceneIndex: i,
+          totalScenes: clock.shots.length,
+          runFfmpeg: (args) => ffmpeg(ffmpegBin, args)
+        });
+        renderedSpecial = true;
+        animatedUsedCount++;
+      } catch (err) {
+        animatedFallbackCount++;
+        const msg = String(err && err.message || 'vektör kart hatası').slice(0, 160);
+        console.warn(`[belgesel] vektör kart animasyonu atlandı (shot_${i}), güvenli Ken Burns yedeğine düşüldü: ${msg}`);
+      }
+    } else if (animationPlan && animationPlan.scenes[i]) {
       const animSpec = animationPlan.scenes[i];
       try {
         await sceneAnimator.renderAnimatedScene({
@@ -599,7 +653,7 @@ async function produceRecipe(opts, config, deps) {
           totalScenes: clock.shots.length,
           runFfmpeg: (args) => ffmpeg(ffmpegBin, args)
         });
-        renderedAnimated = true;
+        renderedSpecial = true;
         animatedUsedCount++;
       } catch (err) {
         animatedFallbackCount++;
@@ -607,12 +661,12 @@ async function produceRecipe(opts, config, deps) {
         console.warn(`[belgesel] yerel animasyon atlandı (shot_${i}), güvenli Ken Burns yedeğine düşüldü: ${msg}`);
       }
     }
-    if (!renderedAnimated) {
+    if (!renderedSpecial) {
       await ffmpeg(ffmpegBin, stillArgs(photoPath, segment, duration, shot.motion, config.layout, shot.motion_zoom));
     }
     segments.push(segment);
   }
-  if (animationPlan) {
+  if (vectorPlan || animationPlan) {
     appliedVariation.animated_rendered = animatedUsedCount;
     appliedVariation.animated_fallbacks = animatedFallbackCount;
     job.writeJson(dir, 'variation.json', appliedVariation);
