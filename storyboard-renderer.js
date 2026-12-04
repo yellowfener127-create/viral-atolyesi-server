@@ -1,0 +1,921 @@
+/**
+ * Yerel Kare-Kare "Görsel Hikâye Senaryosu" Animasyon Motoru (Storyboard Renderer).
+ * Dış ücretli video/görsel API'si gerektirmeden `visual-storyboard.js` tarafından
+ * üretilen her zaman dilimini (0-3s, 3-6s...) ve her sahne detayını (kart yerleşimi,
+ * renkler, çift şerit trafikte sıralanan araçlar, yanıp sönen farlar, karakterler,
+ * oklar/rozetler, üst/alt metin ve seçili kelime vurguları) 30fps kare-kare çizip
+ * FFmpeg ile 1080x1920 akıcı animasyona dönüştürür.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const { resolveFontFile, escapeDrawtext, wrapLines } = require('./vector-card-animator');
+
+const OUT_W = 1080;
+const OUT_H = 1920;
+const CANVAS_W = 540;   // 1:2 yüksek hızlı vektör çizim yüzeyi -> Lanczos ile 1080x1920'ye pürüzsüz büyütülür
+const CANVAS_H = 960;
+const FPS = 30;
+
+function parseHexRgb(hex, fallback) {
+  const clean = String(hex || '').trim().replace(/^#/, '');
+  if (/^[0-9A-Fa-f]{6}$/.test(clean)) {
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16)
+    ];
+  }
+  return fallback || [59, 130, 246];
+}
+
+function hexToFfmpegColor(hex, fallback) {
+  const clean = String(hex || '').trim().replace(/^#/, '');
+  if (/^[0-9A-Fa-f]{6}$/.test(clean)) return `0x${clean.toUpperCase()}`;
+  return fallback || '0x0F172A';
+}
+
+function clamp01(v) {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function easeOutCubic(t) {
+  const x = clamp01(t);
+  return 1 - Math.pow(1 - x, 3);
+}
+
+function easeOutBack(t) {
+  const x = clamp01(t);
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+
+function parseTimingWindow(timingStr, blockDur) {
+  const m = String(timingStr || '').match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/);
+  if (!m) return { start: 0, end: Math.max(0.4, blockDur) };
+  const s = Math.max(0, Number(m[1]) || 0);
+  const e = Math.max(s + 0.15, Number(m[2]) || blockDur);
+  return { start: s, end: e };
+}
+
+/* ============================================================
+   HIZLI ANTI-ALIASED RGB24 VEKTÖR ÇİZİM PRİMİTİFLERİ (540x960)
+   ============================================================ */
+function blendRgb(buf, w, h, x, y, rgb, alpha01) {
+  if (x < 0 || y < 0 || x >= w || y >= h || alpha01 <= 0.002) return;
+  const idx = (y * w + x) * 3;
+  const a = alpha01 >= 1 ? 1 : alpha01;
+  const inv = 1 - a;
+  buf[idx] = (rgb[0] * a + buf[idx] * inv + 0.5) | 0;
+  buf[idx + 1] = (rgb[1] * a + buf[idx + 1] * inv + 0.5) | 0;
+  buf[idx + 2] = (rgb[2] * a + buf[idx + 2] * inv + 0.5) | 0;
+}
+
+function drawRect(buf, w, h, x0, y0, rw, rh, rgb, alpha) {
+  const xs = Math.max(0, Math.floor(x0));
+  const ys = Math.max(0, Math.floor(y0));
+  const xe = Math.min(w, Math.ceil(x0 + rw));
+  const ye = Math.min(h, Math.ceil(y0 + rh));
+  for (let y = ys; y < ye; y++) {
+    for (let x = xs; x < xe; x++) {
+      blendRgb(buf, w, h, x, y, rgb, alpha);
+    }
+  }
+}
+
+function drawRoundedRect(buf, w, h, x0, y0, rw, rh, radius, rgb, alpha) {
+  if (rw <= 0 || rh <= 0 || alpha <= 0) return;
+  const r = Math.max(0, Math.min(radius, rw / 2, rh / 2));
+  const xs = Math.max(0, Math.floor(x0 - 1));
+  const ys = Math.max(0, Math.floor(y0 - 1));
+  const xe = Math.min(w - 1, Math.ceil(x0 + rw + 1));
+  const ye = Math.min(h - 1, Math.ceil(y0 + rh + 1));
+  const cx = x0 + rw / 2;
+  const cy = y0 + rh / 2;
+  const hx = rw / 2 - r;
+  const hy = rh / 2 - r;
+  for (let y = ys; y <= ye; y++) {
+    for (let x = xs; x <= xe; x++) {
+      const dx = Math.max(Math.abs(x - cx) - hx, 0);
+      const dy = Math.max(Math.abs(y - cy) - hy, 0);
+      const dist = Math.hypot(dx, dy) - r;
+      if (dist > 1) continue;
+      const cov = dist <= -0.5 ? 1 : clamp01(0.5 - dist);
+      blendRgb(buf, w, h, x, y, rgb, alpha * cov);
+    }
+  }
+}
+
+function drawRoundedBorder(buf, w, h, x0, y0, rw, rh, radius, thick, rgb, alpha) {
+  if (rw <= 0 || rh <= 0 || alpha <= 0) return;
+  const r = Math.max(0, Math.min(radius, rw / 2, rh / 2));
+  const half = thick / 2;
+  const xs = Math.max(0, Math.floor(x0 - thick - 1));
+  const ys = Math.max(0, Math.floor(y0 - thick - 1));
+  const xe = Math.min(w - 1, Math.ceil(x0 + rw + thick + 1));
+  const ye = Math.min(h - 1, Math.ceil(y0 + rh + thick + 1));
+  const cx = x0 + rw / 2;
+  const cy = y0 + rh / 2;
+  const hx = rw / 2 - r;
+  const hy = rh / 2 - r;
+  for (let y = ys; y <= ye; y++) {
+    for (let x = xs; x <= xe; x++) {
+      const dx = Math.max(Math.abs(x - cx) - hx, 0);
+      const dy = Math.max(Math.abs(y - cy) - hy, 0);
+      const sdf = Math.hypot(dx, dy) - r;
+      const d = Math.abs(sdf) - half;
+      if (d > 1) continue;
+      const cov = d <= -0.5 ? 1 : clamp01(0.5 - d);
+      blendRgb(buf, w, h, x, y, rgb, alpha * cov);
+    }
+  }
+}
+
+function drawCircle(buf, w, h, cx, cy, r, rgb, alpha, soft) {
+  if (r <= 0 || alpha <= 0) return;
+  const xs = Math.max(0, Math.floor(cx - r - 1));
+  const ys = Math.max(0, Math.floor(cy - r - 1));
+  const xe = Math.min(w - 1, Math.ceil(cx + r + 1));
+  const ye = Math.min(h - 1, Math.ceil(cy + r + 1));
+  for (let y = ys; y <= ye; y++) {
+    for (let x = xs; x <= xe; x++) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d > r + 1) continue;
+      let cov;
+      if (soft) {
+        const k = clamp01(1 - d / Math.max(1, r));
+        cov = k * k;
+      } else {
+        const dist = d - r;
+        cov = dist <= -0.5 ? 1 : clamp01(0.5 - dist);
+      }
+      blendRgb(buf, w, h, x, y, rgb, alpha * cov);
+    }
+  }
+}
+
+function drawCapsule(buf, w, h, x1, y1, x2, y2, radius, rgb, alpha) {
+  const xs = Math.max(0, Math.floor(Math.min(x1, x2) - radius - 1));
+  const ys = Math.max(0, Math.floor(Math.min(y1, y2) - radius - 1));
+  const xe = Math.min(w - 1, Math.ceil(Math.max(x1, x2) + radius + 1));
+  const ye = Math.min(h - 1, Math.ceil(Math.max(y1, y2) + radius + 1));
+  const vx = x2 - x1;
+  const vy = y2 - y1;
+  const len2 = vx * vx + vy * vy || 1;
+  for (let y = ys; y <= ye; y++) {
+    for (let x = xs; x <= xe; x++) {
+      const t = clamp01(((x - x1) * vx + (y - y1) * vy) / len2);
+      const dist = Math.hypot(x - (x1 + vx * t), y - (y1 + vy * t)) - radius;
+      if (dist > 1) continue;
+      const cov = dist <= -0.5 ? 1 : clamp01(0.5 - dist);
+      blendRgb(buf, w, h, x, y, rgb, alpha * cov);
+    }
+  }
+}
+
+function drawTriangle(buf, w, h, ax, ay, bx, by, cx, cy, rgb, alpha) {
+  const xs = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
+  const ys = Math.max(0, Math.floor(Math.min(ay, by, cy)));
+  const xe = Math.min(w - 1, Math.ceil(Math.max(ax, bx, cx)));
+  const ye = Math.min(h - 1, Math.ceil(Math.max(ay, by, cy)));
+  const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  if (Math.abs(area) < 0.05) return;
+  const sign = area > 0 ? 1 : -1;
+  for (let y = ys; y <= ye; y++) {
+    for (let x = xs; x <= xe; x++) {
+      const e1 = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) * sign;
+      const e2 = ((cx - bx) * (y - by) - (cy - by) * (x - bx)) * sign;
+      const e3 = ((ax - cx) * (y - cy) - (ay - cy) * (x - cx)) * sign;
+      if (e1 >= 0 && e2 >= 0 && e3 >= 0) {
+        blendRgb(buf, w, h, x, y, rgb, alpha);
+      }
+    }
+  }
+}
+
+/* ============================================================
+   SAHNE ZEMİNİ + GÜVENLİ ALAN İSKELETİ (BİR KEZ ÇİZİLİR)
+   ============================================================ */
+function buildStaticBackdrop(bgRgb, accentRgb, secondaryRgb, blockIndex, totalBlocks) {
+  const buf = Buffer.alloc(CANVAS_W * CANVAS_H * 3);
+  const darker = bgRgb.map((c) => Math.max(0, c - 18));
+  for (let y = 0; y < CANVAS_H; y++) {
+    const t = y / (CANVAS_H - 1);
+    const r = (bgRgb[0] * (1 - t) + darker[0] * t + 0.5) | 0;
+    const g = (bgRgb[1] * (1 - t) + darker[1] * t + 0.5) | 0;
+    const b = (bgRgb[2] * (1 - t) + darker[2] * t + 0.5) | 0;
+    for (let x = 0; x < CANVAS_W; x++) {
+      const idx = (y * CANVAS_W + x) * 3;
+      buf[idx] = r;
+      buf[idx + 1] = g;
+      buf[idx + 2] = b;
+    }
+  }
+  // İnce düzenli nokta dokusu
+  for (let y = 40; y < CANVAS_H - 40; y += 24) {
+    for (let x = 32; x < CANVAS_W - 32; x += 24) {
+      drawCircle(buf, CANVAS_W, CANVAS_H, x, y, 1.2, accentRgb, 0.12, false);
+    }
+  }
+  // Yumuşak köşe renk parıltısı
+  drawCircle(buf, CANVAS_W, CANVAS_H, 76, 110, 95, accentRgb, 0.09, true);
+  drawCircle(buf, CANVAS_W, CANVAS_H, 465, 650, 110, secondaryRgb, 0.09, true);
+
+  // Üst güvenli sahne adım göstergesi (y = 74 -> 1080p'de y=148)
+  const count = Math.max(1, Math.min(14, Number(totalBlocks) || 5));
+  const pillW = Math.min(28, Math.floor(270 / count) - 5);
+  const gap = 6;
+  const rowW = count * pillW + (count - 1) * gap;
+  const sx = Math.round((CANVAS_W - rowW) / 2);
+  drawRoundedRect(buf, CANVAS_W, CANVAS_H, sx - 14, 70, rowW + 28, 22, 11, [255, 255, 255], 0.82);
+  for (let i = 0; i < count; i++) {
+    const px = sx + i * (pillW + gap);
+    const col = i < blockIndex ? secondaryRgb : i === blockIndex ? accentRgb : [203, 213, 225];
+    drawRoundedRect(buf, CANVAS_W, CANVAS_H, px, 77, pillW, 8, 4, col, i === blockIndex ? 1 : 0.85);
+  }
+
+  // Alt güvenli alanda altyazı için hafif okunaklı bant (y = 550..650 -> 1080p y=1100..1300)
+  drawRoundedRect(buf, CANVAS_W, CANVAS_H, 36, 550, 434, 102, 14, [15, 23, 42], 0.09);
+
+  // Alt sürekli ilerleme çubuğu rayı (y = 692 -> 1080p y=1384, sağ/alt butonların dışında)
+  drawRoundedRect(buf, CANVAS_W, CANVAS_H, 42, 692, 426, 12, 6, [255, 255, 255], 0.85);
+  drawRoundedBorder(buf, CANVAS_W, CANVAS_H, 42, 692, 426, 12, 6, 1.5, accentRgb, 0.35);
+
+  return buf;
+}
+
+/* ============================================================
+   HAREKETLİ VEKTÖR NESNE / KARAKTER / SİMGE KÜTÜPHANESİ (t bazlı)
+   ============================================================ */
+function classifyVisualMotif(el) {
+  const blob = `${el.kind || ''} ${el.name || ''} ${el.state || ''} ${(el.motion && el.motion.action) || ''}`.toLowerCase();
+  if (el.kind === 'character') return 'character';
+  if (/\b(car|cars|traffic|vehicle|road|lane|highway|headlight|brake|araba|araç|trafik|şerit|far|fren)\b/i.test(blob)) return 'traffic_scene';
+  if (/\b(headlight|lamp|flash|blink|far|ışık|yanıp)\b/i.test(blob)) return 'blinking_lights';
+  if (/\b(brain|mind|neuron|beyin|zihin|nöron)\b/i.test(blob)) return 'brain_signal';
+  if (/\b(clock|time|timer|second|saat|zaman|saniye)\b/i.test(blob)) return 'clock_anim';
+  if (/\b(idea|bulb|lightbulb|ampul|fikir)\b/i.test(blob)) return 'lightbulb';
+  if (/\b(wave|voice|sound|speech|talk|ses|konuşma|dalga)\b/i.test(blob)) return 'sound_waves';
+  if (el.kind === 'arrow' || /\b(arrow|point|ok|yön)\b/i.test(blob)) return 'arrow';
+  if (el.kind === 'badge' || /\b(badge|check|cross|rozet|onay|tik)\b/i.test(blob)) return 'badge';
+  return 'smart_emblem';
+}
+
+/**
+ * Çift şerit trafikte sıralanan araçlar + yanıp sönen farlar ve fren ışıkları (t ile canlı hareketli!).
+ */
+function drawTrafficAnimation(buf, stage, t, duration, el, accentRgb) {
+  const { x, y, w, h } = stage;
+  const win = parseTimingWindow(el.motion && el.motion.timing_sec, duration);
+  const localT = clamp01((t - win.start) / Math.max(0.25, win.end - win.start));
+  const enter = easeOutCubic(localT);
+
+  // Çift şeritli asfalt yol zemini
+  const roadX = x + 16;
+  const roadY = y + Math.round(h * 0.24);
+  const roadW = w - 32;
+  const roadH = Math.round(h * 0.58);
+  drawRoundedRect(buf, CANVAS_W, CANVAS_H, roadX, roadY, roadW, roadH, 14, [45, 55, 72], 0.96);
+  // Yol kenar beyaz çizgileri
+  drawRect(buf, CANVAS_W, CANVAS_H, roadX + 8, roadY + 6, roadW - 16, 3, [226, 232, 240], 0.85);
+  drawRect(buf, CANVAS_W, CANVAS_H, roadX + 8, roadY + roadH - 9, roadW - 16, 3, [226, 232, 240], 0.85);
+
+  // Orta çift şerit kesik çizgisi (hafif kayan hareketle yol akışı hissi)
+  const midY = roadY + Math.round(roadH / 2) - 2;
+  const dashShift = Math.round((t * 34) % 36);
+  for (let dx = roadX + 12 - dashShift; dx < roadX + roadW - 18; dx += 36) {
+    const sx = Math.max(roadX + 10, dx);
+    const ex = Math.min(roadX + roadW - 10, dx + 20);
+    if (ex > sx) drawRect(buf, CANVAS_W, CANVAS_H, sx, midY, ex - sx, 4, [250, 204, 21], 0.9);
+  }
+
+  // Çift şeride sırayla dizilen 6 araç (üst şeritte 3, alt şeritte 3)
+  const laneTopY = roadY + Math.round(roadH * 0.14);
+  const laneBotY = roadY + Math.round(roadH * 0.58);
+  const carColors = [
+    accentRgb,
+    [239, 68, 68],
+    [59, 130, 246],
+    [16, 185, 129],
+    [245, 158, 11],
+    [139, 92, 246]
+  ];
+  const carW = 68;
+  const carH = 30;
+  const blinkWave = Math.sin(t * 9.5);
+  const headlightsOn = blinkWave > -0.15;
+  const brakeOn = Math.sin(t * 6.5 + 1.2) > -0.1;
+
+  for (let lane = 0; lane < 2; lane++) {
+    const cy = lane === 0 ? laneTopY : laneBotY;
+    for (let k = 0; k < 3; k++) {
+      const stagger = clamp01((enter - k * 0.14 - lane * 0.08) / 0.58);
+      const e = easeOutCubic(stagger);
+      const targetX = roadX + 26 + k * 108 + (lane === 1 ? 18 : 0);
+      const startX = roadX - 75;
+      const microDrift = Math.sin(t * 3.0 + k * 1.3 + lane) * 3.5;
+      const cx = startX + (targetX - startX) * e + microDrift;
+      if (cx + carW < roadX || cx > roadX + roadW) continue;
+
+      const col = carColors[(lane * 3 + k) % carColors.length];
+      // Araç gölgesi
+      drawRoundedRect(buf, CANVAS_W, CANVAS_H, cx + 3, cy + 4, carW, carH, 8, [15, 23, 42], 0.45);
+      // Araç gövdesi
+      drawRoundedRect(buf, CANVAS_W, CANVAS_H, cx, cy, carW, carH, 8, col, 0.98);
+      // Ön/arka cam
+      drawRoundedRect(buf, CANVAS_W, CANVAS_H, cx + 16, cy + 5, 32, carH - 10, 4, [203, 232, 255], 0.88);
+      // Yanıp sönen sarı ön farlar + üçgen ışık hüzmesi (sağ uç)
+      const frontX = cx + carW;
+      const flashAlpha = headlightsOn ? (0.78 + 0.22 * Math.abs(Math.sin(t * 10 + k))) : 0.22;
+      drawTriangle(buf, CANVAS_W, CANVAS_H, frontX, cy + 7, frontX + 34, cy - 3, frontX + 34, cy + 16, [254, 240, 138], flashAlpha * 0.42);
+      drawTriangle(buf, CANVAS_W, CANVAS_H, frontX, cy + carH - 7, frontX + 34, cy + carH - 16, frontX + 34, cy + carH + 3, [254, 240, 138], flashAlpha * 0.42);
+      drawCircle(buf, CANVAS_W, CANVAS_H, frontX + 10, cy + 7, 13, [254, 240, 138], flashAlpha * 0.7, true);
+      drawCircle(buf, CANVAS_W, CANVAS_H, frontX + 10, cy + carH - 7, 13, [254, 240, 138], flashAlpha * 0.7, true);
+      drawCircle(buf, CANVAS_W, CANVAS_H, frontX - 2, cy + 7, 3.8, [255, 251, 235], flashAlpha, false);
+      drawCircle(buf, CANVAS_W, CANVAS_H, frontX - 2, cy + carH - 7, 3.8, [255, 251, 235], flashAlpha, false);
+
+      // Kırmızı arka fren lambaları (sol uç)
+      const brakeAlpha = brakeOn ? 0.92 : 0.35;
+      drawCircle(buf, CANVAS_W, CANVAS_H, cx - 5, cy + 7, 9, [239, 68, 68], brakeAlpha * 0.5, true);
+      drawCircle(buf, CANVAS_W, CANVAS_H, cx - 5, cy + carH - 7, 9, [239, 68, 68], brakeAlpha * 0.5, true);
+      drawCircle(buf, CANVAS_W, CANVAS_H, cx + 1, cy + 7, 2.8, [254, 202, 202], brakeAlpha, false);
+      drawCircle(buf, CANVAS_W, CANVAS_H, cx + 1, cy + carH - 7, 2.8, [254, 202, 202], brakeAlpha, false);
+    }
+  }
+}
+
+function drawBrainAnimation(buf, cx, cy, t, accentRgb) {
+  const pulse = 1 + 0.04 * Math.sin(t * 3.8);
+  const r = 46 * pulse;
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx, cy, r + 24, accentRgb, 0.18, true);
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx - 22, cy - 6, r * 0.72, accentRgb, 0.88, false);
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx + 22, cy - 6, r * 0.72, accentRgb, 0.88, false);
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx - 14, cy + 16, r * 0.55, accentRgb, 0.88, false);
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx + 14, cy + 16, r * 0.55, accentRgb, 0.88, false);
+  // Hareketli nöral parıltılar
+  for (let i = 0; i < 4; i++) {
+    const ang = t * 2.8 + i * 1.57;
+    const sx = cx + Math.cos(ang) * 26;
+    const sy = cy + Math.sin(ang) * 18;
+    drawCircle(buf, CANVAS_W, CANVAS_H, sx, sy, 8, [254, 240, 138], 0.85, true);
+    drawCircle(buf, CANVAS_W, CANVAS_H, sx, sy, 3.2, [255, 255, 255], 0.98, false);
+  }
+}
+
+function drawClockAnimation(buf, cx, cy, t, accentRgb) {
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx, cy, 48, [255, 255, 255], 0.95, false);
+  drawRoundedBorder(buf, CANVAS_W, CANVAS_H, cx - 48, cy - 48, 96, 96, 48, 5, accentRgb, 0.95);
+  const secAng = -Math.PI / 2 + t * 2.2;
+  const minAng = -Math.PI / 2 + t * 0.45;
+  drawCapsule(buf, CANVAS_W, CANVAS_H, cx, cy, cx + Math.cos(minAng) * 26, cy + Math.sin(minAng) * 26, 3.2, [30, 41, 59], 0.95);
+  drawCapsule(buf, CANVAS_W, CANVAS_H, cx, cy, cx + Math.cos(secAng) * 36, cy + Math.sin(secAng) * 36, 2.2, accentRgb, 0.98);
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx, cy, 5, accentRgb, 1, false);
+}
+
+function drawLightbulbAnimation(buf, cx, cy, t, accentRgb) {
+  const glow = 0.55 + 0.35 * Math.sin(t * 5.2);
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx, cy - 8, 56, [254, 240, 138], glow * 0.55, true);
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx, cy - 10, 30, [250, 204, 21], 0.96, false);
+  drawRoundedRect(buf, CANVAS_W, CANVAS_H, cx - 14, cy + 16, 28, 16, 5, [100, 116, 139], 0.95);
+  for (let i = 0; i < 6; i++) {
+    const ang = -Math.PI + (i / 5) * Math.PI;
+    const r0 = 38;
+    const r1 = 48 + 5 * Math.sin(t * 6 + i);
+    drawCapsule(buf, CANVAS_W, CANVAS_H, cx + Math.cos(ang) * r0, cy - 10 + Math.sin(ang) * r0, cx + Math.cos(ang) * r1, cy - 10 + Math.sin(ang) * r1, 2.5, accentRgb, glow);
+  }
+}
+
+function drawSoundWavesAnimation(buf, cx, cy, t, accentRgb) {
+  for (let i = -3; i <= 3; i++) {
+    const bh = 14 + Math.round(34 * Math.abs(Math.sin(t * 5.5 + i * 0.75)));
+    drawRoundedRect(buf, CANVAS_W, CANVAS_H, cx + i * 16 - 4, cy - bh / 2, 8, bh, 4, accentRgb, 0.92);
+  }
+}
+
+function drawArrowAnimation(buf, cx, cy, t, direction, accentRgb) {
+  const shift = Math.sin(t * 4.2) * 14;
+  const dx = direction === 'left' ? -shift : direction === 'right' ? shift : 0;
+  const dy = direction === 'up' ? -shift : direction === 'down' ? shift : 0;
+  const x0 = cx - 38 + dx;
+  const x1 = cx + 32 + dx;
+  const yy = cy + dy;
+  drawCapsule(buf, CANVAS_W, CANVAS_H, x0, yy, x1, yy, 5.5, accentRgb, 0.96);
+  drawTriangle(buf, CANVAS_W, CANVAS_H, x1 + 14, yy, x1 - 6, yy - 15, x1 - 6, yy + 15, accentRgb, 0.98);
+}
+
+function drawBadgeAnimation(buf, cx, cy, t, accentRgb) {
+  const s = easeOutBack(clamp01((t - 0.15) / 0.45));
+  const r = Math.max(4, 26 * s);
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx, cy, r + 10, accentRgb, 0.25, true);
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx, cy, r, accentRgb, 0.98, false);
+  if (s > 0.5) {
+    drawCapsule(buf, CANVAS_W, CANVAS_H, cx - 10, cy + 1, cx - 2, cy + 9, 3, [255, 255, 255], 0.98);
+    drawCapsule(buf, CANVAS_W, CANVAS_H, cx - 2, cy + 9, cx + 12, cy - 8, 3, [255, 255, 255], 0.98);
+  }
+}
+
+/**
+ * Tutarlı, göz kırpan ve nefes alan vektör karakter (540x960 ölçekli).
+ */
+function drawAnimatedCharacter(buf, cx, cy, t, shirtRgb) {
+  const bob = Math.sin(t * 2.8) * 4.5;
+  const y = cy + bob;
+  const blink = (t % 2.6) > 2.46;
+  const skin = [246, 206, 178];
+  const hair = [30, 41, 59];
+
+  // Zemin gölgesi
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx, cy + 84, 42, [15, 23, 42], 0.16, true);
+  // Gövde
+  drawRoundedRect(buf, CANVAS_W, CANVAS_H, cx - 44, y + 26, 88, 56, 26, shirtRgb, 0.98);
+  // Yaka
+  drawTriangle(buf, CANVAS_W, CANVAS_H, cx - 14, y + 26, cx + 14, y + 26, cx, y + 46, [255, 255, 255], 0.9);
+  // Boyun
+  drawRoundedRect(buf, CANVAS_W, CANVAS_H, cx - 10, y + 12, 20, 20, 8, [226, 178, 146], 0.98);
+  // Kafa
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx, y - 16, 34, skin, 0.99, false);
+  // Saç
+  drawRoundedRect(buf, CANVAS_W, CANVAS_H, cx - 35, y - 52, 70, 26, 14, hair, 0.99);
+  // Gözler (doğal göz kırpma!)
+  if (blink) {
+    drawCapsule(buf, CANVAS_W, CANVAS_H, cx - 18, y - 16, cx - 8, y - 16, 1.8, hair, 0.95);
+    drawCapsule(buf, CANVAS_W, CANVAS_H, cx + 8, y - 16, cx + 18, y - 16, 1.8, hair, 0.95);
+  } else {
+    drawCircle(buf, CANVAS_W, CANVAS_H, cx - 13, y - 16, 4.5, [255, 255, 255], 0.98, false);
+    drawCircle(buf, CANVAS_W, CANVAS_H, cx + 13, y - 16, 4.5, [255, 255, 255], 0.98, false);
+    drawCircle(buf, CANVAS_W, CANVAS_H, cx - 12, y - 16, 2.5, hair, 0.98, false);
+    drawCircle(buf, CANVAS_W, CANVAS_H, cx + 14, y - 16, 2.5, hair, 0.98, false);
+  }
+  // Konuşan / gülümseyen ağız
+  const talkOpen = 2 + 2.5 * Math.abs(Math.sin(t * 7.5));
+  drawRoundedRect(buf, CANVAS_W, CANVAS_H, cx - 9, y - 2, 18, talkOpen + 2, 3, hair, 0.9);
+  // Hareketli işaret eden el
+  const handY = y + 36 + Math.sin(t * 4.2) * 5;
+  drawCapsule(buf, CANVAS_W, CANVAS_H, cx + 38, y + 50, cx + 58, handY, 8, shirtRgb, 0.98);
+  drawCircle(buf, CANVAS_W, CANVAS_H, cx + 62, handY - 4, 10, skin, 0.99, false);
+}
+
+/* ============================================================
+   SAHNE YERLEŞİMİ & KELİME BAZLI VURGU HESAPLAYICI
+   ============================================================ */
+function computeStageGeometry(block) {
+  const zone = (block.layout && block.layout.zone) || 'center';
+  // 540x960 koordinatları (x=38..472 => 1080p'de x=76..944, sağ 136px güvenli!)
+  // Altyazı bandı y=550..650 (1080p 1100..1300) kesinlikle korunur!
+  if (zone === 'bottom') {
+    return {
+      cardBox: { x: 38, y: 292, w: 434, h: 242 },
+      textBox1080: { x: 86, y: 242, maxW: 850, maxChars: 28, maxLines: 4 }
+    };
+  }
+  if (zone === 'top') {
+    return {
+      cardBox: { x: 38, y: 122, w: 434, h: 244 },
+      textBox1080: { x: 86, y: 780, maxW: 850, maxChars: 28, maxLines: 3 }
+    };
+  }
+  // center / split / full_stage
+  return {
+    cardBox: { x: 38, y: 274, w: 434, h: 256 },
+    textBox1080: { x: 86, y: 230, maxW: 850, maxChars: 30, maxLines: 3 }
+  };
+}
+
+function charAdvanceFactor(ch) {
+  if (' iljtfrI.,:;\'!|1'.includes(ch)) return 0.30;
+  if (' mwMWGOQD@#%&'.includes(ch)) return 0.78;
+  if (ch === ' ') return 0.28;
+  return 0.54;
+}
+
+function estimateWordWidthPx(word, fontSize) {
+  let sum = 0;
+  for (const ch of String(word || '')) sum += charAdvanceFactor(ch);
+  return Math.max(fontSize * 0.4, Math.round(sum * fontSize));
+}
+
+function normalizeToken(word) {
+  return String(word || '').toLowerCase().replace(/[^0-9a-zçğıöşü]+/gi, '');
+}
+
+/**
+ * Metni satırlara böler ve metin içindeki her kelimenin kesin (x, y) konumu ile
+ * Gemini'nin seçtiği `emphasis.highlight_words` vurgusunu hesaplar.
+ */
+function layoutHighlightedWords(block, textBox1080) {
+  const text = (block.text_layers && (block.text_layers.body_text || block.text_layers.spoken_line)) || '';
+  const typo = block.typography || {};
+  const emp = block.emphasis || {};
+  const hlSet = new Set((emp.highlight_words || []).map(normalizeToken).filter(Boolean));
+  const fontSize = Math.max(26, Math.min(44, Number(typo.title_size) || 36));
+  const lineH = Math.round(fontSize * 1.62);
+  const lines = wrapLines(text, textBox1080.maxChars || 28, textBox1080.maxLines || 4);
+  const spaceW = Math.round(fontSize * 0.42);
+
+  const tokens = [];
+  let hlOrder = 0;
+  lines.forEach((line, lineIdx) => {
+    const words = line.split(/\s+/).filter(Boolean);
+    const meta = words.map((w) => {
+      const isHighlighted = Boolean(normalizeToken(w) && hlSet.has(normalizeToken(w)));
+      return { word: w, isHighlighted, wPx: estimateWordWidthPx(w, fontSize), pad: isHighlighted ? 12 : 0 };
+    });
+    const totalLineW = meta.reduce((a, m) => a + m.wPx + m.pad * 2, 0) + Math.max(0, words.length - 1) * spaceW;
+    let cursorX = typo.alignment === 'left'
+      ? textBox1080.x
+      : Math.max(textBox1080.x, Math.round(textBox1080.x + (textBox1080.maxW - totalLineW) / 2));
+    const y = textBox1080.y + lineIdx * lineH;
+
+    meta.forEach((m) => {
+      cursorX += m.pad;
+      tokens.push({
+        word: m.word,
+        x: cursorX,
+        y,
+        w: m.wPx,
+        h: fontSize,
+        isHighlighted: m.isHighlighted,
+        appearAt: m.isHighlighted ? Number((0.18 + hlOrder * 0.22).toFixed(2)) : 0
+      });
+      if (m.isHighlighted) hlOrder++;
+      cursorX += m.wPx + m.pad + spaceW;
+    });
+  });
+
+  return { fontSize, lineH, tokens };
+}
+
+/**
+ * Tek bir zaman diliminin t anındaki tüm görsel katmanlarını kare-kare çizer.
+ */
+function drawStoryboardFrame(frameBuf, staticBackdrop, block, theme, t, duration, geom, wordLayout, totalBlocks) {
+  staticBackdrop.copy(frameBuf);
+  const layout = block.layout || {};
+  const accentRgb = parseHexRgb(layout.accent_color || theme.accent_color, [59, 130, 246]);
+  const cardRgb = parseHexRgb(layout.card_color || theme.card_color, [255, 255, 255]);
+  const hlRgb = parseHexRgb((block.emphasis && block.emphasis.highlight_color) || '#FACC15', [250, 204, 21]);
+  const secondaryRgb = parseHexRgb(theme.secondary_color, [6, 182, 212]);
+
+  // 1. Vurgulu kelimelerin arka plan sarı/accent pill kutuları (animasyonlu açılış!)
+  const empStyle = (block.emphasis && block.emphasis.style) || 'pill_accent';
+  for (const tok of wordLayout.tokens) {
+    if (!tok.isHighlighted) continue;
+    const p = easeOutBack(clamp01((t - tok.appearAt) / 0.30));
+    if (p <= 0.02) continue;
+    const rx = Math.round(tok.x / 2) - 4;
+    const ry = Math.round(tok.y / 2) - 3;
+    const rw = Math.round((tok.w / 2 + 8) * Math.min(1, p));
+    const rh = Math.round(tok.h / 2) + 8;
+    if (empStyle === 'underline') {
+      drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, rx, ry + rh - 3, rw, 4, 2, hlRgb, 0.95);
+    } else {
+      drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, rx, ry, rw, rh, 6, hlRgb, 0.92);
+    }
+  }
+
+  // 2. Ana Kart / Sahne Çerçevesi (renkli dış kenarlık + yaylı giriş animasyonu!)
+  const enter = easeOutCubic(clamp01(t / 0.45));
+  const cb = geom.cardBox;
+  const slideOffset = layout.zone === 'top' ? -45 * (1 - enter) : 55 * (1 - enter);
+  const card = { x: cb.x, y: Math.round(cb.y + slideOffset), w: cb.w, h: cb.h };
+
+  // Kart yumuşak gölge + renkli dış çerçeve + iç gövde
+  drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, card.x + 4, card.y + 6, card.w, card.h, 18, [15, 23, 42], 0.16);
+  // Mavi / vurgulu dış kart çerçevesi (kalın belirgin dış kenar)
+  drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, card.x - 4, card.y - 4, card.w + 8, card.h + 8, 20, accentRgb, 0.96);
+  drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, card.x + 2, card.y + 2, card.w - 4, card.h - 4, 15, cardRgb, 0.98);
+
+  if (layout.card_type === 'comparison_card') {
+    const halfW = Math.floor((card.w - 28) / 2);
+    drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, card.x + 10, card.y + 14, halfW, card.h - 28, 12, [254, 242, 242], 0.95);
+    drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, card.x + 18 + halfW, card.y + 14, halfW, card.h - 28, 12, [236, 253, 245], 0.95);
+  } else if (layout.card_type === 'ranking_card') {
+    const barFill = easeOutCubic(clamp01((t - 0.15) / 0.85));
+    const vals = [0.58, 0.78, 0.94];
+    for (let i = 0; i < 3; i++) {
+      const by = card.y + 42 + i * 54;
+      drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, card.x + 24, by, card.w - 48, 26, 13, [226, 232, 240], 0.9);
+      const fw = Math.max(24, Math.round((card.w - 48) * vals[i] * barFill));
+      drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, card.x + 24, by, fw, 26, 13, i === 2 ? accentRgb : secondaryRgb, 0.95);
+    }
+  } else if (layout.card_type === 'speech_bubble') {
+    drawTriangle(frameBuf, CANVAS_W, CANVAS_H, card.x + 70, card.y + card.h + 2, card.x + 104, card.y + card.h + 2, card.x + 56, card.y + card.h + 26, accentRgb, 0.96);
+  }
+
+  // 3. Gemini'nin tanımladığı sahne öğeleri (elements[]) katman katman ve canlı hareketle çizilir!
+  const elements = Array.isArray(block.elements) ? block.elements : [];
+  let drewTraffic = false;
+  elements.forEach((el, idx) => {
+    const motif = classifyVisualMotif(el);
+    const elRgb = parseHexRgb(el.color, accentRgb);
+    const pos = String(el.position || 'center').toLowerCase();
+    const cx = pos.includes('left')
+      ? card.x + Math.round(card.w * 0.25)
+      : pos.includes('right')
+        ? card.x + Math.round(card.w * 0.75)
+        : card.x + Math.round(card.w * 0.5);
+    const cy = pos.includes('top')
+      ? card.y + Math.round(card.h * 0.34)
+      : pos.includes('bottom')
+        ? card.y + Math.round(card.h * 0.68)
+        : card.y + Math.round(card.h * 0.52);
+
+    if (motif === 'traffic_scene') {
+      if (!drewTraffic) {
+        drawTrafficAnimation(frameBuf, card, t, duration, el, elRgb);
+        drewTraffic = true;
+      }
+    } else if (motif === 'blinking_lights') {
+      if (!drewTraffic) {
+        const blinkA = 0.35 + 0.65 * Math.abs(Math.sin(t * 9.5));
+        drawCircle(frameBuf, CANVAS_W, CANVAS_H, cx - 28, cy, 24, [254, 240, 138], blinkA, true);
+        drawCircle(frameBuf, CANVAS_W, CANVAS_H, cx + 28, cy, 24, [254, 240, 138], blinkA, true);
+      }
+    } else if (motif === 'brain_signal') {
+      drawBrainAnimation(frameBuf, cx, cy, t, elRgb);
+    } else if (motif === 'clock_anim') {
+      drawClockAnimation(frameBuf, cx, cy, t, elRgb);
+    } else if (motif === 'lightbulb') {
+      drawLightbulbAnimation(frameBuf, cx, cy, t, elRgb);
+    } else if (motif === 'sound_waves') {
+      drawSoundWavesAnimation(frameBuf, cx, cy, t, elRgb);
+    } else if (motif === 'arrow') {
+      drawArrowAnimation(frameBuf, cx, cy, t, (el.motion && el.motion.direction) || 'right', elRgb);
+    } else if (motif === 'badge') {
+      drawBadgeAnimation(frameBuf, card.x + card.w - 38, card.y + 34, t, elRgb);
+    } else if (motif === 'character') {
+      const charX = drewTraffic ? card.x + 56 : cx;
+      const charY = drewTraffic ? card.y + card.h - 46 : cy + 10;
+      drawAnimatedCharacter(frameBuf, charX, charY, t, elRgb);
+    } else {
+      // Akıllı hareketli nesne/simge (hiçbir öğe hareketsiz kalmaz!)
+      const driftX = Math.cos(t * 2.4 + idx) * 10;
+      const driftY = Math.sin(t * 2.8 + idx) * 8;
+      drawCircle(frameBuf, CANVAS_W, CANVAS_H, cx + driftX, cy + driftY, 34, elRgb, 0.22, true);
+      drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, cx - 22 + driftX, cy - 22 + driftY, 44, 44, 12, elRgb, 0.88);
+      drawCircle(bufOrNull(frameBuf), CANVAS_W, CANVAS_H, cx + driftX, cy + driftY, 9, [255, 255, 255], 0.92, false);
+    }
+  });
+
+  // 4. Alt Sürekli İlerleme Çubuğu (video boyunca kesintisiz solarak dolar!)
+  const startFrac = block.index / Math.max(1, totalBlocks);
+  const endFrac = (block.index + 1) / Math.max(1, totalBlocks);
+  const curFrac = startFrac + (endFrac - startFrac) * clamp01(t / Math.max(0.1, duration));
+  const fillW = Math.max(8, Math.round(426 * curFrac));
+  drawRoundedRect(frameBuf, CANVAS_W, CANVAS_H, 42, 692, fillW, 12, 6, accentRgb, 0.96);
+}
+
+function bufOrNull(b) {
+  return b;
+}
+
+function buildTextOverlayFilter(block, theme, wordLayout, totalBlocks) {
+  const boldFont = resolveFontFile(true).replace(/:/g, '\\:');
+  const regFont = resolveFontFile(false).replace(/:/g, '\\:');
+  const typo = block.typography || {};
+  const emp = block.emphasis || {};
+  const textHex = hexToFfmpegColor(typo.text_color || theme.text_color, '0x0F172A');
+  const empStyle = emp.style || 'pill_accent';
+  const hlColorHex = empStyle === 'color_pop'
+    ? hexToFfmpegColor(emp.highlight_color || '#EA580C', '0xEA580C')
+    : '0x0F172A'; // Sarı/parlak vurgu kutusu üzerinde yüksek kontrastlı koyu yazı
+
+  const filters = [
+    `scale=${OUT_W}:${OUT_H}:flags=lanczos`
+  ];
+
+  // Üst güvenli başlık / sahne numarası (y=110)
+  const topLabel = escapeDrawtext(
+    (block.text_layers && block.text_layers.top_text)
+      ? `${block.index + 1}/${totalBlocks} · ${block.text_layers.top_text}`
+      : `${block.index + 1} / ${totalBlocks}`
+  );
+  filters.push(
+    `drawtext=fontfile='${boldFont}':text='${topLabel}':fontsize=26:fontcolor=${textHex}:x=(w-text_w)/2:y=102`
+  );
+
+  // Kelime-bazlı vurgulu ana metin (vurgulanan kelimeler ayrı renk/kalınlıkta ve zamanlı!)
+  const baseFont = typo.weight === 'regular' ? regFont : boldFont;
+  for (const tok of wordLayout.tokens) {
+    const safeWord = escapeDrawtext(tok.word);
+    if (!safeWord) continue;
+    const fontToUse = tok.isHighlighted ? boldFont : baseFont;
+    const colorToUse = tok.isHighlighted ? hlColorHex : textHex;
+    filters.push(
+      `drawtext=fontfile='${fontToUse}':text='${safeWord}':fontsize=${wordLayout.fontSize}:fontcolor=${colorToUse}:x=${tok.x}:y=${tok.y}`
+    );
+  }
+
+  // Alt micro etiket (varsa, ilerleme çubuğunun hemen üstünde güvenli y=1332)
+  const bottomCue = String((block.text_layers && block.text_layers.bottom_text) || '').trim();
+  if (bottomCue) {
+    filters.push(
+      `drawtext=fontfile='${boldFont}':text='${escapeDrawtext(bottomCue.slice(0, 48))}':fontsize=24:fontcolor=${textHex}:x=(w-text_w)/2:y=1332`
+    );
+  }
+
+  filters.push('format=yuv420p');
+  return filters.join(',');
+}
+
+function writeChunk(stream, buf) {
+  return new Promise((resolve, reject) => {
+    if (stream.write(buf)) return resolve();
+    const onErr = (e) => { stream.off('drain', onDrain); reject(e); };
+    const onDrain = () => { stream.off('error', onErr); resolve(); };
+    stream.once('drain', onDrain);
+    stream.once('error', onErr);
+  });
+}
+
+/**
+ * Tek bir Görsel Hikâye Senaryosu zaman dilimini kare-kare 30fps animasyon MP4'e render eder.
+ */
+async function renderStoryboardBlock(opts) {
+  const block = opts.block;
+  const theme = opts.theme || {};
+  const dest = opts.dest;
+  const duration = Math.max(0.5, Number(opts.duration || block.duration_sec) || 3.0);
+  const totalBlocks = Math.max(1, Number(opts.totalBlocks) || 5);
+  const ffmpegBin = opts.ffmpegPath || 'ffmpeg';
+  const totalFrames = Math.max(15, Math.round(duration * FPS));
+
+  const bgRgb = parseHexRgb((block.layout && block.layout.bg_color) || theme.bg_color, [244, 251, 248]);
+  const accentRgb = parseHexRgb((block.layout && block.layout.accent_color) || theme.accent_color, [59, 130, 246]);
+  const secondaryRgb = parseHexRgb(theme.secondary_color, [6, 182, 212]);
+
+  const staticBackdrop = buildStaticBackdrop(bgRgb, accentRgb, secondaryRgb, block.index || 0, totalBlocks);
+  const geom = computeStageGeometry(block);
+  const wordLayout = layoutHighlightedWords(block, geom.textBox1080);
+  const vf = buildTextOverlayFilter(block, theme, wordLayout, totalBlocks);
+
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const args = [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${CANVAS_W}x${CANVAS_H}`, '-r', String(FPS), '-i', '-',
+    '-vf', vf,
+    '-t', duration.toFixed(3),
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(FPS),
+    '-an', '-movflags', '+faststart',
+    dest
+  ];
+
+  const child = spawn(ffmpegBin, args, { windowsHide: true });
+  let stderr = '';
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk.toString();
+    if (stderr.length > 8000) stderr = stderr.slice(-8000);
+  });
+
+  const frameBuf = Buffer.alloc(CANVAS_W * CANVAS_H * 3);
+  for (let f = 0; f < totalFrames; f++) {
+    const t = f / FPS;
+    drawStoryboardFrame(frameBuf, staticBackdrop, block, theme, t, duration, geom, wordLayout, totalBlocks);
+    await writeChunk(child.stdin, frameBuf);
+  }
+  child.stdin.end();
+
+  const code = await new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', resolve);
+  });
+  if (code !== 0) {
+    throw new Error(stderr.trim() || `storyboard ffmpeg exit ${code}`);
+  }
+  return { dest, frames: totalFrames, duration };
+}
+
+/**
+ * Tek karelik yüksek kaliteli önizleme/kapak JPG üretir (yeşil ekran intro ve yedek kare için).
+ */
+async function renderStoryboardStillJpg(opts) {
+  const block = opts.block;
+  const theme = opts.theme || {};
+  const dest = opts.dest;
+  const duration = Math.max(0.5, Number(opts.duration || block.duration_sec) || 3.0);
+  const totalBlocks = Math.max(1, Number(opts.totalBlocks) || 5);
+  const ffmpegBin = opts.ffmpegPath || 'ffmpeg';
+
+  const bgRgb = parseHexRgb((block.layout && block.layout.bg_color) || theme.bg_color, [244, 251, 248]);
+  const accentRgb = parseHexRgb((block.layout && block.layout.accent_color) || theme.accent_color, [59, 130, 246]);
+  const secondaryRgb = parseHexRgb(theme.secondary_color, [6, 182, 212]);
+
+  const staticBackdrop = buildStaticBackdrop(bgRgb, accentRgb, secondaryRgb, block.index || 0, totalBlocks);
+  const geom = computeStageGeometry(block);
+  const wordLayout = layoutHighlightedWords(block, geom.textBox1080);
+  const vf = buildTextOverlayFilter(block, theme, wordLayout, totalBlocks).replace(/format=yuv420p$/, 'format=yuvj420p');
+
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const frameBuf = Buffer.alloc(CANVAS_W * CANVAS_H * 3);
+  drawStoryboardFrame(frameBuf, staticBackdrop, block, theme, Math.min(duration * 0.55, 1.2), duration, geom, wordLayout, totalBlocks);
+
+  const child = spawn(ffmpegBin, [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${CANVAS_W}x${CANVAS_H}`, '-i', '-',
+    '-vf', vf,
+    '-frames:v', '1', '-q:v', '2',
+    dest
+  ], { windowsHide: true });
+  let stderr = '';
+  child.stderr.on('data', (c) => { stderr += c.toString(); });
+  child.stdin.end(frameBuf);
+  const code = await new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', resolve);
+  });
+  if (code !== 0) throw new Error(stderr.trim() || `storyboard still exit ${code}`);
+  return { dest };
+}
+
+/**
+ * Bir Görsel Hikâye Senaryosunun TÜM zaman dilimlerini sırayla render edip
+ * geçişlerle (xfade) tek bir akıcı 1080x1920 30fps sessiz MP4 videosunda birleştirir.
+ */
+async function renderFullStoryboard(opts) {
+  const storyboard = opts.storyboard;
+  const blocks = Array.isArray(storyboard && storyboard.blocks) ? storyboard.blocks : [];
+  if (!blocks.length) throw new Error('Görsel hikâye senaryosunda zaman bloğu yok.');
+  const workDir = opts.workDir;
+  const dest = opts.dest;
+  const ffmpegBin = opts.ffmpegPath || 'ffmpeg';
+  const variationLib = require('./documentary-variation');
+
+  fs.mkdirSync(workDir, { recursive: true });
+
+  // Hedef toplam süre verilmişse blok sürelerini ona tam orantılı ölçekle
+  const rawDurs = blocks.map((b) => Math.max(0.6, Number(b.duration_sec || (b.end_sec - b.start_sec)) || 2.5));
+  const rawSum = rawDurs.reduce((a, b) => a + b, 0) || 1;
+  const targetTotal = Number(opts.targetDuration) > 1 ? Number(opts.targetDuration) : rawSum;
+  const baseDurations = rawDurs.map((d) => Math.max(0.6, Math.round((d * (targetTotal / rawSum)) * 1000) / 1000));
+
+  const rawTransitions = blocks.slice(0, -1).map((b, i) => ({
+    index: i,
+    type: (b.transition_out && b.transition_out.type) || 'fade',
+    duration: (b.transition_out && Number(b.transition_out.duration_sec)) || 0.25
+  }));
+  const clampedTransitions = variationLib.clampTransitions(baseDurations, rawTransitions);
+  const renderDurations = variationLib.computeRenderDurations(baseDurations, clampedTransitions);
+
+  const segments = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const segPath = path.join(workDir, `sb_block_${i}.mp4`);
+    await renderStoryboardBlock({
+      block: blocks[i],
+      theme: storyboard.visual_theme,
+      dest: segPath,
+      duration: renderDurations[i],
+      totalBlocks: blocks.length,
+      ffmpegPath: ffmpegBin
+    });
+    segments.push(segPath);
+  }
+
+  if (segments.length === 1) {
+    fs.copyFileSync(segments[0], dest);
+    return { dest, segments, transitions: clampedTransitions };
+  }
+
+  const joinArgs = variationLib.buildTransitionJoinArgs(segments, baseDurations, clampedTransitions, dest);
+  if (joinArgs) {
+    const child = spawn(ffmpegBin, joinArgs, { windowsHide: true });
+    let stderr = '';
+    child.stderr.on('data', (c) => { stderr += c.toString(); });
+    const code = await new Promise((resolve, reject) => {
+      child.on('error', reject);
+      child.on('close', resolve);
+    });
+    if (code === 0) {
+      return { dest, segments, transitions: clampedTransitions };
+    }
+  }
+
+  // Güvenli concat yedeği
+  const listFile = path.join(workDir, 'sb_list.txt');
+  fs.writeFileSync(listFile, segments.map((s) => `file '${s.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
+  const concatChild = spawn(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', '-movflags', '+faststart', dest], { windowsHide: true });
+  const cCode = await new Promise((resolve, reject) => {
+    concatChild.on('error', reject);
+    concatChild.on('close', resolve);
+  });
+  if (cCode !== 0) throw new Error('Storyboard segmentleri birleştirilemedi.');
+  return { dest, segments, transitions: clampedTransitions };
+}
+
+module.exports = {
+  OUT_W,
+  OUT_H,
+  CANVAS_W,
+  CANVAS_H,
+  FPS,
+  parseHexRgb,
+  classifyVisualMotif,
+  computeStageGeometry,
+  layoutHighlightedWords,
+  buildStaticBackdrop,
+  drawStoryboardFrame,
+  renderStoryboardStillJpg,
+  renderStoryboardBlock,
+  renderFullStoryboard
+};

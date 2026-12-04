@@ -1027,6 +1027,7 @@
         <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
         <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
         <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
+        <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
       </div>
     </div>
     <button class="tool-btn" type="button" id="docBuildBtn" onclick="runDocumentary()" style="margin-top:12px">Belgeseli Üret ve Kaydet</button>
@@ -1297,10 +1298,15 @@
               <button type="button" class="tf-mini-btn go" id="reelSbModeReadable" onclick="setReelStoryboardView('readable')">Okunabilir Plan</button>
               <button type="button" class="tf-mini-btn" id="reelSbModeJson" onclick="setReelStoryboardView('json')">Yapılandırılmış JSON</button>
               <button type="button" class="tf-mini-btn" onclick="copyReelStoryboard()">Kopyala</button>
+              <button type="button" class="tf-mini-btn go" id="reelSbRenderBtn" onclick="renderCurrentReelStoryboard()">Animasyonu Render Et (MP4)</button>
               <button type="button" class="tf-mini-btn del" onclick="document.getElementById('reelStoryboardBox').style.display='none'">Gizle</button>
             </div>
           </div>
           <div class="rq-line" id="reelStoryboardFiles"></div>
+          <div id="reelStoryboardVideoWrap" style="display:none;margin-bottom:8px">
+            <div class="rq-line" id="reelStoryboardVideoMeta" style="margin-bottom:6px"></div>
+            <video id="reelStoryboardVideo" controls playsinline style="width:100%;max-height:360px;border-radius:10px;background:#000"></video>
+          </div>
           <pre id="reelStoryboardPre" style="margin:0;padding:10px 12px;border-radius:10px;background:#090e1c;border:1px solid var(--line);color:#e2e8f0;font-size:11.5px;line-height:1.5;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word"></pre>
         </div>
         <div class="rm-bar">
@@ -1312,6 +1318,7 @@
             <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
             <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
             <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
+            <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
           </div>
         </div>
         <button class="tool-btn mcc-primary" type="button" id="reelQueueAddBtn" onclick="enqueueReelScenes()" style="margin-top:12px">Üret · Kuyruğa Ekle</button>
@@ -1381,6 +1388,7 @@
           <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
           <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
           <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
+          <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
         </div>
       </div>
       <button class="tool-btn" type="button" id="reelBuildBtn" onclick="runReel()" style="margin-top:12px">Reels videosunu üret ve kaydet</button>
@@ -1450,6 +1458,7 @@
         <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
         <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
         <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
+        <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
       </div>
     </div>
     <div id="wikiQueueLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
@@ -10807,11 +10816,13 @@ function renderReelQueue() {
         "<div class=\"rq-top\">" +
           "<span class=\"rq-order\">#" + item.order + "</span>" +
           "<span class=\"tf-pill\">" + tfEsc(nicheTag) + "</span>" +
-          (item.renderMode === "vector_card"
-            ? "<span class=\"tf-pill custom\">Vektör Kart</span>"
-            : item.renderMode === "animated"
-              ? "<span class=\"tf-pill custom\">Yerel Animasyon</span>"
-              : "") +
+          (item.renderMode === "storyboard_anim"
+            ? "<span class=\"tf-pill custom\">Senaryo Animasyonu</span>"
+            : item.renderMode === "vector_card"
+              ? "<span class=\"tf-pill custom\">Vektör Kart</span>"
+              : item.renderMode === "animated"
+                ? "<span class=\"tf-pill custom\">Yerel Animasyon</span>"
+                : "") +
           "<span class=\"rq-name\">" + tfEsc(item.title) + "</span>" +
           reelQueueStatusBadge(item) +
         "</div>" +
@@ -11159,11 +11170,49 @@ async function buildReelVisualStoryboard() {
   }
 }
 
+async function renderCurrentReelStoryboard() {
+  if (!reelStoryboardState.data) {
+    showReelSceneMsg("Önce 'Görsel Hikâye Senaryosu (Gemini)' ile senaryoyu oluştur.");
+    return;
+  }
+  const btn = document.getElementById("reelSbRenderBtn");
+  const wrap = document.getElementById("reelStoryboardVideoWrap");
+  const vMeta = document.getElementById("reelStoryboardVideoMeta");
+  const vid = document.getElementById("reelStoryboardVideo");
+  const channel = String((document.getElementById("reelChannel") || {}).value || "therapy");
+  if (btn) { btn.disabled = true; btn.textContent = "Kare kare render ediliyor (30fps)…"; }
+  try {
+    const res = await fetch(LOCAL_API + "/api/render-storyboard", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        storyboard: reelStoryboardState.data,
+        channel: channel
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    if (wrap) wrap.style.display = "block";
+    if (vMeta) {
+      vMeta.textContent = "Render tamamlandı (" + (data.blocks || 0) + " blok · " + Number(data.duration || 0).toFixed(1) + " sn · " + (data.fps || 30) + "fps · " + data.filename + ")";
+    }
+    if (vid && data.url) {
+      vid.src = LOCAL_API + data.url + "?t=" + Date.now();
+      vid.load();
+    }
+  } catch (e) {
+    showReelSceneMsg("Animasyon render hatası: " + ((e && e.message) ? e.message : String(e)));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Animasyonu Render Et (MP4)"; }
+  }
+}
+
 const RENDER_MODE_STORAGE_KEY = "va_render_mode_v1";
 
 function getSelectedRenderMode() {
   try {
     const saved = localStorage.getItem(RENDER_MODE_STORAGE_KEY);
+    if (saved === "storyboard_anim") return "storyboard_anim";
     if (saved === "vector_card") return "vector_card";
     return saved === "animated" ? "animated" : "kenburns";
   } catch (e) {
@@ -11172,7 +11221,7 @@ function getSelectedRenderMode() {
 }
 
 function setSelectedRenderMode(mode) {
-  const clean = mode === "vector_card" ? "vector_card" : mode === "animated" ? "animated" : "kenburns";
+  const clean = mode === "storyboard_anim" ? "storyboard_anim" : mode === "vector_card" ? "vector_card" : mode === "animated" ? "animated" : "kenburns";
   try { localStorage.setItem(RENDER_MODE_STORAGE_KEY, clean); } catch (e) {}
   syncRenderModeUi();
 }
@@ -11182,11 +11231,13 @@ function syncRenderModeUi() {
   document.querySelectorAll("[data-rm-opt]").forEach((btn) => {
     btn.classList.toggle("active", btn.getAttribute("data-rm-opt") === mode);
   });
-  const hint = mode === "vector_card"
-    ? "Aktif: Vektör Kart & Karakter (ücretsiz · yerel · tutarlı karakter, konuşma balonu, karşılaştırma/sıralama kartı, vurgu rozeti ve alt ilerleme çubuğu)."
-    : mode === "animated"
-      ? "Aktif: Yerel Animasyonlu (ücretsiz · sınırsız · paralaks, odak ışığı, katman kayması ve ilerleme şeridi)."
-      : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
+  const hint = mode === "storyboard_anim"
+    ? "Aktif: Görsel Senaryo Animasyonu (Gemini çok aşamalı zaman dilimlerini 30fps kare-kare nesneler, kartlar, yanıp sönen vurgular ve sarı kelime boyamalarıyla çizer)."
+    : mode === "vector_card"
+      ? "Aktif: Vektör Kart & Karakter (ücretsiz · yerel · tutarlı karakter, konuşma balonu, karşılaştırma/sıralama kartı, vurgu rozeti ve alt ilerleme çubuğu)."
+      : mode === "animated"
+        ? "Aktif: Yerel Animasyonlu (ücretsiz · sınırsız · paralaks, odak ışığı, katman kayması ve ilerleme şeridi)."
+        : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
   document.querySelectorAll("[data-rm-hint]").forEach((el) => {
     el.textContent = hint;
   });

@@ -15,7 +15,7 @@ const WIDTH = 1080;
 const HEIGHT = 1920;
 const FPS = 30;
 
-const RENDER_MODES = Object.freeze(['kenburns', 'animated', 'vector_card']);
+const RENDER_MODES = Object.freeze(['kenburns', 'animated', 'vector_card', 'storyboard_anim']);
 
 const ARCHETYPES = Object.freeze([
   { id: 'punch_reveal', label: 'Dinamik Kanca Açılışı' },
@@ -57,6 +57,9 @@ const CHANNEL_PALETTES = Object.freeze({
 
 function normalizeRenderMode(raw) {
   const val = String(raw || '').trim().toLowerCase();
+  if (val === 'storyboard_anim' || val === 'storyboard-anim' || val === 'storyboard' || val === 'hikaye_animasyon' || val === 'visual_storyboard') {
+    return 'storyboard_anim';
+  }
   if (val === 'vector_card' || val === 'vector-card' || val === 'vector' || val === 'vektor_kart' || val === 'vektor') {
     return 'vector_card';
   }

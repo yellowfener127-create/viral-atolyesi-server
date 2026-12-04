@@ -32,6 +32,7 @@ const compilationMixer = require('./compilation-mixer');
 const voiceInjector = require('./voice-injector');
 const documentaryFactory = require('./documentary-factory');
 const visualStoryboard = require('./visual-storyboard');
+const storyboardRenderer = require('./storyboard-renderer');
 const docKeys = require('./documentary-keys');
 const { listJobs } = require('./documentary-job');
 const { JOBS_ROOT } = require('./documentary-run');
@@ -2724,6 +2725,33 @@ app.post('/api/visual-storyboard', async (req, res) => {
   } catch (e) {
     const code = e && e.statusCode ? e.statusCode : 500;
     return res.status(code).json({ error: (e && e.message) ? e.message : 'Görsel hikâye senaryosu oluşturulamadı.' });
+  }
+});
+
+app.post('/api/render-storyboard', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const storyboard = body.storyboard;
+    if (!storyboard || !Array.isArray(storyboard.blocks) || !storyboard.blocks.length) {
+      return res.status(400).json({ error: 'Geçerli bir storyboard JSON (blocks[]) gerekli.' });
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const channel = String(storyboard.channel || 'therapy').replace(/[^a-z0-9_-]/gi, '') || 'therapy';
+    const workDir = path.join(JOBS_ROOT, 'storyboards', `${stamp}_${channel}_render`);
+    const outDir = getMixDir();
+    fs.mkdirSync(outDir, { recursive: true });
+    const fileName = `storyboard_${stamp}_${channel}.mp4`;
+    const dest = path.join(outDir, fileName);
+    await storyboardRenderer.renderFullStoryboard({
+      storyboard,
+      workDir,
+      dest,
+      targetDuration: Number(body.target_duration || storyboard.total_duration_sec) || undefined,
+      ffmpegPath: 'ffmpeg'
+    });
+    return res.json({ ok: true, file: fileName, savedTo: outDir, absPath: dest, blocks: storyboard.blocks.length });
+  } catch (e) {
+    return res.status(500).json({ error: (e && e.message) ? e.message : 'Storyboard render edilemedi.' });
   }
 });
 
