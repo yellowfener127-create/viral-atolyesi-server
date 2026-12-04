@@ -603,6 +603,14 @@
   .auto-var-seed{font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums}
   .auto-var-btn{margin-left:auto;padding:5px 10px;border-radius:8px;border:1px solid #334155;background:var(--surface-secondary);color:#e2e8f0;font-size:11px;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .15s}
   .auto-var-btn:hover{background:var(--surface-secondary-hover);color:#fff;border-color:rgba(16,185,129,.55)}
+  /* Yerel Animasyonlu Sahne Modu Seçici */
+  .rm-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding:8px 12px;border-radius:12px;background:rgba(15,23,42,.62);border:1px solid rgba(99,102,241,.32)}
+  .rm-label{font-size:12px;color:#cbd5e1;font-weight:500}
+  .rm-hint{font-size:11px;color:#94a3b8}
+  .rm-seg{display:inline-flex;gap:6px;flex-wrap:wrap}
+  .rm-btn{padding:6px 11px;border-radius:9px;border:1px solid #334155;background:var(--surface-secondary);color:#cbd5e1;font-size:11px;font-weight:600;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .15s}
+  .rm-btn:hover{color:#fff;border-color:rgba(129,140,248,.6)}
+  .rm-btn.active{background:linear-gradient(135deg,#6366f1 0%,#06b6d4 100%);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(99,102,241,.28)}
   /* 5-Sahne Çoklu Üretim Kuyruğu */
   .rq-box{margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(10,15,29,.65);border:1px solid var(--line-card);display:flex;flex-direction:column;gap:8px}
   .rq-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -1010,6 +1018,16 @@
       <span class="auto-var-seed" data-auto-var-seed>Otomatik tohum hazırlanıyor…</span>
       <button type="button" class="auto-var-btn" onclick="rollAutoVariationSeed(true)">Yeni Varyasyon Üret</button>
     </div>
+    <div class="rm-bar">
+      <div>
+        <div class="rm-label">Sahne Üretim Modu</div>
+        <div class="rm-hint" data-rm-hint>Standart Ken Burns veya ücretsiz sınırsız çok katmanlı yerel animasyon.</div>
+      </div>
+      <div class="rm-seg">
+        <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
+        <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
+      </div>
+    </div>
     <button class="tool-btn" type="button" id="docBuildBtn" onclick="runDocumentary()" style="margin-top:12px">Belgeseli Üret ve Kaydet</button>
     <div class="tool-desc" style="margin-top:10px">Aktif Gemini anahtarı Araçlar → Gemini listesinden gelir. Görseller Pollinations ile 1080×1920 üretilir. Çıktı: <code>C:\Users\DELL\Videos\Viral Atölyesi İndirilenler\mix\</code></div>
     <div class="tool-result" id="docMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
@@ -1270,6 +1288,16 @@
           </label>
           <button class="tool-btn" type="button" id="reelSpeakBtn" style="width:auto" onclick="voiceReelScenes()">Seslendir (ElevenLabs)</button>
         </div>
+        <div class="rm-bar">
+          <div>
+            <div class="rm-label">Sahne Üretim Modu</div>
+            <div class="rm-hint" data-rm-hint>Standart Ken Burns veya ücretsiz sınırsız çok katmanlı yerel animasyon.</div>
+          </div>
+          <div class="rm-seg">
+            <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
+            <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
+          </div>
+        </div>
         <button class="tool-btn mcc-primary" type="button" id="reelQueueAddBtn" onclick="enqueueReelScenes()" style="margin-top:12px">Üret · Kuyruğa Ekle</button>
         <audio id="reelSceneAudio" controls style="display:none;width:100%;margin-top:10px"></audio>
         <div class="tool-result" id="reelSceneMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
@@ -1328,6 +1356,16 @@
         <span class="auto-var-seed" data-auto-var-seed>Otomatik tohum hazırlanıyor…</span>
         <button type="button" class="auto-var-btn" onclick="rollAutoVariationSeed(true)">Yeni Varyasyon Üret</button>
       </div>
+      <div class="rm-bar">
+        <div>
+          <div class="rm-label">Sahne Üretim Modu</div>
+          <div class="rm-hint" data-rm-hint>Standart Ken Burns veya ücretsiz sınırsız çok katmanlı yerel animasyon.</div>
+        </div>
+        <div class="rm-seg">
+          <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
+          <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
+        </div>
+      </div>
       <button class="tool-btn" type="button" id="reelBuildBtn" onclick="runReel()" style="margin-top:12px">Reels videosunu üret ve kaydet</button>
       <div id="reelProgress" style="display:none;margin-top:12px">
         <div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted);margin-bottom:6px">
@@ -1385,6 +1423,16 @@
       <span class="auto-var-badge"><span class="auto-var-dot"></span>Rastgele Varyasyon: Aktif</span>
       <span class="auto-var-seed" data-auto-var-seed>Otomatik tohum hazırlanıyor…</span>
       <button type="button" class="auto-var-btn" onclick="rollAutoVariationSeed(true)">Yeni Varyasyon Üret</button>
+    </div>
+    <div class="rm-bar" style="margin:6px 0 10px">
+      <div>
+        <div class="rm-label">Sahne Üretim Modu</div>
+        <div class="rm-hint" data-rm-hint>Standart Ken Burns veya ücretsiz sınırsız çok katmanlı yerel animasyon.</div>
+      </div>
+      <div class="rm-seg">
+        <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
+        <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
+      </div>
     </div>
     <div id="wikiQueueLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
     <div id="wikiMsg" style="font-size:12px;color:var(--muted);min-height:18px"></div>
@@ -4133,6 +4181,7 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           brand_voice: item.channel,
           author_draft: item.authorDraft === true,
           variation_seed: variationSeed,
+          render_mode: item.renderMode || getSelectedRenderMode(),
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
@@ -5520,6 +5569,7 @@ async function runDocumentary() {
           reddit_id: redditId,
           voice_id: voiceId,
           variation_seed: variationSeed,
+          render_mode: getSelectedRenderMode(),
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved()
         })
@@ -5949,6 +5999,7 @@ async function runReel() {
         voice_id: "",
         brand_voice: channel,
         variation_seed: variationSeed,
+        render_mode: getSelectedRenderMode(),
         gemini_api_key: keys[i],
         elevenlabs_api_key: docElevenKeySaved(),
         frame_after: true,
@@ -10738,6 +10789,7 @@ function renderReelQueue() {
         "<div class=\"rq-top\">" +
           "<span class=\"rq-order\">#" + item.order + "</span>" +
           "<span class=\"tf-pill\">" + tfEsc(nicheTag) + "</span>" +
+          (item.renderMode === "animated" ? "<span class=\"tf-pill custom\">Yerel Animasyon</span>" : "") +
           "<span class=\"rq-name\">" + tfEsc(item.title) + "</span>" +
           reelQueueStatusBadge(item) +
         "</div>" +
@@ -10823,6 +10875,7 @@ function enqueueReelScenes() {
     musicMood: (reelPlan && reelPlan.music_mood) || ((channel === "therapy" || channel === "chaos") ? "science" : "mystery"),
     fallbackHook: String((document.getElementById("reelFrameHook") || {}).value || "").trim(),
     fallbackCaption: String((document.getElementById("reelFrameCaption") || {}).value || "").trim(),
+    renderMode: getSelectedRenderMode(),
     dailyFactId: dailyFactId,
     dailyFactChannel: dailyFactChannel,
     wasUsedBefore: wasUsedBefore,
@@ -10893,6 +10946,7 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           brand_voice: item.channel,
           author_draft: true,
           variation_seed: variationSeed,
+          render_mode: item.renderMode || getSelectedRenderMode(),
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
@@ -11008,6 +11062,36 @@ async function runReelQueue() {
   }
 }
 
+const RENDER_MODE_STORAGE_KEY = "va_render_mode_v1";
+
+function getSelectedRenderMode() {
+  try {
+    const saved = localStorage.getItem(RENDER_MODE_STORAGE_KEY);
+    return saved === "animated" ? "animated" : "kenburns";
+  } catch (e) {
+    return "kenburns";
+  }
+}
+
+function setSelectedRenderMode(mode) {
+  const clean = mode === "animated" ? "animated" : "kenburns";
+  try { localStorage.setItem(RENDER_MODE_STORAGE_KEY, clean); } catch (e) {}
+  syncRenderModeUi();
+}
+
+function syncRenderModeUi() {
+  const mode = getSelectedRenderMode();
+  document.querySelectorAll("[data-rm-opt]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-rm-opt") === mode);
+  });
+  const hint = mode === "animated"
+    ? "Aktif: Yerel Animasyonlu (ücretsiz · sınırsız · paralaks, odak ışığı, katman kayması ve ilerleme şeridi)."
+    : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
+  document.querySelectorAll("[data-rm-hint]").forEach((el) => {
+    el.textContent = hint;
+  });
+}
+
 let autoVariationSeed = "";
 
 function makeAutoVariationSeed() {
@@ -11057,6 +11141,7 @@ function initTherapyDailyFactUi() {
   renderMythsDailyUi();
   renderReelQueue();
   rollAutoVariationSeed(false);
+  syncRenderModeUi();
 }
 
 /* ============================================================

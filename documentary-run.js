@@ -12,6 +12,7 @@ const vision = require('./documentary-vision');
 const reelQuality = require('./reel-quality');
 const therapyIntro = require('./therapy-intro');
 const variationLib = require('./documentary-variation');
+const sceneAnimator = require('./local-scene-animator');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -546,16 +547,75 @@ async function produceRecipe(opts, config, deps) {
       shot.motion_zoom = spec.zoom;
     }
   });
+  const renderMode = sceneAnimator.normalizeRenderMode(opts.renderMode);
+  const animationPlan = renderMode === 'animated'
+    ? sceneAnimator.buildAnimationPlan(
+      clock.shots.map((shot) => {
+        const sc = plan.scenes[shot.scene] || {};
+        return {
+          narration: sc.narration || '',
+          anchor_words: shot.anchor_words || '',
+          visual_prompt: shot.visual_prompt || ''
+        };
+      }),
+      { seed: appliedVariation.seed, channel: selected }
+    )
+    : null;
+  if (animationPlan) {
+    appliedVariation.render_mode = 'animated';
+    appliedVariation.animated_scenes = animationPlan.scenes;
+    appliedVariation.animated_summary = animationPlan.summary;
+  } else {
+    appliedVariation.render_mode = 'kenburns';
+  }
   job.writeJson(dir, 'variation.json', appliedVariation);
-  console.log(`[belgesel] varyasyon seed=${appliedVariation.seed} hareketler=${appliedVariation.motionSummary} gecisler=${appliedVariation.transitionSummary}`);
+  console.log(
+    `[belgesel] varyasyon seed=${appliedVariation.seed} mod=${appliedVariation.render_mode}` +
+    ` hareketler=${appliedVariation.motionSummary} gecisler=${appliedVariation.transitionSummary}` +
+    (animationPlan ? ` animasyon=${animationPlan.summary}` : '')
+  );
 
   const segments = [];
+  let animatedUsedCount = 0;
+  let animatedFallbackCount = 0;
   for (let i = 0; i < clock.shots.length; i++) {
     const shot = clock.shots[i];
     const duration = renderDurations[i];
+    const photoPath = path.join(dir, 'images', `shot_${i}.jpg`);
     const segment = path.join(dir, 'images', `shot_${i}.mp4`);
-    await ffmpeg(ffmpegBin, stillArgs(path.join(dir, 'images', `shot_${i}.jpg`), segment, duration, shot.motion, config.layout, shot.motion_zoom));
+    let renderedAnimated = false;
+    if (animationPlan && animationPlan.scenes[i]) {
+      const animSpec = animationPlan.scenes[i];
+      try {
+        await sceneAnimator.renderAnimatedScene({
+          workDir: dir,
+          image: photoPath,
+          dest: segment,
+          duration,
+          archetype: animSpec.archetype,
+          direction: animSpec.direction,
+          channel: selected,
+          sceneIndex: i,
+          totalScenes: clock.shots.length,
+          runFfmpeg: (args) => ffmpeg(ffmpegBin, args)
+        });
+        renderedAnimated = true;
+        animatedUsedCount++;
+      } catch (err) {
+        animatedFallbackCount++;
+        const msg = String(err && err.message || 'yerel animasyon hatası').slice(0, 160);
+        console.warn(`[belgesel] yerel animasyon atlandı (shot_${i}), güvenli Ken Burns yedeğine düşüldü: ${msg}`);
+      }
+    }
+    if (!renderedAnimated) {
+      await ffmpeg(ffmpegBin, stillArgs(photoPath, segment, duration, shot.motion, config.layout, shot.motion_zoom));
+    }
     segments.push(segment);
+  }
+  if (animationPlan) {
+    appliedVariation.animated_rendered = animatedUsedCount;
+    appliedVariation.animated_fallbacks = animatedFallbackCount;
+    job.writeJson(dir, 'variation.json', appliedVariation);
   }
   const listPath = path.join(dir, 'list.txt');
   fs.writeFileSync(listPath, segments.map((file) => `file '${file.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));

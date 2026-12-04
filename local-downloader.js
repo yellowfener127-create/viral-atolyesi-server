@@ -2867,6 +2867,7 @@ app.post('/documentary', async (req, res) => {
       ttsModel: brandNarration ? brandNarration.modelId : '',
       authorDraft: authorDraft,
       variationSeed: String(req.body?.variation_seed || req.body?.variationSeed || '').trim(),
+      renderMode: String(req.body?.render_mode || req.body?.renderMode || 'kenburns').trim(),
       jobDir: req.body?.job_dir ? path.join(JOBS_ROOT, path.basename(String(req.body.job_dir))) : undefined,
       fromStage: req.body?.from_stage || undefined,
       onlyScene: Number.isInteger(req.body?.scene) ? req.body.scene : undefined,

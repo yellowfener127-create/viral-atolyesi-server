@@ -282,7 +282,11 @@ function summarizeVariation(plan) {
       duration: t.duration
     })),
     chaos_niche: plan.chaos_niche || undefined,
-    summary: `#${plan.seed} · Hareket: ${scenes.map((s) => MOTION_LABELS[s.motion] || s.motion).join(' → ')}` +
+    render_mode: plan.render_mode || 'kenburns',
+    animated_summary: plan.animated_summary || undefined,
+    summary: `#${plan.seed}` +
+      (plan.render_mode === 'animated' ? ' · Yerel Animasyon' : '') +
+      ` · Hareket: ${scenes.map((s) => MOTION_LABELS[s.motion] || s.motion).join(' → ')}` +
       (transitions.length
         ? ` | Geçiş: ${transitions.map((t) => (t.type === 'cut' ? 'Kesme' : `${TRANSITION_LABELS[t.type] || t.type} ${t.duration.toFixed(2)}s`)).join(', ')}`
         : '') +
