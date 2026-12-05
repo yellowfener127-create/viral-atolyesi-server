@@ -38,12 +38,12 @@ const SAFE_ZONES = Object.freeze({
 const FREEFORM_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
   xMax: 960,
-  yMin: 376,
-  yMax: 1440,
+  yMin: 150,
+  yMax: 1450,
   width: 896,
-  height: 1064,
+  height: 1300,
   rightMargin: 120,
-  bottomMargin: 480
+  bottomMargin: 470
 });
 
 const REQUIRED_PACKAGES = Object.freeze([
@@ -193,8 +193,13 @@ function buildRemotionProps(storyboard, opts) {
     : artDirector.buildLocalArtDirection({
       storyboard: alignedSb,
       topic: alignedSb.topic,
-      channel: alignedSb.channel
+      channel: alignedSb.channel,
+      lang: options.lang || alignedSb.lang
     });
+  const videoLang = art.lang || artDirector.detectLanguage(
+    `${alignedSb.topic || ''} ${alignedSb.blocks.map((b) => (b && b.narration_excerpt) || '').join(' ')}`,
+    options.lang || alignedSb.lang
+  );
   const pal = artDirector.ensureReadablePalette(art.palette, art.theme_preset);
   const theme = {
     preset: art.theme_preset,
@@ -216,6 +221,27 @@ function buildRemotionProps(storyboard, opts) {
 
   let frameCursor = 0;
   const totalTargetFrames = Math.max(fps, Math.round(sync.totalDuration * fps));
+  const fallbackPool = artDirector.DIVERSE_FALLBACK_MOTIFS || [
+    'spark_gear', 'nerve_signal', 'breath_lungs', 'lightbulb', 'clock_anim',
+    'eye_perception', 'scale_balance', 'magnet_focus', 'comparison_bars', 'process_timeline'
+  ];
+  const usedObjectMotifs = new Set();
+  let prevObjectMotif = '';
+
+  const pickFreshObjectMotif = (preferredList, idx) => {
+    for (const m of preferredList) {
+      const clean = String(m || '').trim();
+      if (clean && clean !== 'smart_emblem' && clean !== 'character' && clean !== 'badge' && clean !== prevObjectMotif) {
+        return clean;
+      }
+    }
+    for (let offset = 0; offset < fallbackPool.length; offset++) {
+      const cand = fallbackPool[(idx + offset) % fallbackPool.length];
+      if (cand !== prevObjectMotif && !usedObjectMotifs.has(cand)) return cand;
+    }
+    const alt = fallbackPool[idx % fallbackPool.length];
+    return alt === prevObjectMotif ? fallbackPool[(idx + 1) % fallbackPool.length] : alt;
+  };
 
   const blocks = alignedSb.blocks.map((b, idx) => {
     const isLast = idx === alignedSb.blocks.length - 1;
@@ -275,24 +301,48 @@ function buildRemotionProps(storyboard, opts) {
     const phraseChunks = chunkTokensForKineticFlow(tokens, durationInFrames, fps);
 
     const sceneAccent = artScene.scene_accent || theme.accent_color;
+    const characterEmotion = artScene.character_emotion || artDirector.inferCharacterEmotion(bodyText, idx, alignedSb.blocks.length);
     const resolvedEls = storyboardRenderer.resolveBlockIllustrations(b);
-    let illustrations = resolvedEls.map((el) => ({
+    const rawIllustrations = resolvedEls.map((el) => ({
       motif: el._resolvedMotif || storyboardRenderer.classifyVisualMotif(el, b),
       position: String(el.position || 'center'),
       color: el.color || sceneAccent
     }));
-    // Sanat yönetmeninin konuya özel seçtiği hero/support motifleri önceliklendir (tekdüze veya alakasız motif kalmasın)
-    if (artScene.hero_motif && artScene.hero_motif !== 'smart_emblem') {
-      const hasExplicitElements = Array.isArray(b.elements) && b.elements.length > 0;
-      const hasStrong = hasExplicitElements && illustrations.some((il) => il.motif !== 'smart_emblem' && il.motif !== 'badge' && il.motif !== 'process_timeline');
-      if (!hasStrong) {
-        illustrations = [
-          { motif: artScene.hero_motif, position: 'left', color: sceneAccent },
-          ...(artScene.support_motif ? [{ motif: artScene.support_motif, position: 'right', color: theme.secondary_color }] : [])
-        ];
-      } else if (illustrations.length === 1 && artScene.support_motif && artScene.support_motif !== illustrations[0].motif) {
-        illustrations.push({ motif: artScene.support_motif, position: 'right', color: theme.secondary_color });
-      }
+
+    const rawElements = Array.isArray(b.elements) ? b.elements : [];
+    const hasCharacter =
+      rawIllustrations.some((il) => il.motif === 'character') ||
+      rawElements.some((el) => el && (el.kind === 'character' || el.type === 'character'));
+    const explicitObjects = rawIllustrations
+      .map((il) => il.motif)
+      .filter((m) => m && m !== 'character' && m !== 'smart_emblem' && m !== 'badge');
+
+    // Her sahnede tekrar eden düz elmas (smart_emblem) yerine anlatılan kavrama özel,
+    // ardışık tekrar etmeyen nesne/simge seç; karakter sürekliliğini ise canlı ifadeyle koru.
+    const primaryObject = pickFreshObjectMotif(
+      [artScene.hero_motif, ...explicitObjects, artScene.support_motif],
+      idx
+    );
+    usedObjectMotifs.add(primaryObject);
+    prevObjectMotif = primaryObject;
+
+    let illustrations;
+    if (hasCharacter) {
+      illustrations = [
+        { motif: 'character', position: 'left', color: sceneAccent, emotion: characterEmotion },
+        { motif: primaryObject, position: 'right', color: theme.secondary_color }
+      ];
+    } else {
+      const secondaryObject = pickFreshObjectMotif(
+        [artScene.support_motif, ...explicitObjects.filter((m) => m !== primaryObject)],
+        idx + 2
+      );
+      illustrations = [
+        { motif: primaryObject, position: 'left', color: sceneAccent },
+        ...(secondaryObject && secondaryObject !== primaryObject
+          ? [{ motif: secondaryObject, position: 'right', color: theme.secondary_color }]
+          : [])
+      ];
     }
 
     return {
@@ -309,6 +359,7 @@ function buildRemotionProps(storyboard, opts) {
       card_type: (b.layout && b.layout.card_type) || 'diagram_stage',
       accent_color: sceneAccent,
       scene_bg_tint: artScene.scene_bg_tint || theme.bg_secondary,
+      character_emotion: characterEmotion,
       callout_badge: artScene.callout_badge || '',
       action_tags: Array.isArray(artScene.action_tags) ? artScene.action_tags : [],
       card_color: theme.surface_bg,
@@ -326,6 +377,7 @@ function buildRemotionProps(storyboard, opts) {
   const totalFrames = Math.max(fps, frameCursor);
   return {
     fps,
+    lang: videoLang,
     totalFrames,
     totalDuration: Number((totalFrames / fps).toFixed(3)),
     theme,
@@ -334,6 +386,7 @@ function buildRemotionProps(storyboard, opts) {
       theme_preset: art.theme_preset,
       theme_label: art.theme_label,
       source: art.source,
+      lang: videoLang,
       is_dark: pal.is_dark,
       bg_texture: pal.bg_texture
     },

@@ -2989,13 +2989,9 @@ app.get('/documentary-active', (req, res) => {
   });
 });
 
-async function frameReelToBrand(inFile, brand, hookText, captionText) {
+async function frameReelToBrand(inFile, brand, _hookText, captionText) {
   const brandDir = getBrandDir(brand);
   fs.mkdirSync(brandDir, { recursive: true });
-  const rawDur = await probeDurationSec(inFile);
-  const inDur = Math.max(1, Math.min(Number(rawDur) || 20, 600));
-  const hasAudio = await probeHasAudio(inFile);
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-reel-frame-'));
   const stem = captionAsFileStem(captionText) || String(captionText || '').trim() || `reel_${Date.now()}`;
   const nameCap = /CC BY-SA/i.test(stem) ? 240 : 160;
   const filenameBase = (safeName(stem).replace(/[. ]+$/g, '') || `reel_${Date.now()}`).slice(0, nameCap);
@@ -3003,45 +2999,15 @@ async function frameReelToBrand(inFile, brand, hookText, captionText) {
   if (fs.existsSync(framed)) {
     framed = path.join(brandDir, `${filenameBase.replace(/\.mp4$/i, '')}_${Date.now()}.mp4`);
   }
-  const hook = {
-    text: reelQuality.softenHook(hookText).slice(0, 120),
-    bannerY: 0,
-    y: 95,
-    boxOpacity: 1,
-    color: null
-  };
-  try {
-    const plan = await crush.buildCrushRenderPlan({
-      inFile,
-      wmFile: '',
-      frameOnly: true,
-      musicFile: null,
-      brand,
-      outW: 1080,
-      outH: 1920,
-      sourceDurSec: inDur,
-      maxDurationSec: 600,
-      hook,
-      coverBox: null,
-      manual_blur_rects: [],
-      manual_start_sec: 0,
-      manualBlurRefW: crush.MANUAL_BLUR_REF_W,
-      manualBlurRefH: crush.MANUAL_BLUR_REF_H,
-      hasAudio,
-      ffmpegPath: 'ffmpeg',
-      ffprobePath: 'ffprobe',
-      useRubberband: false,
-      tmpDir
-    });
-    await run('ffmpeg', [...plan.ffmpegArgsTail, framed], { timeoutMs: 8 * 60 * 1000 });
-    const fullCaption = String(captionText || '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (fullCaption) {
-      try { fs.writeFileSync(`${framed}.caption.txt`, fullCaption, 'utf8'); } catch {}
-    }
-    return { savedTo: brandDir, file: path.basename(framed), absPath: framed };
-  } finally {
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  // Üst sabit hook başlığı yazdırma işlemi kaldırıldı:
+  // Hâlihazırda 1080x1920 30fps ve -14 LUFS mastering yapılmış video kayıpsız olarak
+  // marka yayın klasörüne alınır ve tam açıklaması (.caption.txt) yanına kaydedilir.
+  await fs.promises.copyFile(inFile, framed);
+  const fullCaption = String(captionText || '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (fullCaption) {
+    try { fs.writeFileSync(`${framed}.caption.txt`, fullCaption, 'utf8'); } catch {}
   }
+  return { savedTo: brandDir, file: path.basename(framed), absPath: framed };
 }
 
 app.post('/documentary', async (req, res) => {

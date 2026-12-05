@@ -84,11 +84,11 @@ test('chunkTokensForKineticFlow splits spoken blocks into audio-synced 3-5 word 
   assert.ok(keyTok && keyTok.isHighlighted && keyTok.audioSynced, 'keywords audio-synced');
 });
 
-test('FREEFORM_SAFE_BOUNDS protects Reels/Shorts/TikTok right, bottom, and top hook margins', () => {
+test('FREEFORM_SAFE_BOUNDS protects Reels/Shorts/TikTok right, bottom, and top status-bar margins', () => {
   const b = remotionRenderer.FREEFORM_SAFE_BOUNDS;
   assert.ok(b.xMin >= 60);
   assert.ok(1080 - b.xMax >= 120, 'right UI button margin >= 120px');
-  assert.ok(b.yMin >= 370, 'top fixed hook margin >= 370px');
+  assert.ok(b.yMin >= 120, 'top status-bar safe margin >= 120px (fixed top hook banner removed)');
   assert.ok(1920 - b.yMax >= 450, 'bottom platform UI margin >= 450px');
 });
 

@@ -5,12 +5,12 @@ import { IllustrationMotif } from './VectorIllustrations.jsx';
 export const FREEFORM_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
   xMax: 960,
-  yMin: 376,
-  yMax: 1440,
+  yMin: 150,
+  yMax: 1450,
   width: 896,
-  height: 1064,
+  height: 1300,
   rightMargin: 120,
-  bottomMargin: 480
+  bottomMargin: 470
 });
 
 export const DEFAULT_STORYBOARD_PROPS = {
@@ -201,7 +201,7 @@ const DynamicAtmosphereBackdrop = ({ frame, fps, theme }) => {
       {/* Ambient floating light particles */}
       {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
         const px = 64 + ((i * 137) % 920) + Math.sin(t * 1.7 + i * 1.1) * 34;
-        const py = 1860 - ((t * (66 + i * 11) + i * 220) % 1500);
+        const py = 1860 - ((t * (66 + i * 11) + i * 220) % 1700);
         const sz = 7 + (i % 3) * 4;
         return (
           <div
@@ -219,6 +219,25 @@ const DynamicAtmosphereBackdrop = ({ frame, fps, theme }) => {
           />
         );
       })}
+
+      {/* Atmospheric lower horizon wave for visual depth below platform safe zone (zero text) */}
+      <svg
+        viewBox="0 0 1080 460"
+        width="1080"
+        height="460"
+        style={{ position: 'absolute', left: 0, bottom: 0, opacity: isDark ? 0.28 : 0.16, pointerEvents: 'none' }}
+      >
+        <path
+          d={`M -40 ${160 + Math.sin(t * 1.3) * 20} Q 290 ${70 - Math.cos(t * 1.1) * 22} 560 ${150 + Math.sin(t * 1.2) * 18} T 1120 ${120 + Math.cos(t * 1.3) * 18} L 1120 460 L -40 460 Z`}
+          fill={accent}
+          opacity="0.38"
+        />
+        <path
+          d={`M -40 ${250 - Math.sin(t * 1.0) * 18} Q 360 ${320 + Math.cos(t * 1.2) * 20} 720 ${230 - Math.sin(t * 1.1) * 16} T 1120 260 L 1120 460 L -40 460 Z`}
+          fill={secondary}
+          opacity="0.34"
+        />
+      </svg>
     </AbsoluteFill>
   );
 };
@@ -328,7 +347,7 @@ const KineticPhraseBlock = ({
   }
   const localFrame = Math.max(0, frame - (active.fromFrame || 0));
   const chunkEnter = spring({ frame: localFrame, fps, config: { damping: 14, stiffness: 170 } });
-  const riseY = (1 - chunkEnter) * 26;
+  const riseY = (1 - chunkEnter) * 20;
 
   return (
     <div
@@ -339,7 +358,7 @@ const KineticPhraseBlock = ({
         justifyContent: align === 'left' ? 'flex-start' : 'center',
         gap: '12px 15px',
         transform: `translateY(${riseY.toFixed(1)}px)`,
-        opacity: Math.min(1, chunkEnter * 1.4),
+        opacity: 0.28 + 0.72 * Math.min(1, chunkEnter * 1.6),
         width: '100%'
       }}
     >
@@ -385,8 +404,9 @@ const KineticPhraseBlock = ({
 
 /**
  * Şablonsuz, sahneye göre özgürce değişen 5 tam ekran açık kompozisyon düzeni.
+ * Sabit üst hook başlığı kaldırıldığı için sahne ferah dikey kanvası dengeli doldurur;
  * TÜM metin ve kritik öğeler Reels/Shorts/TikTok güvenli alanı içinde kalır
- * (x: 64..960, y: 376..1440 => sağ >= 120px, alt >= 480px, üst >= 376px).
+ * (x: 64..960, y: 150..1450 => sağ >= 120px, alt >= 470px, üst >= 150px).
  */
 const FreeformScene = ({ block, theme }) => {
   const frame = useCurrentFrame();
@@ -418,12 +438,66 @@ const FreeformScene = ({ block, theme }) => {
     : (block.callout_badge ? [{ text: block.callout_badge, kind: 'status' }] : []);
 
   const illustrations = Array.isArray(block.illustrations) ? block.illustrations : [];
-  const primaryIl = illustrations[0] || { motif: 'smart_emblem', color: accent };
+  const primaryIl = illustrations[0] || { motif: 'spark_gear', color: accent };
   const secondaryIl = illustrations.find((il, i) => i > 0 && il.motif !== 'badge') || null;
+  const emotion = primaryIl.emotion || block.character_emotion || 'curious';
   const fullWidthMotif = primaryIl.motif === 'traffic_scene' || primaryIl.motif === 'process_timeline';
 
   const safeLeft = FREEFORM_SAFE_BOUNDS.xMin;
   const safeW = FREEFORM_SAFE_BOUNDS.width;
+
+  const renderDualStage = (primaryWidth = '50%', secondaryWidth = '48%') => {
+    if (fullWidthMotif || !secondaryIl) {
+      return (
+        <div style={{ width: '96%', height: '94%', position: 'relative', zIndex: 2 }}>
+          <IllustrationMotif
+            motif={primaryIl.motif}
+            frame={frame}
+            fps={fps}
+            accent={primaryIl.color || accent}
+            secondary={secondary}
+            emotion={emotion}
+          />
+        </div>
+      );
+    }
+    return (
+      <>
+        <div style={{ width: primaryWidth, height: '92%', position: 'relative', zIndex: 2 }}>
+          <IllustrationMotif
+            motif={primaryIl.motif}
+            frame={frame}
+            fps={fps}
+            accent={primaryIl.color || accent}
+            secondary={secondary}
+            emotion={emotion}
+          />
+        </div>
+        {/* Animated energy spark connector between character & changing topic motif */}
+        <svg viewBox="0 0 60 120" width="44" height="88" style={{ flexShrink: 0, zIndex: 2, opacity: 0.72 }}>
+          <path
+            d="M 6 60 Q 30 34 54 60"
+            fill="none"
+            stroke={accent}
+            strokeWidth="4"
+            strokeDasharray="8 8"
+            strokeLinecap="round"
+          />
+          <circle cx={6 + ((t * 44) % 48)} cy={60 - Math.sin(((t * 44) % 48) / 48 * Math.PI) * 14} r="6" fill="#FDE047" />
+        </svg>
+        <div style={{ width: secondaryWidth, height: '88%', position: 'relative', zIndex: 2 }}>
+          <IllustrationMotif
+            motif={secondaryIl.motif}
+            frame={frame}
+            fps={fps}
+            accent={secondaryIl.color || secondary}
+            secondary={accent}
+            emotion={emotion}
+          />
+        </div>
+      </>
+    );
+  };
 
   return (
     <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: "'Segoe UI', Arial, sans-serif" }}>
@@ -433,22 +507,22 @@ const FreeformScene = ({ block, theme }) => {
           style={{
             position: 'absolute',
             inset: 0,
-            background: `radial-gradient(ellipse at 50% 45%, ${block.scene_bg_tint}${isDark ? '72' : '30'} 0%, transparent 72%)`,
+            background: `radial-gradient(ellipse at 50% 42%, ${block.scene_bg_tint}${isDark ? '74' : '30'} 0%, transparent 72%)`,
             pointerEvents: 'none'
           }}
         />
       )}
 
-      {/* 1) HERO CENTER OPEN — Açık, kutusuz büyük merkez illüstrasyon + altta kalın kinetik yazı */}
+      {/* 1) HERO CENTER OPEN — Ferah tam kanvas görsel sahne + altta kalın kinetik yazı */}
       {compMode === 'hero_center_open' && (
         <>
           <div
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 392,
+              top: 175,
               width: safeW,
-              height: 60,
+              height: 64,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -461,48 +535,34 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 472,
+              top: 265,
               width: safeW,
-              height: 460,
+              height: 640,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-evenly',
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 44 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            {/* Open soft halo behind hero (NO rectangular box!) */}
             <div
               style={{
                 position: 'absolute',
-                width: 440,
-                height: 440,
+                width: 560,
+                height: 560,
                 borderRadius: '50%',
-                background: `radial-gradient(circle, ${accent}2E 0%, transparent 70%)`
+                background: `radial-gradient(circle, ${accent}32 0%, ${secondary}12 45%, transparent 72%)`
               }}
             />
-            {fullWidthMotif || !secondaryIl ? (
-              <div style={{ width: '96%', height: '94%', position: 'relative', zIndex: 2 }}>
-                <IllustrationMotif motif={primaryIl.motif} frame={frame} fps={fps} accent={primaryIl.color || accent} secondary={secondary} />
-              </div>
-            ) : (
-              <>
-                <div style={{ width: '56%', height: '92%', position: 'relative', zIndex: 2 }}>
-                  <IllustrationMotif motif={primaryIl.motif} frame={frame} fps={fps} accent={primaryIl.color || accent} secondary={secondary} />
-                </div>
-                <div style={{ width: '38%', height: '78%', position: 'relative', zIndex: 2 }}>
-                  <IllustrationMotif motif={secondaryIl.motif} frame={frame} fps={fps} accent={secondaryIl.color || secondary} secondary={accent} />
-                </div>
-              </>
-            )}
+            {renderDualStage('47%', '47%')}
           </div>
 
           <div
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 970,
+              top: 945,
               width: safeW,
-              height: 390,
+              height: 460,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -517,30 +577,168 @@ const FreeformScene = ({ block, theme }) => {
               hlBg={hlBg}
               hlText={hlText}
               isDark={isDark}
-              fontSize={54}
+              fontSize={58}
             />
           </div>
         </>
       )}
 
-      {/* 2) KINETIC TYPE LEAD — Üstte dev vurgulu kinetik tipografi + altta açık tam genişlik sahne */}
+      {/* 2) KINETIC TYPE LEAD — Üstte dev vurgulu kinetik tipografi + altta geniş açık sahne */}
       {compMode === 'kinetic_type_lead' && (
         <>
           <div
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 396,
+              top: 180,
               width: safeW,
-              height: 340,
+              height: 460,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 22
+              gap: 26
             }}
           >
             <ActionTagStrip tags={tags} frame={frame} fps={fps} hlBg={hlBg} hlText={hlText} />
+            <KineticPhraseBlock
+              chunks={block.phraseChunks}
+              fallbackTokens={block.tokens}
+              frame={frame}
+              fps={fps}
+              textColor={textColor}
+              hlBg={hlBg}
+              hlText={hlText}
+              isDark={isDark}
+              fontSize={60}
+            />
+          </div>
+
+          <div
+            style={{
+              position: 'absolute',
+              left: safeLeft,
+              top: 685,
+              width: safeW,
+              height: 725,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-evenly',
+              transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 56 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                width: 620,
+                height: 460,
+                borderRadius: '50%',
+                background: `radial-gradient(ellipse, ${secondary}32 0%, ${accent}14 48%, transparent 74%)`
+              }}
+            />
+            {renderDualStage('47%', '47%')}
+          </div>
+        </>
+      )}
+
+      {/* 3) SPLIT VERSUS — Tam ekran çift renkli açık karşılaştırma + altta kinetik yazı */}
+      {compMode === 'split_versus' && (
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 140,
+              width: '50%',
+              height: 760,
+              background: `linear-gradient(135deg, ${accent}${isDark ? '26' : '16'} 0%, transparent 80%)`
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              right: 0,
+              top: 140,
+              width: '50%',
+              height: 760,
+              background: `linear-gradient(225deg, ${secondary}${isDark ? '26' : '16'} 0%, transparent 80%)`
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              left: safeLeft + safeW / 2 - 2,
+              top: 205,
+              width: 4,
+              height: 600,
+              borderRadius: 4,
+              background: `linear-gradient(180deg, transparent 0%, ${accent}AA 35%, ${secondary}AA 65%, transparent 100%)`
+            }}
+          />
+
+          <div
+            style={{
+              position: 'absolute',
+              left: safeLeft,
+              top: 195,
+              width: safeW,
+              height: 620,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 32,
+              transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
+            }}
+          >
+            <div style={{ flex: 1, height: '90%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <IllustrationMotif
+                motif={primaryIl.motif}
+                frame={frame}
+                fps={fps}
+                accent={primaryIl.color || accent}
+                secondary={secondary}
+                emotion={emotion}
+              />
+            </div>
+            <div style={{ flex: 1, height: '90%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <IllustrationMotif
+                motif={(secondaryIl && secondaryIl.motif) || 'comparison_bars'}
+                frame={frame}
+                fps={fps}
+                accent={(secondaryIl && secondaryIl.color) || secondary}
+                secondary={accent}
+                emotion={emotion}
+              />
+            </div>
+          </div>
+
+          <div
+            style={{
+              position: 'absolute',
+              left: safeLeft,
+              top: 845,
+              width: safeW,
+              height: 64,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            <ActionTagStrip tags={tags} frame={frame} fps={fps} hlBg={hlBg} hlText={hlText} />
+          </div>
+
+          <div
+            style={{
+              position: 'absolute',
+              left: safeLeft,
+              top: 940,
+              width: safeW,
+              height: 470,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
             <KineticPhraseBlock
               chunks={block.phraseChunks}
               fallbackTokens={block.tokens}
@@ -553,164 +751,19 @@ const FreeformScene = ({ block, theme }) => {
               fontSize={56}
             />
           </div>
-
-          <div
-            style={{
-              position: 'absolute',
-              left: safeLeft,
-              top: 785,
-              width: safeW,
-              height: 540,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-evenly',
-              transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 56 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
-            }}
-          >
-            <div
-              style={{
-                position: 'absolute',
-                width: 520,
-                height: 360,
-                borderRadius: '50%',
-                background: `radial-gradient(ellipse, ${secondary}2E 0%, transparent 72%)`
-              }}
-            />
-            {fullWidthMotif || !secondaryIl ? (
-              <div style={{ width: '96%', height: '92%', position: 'relative', zIndex: 2 }}>
-                <IllustrationMotif motif={primaryIl.motif} frame={frame} fps={fps} accent={primaryIl.color || accent} secondary={secondary} />
-              </div>
-            ) : (
-              <>
-                <div style={{ width: '56%', height: '90%', position: 'relative', zIndex: 2 }}>
-                  <IllustrationMotif motif={primaryIl.motif} frame={frame} fps={fps} accent={primaryIl.color || accent} secondary={secondary} />
-                </div>
-                <div style={{ width: '38%', height: '76%', position: 'relative', zIndex: 2 }}>
-                  <IllustrationMotif motif={secondaryIl.motif} frame={frame} fps={fps} accent={secondaryIl.color || secondary} secondary={accent} />
-                </div>
-              </>
-            )}
-          </div>
         </>
       )}
 
-      {/* 3) SPLIT VERSUS — Tam ekran çift renkli açık karşılaştırma (kutu yok!) + altta kinetik yazı */}
-      {compMode === 'split_versus' && (
-        <>
-          {/* Full-bleed subtle dual-tone split wash */}
-          <div
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 370,
-              width: '50%',
-              height: 580,
-              background: `linear-gradient(135deg, ${accent}${isDark ? '24' : '16'} 0%, transparent 80%)`
-            }}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              right: 0,
-              top: 370,
-              width: '50%',
-              height: 580,
-              background: `linear-gradient(225deg, ${secondary}${isDark ? '24' : '16'} 0%, transparent 80%)`
-            }}
-          />
-          {/* Subtle animated vertical divider beam */}
-          <div
-            style={{
-              position: 'absolute',
-              left: safeLeft + safeW / 2 - 2,
-              top: 430,
-              width: 4,
-              height: 460,
-              borderRadius: 4,
-              background: `linear-gradient(180deg, transparent 0%, ${accent}AA 35%, ${secondary}AA 65%, transparent 100%)`
-            }}
-          />
-
-          <div
-            style={{
-              position: 'absolute',
-              left: safeLeft,
-              top: 430,
-              width: safeW,
-              height: 460,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 36,
-              transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
-            }}
-          >
-            <div style={{ flex: 1, height: '88%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <IllustrationMotif motif={primaryIl.motif} frame={frame} fps={fps} accent={primaryIl.color || accent} secondary={secondary} />
-            </div>
-            <div style={{ flex: 1, height: '88%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <IllustrationMotif
-                motif={(secondaryIl && secondaryIl.motif) || 'comparison_bars'}
-                frame={frame}
-                fps={fps}
-                accent={(secondaryIl && secondaryIl.color) || secondary}
-                secondary={accent}
-              />
-            </div>
-          </div>
-
-          <div
-            style={{
-              position: 'absolute',
-              left: safeLeft,
-              top: 902,
-              width: safeW,
-              height: 62,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <ActionTagStrip tags={tags} frame={frame} fps={fps} hlBg={hlBg} hlText={hlText} />
-          </div>
-
-          <div
-            style={{
-              position: 'absolute',
-              left: safeLeft,
-              top: 985,
-              width: safeW,
-              height: 390,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <KineticPhraseBlock
-              chunks={block.phraseChunks}
-              fallbackTokens={block.tokens}
-              frame={frame}
-              fps={fps}
-              textColor={textColor}
-              hlBg={hlBg}
-              hlText={hlText}
-              isDark={isDark}
-              fontSize={52}
-            />
-          </div>
-        </>
-      )}
-
-      {/* 4) EDITORIAL OFFSET — Asimetrik dergi düzeni: solda açık illüstrasyon, sağda kalın sol-hizalı yazı + etiket */}
+      {/* 4) EDITORIAL OFFSET — Asimetrik dergi düzeni: solda karakter/hero, sağda yazı, altta geniş konu sahnesi */}
       {compMode === 'editorial_offset' && (
         <>
           <div
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 430,
+              top: 190,
               width: 430,
-              height: 540,
+              height: 635,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -720,14 +773,21 @@ const FreeformScene = ({ block, theme }) => {
             <div
               style={{
                 position: 'absolute',
-                width: 390,
-                height: 390,
+                width: 420,
+                height: 420,
                 borderRadius: '50%',
-                background: `radial-gradient(circle, ${accent}32 0%, transparent 72%)`
+                background: `radial-gradient(circle, ${accent}34 0%, transparent 72%)`
               }}
             />
-            <div style={{ width: '96%', height: '86%', position: 'relative', zIndex: 2 }}>
-              <IllustrationMotif motif={primaryIl.motif} frame={frame} fps={fps} accent={primaryIl.color || accent} secondary={secondary} />
+            <div style={{ width: '98%', height: '90%', position: 'relative', zIndex: 2 }}>
+              <IllustrationMotif
+                motif={primaryIl.motif}
+                frame={frame}
+                fps={fps}
+                accent={primaryIl.color || accent}
+                secondary={secondary}
+                emotion={emotion}
+              />
             </div>
           </div>
 
@@ -735,9 +795,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft + 458,
-              top: 450,
+              top: 210,
               width: safeW - 458,
-              height: 520,
+              height: 605,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'flex-start',
@@ -756,78 +816,91 @@ const FreeformScene = ({ block, theme }) => {
               hlText={hlText}
               isDark={isDark}
               align="left"
-              fontSize={46}
+              fontSize={48}
             />
           </div>
 
-          {/* Open subtle kinetic accent wave/support below (strictly inside y<=1380) */}
-          {secondaryIl && (
+          {/* Lower wide visual stage filling the bottom-middle canvas richly */}
+          <div
+            style={{
+              position: 'absolute',
+              left: safeLeft + 24,
+              top: 875,
+              width: safeW - 48,
+              height: 535,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
             <div
               style={{
                 position: 'absolute',
-                left: safeLeft + 110,
-                top: 1020,
-                width: safeW - 220,
-                height: 330,
-                opacity: 0.92,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
+                width: 560,
+                height: 360,
+                borderRadius: '50%',
+                background: `radial-gradient(ellipse, ${secondary}2E 0%, transparent 72%)`
               }}
-            >
-              <IllustrationMotif motif={secondaryIl.motif} frame={frame} fps={fps} accent={secondaryIl.color || secondary} secondary={accent} />
+            />
+            <div style={{ width: '92%', height: '92%', position: 'relative', zIndex: 2 }}>
+              <IllustrationMotif
+                motif={(secondaryIl && secondaryIl.motif) || 'spark_gear'}
+                frame={frame}
+                fps={fps}
+                accent={(secondaryIl && secondaryIl.color) || secondary}
+                secondary={accent}
+                emotion={emotion}
+              />
             </div>
-          )}
+          </div>
         </>
       )}
 
-      {/* 5) FOCUS CALLOUT — Açık kanvas üzerinde dramatik odak halkası + sahneye gömülü yazı */}
+      {/* 5) FOCUS CALLOUT — Açık kanvas üzerinde dramatik odak halkası + karakter & konu sahnesi + altta yazı */}
       {compMode === 'focus_callout' && (
         <>
           <div
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 410,
+              top: 185,
               width: safeW,
-              height: 510,
+              height: 655,
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
+              justifyContent: 'space-evenly',
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
             <div
               style={{
                 position: 'absolute',
-                width: 470,
-                height: 470,
+                width: 580,
+                height: 580,
                 borderRadius: '50%',
-                background: `radial-gradient(circle, ${accent}38 0%, ${secondary}18 45%, transparent 72%)`
+                background: `radial-gradient(circle, ${accent}38 0%, ${secondary}1A 48%, transparent 74%)`
               }}
             />
             <div
               style={{
                 position: 'absolute',
-                width: 430,
-                height: 430,
+                width: 540,
+                height: 540,
                 borderRadius: '50%',
-                border: `3px dashed ${accent}52`,
+                border: `3.5px dashed ${accent}58`,
                 transform: `rotate(${(t * 16).toFixed(1)}deg)`
               }}
             />
-            <div style={{ width: '80%', height: '84%', position: 'relative', zIndex: 2 }}>
-              <IllustrationMotif motif={primaryIl.motif} frame={frame} fps={fps} accent={primaryIl.color || accent} secondary={secondary} />
-            </div>
+            {renderDualStage('47%', '47%')}
           </div>
 
           <div
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 932,
+              top: 868,
               width: safeW,
-              height: 58,
+              height: 64,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -840,9 +913,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 1012,
+              top: 960,
               width: safeW,
-              height: 360,
+              height: 455,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -857,7 +930,7 @@ const FreeformScene = ({ block, theme }) => {
               hlBg={hlBg}
               hlText={hlText}
               isDark={isDark}
-              fontSize={54}
+              fontSize={58}
             />
           </div>
         </>

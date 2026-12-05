@@ -155,6 +155,27 @@ const ACTION_TAG_KINDS = Object.freeze([
   'direction'
 ]);
 
+const CHARACTER_EMOTIONS = Object.freeze([
+  'curious',
+  'amazed',
+  'focused',
+  'calm',
+  'confident'
+]);
+
+const DIVERSE_FALLBACK_MOTIFS = Object.freeze([
+  'spark_gear',
+  'nerve_signal',
+  'breath_lungs',
+  'lightbulb',
+  'clock_anim',
+  'eye_perception',
+  'scale_balance',
+  'magnet_focus',
+  'comparison_bars',
+  'process_timeline'
+]);
+
 const CAMERA_MOTIONS = Object.freeze([
   'slow_push_in',
   'gentle_drift_left',
@@ -194,6 +215,7 @@ const ART_DIRECTION_SCHEMA = Object.freeze({
           scene_bg_tint: { type: 'STRING' },
           hero_motif: { type: 'STRING' },
           support_motif: { type: 'STRING' },
+          character_emotion: { type: 'STRING' },
           callout_badge: { type: 'STRING' },
           action_tags: {
             type: 'ARRAY',
@@ -324,59 +346,135 @@ function pickPresetForTopic(topicText, channel) {
   return 'dark_neon';
 }
 
-function inferCalloutBadge(text, index, total) {
+/**
+ * Videonun anlatım dilini (en / tr) tespit eder.
+ * Açıkça geçilen dil ('tr' | 'en') önceliklidir; yoksa metindeki Türkçe karakter
+ * ve kelimelere göre otomatik algılar (varsayılan İngilizce).
+ */
+function detectLanguage(text, explicitLang) {
+  const exp = String(explicitLang || '').trim().toLowerCase();
+  if (exp === 'tr' || exp === 'turkish') return 'tr';
+  if (exp === 'en' || exp === 'english') return 'en';
+  const s = String(text || '');
+  if (/[çğıöşüÇĞİÖŞÜ]/.test(s)) return 'tr';
+  if (/\b(ve|bir|bu|için|ile|neden|nasıl|gerçek|beyin|kalp|senin|sana|aslında|çünkü|daha|ama|gibi|olarak|değil|kadar)\b/i.test(s)) {
+    return 'tr';
+  }
+  return 'en';
+}
+
+function hasTurkishChars(str) {
+  return /[çğıöşüÇĞİÖŞÜ]/.test(String(str || ''));
+}
+
+function inferCharacterEmotion(text, index, total) {
+  const s = String(text || '').toLowerCase();
+  if (/\b(shock|surpris|instant|actually|secret|never|wow|trick|illusion|şaşır|anında|aslında|sır|hiç|tuzak|illüzyon)\b/i.test(s)) {
+    return 'amazed';
+  }
+  if (/\b(calm|slow|relax|breath|sleep|peace|cold water|gentle|sakin|yavaş|rahat|nefes|uyku|huzur|soğuk su)\b/i.test(s)) {
+    return 'calm';
+  }
+  if (/\b(nerve|brain|signal|science|study|step|mechanism|how|sinir|beyin|sinyal|bilim|adım|mekanizma|nasıl)\b/i.test(s)) {
+    return 'focused';
+  }
+  if (index === total - 1 || /\b(result|therefore|so next time|remember|sonuç|unutma|bu yüzden|artık)\b/i.test(s)) {
+    return 'confident';
+  }
+  return index === 0 ? 'curious' : CHARACTER_EMOTIONS[index % CHARACTER_EMOTIONS.length];
+}
+
+function inferCalloutBadge(text, index, total, lang) {
+  const isTr = detectLanguage(text, lang) === 'tr';
   const s = String(text || '');
   const numMatch = s.match(/\b(\d{1,4}(?:[.,]\d+)?\s*(?:%|x|bpm|yıl|sn|dk|saat|years?|sec|times?|km|miles?))\b/i);
   if (numMatch) return numMatch[1].toUpperCase().slice(0, 14);
-  if (/\b(myth|efsane|yanlış|false)\b/i.test(s)) return 'EFSANE vs GERÇEK';
-  if (/\b(heart|kalp|nabız|ritim|bpm)\b/i.test(s)) return 'RİTİM SENKRONU';
-  if (/\b(brain|beyin|algı|odak|illüzyon)\b/i.test(s)) return 'ALGI FİLTRESİ';
-  if (/\b(honey|bal|arı|petek)\b/i.test(s)) return 'DOĞAL KORUMA';
-  if (/\b(secret|sır|gizli|hidden)\b/i.test(s)) return 'GİZLİ MEKANİZMA';
-  if (index === 0) return 'MERAK KANCASI';
-  if (index === total - 1) return 'ANA ÇIKARIM';
-  return `ADIM 0${index + 1}`;
+  if (/\b(myth|efsane|yanlış|false)\b/i.test(s)) return isTr ? 'EFSANE vs GERÇEK' : 'MYTH vs FACT';
+  if (/\b(cold|ice|icy|splash|freeze|soğuk|buz)\b/i.test(s)) return isTr ? 'SOĞUK REFLEKS' : 'COLD REFLEX';
+  if (/\b(nerve|vagus|reflex|signal|sinir|refleks|sinyal)\b/i.test(s)) return isTr ? 'SİNİR SİNYALİ' : 'NERVE SIGNAL';
+  if (/\b(breath|lung|exhale|nefes|akciğer)\b/i.test(s)) return isTr ? 'NEFES ETKİSİ' : 'CALM BREATH';
+  if (/\b(heart|kalp|nabız|ritim|bpm|pulse)\b/i.test(s)) return isTr ? 'RİTİM SENKRONU' : 'HEART SYNC';
+  if (/\b(brain|beyin|algı|odak|illüzyon|focus)\b/i.test(s)) return isTr ? 'ALGI FİLTRESİ' : 'BRAIN FILTER';
+  if (/\b(honey|bal|arı|petek)\b/i.test(s)) return isTr ? 'DOĞAL KORUMA' : 'NATURAL SHIELD';
+  if (/\b(secret|sır|gizli|hidden)\b/i.test(s)) return isTr ? 'GİZLİ MEKANİZMA' : 'HIDDEN TRIGGER';
+  if (index === 0) return isTr ? 'MERAK KANCASI' : 'WATCH THIS';
+  if (index === total - 1) return isTr ? 'ANA ÇIKARIM' : 'KEY TAKEAWAY';
+  return isTr ? `ADIM 0${index + 1}` : `STEP 0${index + 1}`;
 }
 
 function inferRichMotifFromText(text) {
   const blob = String(text || '').toLowerCase();
-  if (/\b(heart|pulse|rhythm|music|beat|bpm|song|headphone|tempo|kalp|nabız|ritim|müzik|şarkı|kulaklık)\b/i.test(blob)) return 'heart_pulse';
-  if (/\b(space|planet|star|universe|moon|sun|orbit|gravity|cosmos|uzay|gezegen|yıldız|evren|yörünge|yerçekimi)\b/i.test(blob)) return 'cosmos_space';
-  if (/\b(money|price|economy|profit|cost|invest|value|market|coin|para|fiyat|ekonomi|kazanç|maliyet|yatırım|pazarlama)\b/i.test(blob)) return 'money_growth';
-  if (/\b(sleep|dream|night|melatonin|rest|tired|uyku|rüya|gece|dinlen|yorgun)\b/i.test(blob)) return 'sleep_moon';
-  if (/\b(car|cars|traffic|vehicle|road|lane|highway|brake|araba|araç|trafik|şerit|fren)\b/i.test(blob)) return 'traffic_scene';
-  if (/\b(honeycomb|comb|hive|hexagon|petek|kovan|altıgen)\b/i.test(blob)) return 'honeycomb';
-  if (/\b(bee|bees|honey|nectar|jar|arı|bal|nektar|kavanoz)\b/i.test(blob)) return 'bee_honey';
-  if (/\b(shield|protect|bacteria|microbe|germ|spoil|acid|defense|barrier|immune|kalkan|koruma|bakteri|mikrop|asit|bozulma|savunma)\b/i.test(blob)) return 'shield_protect';
-  if (/\b(compare|comparison|myth|fact|vs|chart|graph|bar|percent|ratio|rank|karşılaştır|efsane|gerçek|grafik|sütun|yüzde|oran)\b/i.test(blob)) return 'comparison_bars';
-  if (/\b(process|step|stage|timeline|ancient|egypt|pyramid|tomb|century|history|süreç|adım|aşama|antik|mısır|piramit|tarih|köken)\b/i.test(blob)) return 'process_timeline';
-  if (/\b(water|moisture|evaporat|sugar|crystal|drop|liquid|enzyme|chemistry|su|nem|buhar|şeker|damla|enzim|kimya)\b/i.test(blob)) return 'water_molecule';
-  if (/\b(eye|see|illusion|frequency|focus|attention|notice|filter|pattern|göz|gör|illüzyon|frekans|odak|dikkat|fark|filtre|algı)\b/i.test(blob)) return 'eye_perception';
-  if (/\b(brain|mind|neuron|memory|cognitive|beyin|zihin|nöron|hafıza)\b/i.test(blob)) return 'brain_signal';
-  if (/\b(clock|time|timer|second|minute|saat|zaman|saniye)\b/i.test(blob)) return 'clock_anim';
-  if (/\b(idea|bulb|lightbulb|spark|insight|ampul|fikir)\b/i.test(blob)) return 'lightbulb';
-  if (/\b(word|language|speech|persua|dialogue|quote|bubble|kelime|dil|ikna|iletişim|diyalog|balon)\b/i.test(blob)) return 'word_speech';
-  if (/\b(wave|voice|sound|talk|hear|ses|konuşma|dalga|duy)\b/i.test(blob)) return 'sound_waves';
+  if (/\b(cold|ice|icy|freeze|chill|splash|cool|dive|face)\b|soğuk|buzlu|buz\b|serin|yüzüne/i.test(blob)) return 'cold_splash';
+  if (/\b(nerve|vagus|reflex|signal|impulse|pathway|trigger|autonomic|receptor)\b|sinir|refleks|sinyal|tetik|reseptör/i.test(blob)) return 'nerve_signal';
+  if (/\b(breath|breathe|exhale|inhale|lung|lungs|oxygen|sigh)\b|nefes|akciğer|oksijen|soluk/i.test(blob)) return 'breath_lungs';
+  if (/\b(heart|pulse|rhythm|music|beat|bpm|song|headphone|tempo|calm|slow)\b|kalp|kalbi|nabız|ritim|müzik|şarkı|kulaklık/i.test(blob)) return 'heart_pulse';
+  if (/\b(magnet|pull|attract|habit|crave|dopamine|scroll)\b|mıknatıs|çekim|alışkanlık|dopamin/i.test(blob)) return 'magnet_focus';
+  if (/\b(balance|weigh|risk|reward|tradeoff|choice)\b|denge|terazi|ödül|seçim/i.test(blob)) return 'scale_balance';
+  if (/\b(space|planet|star|universe|moon|sun|orbit|gravity|cosmos)\b|uzay|gezegen|yıldız|evren|yörünge|yerçekimi/i.test(blob)) return 'cosmos_space';
+  if (/\b(money|price|economy|profit|cost|invest|value|market|coin)\b|para|fiyat|ekonomi|kazanç|maliyet|yatırım|pazarlama/i.test(blob)) return 'money_growth';
+  if (/\b(sleep|dream|night|melatonin|rest|tired)\b|uyku|rüya|gece|dinlen|yorgun/i.test(blob)) return 'sleep_moon';
+  if (/\b(car|cars|traffic|vehicle|road|lane|highway|brake)\b|araba|araç|trafik|şerit|fren/i.test(blob)) return 'traffic_scene';
+  if (/\b(honeycomb|comb|hive|hexagon)\b|petek|kovan|altıgen/i.test(blob)) return 'honeycomb';
+  if (/\b(bee|bees|honey|nectar|jar)\b|arı|bal\b|balı|nektar|kavanoz/i.test(blob)) return 'bee_honey';
+  if (/\b(shield|protect|bacteria|microbe|germ|spoil|acid|defense|barrier|immune)\b|kalkan|koruma|bakteri|mikrop|asit|bozulma|savunma/i.test(blob)) return 'shield_protect';
+  if (/\b(compare|comparison|myth|fact|vs|chart|graph|bar|percent|ratio|rank)\b|karşılaştır|efsane|gerçek|grafik|sütun|yüzde|oran/i.test(blob)) return 'comparison_bars';
+  if (/\b(process|step|stage|timeline|ancient|egypt|pyramid|tomb|century|history)\b|süreç|adım|aşama|antik|mısır|piramit|tarih|köken/i.test(blob)) return 'process_timeline';
+  if (/\b(water|moisture|evaporat|sugar|crystal|drop|liquid|enzyme|chemistry)\b|suyu|nem|buhar|şeker|damla|enzim|kimya/i.test(blob)) return 'water_molecule';
+  if (/\b(eye|see|illusion|frequency|focus|attention|notice|filter|pattern)\b|göz|görm|illüzyon|frekans|odak|dikkat|fark|filtre|algı/i.test(blob)) return 'eye_perception';
+  if (/\b(brain|mind|neuron|memory|cognitive)\b|beyin|beyni|zihin|nöron|hafıza/i.test(blob)) return 'brain_signal';
+  if (/\b(clock|time|timer|second|minute)\b|saat|zaman|saniye/i.test(blob)) return 'clock_anim';
+  if (/\b(idea|bulb|lightbulb|spark|insight)\b|ampul|fikir/i.test(blob)) return 'lightbulb';
+  if (/\b(word|language|speech|persua|dialogue|quote|bubble)\b|kelime|ikna|iletişim|diyalog|balon/i.test(blob)) return 'word_speech';
+  if (/\b(wave|voice|sound|talk|hear)\b|sesi|konuşma|dalga|duy/i.test(blob)) return 'sound_waves';
+  if (/\b(mechanism|system|engine|gear|loop|switch|instant|automatic)\b|mekanizma|sistem|çark|döngü|otomatik|anında/i.test(blob)) return 'spark_gear';
   return 'smart_emblem';
 }
 
-function inferActionTags(text, index, total, calloutBadge) {
+function inferActionTags(text, index, total, calloutBadge, lang) {
+  const isTr = detectLanguage(text, lang) === 'tr';
   const s = String(text || '');
   const tags = [];
   const badge = String(calloutBadge || '').trim();
   if (/\b(myth|efsane|yanlış|false|trap|tuzak|trick|kandır|illusion|yanılgı|danger|uyarı|warning|stop)\b/i.test(s)) {
-    tags.push({ text: badge || 'YANILGI', kind: 'warning' });
+    tags.push({ text: badge || (isTr ? 'YANILGI' : 'MYTH'), kind: 'warning' });
     if (/\b(fact|gerçek|truth|actually|aslında)\b/i.test(s)) {
-      tags.push({ text: 'GERÇEK', kind: 'result' });
+      tags.push({ text: isTr ? 'GERÇEK' : 'FACT', kind: 'result' });
     }
-  } else if (/\b(result|sonuç|therefore|demek ki|so |cause|etki|saves|protects|korur|sağlar)\b/i.test(s) || index === total - 1) {
-    tags.push({ text: badge || 'SONUÇ', kind: 'result' });
-  } else if (/\b(how|nasıl|step|adım|then|sonra|next|shifts|değiş|çeker|yönlendir)\b/i.test(s)) {
-    tags.push({ text: badge || 'YÖNLENDİRME', kind: 'direction' });
+  } else if (/\b(result|sonuç|therefore|demek ki|so |cause|etki|saves|protects|calms|slows|korur|sağlar)\b/i.test(s) || index === total - 1) {
+    tags.push({ text: badge || (isTr ? 'SONUÇ' : 'RESULT'), kind: 'result' });
+  } else if (/\b(how|nasıl|step|adım|then|sonra|next|shifts|triggers|değiş|çeker|yönlendir)\b/i.test(s)) {
+    tags.push({ text: badge || (isTr ? 'YÖNLENDİRME' : 'HOW IT WORKS'), kind: 'direction' });
   } else {
-    tags.push({ text: badge || `SAHNE 0${index + 1}`, kind: 'status' });
+    tags.push({ text: badge || (isTr ? `SAHNE 0${index + 1}` : `SCENE 0${index + 1}`), kind: 'status' });
   }
   return tags.slice(0, 2);
+}
+
+function pickDistinctMotif(candidate, prevMotif, usedSet, index) {
+  const clean = String(candidate || '').trim();
+  if (clean && clean !== 'smart_emblem' && clean !== prevMotif) {
+    return clean;
+  }
+  for (let offset = 0; offset < DIVERSE_FALLBACK_MOTIFS.length; offset++) {
+    const pick = DIVERSE_FALLBACK_MOTIFS[(index + offset) % DIVERSE_FALLBACK_MOTIFS.length];
+    if (pick !== prevMotif && !usedSet.has(pick)) return pick;
+  }
+  const alt = DIVERSE_FALLBACK_MOTIFS[index % DIVERSE_FALLBACK_MOTIFS.length];
+  return alt === prevMotif ? DIVERSE_FALLBACK_MOTIFS[(index + 1) % DIVERSE_FALLBACK_MOTIFS.length] : alt;
+}
+
+function pickSupportForHero(hero, stageLayout, index) {
+  if (hero === 'cold_splash') return 'nerve_signal';
+  if (hero === 'nerve_signal') return 'heart_pulse';
+  if (hero === 'heart_pulse') return 'breath_lungs';
+  if (hero === 'breath_lungs') return 'clock_anim';
+  if (hero === 'bee_honey') return 'shield_protect';
+  if (hero === 'eye_perception') return 'brain_signal';
+  if (hero === 'brain_signal') return 'spark_gear';
+  if (hero === 'magnet_focus') return 'scale_balance';
+  if (stageLayout === 'split_showcase') return 'comparison_bars';
+  const fallback = DIVERSE_FALLBACK_MOTIFS[(index + 3) % DIVERSE_FALLBACK_MOTIFS.length];
+  return fallback === hero ? DIVERSE_FALLBACK_MOTIFS[(index + 4) % DIVERSE_FALLBACK_MOTIFS.length] : fallback;
 }
 
 function buildLocalArtDirection(opts) {
@@ -390,6 +488,7 @@ function buildLocalArtDirection(opts) {
     (options.storyboard && options.storyboard.topic) || '',
     blocks.map((b) => (b && (b.narration || b.narration_excerpt || (b.text_layers && b.text_layers.body_text) || '')) || '').join(' ')
   ].join(' ');
+  const lang = detectLanguage(combinedText, options.lang || (options.storyboard && options.storyboard.lang));
 
   const presetId = pickPresetForTopic(combinedText, channel);
   const preset = THEME_PRESETS[presetId] || THEME_PRESETS.dark_neon;
@@ -402,6 +501,9 @@ function buildLocalArtDirection(opts) {
 
   const count = Math.max(1, blocks.length || 5);
   const scenes = [];
+  const usedHeroes = new Set();
+  let prevHero = '';
+
   for (let i = 0; i < count; i++) {
     const b = blocks[i] || {};
     const txt = String(
@@ -412,18 +514,17 @@ function buildLocalArtDirection(opts) {
       options.topic ||
       ''
     );
-    const hero = inferRichMotifFromText(txt);
+    const rawHero = inferRichMotifFromText(txt);
+    const hero = pickDistinctMotif(rawHero, prevHero, usedHeroes, i);
+    usedHeroes.add(hero);
+    prevHero = hero;
+
     const isComparison = /\b(vs|myth|fact|compare|efsane|gerçek|karşılaştır)\b/i.test(txt);
     const stageLayout = isComparison ? 'split_showcase' : stageCycle[i % stageCycle.length];
     const compositionMode = isComparison ? 'split_versus' : compCycle[i % compCycle.length];
-    const support = hero === 'heart_pulse'
-      ? 'sound_waves'
-      : hero === 'bee_honey'
-        ? 'shield_protect'
-        : hero === 'eye_perception'
-          ? 'brain_signal'
-          : (stageLayout === 'split_showcase' ? 'comparison_bars' : 'process_timeline');
-    const calloutBadge = inferCalloutBadge(txt, i, count);
+    const support = pickSupportForHero(hero, stageLayout, i);
+    const calloutBadge = inferCalloutBadge(txt, i, count, lang);
+    const emotion = inferCharacterEmotion(txt, i, count);
 
     scenes.push({
       index: i,
@@ -434,8 +535,9 @@ function buildLocalArtDirection(opts) {
       scene_bg_tint: i % 2 === 0 ? palette.bg_primary : palette.bg_secondary,
       hero_motif: hero,
       support_motif: support,
+      character_emotion: emotion,
       callout_badge: calloutBadge,
-      action_tags: inferActionTags(txt, i, count, calloutBadge),
+      action_tags: inferActionTags(txt, i, count, calloutBadge, lang),
       visual_focus_note: `${preset.label} atmosferinde şablonsuz ${compositionMode} sahne kurgusu.`
     });
   }
@@ -444,6 +546,7 @@ function buildLocalArtDirection(opts) {
     version: '1.0',
     generated_at: new Date().toISOString(),
     source: 'local_art_director',
+    lang,
     theme_preset: presetId,
     theme_label: preset.label,
     atmosphere_rationale: `Konu ve duygu analizine göre ${preset.label} renk paleti ve ${palette.bg_texture} arka plan atmosferi seçildi.`,
@@ -453,6 +556,7 @@ function buildLocalArtDirection(opts) {
 }
 
 function buildArtDirectorPrompt(topic, blocks, channel, lang) {
+  const isTr = detectLanguage(topic, lang) === 'tr';
   const sceneLines = blocks.map((b, i) => {
     const txt = String(b.narration || b.narration_excerpt || (b.text_layers && b.text_layers.body_text) || '').trim();
     return `${i}. "${txt}"`;
@@ -460,12 +564,12 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang) {
 
   return [
     'Sen üst düzey bir kısa dikey video (Reels/Shorts/TikTok) Görsel Sanat Yönetmeni ve Motion Graphics yönetmenisin.',
-    `Kanal: ${channel} | Dil: ${lang === 'tr' ? 'Türkçe' : 'İngilizce'} | Konu: ${topic || '(sahnelerden çıkar)'}`,
+    `Kanal: ${channel} | Dil: ${isTr ? 'Türkçe (tr)' : 'English (en)'} | Konu: ${topic || '(sahnelerden çıkar)'}`,
     '',
     'GÖREV:',
     '- Sabit açık/kâğıt zemin tekdüzeliğinden çık! Konunun ruhuna ve duygusuna en uygun renk paletini ve atmosferi seç:',
     '  * dark_neon (psikoloji, beyin, illüzyon, teknoloji, frekans, modern bilim)',
-    '  * deep_ocean_science (kalp, müzik/ritim, biyoloji, su, uyku, fizik, beden)',
+    '  * deep_ocean_science (kalp, müzik/ritim, biyoloji, su, soğuk su, uyku, fizik, beden)',
     '  * cinematic_noir (tarih, gizem, gerilim, antik sırlar)',
     '  * warm_editorial (doğa, arı/bal, yemek, günlük eşya kökenleri, sıcak hikâyeler)',
     '  * vibrant_pop (efsane vs gerçek, ikna/iletişim hileleri, trafik, şaşırtıcı karşılaştırmalar)',
@@ -473,10 +577,12 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang) {
     '- bg_texture seçenekleri: aurora_glow, tech_grid, cinematic_spotlight, editorial_waves, radial_rays, floating_bokeh.',
     '- SABİT KUTU ŞABLONUNDAN KAÇIN! Her sahne için özgür composition_mode çeşitlendir (ardışık aynı yerleşime düşme): hero_center_open, kinetic_type_lead, split_versus, editorial_offset, focus_callout.',
     '- Her sahne için stage_layout: immersive_hero, split_showcase, floating_editorial, spotlight_focus.',
+    `- DİL KURALI (KRİTİK): Video dili ${isTr ? 'TÜRKÇE' : 'İNGİLİZCE'}. Tüm callout_badge ve action_tags metinleri %100 ${isTr ? 'Türkçe' : 'İngilizce'} olmalı; kesinlikle başka dilden etiket karıştırma!`,
     '- action_tags: sahne aksiyonuna eşlik eden 1-2 kısa etiket ({ text: "max 16 karakter", kind: "status|warning|result|direction" }).',
     '- camera_motion seçenekleri: slow_push_in, gentle_drift_left, gentle_drift_right, parallax_depth, pulse_zoom.',
-    '- hero_motif ve support_motif için konuya tam uyan motif seç: heart_pulse, cosmos_space, money_growth, sleep_moon, traffic_scene, bee_honey, honeycomb, shield_protect, comparison_bars, process_timeline, water_molecule, eye_perception, brain_signal, clock_anim, lightbulb, word_speech, sound_waves, character, arrow, badge.',
-    '- callout_badge en fazla 2-3 kelimelik (max 16 karakter) vurucu görsel rozet olsun (ör. "BPM SENKRON", "%99 ETKİ", "3000 YIL", "GERÇEK").',
+    '- character_emotion seçenekleri: curious, amazed, focused, calm, confident (sahnenin duygusuna göre değiştir).',
+    '- hero_motif ve support_motif için konuya tam uyan ve ARDIŞIK SAHNELERDE TEKRARLAMAYAN motif seç (asla smart_emblem kullanma): cold_splash, nerve_signal, breath_lungs, magnet_focus, scale_balance, spark_gear, heart_pulse, cosmos_space, money_growth, sleep_moon, traffic_scene, bee_honey, honeycomb, shield_protect, comparison_bars, process_timeline, water_molecule, eye_perception, brain_signal, clock_anim, lightbulb, word_speech, sound_waves, character, arrow, badge.',
+    `- callout_badge en fazla 2-3 kelimelik (max 16 karakter) vurucu görsel rozet olsun (${isTr ? 'ör. "RİTİM SENKRONU", "%99 ETKİ", "SOĞUK REFLEKS"' : 'e.g. "COLD REFLEX", "NERVE SIGNAL", "HEART SYNC"'}).`,
     '',
     'SAHNELER:',
     sceneLines,
@@ -504,7 +610,7 @@ async function directVisualArt(opts) {
 
   try {
     const channel = String(options.channel || 'therapy').toLowerCase();
-    const lang = String(options.lang || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
+    const lang = fallback.lang || detectLanguage(options.topic || '', options.lang);
     const topic = String(options.topic || (options.storyboard && options.storyboard.topic) || '').trim();
     const raw = await askJson(apiKey, buildArtDirectorPrompt(topic, blocks, channel, lang), ART_DIRECTION_SCHEMA);
     if (!raw || typeof raw !== 'object') return fallback;
@@ -516,9 +622,16 @@ async function directVisualArt(opts) {
     const palette = ensureReadablePalette(raw.palette, presetId);
 
     const rawScenes = Array.isArray(raw.scenes) ? raw.scenes : [];
+    const usedHeroes = new Set();
+    let prevHero = '';
+
     const scenes = fallback.scenes.map((fbScene, i) => {
       const g = rawScenes.find((item) => Number(item && item.index) === i) || rawScenes[i] || null;
-      if (!g || typeof g !== 'object') return fbScene;
+      if (!g || typeof g !== 'object') {
+        prevHero = fbScene.hero_motif;
+        usedHeroes.add(prevHero);
+        return fbScene;
+      }
       const stageLayout = STAGE_LAYOUTS.includes(String(g.stage_layout || '').trim())
         ? String(g.stage_layout).trim()
         : fbScene.stage_layout;
@@ -530,12 +643,27 @@ async function directVisualArt(opts) {
         : fbScene.camera_motion;
       const sceneAccent = isValidHex(g.scene_accent) ? g.scene_accent : fbScene.scene_accent;
       const sceneTint = isValidHex(g.scene_bg_tint) ? g.scene_bg_tint : fbScene.scene_bg_tint;
-      const heroMotif = String(g.hero_motif || '').trim() || fbScene.hero_motif;
-      const supportMotif = String(g.support_motif || '').trim() || fbScene.support_motif;
-      const badge = String(g.callout_badge || '').replace(/\s+/g, ' ').trim().slice(0, 18) || fbScene.callout_badge;
+
+      const rawHero = String(g.hero_motif || '').trim();
+      const heroMotif = pickDistinctMotif(rawHero || fbScene.hero_motif, prevHero, usedHeroes, i);
+      usedHeroes.add(heroMotif);
+      prevHero = heroMotif;
+
+      const rawSupport = String(g.support_motif || '').trim();
+      const supportMotif = (rawSupport && rawSupport !== 'smart_emblem' && rawSupport !== heroMotif)
+        ? rawSupport
+        : (fbScene.support_motif !== heroMotif ? fbScene.support_motif : pickSupportForHero(heroMotif, stageLayout, i));
+
+      const rawEmotion = String(g.character_emotion || '').trim();
+      const characterEmotion = CHARACTER_EMOTIONS.includes(rawEmotion) ? rawEmotion : fbScene.character_emotion;
+
+      const rawBadge = String(g.callout_badge || '').replace(/\s+/g, ' ').trim().slice(0, 18);
+      const badge = (rawBadge && !(lang === 'en' && hasTurkishChars(rawBadge))) ? rawBadge : fbScene.callout_badge;
+
       const rawTags = Array.isArray(g.action_tags) ? g.action_tags : [];
       const cleanTags = rawTags
         .filter((tg) => tg && String(tg.text || '').trim())
+        .filter((tg) => !(lang === 'en' && hasTurkishChars(tg.text)))
         .slice(0, 2)
         .map((tg) => ({
           text: String(tg.text).replace(/\s+/g, ' ').trim().slice(0, 18),
@@ -550,6 +678,7 @@ async function directVisualArt(opts) {
         scene_bg_tint: sceneTint,
         hero_motif: heroMotif,
         support_motif: supportMotif,
+        character_emotion: characterEmotion,
         callout_badge: badge,
         action_tags: cleanTags.length ? cleanTags : fbScene.action_tags,
         visual_focus_note: String(g.visual_focus_note || fbScene.visual_focus_note).trim()
@@ -560,6 +689,7 @@ async function directVisualArt(opts) {
       version: '1.0',
       generated_at: new Date().toISOString(),
       source: 'gemini_art_director',
+      lang,
       theme_preset: presetId,
       theme_label: preset.label,
       atmosphere_rationale: String(raw.atmosphere_rationale || fallback.atmosphere_rationale).trim(),
@@ -584,11 +714,16 @@ module.exports = {
   STAGE_LAYOUTS,
   COMPOSITION_MODES,
   ACTION_TAG_KINDS,
+  CHARACTER_EMOTIONS,
+  DIVERSE_FALLBACK_MOTIFS,
   CAMERA_MOTIONS,
   ART_DIRECTION_SCHEMA,
+  detectLanguage,
+  inferCharacterEmotion,
   contrastRatio,
   ensureReadablePalette,
   pickPresetForTopic,
+  inferCalloutBadge,
   inferRichMotifFromText,
   inferActionTags,
   buildLocalArtDirection,
