@@ -220,9 +220,26 @@ function normalizeWord(w) {
   return String(w || '').toLowerCase().replace(/[^0-9a-zçğıöşü]+/gi, '');
 }
 
+function exactSpokenTokens(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc]/g, "'")
+    .replace(/[^a-z0-9çğıöşü']+/gi, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function spokenTokensMatchExactly(a, b) {
+  const ta = exactSpokenTokens(a);
+  const tb = exactSpokenTokens(b);
+  return ta.length > 0 && ta.length === tb.length && ta.every((w, i) => w === tb[i]);
+}
+
 /**
- * Gemini'nin ürettiği v3_tagged_text içinde konuşma kelimelerinin bozulmadığından emin olur;
- * eğer Gemini metni fazla değiştirdiyse orijinal konuşma metnine temiz v3 etiketlerini enjekte eder.
+ * Gemini'nin ürettiği v3_tagged_text içinde konuşma kelimelerinin 100% birebir korunduğundan emin olur;
+ * eğer Gemini tek bir kelimeyi bile düşürdüyse, eklediyse veya değiştirdiyse orijinal konuşma metnine
+ * temiz v3 etiketlerini enjekte ederek coverageReport'un asla bozulmamasını garanti eder.
  */
 function enforceSafeV3Text(candidateTagged, cleanSource, tags, pacingMode) {
   const sourceClean = String(cleanSource || '').replace(/\s+/g, ' ').trim();
@@ -236,16 +253,8 @@ function enforceSafeV3Text(candidateTagged, cleanSource, tags, pacingMode) {
       return ALLOWED_V3_TAGS.includes(norm) ? `[${norm}]` : '';
     }).replace(/\s+/g, ' ').trim();
 
-    const srcWords = sourceClean.split(/\s+/).map(normalizeWord).filter(Boolean);
-    const candWords = stripV3AudioTags(filtered).split(/\s+/).map(normalizeWord).filter(Boolean);
-    if (srcWords.length > 0 && candWords.length > 0) {
-      const srcSet = new Set(srcWords);
-      let matched = 0;
-      for (const cw of candWords) if (srcSet.has(cw)) matched++;
-      const overlap = matched / Math.max(srcWords.length, candWords.length);
-      if (overlap >= 0.72) {
-        return filtered;
-      }
+    if (spokenTokensMatchExactly(sourceClean, stripV3AudioTags(filtered))) {
+      return filtered;
     }
   }
 
@@ -830,10 +839,20 @@ function resolveSceneTtsDelivery(vtPlan, sceneIndex, baseSettings, opts) {
   const livelySpeed = round2(clamp(baseSpeed * 0.35 + targetSpeed * 0.65, 0.92, 1.18, baseSpeed));
   const similarity = round2(clamp(v3.similarity_boost != null ? v3.similarity_boost : base.similarity_boost, 0.65, 0.95, 0.8));
 
-  // v3 modelde izinli [tag] ifadelerini kullan; klasik modellerde köşeli parantez okunmaması için saf metni kullan
-  const text = isV3 && seg.v3_tagged_text
-    ? String(seg.v3_tagged_text).trim()
-    : (fallbackText || stripV3AudioTags(seg.v3_tagged_text || seg.clean_subtitle_text || ''));
+  // v3 modelde izinli [tag] ifadelerini kullan — ancak konuşma kelimeleri fallbackText ile %100
+  // birebir eşleşmiyorsa (ör. Gemini tek bir kelimeyi düşürdüyse) asıl senaryo metnini v3 etiketiyle koru.
+  let text;
+  if (isV3 && seg.v3_tagged_text) {
+    const candTagged = String(seg.v3_tagged_text).trim();
+    const cleanFallback = stripV3AudioTags(fallbackText);
+    if (!cleanFallback || spokenTokensMatchExactly(cleanFallback, stripV3AudioTags(candTagged))) {
+      text = candTagged;
+    } else {
+      text = enforceSafeV3Text('', cleanFallback, v3.audio_tags || [], seg.pacing_mode);
+    }
+  } else {
+    text = fallbackText || stripV3AudioTags(seg.v3_tagged_text || seg.clean_subtitle_text || '');
+  }
 
   return {
     text,

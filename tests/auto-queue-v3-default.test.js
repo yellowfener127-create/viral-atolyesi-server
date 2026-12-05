@@ -8,6 +8,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const { brandProfile, narrationForBrand } = require('../config/brandProfiles');
 const elevenHook = require('../elevenlabs-hook');
+const voiceTempoPlan = require('../voice-tempo-plan');
+const story = require('../documentary-story');
 
 function withCleanModelEnv(fn) {
   const prev = process.env.ELEVENLABS_MODEL_ID;
@@ -111,3 +113,58 @@ test('Studio UI locks ElevenLabs v3 as default and auto-runs full pipeline on Ü
     assert.doesNotThrow(() => new Function(m[1]), 'inline script syntax valid');
   }
 });
+
+test('ElevenLabs v3 voice-tempo plan strictly preserves 100% of script words even when Gemini drops a word', async () => {
+  const originalLine = 'Why can sitting quietly and thinking all day leave you feeling physically exhausted?';
+  const mutatedByGemini = '[curious] Why can sitting quietly and thinking all day leave you [intrigued] physically exhausted? [short pause]';
+
+  // 1) Guard inside generateVoiceTempoPlan / enforceSafeV3Text
+  const vtPlan = await voiceTempoPlan.generateVoiceTempoPlan({
+    topic: 'Brain energy consumption',
+    scenes: [{ narration: originalLine }],
+    channel: 'therapy',
+    lang: 'en',
+    apiKey: 'fake-key',
+    askJson: async (_k, prompt) => {
+      if (prompt.includes('PASS 1')) {
+        return {
+          arc_summary: 'Curious opening',
+          segments: [{ index: 0, dramatic_role: 'hook', emotion_tone: 'curious', pacing_mode: 'fast_hook', target_speed: 1.06 }]
+        };
+      }
+      return {
+        emotion_tone: 'curious',
+        pacing_mode: 'fast_hook',
+        speed: 1.06,
+        v3_stability: 0.5,
+        v3_audio_tags: ['curious'],
+        v3_tagged_text: mutatedByGemini,
+        emphasis_words: [{ word: 'exhausted', delivery: 'emphasis' }],
+        director_note: 'Keep curious tone'
+      };
+    }
+  });
+  const cleanedFromPlan = voiceTempoPlan.stripV3AudioTags(vtPlan.segments[0].v3_tagged_text);
+  assert.equal(story.coverageReport(originalLine, cleanedFromPlan.split(/\s+/)).match, true, 'dropped word "feeling" is automatically restored');
+  assert.match(vtPlan.segments[0].v3_tagged_text, /\[curious\]/, 'v3 audio tag is still applied');
+
+  // 2) Second guard inside resolveSceneTtsDelivery even on externally supplied stale plan
+  const stalePlan = {
+    segments: [{
+      index: 0,
+      emotion_tone: 'curious',
+      pacing_mode: 'fast_hook',
+      speed: 1.06,
+      v3_tagged_text: mutatedByGemini,
+      elevenlabs_v3: { audio_tags: ['curious'], stability: 0.5, style: 0.5, speed: 1.06 }
+    }]
+  };
+  const delivery = voiceTempoPlan.resolveSceneTtsDelivery(stalePlan, 0, { speed: 1.0, stability: 0.5, style: 0.45, similarity_boost: 0.8 }, {
+    modelId: 'eleven_v3',
+    fallbackText: originalLine
+  });
+  const deliveredClean = voiceTempoPlan.stripV3AudioTags(delivery.text);
+  assert.equal(story.coverageReport(originalLine, deliveredClean.split(/\s+/)).match, true, 'resolveSceneTtsDelivery guarantees 100% coverage match');
+  assert.match(delivery.text, /\[curious\]/, 'v3 tag preserved on restored text');
+});
+
