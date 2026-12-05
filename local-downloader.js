@@ -2701,6 +2701,8 @@ app.post('/api/visual-storyboard', async (req, res) => {
     const lang = String(body.lang || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
     const geminiKey = String(body.gemini_api_key || body.geminiApiKey || '').trim();
     const totalDuration = Number(body.total_duration || body.totalDuration) || undefined;
+    const rawVisualStyle = String(body.visual_style || body.visualStyle || body.render_mode || body.renderMode || '').trim().toLowerCase();
+    const visualStyle = (rawVisualStyle === 'v2_instant' || rawVisualStyle === 'v2' || rawVisualStyle === 'remotion_v2') ? 'v2_instant' : 'v1_classic';
 
     const storyboard = await visualStoryboard.generateVisualStoryboard({
       topic,
@@ -2709,6 +2711,7 @@ app.post('/api/visual-storyboard', async (req, res) => {
       totalDuration,
       channel,
       lang,
+      visualStyle,
       apiKey: geminiKey,
       askJson: documentaryFactory.askGeminiJson
     });
@@ -2877,10 +2880,13 @@ app.post('/api/render-remotion', async (req, res) => {
     let renderRes = null;
 
     try {
+      const rawVer = String(body.visual_version || body.visualVersion || body.render_mode || body.renderMode || storyboard.visual_style || 'v1').trim().toLowerCase();
+      const visualVersion = (rawVer === 'v2' || rawVer === 'remotion_v2' || rawVer === 'v2_instant') ? 'v2' : 'v1';
       renderRes = await remotionRenderer.renderRemotionStoryboard({
         storyboard,
         sceneAudio,
         artDirection,
+        visualVersion,
         dest,
         targetDuration
       });

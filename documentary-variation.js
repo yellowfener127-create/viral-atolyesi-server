@@ -285,9 +285,11 @@ function summarizeVariation(plan) {
     render_mode: plan.render_mode || 'kenburns',
     animated_summary: plan.animated_summary || undefined,
     summary: `#${plan.seed}` +
-      (plan.render_mode === 'remotion'
-        ? ' · Remotion (React/SVG)'
-        : plan.render_mode === 'storyboard_anim'
+      (plan.render_mode === 'remotion_v2'
+        ? ' · Remotion Versiyon 2 (Anlık Görsel)'
+        : plan.render_mode === 'remotion'
+          ? ' · Remotion (React/SVG)'
+          : plan.render_mode === 'storyboard_anim'
           ? ' · Görsel Senaryo Animasyonu'
           : plan.render_mode === 'vector_card'
             ? ' · Vektör Kart & Karakter'

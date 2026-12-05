@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const storyboardRenderer = require('./storyboard-renderer');
 const artDirector = require('./art-director');
+const visualStoryboard = require('./visual-storyboard');
 
 const FPS = 30;
 const OUT_W = 1080;
@@ -340,12 +341,100 @@ function buildVisualBeatsForBlock(bodyText, tokens, durationInFrames, fps, prima
 }
 
 /**
+ * Versiyon 2 (Kutu Zorunluluğu Olmayan Anlık Görsel Akış) için her sahne bloğundaki
+ * Gemini/yerel `instant_visuals` vuruşlarını doğrudan ElevenLabs `tokens` kelime zamanlamalarına
+ * kilitler; her yeni fikir/kavram konuşulduğunda sahneye anlık görsel girip dönüşür.
+ */
+function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames, fps, opts) {
+  const options = opts || {};
+  const totalF = Math.max(15, Number(durationInFrames) || 60);
+  const tokList = Array.isArray(tokens) ? tokens : [];
+  const accent = options.accent || '#38BDF8';
+  const secondary = options.secondary || '#34D399';
+  const lang = options.lang || 'en';
+  const baseCues = (Array.isArray(rawInstantVisuals) && rawInstantVisuals.length >= 2)
+    ? rawInstantVisuals
+    : visualStoryboard.buildLocalInstantVisuals({
+      index: options.blockIndex || 0,
+      spoken_segment: tokList.map((t) => t.word).join(' ') || options.bodyText || ''
+    }, lang);
+
+  const count = Math.max(2, Math.min(5, baseCues.length));
+  const minSpan = Math.min(18, Math.max(10, Math.floor(totalF / Math.max(2, count))));
+  const starts = [];
+  let tokenCursor = 0;
+
+  for (let i = 0; i < count; i++) {
+    const cue = baseCues[i] || {};
+    if (i === 0) {
+      starts.push(0);
+      continue;
+    }
+    const phraseNorms = String(cue.trigger_phrase || '')
+      .split(/\s+/)
+      .map(normalizeToken)
+      .filter((w) => w.length >= 2);
+    let matchedFrame = null;
+    if (phraseNorms.length && tokList.length) {
+      for (let tIdx = tokenCursor; tIdx < tokList.length; tIdx++) {
+        const tNorm = normalizeToken(tokList[tIdx].word);
+        if (tNorm && phraseNorms.includes(tNorm)) {
+          if (Number.isFinite(tokList[tIdx].spokenFrame)) {
+            matchedFrame = Math.max(0, tokList[tIdx].spokenFrame - 3);
+            tokenCursor = tIdx + 1;
+          }
+          break;
+        }
+      }
+    }
+    const ratioFrame = Number.isFinite(Number(cue.enter_ratio))
+      ? Math.round(Number(cue.enter_ratio) * totalF)
+      : Math.round((totalF * i) / count);
+    let candidate = matchedFrame != null ? matchedFrame : ratioFrame;
+    const minAllowed = starts[i - 1] + minSpan;
+    const maxAllowed = totalF - (count - i) * minSpan;
+    candidate = Math.max(minAllowed, Math.min(maxAllowed, candidate));
+    starts.push(candidate);
+  }
+
+  let prevSubject = '';
+  return baseCues.slice(0, count).map((cue, idx) => {
+    const enterFrame = starts[idx];
+    const exitFrame = idx === count - 1 ? totalF : starts[idx + 1];
+    let subject = String(cue.visual_subject || '').trim().toLowerCase();
+    if (!subject || subject === 'smart_emblem') {
+      subject = idx === 0 ? (options.primaryMotif || 'spark_gear') : (options.secondaryMotif || 'lightbulb');
+    }
+    if (subject === prevSubject) {
+      const alts = [options.secondaryMotif, options.primaryMotif, 'finger_tap', 'gauge_counter', 'versus_split', 'nerve_signal', 'lock_unlock', 'pen_write'];
+      subject = alts.find((a) => a && a !== prevSubject && a !== 'smart_emblem') || 'lightbulb';
+    }
+    prevSubject = subject;
+    return {
+      index: idx,
+      enterFrame,
+      exitFrame,
+      trigger_phrase: String(cue.trigger_phrase || '').trim(),
+      visual_subject: subject,
+      container_style: String(cue.container_style || (idx % 2 === 0 ? 'free_floating' : 'subtle_halo')),
+      action: String(cue.action || 'morph_burst'),
+      position: String(cue.position || 'center'),
+      callout_text: String(cue.callout_text || '').trim().slice(0, 22),
+      color: idx % 2 === 0 ? accent : secondary,
+      secondaryColor: idx % 2 === 0 ? secondary : accent
+    };
+  });
+}
+
+/**
  * Görsel hikâye senaryosunu + seslendirme zamanlamalarını (sceneAudio)
  * 9:16 dikey Remotion bileşen props'larına (fromFrame, durationInFrames, appearFrame, SVG motifler) çevirir.
  */
 function buildRemotionProps(storyboard, opts) {
   const options = opts || {};
   const fps = Math.max(24, Math.min(60, Number(options.fps) || FPS));
+  const rawVer = String(options.visualVersion || options.renderMode || (storyboard && storyboard.visual_style) || 'v1').trim().toLowerCase();
+  const visualVersion = (rawVer === 'v2' || rawVer === 'remotion_v2' || rawVer === 'v2_instant') ? 'v2' : 'v1';
   const srcBlocks = Array.isArray(storyboard && storyboard.blocks) ? storyboard.blocks : [];
   if (!srcBlocks.length) {
     throw new Error('Remotion props üretimi için geçerli storyboard.blocks[] gerekli.');
@@ -610,6 +699,18 @@ function buildRemotionProps(storyboard, opts) {
       (illustrations[1] && illustrations[1].motif) || artScene.support_motif || '',
       videoLang
     );
+    const rawInstantCues = (Array.isArray(b.instant_visuals) && b.instant_visuals.length)
+      ? b.instant_visuals
+      : (Array.isArray(origBlock.instant_visuals) ? origBlock.instant_visuals : []);
+    const instantVisuals = buildInstantVisualTimeline(rawInstantCues, tokens, durationInFrames, fps, {
+      blockIndex: idx,
+      bodyText,
+      primaryMotif: primaryObject,
+      secondaryMotif: (illustrations[1] && illustrations[1].motif) || artScene.support_motif || '',
+      accent: sceneAccent,
+      secondary: theme.secondary_color,
+      lang: videoLang
+    });
 
     return {
       index: idx,
@@ -647,6 +748,7 @@ function buildRemotionProps(storyboard, opts) {
       tokens,
       phraseChunks,
       visualBeats,
+      instantVisuals,
       illustrations
     };
   });
@@ -655,6 +757,7 @@ function buildRemotionProps(storyboard, opts) {
   return {
     fps,
     lang: videoLang,
+    visualVersion,
     totalFrames,
     totalDuration: Number((totalFrames / fps).toFixed(3)),
     subtitleAnchor: FIXED_SUBTITLE_ANCHOR,
@@ -713,6 +816,7 @@ async function renderRemotionStoryboard(opts) {
     sceneAudio: options.sceneAudio,
     artDirection: options.artDirection,
     targetDuration: options.targetDuration,
+    visualVersion: options.visualVersion || options.renderMode,
     fps: options.fps || FPS
   });
 
@@ -727,6 +831,7 @@ async function renderRemotionStoryboard(opts) {
 
   const inputProps = {
     fps: built.fps,
+    visualVersion: built.visualVersion,
     totalFrames: built.totalFrames,
     theme: built.theme,
     blocks: built.blocks
@@ -785,6 +890,7 @@ async function renderRemotionStillJpg(opts) {
     sceneAudio: options.sceneAudio,
     artDirection: options.artDirection,
     targetDuration: options.targetDuration,
+    visualVersion: options.visualVersion || options.renderMode,
     fps: options.fps || FPS
   });
   const dest = options.dest;
@@ -797,6 +903,7 @@ async function renderRemotionStillJpg(opts) {
 
   const inputProps = {
     fps: built.fps,
+    visualVersion: built.visualVersion,
     totalFrames: built.totalFrames,
     theme: built.theme,
     blocks: built.blocks
@@ -881,6 +988,7 @@ module.exports = {
   checkRemotionAvailability,
   chunkTokensForKineticFlow,
   buildVisualBeatsForBlock,
+  buildInstantVisualTimeline,
   buildRemotionProps,
   renderRemotionStoryboard,
   renderRemotionStillJpg,

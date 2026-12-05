@@ -15,7 +15,7 @@ const WIDTH = 1080;
 const HEIGHT = 1920;
 const FPS = 30;
 
-const RENDER_MODES = Object.freeze(['kenburns', 'animated', 'vector_card', 'storyboard_anim', 'remotion']);
+const RENDER_MODES = Object.freeze(['kenburns', 'animated', 'vector_card', 'storyboard_anim', 'remotion', 'remotion_v2']);
 
 const ARCHETYPES = Object.freeze([
   { id: 'punch_reveal', label: 'Dinamik Kanca Açılışı' },
@@ -57,7 +57,10 @@ const CHANNEL_PALETTES = Object.freeze({
 
 function normalizeRenderMode(raw) {
   const val = String(raw || '').trim().toLowerCase();
-  if (val === 'remotion' || val === 'remotion_anim' || val === 'remotion-anim' || val === 'remotion_react') {
+  if (val === 'remotion_v2' || val === 'remotion-v2' || val === 'remotion2' || val === 'instant_visual' || val === 'anlik_gorsel' || val === 'v2') {
+    return 'remotion_v2';
+  }
+  if (val === 'remotion' || val === 'remotion_anim' || val === 'remotion-anim' || val === 'remotion_react' || val === 'remotion_v1') {
     return 'remotion';
   }
   if (val === 'storyboard_anim' || val === 'storyboard-anim' || val === 'storyboard' || val === 'hikaye_animasyon' || val === 'visual_storyboard') {

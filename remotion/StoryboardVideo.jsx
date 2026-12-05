@@ -1,6 +1,7 @@
 import React from 'react';
 import { AbsoluteFill, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { IllustrationMotif } from './VectorIllustrations.jsx';
+import { InstantVisualScene } from './InstantVisualScene.jsx';
 
 export const FREEFORM_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
@@ -1230,6 +1231,7 @@ export const StoryboardVideo = (props) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const theme = (props && props.theme) || DEFAULT_STORYBOARD_PROPS.theme;
+  const visualVersion = (props && props.visualVersion === 'v2') ? 'v2' : 'v1';
   const blocks = Array.isArray(props && props.blocks) && props.blocks.length
     ? props.blocks
     : DEFAULT_STORYBOARD_PROPS.blocks;
@@ -1244,7 +1246,17 @@ export const StoryboardVideo = (props) => {
           from={Math.max(0, Math.round(Number(block.fromFrame) || 0))}
           durationInFrames={Math.max(12, Math.round(Number(block.durationInFrames) || 60))}
         >
-          <FreeformScene block={block} theme={theme} />
+          {visualVersion === 'v2' ? (
+            <InstantVisualScene
+              block={block}
+              theme={theme}
+              SubtitleRenderer={KineticPhraseBlock}
+              safeBounds={FREEFORM_SAFE_BOUNDS}
+              subtitleAnchor={FIXED_SUBTITLE_ANCHOR}
+            />
+          ) : (
+            <FreeformScene block={block} theme={theme} />
+          )}
         </Sequence>
       ))}
     </AbsoluteFill>

@@ -46,6 +46,66 @@ const EMPHASIS_STYLES = Object.freeze([
   'bold_glow'
 ]);
 
+const INSTANT_CONTAINER_STYLES = Object.freeze([
+  'free_floating',
+  'subtle_halo',
+  'micro_tag',
+  'clean_card'
+]);
+
+const INSTANT_ACTIONS = Object.freeze([
+  'tap_ripple',
+  'write_stroke',
+  'unlock_pop',
+  'drop_splash',
+  'count_surge',
+  'compare_tilt',
+  'swoosh_enter',
+  'morph_burst'
+]);
+
+const INSTANT_POSITIONS = Object.freeze([
+  'center',
+  'upper_left',
+  'upper_right',
+  'lower_stage',
+  'full_span'
+]);
+
+const INSTANT_VISUAL_SUBJECTS = Object.freeze([
+  'finger_tap',
+  'pen_write',
+  'lock_unlock',
+  'phone_screen',
+  'gauge_counter',
+  'versus_split',
+  'cold_splash',
+  'water_molecule',
+  'nerve_signal',
+  'brain_signal',
+  'heart_pulse',
+  'breath_lungs',
+  'eye_perception',
+  'sound_waves',
+  'clock_anim',
+  'lightbulb',
+  'shield_protect',
+  'money_growth',
+  'sleep_moon',
+  'scale_balance',
+  'magnet_focus',
+  'comparison_bars',
+  'process_timeline',
+  'word_speech',
+  'traffic_scene',
+  'bee_honey',
+  'honeycomb',
+  'cosmos_space',
+  'arrow',
+  'spark_gear',
+  'character'
+]);
+
 const DEFAULT_PALETTES = Object.freeze({
   therapy: {
     bg_color: '#F4FBF8',
@@ -192,6 +252,23 @@ const BLOCK_DETAIL_SCHEMA = Object.freeze({
       },
       required: ['type', 'duration_sec']
     },
+    instant_visuals: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          trigger_phrase: { type: 'STRING' },
+          visual_subject: { type: 'STRING' },
+          container_style: { type: 'STRING' },
+          action: { type: 'STRING' },
+          position: { type: 'STRING' },
+          callout_text: { type: 'STRING' },
+          enter_ratio: { type: 'NUMBER' },
+          exit_ratio: { type: 'NUMBER' }
+        },
+        required: ['trigger_phrase', 'visual_subject', 'action']
+      }
+    },
     director_note: { type: 'STRING' }
   },
   required: ['layout', 'elements', 'text_layers', 'emphasis', 'typography', 'director_note']
@@ -242,15 +319,20 @@ function normalizeSpokenInput(opts) {
 function buildBeatMapPrompt(ctx) {
   const blockTarget = Math.max(4, Math.min(12, Math.round(ctx.totalDuration / 3)));
   const pal = paletteFor(ctx.channel);
+  const isV2 = ctx.visualStyle === 'v2_instant';
   return [
     'You are the Lead Visual Director and Visual Story Scriptwriter ("Görsel Hikâye Senaristi") for a 9:16 vertical short-form video.',
     'PASS 1 OF 2 — GLOBAL VISUAL SYSTEM & TIME-SLICE MAP.',
-    'Do NOT write a shallow summary. Divide the entire video into crisp, fast-paced visual time blocks (typically 2.5 to 3.5 seconds each, e.g., 0-3s, 3-6s, 6-9s...) covering from 0.0s to the full duration with zero gaps or overlaps.',
+    isV2
+      ? 'MODE: VERSION 2 — BOX-FREE INSTANT VISUAL FLOW. Do NOT trap every visual inside rigid cards or boxes. Plan rapid, live, open-canvas illustrations that directly depict every spoken object, action, mechanism, or emotion (e.g., tapping finger, writing pen, unlocking padlock, glowing screen, water drop, electric nerve pulse, speed gauge, dynamic comparison) entering and transforming smoothly with every new phrase.'
+      : 'Do NOT write a shallow summary. Divide the entire video into crisp, fast-paced visual time blocks (typically 2.5 to 3.5 seconds each, e.g., 0-3s, 3-6s, 6-9s...) covering from 0.0s to the full duration with zero gaps or overlaps.',
     `Channel: ${ctx.channel}. Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}.`,
     `Topic: ${ctx.topic}`,
     `Total target duration: ${ctx.totalDuration.toFixed(1)} seconds (~${blockTarget} visual blocks).`,
     `Recommended clean palette baseline: bg=${pal.bg_color}, card=${pal.card_color}, accent=${pal.accent_color}, text=${pal.text_color}.`,
-    'Keep the vertical 9:16 safe area in mind: top header y=120..220, main visual/card stage y=240..1080 (right clearance >= 120px), subtitle lane y=1100..1270, bottom progress lane y=1360..1430.',
+    isV2
+      ? 'Keep the 9:16 safe area strictly respected: open box-free visual stage y=145..890 (right clearance >= 120px), fixed cumulative subtitle lane y=910..1185 (ZERO overlap), minimal open rhythm echo y=1215..1435.'
+      : 'Keep the vertical 9:16 safe area in mind: top header y=120..220, main visual/card stage y=240..1080 (right clearance >= 120px), subtitle lane y=1100..1270, bottom progress lane y=1360..1430.',
     'Specify a consistent visual_theme (including a recurring_character description so characters never morph randomly across scenes) and an ordered blocks array.',
     `Allowed layout_hint values: ${LAYOUT_ZONES.join(', ')}.`,
     `Allowed card_type_hint values: ${CARD_TYPES.join(', ')}.`,
@@ -265,6 +347,7 @@ function buildBeatMapPrompt(ctx) {
  * Pass 2 prompt: Tek bir zaman dilimi bloğu için derinleştirilmiş Görsel Hikâye Senaryosu.
  */
 function buildBlockDetailPrompt(ctx, visualTheme, block, prevDetail) {
+  const isV2 = ctx.visualStyle === 'v2_instant';
   return [
     'You are the Lead Visual Director and Visual Story Scriptwriter ("Görsel Hikâye Senaristi").',
     `PASS 2 OF 2 — DEEP VISUAL & ANIMATION DIRECTIVE FOR TIME BLOCK #${block.index + 1} (${block.start_sec.toFixed(1)}s – ${block.end_sec.toFixed(1)}s).`,
@@ -285,7 +368,10 @@ function buildBlockDetailPrompt(ctx, visualTheme, block, prevDetail) {
     `4. emphasis: pick 1 to 3 exact key words from body_text/spoken_line in highlight_words, set highlight_count to match highlight_words.length, choose style (${EMPHASIS_STYLES.join('|')}), and highlight_color.`,
     '5. typography: font_family, title_size (28-46), body_size (22-38), weight (bold|semibold|regular), alignment (left|center), text_color.',
     '6. transition_out: type (cut|fade|dissolve|smoothleft|smoothright|smoothup) and duration_sec (0 to 0.4).',
-    '7. director_note: one crisp sentence describing the full visual choreography of this time block.',
+    isV2
+      ? `7. instant_visuals (CRITICAL FOR VERSION 2 — 3 to 5 rapid box-free visual beats inside this block, each 0.7s–1.4s): tie EACH beat to an exact trigger_phrase from spoken_segment. Choose visual_subject from (${INSTANT_VISUAL_SUBJECTS.join('|')}), container_style primarily "free_floating" or "subtle_halo" (use "micro_tag" or "clean_card" ONLY when truly needed), action from (${INSTANT_ACTIONS.join('|')}), position from (${INSTANT_POSITIONS.join('|')}), optional short callout_text (1-2 words in ${ctx.lang === 'tr' ? 'Turkish' : 'English'} or empty ""), and enter_ratio/exit_ratio (0.0..1.0). Never freeze one visual for 3 seconds—swap/transform visuals smoothly with every new spoken idea!`
+      : `7. instant_visuals (optional 2 to 4 concept-synced visual moments): trigger_phrase, visual_subject (${INSTANT_VISUAL_SUBJECTS.slice(0, 14).join('|')}), container_style (${INSTANT_CONTAINER_STYLES.join('|')}), action (${INSTANT_ACTIONS.join('|')}), position (${INSTANT_POSITIONS.join('|')}), enter_ratio, exit_ratio.`,
+    '8. director_note: one crisp sentence describing the full visual choreography of this time block.',
     'Return valid JSON only.'
   ].join('\n');
 }
@@ -562,6 +648,129 @@ function normalizeBeatMap(raw, ctx) {
   return { visual_theme: theme, blocks };
 }
 
+function inferInstantSubject(phrase, fallbackPool, idx, prevSubject) {
+  const s = String(phrase || '').toLowerCase();
+  let picked = '';
+  if (/\b(finger|tap|tapping|touch|press|click|button|swipe)\b|parmak|dokun|tıkla|bas/i.test(s)) picked = 'finger_tap';
+  else if (/\b(pen|pencil|write|writing|draw|sketch|note|ink)\b|kalem|yaz|çiz|mürekkep/i.test(s)) picked = 'pen_write';
+  else if (/\b(lock|unlock|key|secret|private|vault|block|hidden)\b|kilit|anahtar|gizli|şifre/i.test(s)) picked = 'lock_unlock';
+  else if (/\b(phone|screen|app|notification|scroll|display|feed|device)\b|telefon|ekran|bildirim|uygulama/i.test(s)) picked = 'phone_screen';
+  else if (/\b(cold|ice|water|splash|drop|freeze|chill|dive|face)\b|soğuk|buz|su|damla|yüz/i.test(s)) picked = 'cold_splash';
+  else if (/\b(nerve|vagus|reflex|signal|impulse|trigger|electric|zap)\b|sinir|refleks|sinyal|tetik/i.test(s)) picked = 'nerve_signal';
+  else if (/\b(heart|beat|pulse|bpm|chest|calm|rhythm|music|song)\b|kalp|nabız|ritim|müzik|sakin/i.test(s)) picked = 'heart_pulse';
+  else if (/\b(breath|lung|oxygen|inhale|exhale|air)\b|nefes|akciğer|oksijen/i.test(s)) picked = 'breath_lungs';
+  else if (/\b(brain|mind|memory|thought|focus|attention|think)\b|beyin|zihin|hafıza|odak/i.test(s)) picked = 'brain_signal';
+  else if (/\b(gauge|meter|speed|rate|fast|slow|level|percent|count|surge|drop|second)\b|hız|sayaç|seviye|yüzde|saniye/i.test(s)) picked = 'gauge_counter';
+  else if (/\b(versus|vs|compare|opposite|instead|actually|myth|fact|more|less|better|worse)\b|karşı|yerine|aslında|efsane|gerçek|fark/i.test(s)) picked = 'versus_split';
+  else if (/\b(protect|shield|guard|safe|defend|immune|save|conserve)\b|koru|kalkan|güven|tasarruf/i.test(s)) picked = 'shield_protect';
+  else if (/\b(eye|see|look|watch|notice|illusion|pattern)\b|göz|gör|bak|fark|algı/i.test(s)) picked = 'eye_perception';
+  else if (/\b(sound|voice|wave|hear|ear|tone|whisper)\b|ses|dalga|duy|kulak/i.test(s)) picked = 'sound_waves';
+  else if (/\b(clock|time|hour|minute|instant|immediately|now)\b|saat|zaman|anında|hemen/i.test(s)) picked = 'clock_anim';
+  else if (/\b(arrow|shift|move|flow|path|lead|turn|switch|change)\b|ok|akış|yön|değiş|geçiş/i.test(s)) picked = 'arrow';
+  else if (/\b(idea|spark|trick|hack|discover|why|wonder)\b|fikir|ipucu|neden|merak/i.test(s)) picked = 'lightbulb';
+  else if (/\b(word|say|speak|talk|language|phrase|ask)\b|kelime|konuş|dil|söz/i.test(s)) picked = 'word_speech';
+  else if (/\b(balance|scale|weigh|steady|equilibrium)\b|denge|terazi/i.test(s)) picked = 'scale_balance';
+  else if (/\b(money|price|cost|buy|sell|rich|profit)\b|para|fiyat|kazanç/i.test(s)) picked = 'money_growth';
+  else if (/\b(sleep|night|dream|rest|bed)\b|uyku|gece|dinlen/i.test(s)) picked = 'sleep_moon';
+  else if (/\b(magnet|pull|draw|habit|crave|hook)\b|mıknatıs|çek|alışkanlık/i.test(s)) picked = 'magnet_focus';
+
+  if (picked && picked !== prevSubject) return picked;
+  const pool = fallbackPool && fallbackPool.length
+    ? fallbackPool
+    : ['finger_tap', 'nerve_signal', 'gauge_counter', 'versus_split', 'lock_unlock', 'lightbulb', 'heart_pulse', 'arrow'];
+  for (let offset = 0; offset < pool.length; offset++) {
+    const cand = pool[(idx + offset) % pool.length];
+    if (cand && cand !== prevSubject) return cand;
+  }
+  return picked || pool[0];
+}
+
+function actionForSubject(subject, idx) {
+  const map = {
+    finger_tap: 'tap_ripple',
+    pen_write: 'write_stroke',
+    lock_unlock: 'unlock_pop',
+    cold_splash: 'drop_splash',
+    water_molecule: 'drop_splash',
+    gauge_counter: 'count_surge',
+    versus_split: 'compare_tilt',
+    comparison_bars: 'compare_tilt',
+    scale_balance: 'compare_tilt',
+    phone_screen: 'tap_ripple',
+    arrow: 'swoosh_enter'
+  };
+  return map[subject] || INSTANT_ACTIONS[idx % INSTANT_ACTIONS.length];
+}
+
+function buildLocalInstantVisuals(block, lang) {
+  const spoken = String(block.spoken_segment || (block.text_layers && block.text_layers.spoken_line) || '').replace(/\s+/g, ' ').trim();
+  const words = spoken.split(/\s+/).filter(Boolean);
+  const cueCount = Math.max(3, Math.min(4, Math.ceil(words.length / 4)));
+  const perCue = Math.max(1, Math.ceil(words.length / cueCount));
+  const stop = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'into', 'when', 'what', 'then', 'bir', 'için', 'ile', 'ama', 'gibi', 'bu', 've']);
+  const posCycle = ['center', 'upper_right', 'upper_left', 'center'];
+  const cues = [];
+  let prevSubject = '';
+
+  for (let i = 0; i < cueCount; i++) {
+    const slice = words.slice(i * perCue, (i + 1) * perCue);
+    const phrase = slice.join(' ') || spoken || `beat ${i + 1}`;
+    const subject = inferInstantSubject(phrase, null, (Number(block.index) || 0) * 3 + i, prevSubject);
+    prevSubject = subject;
+    const keyWord = slice
+      .map((w) => w.replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü%+-]/g, ''))
+      .filter((w) => w.length >= 4 && !stop.has(w.toLowerCase()))
+      .sort((a, b) => b.length - a.length)[0] || '';
+    const enterRatio = round2(i / cueCount);
+    const exitRatio = round2(i === cueCount - 1 ? 1.0 : Math.min(1.0, (i + 1) / cueCount + 0.04));
+    cues.push({
+      trigger_phrase: phrase.slice(0, 48),
+      visual_subject: subject,
+      container_style: i % 3 === 2 ? 'micro_tag' : (i % 2 === 0 ? 'free_floating' : 'subtle_halo'),
+      action: actionForSubject(subject, i),
+      position: posCycle[i % posCycle.length],
+      callout_text: (i % 2 === 1 && keyWord) ? keyWord.toUpperCase().slice(0, 14) : '',
+      enter_ratio: enterRatio,
+      exit_ratio: exitRatio
+    });
+  }
+  return cues;
+}
+
+function normalizeInstantVisuals(rawList, block, lang) {
+  const fb = buildLocalInstantVisuals(block, lang);
+  if (!Array.isArray(rawList) || !rawList.length) return fb;
+  const clean = [];
+  let prevSubject = '';
+  const list = rawList.slice(0, 5);
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i] || {};
+    const phrase = String(item.trigger_phrase || '').replace(/\s+/g, ' ').trim().slice(0, 60) || (fb[i] && fb[i].trigger_phrase) || '';
+    const rawSubj = String(item.visual_subject || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const subject = INSTANT_VISUAL_SUBJECTS.includes(rawSubj)
+      ? rawSubj
+      : inferInstantSubject(`${rawSubj} ${phrase}`, null, i, prevSubject);
+    prevSubject = subject;
+    const enterRaw = Number(item.enter_ratio);
+    const exitRaw = Number(item.exit_ratio);
+    const defEnter = round2(i / list.length);
+    const defExit = round2(i === list.length - 1 ? 1.0 : Math.min(1.0, (i + 1) / list.length + 0.04));
+    const enter_ratio = Number.isFinite(enterRaw) ? round2(Math.max(0, Math.min(0.92, enterRaw))) : defEnter;
+    const exit_ratio = Number.isFinite(exitRaw) ? round2(Math.max(enter_ratio + 0.14, Math.min(1.0, exitRaw))) : defExit;
+    clean.push({
+      trigger_phrase: phrase,
+      visual_subject: subject,
+      container_style: pickAllowed(item.container_style, INSTANT_CONTAINER_STYLES, i % 2 === 0 ? 'free_floating' : 'subtle_halo'),
+      action: pickAllowed(item.action, INSTANT_ACTIONS, actionForSubject(subject, i)),
+      position: pickAllowed(item.position, INSTANT_POSITIONS, 'center'),
+      callout_text: String(item.callout_text || '').replace(/\s+/g, ' ').trim().slice(0, 22),
+      enter_ratio,
+      exit_ratio
+    });
+  }
+  return clean.length >= 2 ? clean : fb;
+}
+
 function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
   const fb = fallbackBlockDetail(ctx, theme, block, prevDetail);
   const src = raw && typeof raw === 'object' ? raw : {};
@@ -635,6 +844,8 @@ function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
     duration_sec: Number.isFinite(trDur) ? round2(Math.max(0, Math.min(0.6, trDur))) : 0.25
   };
 
+  const instant_visuals = normalizeInstantVisuals(src.instant_visuals, block, ctx.lang);
+
   return {
     index: block.index,
     start_sec: block.start_sec,
@@ -643,6 +854,7 @@ function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
     visual_goal: block.visual_goal,
     layout,
     elements,
+    instant_visuals,
     text_layers,
     emphasis,
     typography,
@@ -705,6 +917,12 @@ function formatReadableStoryboard(sb) {
     (b.elements || []).forEach((el) => {
       lines.push(`  - **[${el.kind}] ${el.name}** (${el.position}, \`${el.color}\`, durum: ${el.state}) → *${el.motion.action}* (yön: ${el.motion.direction}, easing: ${el.motion.easing}, zaman: ${el.motion.timing_sec}s${el.motion.loop ? ', döngü' : ''})`);
     });
+    if (Array.isArray(b.instant_visuals) && b.instant_visuals.length) {
+      lines.push('- **Anlık Görsel Akış (V2 Kutusuz Vuruşlar):**');
+      b.instant_visuals.forEach((iv) => {
+        lines.push(`  - \`${iv.visual_subject}\` (${iv.container_style} · ${iv.action}) @ "${iv.trigger_phrase}"${iv.callout_text ? ` [${iv.callout_text}]` : ''}`);
+      });
+    }
     lines.push(`- **Çıkış Geçişi:** \`${b.transition_out.type}\` (${b.transition_out.duration_sec}s)`);
     lines.push(`- **Yönetmen Notu:** ${b.director_note}`);
     lines.push('');
@@ -732,10 +950,13 @@ async function generateVisualStoryboard(opts) {
   const options = opts || {};
   const channel = String(options.channel || 'therapy').trim().toLowerCase();
   const lang = String(options.lang || 'en').trim().toLowerCase() === 'tr' ? 'tr' : 'en';
+  const rawStyle = String(options.visualStyle || options.visual_style || '').trim().toLowerCase();
+  const visualStyle = (rawStyle === 'v2_instant' || rawStyle === 'v2' || rawStyle === 'remotion_v2') ? 'v2_instant' : 'v1_classic';
   const ctx = {
     ...normalizeSpokenInput(options),
     channel,
-    lang
+    lang,
+    visualStyle
   };
   const apiKey = String(options.apiKey || '').trim();
   const askJson = typeof options.askJson === 'function' ? options.askJson : null;
@@ -786,6 +1007,7 @@ async function generateVisualStoryboard(opts) {
 
   const storyboard = {
     version: '1.0',
+    visual_style: visualStyle,
     generated_at: new Date().toISOString(),
     topic: ctx.topic,
     channel,
@@ -810,11 +1032,17 @@ module.exports = {
   CARD_TYPES,
   ELEMENT_KINDS,
   EMPHASIS_STYLES,
+  INSTANT_CONTAINER_STYLES,
+  INSTANT_ACTIONS,
+  INSTANT_POSITIONS,
+  INSTANT_VISUAL_SUBJECTS,
   DEFAULT_PALETTES,
   BEAT_MAP_SCHEMA,
   BLOCK_DETAIL_SCHEMA,
   buildBeatMapPrompt,
   buildBlockDetailPrompt,
+  buildLocalInstantVisuals,
+  normalizeInstantVisuals,
   fallbackBeatMap,
   fallbackBlockDetail,
   validateStoryboard,

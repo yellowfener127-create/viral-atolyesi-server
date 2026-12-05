@@ -1298,8 +1298,334 @@ export const SleepMoonSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A85
   );
 };
 
+export const FingerTapSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FACC15' }) => {
+  const t = frame / fps;
+  const tapWave = Math.sin(t * 5.0);
+  const tapDip = Math.max(0, tapWave) * 18;
+  const rippleP = ((t * 1.4) % 1);
+  const rippleR = 26 + rippleP * 92;
+  const rippleOp = Math.max(0, 0.78 * (1 - rippleP));
+
+  return (
+    <svg viewBox="0 0 420 280" width="100%" height="100%">
+      {/* Glowing floating touch plane (no heavy card!) */}
+      <ellipse cx="210" cy="206" rx="138" ry="34" fill={accent} opacity="0.16" />
+      <ellipse cx="210" cy="206" rx="104" ry="22" fill="none" stroke={accent} strokeWidth="3.5" opacity="0.55" />
+
+      {/* Expanding concentric tap ripples */}
+      <ellipse cx="210" cy="202" rx={rippleR} ry={rippleR * 0.28} fill="none" stroke={secondary} strokeWidth="4.5" opacity={rippleOp} />
+      <ellipse cx="210" cy="202" rx={rippleR * 0.62} ry={rippleR * 0.18} fill="none" stroke="#FFFFFF" strokeWidth="3" opacity={rippleOp * 0.9} />
+      <circle cx="210" cy="200" r={10 + (1 - rippleP) * 6} fill={secondary} opacity={0.85} />
+
+      {/* Stylized dynamic tapping hand & pointing finger */}
+      <g transform={`translate(0, ${tapDip.toFixed(1)}) rotate(${(-6 + tapDip * 0.35).toFixed(1)} 210 140)`}>
+        {/* Forearm / wrist cuff */}
+        <path d="M 244 26 L 288 34 L 270 112 L 222 104 Z" fill={accent} opacity="0.92" />
+        {/* Palm */}
+        <rect x="192" y="88" width="84" height="62" rx="28" fill="#FDE2C8" stroke="#E2B592" strokeWidth="3" />
+        {/* Curled side fingers */}
+        <rect x="234" y="114" width="22" height="36" rx="11" fill="#F7CFAF" stroke="#E2B592" strokeWidth="2.5" />
+        <rect x="254" y="106" width="20" height="34" rx="10" fill="#F1C39E" stroke="#E2B592" strokeWidth="2.5" />
+        {/* Extended index finger reaching touch point */}
+        <rect x="196" y="112" width="28" height="82" rx="14" fill="#FDE2C8" stroke="#E2B592" strokeWidth="3" />
+        <rect x="202" y="170" width="16" height="16" rx="7" fill="#FFF1E6" opacity="0.88" />
+        {/* Thumb */}
+        <path d="M 198 112 Q 168 122 174 146 Q 186 154 202 138 Z" fill="#F7CFAF" stroke="#E2B592" strokeWidth="2.5" />
+      </g>
+
+      {/* Electric touch spark rays */}
+      {tapDip > 9 && (
+        <g transform="translate(210, 198)">
+          {[-55, -25, 25, 55].map((deg) => (
+            <line
+              key={deg}
+              x1="0"
+              y1="-24"
+              x2="0"
+              y2="-46"
+              stroke={secondary}
+              strokeWidth="4.5"
+              strokeLinecap="round"
+              transform={`rotate(${deg})`}
+            />
+          ))}
+        </g>
+      )}
+    </svg>
+  );
+};
+
+export const PenWriteSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FACC15' }) => {
+  const t = frame / fps;
+  const drawProg = Math.min(1, (t * 0.65) % 1.15);
+  const pathLen = 310;
+  const penX = 82 + drawProg * 246;
+  const penY = 196 - Math.sin(drawProg * Math.PI * 2.2) * 34;
+
+  return (
+    <svg viewBox="0 0 420 280" width="100%" height="100%">
+      {/* Soft open glow behind active ink curve */}
+      <ellipse cx="210" cy="186" rx="164" ry="52" fill={accent} opacity="0.12" />
+
+      {/* Live drawing luminous ink stroke */}
+      <path
+        d="M 76 198 Q 144 134 206 186 T 334 166"
+        fill="none"
+        stroke={accent}
+        strokeWidth="10"
+        strokeLinecap="round"
+        strokeDasharray={pathLen}
+        strokeDashoffset={Math.max(0, pathLen * (1 - drawProg))}
+      />
+      <path
+        d="M 76 198 Q 144 134 206 186 T 334 166"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeDasharray={pathLen}
+        strokeDashoffset={Math.max(0, pathLen * (1 - drawProg))}
+        opacity="0.85"
+      />
+
+      {/* Gliding modern stylus/fountain pen */}
+      <g transform={`translate(${penX.toFixed(1)}, ${penY.toFixed(1)}) rotate(-38)`}>
+        {/* Clean pen nib */}
+        <polygon points="-12,-24 12,-24 0,6" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="2" />
+        <circle cx="0" cy="4" r="5" fill={secondary} />
+        {/* Pen barrel */}
+        <rect x="-13" y="-124" width="26" height="100" rx="11" fill={accent} stroke="#FFFFFF" strokeWidth="3" />
+        <rect x="-13" y="-44" width="26" height="14" fill={secondary} />
+        {/* Clip */}
+        <rect x="8" y="-114" width="6" height="54" rx="3" fill="#F8FAFC" opacity="0.9" />
+      </g>
+
+      {/* Sparkling ink droplets around nib */}
+      {[0, 1, 2].map((i) => (
+        <circle
+          key={i}
+          cx={penX - 18 - i * 24}
+          cy={penY - 12 + Math.sin(t * 6 + i * 1.4) * 14}
+          r={5.5 - i}
+          fill={i === 0 ? secondary : accent}
+          opacity={0.8 - i * 0.2}
+        />
+      ))}
+    </svg>
+  );
+};
+
+export const LockUnlockSvg = ({ frame, fps, accent = '#34D399', secondary = '#FACC15' }) => {
+  const t = frame / fps;
+  const openLift = spring({ frame: Math.max(0, frame - 8), fps, config: { damping: 12, stiffness: 150 } });
+  const shackleLift = openLift * 28;
+  const shackleRot = openLift * -16;
+
+  return (
+    <svg viewBox="0 0 420 280" width="100%" height="100%">
+      {/* Radiating unlock halo */}
+      <circle cx="210" cy="154" r={92 + openLift * 24} fill={accent} opacity={0.14 + openLift * 0.08} />
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+        <line
+          key={deg}
+          x1="210"
+          y1={154 - (96 + openLift * 14)}
+          x2="210"
+          y2={154 - (116 + openLift * 22)}
+          stroke={secondary}
+          strokeWidth="4.5"
+          strokeLinecap="round"
+          opacity={openLift * 0.72}
+          transform={`rotate(${deg} 210 154)`}
+        />
+      ))}
+
+      {/* Padlock shackle springing open */}
+      <g transform={`translate(0, ${(-shackleLift).toFixed(1)}) rotate(${shackleRot.toFixed(1)} 164 118)`}>
+        <path
+          d="M 164 128 L 164 88 A 46 46 0 0 1 256 88 L 256 128"
+          fill="none"
+          stroke="#E2E8F0"
+          strokeWidth="18"
+          strokeLinecap="round"
+        />
+        <path
+          d="M 164 128 L 164 88 A 46 46 0 0 1 256 88 L 256 128"
+          fill="none"
+          stroke={accent}
+          strokeWidth="5"
+          strokeLinecap="round"
+          opacity="0.55"
+        />
+      </g>
+
+      {/* Padlock body */}
+      <rect x="134" y="122" width="152" height="114" rx="26" fill={accent} stroke="#FFFFFF" strokeWidth="4" />
+      <rect x="148" y="134" width="124" height="32" rx="14" fill="#FFFFFF" opacity="0.18" />
+
+      {/* Glowing keyhole */}
+      <circle cx="210" cy="168" r="16" fill="#0F172A" />
+      <polygon points="202,174 218,174 222,208 198,208" fill="#0F172A" />
+      <circle cx="210" cy="168" r={7 + Math.sin(t * 5) * 2} fill={secondary} />
+    </svg>
+  );
+};
+
+export const PhoneScreenSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FACC15' }) => {
+  const t = frame / fps;
+  const floatY = Math.sin(t * 2.5) * 7;
+  const notifPop = spring({ frame: Math.max(0, frame - 6), fps, config: { damping: 12, stiffness: 190 } });
+
+  return (
+    <svg viewBox="0 0 420 280" width="100%" height="100%">
+      {/* Open glow behind floating device */}
+      <ellipse cx="210" cy="146" rx="124" ry="96" fill={accent} opacity="0.14" />
+
+      <g transform={`translate(0, ${floatY.toFixed(1)})`}>
+        {/* Smartphone chassis */}
+        <rect x="144" y="24" width="132" height="232" rx="28" fill="#0F172A" stroke={accent} strokeWidth="5" />
+        {/* Screen display */}
+        <rect x="156" y="42" width="108" height="196" rx="18" fill="#1E293B" />
+        {/* Top notch */}
+        <rect x="190" y="31" width="40" height="7" rx="3.5" fill="#475569" />
+
+        {/* Live animated waveform inside screen */}
+        <path
+          d={`M 166 ${152 + Math.sin(t * 5) * 8} Q 190 ${126 - Math.cos(t * 5) * 14} 210 ${152 + Math.sin(t * 4) * 10} T 254 ${146 - Math.sin(t * 5) * 8}`}
+          fill="none"
+          stroke={accent}
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        <rect x="170" y="182" width="80" height="12" rx="6" fill={accent} opacity="0.45" />
+        <rect x="170" y="202" width="56" height="10" rx="5" fill="#94A3B8" opacity="0.45" />
+
+        {/* Popping notification banner flying out of screen */}
+        <g transform={`translate(210, ${(86 - (1 - notifPop) * 16).toFixed(1)}) scale(${(0.7 + 0.3 * notifPop).toFixed(3)}) translate(-210, -86)`}>
+          <rect x="128" y="64" width="164" height="44" rx="22" fill={secondary} stroke="#FFFFFF" strokeWidth="3" />
+          <circle cx="152" cy="86" r="10" fill="#0F172A" />
+          <rect x="170" y="79" width="98" height="14" rx="7" fill="#0F172A" opacity="0.85" />
+        </g>
+
+        {/* Glowing tap indicator */}
+        <circle cx="228" cy="188" r={12 + Math.sin(t * 6) * 4} fill={secondary} opacity="0.35" />
+        <circle cx="228" cy="188" r="6" fill="#FFFFFF" />
+      </g>
+    </svg>
+  );
+};
+
+export const GaugeCounterSvg = ({ frame, fps, accent = '#22D3EE', secondary = '#FACC15' }) => {
+  const t = frame / fps;
+  const surge = spring({ frame, fps, config: { damping: 14, stiffness: 120 } });
+  const needleDeg = -72 + surge * 124 + Math.sin(t * 4.2) * 12;
+
+  return (
+    <svg viewBox="0 0 420 280" width="100%" height="100%">
+      <circle cx="210" cy="182" r="118" fill={accent} opacity="0.11" />
+      {/* Base arc track */}
+      <path d="M 92 194 A 118 118 0 0 1 328 194" fill="none" stroke="rgba(148,163,184,0.30)" strokeWidth="22" strokeLinecap="round" />
+      {/* Vibrant active arc */}
+      <path
+        d="M 92 194 A 118 118 0 0 1 328 194"
+        fill="none"
+        stroke={accent}
+        strokeWidth="22"
+        strokeLinecap="round"
+        strokeDasharray="370"
+        strokeDashoffset={Math.max(40, 370 * (1 - Math.min(0.9, surge * 0.78 + Math.sin(t * 3) * 0.06)))}
+      />
+      {/* High zone highlight */}
+      <path d="M 278 96 A 118 118 0 0 1 328 194" fill="none" stroke={secondary} strokeWidth="10" strokeLinecap="round" opacity="0.85" />
+
+      {/* Dial ticks */}
+      {[-75, -50, -25, 0, 25, 50, 75].map((deg) => (
+        <line
+          key={deg}
+          x1="210"
+          y1="88"
+          x2="210"
+          y2="104"
+          stroke="#FFFFFF"
+          strokeWidth="4"
+          strokeLinecap="round"
+          opacity="0.72"
+          transform={`rotate(${deg} 210 194)`}
+        />
+      ))}
+
+      {/* Sweeping needle */}
+      <g transform={`rotate(${needleDeg.toFixed(1)} 210 194)`}>
+        <polygon points="203,194 217,194 210,88" fill={secondary} />
+        <line x1="210" y1="194" x2="210" y2="96" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
+      </g>
+      <circle cx="210" cy="194" r="20" fill="#0F172A" stroke={secondary} strokeWidth="5" />
+      <circle cx="210" cy="194" r="7" fill="#FFFFFF" />
+    </svg>
+  );
+};
+
+export const VersusSplitSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB7185' }) => {
+  const t = frame / fps;
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 165 } });
+  const leftH = 82 + Math.sin(t * 3.0) * 14;
+  const rightH = 148 + Math.cos(t * 3.0) * 14;
+
+  return (
+    <svg viewBox="0 0 420 280" width="100%" height="100%">
+      {/* Left contrasting column / orb */}
+      <g transform={`translate(${((1 - pop) * -40).toFixed(1)}, 0)`}>
+        <circle cx="116" cy={218 - leftH - 28} r="28" fill={secondary} opacity="0.22" />
+        <rect x="82" y={224 - leftH} width="68" height={leftH} rx="20" fill={secondary} opacity="0.90" />
+        <line x1="98" y1={224 - leftH - 36} x2="134" y2={224 - leftH - 12} stroke={secondary} strokeWidth="7" strokeLinecap="round" />
+        <line x1="134" y1={224 - leftH - 36} x2="98" y2={224 - leftH - 12} stroke={secondary} strokeWidth="7" strokeLinecap="round" />
+      </g>
+
+      {/* Central kinetic lightning / split divider */}
+      <path
+        d={`M 218 44 L 194 134 L 224 134 L 198 228`}
+        fill="none"
+        stroke="#FDE047"
+        strokeWidth="9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={0.78 + Math.sin(t * 6) * 0.22}
+      />
+
+      {/* Right winning contrasting column / check */}
+      <g transform={`translate(${((1 - pop) * 40).toFixed(1)}, 0)`}>
+        <circle cx="304" cy={224 - rightH - 26} r="32" fill={accent} opacity="0.24" />
+        <rect x="270" y={224 - rightH} width="68" height={rightH} rx="20" fill={accent} stroke="#FFFFFF" strokeWidth="3" />
+        <polyline
+          points={`286,${224 - rightH - 26} 299,${224 - rightH - 13} 324,${224 - rightH - 40}`}
+          fill="none"
+          stroke="#4ADE80"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+
+      {/* Open baseline */}
+      <line x1="56" y1="232" x2="364" y2="232" stroke="#E2E8F0" strokeWidth="4" strokeLinecap="round" opacity="0.45" />
+    </svg>
+  );
+};
+
 export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side' }) => {
   switch (motif) {
+    case 'finger_tap':
+      return <FingerTapSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'pen_write':
+      return <PenWriteSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'lock_unlock':
+      return <LockUnlockSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'phone_screen':
+      return <PhoneScreenSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'gauge_counter':
+      return <GaugeCounterSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'versus_split':
+      return <VersusSplitSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'cold_splash':
       return <ColdSplashSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'nerve_signal':

@@ -460,6 +460,11 @@ function inferRichMotifFromText(text) {
   if (/\b(nerve|vagus|reflex|signal|impulse|pathway|trigger|autonomic|receptor)\b|sinir|refleks|sinyal|tetik|reseptör/i.test(blob)) return 'nerve_signal';
   if (/\b(breath|breathe|exhale|inhale|lung|lungs|oxygen|sigh)\b|nefes|akciğer|oksijen|soluk/i.test(blob)) return 'breath_lungs';
   if (/\b(heart|pulse|rhythm|music|beat|bpm|song|headphone|tempo|calm|slow)\b|kalp|kalbi|nabız|ritim|müzik|şarkı|kulaklık/i.test(blob)) return 'heart_pulse';
+  if (/\b(finger|tap|tapping|touch|touching|press|click|button|swipe)\b|parmak|dokun|tıkla|basmak/i.test(blob)) return 'finger_tap';
+  if (/\b(pen|pencil|write|writing|draw|drawing|sketch|signature|ink)\b|kalem|yazmak|çizim|çizer|mürekkep/i.test(blob)) return 'pen_write';
+  if (/\b(lock|unlock|locked|key|password|secret|private|vault|gate)\b|kilit|anahtar|şifre|gizli|kapalı|açılır/i.test(blob)) return 'lock_unlock';
+  if (/\b(phone|smartphone|screen|app|notification|feed|display|monitor|device)\b|telefon|ekran|bildirim|uygulama|cihaz/i.test(blob)) return 'phone_screen';
+  if (/\b(gauge|meter|speedometer|level|counter|surge|spike|faster|slower|rate)\b|sayaç|ölçer|ibresi|seviye|hızlan|yavaşla/i.test(blob)) return 'gauge_counter';
   if (/\b(magnet|pull|attract|habit|crave|dopamine|scroll)\b|mıknatıs|çekim|alışkanlık|dopamin/i.test(blob)) return 'magnet_focus';
   if (/\b(balance|weigh|risk|reward|tradeoff|choice)\b|denge|terazi|ödül|seçim/i.test(blob)) return 'scale_balance';
   if (/\b(space|planet|star|universe|moon|sun|orbit|gravity|cosmos)\b|uzay|gezegen|yıldız|evren|yörünge|yerçekimi/i.test(blob)) return 'cosmos_space';
@@ -469,6 +474,7 @@ function inferRichMotifFromText(text) {
   if (/\b(honeycomb|comb|hive|hexagon)\b|petek|kovan|altıgen/i.test(blob)) return 'honeycomb';
   if (/\b(bee|bees|honey|nectar|jar)\b|arı|bal\b|balı|nektar|kavanoz/i.test(blob)) return 'bee_honey';
   if (/\b(shield|protect|bacteria|microbe|germ|spoil|acid|defense|barrier|immune)\b|kalkan|koruma|bakteri|mikrop|asit|bozulma|savunma/i.test(blob)) return 'shield_protect';
+  if (/\b(versus|opposite|instead|however|contrast|difference)\b|karşısında|yerine|aksine|tersine|farkı/i.test(blob)) return 'versus_split';
   if (/\b(compare|comparison|myth|fact|vs|chart|graph|bar|percent|ratio|rank)\b|karşılaştır|efsane|gerçek|grafik|sütun|yüzde|oran/i.test(blob)) return 'comparison_bars';
   if (/\b(process|step|stage|timeline|ancient|egypt|pyramid|tomb|century|history)\b|süreç|adım|aşama|antik|mısır|piramit|tarih|köken/i.test(blob)) return 'process_timeline';
   if (/\b(water|moisture|evaporat|sugar|crystal|drop|liquid|enzyme|chemistry)\b|suyu|nem|buhar|şeker|damla|enzim|kimya/i.test(blob)) return 'water_molecule';

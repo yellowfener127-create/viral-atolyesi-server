@@ -1025,7 +1025,8 @@
       </div>
       <div class="rm-seg">
         <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
-        <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
+        <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion · Versiyon 1</button>
+            <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
       </div>
     </div>
     <button class="tool-btn" type="button" id="docBuildBtn" onclick="runDocumentary()" style="margin-top:12px">Belgeseli Üret ve Kaydet</button>
@@ -1329,7 +1330,8 @@
           </div>
           <div class="rm-seg">
             <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
-            <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
+            <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion · Versiyon 1</button>
+            <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
           </div>
         </div>
         <button class="tool-btn mcc-primary" type="button" id="reelQueueAddBtn" onclick="enqueueReelScenes()" style="margin-top:12px">Üret · Kuyruğa Ekle</button>
@@ -1397,7 +1399,8 @@
         </div>
         <div class="rm-seg">
           <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
-          <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
+          <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion · Versiyon 1</button>
+            <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
         </div>
       </div>
       <button class="tool-btn" type="button" id="reelBuildBtn" onclick="runReel()" style="margin-top:12px">Reels videosunu üret ve kaydet</button>
@@ -1465,7 +1468,8 @@
       </div>
       <div class="rm-seg">
         <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
-        <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
+        <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion · Versiyon 1</button>
+            <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
       </div>
     </div>
     <div id="wikiQueueLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
@@ -10853,9 +10857,11 @@ function renderReelQueue() {
         "<div class=\"rq-top\">" +
           "<span class=\"rq-order\">#" + item.order + "</span>" +
           "<span class=\"tf-pill\">" + tfEsc(nicheTag) + "</span>" +
-          (item.renderMode === "remotion"
-            ? "<span class=\"tf-pill custom\">Remotion</span>"
-            : item.renderMode === "storyboard_anim"
+          (item.renderMode === "remotion_v2"
+            ? "<span class=\"tf-pill custom\">Remotion V2 · Anlık</span>"
+            : item.renderMode === "remotion"
+              ? "<span class=\"tf-pill custom\">Remotion V1</span>"
+              : item.renderMode === "storyboard_anim"
               ? "<span class=\"tf-pill custom\">Senaryo Animasyonu</span>"
               : item.renderMode === "vector_card"
                 ? "<span class=\"tf-pill custom\">Vektör Kart</span>"
@@ -11027,6 +11033,8 @@ async function prepareReelQueueAutoPlans(item, keys) {
             scenes: sceneLines.map((line) => ({ narration: line })),
             channel: item.channel,
             lang: detectedLang,
+            render_mode: item.renderMode || getSelectedRenderMode(),
+            visual_style: (item.renderMode || getSelectedRenderMode()) === "remotion_v2" ? "v2_instant" : "v1_classic",
             gemini_api_key: keyList[i] || ""
           })
         });
@@ -11272,6 +11280,8 @@ async function buildReelVisualStoryboard() {
         scenes: filledLines.map((line) => ({ narration: line })),
         channel: channel,
         lang: /[çğıöşüÇĞİÖŞÜ]/.test(filledLines.join(" ") || storyRaw) ? "tr" : "en",
+        render_mode: getSelectedRenderMode(),
+        visual_style: getSelectedRenderMode() === "remotion_v2" ? "v2_instant" : "v1_classic",
         gemini_api_key: keys[0] || ""
       })
     });
@@ -11309,15 +11319,18 @@ async function renderCurrentReelStoryboard() {
   const vMeta = document.getElementById("reelStoryboardVideoMeta");
   const vid = document.getElementById("reelStoryboardVideo");
   const channel = String((document.getElementById("reelChannel") || {}).value || "therapy");
-  const useRemotion = getSelectedRenderMode() === "remotion";
-  if (btn) { btn.disabled = true; btn.textContent = useRemotion ? "Remotion render ediliyor (30fps)…" : "Kare kare render ediliyor (30fps)…"; }
+  const curMode = getSelectedRenderMode();
+  const useRemotion = curMode === "remotion" || curMode === "remotion_v2";
+  if (btn) { btn.disabled = true; btn.textContent = useRemotion ? (curMode === "remotion_v2" ? "Remotion V2 (Anlık Görsel) render ediliyor (30fps)…" : "Remotion V1 render ediliyor (30fps)…") : "Kare kare render ediliyor (30fps)…"; }
   try {
     const res = await fetch(LOCAL_API + (useRemotion ? "/api/render-remotion" : "/api/render-storyboard"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         storyboard: reelStoryboardState.data,
-        channel: channel
+        channel: channel,
+        render_mode: curMode,
+        visual_version: curMode === "remotion_v2" ? "v2" : "v1"
       })
     });
     const data = await res.json().catch(() => ({}));
@@ -11344,7 +11357,8 @@ function produceCurrentReelStoryboard() {
     showReelSceneMsg("Önce 'Görsel Hikâye Senaryosu (Gemini)' ile senaryoyu oluştur.");
     return;
   }
-  setSelectedRenderMode("remotion");
+  const curMode = getSelectedRenderMode();
+  if (curMode !== "remotion" && curMode !== "remotion_v2") setSelectedRenderMode("remotion");
   const channel = String((document.getElementById("reelChannel") || {}).value || "epoch");
   const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
   reelStoryboardState.sig = channel + "|" + opening + "|" + reelSceneLines().join("||");
@@ -11406,6 +11420,8 @@ async function buildReelVoiceTempoPlan() {
         storyboard: (reelStoryboardState && reelStoryboardState.data) ? reelStoryboardState.data : undefined,
         channel: channel,
         lang: /[çğıöşüÇĞİÖŞÜ]/.test(filledLines.join(" ") || storyRaw) ? "tr" : "en",
+        render_mode: getSelectedRenderMode(),
+        visual_style: getSelectedRenderMode() === "remotion_v2" ? "v2_instant" : "v1_classic",
         gemini_api_key: keys[0] || ""
       })
     });
@@ -11438,6 +11454,7 @@ const RENDER_MODE_STORAGE_KEY = "va_render_mode_v1";
 function getSelectedRenderMode() {
   try {
     const saved = localStorage.getItem(RENDER_MODE_STORAGE_KEY);
+    if (saved === "remotion_v2") return "remotion_v2";
     if (saved === "remotion" || saved === "storyboard_anim" || saved === "vector_card" || saved === "animated") return "remotion";
     return "kenburns";
   } catch (e) {
@@ -11446,7 +11463,7 @@ function getSelectedRenderMode() {
 }
 
 function setSelectedRenderMode(mode) {
-  const clean = mode === "remotion" ? "remotion" : "kenburns";
+  const clean = mode === "remotion_v2" ? "remotion_v2" : mode === "remotion" ? "remotion" : "kenburns";
   try { localStorage.setItem(RENDER_MODE_STORAGE_KEY, clean); } catch (e) {}
   syncRenderModeUi();
 }
@@ -11456,9 +11473,11 @@ function syncRenderModeUi() {
   document.querySelectorAll("[data-rm-opt]").forEach((btn) => {
     btn.classList.toggle("active", btn.getAttribute("data-rm-opt") === mode);
   });
-  const hint = mode === "remotion"
-    ? "Aktif: Remotion (yerel React/HTML/CSS/SVG motoru · ses senkronlu zaman blokları, hareketli SVG sahneler, çakışmasız güvenli alan ve otomatik yedek koruma)."
-    : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
+  const hint = mode === "remotion_v2"
+    ? "Aktif: Remotion · Versiyon 2 (Kutu zorunluluğu olmayan, konuyu ve sesi anlık görsellerle/nesnelerle betimleyen dinamik görsel akış + sabit kümülatif altyazı)."
+    : mode === "remotion"
+      ? "Aktif: Remotion · Versiyon 1 (Mevcut step/panel iskeletli klasik akış · ses senkronlu zaman blokları, hareketli SVG sahneler ve güvenli alan)."
+      : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
   document.querySelectorAll("[data-rm-hint]").forEach((el) => {
     el.textContent = hint;
   });

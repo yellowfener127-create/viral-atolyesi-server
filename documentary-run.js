@@ -304,7 +304,8 @@ async function produceRecipe(opts, config, deps) {
   // 1) TTS öncesinde Görsel Hikâye Senaryosu (Gemini) adımını otomatik hazırla (varsa stüdyodan geleni koru)
   let builtStoryboard = null;
   let storyboardSummary = null;
-  const wantStoryboard = opts.visualStoryboard === true || renderMode === 'storyboard_anim' || renderMode === 'remotion' || (opts.visualStoryboard !== false && (renderMode === 'vector_card' || renderMode === 'animated'));
+  const isRemotionV2 = renderMode === 'remotion_v2';
+  const wantStoryboard = opts.visualStoryboard === true || renderMode === 'storyboard_anim' || renderMode === 'remotion' || isRemotionV2 || (opts.visualStoryboard !== false && (renderMode === 'vector_card' || renderMode === 'animated'));
   if (wantStoryboard) {
     const existingSbPath = path.join(dir, 'visual_storyboard.json');
     if (opts.storyboard && Array.isArray(opts.storyboard.blocks) && opts.storyboard.blocks.length) {
@@ -330,6 +331,7 @@ async function produceRecipe(opts, config, deps) {
           scenes: plan.scenes,
           channel: selected,
           lang: language,
+          visualStyle: isRemotionV2 ? 'v2_instant' : 'v1_classic',
           apiKey: opts.geminiKey,
           askJson: deps.askGeminiJson
         });
@@ -541,7 +543,7 @@ async function produceRecipe(opts, config, deps) {
       : ' One single photograph filling the whole vertical frame. One moment. Period-accurate objects only. No modern clothing, eyeglasses, pens, screens, digital interfaces, or modern hats.';
   const characterFile = path.join(dir, 'images', 'character.jpg');
   let characterRef = '';
-  const isRemotionRender = renderMode === 'remotion' && Boolean(builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length);
+  const isRemotionRender = (renderMode === 'remotion' || isRemotionV2) && Boolean(builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length);
   const isStoryboardRender = (renderMode === 'storyboard_anim' || isRemotionRender) && Boolean(builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length);
   let builtArtDirection = null;
   if (isStoryboardRender) {
@@ -764,8 +766,10 @@ async function produceRecipe(opts, config, deps) {
     )
     : null;
   if (isRemotionRender) {
-    appliedVariation.render_mode = 'remotion';
-    appliedVariation.animated_summary = `${builtStoryboard.blocks.length} zaman dilimi (Remotion React/SVG)`;
+    appliedVariation.render_mode = isRemotionV2 ? 'remotion_v2' : 'remotion';
+    appliedVariation.animated_summary = isRemotionV2
+      ? `${builtStoryboard.blocks.length} zaman dilimi (Remotion Versiyon 2 · Anlık Görsel)`
+      : `${builtStoryboard.blocks.length} zaman dilimi (Remotion React/SVG · Versiyon 1)`;
   } else if (isStoryboardRender) {
     appliedVariation.render_mode = 'storyboard_anim';
     appliedVariation.animated_summary = `${builtStoryboard.blocks.length} zaman dilimi (kare-kare storyboard)`;
@@ -795,6 +799,7 @@ async function produceRecipe(opts, config, deps) {
         storyboard: builtStoryboard,
         sceneAudio,
         artDirection: builtArtDirection,
+        visualVersion: isRemotionV2 ? 'v2' : 'v1',
         dest: joined,
         targetDuration: spokenDur
       });
