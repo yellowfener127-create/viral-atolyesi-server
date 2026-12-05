@@ -19,6 +19,14 @@
 const fs = require('fs');
 const path = require('path');
 
+const HIGHLIGHT_STYLES = Object.freeze([
+  'pill_accent',
+  'underline',
+  'color_pop',
+  'bold_glow',
+  'outline_frame'
+]);
+
 const THEME_PRESETS = Object.freeze({
   dark_neon: Object.freeze({
     id: 'dark_neon',
@@ -35,6 +43,7 @@ const THEME_PRESETS = Object.freeze({
     text_muted: '#CBD5E1',
     highlight_bg: '#FACC15',
     highlight_text: '#0F172A',
+    highlight_style: 'pill_accent',
     subtitle_scrim: 'rgba(2, 6, 23, 0.48)'
   }),
   cinematic_noir: Object.freeze({
@@ -52,6 +61,7 @@ const THEME_PRESETS = Object.freeze({
     text_muted: '#D6D3D1',
     highlight_bg: '#F59E0B',
     highlight_text: '#0F172A',
+    highlight_style: 'underline',
     subtitle_scrim: 'rgba(0, 0, 0, 0.52)'
   }),
   warm_editorial: Object.freeze({
@@ -67,8 +77,9 @@ const THEME_PRESETS = Object.freeze({
     accent_secondary: '#34D399',
     text_primary: '#FFFBEB',
     text_muted: '#FDE68A',
-    highlight_bg: '#FBBF24',
-    highlight_text: '#1C1917',
+    highlight_bg: '#34D399',
+    highlight_text: '#042F2E',
+    highlight_style: 'bold_glow',
     subtitle_scrim: 'rgba(18, 10, 6, 0.50)'
   }),
   vibrant_pop: Object.freeze({
@@ -84,8 +95,9 @@ const THEME_PRESETS = Object.freeze({
     accent_secondary: '#2DD4BF',
     text_primary: '#FFFFFF',
     text_muted: '#E2E8F0',
-    highlight_bg: '#FDE047',
+    highlight_bg: '#FB7185',
     highlight_text: '#0F172A',
+    highlight_style: 'color_pop',
     subtitle_scrim: 'rgba(8, 10, 28, 0.48)'
   }),
   deep_ocean_science: Object.freeze({
@@ -101,8 +113,9 @@ const THEME_PRESETS = Object.freeze({
     accent_secondary: '#34D399',
     text_primary: '#F0F9FF',
     text_muted: '#BAE6FD',
-    highlight_bg: '#FDE047',
+    highlight_bg: '#22D3EE',
     highlight_text: '#082F49',
+    highlight_style: 'outline_frame',
     subtitle_scrim: 'rgba(2, 14, 28, 0.50)'
   }),
   clean_studio_light: Object.freeze({
@@ -118,9 +131,82 @@ const THEME_PRESETS = Object.freeze({
     accent_secondary: '#2563EB',
     text_primary: '#0F172A',
     text_muted: '#334155',
-    highlight_bg: '#FACC15',
-    highlight_text: '#0F172A',
+    highlight_bg: '#059669',
+    highlight_text: '#FFFFFF',
+    highlight_style: 'pill_accent',
     subtitle_scrim: 'rgba(15, 23, 42, 0.10)'
+  }),
+  emerald_botanical: Object.freeze({
+    id: 'emerald_botanical',
+    label: 'Zümrüt Doğa & Canlılık',
+    is_dark: true,
+    bg_primary: '#051F18',
+    bg_secondary: '#0D3B2E',
+    bg_texture: 'aurora_glow',
+    surface_bg: 'rgba(10, 42, 33, 0.74)',
+    surface_border: 'rgba(163, 230, 53, 0.48)',
+    accent_primary: '#A3E635',
+    accent_secondary: '#2DD4BF',
+    text_primary: '#F0FDF4',
+    text_muted: '#BBF7D0',
+    highlight_bg: '#A3E635',
+    highlight_text: '#052E16',
+    highlight_style: 'underline',
+    subtitle_scrim: 'rgba(4, 22, 16, 0.48)'
+  }),
+  crimson_tension: Object.freeze({
+    id: 'crimson_tension',
+    label: 'Kızıl Gerilim & Uyarı',
+    is_dark: true,
+    bg_primary: '#190710',
+    bg_secondary: '#331020',
+    bg_texture: 'cinematic_spotlight',
+    surface_bg: 'rgba(42, 14, 28, 0.74)',
+    surface_border: 'rgba(251, 113, 133, 0.50)',
+    accent_primary: '#FB7185',
+    accent_secondary: '#FBBF24',
+    text_primary: '#FFF1F2',
+    text_muted: '#FECDD3',
+    highlight_bg: '#FBBF24',
+    highlight_text: '#1C1917',
+    highlight_style: 'bold_glow',
+    subtitle_scrim: 'rgba(20, 6, 12, 0.50)'
+  }),
+  warm_paper_ink: Object.freeze({
+    id: 'warm_paper_ink',
+    label: 'Sıcak Kâğıt & Kobalt Mürekkep',
+    is_dark: false,
+    bg_primary: '#FDF6EC',
+    bg_secondary: '#F4E7D3',
+    bg_texture: 'floating_bokeh',
+    surface_bg: 'rgba(255, 252, 245, 0.90)',
+    surface_border: 'rgba(29, 78, 216, 0.40)',
+    accent_primary: '#1D4ED8',
+    accent_secondary: '#EA580C',
+    text_primary: '#1C1917',
+    text_muted: '#44403C',
+    highlight_bg: '#1D4ED8',
+    highlight_text: '#FFFFFF',
+    highlight_style: 'underline',
+    subtitle_scrim: 'rgba(28, 25, 23, 0.08)'
+  }),
+  solar_amber_pop: Object.freeze({
+    id: 'solar_amber_pop',
+    label: 'Güneşli İndigo & Enerji',
+    is_dark: false,
+    bg_primary: '#FFFBEB',
+    bg_secondary: '#FEF3C7',
+    bg_texture: 'radial_rays',
+    surface_bg: 'rgba(255, 255, 255, 0.90)',
+    surface_border: 'rgba(79, 70, 229, 0.42)',
+    accent_primary: '#4F46E5',
+    accent_secondary: '#EA580C',
+    text_primary: '#1E1B4B',
+    text_muted: '#4338CA',
+    highlight_bg: '#4F46E5',
+    highlight_text: '#FFFFFF',
+    highlight_style: 'color_pop',
+    subtitle_scrim: 'rgba(30, 27, 75, 0.08)'
   })
 });
 
@@ -206,7 +292,8 @@ const ART_DIRECTION_SCHEMA = Object.freeze({
         bg_texture: { type: 'STRING' },
         accent_primary: { type: 'STRING' },
         accent_secondary: { type: 'STRING' },
-        highlight_bg: { type: 'STRING' }
+        highlight_bg: { type: 'STRING' },
+        highlight_style: { type: 'STRING' }
       },
       required: ['is_dark', 'bg_primary', 'bg_secondary', 'accent_primary', 'accent_secondary']
     },
@@ -291,18 +378,41 @@ function pickHighContrastColor(candidate, bgPrimary, bgSecondary, minPrimary, mi
 
 function resolveVividHighlight(rawHighlightBg, bgPrimary, bgSecondary, isDark, preset) {
   const fallbacks = isDark
-    ? [preset && preset.highlight_bg, '#FACC15', '#FDE047', '#22D3EE']
-    : ['#FACC15', '#F59E0B', '#2563EB'];
+    ? [preset && preset.highlight_bg, '#22D3EE', '#34D399', '#FB7185', '#A3E635', '#FACC15']
+    : [preset && preset.highlight_bg, '#1D4ED8', '#059669', '#4F46E5', '#EA580C', '#F59E0B'];
   const highlightBg = pickHighContrastColor(
     rawHighlightBg,
     bgPrimary,
     bgSecondary,
-    isDark ? 5.2 : 3.2,
-    isDark ? 4.2 : 2.6,
+    isDark ? 4.8 : 3.2,
+    isDark ? 4.0 : 2.6,
     fallbacks
   );
   const highlightText = contrastRatio(highlightBg, '#0F172A') >= contrastRatio(highlightBg, '#FFFFFF') ? '#0F172A' : '#FFFFFF';
   return { highlight_bg: highlightBg, highlight_text: highlightText };
+}
+
+function hashTopicStr(str) {
+  const s = String(str || '');
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function pickHighlightStyleForTheme(presetId, topicText, explicitStyle) {
+  const exp = String(explicitStyle || '').trim().toLowerCase();
+  if (HIGHLIGHT_STYLES.includes(exp)) return exp;
+  const preset = THEME_PRESETS[presetId];
+  const h = hashTopicStr(`${presetId}:${topicText || ''}`);
+  if (preset && preset.highlight_style && HIGHLIGHT_STYLES.includes(preset.highlight_style)) {
+    // Konu bazlı çeşitlilik: ya temanın imza stilini ya da temayla uyumlu alternatif bir vurgu stilini seç
+    const pair = [preset.highlight_style, HIGHLIGHT_STYLES[(HIGHLIGHT_STYLES.indexOf(preset.highlight_style) + 2) % HIGHLIGHT_STYLES.length]];
+    return pair[h % pair.length];
+  }
+  return HIGHLIGHT_STYLES[h % HIGHLIGHT_STYLES.length];
 }
 
 /**
@@ -338,6 +448,9 @@ function ensureReadablePalette(rawPalette, presetId) {
   );
   const highlightBg = isValidHex(raw.highlight_bg) ? raw.highlight_bg : preset.highlight_bg;
   const highlightText = contrastRatio(highlightBg, '#0F172A') >= contrastRatio(highlightBg, '#FFFFFF') ? '#0F172A' : '#FFFFFF';
+  const highlightStyle = HIGHLIGHT_STYLES.includes(String(raw.highlight_style || '').trim())
+    ? String(raw.highlight_style).trim()
+    : (preset.highlight_style || 'pill_accent');
   const bgTexture = BG_TEXTURES.includes(String(raw.bg_texture || '').trim()) ? String(raw.bg_texture).trim() : preset.bg_texture;
 
   const acRgb = hexToRgb(accentPrimary, [56, 189, 248]);
@@ -361,6 +474,7 @@ function ensureReadablePalette(rawPalette, presetId) {
     text_muted: textMuted,
     highlight_bg: highlightBg,
     highlight_text: highlightText,
+    highlight_style: highlightStyle,
     subtitle_scrim: subtitleScrim
   };
 }
@@ -372,6 +486,22 @@ function pickPresetForTopic(topicText, channel) {
   const blob = String(topicText || '').toLowerCase();
   const ch = String(channel || 'therapy').toLowerCase();
 
+  // Yüksek gerilim / stres / alarm konularında derin kızıl-amber atmosfer
+  if (/\b(stress|panic|anxiety|burnout|alarm|danger|warning|threat|toxic)\b|stres|panik|kaygı|tehlike|uyarı/i.test(blob)) {
+    return 'crimson_tension';
+  }
+  // Yazı / kalem / kâğıt / defter konularında aydınlık sıcak kâğıt & kobalt mürekkep
+  if (/\b(pen|pencil|paper|notebook|journal|handwriting|writing\s+notes)\b|kalem|kâğıt|defter/i.test(blob)) {
+    return 'warm_paper_ink';
+  }
+  // Orman / bitki / botanik konularında zümrüt yeşil
+  if (/\b(forest|plant|tree|leaf|botanical|garden|seed)\b|orman|bitki|ağaç|yaprak/i.test(blob)) {
+    return 'emerald_botanical';
+  }
+  // Enerji / yaratıcılık / motivasyon konularında parlak güneşli indigo
+  if (/\b(creative\s+energy|motivation|sunlight|solar|creative\s+spark)\b|yaratıcı|motivasyon|güneşli/i.test(blob)) {
+    return 'solar_amber_pop';
+  }
   if (/\b(heart|pulse|rhythm|music|beat|song|headphone|water|ocean|sleep|dream|blood|cell|biology|body|oxygen|kalp|nabız|ritim|müzik|şarkı|kulaklık|su|okyanus|uyku|rüya|vücut|biyoloji|nefes)\b/i.test(blob)) {
     return 'deep_ocean_science';
   }
@@ -395,7 +525,21 @@ function pickPresetForTopic(topicText, channel) {
   if (/\b(calm|peace|morning light|smile|gratitude|kindness|huzur|gülümse|şükran|sakinlik)\b/i.test(blob)) {
     return 'clean_studio_light';
   }
-  return 'dark_neon';
+  if (/\b(forest|plant|tree|leaf|botanical|garden|nature|green|grow|seed|orman|bitki|ağaç|doğa|yaprak|yeşil)\b/i.test(blob)) {
+    return 'emerald_botanical';
+  }
+  if (/\b(danger|warning|stress|panic|anxiety|fear|alarm|threat|toxic|burnout|tehlike|uyarı|stres|panik|kaygı|korku)\b/i.test(blob)) {
+    return 'crimson_tension';
+  }
+  if (/\b(write|pen|book|study|journal|paper|read|letter|notebook|yazı|kalem|kitap|defter|okuma|not)\b/i.test(blob)) {
+    return 'warm_paper_ink';
+  }
+  if (/\b(energy|creative|spark|boost|sun|bright|idea|motivation|enerji|yaratıcı|fikir|motivasyon|güneş)\b/i.test(blob)) {
+    return 'solar_amber_pop';
+  }
+  // Çeşitli konularda tek bir karanlık tona kilitlenmemek için konu özetiyle zengin preset seç
+  const dynamicPool = ['dark_neon', 'emerald_botanical', 'warm_paper_ink', 'solar_amber_pop', 'crimson_tension', 'deep_ocean_science'];
+  return dynamicPool[hashTopicStr(blob || ch) % dynamicPool.length];
 }
 
 /**
@@ -655,12 +799,16 @@ function buildLocalArtDirection(opts) {
 
   const presetId = pickPresetForTopic(combinedText, channel);
   const preset = THEME_PRESETS[presetId] || THEME_PRESETS.dark_neon;
-  const palette = ensureReadablePalette(preset, presetId);
+  const palette = Object.assign(
+    {},
+    ensureReadablePalette(preset, presetId),
+    { highlight_style: pickHighlightStyleForTheme(presetId, combinedText) }
+  );
 
   const stageCycle = ['immersive_hero', 'floating_editorial', 'split_showcase', 'spotlight_focus'];
   const compCycle = ['kinetic_type_lead', 'hero_center_open', 'editorial_offset', 'focus_callout', 'split_versus'];
   const camCycle = ['slow_push_in', 'parallax_depth', 'gentle_drift_right', 'pulse_zoom', 'gentle_drift_left'];
-  const sceneAccentCycle = [palette.accent_primary, palette.accent_secondary, '#FACC15', palette.accent_primary];
+  const sceneAccentCycle = [palette.accent_primary, palette.accent_secondary, palette.highlight_bg, palette.accent_primary];
 
   const count = Math.max(1, blocks.length || 5);
   const scenes = [];
@@ -739,14 +887,19 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang) {
     `Kanal: ${channel} | Dil: ${isTr ? 'Türkçe (tr)' : 'English (en)'} | Konu: ${topic || '(sahnelerden çıkar)'}`,
     '',
     'GÖREV:',
-    '- Sabit açık/kâğıt zemin tekdüzeliğinden çık! Konunun ruhuna ve duygusuna en uygun renk paletini ve atmosferi seç:',
+    '- Sabit tek renk/arka plan ve tek tip sarı vurgu kutusu tekdüzeliğinden TAMAMEN çık! Her video ve senaryonun ruhuna/atmosferine özel renk paleti, zemin tonu (koyu veya aydınlık) ve kelime vurgu stili seç:',
     '  * dark_neon (psikoloji, beyin, illüzyon, teknoloji, frekans, modern bilim)',
     '  * deep_ocean_science (kalp, müzik/ritim, biyoloji, su, soğuk su, uyku, fizik, beden)',
     '  * cinematic_noir (tarih, gizem, gerilim, antik sırlar)',
     '  * warm_editorial (doğa, arı/bal, yemek, günlük eşya kökenleri, sıcak hikâyeler)',
     '  * vibrant_pop (efsane vs gerçek, ikna/iletişim hileleri, trafik, şaşırtıcı karşılaştırmalar)',
-    '  * clean_studio_light (yalnızca çok sakin/ferah huzur konularında)',
-    '- bg_texture seçenekleri: aurora_glow, tech_grid, cinematic_spotlight, editorial_waves, radial_rays, floating_bokeh.',
+    '  * emerald_botanical (orman, bitki, doğal canlılık, büyüme)',
+    '  * crimson_tension (uyarı, stres, panik, tehlike, yüksek gerilim)',
+    '  * clean_studio_light (sakinlik, huzur, şükran, ferah modern stüdyo)',
+    '  * warm_paper_ink (yazı, kalem, kitap, çalışma, sıcak kâğıt & kobalt mürekkep)',
+    '  * solar_amber_pop (enerji, yaratıcılık, fikir kıvılcımı, aydınlık yüksek kontrast)',
+    `- palette.highlight_style: vurgulanan kelimelerin görünüm stilini senaryoya göre çeşitlendir (${HIGHLIGHT_STYLES.join(', ')}). Her videoda aynı sarı kutuyu tekrarlama!`,
+    '- bg_texture seçenekleri: aurora_glow, tech_grid, cinematic_spotlight, editorial_waves, radial_rays, floating_bokeh (editorial_waves yalnızca su/dalga/nefes/doğa akışı gerektiğinde seçilsin).',
     '- SABİT KUTU ŞABLONUNDAN KAÇIN! Her sahne için özgür composition_mode çeşitlendir (ardışık aynı yerleşime düşme): hero_center_open, kinetic_type_lead, split_versus, editorial_offset, focus_callout.',
     '- Her sahne için stage_layout: immersive_hero, split_showcase, floating_editorial, spotlight_focus.',
     `- DİL KURALI (KRİTİK): Video dili ${isTr ? 'TÜRKÇE' : 'İNGİLİZCE'}. Tüm callout_badge ve action_tags metinleri %100 ${isTr ? 'Türkçe' : 'İngilizce'} olmalı; kesinlikle başka dilden etiket karıştırma!`,
@@ -799,7 +952,9 @@ async function directVisualArt(opts) {
       basePalette.is_dark,
       preset
     );
-    const palette = Object.assign({}, basePalette, vividHl);
+    const palette = Object.assign({}, basePalette, vividHl, {
+      highlight_style: pickHighlightStyleForTheme(presetId, topic, raw.palette && raw.palette.highlight_style)
+    });
 
     const rawScenes = Array.isArray(raw.scenes) ? raw.scenes : [];
     const usedHeroes = new Set();
@@ -900,6 +1055,7 @@ function saveArtDirection(dir, art) {
 }
 
 module.exports = {
+  HIGHLIGHT_STYLES,
   THEME_PRESETS,
   BG_TEXTURES,
   STAGE_LAYOUTS,
@@ -917,6 +1073,7 @@ module.exports = {
   buildSceneMetric,
   contrastRatio,
   resolveVividHighlight,
+  pickHighlightStyleForTheme,
   ensureReadablePalette,
   pickPresetForTopic,
   inferCalloutBadge,

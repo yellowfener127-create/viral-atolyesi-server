@@ -47,15 +47,16 @@ const FREEFORM_SAFE_BOUNDS = Object.freeze({
   bottomMargin: 470
 });
 
-// Sabit ve tutarlı ana altyazı konumu: tüm sahnelerde göz hizası sabit kalır,
-// üstteki görsel sahne (y: 155..885) ve alttaki gösterge (y: 1205..1430) bunun etrafında şekillenir.
+// Sabit ve tutarlı alt güvenli altyazı konumu: tüm sahnelerde alt-orta güvenli bantta (y: 1185..1445)
+// sabit kalır (alt platform boşluğu 475px >= 470px); böylece üst + orta + alt-orta (y: 135..1160)
+// görsel anlatım için tam ekran dengeli kullanılabilir.
 const FIXED_SUBTITLE_ANCHOR = Object.freeze({
   xMin: 64,
   xMax: 960,
-  yMin: 910,
-  yMax: 1185,
+  yMin: 1185,
+  yMax: 1445,
   width: 896,
-  height: 275
+  height: 260
 });
 
 // Kelime seslendirilmeden hemen önce (~133ms @ 30fps) ekrana kümülatif olarak girer.
@@ -397,7 +398,24 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     starts.push(candidate);
   }
 
+  const SPATIAL_ZONES = ['upper_left', 'mid_right', 'lower_center', 'upper_right', 'mid_left', 'center_hero', 'full_span'];
+  const normalizeZone = (rawPos, idx, prevZone) => {
+    const p = String(rawPos || '').trim().toLowerCase();
+    let mapped = p;
+    if (p === 'center') mapped = 'center_hero';
+    else if (p === 'lower_stage') mapped = 'lower_center';
+    if (!SPATIAL_ZONES.includes(mapped) || mapped === prevZone) {
+      const start = ((options.blockIndex || 0) * 2 + idx) % SPATIAL_ZONES.length;
+      for (let step = 0; step < SPATIAL_ZONES.length; step++) {
+        const cand = SPATIAL_ZONES[(start + step) % SPATIAL_ZONES.length];
+        if (cand !== prevZone) return cand;
+      }
+    }
+    return mapped;
+  };
+
   let prevSubject = '';
+  let prevZone = '';
   return baseCues.slice(0, count).map((cue, idx) => {
     const enterFrame = starts[idx];
     const exitFrame = idx === count - 1 ? totalF : starts[idx + 1];
@@ -410,6 +428,8 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       subject = alts.find((a) => a && a !== prevSubject && a !== 'smart_emblem') || 'lightbulb';
     }
     prevSubject = subject;
+    const position = normalizeZone(cue.position, idx, prevZone);
+    prevZone = position;
     return {
       index: idx,
       enterFrame,
@@ -418,7 +438,7 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       visual_subject: subject,
       container_style: String(cue.container_style || (idx % 2 === 0 ? 'free_floating' : 'subtle_halo')),
       action: String(cue.action || 'morph_burst'),
-      position: String(cue.position || 'center'),
+      position,
       callout_text: String(cue.callout_text || '').trim().slice(0, 22),
       color: idx % 2 === 0 ? accent : secondary,
       secondaryColor: idx % 2 === 0 ? secondary : accent
@@ -481,6 +501,7 @@ function buildRemotionProps(storyboard, opts) {
     text_muted: pal.text_muted,
     highlight_bg: pal.highlight_bg,
     highlight_text: pal.highlight_text,
+    highlight_style: pal.highlight_style || artDirector.pickHighlightStyleForTheme(art.theme_preset, alignedSb.topic),
     subtitle_scrim: pal.subtitle_scrim
   };
 
@@ -744,7 +765,7 @@ function buildRemotionProps(storyboard, opts) {
       bottom_text: String((b.text_layers && b.text_layers.bottom_text) || '').trim().slice(0, 44),
       highlight_color: theme.highlight_bg,
       highlight_text: theme.highlight_text,
-      highlight_style: emp.style || 'pill_accent',
+      highlight_style: theme.highlight_style || emp.style || 'pill_accent',
       tokens,
       phraseChunks,
       visualBeats,

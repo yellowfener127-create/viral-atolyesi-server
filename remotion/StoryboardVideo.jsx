@@ -17,10 +17,10 @@ export const FREEFORM_SAFE_BOUNDS = Object.freeze({
 export const FIXED_SUBTITLE_ANCHOR = Object.freeze({
   xMin: 64,
   xMax: 960,
-  yMin: 910,
-  yMax: 1185,
+  yMin: 1185,
+  yMax: 1445,
   width: 896,
-  height: 275
+  height: 260
 });
 
 export const DEFAULT_STORYBOARD_PROPS = {
@@ -131,9 +131,11 @@ const DynamicAtmosphereBackdrop = ({ frame, fps, theme }) => {
           style={{
             position: 'absolute',
             left: 540 - 480 + Math.sin(t * 0.8) * 65,
-            top: 200,
+            top: 0,
             width: 960,
-            height: 1220,
+            height: 1720,
+            WebkitMaskImage: 'linear-gradient(to bottom, black 52%, transparent 98%)',
+            maskImage: 'linear-gradient(to bottom, black 52%, transparent 98%)',
             background: `conic-gradient(from 155deg at 50% 0%, transparent 0deg, ${accent}26 22deg, ${accent}3A 35deg, ${accent}26 48deg, transparent 70deg)`
           }}
         />
@@ -207,47 +209,6 @@ const DynamicAtmosphereBackdrop = ({ frame, fps, theme }) => {
           background: `radial-gradient(circle, ${secondary}${isDark ? '3C' : '26'} 0%, transparent 68%)`
         }}
       />
-
-      {/* Ambient floating light particles */}
-      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-        const px = 64 + ((i * 137) % 920) + Math.sin(t * 1.7 + i * 1.1) * 34;
-        const py = 1860 - ((t * (66 + i * 11) + i * 220) % 1700);
-        const sz = 7 + (i % 3) * 4;
-        return (
-          <div
-            key={i}
-            style={{
-              position: 'absolute',
-              left: px,
-              top: py,
-              width: sz,
-              height: sz,
-              borderRadius: '50%',
-              backgroundColor: i % 2 === 0 ? accent : secondary,
-              opacity: isDark ? 0.34 : 0.24
-            }}
-          />
-        );
-      })}
-
-      {/* Atmospheric lower horizon wave for visual depth below platform safe zone (zero text) */}
-      <svg
-        viewBox="0 0 1080 460"
-        width="1080"
-        height="460"
-        style={{ position: 'absolute', left: 0, bottom: 0, opacity: isDark ? 0.28 : 0.16, pointerEvents: 'none' }}
-      >
-        <path
-          d={`M -40 ${160 + Math.sin(t * 1.3) * 20} Q 290 ${70 - Math.cos(t * 1.1) * 22} 560 ${150 + Math.sin(t * 1.2) * 18} T 1120 ${120 + Math.cos(t * 1.3) * 18} L 1120 460 L -40 460 Z`}
-          fill={accent}
-          opacity="0.38"
-        />
-        <path
-          d={`M -40 ${250 - Math.sin(t * 1.0) * 18} Q 360 ${320 + Math.cos(t * 1.2) * 20} 720 ${230 - Math.sin(t * 1.1) * 16} T 1120 260 L 1120 460 L -40 460 Z`}
-          fill={secondary}
-          opacity="0.34"
-        />
-      </svg>
     </AbsoluteFill>
   );
 };
@@ -340,6 +301,7 @@ const KineticPhraseBlock = ({
   textColor,
   hlBg,
   hlText,
+  highlightStyle = 'pill_accent',
   isDark,
   align = 'center',
   fontSize = 52
@@ -396,10 +358,78 @@ const KineticPhraseBlock = ({
           })
           : 0;
         const lit = tok.isHighlighted && hlPop > 0.04;
-        const tilt = lit && tok.isNumber ? '-2deg' : (lit ? (idx % 2 === 0 ? '-1.2deg' : '1.1deg') : '0deg');
+        const hStyle = highlightStyle || 'pill_accent';
+        const isPill = hStyle === 'pill_accent';
+        const isUnderline = hStyle === 'underline';
+        const isColorPop = hStyle === 'color_pop';
+        const isBoldGlow = hStyle === 'bold_glow';
+        const isOutline = hStyle === 'outline_frame';
+        const tilt = lit && isPill && tok.isNumber ? '-2deg' : (lit && isPill ? (idx % 2 === 0 ? '-1.2deg' : '1.1deg') : '0deg');
         const scale = lit
-          ? (0.86 + 0.16 * hlPop)
+          ? (isColorPop ? (0.94 + 0.18 * hlPop) : (0.88 + 0.15 * hlPop))
           : (isCurrentWord ? (0.94 + 0.09 * wordPop) : 1.0);
+
+        const baseShadow = isDark
+          ? '0 6px 24px rgba(0,0,0,0.85), 0 2px 5px rgba(0,0,0,0.94)'
+          : '0 4px 16px rgba(255,255,255,0.92)';
+
+        let litStyle = {};
+        if (lit) {
+          if (isUnderline) {
+            litStyle = {
+              color: hlBg,
+              padding: '4px 6px 6px 6px',
+              borderBottom: `6px solid ${hlBg}`,
+              borderRadius: 0,
+              backgroundColor: 'transparent',
+              boxShadow: 'none',
+              textShadow: isDark ? `0 4px 20px ${hlBg}55, 0 2px 6px rgba(0,0,0,0.9)` : 'none'
+            };
+          } else if (isColorPop) {
+            litStyle = {
+              color: hlBg,
+              fontSize: Math.round(fontSize * 1.16),
+              padding: '4px 8px',
+              borderRadius: 0,
+              backgroundColor: 'transparent',
+              boxShadow: 'none',
+              textShadow: isDark
+                ? `0 6px 26px ${hlBg}66, 0 3px 6px rgba(0,0,0,0.94)`
+                : `0 4px 16px ${hlBg}33`
+            };
+          } else if (isBoldGlow) {
+            litStyle = {
+              color: isDark ? '#FFFFFF' : hlBg,
+              padding: '4px 10px',
+              borderRadius: 12,
+              backgroundColor: 'transparent',
+              boxShadow: 'none',
+              textShadow: isDark
+                ? `0 0 28px ${hlBg}, 0 0 12px ${hlBg}, 0 4px 14px rgba(0,0,0,0.9)`
+                : `0 0 18px ${hlBg}55, 0 2px 4px rgba(255,255,255,0.9)`
+            };
+          } else if (isOutline) {
+            litStyle = {
+              color: isDark ? '#FFFFFF' : textColor,
+              padding: '6px 18px',
+              borderRadius: 16,
+              backgroundColor: `${hlBg}24`,
+              border: `3.5px solid ${hlBg}`,
+              boxShadow: `0 10px 26px ${hlBg}44`,
+              textShadow: baseShadow
+            };
+          } else {
+            litStyle = {
+              color: hlText,
+              padding: '7px 20px',
+              borderRadius: 18,
+              backgroundColor: hlBg,
+              border: '2px solid rgba(255,255,255,0.45)',
+              boxShadow: `0 12px 32px ${hlBg}88, 0 0 18px ${hlBg}55`,
+              textShadow: 'none'
+            };
+          }
+        }
 
         return (
           <span
@@ -410,17 +440,14 @@ const KineticPhraseBlock = ({
               lineHeight: 1.15,
               fontWeight: 900,
               letterSpacing: '-0.015em',
-              color: lit ? hlText : textColor,
-              padding: lit ? '7px 20px' : '4px 5px',
-              borderRadius: lit ? 18 : 0,
-              backgroundColor: lit ? hlBg : 'transparent',
-              border: lit ? '2px solid rgba(255,255,255,0.45)' : 'none',
-              boxShadow: lit ? `0 12px 32px ${hlBg}88, 0 0 18px ${hlBg}55` : 'none',
-              textShadow: lit
-                ? 'none'
-                : (isDark
-                  ? '0 6px 24px rgba(0,0,0,0.85), 0 2px 5px rgba(0,0,0,0.94)'
-                  : '0 4px 16px rgba(255,255,255,0.92)'),
+              color: textColor,
+              padding: '4px 5px',
+              borderRadius: 0,
+              backgroundColor: 'transparent',
+              border: 'none',
+              boxShadow: 'none',
+              textShadow: baseShadow,
+              ...litStyle,
               opacity: Math.min(1, 0.35 + 0.65 * wordPop),
               transform: `translateY(${((1 - wordPop) * 14).toFixed(1)}px) scale(${scale.toFixed(3)}) rotate(${tilt})`
             }}
@@ -719,8 +746,8 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
           })}
         </div>
 
-        {/* Row 3: Soft organic flowing wave accent (OR data bar strictly on numeric data scenes) */}
-        {isDataMode ? (
+        {/* Row 3: Data progress bar strictly on real numeric/data scenes (no meaningless decorative waves) */}
+        {isDataMode && (
           <div
             style={{
               width: '100%',
@@ -739,17 +766,6 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
               }}
             />
           </div>
-        ) : (
-          <svg viewBox="0 0 760 22" width="100%" height="18" style={{ opacity: 0.65 }}>
-            <path
-              d={`M 4 ${11 + Math.sin(t * 2.2) * 5} Q 190 ${2 - Math.cos(t * 2.0) * 6} 380 ${11 + Math.sin(t * 2.2) * 5} T 756 ${11 - Math.sin(t * 2.0) * 5}`}
-              fill="none"
-              stroke={accent}
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            <circle cx={40 + ((t * 140) % 680)} cy={11 + Math.sin(t * 3.5) * 4} r="5" fill={secondary} />
-          </svg>
         )}
       </div>
     </div>
@@ -859,7 +875,7 @@ const FreeformScene = ({ block, theme }) => {
     );
   };
 
-  // SABİT, TUTARLI ANA ALTYAZI KONUMU — tüm 5 sahne kompozisyonunda aynı y=910..1185 bandında!
+  // SABİT, TUTARLI ALT GÜVENLİ ALTYAZI KONUMU — tüm sahne kompozisyonlarında y=1185..1445 bandında!
   const fixedSubtitleEl = (
     <div
       style={{
@@ -884,6 +900,7 @@ const FreeformScene = ({ block, theme }) => {
         textColor={textColor}
         hlBg={hlBg}
         hlText={hlText}
+        highlightStyle={block.highlight_style || (theme && theme.highlight_style) || 'pill_accent'}
         isDark={isDark}
         fontSize={60}
       />
@@ -895,9 +912,9 @@ const FreeformScene = ({ block, theme }) => {
       style={{
         position: 'absolute',
         left: safeLeft,
-        top: 1205,
+        top: 945,
         width: safeW,
-        height: 225,
+        height: 210,
         zIndex: 6
       }}
     >
@@ -996,9 +1013,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 235,
+              top: 225,
               width: safeW,
-              height: 650,
+              height: 700,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 34 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
@@ -1032,9 +1049,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 235,
+              top: 225,
               width: safeW,
-              height: 650,
+              height: 700,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 38 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
@@ -1068,9 +1085,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 235,
+              top: 225,
               width: safeW,
-              height: 650,
+              height: 700,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -1134,9 +1151,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 235,
+              top: 225,
               width: safeW,
-              height: 650,
+              height: 700,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 28 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
@@ -1193,9 +1210,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 235,
+              top: 225,
               width: safeW,
-              height: 650,
+              height: 700,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >

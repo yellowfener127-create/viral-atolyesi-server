@@ -65,11 +65,15 @@ const INSTANT_ACTIONS = Object.freeze([
 ]);
 
 const INSTANT_POSITIONS = Object.freeze([
-  'center',
   'upper_left',
   'upper_right',
-  'lower_stage',
-  'full_span'
+  'mid_left',
+  'mid_right',
+  'center_hero',
+  'lower_center',
+  'full_span',
+  'center',
+  'lower_stage'
 ]);
 
 const INSTANT_VISUAL_SUBJECTS = Object.freeze([
@@ -331,8 +335,8 @@ function buildBeatMapPrompt(ctx) {
     `Total target duration: ${ctx.totalDuration.toFixed(1)} seconds (~${blockTarget} visual blocks).`,
     `Recommended clean palette baseline: bg=${pal.bg_color}, card=${pal.card_color}, accent=${pal.accent_color}, text=${pal.text_color}.`,
     isV2
-      ? 'Keep the 9:16 safe area strictly respected: open box-free visual stage y=145..890 (right clearance >= 120px), fixed cumulative subtitle lane y=910..1185 (ZERO overlap), minimal open rhythm echo y=1215..1435.'
-      : 'Keep the vertical 9:16 safe area in mind: top header y=120..220, main visual/card stage y=240..1080 (right clearance >= 120px), subtitle lane y=1100..1270, bottom progress lane y=1360..1430.',
+      ? 'Keep the 9:16 safe area strictly respected: FULL open visual storytelling stage y=135..1160 (right clearance >= 120px) — spread visuals dynamically across upper, middle, lower-mid, left, right, and diagonal flow instead of stacking everything at the top; lower fixed cumulative subtitle lane y=1185..1445 (ZERO overlap, bottom platform UI clearance >= 475px).'
+      : 'Keep the vertical 9:16 safe area in mind: top header y=120..220, main visual/card stage y=220..1150 (right clearance >= 120px), lower subtitle lane y=1185..1445.',
     'Specify a consistent visual_theme (including a recurring_character description so characters never morph randomly across scenes) and an ordered blocks array.',
     `Allowed layout_hint values: ${LAYOUT_ZONES.join(', ')}.`,
     `Allowed card_type_hint values: ${CARD_TYPES.join(', ')}.`,
@@ -708,7 +712,8 @@ function buildLocalInstantVisuals(block, lang) {
   const cueCount = Math.max(3, Math.min(4, Math.ceil(words.length / 4)));
   const perCue = Math.max(1, Math.ceil(words.length / cueCount));
   const stop = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'into', 'when', 'what', 'then', 'bir', 'için', 'ile', 'ama', 'gibi', 'bu', 've']);
-  const posCycle = ['center', 'upper_right', 'upper_left', 'center'];
+  const posCycle = ['upper_left', 'mid_right', 'lower_center', 'upper_right', 'mid_left', 'center_hero'];
+  const posOffset = (Number(block.index) || 0) * 2;
   const cues = [];
   let prevSubject = '';
 
@@ -728,7 +733,7 @@ function buildLocalInstantVisuals(block, lang) {
       visual_subject: subject,
       container_style: i % 3 === 2 ? 'micro_tag' : (i % 2 === 0 ? 'free_floating' : 'subtle_halo'),
       action: actionForSubject(subject, i),
-      position: posCycle[i % posCycle.length],
+      position: posCycle[(posOffset + i) % posCycle.length],
       callout_text: (i % 2 === 1 && keyWord) ? keyWord.toUpperCase().slice(0, 14) : '',
       enter_ratio: enterRatio,
       exit_ratio: exitRatio
