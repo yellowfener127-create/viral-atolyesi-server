@@ -918,81 +918,87 @@ export const ColdSplashSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#67
 
 export const NerveSignalSvg = ({ frame, fps, accent = '#22D3EE', secondary = '#34D399' }) => {
   const t = frame / fps;
-  const p = (t * 0.92) % 1;
-  const pulseY = 82 + p * 164;
-  const pulseX = 210 + Math.sin(p * Math.PI * 3) * 18;
+  const p = (t * 0.95) % 1;
+  const pulseX = 112 + p * 238;
+  const pulseY = 140 + Math.sin(p * Math.PI * 2) * 10;
 
   return (
     <svg viewBox="0 0 420 280" width="100%" height="100%">
-      {/* Stylized upper facial/sensory silhouette (eyes & cheek cold receptors) */}
-      <path
-        d="M 146 68 C 146 28 176 16 210 16 C 244 16 274 28 274 68 C 274 96 250 116 210 116 C 170 116 146 96 146 68 Z"
-        fill={accent}
-        opacity="0.16"
-        stroke={accent}
-        strokeWidth="3"
-      />
-      {/* Facial eye-area sensory nerve branches */}
-      <ellipse cx="186" cy="60" rx="16" ry="9" fill="none" stroke="#E0F2FE" strokeWidth="3" opacity="0.85" />
-      <ellipse cx="234" cy="60" rx="16" ry="9" fill="none" stroke="#E0F2FE" strokeWidth="3" opacity="0.85" />
-      <path d="M 170 64 Q 186 86 210 96 Q 234 86 250 64" fill="none" stroke="#FDE047" strokeWidth="3.5" strokeLinecap="round" opacity="0.82" />
+      <defs>
+        <radialGradient id="neuronSomaGrad" cx="45%" cy="45%" r="55%">
+          <stop offset="0%" stopColor="#E0F2FE" />
+          <stop offset="48%" stopColor={accent} />
+          <stop offset="100%" stopColor={secondary} />
+        </radialGradient>
+      </defs>
 
-      {/* Main vagus nerve trunk descending from face/brainstem toward heart */}
-      <path
-        d="M 210 92 C 236 132 184 172 210 214 L 210 246"
-        fill="none"
-        stroke={accent}
-        strokeWidth="12"
-        strokeLinecap="round"
-        opacity="0.26"
-      />
-      <path
-        d="M 210 92 C 236 132 184 172 210 214 L 210 246"
-        fill="none"
-        stroke={accent}
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
+      {/* Soft bioluminescent background halo */}
+      <ellipse cx="210" cy="140" rx="176" ry="86" fill={accent} opacity="0.10" />
 
-      {/* Lateral autonomic nerve branches */}
-      {[
-        'M 214 128 Q 150 122 108 148',
-        'M 214 128 Q 270 122 312 148',
-        'M 204 182 Q 144 178 102 206',
-        'M 208 182 Q 272 178 318 206'
-      ].map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill="none"
-          stroke={i % 2 === 0 ? secondary : accent}
-          strokeWidth="4"
-          strokeLinecap="round"
-          opacity={0.52 + 0.35 * Math.sin(t * 4.5 + i)}
-        />
-      ))}
-
-      {/* Sensory & target synapse nodes */}
-      {[
-        [186, 60], [234, 60], [108, 148], [312, 148], [102, 206], [318, 206]
-      ].map(([nx, ny], i) => (
-        <g key={i}>
-          <circle cx={nx} cy={ny} r={12 + Math.sin(t * 4 + i) * 2.5} fill={i < 2 ? '#FDE047' : secondary} opacity="0.28" />
-          <circle cx={nx} cy={ny} r="6.5" fill={i < 2 ? '#FDE047' : '#FFFFFF'} />
-        </g>
-      ))}
-
-      {/* Calm heart target at bottom of vagus nerve */}
-      <g transform="translate(210, 248) scale(0.45)">
-        <path
-          d="M 0 38 C -42 12 -52 -22 -28 -38 C -12 -48 0 -34 0 -22 C 0 -34 12 -48 28 -38 C 52 -22 42 12 0 38 Z"
-          fill="#FB7185"
-        />
+      {/* Organic curved dendrites branching gracefully from soma (left) */}
+      <g fill="none" stroke={accent} strokeWidth="5.5" strokeLinecap="round" opacity="0.86">
+        <path d="M 96 124 Q 68 94 42 74 M 64 92 Q 52 104 34 106" />
+        <path d="M 90 140 Q 58 140 28 144 M 58 140 Q 44 126 30 124" />
+        <path d="M 96 156 Q 68 186 42 206 M 66 184 Q 52 174 34 172" />
+        <path d="M 106 112 Q 96 78 78 52" />
+        <path d="M 106 168 Q 96 202 78 228" />
       </g>
 
-      {/* Traveling electric action-potential impulse */}
-      <circle cx={pulseX} cy={pulseY} r="20" fill="#FDE047" opacity="0.32" />
-      <circle cx={pulseX} cy={pulseY} r="9.5" fill="#FDE047" stroke="#FFFFFF" strokeWidth="3" />
+      {/* Main horizontal axon fiber */}
+      <path
+        d="M 118 140 Q 186 130 236 140 T 344 140"
+        fill="none"
+        stroke={accent}
+        strokeWidth="8"
+        strokeLinecap="round"
+        opacity="0.78"
+      />
+
+      {/* Clean myelinated axon sheath capsules along the neural pathway */}
+      {[150, 206, 262].map((mx, i) => (
+        <rect
+          key={i}
+          x={mx}
+          y={128 + (i === 1 ? -2 : 0)}
+          width="42"
+          height="24"
+          rx="12"
+          fill={i % 2 === 0 ? accent : secondary}
+          opacity="0.88"
+          stroke="#E0F2FE"
+          strokeWidth="2.5"
+          strokeOpacity="0.6"
+        />
+      ))}
+
+      {/* Neuron Soma (cell body) & luminous nucleus */}
+      <circle cx="108" cy="140" r="34" fill={accent} opacity="0.22" />
+      <circle cx="108" cy="140" r="24" fill="url(#neuronSomaGrad)" stroke="#E0F2FE" strokeWidth="3" />
+      <circle cx="108" cy="140" r="9" fill="#FFFFFF" opacity="0.9" />
+
+      {/* Synaptic axon terminals (right) releasing glowing signal sparks */}
+      <g fill="none" stroke={secondary} strokeWidth="5.5" strokeLinecap="round">
+        <path d="M 332 140 Q 356 116 376 96" />
+        <path d="M 334 140 Q 362 140 388 140" />
+        <path d="M 332 140 Q 356 164 376 184" />
+      </g>
+      {[
+        [378, 94, 0],
+        [390, 140, 1],
+        [378, 186, 2]
+      ].map(([tx, ty, i]) => {
+        const glow = 0.55 + 0.45 * Math.sin(t * 5.2 + i * 1.1);
+        return (
+          <g key={i}>
+            <circle cx={tx} cy={ty} r={14 + glow * 4} fill="#FDE047" opacity={glow * 0.34} />
+            <circle cx={tx} cy={ty} r="7.5" fill="#FDE047" stroke="#FFFFFF" strokeWidth="2.5" />
+          </g>
+        );
+      })}
+
+      {/* Bright electric action-potential impulse zipping left-to-right along axon */}
+      <circle cx={pulseX} cy={pulseY} r="22" fill="#FDE047" opacity="0.32" />
+      <circle cx={pulseX} cy={pulseY} r="10" fill="#FDE047" stroke="#FFFFFF" strokeWidth="3" />
     </svg>
   );
 };

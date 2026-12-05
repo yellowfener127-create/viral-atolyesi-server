@@ -153,11 +153,13 @@ function chunkTokensForKineticFlow(tokens, durationInFrames, fps, opts) {
   }
 
   const n = rawChunks.length;
-  const minSpan = Math.min(18, Math.floor(totalF / Math.max(1, n)));
+  const minSpan = Math.min(12, Math.floor(totalF / Math.max(1, n)));
   const starts = [0];
   for (let c = 1; c < n; c++) {
     const firstTok = rawChunks[c][0];
-    const spokenF = firstTok && Number.isFinite(firstTok.spokenFrame) ? firstTok.spokenFrame : null;
+    const spokenF = firstTok && Number.isFinite(firstTok.spokenFrame)
+      ? Math.max(0, firstTok.spokenFrame - PRE_SPEECH_LEAD_FRAMES)
+      : null;
     const evenF = Math.round((totalF * c) / n);
     let candidate = spokenF != null ? spokenF : evenF;
     const minAllowed = starts[c - 1] + minSpan;
@@ -434,49 +436,104 @@ function buildRemotionProps(storyboard, opts) {
 
     const artScene = (Array.isArray(art.scenes) && art.scenes[idx]) ? art.scenes[idx] : {};
     const emp = b.emphasis || {};
-    const hlSet = new Set((emp.highlight_words || []).map(normalizeToken).filter(Boolean));
-    const wordTimings = Array.isArray(b.word_timings) ? b.word_timings : [];
-    const bodyText = String((b.text_layers && (b.text_layers.body_text || b.text_layers.spoken_line)) || b.narration_excerpt || '').trim();
-    const words = bodyText.split(/\s+/).filter(Boolean).slice(0, 18);
+    // Çok kelimeli vurgulanan ifadeleri ("cold water" vb.) tek tek kelimelere ayırarak eşleştir
+    const hlSet = new Set(
+      (emp.highlight_words || [])
+        .flatMap((entry) => String(entry || '').split(/\s+/))
+        .map(normalizeToken)
+        .filter(Boolean)
+    );
+    const origBlock = srcBlocks[idx] || {};
+    const wordTimings = (Array.isArray(b.word_timings) && b.word_timings.length)
+      ? b.word_timings
+      : (Array.isArray(origBlock.word_timings) ? origBlock.word_timings : []);
+    const nextAligned = alignedSb.blocks[idx + 1];
+    const nextOrig = srcBlocks[idx + 1];
+    const nextTimings = (nextAligned && Array.isArray(nextAligned.word_timings) && nextAligned.word_timings.length)
+      ? nextAligned.word_timings
+      : (nextOrig && Array.isArray(nextOrig.word_timings) ? nextOrig.word_timings : []);
+    const nextFirstNorm = nextTimings[0] ? nextTimings[0].norm : '';
+    const blockDurSec = Number(b.duration_sec) || (durationInFrames / fps);
+    // Sonraki sahnenin sınır taşmasıyla (<= 0.12s) sızan tekil tekrar kelimesini temizle
+    const cleanWordTimings = wordTimings.filter((wt, wIdx) => {
+      if (!wt || !String(wt.word || '').trim()) return false;
+      if (wIdx === wordTimings.length - 1 && nextFirstNorm && wt.norm === nextFirstNorm && Number(wt.localStart) >= blockDurSec - 0.12) {
+        return false;
+      }
+      return true;
+    });
+
+    // Gerçek ElevenLabs konuşma zaman damgaları varsa altyazıyı %100 birebir seslendirilen
+    // kelimelerden üret (Gemini'nin özet body_text'i yüzünden hiçbir kelime atlanmasın veya donmasın).
+    const fallbackText = String(
+      (b.text_layers && (b.text_layers.spoken_line || b.text_layers.body_text)) ||
+      b.narration_excerpt ||
+      ''
+    ).trim();
+    const useSpokenSource = cleanWordTimings.length >= 2;
+    const bodyText = useSpokenSource
+      ? cleanWordTimings.map((wt) => String(wt.word).trim()).join(' ')
+      : fallbackText;
 
     let hlOrder = 0;
-    let timingCursor = 0;
-    const tokens = words.map((w) => {
-      const norm = normalizeToken(w);
-      const isNumber = /\d/.test(w);
-      const isHighlighted = Boolean((norm && hlSet.has(norm)) || isNumber);
-      let appearFrame = 0;
-      let spokenFrame = null;
-      let audioSynced = false;
+    let tokens;
+    if (useSpokenSource) {
+      tokens = cleanWordTimings.map((wt) => {
+        const w = String(wt.word || '').trim();
+        const norm = wt.norm || normalizeToken(w);
+        const isNumber = /\d/.test(w);
+        const isHighlighted = Boolean((norm && hlSet.has(norm)) || isNumber);
+        const rawStart = Number(wt.localStart) || 0;
+        const spokenSec = Math.max(0, Math.min((durationInFrames / fps) - 0.10, rawStart));
+        const spokenFrame = Math.round(spokenSec * fps);
+        let appearFrame = spokenFrame;
+        let audioSynced = true;
+        if (isHighlighted) {
+          const hlSec = Math.max(0.05, Math.min((durationInFrames / fps) - 0.15, rawStart - 0.06));
+          appearFrame = Math.round(hlSec * fps);
+          hlOrder++;
+        }
+        return { word: w, isHighlighted, isNumber, appearFrame, spokenFrame, audioSynced };
+      });
+    } else {
+      const words = fallbackText.split(/\s+/).filter(Boolean);
+      let timingCursor = 0;
+      tokens = words.map((w) => {
+        const norm = normalizeToken(w);
+        const isNumber = /\d/.test(w);
+        const isHighlighted = Boolean((norm && hlSet.has(norm)) || isNumber);
+        let appearFrame = 0;
+        let spokenFrame = null;
+        let audioSynced = false;
 
-      let hit = null;
-      if (wordTimings.length && norm) {
-        for (let k = timingCursor; k < wordTimings.length; k++) {
-          if (wordTimings[k].norm === norm) {
-            hit = wordTimings[k];
-            timingCursor = k + 1;
-            break;
+        let hit = null;
+        if (cleanWordTimings.length && norm) {
+          for (let k = timingCursor; k < cleanWordTimings.length; k++) {
+            if (cleanWordTimings[k].norm === norm) {
+              hit = cleanWordTimings[k];
+              timingCursor = k + 1;
+              break;
+            }
           }
+          if (!hit) hit = cleanWordTimings.find((wt) => wt.norm === norm) || null;
         }
-        if (!hit) hit = wordTimings.find((wt) => wt.norm === norm) || null;
-      }
-      if (hit) {
-        const sec = Math.max(0, Math.min((durationInFrames / fps) - 0.12, hit.localStart - 0.04));
-        spokenFrame = Math.round(sec * fps);
-      }
-
-      if (isHighlighted) {
         if (hit) {
-          const sec = Math.max(0.05, Math.min((durationInFrames / fps) - 0.15, hit.localStart - 0.06));
-          appearFrame = Math.round(sec * fps);
-          audioSynced = true;
-        } else {
-          appearFrame = Math.round((0.18 + hlOrder * 0.22) * fps);
+          const sec = Math.max(0, Math.min((durationInFrames / fps) - 0.10, Number(hit.localStart) || 0));
+          spokenFrame = Math.round(sec * fps);
         }
-        hlOrder++;
-      }
-      return { word: w, isHighlighted, isNumber, appearFrame, spokenFrame, audioSynced };
-    });
+        if (isHighlighted) {
+          if (hit) {
+            const sec = Math.max(0.05, Math.min((durationInFrames / fps) - 0.15, (Number(hit.localStart) || 0) - 0.06));
+            appearFrame = Math.round(sec * fps);
+            audioSynced = true;
+          } else {
+            appearFrame = Math.round((0.18 + hlOrder * 0.22) * fps);
+          }
+          hlOrder++;
+        }
+        return { word: w, isHighlighted, isNumber, appearFrame, spokenFrame, audioSynced };
+      });
+    }
 
     const phraseChunks = chunkTokensForKineticFlow(tokens, durationInFrames, fps, { isLastBlock: isLast });
 

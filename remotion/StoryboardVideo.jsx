@@ -493,62 +493,6 @@ const VisualBeatOverlay = ({ beat, frame, fps, accent, secondary, hlBg, hlText, 
           />
         )}
       </svg>
-
-      {/* Bottom-inner dynamic per-second concept chip + live micro SVG */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 18,
-          right: 22,
-          zIndex: 5,
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '8px 16px 8px 10px',
-          borderRadius: 999,
-          backgroundColor: isDark ? 'rgba(2, 6, 23, 0.80)' : 'rgba(255, 255, 255, 0.92)',
-          border: `2px solid ${accent}88`,
-          boxShadow: `0 10px 26px rgba(2, 6, 23, 0.45), 0 0 14px ${accent}44`,
-          transform: `translateY(${((1 - pop) * 18).toFixed(1)}px) scale(${(0.88 + 0.12 * pop).toFixed(3)})`,
-          opacity: Math.min(1, 0.35 + 0.65 * pop)
-        }}
-      >
-        <div
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: '50%',
-            backgroundColor: `${accent}24`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 4,
-            boxSizing: 'border-box'
-          }}
-        >
-          <IllustrationMotif motif={beat.motif} frame={frame} fps={fps} accent={accent} secondary={secondary} />
-        </div>
-        <span
-          style={{
-            fontSize: 19,
-            fontWeight: 900,
-            letterSpacing: '0.06em',
-            color: isDark ? '#F8FAFC' : '#0F172A',
-            textTransform: 'uppercase'
-          }}
-        >
-          {beat.keyword}
-        </span>
-        <span
-          style={{
-            width: 10,
-            height: 10,
-            borderRadius: '50%',
-            backgroundColor: hlBg,
-            boxShadow: `0 0 10px ${hlBg}`
-          }}
-        />
-      </div>
     </>
   );
 };
@@ -651,21 +595,14 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
       style={{
         width: '100%',
         height: '100%',
-        borderRadius: 32,
-        padding: '20px 26px',
+        padding: '12px 10px',
         boxSizing: 'border-box',
-        background: isDark
-          ? `linear-gradient(135deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.46) 100%)`
-          : 'rgba(255, 255, 255, 0.90)',
-        border: `2px solid ${accent}48`,
-        boxShadow: isDark
-          ? `0 18px 44px rgba(2, 6, 23, 0.48), inset 0 0 28px ${accent}14`
-          : '0 14px 34px rgba(15, 23, 42, 0.10)',
+        background: 'transparent',
         display: 'flex',
         alignItems: 'center',
         gap: 20,
-        transform: `translateY(${((1 - enter) * 10).toFixed(1)}px)`,
-        opacity: 0.92 + 0.08 * Math.min(1, enter)
+        transform: `translateY(${((1 - enter) * 8).toFixed(1)}px)`,
+        opacity: 0.94 + 0.06 * Math.min(1, enter)
       }}
     >
       {/* Optional Host Reaction Cameo on dual-object scenes */}
@@ -1005,6 +942,37 @@ const FreeformScene = ({ block, theme }) => {
         />
       )}
 
+      {/* Kapanış sahnesinde canlı, parlak ve enerjik final ışığı & yükselen ışıltılar (sönük/mat kalmaz) */}
+      {Boolean(block.isLast) && (
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: `radial-gradient(ellipse at 50% 38%, ${hlBg}24 0%, ${accent}1E 42%, transparent 74%)`,
+              pointerEvents: 'none'
+            }}
+          />
+          <svg viewBox="0 0 1080 1920" width="1080" height="1920" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+              const sx = 110 + i * 124 + Math.sin(t * 2.4 + i) * 24;
+              const sy = 1520 - ((t * (110 + i * 16) + i * 170) % 1340);
+              const r = 5 + (i % 3) * 3;
+              return (
+                <circle
+                  key={i}
+                  cx={sx}
+                  cy={sy}
+                  r={r}
+                  fill={i % 2 === 0 ? hlBg : accent}
+                  opacity={0.45 + 0.4 * Math.sin(t * 5 + i)}
+                />
+              );
+            })}
+          </svg>
+        </>
+      )}
+
       {/* 1) HERO CENTER OPEN — Büyük katmanlı sahne paneli (155..885) + sabit altyazı (910..1185) + canlı gösterge */}
       {compMode === 'hero_center_open' && (
         <>
@@ -1033,7 +1001,7 @@ const FreeformScene = ({ block, theme }) => {
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 34 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 20px 64px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 20px', boxSizing: 'border-box' }}>
               {renderDualStage('44%', '46%')}
               {beatOverlayEl}
             </VisualStagePanel>
@@ -1041,7 +1009,7 @@ const FreeformScene = ({ block, theme }) => {
         </>
       )}
 
-      {/* 2) KINETIC TYPE LEAD — Üstte dinamik kavram başlık şeridi + dev katmanlı sahne (235..885) + sabit altyazı */}
+      {/* 2) KINETIC TYPE LEAD — Ferah üst başlık + dev katmanlı sahne (235..885) + sabit altyazı */}
       {compMode === 'kinetic_type_lead' && (
         <>
           <div
@@ -1050,44 +1018,26 @@ const FreeformScene = ({ block, theme }) => {
               left: safeLeft,
               top: 155,
               width: safeW,
-              height: 66,
+              height: 62,
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 14
+              justifyContent: 'center'
             }}
           >
-            <ActionTagStrip tags={tags} frame={frame} fps={fps} align="left" hlBg={hlBg} hlText={hlText} />
-            {activeBeat && (
-              <div
-                style={{
-                  padding: '9px 20px',
-                  borderRadius: 999,
-                  backgroundColor: `${accent}24`,
-                  border: `2px solid ${accent}88`,
-                  color: isDark ? '#F8FAFC' : '#0F172A',
-                  fontSize: 20,
-                  fontWeight: 900,
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase'
-                }}
-              >
-                ⚡ {activeBeat.keyword}
-              </div>
-            )}
+            <ActionTagStrip tags={tags} frame={frame} fps={fps} hlBg={hlBg} hlText={hlText} />
           </div>
 
           <div
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 240,
+              top: 235,
               width: safeW,
-              height: 645,
+              height: 650,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 38 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 22px 66px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 22px', boxSizing: 'border-box' }}>
               {renderDualStage('44%', '46%')}
               {beatOverlayEl}
             </VisualStagePanel>
@@ -1127,7 +1077,7 @@ const FreeformScene = ({ block, theme }) => {
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ flex: 1, height: '100%', padding: '18px 14px 60px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ flex: 1, height: '100%', padding: '20px 16px', boxSizing: 'border-box' }}>
               <div style={{ width: '96%', height: '90%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={primaryIl.motif}
@@ -1143,7 +1093,7 @@ const FreeformScene = ({ block, theme }) => {
 
             <FlowConnectorArrow frame={frame} fps={fps} accent={accent} secondary={secondary} />
 
-            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ flex: 1, height: '100%', padding: '18px 14px 60px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ flex: 1, height: '100%', padding: '20px 16px', boxSizing: 'border-box' }}>
               <div style={{ width: '96%', height: '90%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={(secondaryIl && secondaryIl.motif) || 'comparison_bars'}
@@ -1161,7 +1111,7 @@ const FreeformScene = ({ block, theme }) => {
         </>
       )}
 
-      {/* 4) EDITORIAL OFFSET — Üstte asimetrik 2-katmanlı dergi kolajı (155..885) + sabit altyazı (910..1185) */}
+      {/* 4) EDITORIAL OFFSET — Tek ferah panoramik sahne paneli (235..885), kutu yığını yok + sabit altyazı */}
       {compMode === 'editorial_offset' && (
         <>
           <div
@@ -1169,13 +1119,28 @@ const FreeformScene = ({ block, theme }) => {
               position: 'absolute',
               left: safeLeft,
               top: 155,
-              width: 440,
-              height: 365,
-              transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 26 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
+              width: safeW,
+              height: 62,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-start'
             }}
           >
-            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: 14, boxSizing: 'border-box' }}>
-              <div style={{ width: '96%', height: '94%', position: 'relative', zIndex: 2 }}>
+            <ActionTagStrip tags={tags} frame={frame} fps={fps} align="left" hlBg={hlBg} hlText={hlText} />
+          </div>
+
+          <div
+            style={{
+              position: 'absolute',
+              left: safeLeft,
+              top: 235,
+              width: safeW,
+              height: 650,
+              transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 28 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
+            }}
+          >
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '26px 28px', boxSizing: 'border-box', justifyContent: 'space-between', gap: 18 }}>
+              <div style={{ width: secondaryIl ? '52%' : '94%', height: '90%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={primaryIl.motif}
                   frame={frame}
@@ -1186,54 +1151,19 @@ const FreeformScene = ({ block, theme }) => {
                   pose={pose}
                 />
               </div>
-            </VisualStagePanel>
-          </div>
-
-          <div
-            style={{
-              position: 'absolute',
-              left: safeLeft + 462,
-              top: 155,
-              width: safeW - 462,
-              height: 365
-            }}
-          >
-            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '22px 20px', boxSizing: 'border-box', flexDirection: 'column', justifyContent: 'center', gap: 18 }}>
-              <ActionTagStrip tags={tags} frame={frame} fps={fps} hlBg={hlBg} hlText={hlText} />
-              {activeBeat && (
-                <div style={{ width: 136, height: 112, position: 'relative', zIndex: 2 }}>
-                  <IllustrationMotif motif={activeBeat.motif} frame={frame} fps={fps} accent={accent} secondary={secondary} />
+              {secondaryIl && (
+                <div style={{ width: '44%', height: '86%', position: 'relative', zIndex: 2 }}>
+                  <IllustrationMotif
+                    motif={secondaryIl.motif}
+                    frame={frame}
+                    fps={fps}
+                    accent={secondaryIl.color || secondary}
+                    secondary={accent}
+                    emotion={emotion}
+                    pose={pose}
+                  />
                 </div>
               )}
-              {activeBeat && (
-                <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: '0.06em', color: hlBg, textTransform: 'uppercase', zIndex: 2 }}>
-                  {activeBeat.keyword}
-                </div>
-              )}
-            </VisualStagePanel>
-          </div>
-
-          <div
-            style={{
-              position: 'absolute',
-              left: safeLeft,
-              top: 540,
-              width: safeW,
-              height: 345
-            }}
-          >
-            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '14px 24px 52px', boxSizing: 'border-box' }}>
-              <div style={{ width: '88%', height: '94%', position: 'relative', zIndex: 2 }}>
-                <IllustrationMotif
-                  motif={(secondaryIl && secondaryIl.motif) || 'spark_gear'}
-                  frame={frame}
-                  fps={fps}
-                  accent={(secondaryIl && secondaryIl.color) || secondary}
-                  secondary={accent}
-                  emotion={emotion}
-                  pose={pose}
-                />
-              </div>
               {beatOverlayEl}
             </VisualStagePanel>
           </div>
@@ -1268,7 +1198,7 @@ const FreeformScene = ({ block, theme }) => {
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 20px 64px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 20px', boxSizing: 'border-box' }}>
               <div
                 style={{
                   position: 'absolute',
