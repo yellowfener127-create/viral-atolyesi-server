@@ -12,8 +12,70 @@ const { spawnSync } = require('child_process');
 
 const TTS_URL = 'https://api.elevenlabs.io/v1/text-to-speech';
 const OUTPUT_FORMAT = 'mp3_44100_128';
-const DEFAULT_MODEL_ID = 'eleven_multilingual_v2';
+const DEFAULT_MODEL_ID = 'eleven_v3';
 const MAX_HOOK_CHARS = 120;
+
+const ALLOWED_V3_AUDIO_TAGS = new Set([
+  'curious',
+  'excited',
+  'amazed',
+  'whispers',
+  'serious',
+  'calm',
+  'warm',
+  'thoughtful',
+  'dramatic',
+  'urgent',
+  'playful',
+  'intrigued',
+  'confident',
+  'reflective',
+  'pauses',
+  'short pause',
+  'long pause',
+  'sighs',
+  'inhales',
+  'slowly',
+  'quietly',
+  'emphatic'
+]);
+
+function isV3Model(modelId) {
+  return String(modelId || '').trim().toLowerCase().includes('v3');
+}
+
+function snapV3Stability(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0.5;
+  if (n < 0.28) return 0.0;
+  if (n > 0.78) return 1.0;
+  return 0.5;
+}
+
+function normalizeVoiceSettingsForModel(settings, modelId) {
+  const base = settings && typeof settings === 'object' ? { ...settings } : { ...HOOK_VOICE_SETTINGS };
+  if (isV3Model(modelId)) {
+    base.stability = snapV3Stability(base.stability);
+  }
+  return base;
+}
+
+function spokenTextForModel(raw, modelId) {
+  if (!isV3Model(modelId)) return spokenHookText(raw);
+  const kept = [];
+  const masked = String(raw || '').replace(/\[([^\[\]]{1,24})\]/g, (match, inner) => {
+    const cleanTag = String(inner || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!ALLOWED_V3_AUDIO_TAGS.has(cleanTag)) return ' ';
+    const idx = kept.length;
+    kept.push(`[${cleanTag}]`);
+    return ` __V3TAG${idx}__ `;
+  });
+  const cleaned = spokenHookText(masked);
+  return cleaned
+    .replace(/__V3TAG(\d+)__/g, (_, n) => kept[Number(n)] || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 /**
  * Dikey video kancası: düşük stability = ElevenLabs arayüzündeki Creative ton.
@@ -200,8 +262,24 @@ function wordsFromAlignment(text, alignment) {
   let buf = '';
   let wStart = null;
   let wEnd = null;
+  let bracketDepth = 0;
   for (let i = 0; i < chars.length; i++) {
     const ch = String(chars[i] || '');
+    if (ch === '[') {
+      if (buf) {
+        timed.push({ start: wStart, end: wEnd });
+        buf = '';
+        wStart = null;
+        wEnd = null;
+      }
+      bracketDepth += 1;
+      continue;
+    }
+    if (ch === ']') {
+      if (bracketDepth > 0) bracketDepth -= 1;
+      continue;
+    }
+    if (bracketDepth > 0) continue;
     if (!ch || /\s/.test(ch)) {
       if (buf) {
         timed.push({ start: wStart, end: wEnd });
@@ -279,7 +357,7 @@ async function synthesizeHookAligned(input) {
       body: JSON.stringify({
         text,
         model_id: modelId,
-        voice_settings: HOOK_VOICE_SETTINGS
+        voice_settings: normalizeVoiceSettingsForModel(HOOK_VOICE_SETTINGS, modelId)
       }),
       signal: AbortSignal.timeout(30000)
     });
@@ -345,9 +423,11 @@ async function checkElevenCredits(apiKey, needed) {
 async function synthesizeSpeechAligned(input) {
   const opts = typeof input === 'string' ? { text: input } : (input || {});
   try {
-    const text = spokenHookText(opts.text);
-    if (!text) throw new ElevenLabsHookError('Seslendirilecek metin boş.');
-    if (text.length > MAX_SPEECH_CHARS) {
+    const modelId = String(opts.modelId || process.env.ELEVENLABS_MODEL_ID || DEFAULT_MODEL_ID).trim();
+    const cleanText = spokenHookText(opts.text);
+    if (!cleanText) throw new ElevenLabsHookError('Seslendirilecek metin boş.');
+    const apiText = spokenTextForModel(opts.text, modelId) || cleanText;
+    if (apiText.length > MAX_SPEECH_CHARS) {
       throw new ElevenLabsHookError(`Sahne metni ${MAX_SPEECH_CHARS} karakterden uzun.`);
     }
     const apiKey = resolveSpeechApiKey(opts.apiKey);
@@ -355,12 +435,11 @@ async function synthesizeSpeechAligned(input) {
     if (!/^[A-Za-z0-9]{10,40}$/.test(voiceId)) {
       throw new ElevenLabsHookError('Belgesel ses ID gelmedi. İstek .env sesine düşmez.');
     }
-    const modelId = String(opts.modelId || process.env.ELEVENLABS_MODEL_ID || DEFAULT_MODEL_ID).trim();
     const outDir = resolveOutDir(opts.outDir);
     const fileName = opts.fileName ? safeFileName(opts.fileName) : uniqueFileName();
     const filePath = path.join(outDir, fileName);
-    const settings = opts.voiceSettings || HOOK_VOICE_SETTINGS;
-    const cache = opts.cache ? speechCachePaths(text, voiceId, modelId, settings) : null;
+    const settings = normalizeVoiceSettingsForModel(opts.voiceSettings || HOOK_VOICE_SETTINGS, modelId);
+    const cache = opts.cache ? speechCachePaths(apiText, voiceId, modelId, settings) : null;
     if (cache && fs.existsSync(cache.mp3) && fs.existsSync(cache.json) && fs.statSync(cache.mp3).size > 64) {
       await fs.promises.mkdir(outDir, { recursive: true });
       await fs.promises.copyFile(cache.mp3, filePath);
@@ -379,7 +458,7 @@ async function synthesizeSpeechAligned(input) {
             Accept: 'application/json'
           },
           body: JSON.stringify({
-            text,
+            text: apiText,
             model_id: modelId,
             voice_settings: settings
           }),
@@ -416,7 +495,7 @@ async function synthesizeSpeechAligned(input) {
       await fs.promises.mkdir(outDir, { recursive: true });
       await fs.promises.writeFile(filePath, audio);
       const alignment = data.normalized_alignment || data.alignment || null;
-      const words = wordsFromAlignment(text, alignment);
+      const words = wordsFromAlignment(cleanText, alignment);
       if (cache) {
         await fs.promises.mkdir(cache.dir, { recursive: true });
         await fs.promises.copyFile(filePath, cache.mp3);
@@ -441,6 +520,10 @@ module.exports = {
   checkElevenCredits,
   wordsFromAlignment,
   spokenHookText,
+  spokenTextForModel,
+  normalizeVoiceSettingsForModel,
+  isV3Model,
+  DEFAULT_MODEL_ID,
   HOOK_VOICE_SETTINGS,
   ElevenLabsHookError
 };

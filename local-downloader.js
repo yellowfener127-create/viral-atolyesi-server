@@ -2655,7 +2655,7 @@ app.post('/api/voice-script', async (req, res) => {
       brand: req.body?.brand,
       scenes: req.body?.scenes,
       text: req.body?.text,
-      modelId: req.body?.modelId || req.body?.model_id || ''
+      modelId: req.body?.modelId || req.body?.model_id || 'eleven_v3'
     });
     const explicit = docKeys.resolveElevenKey(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey);
     const spoken = await synthesizeSpeechAligned({
@@ -3056,10 +3056,11 @@ app.post('/documentary', async (req, res) => {
   if (!hasFfmpeg || !hasFfprobe) return res.status(500).json({ error: 'ffmpeg/ffprobe bulunamadı.' });
   const authorDraft = req.body?.author_draft === true || req.body?.authorDraft === true;
   const brandVoice = String(req.body?.brand_voice || req.body?.brandVoice || '').trim();
+  const requestedTtsModel = String(req.body?.tts_model || req.body?.model_id || '').trim() || 'eleven_v3';
   let brandNarration = null;
   if (brandVoice) {
     try {
-      brandNarration = narrationForBrand(brandVoice, req.body?.tts_model || req.body?.model_id || '');
+      brandNarration = narrationForBrand(brandVoice, requestedTtsModel);
     } catch (err) {
       const code = err instanceof BrandProfileError && err.statusCode ? err.statusCode : 400;
       return res.status(code).json({ error: (err && err.message) ? err.message : 'Marka sesi yok.' });
@@ -3090,12 +3091,14 @@ app.post('/documentary', async (req, res) => {
       elevenKey: docKeys.resolveElevenKey(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey),
       narrator: brandNarration ? brandNarration.narrator : documentaryFactory.documentaryVoiceFromRequest(req.body).id,
       voiceSettings: brandNarration ? brandNarration.voiceSettings : null,
-      ttsModel: brandNarration ? brandNarration.modelId : '',
+      ttsModel: brandNarration ? brandNarration.modelId : requestedTtsModel,
       authorDraft: authorDraft,
       variationSeed: String(req.body?.variation_seed || req.body?.variationSeed || '').trim(),
       renderMode: String(req.body?.render_mode || req.body?.renderMode || 'kenburns').trim(),
       visualStoryboard: req.body?.visual_storyboard === true ? true : (req.body?.visual_storyboard === false ? false : undefined),
       storyboard: (req.body?.storyboard && Array.isArray(req.body.storyboard.blocks) && req.body.storyboard.blocks.length) ? req.body.storyboard : undefined,
+      voiceTempoPlan: req.body?.voice_tempo_plan === true ? true : (req.body?.voice_tempo_plan === false ? false : undefined),
+      voiceTempoPlanData: (req.body?.voice_tempo_plan_data && Array.isArray(req.body.voice_tempo_plan_data.segments) && req.body.voice_tempo_plan_data.segments.length) ? req.body.voice_tempo_plan_data : undefined,
       jobDir: req.body?.job_dir ? path.join(JOBS_ROOT, path.basename(String(req.body.job_dir))) : undefined,
       fromStage: req.body?.from_stage || undefined,
       onlyScene: Number.isInteger(req.body?.scene) ? req.body.scene : undefined,

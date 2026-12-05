@@ -1280,12 +1280,11 @@
           <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel5">Sahne 5 · Sonuç</span><textarea class="tool-input" id="reelScene5" rows="2" style="margin-top:4px"></textarea></label>
         </div>
         <div class="mcc-row" style="margin-top:12px;align-items:flex-end">
-          <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:220px">Ses modeli
-            <select class="tool-input" id="reelSceneModel">
-              <option value="eleven_multilingual_v2" selected>Multilingual v2</option>
-              <option value="eleven_v3">v3</option>
-            </select>
-          </label>
+          <div style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:190px">
+            <span>Ses modeli</span>
+            <span class="tf-pill custom" id="reelSceneModelBadge" style="display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;font-size:12px">ElevenLabs v3 · Otomatik</span>
+            <input type="hidden" id="reelSceneModel" value="eleven_v3">
+          </div>
           <button class="tool-btn" type="button" id="reelSpeakBtn" style="width:auto" onclick="voiceReelScenes()">Seslendir (ElevenLabs)</button>
           <button class="tool-btn tf-btn-soft" type="button" id="reelStoryboardBtn" style="width:auto" onclick="buildReelVisualStoryboard()">Görsel Hikâye Senaryosu (Gemini)</button>
           <button class="tool-btn tf-btn-soft" type="button" id="reelVoicePlanBtn" style="width:auto" onclick="buildReelVoiceTempoPlan()">Ses, Tonlama &amp; Tempo Planı (v3)</button>
@@ -1341,7 +1340,7 @@
             <span class="rq-title">Üretim kuyruğu</span>
             <button type="button" class="tf-mini-btn" id="reelQueueClearBtn" onclick="clearDoneReelQueue()" style="display:none">Bitenleri temizle</button>
           </div>
-          <div class="rq-line" id="reelQueueLine">Birden fazla video ekleyebilirsin. Gemini hook/caption + görsel + ses + montaj sırayla otomatik üretilir; sayfa açıkken durmadan devam eder.</div>
+          <div class="rq-line" id="reelQueueLine">Birden fazla video ekleyebilirsin. Görsel hikâye senaryosu + ElevenLabs v3 ses/tonlama/tempo planı + seslendirme + montaj tek tıkla sırayla otomatik üretilir; sayfa açıkken durmadan devam eder.</div>
           <div class="rq-list" id="reelQueueList"></div>
         </div>
       </div>
@@ -3680,26 +3679,22 @@ let wikiQueueSeq = 0;
 let wikiQueueRunning = false;
 const wikiQueuePending = {};
 
+const DEFAULT_ELEVENLABS_TTS_MODEL = "eleven_v3";
+
 function wikiSavedModel() {
-  try {
-    const saved = localStorage.getItem("wiki_tts_model");
-    if (saved === "eleven_multilingual_v2" || saved === "eleven_v3") return saved;
-  } catch (e) {}
-  return "eleven_v3";
+  return DEFAULT_ELEVENLABS_TTS_MODEL;
 }
 
 function wikiModelOf(id) {
-  const saved = wikiDraft[id] && wikiDraft[id].model;
-  if (saved === "eleven_multilingual_v2" || saved === "eleven_v3") return saved;
-  return wikiSavedModel();
+  return DEFAULT_ELEVENLABS_TTS_MODEL;
 }
 
 function chooseWikiModel(id, model) {
-  if (model !== "eleven_v3" && model !== "eleven_multilingual_v2") return;
-  try { localStorage.setItem("wiki_tts_model", model); } catch (e) {}
-  rememberWikiDraft(id, { model: model });
+  const locked = DEFAULT_ELEVENLABS_TTS_MODEL;
+  try { localStorage.setItem("wiki_tts_model", locked); } catch (e) {}
+  rememberWikiDraft(id, { model: locked });
   document.querySelectorAll("[data-wiki-model=\"" + id + "\"]").forEach((btn) => {
-    btn.classList.toggle("on", btn.getAttribute("data-model") === model);
+    btn.classList.toggle("on", btn.getAttribute("data-model") === locked);
   });
 }
 
@@ -3724,8 +3719,7 @@ function toggleWikiFocus(id) {
 
 function wikiModelPicks(id, model) {
   return "<div class=\"wiki-model\">" +
-    "<button type=\"button\" class=\"tool-btn" + (model === "eleven_multilingual_v2" ? " on" : "") + "\" data-wiki-model=\"" + wikiEsc(id) + "\" data-model=\"eleven_multilingual_v2\">v2</button>" +
-    "<button type=\"button\" class=\"tool-btn" + (model === "eleven_v3" ? " on" : "") + "\" data-wiki-model=\"" + wikiEsc(id) + "\" data-model=\"eleven_v3\">v3</button>" +
+    "<span class=\"tool-btn on\" data-wiki-model=\"" + wikiEsc(id) + "\" data-model=\"eleven_v3\" style=\"cursor:default\">v3</span>" +
     "</div>";
 }
 
@@ -4207,7 +4201,7 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           topic: String(scenes[0].narration || item.story).slice(0, 90),
           story_text: item.story,
           opening_text: item.opening || "",
-          tts_model: item.model || wikiSavedModel(),
+          tts_model: DEFAULT_ELEVENLABS_TTS_MODEL,
           script_scenes: scenes,
           music_mood: musicMood || "",
           lang: "en",
@@ -4217,6 +4211,8 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           author_draft: item.authorDraft === true,
           variation_seed: variationSeed,
           render_mode: item.renderMode || getSelectedRenderMode(),
+          visual_storyboard: true,
+          voice_tempo_plan: true,
           storyboard: item.storyboard || undefined,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
@@ -5604,8 +5600,11 @@ async function runDocumentary() {
           channel: channel,
           reddit_id: redditId,
           voice_id: voiceId,
+          tts_model: DEFAULT_ELEVENLABS_TTS_MODEL,
+          voice_tempo_plan: true,
           variation_seed: variationSeed,
           render_mode: getSelectedRenderMode(),
+          visual_storyboard: true,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved()
         })
@@ -5784,14 +5783,22 @@ async function voiceReelScenes() {
   }
   const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim();
   const brand = String((document.getElementById("reelChannel") || {}).value || "epoch");
-  const modelBox = document.getElementById("reelSceneModel");
-  const modelId = modelBox ? String(modelBox.value || "") : "";
-  if (btn) { btn.disabled = true; btn.textContent = "Seslendiriliyor…"; }
-  const combinedText = opening ? (opening + " " + scenes.join(" ")) : "";
+  const modelId = DEFAULT_ELEVENLABS_TTS_MODEL;
+  if (btn) { btn.disabled = true; btn.textContent = "Seslendiriliyor (v3)…"; }
+  const curSig = brand + "|" + opening + "|" + scenes.join("||");
+  const matchedVoicePlan = (reelVoicePlanState && reelVoicePlanState.data && reelVoicePlanState.sig === curSig)
+    ? reelVoicePlanState.data
+    : null;
+  const v3PlannedText = (matchedVoicePlan && matchedVoicePlan.combined_v3_script)
+    ? ((opening ? (opening + " ") : "") + String(matchedVoicePlan.combined_v3_script)).replace(/\s+/g, " ").trim()
+    : "";
+  const combinedText = (v3PlannedText && v3PlannedText.length <= 900)
+    ? v3PlannedText
+    : (opening ? (opening + " " + scenes.join(" ")) : "");
   const useCombined = Boolean(combinedText && combinedText.length <= 900);
   showReelSceneMsg(useCombined
-    ? "İlk cümle ve 5 sahne seçili markanın ses ayarlarıyla okunuyor."
-    : "Seçili markanın ses ayarlarıyla okunuyor.");
+    ? "ElevenLabs v3 ile seslendiriliyor" + (matchedVoicePlan ? " (tonlama & tempo planı aktif)." : ".")
+    : "ElevenLabs v3 ile seçili markanın ses ayarlarıyla okunuyor.");
   try {
     const payload = {
       brand: brand,
@@ -6024,10 +6031,15 @@ async function runReel() {
     let res;
     let data = {};
     for (let i = 0; i < keys.length; i++) {
+      const curOpening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
+      const curSig = channel + "|" + curOpening + "|" + spokenScenes.map((s) => String((s && s.narration) || "").trim()).join("||");
+      const matchedSb = (reelStoryboardState && reelStoryboardState.data && reelStoryboardState.sig === curSig) ? reelStoryboardState.data : undefined;
+      const matchedVp = (reelVoicePlanState && reelVoicePlanState.data && reelVoicePlanState.sig === curSig) ? reelVoicePlanState.data : undefined;
       const docPayload = {
         topic: String(spokenScenes[0].narration || story).slice(0, 90),
         story_text: story,
-        opening_text: String((document.getElementById("reelOpening") || {}).value || "").trim(),
+        opening_text: curOpening,
+        tts_model: DEFAULT_ELEVENLABS_TTS_MODEL,
         script_scenes: spokenScenes,
         music_mood: reelPlan.music_mood || "",
         lang: "en",
@@ -6036,6 +6048,10 @@ async function runReel() {
         brand_voice: channel,
         variation_seed: variationSeed,
         render_mode: getSelectedRenderMode(),
+        visual_storyboard: true,
+        voice_tempo_plan: true,
+        storyboard: matchedSb,
+        voice_tempo_plan_data: matchedVp,
         gemini_api_key: keys[i],
         elevenlabs_api_key: docElevenKeySaved(),
         frame_after: true,
@@ -6045,8 +6061,6 @@ async function runReel() {
       };
       if (reelPlan.authorDraft === true) {
         docPayload.author_draft = true;
-        const modelEl = document.getElementById("reelSceneModel");
-        if (modelEl && modelEl.value) docPayload.tts_model = modelEl.value;
       }
       res = await fetch(LOCAL_API + "/documentary", {
         method: "POST",
@@ -10760,11 +10774,17 @@ function reelChannelLabel(ch) {
   return "Epoch Lab";
 }
 
+function isReelQueueItemActive(item) {
+  return Boolean(item && (item.status === "hook" || item.status === "storyboard" || item.status === "voice_plan" || item.status === "render"));
+}
+
 function reelQueueStatusBadge(item) {
   if (item.status === "done") return "<span class=\"job-pill done\">✓ İndi</span>";
   if (item.status === "error") return "<span class=\"job-pill bad\">Hata</span>";
   if (item.status === "hook") return "<span class=\"job-pill run\">Hook yazılıyor…</span>";
-  if (item.status === "render") return "<span class=\"job-pill run\">Üretiliyor…</span>";
+  if (item.status === "storyboard") return "<span class=\"job-pill run\">Görsel senaryo…</span>";
+  if (item.status === "voice_plan") return "<span class=\"job-pill run\">Ses/tempo (v3)…</span>";
+  if (item.status === "render") return "<span class=\"job-pill run\">v3 Ses &amp; Render…</span>";
   return "<span class=\"tf-pill\">Sırada</span>";
 }
 
@@ -10775,14 +10795,22 @@ function renderReelQueue() {
   const doneCount = reelQueue.filter((item) => item.status === "done").length;
   const waitingCount = reelQueue.filter((item) => item.status === "queued").length;
   const errorCount = reelQueue.filter((item) => item.status === "error").length;
-  const active = reelQueue.find((item) => item.status === "hook" || item.status === "render");
+  const active = reelQueue.find((item) => isReelQueueItemActive(item));
 
   if (clearBtn) clearBtn.style.display = doneCount ? "inline-block" : "none";
   if (line) {
     if (!reelQueue.length) {
-      line.textContent = "Birden fazla video ekleyebilirsin. Gemini hook/caption + görsel + ses + montaj sırayla otomatik üretilir; sayfa açıkken durmadan devam eder.";
+      line.textContent = "Birden fazla video ekleyebilirsin. Görsel hikâye senaryosu + ElevenLabs v3 ses/tonlama/tempo planı + seslendirme + montaj tek tıkla sırayla otomatik üretilir; sayfa açıkken durmadan devam eder.";
     } else {
-      const step = !active ? "" : active.status === "hook" ? "hook/caption" : "üretim";
+      const step = !active
+        ? ""
+        : active.status === "hook"
+          ? "hook/caption"
+          : active.status === "storyboard"
+            ? "görsel senaryo"
+            : active.status === "voice_plan"
+              ? "v3 ses/tempo planı"
+              : "v3 ses & render";
       line.textContent = "Kuyruk · bitti " + doneCount + " · bekleyen " + waitingCount +
         (active ? " · şimdi #" + active.order + " (" + step + ")" : "") +
         (errorCount ? " · hata " + errorCount : "");
@@ -10794,7 +10822,7 @@ function renderReelQueue() {
     return;
   }
   list.innerHTML = reelQueue.map((item) => {
-    const cls = item.status === "hook" || item.status === "render"
+    const cls = isReelQueueItemActive(item)
       ? " running"
       : item.status === "done"
         ? " done"
@@ -10883,10 +10911,9 @@ function enqueueReelScenes() {
   const channel = String((document.getElementById("reelChannel") || {}).value || "epoch");
   const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
   const storyRaw = String((document.getElementById("reelStory") || {}).value || "").trim();
-  const modelEl = document.getElementById("reelSceneModel");
-  const model = (modelEl && modelEl.value) ? String(modelEl.value) : "eleven_multilingual_v2";
+  const model = DEFAULT_ELEVENLABS_TTS_MODEL;
   const sig = channel + "|" + opening + "|" + lines.join("||");
-  const dup = reelQueue.find((it) => it.sig === sig && (it.status === "queued" || it.status === "hook" || it.status === "render"));
+  const dup = reelQueue.find((it) => it.sig === sig && (it.status === "queued" || isReelQueueItemActive(it)));
   if (dup) {
     showReelSceneMsg("Bu 5 sahneli video zaten #" + dup.order + " olarak kuyrukta. Yeni bilgi seçip bir sonrakini ekleyebilirsin.");
     return;
@@ -10908,8 +10935,11 @@ function enqueueReelScenes() {
     : (lines[0].length > 72 ? lines[0].slice(0, 70).trim() + "…" : lines[0]);
 
   const selectedRenderMode = getSelectedRenderMode();
-  const matchedStoryboard = ((selectedRenderMode === "storyboard_anim" || selectedRenderMode === "remotion") && reelStoryboardState && reelStoryboardState.data && reelStoryboardState.sig === sig)
+  const matchedStoryboard = (reelStoryboardState && reelStoryboardState.data && reelStoryboardState.sig === sig)
     ? reelStoryboardState.data
+    : null;
+  const matchedVoiceTempoPlan = (reelVoicePlanState && reelVoicePlanState.data && reelVoicePlanState.sig === sig)
+    ? reelVoicePlanState.data
     : null;
 
   const item = {
@@ -10926,6 +10956,7 @@ function enqueueReelScenes() {
     fallbackCaption: String((document.getElementById("reelFrameCaption") || {}).value || "").trim(),
     renderMode: selectedRenderMode,
     storyboard: matchedStoryboard,
+    voiceTempoPlan: matchedVoiceTempoPlan,
     dailyFactId: dailyFactId,
     dailyFactChannel: dailyFactChannel,
     wasUsedBefore: wasUsedBefore,
@@ -10937,7 +10968,7 @@ function enqueueReelScenes() {
   reelQueue.push(item);
   if (dailyFactId) markDailyFactUsedByNiche(dailyFactChannel, dailyFactId, true);
   renderReelQueue();
-  showReelSceneMsg("✓ #" + item.order + " kuyruğa eklendi. Hemen yeni bir bilgi veya hikâye seçip 3, 5, 10 tane daha ekleyebilirsin.");
+  showReelSceneMsg("✓ #" + item.order + " kuyruğa eklendi (Görsel senaryo + ElevenLabs v3 ses/tonlama/tempo + seslendirme + render otomatik çalışacak).");
   const qBox = document.getElementById("reelQueueBox");
   if (qBox && qBox.scrollIntoView) qBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
   runReelQueue();
@@ -10947,7 +10978,7 @@ function removeReelQueueItem(order) {
   const idx = reelQueue.findIndex((it) => it.order === order);
   if (idx < 0) return;
   const item = reelQueue[idx];
-  if (item.status === "hook" || item.status === "render") return;
+  if (isReelQueueItemActive(item)) return;
   reelQueue.splice(idx, 1);
   if (item.status === "queued" && item.dailyFactId && !item.wasUsedBefore) {
     markDailyFactUsedByNiche(item.dailyFactChannel, item.dailyFactId, false);
@@ -10972,6 +11003,79 @@ function clearDoneReelQueue() {
   renderReelQueue();
 }
 
+async function prepareReelQueueAutoPlans(item, keys) {
+  const sceneLines = Array.isArray(item.scenes)
+    ? item.scenes.map((sc) => String((sc && sc.narration) || "").trim()).filter(Boolean)
+    : [];
+  const joinedNarration = sceneLines.join(" ") || String(item.story || "");
+  const topicText = (sceneLines[0] || String(item.story || "")).slice(0, 90);
+  const detectedLang = /[çğıöşüÇĞİÖŞÜ]/.test(joinedNarration) ? "tr" : "en";
+  const keyList = Array.isArray(keys) && keys.length ? keys : [""];
+
+  if (!item.storyboard) {
+    item.status = "storyboard";
+    renderReelQueue();
+    paintReelProgress(8, "Kuyruk #" + item.order + " · Görsel hikâye senaryosu");
+    for (let i = 0; i < keyList.length; i++) {
+      try {
+        const res = await fetch(LOCAL_API + "/api/visual-storyboard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            topic: topicText,
+            narration: joinedNarration,
+            scenes: sceneLines.map((line) => ({ narration: line })),
+            channel: item.channel,
+            lang: detectedLang,
+            gemini_api_key: keyList[i] || ""
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data && data.ok && data.storyboard) {
+          item.storyboard = data.storyboard;
+          break;
+        }
+        const errText = (data && data.error) ? data.error : "";
+        if (!docGeminiRetryable(res.status, errText) || i === keyList.length - 1) break;
+      } catch (e) {
+        if (i === keyList.length - 1) break;
+      }
+    }
+  }
+
+  if (!item.voiceTempoPlan) {
+    item.status = "voice_plan";
+    renderReelQueue();
+    paintReelProgress(14, "Kuyruk #" + item.order + " · ElevenLabs v3 ses/tempo planı");
+    for (let i = 0; i < keyList.length; i++) {
+      try {
+        const res = await fetch(LOCAL_API + "/api/voice-tempo-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            topic: topicText,
+            narration: joinedNarration,
+            scenes: sceneLines.map((line) => ({ narration: line })),
+            storyboard: item.storyboard || undefined,
+            channel: item.channel,
+            lang: detectedLang,
+            gemini_api_key: keyList[i] || ""
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data && data.ok && data.plan) {
+          item.voiceTempoPlan = data.plan;
+          break;
+        }
+        const errText = (data && data.error) ? data.error : "";
+        if (!docGeminiRetryable(res.status, errText) || i === keyList.length - 1) break;
+      } catch (e) {
+        if (i === keyList.length - 1) break;
+      }
+    }
+  }
+}
+
 async function postReelQueueDocumentary(item, hookText, captionText) {
   const keys = geminiKeysInOrder();
   const variationSeed = rollAutoVariationSeed(false);
@@ -10987,7 +11091,7 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           topic: String(item.scenes[0].narration || item.story).slice(0, 90),
           story_text: item.story,
           opening_text: item.opening || "",
-          tts_model: item.model || "eleven_multilingual_v2",
+          tts_model: DEFAULT_ELEVENLABS_TTS_MODEL,
           script_scenes: item.scenes,
           music_mood: item.musicMood || "",
           lang: "en",
@@ -10997,7 +11101,10 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           author_draft: true,
           variation_seed: variationSeed,
           render_mode: item.renderMode || getSelectedRenderMode(),
+          visual_storyboard: true,
+          voice_tempo_plan: true,
           storyboard: item.storyboard || undefined,
+          voice_tempo_plan_data: item.voiceTempoPlan || undefined,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
@@ -11071,9 +11178,11 @@ async function produceReelQueueItem(item) {
       }
     }
 
+    await prepareReelQueueAutoPlans(item, keys);
+
     item.status = "render";
     renderReelQueue();
-    paintReelProgress(4, "Kuyruk #" + item.order + " hazırlanıyor");
+    paintReelProgress(20, "Kuyruk #" + item.order + " · ElevenLabs v3 ses & render");
     item.saved = await postReelQueueDocumentary(item, hookText, captionText);
     paintReelProgress(100, "Kuyruk #" + item.order + " indi");
     if (item.dailyFactId) markDailyFactUsedByNiche(item.dailyFactChannel, item.dailyFactId, true);
@@ -11304,6 +11413,8 @@ async function buildReelVoiceTempoPlan() {
     if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
     reelVoicePlanState.data = data.plan;
     reelVoicePlanState.readable = data.readable || "";
+    const curOpening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
+    reelVoicePlanState.sig = channel + "|" + curOpening + "|" + lines.join("||");
     if (box) box.style.display = "flex";
     const sr = (data.plan && data.plan.speed_range) || {};
     if (meta) {

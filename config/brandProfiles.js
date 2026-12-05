@@ -8,6 +8,7 @@ const path = require('path');
  */
 
 const ALLOWED_MODELS = Object.freeze(['eleven_multilingual_v2', 'eleven_v3']);
+const DEFAULT_BRAND_MODEL_ID = 'eleven_v3';
 
 class BrandProfileError extends Error {
   constructor(message, statusCode) {
@@ -43,7 +44,7 @@ function resolveModelId(explicit) {
   }
   const fromEnv = String(process.env.ELEVENLABS_MODEL_ID || '').trim();
   if (ALLOWED_MODELS.includes(fromEnv)) return fromEnv;
-  return 'eleven_multilingual_v2';
+  return DEFAULT_BRAND_MODEL_ID;
 }
 
 const EPOCH_VOICE_ID = 'G4MBEL8urIiRY12lcDzS';

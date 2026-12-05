@@ -272,6 +272,8 @@ async function produceRecipe(opts, config, deps) {
   }
 
   const reelCut = Boolean(pastedStory || givenScenes);
+  const renderMode = sceneAnimator.normalizeRenderMode(opts.renderMode);
+  const activeTtsModel = String(opts.ttsModel || process.env.ELEVENLABS_MODEL_ID || 'eleven_v3').trim() || 'eleven_v3';
   const voiceBase = (deps.copyVoiceSettings && deps.copyVoiceSettings(opts.voiceSettings)) || deps.DOC_VOICE_SETTINGS;
   async function narrate(text, fileName, voiceSettings) {
     const request = {
@@ -282,7 +284,7 @@ async function produceRecipe(opts, config, deps) {
       voiceSettings: voiceSettings || voiceBase,
       apiKey: documentaryKey,
       cache: true,
-      modelId: opts.ttsModel || config.TTS_MODEL
+      modelId: activeTtsModel
     };
     try {
       return await deps.synthesizeSpeechAligned(request);
@@ -299,24 +301,108 @@ async function produceRecipe(opts, config, deps) {
     }
   }
 
-  // TTS öncesinde sahne bazlı canlı ses/tonlama/tempo planını hazırla (ElevenLabs düz/monoton okumasın)
-  let preTtsVoicePlan = null;
-  if (rank(from) <= rank('tts')) {
-    try {
-      preTtsVoicePlan = await voiceTempoPlan.generateVoiceTempoPlan({
-        topic: subject,
-        scenes: plan.scenes,
-        channel: selected,
-        lang: language,
-        apiKey: opts.geminiKey,
-        askJson: deps.askGeminiJson
-      });
-    } catch {
-      preTtsVoicePlan = null;
+  // 1) TTS öncesinde Görsel Hikâye Senaryosu (Gemini) adımını otomatik hazırla (varsa stüdyodan geleni koru)
+  let builtStoryboard = null;
+  let storyboardSummary = null;
+  const wantStoryboard = opts.visualStoryboard === true || renderMode === 'storyboard_anim' || renderMode === 'remotion' || (opts.visualStoryboard !== false && (renderMode === 'vector_card' || renderMode === 'animated'));
+  if (wantStoryboard) {
+    const existingSbPath = path.join(dir, 'visual_storyboard.json');
+    if (opts.storyboard && Array.isArray(opts.storyboard.blocks) && opts.storyboard.blocks.length) {
+      builtStoryboard = opts.storyboard;
+      try { visualStoryboard.saveVisualStoryboard(dir, builtStoryboard); } catch {}
+      storyboardSummary = {
+        blocks: builtStoryboard.blocks.length,
+        source: builtStoryboard.source || 'studio_provided',
+        pass_stats: builtStoryboard.pass_stats || null,
+        file_json: 'visual_storyboard.json',
+        file_md: 'visual_storyboard.md'
+      };
+      console.log(`[belgesel] stüdyodan gelen görsel hikâye senaryosu kullanılıyor (blok=${builtStoryboard.blocks.length})`);
+    } else if (rank(from) > rank('images') && fs.existsSync(existingSbPath)) {
+      try {
+        builtStoryboard = JSON.parse(fs.readFileSync(existingSbPath, 'utf8'));
+      } catch {}
+    }
+    if (!builtStoryboard) {
+      try {
+        const sb = await visualStoryboard.generateVisualStoryboard({
+          topic: subject,
+          scenes: plan.scenes,
+          channel: selected,
+          lang: language,
+          apiKey: opts.geminiKey,
+          askJson: deps.askGeminiJson
+        });
+        visualStoryboard.saveVisualStoryboard(dir, sb);
+        builtStoryboard = sb;
+        storyboardSummary = {
+          blocks: sb.blocks.length,
+          source: sb.source,
+          pass_stats: sb.pass_stats,
+          file_json: 'visual_storyboard.json',
+          file_md: 'visual_storyboard.md'
+        };
+        console.log(`[belgesel] görsel hikâye senaryosu hazır (blok=${sb.blocks.length}, kaynak=${sb.source})`);
+      } catch (err) {
+        const msg = String(err && err.message || 'görsel hikâye senaryosu').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 160);
+        console.warn(`[belgesel] görsel hikâye senaryosu atlandı: ${msg}`);
+      }
     }
   }
 
-  const activeTtsModel = opts.ttsModel || config.TTS_MODEL;
+  // 2) TTS öncesinde ElevenLabs v3 Ses, Tonlama & Tempo Planını otomatik hazırla (varsa stüdyodan geleni koru)
+  let preTtsVoicePlan = null;
+  let voiceTempoSummary = null;
+  const wantVoiceTempoPlan = opts.voiceTempoPlan === true || opts.voiceTempoPlan !== false;
+  if (wantVoiceTempoPlan) {
+    const existingVtPath = path.join(dir, 'voice_tempo_plan.json');
+    if (opts.voiceTempoPlanData && Array.isArray(opts.voiceTempoPlanData.segments) && opts.voiceTempoPlanData.segments.length) {
+      preTtsVoicePlan = opts.voiceTempoPlanData;
+      try { voiceTempoPlan.saveVoiceTempoPlan(dir, preTtsVoicePlan); } catch {}
+      voiceTempoSummary = {
+        model_id: preTtsVoicePlan.model_id || 'eleven_v3',
+        source: preTtsVoicePlan.source || 'studio_provided',
+        segments: preTtsVoicePlan.segments.length,
+        speed_range: preTtsVoicePlan.speed_range || { min: 0.9, max: 1.1 },
+        file_json: 'voice_tempo_plan.json',
+        file_md: 'voice_tempo_plan.md'
+      };
+      console.log(`[belgesel] stüdyodan gelen ElevenLabs v3 ses/tempo planı kullanılıyor (parça=${preTtsVoicePlan.segments.length})`);
+    } else if (rank(from) > rank('tts') && fs.existsSync(existingVtPath)) {
+      try {
+        preTtsVoicePlan = JSON.parse(fs.readFileSync(existingVtPath, 'utf8'));
+      } catch {}
+    }
+    if (!preTtsVoicePlan) {
+      try {
+        preTtsVoicePlan = await voiceTempoPlan.generateVoiceTempoPlan({
+          topic: subject,
+          scenes: plan.scenes,
+          storyboard: builtStoryboard || undefined,
+          channel: selected,
+          lang: language,
+          apiKey: opts.geminiKey,
+          askJson: deps.askGeminiJson
+        });
+        voiceTempoPlan.saveVoiceTempoPlan(dir, preTtsVoicePlan);
+        voiceTempoSummary = {
+          model_id: preTtsVoicePlan.model_id,
+          source: preTtsVoicePlan.source,
+          segments: preTtsVoicePlan.segments.length,
+          speed_range: preTtsVoicePlan.speed_range,
+          file_json: 'voice_tempo_plan.json',
+          file_md: 'voice_tempo_plan.md'
+        };
+        console.log(`[belgesel] ElevenLabs v3 ses/tempo planı hazır (parça=${preTtsVoicePlan.segments.length}, hız=${preTtsVoicePlan.speed_range.min}-${preTtsVoicePlan.speed_range.max}x, kaynak=${preTtsVoicePlan.source})`);
+      } catch (err) {
+        const msg = String(err && err.message || 'ses/tempo planı').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 160);
+        console.warn(`[belgesel] ses/tempo planı atlandı: ${msg}`);
+        preTtsVoicePlan = null;
+      }
+    }
+  }
+
+  // 3) ElevenLabs v3 seslendirme (tonlama ve tempo planı otomatik uygulanır)
   const sceneAudio = [];
   for (let i = 0; i < plan.scenes.length; i++) {
     const audioJson = path.join(dir, 'audio', `scene_${i}.json`);
@@ -424,92 +510,15 @@ async function produceRecipe(opts, config, deps) {
   const clock = timeline.buildTimeline(plan.scenes, sceneAudio);
   if (reelCut && config.reel_variable_cuts !== false) reelQuality.applyVariableCuts(clock.shots, spokenDur);
   job.writeJson(dir, 'timeline.json', clock);
-  const renderMode = sceneAnimator.normalizeRenderMode(opts.renderMode);
-  let builtStoryboard = null;
-  let storyboardSummary = null;
-  const wantStoryboard = opts.visualStoryboard === true || renderMode === 'storyboard_anim' || renderMode === 'remotion' || (opts.visualStoryboard !== false && (renderMode === 'vector_card' || renderMode === 'animated'));
-  if (wantStoryboard) {
-    const existingSbPath = path.join(dir, 'visual_storyboard.json');
-    if (opts.storyboard && Array.isArray(opts.storyboard.blocks) && opts.storyboard.blocks.length) {
-      builtStoryboard = opts.storyboard;
-      try { visualStoryboard.saveVisualStoryboard(dir, builtStoryboard); } catch {}
-      storyboardSummary = {
-        blocks: builtStoryboard.blocks.length,
-        source: builtStoryboard.source || 'studio_provided',
-        pass_stats: builtStoryboard.pass_stats || null,
-        file_json: 'visual_storyboard.json',
-        file_md: 'visual_storyboard.md'
-      };
-      console.log(`[belgesel] stüdyodan gelen görsel hikâye senaryosu kullanılıyor (blok=${builtStoryboard.blocks.length})`);
-    } else if (rank(from) > rank('images') && fs.existsSync(existingSbPath)) {
-      try {
-        builtStoryboard = JSON.parse(fs.readFileSync(existingSbPath, 'utf8'));
-      } catch {}
+  // 4) ElevenLabs seslendirme sonrası Görsel Hikâye Senaryosunu gerçek kelime zamanlarına hizala
+  if (builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length) {
+    const synced = storyboardRenderer.alignStoryboardToAudio(builtStoryboard, sceneAudio, { targetDuration: spokenDur });
+    builtStoryboard = synced.storyboard;
+    job.writeJson(dir, 'visual_storyboard_aligned.json', builtStoryboard);
+    if (storyboardSummary) {
+      storyboardSummary.audio_sync = builtStoryboard.audio_sync;
     }
-    if (!builtStoryboard) {
-      try {
-        const sb = await visualStoryboard.generateVisualStoryboard({
-          topic: subject,
-          scenes: plan.scenes,
-          totalDuration: spokenDur,
-          channel: selected,
-          lang: language,
-          apiKey: opts.geminiKey,
-          askJson: deps.askGeminiJson
-        });
-        visualStoryboard.saveVisualStoryboard(dir, sb);
-        builtStoryboard = sb;
-        storyboardSummary = {
-          blocks: sb.blocks.length,
-          source: sb.source,
-          pass_stats: sb.pass_stats,
-          file_json: 'visual_storyboard.json',
-          file_md: 'visual_storyboard.md'
-        };
-        console.log(`[belgesel] görsel hikâye senaryosu hazır (blok=${sb.blocks.length}, kaynak=${sb.source})`);
-      } catch (err) {
-        const msg = String(err && err.message || 'görsel hikâye senaryosu').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 160);
-        console.warn(`[belgesel] görsel hikâye senaryosu atlandı: ${msg}`);
-      }
-    }
-    if (builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length) {
-      const synced = storyboardRenderer.alignStoryboardToAudio(builtStoryboard, sceneAudio, { targetDuration: spokenDur });
-      builtStoryboard = synced.storyboard;
-      job.writeJson(dir, 'visual_storyboard_aligned.json', builtStoryboard);
-      if (storyboardSummary) {
-        storyboardSummary.audio_sync = builtStoryboard.audio_sync;
-      }
-      console.log(`[belgesel] görsel hikâye ses senkronu tamamlandı (yöntem=${synced.method}, süre=${synced.totalDuration.toFixed(2)}s, vurgulanan=${synced.syncedHighlightsCount})`);
-    }
-  }
-  let voiceTempoSummary = null;
-  const wantVoiceTempoPlan = opts.voiceTempoPlan === true || (opts.voiceTempoPlan !== false && (opts.ttsModel === 'eleven_v3' || renderMode === 'storyboard_anim' || renderMode === 'remotion'));
-  if (wantVoiceTempoPlan) {
-    try {
-      const vtPlan = await voiceTempoPlan.generateVoiceTempoPlan({
-        topic: subject,
-        scenes: plan.scenes,
-        storyboard: builtStoryboard || undefined,
-        totalDuration: spokenDur,
-        channel: selected,
-        lang: language,
-        apiKey: opts.geminiKey,
-        askJson: deps.askGeminiJson
-      });
-      voiceTempoPlan.saveVoiceTempoPlan(dir, vtPlan);
-      voiceTempoSummary = {
-        model_id: vtPlan.model_id,
-        source: vtPlan.source,
-        segments: vtPlan.segments.length,
-        speed_range: vtPlan.speed_range,
-        file_json: 'voice_tempo_plan.json',
-        file_md: 'voice_tempo_plan.md'
-      };
-      console.log(`[belgesel] ElevenLabs v3 ses/tempo planı hazır (parça=${vtPlan.segments.length}, hız=${vtPlan.speed_range.min}-${vtPlan.speed_range.max}x, kaynak=${vtPlan.source})`);
-    } catch (err) {
-      const msg = String(err && err.message || 'ses/tempo planı').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 160);
-      console.warn(`[belgesel] ses/tempo planı atlandı: ${msg}`);
-    }
+    console.log(`[belgesel] görsel hikâye ses senkronu tamamlandı (yöntem=${synced.method}, süre=${synced.totalDuration.toFixed(2)}s, vurgulanan=${synced.syncedHighlightsCount})`);
   }
   const vectorPlan = renderMode === 'vector_card'
     ? vectorCardAnimator.buildVectorPlan(
