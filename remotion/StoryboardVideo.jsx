@@ -557,17 +557,17 @@ const VisualBeatOverlay = ({ beat, frame, fps, accent, secondary, hlBg, hlText, 
  * Katmanlı, parlak kenarlı ve köşe vurgulu görsel sahne paneli —
  * çizimleri boşlukta küçük yüzer gibi bırakmak yerine büyük, derin ve sinematik sunar.
  */
-const VisualStagePanel = ({ children, accent, secondary, isDark, style = {} }) => (
+const VisualStagePanel = ({ children, accent, secondary, isDark, organic = true, style = {} }) => (
   <div
     style={{
       position: 'relative',
-      borderRadius: 34,
+      borderRadius: organic ? 40 : 30,
       background: isDark
-        ? `linear-gradient(155deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.44) 55%, ${accent}1A 100%)`
-        : `linear-gradient(155deg, rgba(255, 255, 255, 0.90) 0%, rgba(248, 250, 252, 0.76) 100%)`,
-      border: `2.5px solid ${accent}66`,
+        ? `linear-gradient(155deg, rgba(15, 23, 42, 0.66) 0%, rgba(15, 23, 42, 0.38) 55%, ${accent}16 100%)`
+        : `linear-gradient(155deg, rgba(255, 255, 255, 0.90) 0%, rgba(248, 250, 252, 0.78) 100%)`,
+      border: `2px solid ${accent}${organic ? '4A' : '66'}`,
       boxShadow: isDark
-        ? `0 24px 64px rgba(2, 6, 23, 0.56), inset 0 0 42px ${accent}1F`
+        ? `0 24px 64px rgba(2, 6, 23, 0.52), inset 0 0 44px ${accent}18`
         : `0 20px 50px rgba(15, 23, 42, 0.12), inset 0 0 30px ${accent}16`,
       overflow: 'hidden',
       display: 'flex',
@@ -581,15 +581,32 @@ const VisualStagePanel = ({ children, accent, secondary, isDark, style = {} }) =
       style={{
         position: 'absolute',
         inset: 0,
-        background: `radial-gradient(ellipse at 50% 45%, ${accent}26 0%, ${secondary}12 48%, transparent 76%)`,
+        background: `radial-gradient(ellipse at 50% 45%, ${accent}24 0%, ${secondary}12 48%, transparent 76%)`,
         pointerEvents: 'none'
       }}
     />
-    {/* Luminous corner HUD accents */}
-    <div style={{ position: 'absolute', top: 16, left: 16, width: 28, height: 28, borderTop: `4px solid ${accent}`, borderLeft: `4px solid ${accent}`, borderRadius: '8px 0 0 0', opacity: 0.85 }} />
-    <div style={{ position: 'absolute', top: 16, right: 16, width: 28, height: 28, borderTop: `4px solid ${secondary}`, borderRight: `4px solid ${secondary}`, borderRadius: '0 8px 0 0', opacity: 0.85 }} />
-    <div style={{ position: 'absolute', bottom: 16, left: 16, width: 28, height: 28, borderBottom: `4px solid ${secondary}`, borderLeft: `4px solid ${secondary}`, borderRadius: '0 0 0 8px', opacity: 0.85 }} />
-    <div style={{ position: 'absolute', bottom: 16, right: 16, width: 28, height: 28, borderBottom: `4px solid ${accent}`, borderRight: `4px solid ${accent}`, borderRadius: '0 0 8px 0', opacity: 0.85 }} />
+    {/* Subtle organic top light sheen OR crisp data-spotlight corner brackets */}
+    {organic ? (
+      <div
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: '14%',
+          width: '72%',
+          height: 3,
+          borderRadius: 999,
+          background: `linear-gradient(90deg, transparent 0%, ${accent}99 50%, transparent 100%)`,
+          pointerEvents: 'none'
+        }}
+      />
+    ) : (
+      <>
+        <div style={{ position: 'absolute', top: 16, left: 16, width: 26, height: 26, borderTop: `3.5px solid ${accent}`, borderLeft: `3.5px solid ${accent}`, borderRadius: '8px 0 0 0', opacity: 0.8 }} />
+        <div style={{ position: 'absolute', top: 16, right: 16, width: 26, height: 26, borderTop: `3.5px solid ${secondary}`, borderRight: `3.5px solid ${secondary}`, borderRadius: '0 8px 0 0', opacity: 0.8 }} />
+        <div style={{ position: 'absolute', bottom: 16, left: 16, width: 26, height: 26, borderBottom: `3.5px solid ${secondary}`, borderLeft: `3.5px solid ${secondary}`, borderRadius: '0 0 0 8px', opacity: 0.8 }} />
+        <div style={{ position: 'absolute', bottom: 16, right: 16, width: 26, height: 26, borderBottom: `3.5px solid ${accent}`, borderRight: `3.5px solid ${accent}`, borderRadius: '0 0 8px 0', opacity: 0.8 }} />
+      </>
+    )}
     {children}
   </div>
 );
@@ -613,18 +630,19 @@ const FlowConnectorArrow = ({ frame, fps, accent, secondary }) => {
 };
 
 /**
- * Alt-orta güvenli alanda boşluğu dolduran canlı görsel gösterge paneli:
- * hareketli seviye barı, canlı değer, mini dalga grafiği ve 3 adımlı neden→sonuç akış zinciri.
+ * Alt-orta güvenli alanda anlatılan konunun doğasına uygun akış şeridi:
+ * - Biyoloji, sağlık, sakinlik ve hikâye konularında yapay oyun/telemetri çubuğu koymaz;
+ *   yalnızca doğal kavram akışı (ör. Cold Water → Face Contact → Reflex) ve organik dalga çizgisi gösterir.
+ * - Yalnızca senaryoda gerçek sayısal veri/karşılaştırma olduğunda veri vurgusunu gösterir.
  */
 const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary, hlBg, hlText, isDark }) => {
   const t = frame / fps;
-  const enter = spring({ frame: Math.max(0, frame - 4), fps, config: { damping: 14, stiffness: 140 } });
+  const enter = spring({ frame: Math.max(0, frame), fps, config: { damping: 16, stiffness: 180 } });
   const m = metric && typeof metric === 'object'
     ? metric
-    : { label: 'SIGNAL', value: '90%', meter: 0.85, flow: ['INPUT', 'SHIFT', 'RESULT'], activeStep: 1 };
-  const targetPct = Math.max(0.25, Math.min(0.98, Number(m.meter) || 0.8));
-  const fillPct = Math.min(98, Math.round((targetPct * enter + Math.sin(t * 2.5) * 0.025) * 100));
-  const flowSteps = Array.isArray(m.flow) && m.flow.length >= 3 ? m.flow.slice(0, 3) : ['START', 'SHIFT', 'RESULT'];
+    : { label: 'STORY FLOW', value: '', real_stat: '', show_telemetry_bar: false, flow: ['START', 'EFFECT', 'INSIGHT'], activeStep: 1 };
+  const isDataMode = Boolean(m.show_telemetry_bar && m.real_stat);
+  const flowSteps = Array.isArray(m.flow) && m.flow.length >= 3 ? m.flow.slice(0, 3) : ['START', 'EFFECT', 'INSIGHT'];
   const rawStep = Number.isFinite(liveStep) ? liveStep : (Number(m.activeStep) || 0);
   const activeIdx = Math.max(0, Math.min(2, rawStep));
 
@@ -633,24 +651,24 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
       style={{
         width: '100%',
         height: '100%',
-        borderRadius: 28,
-        padding: '18px 24px',
+        borderRadius: 32,
+        padding: '20px 26px',
         boxSizing: 'border-box',
         background: isDark
-          ? `linear-gradient(135deg, rgba(15, 23, 42, 0.82) 0%, rgba(15, 23, 42, 0.58) 100%)`
+          ? `linear-gradient(135deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.46) 100%)`
           : 'rgba(255, 255, 255, 0.90)',
-        border: `2px solid ${accent}5C`,
+        border: `2px solid ${accent}48`,
         boxShadow: isDark
-          ? `0 18px 44px rgba(2, 6, 23, 0.55), inset 0 0 28px ${accent}18`
+          ? `0 18px 44px rgba(2, 6, 23, 0.48), inset 0 0 28px ${accent}14`
           : '0 14px 34px rgba(15, 23, 42, 0.10)',
         display: 'flex',
         alignItems: 'center',
         gap: 20,
-        transform: `translateY(${((1 - enter) * 24).toFixed(1)}px)`,
-        opacity: 0.35 + 0.65 * Math.min(1, enter * 1.4)
+        transform: `translateY(${((1 - enter) * 10).toFixed(1)}px)`,
+        opacity: 0.92 + 0.08 * Math.min(1, enter)
       }}
     >
-      {/* Optional Host Reaction Cameo on technical dual-object scenes */}
+      {/* Optional Host Reaction Cameo on dual-object scenes */}
       {cameo && (
         <div
           style={{
@@ -676,23 +694,23 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
         </div>
       )}
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-        {/* Row 1: Metric Label + Bold Glowing Value + Live Pulse Bars */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 16, minWidth: 0 }}>
+        {/* Row 1: Natural editorial heading + real spoken stat ONLY if present in script */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span
               style={{
-                width: 12,
-                height: 12,
+                width: 11,
+                height: 11,
                 borderRadius: '50%',
-                backgroundColor: hlBg,
-                boxShadow: `0 0 12px ${hlBg}`,
+                backgroundColor: accent,
+                boxShadow: `0 0 12px ${accent}`,
                 display: 'inline-block'
               }}
             />
             <span
               style={{
-                fontSize: 22,
+                fontSize: 21,
                 fontWeight: 800,
                 letterSpacing: '0.07em',
                 color: isDark ? '#E2E8F0' : '#1E293B',
@@ -703,63 +721,24 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            {/* Mini animated live waveform bars */}
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 26 }}>
-              {[0, 1, 2, 3, 4].map((i) => {
-                const bh = 8 + Math.round(18 * Math.abs(Math.sin(t * 5.6 + i * 0.9)));
-                return (
-                  <div
-                    key={i}
-                    style={{
-                      width: 6,
-                      height: bh,
-                      borderRadius: 4,
-                      backgroundColor: i % 2 === 0 ? accent : secondary
-                    }}
-                  />
-                );
-              })}
-            </div>
+          {Boolean(m.real_stat) && (
             <span
               style={{
-                fontSize: 24,
+                fontSize: 22,
                 fontWeight: 900,
-                padding: '4px 14px',
-                borderRadius: 12,
+                padding: '4px 16px',
+                borderRadius: 999,
                 backgroundColor: hlBg,
                 color: hlText,
                 letterSpacing: '0.04em'
               }}
             >
-              {m.value}
+              {m.real_stat}
             </span>
-          </div>
+          )}
         </div>
 
-        {/* Row 2: Glowing Animated Level Meter */}
-        <div
-          style={{
-            width: '100%',
-            height: 14,
-            borderRadius: 999,
-            backgroundColor: isDark ? 'rgba(148, 163, 184, 0.22)' : 'rgba(15, 23, 42, 0.12)',
-            overflow: 'hidden',
-            position: 'relative'
-          }}
-        >
-          <div
-            style={{
-              width: `${fillPct}%`,
-              height: '100%',
-              borderRadius: 999,
-              background: `linear-gradient(90deg, ${accent} 0%, ${secondary} 65%, ${hlBg} 100%)`,
-              boxShadow: `0 0 18px ${accent}88`
-            }}
-          />
-        </div>
-
-        {/* Row 3: 3-Node Animated Cause -> Effect Flow Chain */}
+        {/* Row 2: 3-Step Natural Cause -> Effect Story Progression Pills */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           {flowSteps.map((label, sIdx) => {
             const isCurrent = sIdx === activeIdx;
@@ -770,8 +749,8 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
                   style={{
                     flex: 1,
                     textAlign: 'center',
-                    padding: '8px 10px',
-                    borderRadius: 12,
+                    padding: '10px 12px',
+                    borderRadius: 16,
                     fontSize: 18,
                     fontWeight: 900,
                     letterSpacing: '0.04em',
@@ -782,18 +761,18 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
                     backgroundColor: isCurrent
                       ? accent
                       : isPast
-                        ? `${accent}30`
-                        : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.07)'),
+                        ? `${accent}2E`
+                        : (isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)'),
                     color: isCurrent
                       ? '#0F172A'
                       : (isDark ? '#F8FAFC' : '#0F172A'),
-                    border: isCurrent ? `2px solid #FFFFFF` : `1.5px solid ${accent}44`
+                    border: isCurrent ? `2px solid #FFFFFF` : `1.5px solid ${accent}40`
                   }}
                 >
                   {label}
                 </div>
                 {sIdx < 2 && (
-                  <span style={{ fontSize: 22, fontWeight: 900, color: hlBg, flexShrink: 0 }}>
+                  <span style={{ fontSize: 22, fontWeight: 900, color: accent, flexShrink: 0, opacity: 0.9 }}>
                     →
                   </span>
                 )}
@@ -801,6 +780,39 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
             );
           })}
         </div>
+
+        {/* Row 3: Soft organic flowing wave accent (OR data bar strictly on numeric data scenes) */}
+        {isDataMode ? (
+          <div
+            style={{
+              width: '100%',
+              height: 10,
+              borderRadius: 999,
+              backgroundColor: isDark ? 'rgba(148, 163, 184, 0.20)' : 'rgba(15, 23, 42, 0.12)',
+              overflow: 'hidden'
+            }}
+          >
+            <div
+              style={{
+                width: `${Math.min(95, 58 + activeIdx * 18)}%`,
+                height: '100%',
+                borderRadius: 999,
+                background: `linear-gradient(90deg, ${accent} 0%, ${secondary} 65%, ${hlBg} 100%)`
+              }}
+            />
+          </div>
+        ) : (
+          <svg viewBox="0 0 760 22" width="100%" height="18" style={{ opacity: 0.65 }}>
+            <path
+              d={`M 4 ${11 + Math.sin(t * 2.2) * 5} Q 190 ${2 - Math.cos(t * 2.0) * 6} 380 ${11 + Math.sin(t * 2.2) * 5} T 756 ${11 - Math.sin(t * 2.0) * 5}`}
+              fill="none"
+              stroke={accent}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            <circle cx={40 + ((t * 140) % 680)} cy={11 + Math.sin(t * 3.5) * 4} r="5" fill={secondary} />
+          </svg>
+        )}
       </div>
     </div>
   );
@@ -826,15 +838,18 @@ const FreeformScene = ({ block, theme }) => {
   const hlBg = block.highlight_color || (theme && theme.highlight_bg) || '#FACC15';
   const hlText = block.highlight_text || (theme && theme.highlight_text) || '#0F172A';
 
-  const enter = spring({ frame, fps, config: { damping: 15, stiffness: 120 } });
-  const exitOpacity = interpolate(frame, [Math.max(1, durFrames - 7), durFrames], [1, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp'
-  });
-  const fadeOpacity = interpolate(frame, [0, 6], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp'
-  }) * exitOpacity;
+  const enter = spring({ frame, fps, config: { damping: 16, stiffness: 160 } });
+  // Soluk/sönük ara kare YOK ve kapanışta yarım/sönük kesim YOK:
+  // İlk sahne 0. kareden %100 parlaklıkta başlar; sonraki sahneler %94→%100 pürüzsüz oturur;
+  // hiçbir sahne çıkışta kararmaz ve son sahne bitişe dek %100 net kalır.
+  const isFirst = Boolean(block.isFirst || block.index === 0);
+  const fadeOpacity = isFirst
+    ? 1
+    : interpolate(frame, [0, 3], [0.94, 1], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp'
+    });
+  const isOrganic = block.visual_language !== 'data_spotlight';
 
   const cam = computeCameraTransform(block.camera_motion || 'parallax_depth', frame, durFrames, fps);
   const compMode = block.composition_mode || 'hero_center_open';
@@ -1018,7 +1033,7 @@ const FreeformScene = ({ block, theme }) => {
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 34 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 20px 64px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 20px 64px', boxSizing: 'border-box' }}>
               {renderDualStage('44%', '46%')}
               {beatOverlayEl}
             </VisualStagePanel>
@@ -1072,7 +1087,7 @@ const FreeformScene = ({ block, theme }) => {
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 38 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 22px 66px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 22px 66px', boxSizing: 'border-box' }}>
               {renderDualStage('44%', '46%')}
               {beatOverlayEl}
             </VisualStagePanel>
@@ -1112,7 +1127,7 @@ const FreeformScene = ({ block, theme }) => {
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel accent={accent} secondary={secondary} isDark={isDark} style={{ flex: 1, height: '100%', padding: '18px 14px 60px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ flex: 1, height: '100%', padding: '18px 14px 60px', boxSizing: 'border-box' }}>
               <div style={{ width: '96%', height: '90%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={primaryIl.motif}
@@ -1128,7 +1143,7 @@ const FreeformScene = ({ block, theme }) => {
 
             <FlowConnectorArrow frame={frame} fps={fps} accent={accent} secondary={secondary} />
 
-            <VisualStagePanel accent={secondary} secondary={accent} isDark={isDark} style={{ flex: 1, height: '100%', padding: '18px 14px 60px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ flex: 1, height: '100%', padding: '18px 14px 60px', boxSizing: 'border-box' }}>
               <div style={{ width: '96%', height: '90%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={(secondaryIl && secondaryIl.motif) || 'comparison_bars'}
@@ -1159,7 +1174,7 @@ const FreeformScene = ({ block, theme }) => {
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 26 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: 14, boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: 14, boxSizing: 'border-box' }}>
               <div style={{ width: '96%', height: '94%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={primaryIl.motif}
@@ -1183,7 +1198,7 @@ const FreeformScene = ({ block, theme }) => {
               height: 365
             }}
           >
-            <VisualStagePanel accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '22px 20px', boxSizing: 'border-box', flexDirection: 'column', justifyContent: 'center', gap: 18 }}>
+            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '22px 20px', boxSizing: 'border-box', flexDirection: 'column', justifyContent: 'center', gap: 18 }}>
               <ActionTagStrip tags={tags} frame={frame} fps={fps} hlBg={hlBg} hlText={hlText} />
               {activeBeat && (
                 <div style={{ width: 136, height: 112, position: 'relative', zIndex: 2 }}>
@@ -1207,7 +1222,7 @@ const FreeformScene = ({ block, theme }) => {
               height: 345
             }}
           >
-            <VisualStagePanel accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '14px 24px 52px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '14px 24px 52px', boxSizing: 'border-box' }}>
               <div style={{ width: '88%', height: '94%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={(secondaryIl && secondaryIl.motif) || 'spark_gear'}
@@ -1253,7 +1268,7 @@ const FreeformScene = ({ block, theme }) => {
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 20px 64px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 20px 64px', boxSizing: 'border-box' }}>
               <div
                 style={{
                   position: 'absolute',

@@ -209,3 +209,62 @@ test('ProfileCover generator creates witty EN/TR covers as separate files alongs
   const dlSrc = fs.readFileSync(path.join(ROOT, 'local-downloader.js'), 'utf8');
   assert.ok(dlSrc.includes('.cover.jpg'), 'local-downloader saves separate .cover.jpg beside published video');
 });
+
+test('Biology/calm topics omit fake gaming telemetry bars, use semantic beat families, and hold crisp zero-dim transitions & ending', () => {
+  const artDirector = require('../art-director');
+  const ad = artDirector.buildLocalArtDirection({
+    topic: 'Cold water calms your heart and nerves',
+    lang: 'en',
+    channel: 'therapy',
+    scenes: [
+      { narration: 'Cold water splashes on your face.' },
+      { narration: 'Facial nerves carry a calm signal to your brain.' },
+      { narration: 'Your heart slows down and oxygen deepens.' }
+    ]
+  });
+
+  const bannedTelemetry = /\b(0\.4 SEC|FAST PATH|PHASE 0|CALM MODE|-25% BPM|100% RESET|92% ACTIVE)\b/i;
+  for (const sc of ad.scenes) {
+    assert.equal(sc.scene_metric.visual_language, 'organic_editorial', 'biology/calm topic uses organic editorial language');
+    assert.equal(sc.scene_metric.show_telemetry_bar, false, 'no fake telemetry bar on biology/calm scenes without real stats');
+    assert.ok(!bannedTelemetry.test(`${sc.scene_metric.label} ${sc.scene_metric.value}`), 'no artificial gaming/telemetry copy');
+  }
+
+  // Verify final scene reveals all closing words with clean hold before end (no abrupt half-cut)
+  const sb = {
+    topic: 'Cold water calms your heart',
+    channel: 'therapy',
+    lang: 'en',
+    blocks: [
+      {
+        start_sec: 0, end_sec: 3.5, duration_sec: 3.5,
+        narration_excerpt: 'Cold water splashes on your face.',
+        text_layers: { body_text: 'Cold water splashes on your face.' },
+        elements: [{ kind: 'character', position: 'left' }]
+      },
+      {
+        start_sec: 3.5, end_sec: 7.0, duration_sec: 3.5,
+        narration_excerpt: 'Your body holds a natural calm switch.',
+        text_layers: { body_text: 'Your body holds a natural calm switch.' },
+        elements: [{ kind: 'character', position: 'left' }]
+      }
+    ]
+  };
+  const props = remotionRenderer.buildRemotionProps(sb, { fps: 30, lang: 'en' });
+  const lastBlk = props.blocks[props.blocks.length - 1];
+  assert.equal(lastBlk.isLast, true);
+  const lastChunk = lastBlk.phraseChunks[lastBlk.phraseChunks.length - 1];
+  const lastWord = lastChunk.tokens[lastChunk.tokens.length - 1];
+  assert.ok(lastChunk.durationInFrames - lastWord.revealFrame >= 8, 'final word holds cleanly before video ends');
+
+  // Verify no dim exitOpacity fade-to-zero in StoryboardVideo.jsx
+  const jsx = fs.readFileSync(path.join(ROOT, 'remotion', 'StoryboardVideo.jsx'), 'utf8');
+  assert.ok(!jsx.includes('exitOpacity'), 'no dim fade-to-zero exit transitions or half-cut closing fade');
+  assert.ok(jsx.includes('const isOrganic ='), 'adapts panel & ribbon style organically to topic nature');
+
+  // Verify anatomical brain folds, bronchial lungs, and crystalline water droplet in VectorIllustrations.jsx
+  const svg = fs.readFileSync(path.join(ROOT, 'remotion', 'VectorIllustrations.jsx'), 'utf8');
+  assert.ok(svg.includes('Cortical folds'), 'BrainSignalSvg renders anatomical cortical folds instead of flat disks');
+  assert.ok(svg.includes('icyDropGrad'), 'ColdSplashSvg renders crystalline water droplets instead of solid mound');
+  assert.ok(svg.includes('Bronchial branching'), 'BreathLungsSvg renders anatomical bronchial airways');
+});

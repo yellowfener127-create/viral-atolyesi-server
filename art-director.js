@@ -546,63 +546,91 @@ function inferCharacterPose(text, index, total, emotion) {
   return CHARACTER_POSES[index % CHARACTER_POSES.length];
 }
 
+/**
+ * Konunun doğasına göre görsel dili belirler:
+ * - Biyoloji, sağlık, sakinlik, psikoloji, doğa ve hikâye konularında yapay oyun/sistem/telemetri
+ *   çubukları yerine doğal ve organik editöryal dil ('organic_editorial') kullanılır.
+ * - Yalnızca gerçek sayısal veri, ekonomi, algoritma veya karşılaştırmalı ölçüm içeren
+ *   sahnelerde veri odaklı vurgu ('data_spotlight') açılır.
+ */
+function detectVisualLanguage(topicText) {
+  const s = String(topicText || '').toLowerCase();
+  if (/\b(heart|pulse|cold|water|nerve|vagus|breath|lung|oxygen|sleep|dream|calm|stress|body|biology|health|honey|bee|brain|mind|memory|emotion|history|ancient)\b|kalp|soğuk|sinir|nefes|akciğer|uyku|sakin|stres|vücut|biyoloji|sağlık|bal|arı|beyin|zihin|tarih/i.test(s)) {
+    return 'organic_editorial';
+  }
+  if (/\b(money|price|economy|profit|market|algorithm|percent|ratio|chart|traffic|speed)\b|ekonomi|fiyat|pazarlama|algoritma|yüzde|oran|grafik/i.test(s)) {
+    return 'data_spotlight';
+  }
+  return 'organic_editorial';
+}
+
 function buildSceneMetric(motif, text, index, total, lang) {
   const isTr = detectLanguage(text, lang) === 'tr';
   const m = String(motif || '').trim();
   const numMatch = String(text || '').match(/\b(\d{1,4}(?:[.,]\d+)?\s*(?:%|x|bpm|s|sec|sn|dk|years?|yıl))\b/i);
   const detectedVal = numMatch ? numMatch[1].toUpperCase() : null;
+  const visualLanguage = detectVisualLanguage(text);
 
   const byMotif = {
     cold_splash: isTr
-      ? { label: 'SOĞUK TETİK', value: detectedVal || '0.4 SN', meter: 0.86, flow: ['SOĞUK SU', 'DERİ ALGISI', 'REFLEKS'] }
-      : { label: 'COLD TRIGGER', value: detectedVal || '0.4 SEC', meter: 0.86, flow: ['COLD WATER', 'SKIN SIGNAL', 'REFLEX'] },
+      ? { label: 'SOĞUK SU ETKİSİ', value: detectedVal || 'DOĞAL REFLEKS', flow: ['SOĞUK SU', 'YÜZ TEMASI', 'REFLEKS'] }
+      : { label: 'COLD WATER EFFECT', value: detectedVal || 'NATURAL REFLEX', flow: ['COLD WATER', 'FACE CONTACT', 'REFLEX'] },
     nerve_signal: isTr
-      ? { label: 'SİNİR HIZI', value: detectedVal || 'FAST PATH', meter: 0.92, flow: ['UYARI', 'VAGUS SİNİRİ', 'BEYİN'] }
-      : { label: 'NERVE SPEED', value: detectedVal || 'FAST PATH', meter: 0.92, flow: ['TRIGGER', 'VAGUS NERVE', 'BRAIN'] },
+      ? { label: 'YÜZ SİNİRİ YOLU', value: detectedVal || 'SİNİR İLETİMİ', flow: ['YÜZ ALGISI', 'SİNİR SİNYALİ', 'BEYİN'] }
+      : { label: 'FACIAL NERVE PATH', value: detectedVal || 'NERVE SIGNAL', flow: ['FACE NERVES', 'NERVE SIGNAL', 'BRAIN'] },
     heart_pulse: isTr
-      ? { label: 'KALP RİTMİ', value: detectedVal || '-25% BPM', meter: 0.74, flow: ['HIZLI NABIZ', 'SİNYAL', 'DENGE'] }
-      : { label: 'HEART RATE', value: detectedVal || '-25% BPM', meter: 0.74, flow: ['FAST PULSE', 'REFLEX', 'STEADY'] },
+      ? { label: 'KALP VE OKSİJEN', value: detectedVal || 'SAKİN RİTİM', flow: ['KALP ATIMI', 'YAVAŞLAMA', 'DENGE'] }
+      : { label: 'HEART & OXYGEN', value: detectedVal || 'CALM RHYTHM', flow: ['HEARTBEAT', 'SLOWS DOWN', 'CALM'] },
     breath_lungs: isTr
-      ? { label: 'NEFES DERİNLİĞİ', value: detectedVal || 'CALM MODE', meter: 0.88, flow: ['DERİN NEFES', 'OKSİJEN', 'SAKİNLİK'] }
-      : { label: 'BREATH DEPTH', value: detectedVal || 'CALM MODE', meter: 0.88, flow: ['DEEP BREATH', 'OXYGEN', 'CALM'] },
+      ? { label: 'NEFES VE OKSİJEN', value: detectedVal || 'DERİN NEFES', flow: ['DERİN NEFES', 'OKSİJEN', 'DINGİNLİK'] }
+      : { label: 'BREATH & OXYGEN', value: detectedVal || 'DEEP BREATH', flow: ['DEEP BREATH', 'OXYGEN', 'STILLNESS'] },
     brain_signal: isTr
-      ? { label: 'BEYİN ODAĞI', value: detectedVal || '92% AKTİF', meter: 0.90, flow: ['VERİ', 'FİLTRE', 'KARAR'] }
-      : { label: 'BRAIN FOCUS', value: detectedVal || '92% ACTIVE', meter: 0.90, flow: ['INPUT', 'FILTER', 'ACTION'] },
+      ? { label: 'ZİHİN VE ALGI', value: detectedVal || 'ODAK AKIŞI', flow: ['UYARI', 'BEYİN YORUMU', 'TEPKİ'] }
+      : { label: 'MIND & PERCEPTION', value: detectedVal || 'NEURAL FOCUS', flow: ['SENSE', 'BRAIN SIGNAL', 'RESPONSE'] },
     eye_perception: isTr
-      ? { label: 'ALGI FİLTRESİ', value: detectedVal || '3X FARK', meter: 0.84, flow: ['GÖRME', 'SEÇİCİ ODAK', 'FARK ETME'] }
-      : { label: 'VISUAL FILTER', value: detectedVal || '3X FOCUS', meter: 0.84, flow: ['SEE', 'FILTER', 'NOTICE'] },
+      ? { label: 'SEÇİCİ ALGI', value: detectedVal || 'GÖRSEL ODAK', flow: ['GÖRME', 'SEÇİCİ FİLTRE', 'FARKINDALIK'] }
+      : { label: 'VISUAL PERCEPTION', value: detectedVal || 'SELECTIVE FOCUS', flow: ['SIGHT', 'MIND FILTER', 'AWARENESS'] },
     scale_balance: isTr
-      ? { label: 'DENGE SEVİYESİ', value: detectedVal || '100% DENGE', meter: 0.95, flow: ['STRES', 'RESET', 'KONTROL'] }
-      : { label: 'SELF BALANCE', value: detectedVal || '100% RESET', meter: 0.95, flow: ['STRESS', 'RESET', 'CONTROL'] },
+      ? { label: 'BEDEN DENGESİ', value: detectedVal || 'DOĞAL DENGE', flow: ['GERİLİM', 'TOPARLANMA', 'DENGE'] }
+      : { label: 'BODY BALANCE', value: detectedVal || 'INNER BALANCE', flow: ['TENSION', 'RECOVERY', 'BALANCE'] },
     bee_honey: isTr
-      ? { label: 'DOĞAL KORUMA', value: detectedVal || '3000 YIL', meter: 0.96, flow: ['NEKTAR', 'ENZİM', 'KORUMA'] }
-      : { label: 'NATURAL SHIELD', value: detectedVal || '3000 YRS', meter: 0.96, flow: ['NECTAR', 'ENZYME', 'PRESERVED'] },
+      ? { label: 'DOĞAL KORUMA', value: detectedVal || 'SAF DOĞA', flow: ['NEKTAR', 'DOĞAL ENZİM', 'KORUMA'] }
+      : { label: 'NATURAL PRESERVATION', value: detectedVal || 'PURE NATURE', flow: ['NECTAR', 'ENZYME', 'PRESERVED'] },
     shield_protect: isTr
-      ? { label: 'KORUMA DUVARI', value: detectedVal || '99% GÜVENLİ', meter: 0.93, flow: ['TEHDİT', 'KALKAN', 'KORUMA'] }
-      : { label: 'DEFENSE SHIELD', value: detectedVal || '99% SAFE', meter: 0.93, flow: ['STRESS', 'SHIELD', 'PROTECTED'] },
+      ? { label: 'DOĞAL SAVUNMA', value: detectedVal || 'KORUYUCU ETKİ', flow: ['ETKEN', 'KORUMA', 'GÜVENLİ DENGE'] }
+      : { label: 'NATURAL DEFENSE', value: detectedVal || 'PROTECTIVE SHIFT', flow: ['STRESSOR', 'PROTECTION', 'CALM'] },
     clock_anim: isTr
-      ? { label: 'TEPKİ SÜRESİ', value: detectedVal || '< 15 SN', meter: 0.82, flow: ['BAŞLANGIÇ', 'DEĞİŞİM', 'SONUÇ'] }
-      : { label: 'RESPONSE TIME', value: detectedVal || '< 15 SEC', meter: 0.82, flow: ['START', 'SHIFT', 'RESULT'] }
+      ? { label: 'ZAMAN AKIŞI', value: detectedVal || 'ANLIK ETKİ', flow: ['BAŞLANGIÇ', 'DEĞİŞİM', 'SONUÇ'] }
+      : { label: 'NATURAL TIMING', value: detectedVal || 'QUICK SHIFT', flow: ['MOMENT', 'SHIFT', 'CALM'] }
   };
 
+  const step = Math.min(2, Math.floor((index / Math.max(1, total - 1)) * 2.4));
   if (byMotif[m]) {
-    return Object.assign({}, byMotif[m], { activeStep: Math.min(2, Math.floor((index / Math.max(1, total - 1)) * 2.4)) });
+    return Object.assign({}, byMotif[m], {
+      real_stat: detectedVal || '',
+      visual_language: visualLanguage,
+      show_telemetry_bar: visualLanguage === 'data_spotlight' && Boolean(detectedVal),
+      activeStep: step
+    });
   }
-  const pct = Math.min(96, 48 + Math.round(((index + 1) / Math.max(1, total)) * 46));
   return isTr
     ? {
-      label: `AŞAMA 0${index + 1}`,
-      value: detectedVal || `%${pct}`,
-      meter: pct / 100,
-      flow: ['BAŞLANGIÇ', 'MEKANİZMA', 'SONUÇ'],
-      activeStep: Math.min(2, Math.floor((index / Math.max(1, total - 1)) * 2.4))
+      label: 'ANLATIM AKIŞI',
+      value: detectedVal || 'DOĞAL SÜREÇ',
+      real_stat: detectedVal || '',
+      visual_language: visualLanguage,
+      show_telemetry_bar: visualLanguage === 'data_spotlight' && Boolean(detectedVal),
+      flow: ['BAŞLANGIÇ', 'ETKİ', 'SONUÇ'],
+      activeStep: step
     }
     : {
-      label: `PHASE 0${index + 1}`,
-      value: detectedVal || `${pct}%`,
-      meter: pct / 100,
-      flow: ['TRIGGER', 'MECHANISM', 'RESULT'],
-      activeStep: Math.min(2, Math.floor((index / Math.max(1, total - 1)) * 2.4))
+      label: 'STORY FLOW',
+      value: detectedVal || 'KEY INSIGHT',
+      real_stat: detectedVal || '',
+      visual_language: visualLanguage,
+      show_telemetry_bar: visualLanguage === 'data_spotlight' && Boolean(detectedVal),
+      flow: ['START', 'EFFECT', 'INSIGHT'],
+      activeStep: step
     };
 }
 
@@ -877,6 +905,7 @@ module.exports = {
   CAMERA_MOTIONS,
   ART_DIRECTION_SCHEMA,
   detectLanguage,
+  detectVisualLanguage,
   inferCharacterEmotion,
   inferCharacterPose,
   buildSceneMetric,

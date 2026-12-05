@@ -124,7 +124,9 @@ function normalizeToken(word) {
  * Konuşma kelimelerini 3–5 kelimelik akıcı kinetik cümle gruplarına böler;
  * kelime zaman damgaları (spokenFrame) varsa geçişleri konuşmaya kilitler.
  */
-function chunkTokensForKineticFlow(tokens, durationInFrames, fps) {
+function chunkTokensForKineticFlow(tokens, durationInFrames, fps, opts) {
+  const options = opts || {};
+  const isLastBlock = Boolean(options.isLastBlock);
   const list = Array.isArray(tokens) ? tokens : [];
   const totalF = Math.max(15, Number(durationInFrames) || 60);
   if (!list.length) return [];
@@ -173,21 +175,24 @@ function chunkTokensForKineticFlow(tokens, durationInFrames, fps) {
     const fromFrame = starts[idx];
     const toFrame = idx === n - 1 ? totalF : starts[idx + 1];
     const span = Math.max(8, toFrame - fromFrame);
+    // Son sahnenin kapanış cümlesi yarım kesilmesin: son kelime en geç bitişten ~0.45s önce ekrana gelir
+    const tailHold = (isLastBlock && idx === n - 1) ? Math.min(14, Math.floor(span * 0.35)) : 3;
+    const maxReveal = Math.max(2, span - tailHold);
     let prevReveal = -2;
     const localTokens = chunkTokens.map((tok, tIdx) => {
       const relSpoken = Number.isFinite(tok.spokenFrame)
         ? Math.max(0, Math.min(span - 2, tok.spokenFrame - fromFrame))
-        : Math.round((span * 0.78 * tIdx) / Math.max(1, chunkTokens.length));
+        : Math.round((maxReveal * tIdx) / Math.max(1, chunkTokens.length));
       // Kelime okunmadan hemen önce (~4 kare / ~133ms) ekrana girer ve blok sonuna dek silinmeden kalır
       let revealFrame;
       if (tIdx === 0) {
         revealFrame = 0;
       } else if (Number.isFinite(tok.spokenFrame)) {
         const rawLead = Math.max(0, relSpoken - PRE_SPEECH_LEAD_FRAMES);
-        revealFrame = Math.max(prevReveal + 2, Math.min(Math.max(2, span - 3), rawLead));
+        revealFrame = Math.max(prevReveal + 2, Math.min(maxReveal, rawLead));
       } else {
-        const evenLead = Math.round((span * 0.72 * tIdx) / Math.max(1, chunkTokens.length));
-        revealFrame = Math.max(prevReveal + 2, Math.min(Math.max(2, span - 3), evenLead));
+        const evenLead = Math.round((maxReveal * tIdx) / Math.max(1, chunkTokens.length));
+        revealFrame = Math.max(prevReveal + 2, Math.min(maxReveal, evenLead));
       }
       prevReveal = revealFrame;
 
@@ -232,17 +237,34 @@ function chunkTokensForKineticFlow(tokens, durationInFrames, fps) {
 }
 
 const BEAT_EFFECTS = Object.freeze(['pulse_ring', 'spark_burst', 'arrow_sweep', 'wave_ripple']);
+const SEMANTIC_BEAT_FAMILIES = Object.freeze({
+  cold_splash: ['cold_splash', 'water_molecule', 'nerve_signal', 'heart_pulse'],
+  water_molecule: ['water_molecule', 'cold_splash', 'breath_lungs', 'shield_protect'],
+  nerve_signal: ['nerve_signal', 'brain_signal', 'heart_pulse', 'eye_perception'],
+  heart_pulse: ['heart_pulse', 'breath_lungs', 'nerve_signal', 'scale_balance'],
+  breath_lungs: ['breath_lungs', 'heart_pulse', 'scale_balance', 'sleep_moon'],
+  brain_signal: ['brain_signal', 'eye_perception', 'nerve_signal', 'lightbulb'],
+  eye_perception: ['eye_perception', 'brain_signal', 'lightbulb', 'nerve_signal'],
+  scale_balance: ['scale_balance', 'breath_lungs', 'shield_protect', 'heart_pulse'],
+  bee_honey: ['bee_honey', 'honeycomb', 'shield_protect', 'water_molecule'],
+  honeycomb: ['honeycomb', 'bee_honey', 'shield_protect', 'process_timeline'],
+  shield_protect: ['shield_protect', 'scale_balance', 'heart_pulse', 'breath_lungs'],
+  sleep_moon: ['sleep_moon', 'breath_lungs', 'brain_signal', 'scale_balance'],
+  money_growth: ['money_growth', 'comparison_bars', 'scale_balance', 'clock_anim'],
+  cosmos_space: ['cosmos_space', 'lightbulb', 'clock_anim', 'eye_perception'],
+  traffic_scene: ['traffic_scene', 'comparison_bars', 'clock_anim', 'scale_balance']
+});
 const BEAT_MICRO_MOTIFS = Object.freeze([
-  'spark_gear',
   'nerve_signal',
-  'sound_waves',
-  'lightbulb',
-  'arrow',
-  'clock_anim',
   'heart_pulse',
+  'breath_lungs',
+  'brain_signal',
   'eye_perception',
   'water_molecule',
-  'shield_protect'
+  'scale_balance',
+  'shield_protect',
+  'lightbulb',
+  'clock_anim'
 ]);
 
 /**
@@ -290,14 +312,16 @@ function buildVisualBeatsForBlock(bodyText, tokens, durationInFrames, fps, prima
     }
 
     const inferred = artDirector.inferRichMotifFromText(sliceText);
+    const family = SEMANTIC_BEAT_FAMILIES[primaryMotif] || SEMANTIC_BEAT_FAMILIES[secondaryMotif] || BEAT_MICRO_MOTIFS;
     const candidateList = [
       inferred !== 'smart_emblem' ? inferred : '',
       i === 0 ? primaryMotif : '',
       i === 1 ? secondaryMotif : '',
-      BEAT_MICRO_MOTIFS[(i * 2) % BEAT_MICRO_MOTIFS.length],
-      BEAT_MICRO_MOTIFS[(i * 2 + 1) % BEAT_MICRO_MOTIFS.length]
+      family[i % family.length],
+      family[(i + 1) % family.length],
+      family[(i + 2) % family.length]
     ].filter((m) => m && m !== 'smart_emblem' && m !== 'character');
-    const motif = candidateList.find((m) => m !== prevMotif) || BEAT_MICRO_MOTIFS[i % BEAT_MICRO_MOTIFS.length];
+    const motif = candidateList.find((m) => m !== prevMotif) || family[i % family.length];
     prevMotif = motif;
 
     beats.push({
@@ -454,7 +478,7 @@ function buildRemotionProps(storyboard, opts) {
       return { word: w, isHighlighted, isNumber, appearFrame, spokenFrame, audioSynced };
     });
 
-    const phraseChunks = chunkTokensForKineticFlow(tokens, durationInFrames, fps);
+    const phraseChunks = chunkTokensForKineticFlow(tokens, durationInFrames, fps, { isLastBlock: isLast });
 
     const rawSceneAccent = artScene.scene_accent || theme.accent_color;
     const sceneAccent = artDirector.contrastRatio(rawSceneAccent, pal.bg_primary) >= 3.4
@@ -532,8 +556,11 @@ function buildRemotionProps(storyboard, opts) {
 
     return {
       index: idx,
+      isFirst: idx === 0,
+      isLast,
       totalBlocks: alignedSb.blocks.length,
       lang: videoLang,
+      visual_language: (sceneMetric && sceneMetric.visual_language) || artDirector.detectVisualLanguage(bodyText),
       fromFrame,
       durationInFrames,
       start_sec: b.start_sec,
