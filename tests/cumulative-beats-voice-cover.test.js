@@ -1,0 +1,211 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const remotionRenderer = require('../remotion-renderer');
+const voiceTempoPlan = require('../voice-tempo-plan');
+const profileCover = require('../profile-cover');
+
+const ROOT = path.join(__dirname, '..');
+
+test('Cumulative subtitles reveal word-by-word just before speech and lock to a consistent FIXED_SUBTITLE_ANCHOR', () => {
+  const anchor = remotionRenderer.FIXED_SUBTITLE_ANCHOR;
+  assert.ok(remotionRenderer.PRE_SPEECH_LEAD_FRAMES >= 2 && remotionRenderer.PRE_SPEECH_LEAD_FRAMES <= 8);
+  assert.ok(anchor.xMin >= 60);
+  assert.ok(1080 - anchor.xMax >= 120, 'subtitle anchor preserves right platform safe margin');
+  assert.ok(1920 - anchor.yMax >= 470, 'subtitle anchor preserves bottom platform safe margin');
+
+  const sb = {
+    topic: 'Cold water calms your heart',
+    channel: 'therapy',
+    lang: 'en',
+    blocks: [
+      {
+        start_sec: 0,
+        end_sec: 3.6,
+        duration_sec: 3.6,
+        narration_excerpt: 'What happens when cold water splashes on your face?',
+        text_layers: { body_text: 'What happens when cold water splashes on your face?' },
+        emphasis: { highlight_words: ['cold', 'splashes', 'face'] },
+        elements: [{ kind: 'character', position: 'left' }]
+      }
+    ]
+  };
+  const sceneAudio = [
+    {
+      duration: 3.6,
+      words: [
+        { word: 'What', start: 0.0, end: 0.25 },
+        { word: 'happens', start: 0.35, end: 0.7 },
+        { word: 'when', start: 0.8, end: 1.05 },
+        { word: 'cold', start: 1.15, end: 1.45 },
+        { word: 'water', start: 1.55, end: 1.9 },
+        { word: 'splashes', start: 2.0, end: 2.45 },
+        { word: 'on', start: 2.55, end: 2.75 },
+        { word: 'your', start: 2.8, end: 3.0 },
+        { word: 'face?', start: 3.05, end: 3.5 }
+      ]
+    }
+  ];
+
+  const props = remotionRenderer.buildRemotionProps(sb, { sceneAudio, fps: 30, lang: 'en' });
+  assert.deepEqual(props.subtitleAnchor, anchor);
+  const blk = props.blocks[0];
+  assert.ok(blk.phraseChunks.length >= 2);
+
+  for (const ch of blk.phraseChunks) {
+    assert.equal(ch.cumulative, true, 'phrase chunk uses cumulative reveal');
+    assert.equal(ch.tokens[0].revealFrame, 0, 'first word appears immediately at chunk start');
+    for (let i = 1; i < ch.tokens.length; i++) {
+      const prev = ch.tokens[i - 1];
+      const cur = ch.tokens[i];
+      assert.ok(cur.revealFrame > prev.revealFrame, `word "${cur.word}" reveals strictly after "${prev.word}"`);
+      assert.ok(cur.revealFrame <= cur.chunkSpokenFrame, `word "${cur.word}" enters at or before spoken frame (pre-speech lead)`);
+    }
+  }
+
+  // StoryboardVideo.jsx uses FIXED_SUBTITLE_ANCHOR consistently across all 5 compositions
+  const jsx = fs.readFileSync(path.join(ROOT, 'remotion', 'StoryboardVideo.jsx'), 'utf8');
+  assert.ok(jsx.includes('export const FIXED_SUBTITLE_ANCHOR ='), 'exports FIXED_SUBTITLE_ANCHOR');
+  assert.ok(jsx.includes('if (localFrame < revealAt) return null;'), 'reveals words cumulatively without erasing prior words');
+  assert.ok(jsx.includes('{fixedSubtitleEl}'), 'renders single consistent fixed subtitle anchor across all compositions');
+});
+
+test('Per-second visualBeats deliver continuous motion, non-repeating motifs, and advancing flow steps every ~1s', () => {
+  const sb = {
+    topic: 'Cold water dive reflex',
+    channel: 'therapy',
+    lang: 'en',
+    blocks: [
+      {
+        start_sec: 0,
+        end_sec: 4.0,
+        duration_sec: 4.0,
+        narration_excerpt: 'Cold water hits your face and your vagus nerve slows your heart rate.',
+        text_layers: { body_text: 'Cold water hits your face and your vagus nerve slows your heart rate.' },
+        emphasis: { highlight_words: ['Cold', 'vagus', 'heart'] },
+        elements: [{ kind: 'character', position: 'left' }]
+      }
+    ]
+  };
+  const props = remotionRenderer.buildRemotionProps(sb, { fps: 30, lang: 'en' });
+  const beats = props.blocks[0].visualBeats;
+  assert.ok(Array.isArray(beats) && beats.length >= 4, '4s scene has >= 4 visual beats (~1/sec)');
+  assert.equal(beats[0].fromFrame, 0);
+  assert.equal(beats[beats.length - 1].toFrame, props.blocks[0].durationInFrames);
+
+  for (let i = 1; i < beats.length; i++) {
+    assert.equal(beats[i].fromFrame, beats[i - 1].toFrame, 'beats cover timeline continuously with zero gaps');
+    assert.notEqual(beats[i].motif, beats[i - 1].motif, 'consecutive seconds vary their micro-motif');
+    assert.notEqual(beats[i].effect, beats[i - 1].effect, 'consecutive seconds vary their kinetic motion effect');
+  }
+  assert.ok(beats[beats.length - 1].flowStepIndex > beats[0].flowStepIndex, 'metric flow step progresses across scene');
+
+  const jsx = fs.readFileSync(path.join(ROOT, 'remotion', 'StoryboardVideo.jsx'), 'utf8');
+  assert.ok(jsx.includes('const VisualBeatOverlay ='), 'VisualBeatOverlay component wired in Remotion');
+});
+
+test('resolveSceneTtsDelivery feeds lively, varied ElevenLabs parameters per scene without leaking v3 tags to v2 models', async () => {
+  const scenes = [
+    { narration: 'Wait — why does cold water calm your heart in seconds?' },
+    { narration: 'Your vagus nerve triggers an ancient reflex immediately!' },
+    { narration: 'And within 15 seconds, your breathing slows down and your mind settles.' }
+  ];
+  const vtPlan = await voiceTempoPlan.generateVoiceTempoPlan({
+    topic: 'Cold water dive reflex',
+    scenes,
+    channel: 'therapy',
+    lang: 'en'
+  });
+
+  const base = { stability: 0.45, similarity_boost: 0.78, style: 0.35, use_speaker_boost: true, speed: 1.05 };
+  const v2Deliveries = scenes.map((sc, i) => voiceTempoPlan.resolveSceneTtsDelivery(vtPlan, i, base, {
+    modelId: 'eleven_multilingual_v2',
+    fallbackText: sc.narration
+  }));
+  const v3Delivery0 = voiceTempoPlan.resolveSceneTtsDelivery(vtPlan, 0, base, {
+    modelId: 'eleven_v3',
+    fallbackText: scenes[0].narration
+  });
+
+  // Livelier style (>= 0.46) and varied speeds across scenes (not flat monotonous reading)
+  const speeds = new Set(v2Deliveries.map((d) => d.voiceSettings.speed));
+  assert.ok(speeds.size >= 2, 'scene TTS speeds vary dynamically');
+  for (const d of v2Deliveries) {
+    assert.equal(d.applied, true);
+    assert.ok(d.voiceSettings.style >= 0.44, `lively style boosted (${d.voiceSettings.style})`);
+    assert.ok(!/\[[a-z ]+\]/i.test(d.text), 'classic v2 model text never contains spoken [tag] brackets');
+  }
+  assert.ok(/\[[a-z ]+\]/i.test(v3Delivery0.text), 'eleven_v3 model preserves expressive [tag] cues');
+
+  const docRunSrc = fs.readFileSync(path.join(ROOT, 'documentary-run.js'), 'utf8');
+  assert.ok(docRunSrc.includes('resolveSceneTtsDelivery(preTtsVoicePlan'), 'documentary-run wires dynamic delivery into per-scene ElevenLabs TTS');
+});
+
+test('ProfileCover generator creates witty EN/TR covers as separate files alongside video outputs (never embedded in video)', async () => {
+  const enConcept = profileCover.buildLocalCoverConcept({
+    topic: 'Cold water calms your heart in seconds',
+    lang: 'en',
+    channel: 'therapy'
+  });
+  assert.equal(enConcept.lang, 'en');
+  assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(`${enConcept.headline} ${enConcept.witty_subline} ${enConcept.badge}`), 'EN cover is 100% English');
+  assert.ok(enConcept.witty_subline.length >= 8);
+
+  const trConcept = profileCover.buildLocalCoverConcept({
+    topic: 'Soğuk su kalp atışını nasıl sakinleştirir?',
+    lang: 'tr',
+    channel: 'therapy'
+  });
+  assert.equal(trConcept.lang, 'tr');
+  assert.ok(trConcept.headline.includes('SOĞUK SU'));
+
+  // Gemini English sanitization check
+  const gemEn = await profileCover.generateCoverConcept({
+    topic: 'Cold water hack',
+    lang: 'en',
+    apiKey: 'fake-key',
+    askJson: async () => ({
+      headline: 'SOĞUK SU HİLESİ?!',
+      witty_subline: 'Kalbin sakinleşiyor',
+      badge: 'ŞAKA DEĞİL',
+      hero_motif: 'cold_splash'
+    })
+  });
+  assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(gemEn.headline), 'strips Turkish leakage from EN Gemini cover');
+
+  // Separate cover generation + sibling path derivation + output folder wiring
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-cover-'));
+  try {
+    const dest = path.join(tmpDir, 'Cold water hack.cover.jpg');
+    const metaPath = path.join(tmpDir, 'profile_cover.json');
+    const res = await profileCover.generateProfileCover({
+      topic: 'Cold water calms your heart',
+      lang: 'en',
+      channel: 'therapy',
+      dest,
+      metaPath,
+      // Trigger clean FFmpeg fallback inside sandboxed test without spawning Chrome
+      renderCoverFn: async () => { throw new Error('use_ffmpeg_fallback_in_test'); }
+    });
+    assert.ok(fs.existsSync(dest) && fs.statSync(dest).size > 500, 'separate cover JPG written to disk');
+    assert.ok(fs.existsSync(metaPath), 'cover metadata JSON written');
+    assert.equal(res.embedded_in_video, false, 'cover is NOT forcibly embedded into first 0.1s of video');
+    assert.deepEqual(res.grid_safe_square, { x: 0, y: 420, width: 1080, height: 1080 });
+    assert.equal(
+      profileCover.deriveCoverPathForVideo('/out/Cold water.mp4').replace(/\\/g, '/'),
+      '/out/Cold water.cover.jpg'
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  const rootJsx = fs.readFileSync(path.join(ROOT, 'remotion', 'Root.jsx'), 'utf8');
+  assert.ok(rootJsx.includes('id="ProfileCover"'), 'ProfileCover composition registered in Remotion Root');
+  const dlSrc = fs.readFileSync(path.join(ROOT, 'local-downloader.js'), 'utf8');
+  assert.ok(dlSrc.includes('.cover.jpg'), 'local-downloader saves separate .cover.jpg beside published video');
+});

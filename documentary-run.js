@@ -19,6 +19,7 @@ const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
 const artDirector = require('./art-director');
+const profileCover = require('./profile-cover');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -298,6 +299,24 @@ async function produceRecipe(opts, config, deps) {
     }
   }
 
+  // TTS öncesinde sahne bazlı canlı ses/tonlama/tempo planını hazırla (ElevenLabs düz/monoton okumasın)
+  let preTtsVoicePlan = null;
+  if (rank(from) <= rank('tts')) {
+    try {
+      preTtsVoicePlan = await voiceTempoPlan.generateVoiceTempoPlan({
+        topic: subject,
+        scenes: plan.scenes,
+        channel: selected,
+        lang: language,
+        apiKey: opts.geminiKey,
+        askJson: deps.askGeminiJson
+      });
+    } catch {
+      preTtsVoicePlan = null;
+    }
+  }
+
+  const activeTtsModel = opts.ttsModel || config.TTS_MODEL;
   const sceneAudio = [];
   for (let i = 0; i < plan.scenes.length; i++) {
     const audioJson = path.join(dir, 'audio', `scene_${i}.json`);
@@ -307,10 +326,14 @@ async function produceRecipe(opts, config, deps) {
       continue;
     }
     const spoken = deps.shapeNarration(plan.scenes[i].narration, i === 0 ? 'urgent hard' : plan.scenes[i].voice_tone);
-    const paced = reelCut && config.reel_true_event !== false
+    const pacedBase = reelCut && config.reel_true_event !== false
       ? { ...voiceBase, speed: reelQuality.voiceSpeed(plan.scenes[i], voiceBase.speed) }
       : voiceBase;
-    const speech = await narrate(spoken, `raw_${i}.mp3`, paced);
+    const delivery = voiceTempoPlan.resolveSceneTtsDelivery(preTtsVoicePlan, i, pacedBase, {
+      modelId: activeTtsModel,
+      fallbackText: spoken
+    });
+    const speech = await narrate(delivery.text || spoken, `raw_${i}.mp3`, delivery.voiceSettings);
     const fitted = await deps.fitNarration(ffmpegBin, ffprobe, speech.filePath, speech.words, plan.scenes[i].narration, path.join(dir, 'audio', `fit_${i}.mp3`), { keepOpeningPause: false });
     const breathed = await deps.breatheSentences(ffmpegBin, ffprobe, path.join(dir, 'audio', `fit_${i}.mp3`), fitted.words, plan.scenes[i].narration, audioFile);
     const row = { file: audioFile, words: breathed.words, duration: breathed.duration };
@@ -1131,6 +1154,38 @@ async function produceRecipe(opts, config, deps) {
   }
   await fs.promises.mkdir(path.dirname(opts.outFile), { recursive: true });
   await fs.promises.copyFile(current, opts.outFile);
+
+  // Profil / grid görünümü için dikkat çekici ve hafif mizahi ayrı kapak görseli üret
+  // (videonun 0.1 saniyesine zorla gömülmez, ayrı .cover.jpg dosyası olarak çıktı yanına kaydedilir)
+  let builtProfileCover = null;
+  if (opts.profileCover !== false) {
+    try {
+      const jobCoverPath = path.join(dir, 'profile_cover.jpg');
+      const jobCoverMeta = path.join(dir, 'profile_cover.json');
+      builtProfileCover = await profileCover.generateProfileCover({
+        topic: subject,
+        scenes: plan.scenes,
+        channel: selected,
+        lang: language,
+        artDirection: builtArtDirection,
+        dest: jobCoverPath,
+        metaPath: jobCoverMeta,
+        apiKey: opts.geminiKey,
+        askJson: deps.askGeminiJson,
+        ffmpegPath: ffmpegBin
+      });
+      const siblingCover = profileCover.deriveCoverPathForVideo(opts.outFile);
+      if (siblingCover && fs.existsSync(jobCoverPath)) {
+        await fs.promises.copyFile(jobCoverPath, siblingCover);
+        builtProfileCover.outCoverPath = siblingCover;
+      }
+      console.log(`[belgesel] profil kapak görseli üretildi (${builtProfileCover.file}, başlık="${builtProfileCover.headline}")`);
+    } catch (err) {
+      const msg = String(err && err.message || 'kapak üretimi').slice(0, 140);
+      console.warn(`[belgesel] profil kapak görseli atlandı: ${msg}`);
+    }
+  }
+
   job.markStage(dir, 'metadata', { state: 'done', file: 'metadata.json' });
   const variationSummary = variationLib.summarizeVariation(appliedVariation);
   logRun({ at: new Date().toISOString(), job: path.basename(dir), state: 'done', variation_seed: appliedVariation.seed });
@@ -1162,6 +1217,7 @@ async function produceRecipe(opts, config, deps) {
       bg_texture: builtArtDirection.palette && builtArtDirection.palette.bg_texture,
       is_dark: builtArtDirection.palette && builtArtDirection.palette.is_dark
     } : undefined,
+    profile_cover: builtProfileCover || undefined,
     reddit: reddit ? { id: reddit.id, subreddit: reddit.subreddit, title: reddit.title, score: reddit.score } : null
   };
 }

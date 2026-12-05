@@ -2989,7 +2989,7 @@ app.get('/documentary-active', (req, res) => {
   });
 });
 
-async function frameReelToBrand(inFile, brand, _hookText, captionText) {
+async function frameReelToBrand(inFile, brand, _hookText, captionText, coverSourcePath) {
   const brandDir = getBrandDir(brand);
   fs.mkdirSync(brandDir, { recursive: true });
   const stem = captionAsFileStem(captionText) || String(captionText || '').trim() || `reel_${Date.now()}`;
@@ -3001,13 +3001,30 @@ async function frameReelToBrand(inFile, brand, _hookText, captionText) {
   }
   // Üst sabit hook başlığı yazdırma işlemi kaldırıldı:
   // Hâlihazırda 1080x1920 30fps ve -14 LUFS mastering yapılmış video kayıpsız olarak
-  // marka yayın klasörüne alınır ve tam açıklaması (.caption.txt) yanına kaydedilir.
+  // marka yayın klasörüne alınır ve tam açıklaması (.caption.txt) ile ayrı profil kapağı (.cover.jpg) yanına kaydedilir.
   await fs.promises.copyFile(inFile, framed);
   const fullCaption = String(captionText || '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
   if (fullCaption) {
     try { fs.writeFileSync(`${framed}.caption.txt`, fullCaption, 'utf8'); } catch {}
   }
-  return { savedTo: brandDir, file: path.basename(framed), absPath: framed };
+  let coverAbsPath = '';
+  let coverFile = '';
+  const srcCover = String(coverSourcePath || '').trim();
+  if (srcCover && fs.existsSync(srcCover)) {
+    const destCover = `${framed.replace(/\.mp4$/i, '')}.cover.jpg`;
+    try {
+      await fs.promises.copyFile(srcCover, destCover);
+      coverAbsPath = destCover;
+      coverFile = path.basename(destCover);
+    } catch {}
+  }
+  return {
+    savedTo: brandDir,
+    file: path.basename(framed),
+    absPath: framed,
+    coverFile: coverFile || undefined,
+    coverAbsPath: coverAbsPath || undefined
+  };
 }
 
 app.post('/documentary', async (req, res) => {
@@ -3088,6 +3105,7 @@ app.post('/documentary', async (req, res) => {
     });
     producedOk = true;
     const wantFrame = req.body?.frame_after === true && Array.isArray(scriptScenes);
+    const producedCoverPath = info && info.profile_cover && (info.profile_cover.outCoverPath || info.profile_cover.absPath) || '';
     if (!wantFrame) {
       writeDocActive({ stage: 'metadata', state: 'done', outPath: outFile });
       return res.json({
@@ -3095,6 +3113,8 @@ app.post('/documentary', async (req, res) => {
         savedTo: docDir,
         file: path.basename(outFile),
         absPath: outFile,
+        coverFile: producedCoverPath ? path.basename(producedCoverPath) : undefined,
+        coverAbsPath: producedCoverPath || undefined,
         variation: info && info.variation ? info.variation : null,
         documentary: info
       });
@@ -3104,9 +3124,13 @@ app.post('/documentary', async (req, res) => {
       outFile,
       normBrand(req.body?.brand || channel),
       req.body?.hook_text,
-      req.body?.caption_text
+      req.body?.caption_text,
+      producedCoverPath
     );
     try { fs.unlinkSync(outFile); } catch {}
+    if (producedCoverPath && info?.profile_cover?.outCoverPath && producedCoverPath === info.profile_cover.outCoverPath) {
+      try { fs.unlinkSync(producedCoverPath); } catch {}
+    }
     writeDocActive({ stage: 'frame', state: 'done', outPath: framed.absPath });
     return res.json({
       ok: true,
@@ -3114,6 +3138,8 @@ app.post('/documentary', async (req, res) => {
       savedTo: framed.savedTo,
       file: framed.file,
       absPath: framed.absPath,
+      coverFile: framed.coverFile,
+      coverAbsPath: framed.coverAbsPath,
       variation: info && info.variation ? info.variation : null,
       documentary: info
     });

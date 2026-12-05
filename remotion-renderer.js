@@ -46,6 +46,20 @@ const FREEFORM_SAFE_BOUNDS = Object.freeze({
   bottomMargin: 470
 });
 
+// Sabit ve tutarlı ana altyazı konumu: tüm sahnelerde göz hizası sabit kalır,
+// üstteki görsel sahne (y: 155..885) ve alttaki gösterge (y: 1205..1430) bunun etrafında şekillenir.
+const FIXED_SUBTITLE_ANCHOR = Object.freeze({
+  xMin: 64,
+  xMax: 960,
+  yMin: 910,
+  yMax: 1185,
+  width: 896,
+  height: 275
+});
+
+// Kelime seslendirilmeden hemen önce (~133ms @ 30fps) ekrana kümülatif olarak girer.
+const PRE_SPEECH_LEAD_FRAMES = 4;
+
 const REQUIRED_PACKAGES = Object.freeze([
   'remotion',
   '@remotion/bundler',
@@ -159,16 +173,31 @@ function chunkTokensForKineticFlow(tokens, durationInFrames, fps) {
     const fromFrame = starts[idx];
     const toFrame = idx === n - 1 ? totalF : starts[idx + 1];
     const span = Math.max(8, toFrame - fromFrame);
+    let prevReveal = -2;
     const localTokens = chunkTokens.map((tok, tIdx) => {
-      const relAppear = tok.isHighlighted
-        ? Math.max(0, Math.min(Math.max(2, span - 4), (tok.appearFrame || 0) - fromFrame))
-        : 0;
       const relSpoken = Number.isFinite(tok.spokenFrame)
         ? Math.max(0, Math.min(span - 2, tok.spokenFrame - fromFrame))
-        : Math.round((span * tIdx) / Math.max(1, chunkTokens.length));
+        : Math.round((span * 0.78 * tIdx) / Math.max(1, chunkTokens.length));
+      // Kelime okunmadan hemen önce (~4 kare / ~133ms) ekrana girer ve blok sonuna dek silinmeden kalır
+      let revealFrame;
+      if (tIdx === 0) {
+        revealFrame = 0;
+      } else if (Number.isFinite(tok.spokenFrame)) {
+        const rawLead = Math.max(0, relSpoken - PRE_SPEECH_LEAD_FRAMES);
+        revealFrame = Math.max(prevReveal + 2, Math.min(Math.max(2, span - 3), rawLead));
+      } else {
+        const evenLead = Math.round((span * 0.72 * tIdx) / Math.max(1, chunkTokens.length));
+        revealFrame = Math.max(prevReveal + 2, Math.min(Math.max(2, span - 3), evenLead));
+      }
+      prevReveal = revealFrame;
+
+      const relAppear = tok.isHighlighted
+        ? Math.max(revealFrame, Math.min(Math.max(2, span - 3), (tok.appearFrame || 0) - fromFrame))
+        : revealFrame;
       return Object.assign({}, tok, {
-        chunkAppearFrame: tok.isHighlighted ? (tok.audioSynced ? relAppear : Math.min(10, tIdx * 3)) : 0,
-        chunkSpokenFrame: relSpoken
+        revealFrame,
+        chunkSpokenFrame: relSpoken,
+        chunkAppearFrame: tok.isHighlighted ? (tok.audioSynced ? relAppear : revealFrame) : revealFrame
       });
     });
 
@@ -187,7 +216,7 @@ function chunkTokensForKineticFlow(tokens, durationInFrames, fps) {
       localTokens[bestIdx] = Object.assign({}, localTokens[bestIdx], {
         isHighlighted: true,
         autoHighlighted: true,
-        chunkAppearFrame: Math.max(2, Math.min(12, localTokens[bestIdx].chunkSpokenFrame || bestIdx * 3))
+        chunkAppearFrame: localTokens[bestIdx].revealFrame
       });
     }
 
@@ -196,9 +225,92 @@ function chunkTokensForKineticFlow(tokens, durationInFrames, fps) {
       fromFrame,
       toFrame,
       durationInFrames: span,
+      cumulative: true,
       tokens: localTokens
     };
   });
+}
+
+const BEAT_EFFECTS = Object.freeze(['pulse_ring', 'spark_burst', 'arrow_sweep', 'wave_ripple']);
+const BEAT_MICRO_MOTIFS = Object.freeze([
+  'spark_gear',
+  'nerve_signal',
+  'sound_waves',
+  'lightbulb',
+  'arrow',
+  'clock_anim',
+  'heart_pulse',
+  'eye_perception',
+  'water_molecule',
+  'shield_protect'
+]);
+
+/**
+ * Her saniye (~1.0s) ve konuşmadaki kelimelerle uyumlu yeni görsel vuruşlar (visualBeats) üretir:
+ * 3-4 saniyelik sahnelerin donuk kalmasını engeller; her saniye yeni kavram etiketi,
+ * konuya uygun mini simge, hareket efekti ve akış adımı devreye girer.
+ */
+function buildVisualBeatsForBlock(bodyText, tokens, durationInFrames, fps, primaryMotif, secondaryMotif, lang) {
+  const safeFps = Math.max(24, Number(fps) || FPS);
+  const totalF = Math.max(15, Number(durationInFrames) || 60);
+  const beatCount = Math.max(2, Math.min(6, Math.round(totalF / safeFps)));
+  const tokList = Array.isArray(tokens) ? tokens : [];
+  const isTr = String(lang || '').toLowerCase() === 'tr';
+  const stopWords = new Set([
+    'the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'into', 'when', 'what', 'then', 'about', 'there', 'they',
+    'bir', 'için', 'ile', 'ama', 'gibi', 'daha', 'çok', 'olarak', 'bu', 've', 'da', 'de', 'ise', 'senin'
+  ]);
+
+  const beats = [];
+  let prevMotif = '';
+  for (let i = 0; i < beatCount; i++) {
+    const fromFrame = Math.round((totalF * i) / beatCount);
+    const toFrame = i === beatCount - 1 ? totalF : Math.round((totalF * (i + 1)) / beatCount);
+
+    // Bu saniye aralığında konuşulan kelimeleri topla
+    const sliceToks = tokList.filter((t, tIdx) => {
+      const f = Number.isFinite(t.spokenFrame)
+        ? t.spokenFrame
+        : Math.round((totalF * tIdx) / Math.max(1, tokList.length));
+      return f >= fromFrame - 4 && f < toFrame + 2;
+    });
+    const sliceText = sliceToks.map((t) => t.word).join(' ') || String(bodyText || '');
+
+    // Bu saniyedeki en güçlü kavram kelimesini seç
+    let keyword = '';
+    const highlighted = sliceToks.find((t) => t.isHighlighted && normalizeToken(t.word).length >= 2);
+    if (highlighted) {
+      keyword = String(highlighted.word).replace(/^[^0-9A-Za-zÇĞİÖŞÜçğıöşü%+-]+|[^0-9A-Za-zÇĞİÖŞÜçğıöşü%+-]+$/g, '');
+    } else {
+      const content = sliceToks
+        .map((t) => String(t.word).replace(/^[^0-9A-Za-zÇĞİÖŞÜçğıöşü%+-]+|[^0-9A-Za-zÇĞİÖŞÜçğıöşü%+-]+$/g, ''))
+        .filter((w) => w.length >= 3 && !stopWords.has(normalizeToken(w)))
+        .sort((a, b) => b.length - a.length);
+      keyword = content[0] || (isTr ? `AN 0${i + 1}` : `BEAT 0${i + 1}`);
+    }
+
+    const inferred = artDirector.inferRichMotifFromText(sliceText);
+    const candidateList = [
+      inferred !== 'smart_emblem' ? inferred : '',
+      i === 0 ? primaryMotif : '',
+      i === 1 ? secondaryMotif : '',
+      BEAT_MICRO_MOTIFS[(i * 2) % BEAT_MICRO_MOTIFS.length],
+      BEAT_MICRO_MOTIFS[(i * 2 + 1) % BEAT_MICRO_MOTIFS.length]
+    ].filter((m) => m && m !== 'smart_emblem' && m !== 'character');
+    const motif = candidateList.find((m) => m !== prevMotif) || BEAT_MICRO_MOTIFS[i % BEAT_MICRO_MOTIFS.length];
+    prevMotif = motif;
+
+    beats.push({
+      beatIndex: i,
+      fromFrame,
+      toFrame,
+      keyword: keyword.toUpperCase().slice(0, 16),
+      motif,
+      effect: BEAT_EFFECTS[i % BEAT_EFFECTS.length],
+      flowStepIndex: Math.min(2, Math.floor((i / Math.max(1, beatCount - 1)) * 2.2))
+    });
+  }
+  return beats;
 }
 
 /**
@@ -408,6 +520,15 @@ function buildRemotionProps(storyboard, opts) {
     const sceneMetric = (artScene.scene_metric && typeof artScene.scene_metric === 'object')
       ? artScene.scene_metric
       : artDirector.buildSceneMetric(primaryObject, bodyText, idx, alignedSb.blocks.length, videoLang);
+    const visualBeats = buildVisualBeatsForBlock(
+      bodyText,
+      tokens,
+      durationInFrames,
+      fps,
+      primaryObject,
+      (illustrations[1] && illustrations[1].motif) || artScene.support_motif || '',
+      videoLang
+    );
 
     return {
       index: idx,
@@ -441,6 +562,7 @@ function buildRemotionProps(storyboard, opts) {
       highlight_style: emp.style || 'pill_accent',
       tokens,
       phraseChunks,
+      visualBeats,
       illustrations
     };
   });
@@ -451,6 +573,7 @@ function buildRemotionProps(storyboard, opts) {
     lang: videoLang,
     totalFrames,
     totalDuration: Number((totalFrames / fps).toFixed(3)),
+    subtitleAnchor: FIXED_SUBTITLE_ANCHOR,
     theme,
     blocks,
     artDirection: {
@@ -616,19 +739,66 @@ async function renderRemotionStillJpg(opts) {
   return { dest, frame, engine: 'remotion' };
 }
 
+/**
+ * Instagram / Facebook / YouTube profil grid görünümü için dikkat çekici / hafif mizahi
+ * özel kapak görselini (1080x1920, orta 1:1 grid güvenli alanlı) ayrı .jpg/.png olarak üretir.
+ */
+async function renderRemotionProfileCoverJpg(opts) {
+  const options = opts || {};
+  const avail = checkRemotionAvailability();
+  if (!avail.available) {
+    throw new Error(avail.reason || 'Remotion paketleri kurulu değil.');
+  }
+  const dest = options.dest;
+  if (!dest) throw new Error('Kapak çıktı yolu (dest) gerekli.');
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+
+  const bundler = options.bundlerModule || require('@remotion/bundler');
+  const rendererMod = options.rendererModule || require('@remotion/renderer');
+  const serveUrl = await ensureRemotionBundle(bundler);
+  const browserExecutable = options.browserExecutable || avail.browserExecutable || undefined;
+
+  const inputProps = Object.assign({}, options.coverProps || {});
+  const composition = await rendererMod.selectComposition({
+    serveUrl,
+    id: 'ProfileCover',
+    inputProps,
+    browserExecutable,
+    timeoutInMilliseconds: 120000
+  });
+  const ext = path.extname(dest).toLowerCase();
+  const imageFormat = ext === '.png' ? 'png' : 'jpeg';
+  await rendererMod.renderStill({
+    composition,
+    serveUrl,
+    output: dest,
+    frame: 12,
+    imageFormat,
+    jpegQuality: imageFormat === 'jpeg' ? 92 : undefined,
+    inputProps,
+    browserExecutable,
+    timeoutInMilliseconds: 120000
+  });
+  return { dest, engine: 'remotion_cover', format: imageFormat };
+}
+
 module.exports = {
   FPS,
   OUT_W,
   OUT_H,
   SAFE_ZONES,
   FREEFORM_SAFE_BOUNDS,
+  FIXED_SUBTITLE_ANCHOR,
+  PRE_SPEECH_LEAD_FRAMES,
   COMPOSITION_ID,
   ENTRY_POINT,
   REQUIRED_PACKAGES,
   detectBrowserExecutable,
   checkRemotionAvailability,
   chunkTokensForKineticFlow,
+  buildVisualBeatsForBlock,
   buildRemotionProps,
   renderRemotionStoryboard,
-  renderRemotionStillJpg
+  renderRemotionStillJpg,
+  renderRemotionProfileCoverJpg
 };

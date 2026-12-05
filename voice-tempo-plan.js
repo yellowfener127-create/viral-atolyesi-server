@@ -777,6 +777,79 @@ function saveVoiceTempoPlan(dir, plan) {
   return { jsonPath, mdPath, readable };
 }
 
+/**
+ * Sahnenin ses/tempo planını gerçek ElevenLabs TTS çağrısı için canlı, ritmik ve
+ * tekdüzelikten uzak ses parametrelerine ve modele uyumlu konuşma metnine dönüştürür.
+ */
+function resolveSceneTtsDelivery(vtPlan, sceneIndex, baseSettings, opts) {
+  const options = opts || {};
+  const base = Object.assign(
+    { stability: 0.45, similarity_boost: 0.78, style: 0.35, use_speaker_boost: true, speed: 1.05 },
+    baseSettings && typeof baseSettings === 'object' ? baseSettings : {}
+  );
+  const segs = Array.isArray(vtPlan && vtPlan.segments) ? vtPlan.segments : [];
+  const seg = segs.find((s) => Number(s && s.index) === sceneIndex) || segs[sceneIndex] || null;
+  const modelId = String(options.modelId || '').toLowerCase();
+  const isV3 = modelId.includes('v3');
+  const fallbackText = String(options.fallbackText || '').trim();
+
+  if (!seg) {
+    return {
+      text: fallbackText,
+      voiceSettings: base,
+      emotion_tone: 'steady',
+      pacing_mode: 'steady_clear',
+      applied: false
+    };
+  }
+
+  const v3 = seg.elevenlabs_v3 || {};
+  const tone = String(seg.emotion_tone || 'calm_explanatory');
+  const isHighEnergy = tone === 'curious' || tone === 'amazed' || tone === 'energetic' || tone === 'punchy_closer';
+  const isDramatic = tone === 'suspenseful' || tone === 'dramatic_serious';
+
+  // ElevenLabs v2 modellerde düşük stability + yüksek style sesin monoton çıkmasını önler,
+  // canlı vurgu ve ritim kazandırır; v3 modelde ise resmi v3 kademesi (0.0 / 0.5) kullanılır.
+  const livelyStability = isV3
+    ? snapV3Stability(v3.stability != null ? v3.stability : (isHighEnergy ? 0.0 : 0.5))
+    : round2(clamp(
+      isHighEnergy ? 0.30 : (isDramatic ? 0.36 : 0.42),
+      0.26,
+      0.52,
+      base.stability
+    ));
+  const livelyStyle = round2(clamp(
+    v3.style != null ? Math.max(0.46, Number(v3.style)) : (isHighEnergy ? 0.68 : (isDramatic ? 0.58 : 0.48)),
+    0.42,
+    0.78,
+    0.52
+  ));
+  const baseSpeed = Number(base.speed) || 1.05;
+  const targetSpeed = Number(seg.speed || v3.speed) || 1.0;
+  // Base hızla harmanla ama sahneler arası belirgin tempo kontrastını koru (0.92–1.18)
+  const livelySpeed = round2(clamp(baseSpeed * 0.35 + targetSpeed * 0.65, 0.92, 1.18, baseSpeed));
+  const similarity = round2(clamp(v3.similarity_boost != null ? v3.similarity_boost : base.similarity_boost, 0.65, 0.95, 0.8));
+
+  // v3 modelde izinli [tag] ifadelerini kullan; klasik modellerde köşeli parantez okunmaması için saf metni kullan
+  const text = isV3 && seg.v3_tagged_text
+    ? String(seg.v3_tagged_text).trim()
+    : (fallbackText || stripV3AudioTags(seg.v3_tagged_text || seg.clean_subtitle_text || ''));
+
+  return {
+    text,
+    voiceSettings: {
+      stability: livelyStability,
+      similarity_boost: similarity,
+      style: livelyStyle,
+      use_speaker_boost: base.use_speaker_boost !== false,
+      speed: livelySpeed
+    },
+    emotion_tone: tone,
+    pacing_mode: String(seg.pacing_mode || 'steady_clear'),
+    applied: true
+  };
+}
+
 module.exports = {
   ELEVENLABS_V3_MODEL,
   ALLOWED_V3_TAGS,
@@ -791,5 +864,6 @@ module.exports = {
   buildRuleBasedSegment,
   generateVoiceTempoPlan,
   formatReadableVoicePlan,
-  saveVoiceTempoPlan
+  saveVoiceTempoPlan,
+  resolveSceneTtsDelivery
 };
