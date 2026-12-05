@@ -114,8 +114,7 @@ test('UI exposes synced render mode selector and variation summary reports anima
   const root = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.equal(pub, root, 'public/index.html and index.html must stay synced');
   assert.match(pub, /data-rm-opt="kenburns"/);
-  assert.match(pub, /data-rm-opt="animated"/);
-  assert.match(pub, /Yerel Animasyonlu · Ücretsiz/);
+  assert.match(pub, /data-rm-opt="remotion"/);
   assert.match(pub, /render_mode:/);
 
   const basePlan = variation.buildVariationPlan(5, 'ANIM9988');

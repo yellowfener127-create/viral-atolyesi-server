@@ -1025,9 +1025,6 @@
       </div>
       <div class="rm-seg">
         <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
-        <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
-        <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
-        <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
         <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
       </div>
     </div>
@@ -1333,9 +1330,6 @@
           </div>
           <div class="rm-seg">
             <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
-            <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
-            <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
-            <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
             <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
           </div>
         </div>
@@ -1404,9 +1398,6 @@
         </div>
         <div class="rm-seg">
           <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
-          <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
-          <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
-          <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
           <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
         </div>
       </div>
@@ -1475,9 +1466,6 @@
       </div>
       <div class="rm-seg">
         <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
-        <button type="button" class="rm-btn" data-rm-opt="animated" onclick="setSelectedRenderMode('animated')">Yerel Animasyonlu · Ücretsiz</button>
-        <button type="button" class="rm-btn" data-rm-opt="vector_card" onclick="setSelectedRenderMode('vector_card')">Vektör Kart &amp; Karakter</button>
-        <button type="button" class="rm-btn" data-rm-opt="storyboard_anim" onclick="setSelectedRenderMode('storyboard_anim')">Görsel Senaryo Animasyonu</button>
         <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion (React/SVG)</button>
       </div>
     </div>
@@ -11247,9 +11235,7 @@ function produceCurrentReelStoryboard() {
     showReelSceneMsg("Önce 'Görsel Hikâye Senaryosu (Gemini)' ile senaryoyu oluştur.");
     return;
   }
-  if (getSelectedRenderMode() !== "remotion") {
-    setSelectedRenderMode("storyboard_anim");
-  }
+  setSelectedRenderMode("remotion");
   const channel = String((document.getElementById("reelChannel") || {}).value || "epoch");
   const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
   reelStoryboardState.sig = channel + "|" + opening + "|" + reelSceneLines().join("||");
@@ -11341,17 +11327,15 @@ const RENDER_MODE_STORAGE_KEY = "va_render_mode_v1";
 function getSelectedRenderMode() {
   try {
     const saved = localStorage.getItem(RENDER_MODE_STORAGE_KEY);
-    if (saved === "remotion") return "remotion";
-    if (saved === "storyboard_anim") return "storyboard_anim";
-    if (saved === "vector_card") return "vector_card";
-    return saved === "animated" ? "animated" : "kenburns";
+    if (saved === "remotion" || saved === "storyboard_anim" || saved === "vector_card" || saved === "animated") return "remotion";
+    return "kenburns";
   } catch (e) {
     return "kenburns";
   }
 }
 
 function setSelectedRenderMode(mode) {
-  const clean = mode === "remotion" ? "remotion" : mode === "storyboard_anim" ? "storyboard_anim" : mode === "vector_card" ? "vector_card" : mode === "animated" ? "animated" : "kenburns";
+  const clean = mode === "remotion" ? "remotion" : "kenburns";
   try { localStorage.setItem(RENDER_MODE_STORAGE_KEY, clean); } catch (e) {}
   syncRenderModeUi();
 }
@@ -11363,13 +11347,7 @@ function syncRenderModeUi() {
   });
   const hint = mode === "remotion"
     ? "Aktif: Remotion (yerel React/HTML/CSS/SVG motoru · ses senkronlu zaman blokları, hareketli SVG sahneler, çakışmasız güvenli alan ve otomatik yedek koruma)."
-    : mode === "storyboard_anim"
-      ? "Aktif: Görsel Senaryo Animasyonu (Gemini çok aşamalı zaman dilimlerini 30fps kare-kare nesneler, kartlar, yanıp sönen vurgular ve sarı kelime boyamalarıyla çizer)."
-      : mode === "vector_card"
-        ? "Aktif: Vektör Kart & Karakter (ücretsiz · yerel · tutarlı karakter, konuşma balonu, karşılaştırma/sıralama kartı, vurgu rozeti ve alt ilerleme çubuğu)."
-        : mode === "animated"
-          ? "Aktif: Yerel Animasyonlu (ücretsiz · sınırsız · paralaks, odak ışığı, katman kayması ve ilerleme şeridi)."
-          : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
+    : "Aktif: Standart Ken Burns (mevcut hızlı görsel hareket ve geçiş motoru).";
   document.querySelectorAll("[data-rm-hint]").forEach((el) => {
     el.textContent = hint;
   });

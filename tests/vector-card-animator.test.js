@@ -137,9 +137,10 @@ test('UI exposes vector_card mode option in all 4 production panels and variatio
   const pub = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   const root = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.equal(pub, root, 'public/index.html and index.html must stay synced');
-  const matches = pub.match(/data-rm-opt="vector_card"/g) || [];
-  assert.equal(matches.length, 4, 'all 4 production panels must offer Vektör Kart & Karakter');
-  assert.match(pub, /Vektör Kart &amp; Karakter/);
+  const kenBtns = pub.match(/data-rm-opt="kenburns"/g) || [];
+  const remBtns = pub.match(/data-rm-opt="remotion"/g) || [];
+  assert.equal(kenBtns.length, 4, 'all 4 production panels offer Standart (Ken Burns)');
+  assert.equal(remBtns.length, 4, 'all 4 production panels offer Remotion (React/SVG)');
 
   const basePlan = variation.buildVariationPlan(5, 'VEC777');
   basePlan.render_mode = 'vector_card';

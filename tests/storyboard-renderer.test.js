@@ -294,8 +294,13 @@ test('UI HTML synced with exact 4 storyboard_anim buttons, render button and val
   const rootHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.equal(pubHtml, rootHtml, 'public/index.html and index.html are identical');
 
-  const matches = pubHtml.match(/data-rm-opt="storyboard_anim"/g) || [];
-  assert.equal(matches.length, 4, 'exact 4 storyboard_anim mode buttons (1 per production panel)');
+  const kenBtns = pubHtml.match(/data-rm-opt="kenburns"/g) || [];
+  const remBtns = pubHtml.match(/data-rm-opt="remotion"/g) || [];
+  assert.equal(kenBtns.length, 4, 'exact 4 kenburns mode buttons (1 per production panel)');
+  assert.equal(remBtns.length, 4, 'exact 4 remotion mode buttons (1 per production panel)');
+  assert.equal((pubHtml.match(/data-rm-opt="animated"/g) || []).length, 0, 'animated button removed from UI');
+  assert.equal((pubHtml.match(/data-rm-opt="vector_card"/g) || []).length, 0, 'vector_card button removed from UI');
+  assert.equal((pubHtml.match(/data-rm-opt="storyboard_anim"/g) || []).length, 0, 'storyboard_anim button removed from UI');
   assert.ok(pubHtml.includes('id="reelSbRenderBtn"'), 'direct MP4 render button in storyboard box');
   assert.ok(pubHtml.includes('async function renderCurrentReelStoryboard()'), 'renderCurrentReelStoryboard function present');
   assert.ok(pubHtml.includes('.rq-note.err{display:block;'), 'queue error text overrides global .err display:none');
