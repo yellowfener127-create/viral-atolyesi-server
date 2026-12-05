@@ -19,6 +19,12 @@
 const fs = require('fs');
 const path = require('path');
 
+const CREATIVE_DIRECTOR_PRINCIPLES = Object.freeze({
+  single_entry_persistence: true,
+  character_narrator_axis: true,
+  holistic_rule_flex_with_safe_bounds: true
+});
+
 const HIGHLIGHT_STYLES = Object.freeze([
   'pill_accent',
   'underline',
@@ -283,6 +289,15 @@ const ART_DIRECTION_SCHEMA = Object.freeze({
   properties: {
     theme_preset: { type: 'STRING' },
     atmosphere_rationale: { type: 'STRING' },
+    creative_override: {
+      type: 'OBJECT',
+      properties: {
+        allow_rule_flex: { type: 'BOOLEAN' },
+        layout_freedom_note: { type: 'STRING' },
+        persistent_anchor_motif: { type: 'STRING' },
+        character_guide_strategy: { type: 'STRING' }
+      }
+    },
     palette: {
       type: 'OBJECT',
       properties: {
@@ -900,6 +915,9 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang) {
     '  * solar_amber_pop (enerji, yaratıcılık, fikir kıvılcımı, aydınlık yüksek kontrast)',
     `- palette.highlight_style: vurgulanan kelimelerin görünüm stilini senaryoya göre çeşitlendir (${HIGHLIGHT_STYLES.join(', ')}). Her videoda aynı sarı kutuyu tekrarlama!`,
     '- bg_texture seçenekleri: aurora_glow, tech_grid, cinematic_spotlight, editorial_waves, radial_rays, floating_bokeh (editorial_waves yalnızca su/dalga/nefes/doğa akışı gerektiğinde seçilsin).',
+    '- TEK SEFER GİRİŞ & KALICI BAĞLANTI: Aynı ikonu/nesneyi video boyunca 3-5 kez girip çıkacak şekilde tekrarlama! Ana kavram sahneye bir kez girip kalıcı kalsın, sonraki sahnelerdeki yeni kavramlar ona ok/ilişkiyle bağlansın.',
+    '- KARAKTER ANA ANLATICI EKSENİDİR: Karakteri süs gibi kenara koyma; her sahnede görselleri işaret eden, açıklayan ve kavramlar arası bağı kuran canlı anlatıcı olarak konumlandır.',
+    '- ESNEK KURGU VE KURALLARI MANTIKLI ÇİĞNEME YETKİSİ: Hikâye bütünlüğü gerektiriyorsa katı şablon veya tek tip yerleşim kalıplarını mantıklı şekilde esnetip/çiğneyip videoyu baştan sona tek bir görsel akış olarak yeniden kurgulayabilirsin (creative_override içine not düş). Yalnızca altyazı okunabilirliğini ve Reels/Shorts/TikTok sağ-alt güvenli alanlarını kesinlikle koru.',
     '- SABİT KUTU ŞABLONUNDAN KAÇIN! Her sahne için özgür composition_mode çeşitlendir (ardışık aynı yerleşime düşme): hero_center_open, kinetic_type_lead, split_versus, editorial_offset, focus_callout.',
     '- Her sahne için stage_layout: immersive_hero, split_showcase, floating_editorial, spotlight_focus.',
     `- DİL KURALI (KRİTİK): Video dili ${isTr ? 'TÜRKÇE' : 'İNGİLİZCE'}. Tüm callout_badge ve action_tags metinleri %100 ${isTr ? 'Türkçe' : 'İngilizce'} olmalı; kesinlikle başka dilden etiket karıştırma!`,
@@ -1039,6 +1057,12 @@ async function directVisualArt(opts) {
       theme_preset: presetId,
       theme_label: preset.label,
       atmosphere_rationale: String(raw.atmosphere_rationale || fallback.atmosphere_rationale).trim(),
+      creative_override: {
+        allow_rule_flex: raw.creative_override ? raw.creative_override.allow_rule_flex !== false : true,
+        layout_freedom_note: String((raw.creative_override && raw.creative_override.layout_freedom_note) || 'Holistic story-first visual direction within platform safe zones').trim().slice(0, 200),
+        persistent_anchor_motif: String((raw.creative_override && raw.creative_override.persistent_anchor_motif) || (scenes[0] && scenes[0].hero_motif) || '').trim(),
+        character_guide_strategy: String((raw.creative_override && raw.creative_override.character_guide_strategy) || 'Narrator character actively points to and connects visuals across scenes').trim().slice(0, 180)
+      },
       palette,
       scenes
     };
@@ -1055,6 +1079,7 @@ function saveArtDirection(dir, art) {
 }
 
 module.exports = {
+  CREATIVE_DIRECTOR_PRINCIPLES,
   HIGHLIGHT_STYLES,
   THEME_PRESETS,
   BG_TEXTURES,

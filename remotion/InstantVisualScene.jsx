@@ -21,18 +21,18 @@ const DEFAULT_SUBTITLE_ANCHOR = Object.freeze({
 });
 
 /**
- * 7 farklı tam-ekran uzamsal bölge (y: 135..1160, 896x1025 görsel tuvali içinde).
- * Öğelerin sürekli ekranın en üstüne aynı noktaya yığılmasını engeller;
- * anlatıma göre üst, orta, alt-orta, sol, sağ ve çapraz akış dağılımı kurar.
+ * 7 farklı çakışmasız tam-ekran uzamsal bölge (y: 135..1160, 896x1025 görsel tuvali içinde).
+ * Kalıcı düğümler birbirini kapatmadan büyüyen bir anlatı takımyıldızı oluşturur;
+ * anlatıcı karaktere (sol-alt veya sağ-alt) her zaman net ve çakışmasız alan bırakır.
  */
 export const SPATIAL_ZONE_RECTS = Object.freeze({
-  upper_left: Object.freeze({ left: 16, top: 20, width: 650, height: 530 }),
-  upper_right: Object.freeze({ left: 230, top: 32, width: 650, height: 530 }),
-  mid_left: Object.freeze({ left: 14, top: 245, width: 660, height: 545 }),
-  mid_right: Object.freeze({ left: 222, top: 255, width: 660, height: 545 }),
-  center_hero: Object.freeze({ left: 58, top: 190, width: 780, height: 620 }),
-  lower_center: Object.freeze({ left: 78, top: 450, width: 740, height: 550 }),
-  full_span: Object.freeze({ left: 14, top: 170, width: 868, height: 670 })
+  upper_left: Object.freeze({ left: 16, top: 18, width: 425, height: 355 }),
+  upper_right: Object.freeze({ left: 455, top: 24, width: 425, height: 355 }),
+  mid_left: Object.freeze({ left: 18, top: 345, width: 425, height: 350 }),
+  mid_right: Object.freeze({ left: 455, top: 355, width: 425, height: 350 }),
+  center_hero: Object.freeze({ left: 168, top: 110, width: 560, height: 430 }),
+  lower_center: Object.freeze({ left: 345, top: 495, width: 515, height: 420 }),
+  full_span: Object.freeze({ left: 48, top: 90, width: 800, height: 460 })
 });
 
 const resolveZoneRect = (position) => {
@@ -42,87 +42,46 @@ const resolveZoneRect = (position) => {
   return SPATIAL_ZONE_RECTS.center_hero;
 };
 
-const computeCueTransform = (action, enterPop, exitProg, t) => {
-  const floatY = Math.sin(t * 2.8) * 7;
-  const exitScale = 1 - exitProg * 0.18;
-
+const computeNodeEntrance = (action, enterPop, t, alreadyOnStage) => {
+  const floatY = Math.sin(t * 2.5) * 5;
+  if (alreadyOnStage) {
+    return { tx: 0, ty: floatY * 0.6, scale: 1.0, rot: 0 };
+  }
   switch (action) {
     case 'tap_ripple':
-      return {
-        tx: 0,
-        ty: (1 - enterPop) * -42 + floatY * 0.4,
-        scale: (0.80 + 0.20 * enterPop) * exitScale,
-        rot: (1 - enterPop) * -3
-      };
+      return { tx: 0, ty: (1 - enterPop) * -36 + floatY * 0.4, scale: 0.82 + 0.18 * enterPop, rot: (1 - enterPop) * -3 };
     case 'write_stroke':
-      return {
-        tx: (1 - enterPop) * -72,
-        ty: floatY * 0.6,
-        scale: (0.84 + 0.16 * enterPop) * exitScale,
-        rot: (1 - enterPop) * -4
-      };
+      return { tx: (1 - enterPop) * -58, ty: floatY * 0.5, scale: 0.86 + 0.14 * enterPop, rot: (1 - enterPop) * -4 };
     case 'unlock_pop':
-      return {
-        tx: 0,
-        ty: (1 - enterPop) * 30 + floatY * 0.5,
-        scale: (0.72 + 0.28 * enterPop) * exitScale,
-        rot: Math.sin(t * 3.8) * 1.8
-      };
+      return { tx: 0, ty: (1 - enterPop) * 26 + floatY * 0.5, scale: 0.74 + 0.26 * enterPop, rot: Math.sin(t * 3.2) * 1.4 };
     case 'drop_splash':
-      return {
-        tx: 0,
-        ty: (1 - enterPop) * -60 + floatY * 0.6,
-        scale: (0.80 + 0.20 * enterPop) * exitScale,
-        rot: 0
-      };
+      return { tx: 0, ty: (1 - enterPop) * -52 + floatY * 0.5, scale: 0.82 + 0.18 * enterPop, rot: 0 };
     case 'count_surge':
-      return {
-        tx: 0,
-        ty: (1 - enterPop) * 38 + floatY * 0.4,
-        scale: (0.76 + 0.24 * enterPop) * exitScale,
-        rot: 0
-      };
+      return { tx: 0, ty: (1 - enterPop) * 32 + floatY * 0.4, scale: 0.78 + 0.22 * enterPop, rot: 0 };
     case 'compare_tilt':
-      return {
-        tx: (1 - enterPop) * 48,
-        ty: floatY * 0.5,
-        scale: (0.82 + 0.18 * enterPop) * exitScale,
-        rot: Math.sin(t * 2.6) * 2
-      };
+      return { tx: (1 - enterPop) * 42, ty: floatY * 0.5, scale: 0.84 + 0.16 * enterPop, rot: Math.sin(t * 2.4) * 1.6 };
     case 'swoosh_enter':
-      return {
-        tx: (1 - enterPop) * 96,
-        ty: (1 - enterPop) * 14 + floatY * 0.6,
-        scale: (0.82 + 0.18 * enterPop) * exitScale,
-        rot: (1 - enterPop) * 6
-      };
+      return { tx: (1 - enterPop) * 76, ty: (1 - enterPop) * 12 + floatY * 0.5, scale: 0.84 + 0.16 * enterPop, rot: (1 - enterPop) * 5 };
     default:
-      return {
-        tx: 0,
-        ty: (1 - enterPop) * 30 + floatY * 0.7,
-        scale: (0.78 + 0.22 * enterPop) * exitScale,
-        rot: (1 - enterPop) * -2.5
-      };
+      return { tx: 0, ty: (1 - enterPop) * 26 + floatY * 0.6, scale: 0.80 + 0.20 * enterPop, rot: (1 - enterPop) * -2 };
   }
 };
 
 /**
- * Yalnızca senaryo aksiyonuyla birebir ilişkili anlık efektler:
- * - tap_ripple / drop_splash: tam temas/damla merkezinde yayılan halka
- * - unlock_pop: tam açılım merkezinde kısa ışık huzmesi
- * Anlamsız rastgele dalga, boş çember veya süs çizgisi YOKTUR.
+ * Yalnızca senaryo aksiyonuyla birebir ilişkili kısa anlık efektler (tap/drop/unlock).
+ * Anlamsız rastgele dalga veya süs çizgisi yoktur.
  */
 const SemanticActionFx = ({ action, cx, cy, localF, fps, accent, hlBg }) => {
   const t = localF / Math.max(1, fps);
-  if (t > 0.95) return null;
-  const ringR = 64 + Math.min(220, t * 200);
-  const fade = Math.max(0, 0.52 * (1 - t / 0.95));
+  if (t > 0.85) return null;
+  const ringR = 52 + Math.min(180, t * 185);
+  const fade = Math.max(0, 0.48 * (1 - t / 0.85));
 
   if (action === 'tap_ripple' || action === 'drop_splash') {
     return (
       <svg viewBox="0 0 896 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
-        <circle cx={cx} cy={cy} r={ringR} fill="none" stroke={accent} strokeWidth="4" opacity={fade} />
-        <circle cx={cx} cy={cy} r={ringR * 0.64} fill="none" stroke={hlBg} strokeWidth="3" opacity={fade * 0.9} />
+        <circle cx={cx} cy={cy} r={ringR} fill="none" stroke={accent} strokeWidth="3.5" opacity={fade} />
+        <circle cx={cx} cy={cy} r={ringR * 0.62} fill="none" stroke={hlBg} strokeWidth="2.5" opacity={fade * 0.9} />
       </svg>
     );
   }
@@ -134,11 +93,11 @@ const SemanticActionFx = ({ action, cx, cy, localF, fps, accent, hlBg }) => {
             <line
               key={deg}
               x1="0"
-              y1={-95 - t * 38}
+              y1={-78 - t * 32}
               x2="0"
-              y2={-135 - t * 68}
+              y2={-110 - t * 56}
               stroke={deg % 90 === 0 ? hlBg : accent}
-              strokeWidth="4.5"
+              strokeWidth="4"
               strokeLinecap="round"
               transform={`rotate(${deg})`}
             />
@@ -151,33 +110,132 @@ const SemanticActionFx = ({ action, cx, cy, localF, fps, accent, hlBg }) => {
 };
 
 /**
- * Bir kavramdan başka bölgedeki yeni kavrama geçerken yalnızca geçiş anında (~14 kare)
- * göz akışını yönlendiren anlamlı sebep-sonuç bağlantı oku.
+ * Sahnedeki kalıcı görsel öğeleri birbirine bağlayan canlı, yönlü ve akıcı sebep-sonuç oku.
+ * Öğe ekranda kaldığı sürece bağlantı kopmaz; üzerinde yumuşak enerji noktası akar.
  */
-const SpatialHandoffConnector = ({ fromRect, toRect, progress, accent, hlBg }) => {
-  if (!fromRect || !toRect || progress <= 0 || progress >= 1) return null;
+const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, relationLabel, isDark }) => {
+  if (!fromRect || !toRect || drawPop <= 0.02) return null;
   const x1 = fromRect.left + fromRect.width * 0.5;
   const y1 = fromRect.top + fromRect.height * 0.5;
   const x2 = toRect.left + toRect.width * 0.5;
   const y2 = toRect.top + toRect.height * 0.5;
-  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
   if (dist < 110) return null;
-  const mx = (x1 + x2) * 0.5 + (y1 < y2 ? 42 : -42);
-  const my = (y1 + y2) * 0.5;
-  const op = Math.sin(progress * Math.PI) * 0.62;
+
+  // Düğümlerin kenarından başlayıp kenarına varan temiz uç noktaları
+  const padStart = Math.min(125, dist * 0.28);
+  const padEnd = Math.min(132, dist * 0.30);
+  const ux = dx / dist;
+  const uy = dy / dist;
+  const sx = x1 + ux * padStart;
+  const sy = y1 + uy * padStart;
+  const ex = x2 - ux * padEnd;
+  const ey = y2 - uy * padEnd;
+
+  // Hafif zarif kavis
+  const nx = -uy;
+  const ny = ux;
+  const curve = Math.min(54, dist * 0.14);
+  const mx = (sx + ex) * 0.5 + nx * curve;
+  const my = (sy + ey) * 0.5 + ny * curve;
+
+  // Ok ucu açısı (kavis son teğeti: ex - mx, ey - my)
+  const ang = Math.atan2(ey - my, ex - mx);
+  const headLen = 17;
+  const hx1 = ex - headLen * Math.cos(ang - 0.52);
+  const hy1 = ey - headLen * Math.sin(ang - 0.52);
+  const hx2 = ex - headLen * Math.cos(ang + 0.52);
+  const hy2 = ey - headLen * Math.sin(ang + 0.52);
+
+  // Kavis üzerinde akan canlı sinyal noktası
+  const u = (t * 0.72) % 1;
+  const px = (1 - u) * (1 - u) * sx + 2 * (1 - u) * u * mx + u * u * ex;
+  const py = (1 - u) * (1 - u) * sy + 2 * (1 - u) * u * my + u * u * ey;
+
+  const pathLen = Math.max(80, Math.round(dist * 1.1));
+  const dashOff = Math.max(0, pathLen * (1 - Math.min(1, drawPop)));
+
   return (
-    <svg viewBox="0 0 896 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
+    <g opacity={Math.min(1, drawPop * 1.2)}>
       <path
-        d={`M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`}
+        d={`M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`}
         fill="none"
         stroke={accent}
-        strokeWidth="4.5"
-        strokeDasharray="14 10"
+        strokeWidth="5"
         strokeLinecap="round"
-        opacity={op}
+        strokeDasharray={`${pathLen}`}
+        strokeDashoffset={dashOff}
+        opacity="0.78"
       />
-      <circle cx={x2} cy={y2} r="9" fill={hlBg} opacity={op} />
-    </svg>
+      {drawPop > 0.72 && (
+        <>
+          <polyline
+            points={`${hx1.toFixed(1)},${hy1.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)} ${hx2.toFixed(1)},${hy2.toFixed(1)}`}
+            fill="none"
+            stroke={hlBg}
+            strokeWidth="5.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx={px} cy={py} r="6.5" fill={hlBg} opacity="0.95" />
+        </>
+      )}
+      {Boolean(relationLabel) && drawPop > 0.65 && (
+        <g transform={`translate(${mx.toFixed(1)}, ${(my - 14).toFixed(1)})`}>
+          <rect
+            x="-58"
+            y="-16"
+            width="116"
+            height="30"
+            rx="15"
+            fill={isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.92)'}
+            stroke={accent}
+            strokeWidth="2"
+          />
+          <text
+            x="0"
+            y="4"
+            textAnchor="middle"
+            fill={isDark ? '#F8FAFC' : '#0F172A'}
+            fontSize="14"
+            fontWeight="900"
+            fontFamily="'Segoe UI', Arial, sans-serif"
+          >
+            {relationLabel.toUpperCase()}
+          </text>
+        </g>
+      )}
+    </g>
+  );
+};
+
+/**
+ * Karakterin görselleri anlatan ana rehber ekseni olduğunu görsel olarak vurgulayan
+ * kısa ve zarif işaret ışığı (yalnızca yeni kavram girerken ~18 kare görünür).
+ */
+const CharacterGuideSightline = ({ charRect, targetRect, age, accent, hlBg }) => {
+  if (!charRect || !targetRect || age < 0 || age > 20) return null;
+  const cx = charRect.left + charRect.width * 0.56;
+  const cy = charRect.top + charRect.height * 0.34;
+  const tx = targetRect.left + targetRect.width * 0.5;
+  const ty = targetRect.top + targetRect.height * 0.55;
+  const dist = Math.hypot(tx - cx, ty - cy);
+  if (dist < 100) return null;
+  const op = Math.sin((age / 20) * Math.PI) * 0.45;
+  const mx = (cx + tx) * 0.5;
+  const my = Math.min(cy, ty) - 30;
+  return (
+    <path
+      d={`M ${cx.toFixed(1)} ${cy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`}
+      fill="none"
+      stroke={hlBg || accent}
+      strokeWidth="3.5"
+      strokeDasharray="10 10"
+      strokeLinecap="round"
+      opacity={op}
+    />
   );
 };
 
@@ -214,52 +272,51 @@ export const InstantVisualScene = ({
       visual_subject: (block.illustrations && block.illustrations[0] && block.illustrations[0].motif) || 'spark_gear',
       container_style: 'free_floating',
       action: 'morph_burst',
-      position: 'center_hero',
+      position: 'upper_left',
       callout_text: '',
+      persist_on_stage: true,
+      alreadyOnStage: false,
+      connects_from_index: null,
       color: accent,
       secondaryColor: secondary
     }];
 
-  let activeIdx = cues.length - 1;
+  // Aktif en son giren kavram indeksi + sahnede KALICI olarak biriken en fazla 3 bağlantılı düğüm
+  let activeIdx = 0;
   for (let i = 0; i < cues.length; i++) {
-    if (frame >= cues[i].enterFrame && frame < cues[i].exitFrame) {
-      activeIdx = i;
-      break;
-    }
+    if (frame >= (cues[i].enterFrame || 0)) activeIdx = i;
   }
+  const enteredCues = cues.filter((c) => frame >= (c.enterFrame || 0));
+  const persistentNodes = enteredCues.slice(-3);
   const activeCue = cues[activeIdx] || cues[0];
-  const prevCue = activeIdx > 0 ? cues[activeIdx - 1] : null;
-  const localF = Math.max(0, frame - (activeCue.enterFrame || 0));
-  const enterPop = spring({ frame: localF, fps, config: { damping: 14, stiffness: 200 } });
-
-  const cueSpan = Math.max(12, (activeCue.exitFrame || 60) - (activeCue.enterFrame || 0));
-  const exitProg = activeIdx < cues.length - 1
-    ? interpolate(localF, [Math.max(4, cueSpan - 8), cueSpan], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
-    : 0;
-
-  const tr = computeCueTransform(activeCue.action, enterPop, exitProg, t);
   const activeRect = resolveZoneRect(activeCue.position);
-  const prevRect = prevCue ? resolveZoneRect(prevCue.position) : null;
-
-  // Önceki kavram farklı bir bölgedeyse 14 kare boyunca sebep-sonuç bağlamı olarak yumuşakça uğurlanır
-  const handoffAge = prevCue ? Math.max(0, frame - (activeCue.enterFrame || 0)) : 999;
-  const showPrevContext = Boolean(prevCue && prevRect && handoffAge < 14);
-  const prevContextOpacity = showPrevContext ? interpolate(handoffAge, [0, 14], [0.46, 0], { extrapolateRight: 'clamp' }) : 0;
-
-  const safeLeft = safeBounds.xMin;
-  const safeW = safeBounds.width;
-  const isCleanCard = activeCue.container_style === 'clean_card';
-  const showHalo = activeCue.container_style === 'subtle_halo' || activeCue.container_style === 'free_floating';
-  const cueAccent = activeCue.color || accent;
-  const cueSecondary = activeCue.secondaryColor || secondary;
-  const calloutPop = spring({ frame: Math.max(0, localF - 2), fps, config: { damping: 14, stiffness: 210 } });
-
+  const activeLocalF = Math.max(0, frame - (activeCue.enterFrame || 0));
   const activeCx = activeRect.left + activeRect.width * 0.5;
   const activeCy = activeRect.top + activeRect.height * 0.5;
 
+  // Anlatıcı Rehber Karakter konumu: görsellerle çakışmayacak şekilde sol-alt (veya sol-orta doluysa sağ-alt)
+  const leftLowerBusy = persistentNodes.some((n) => n.position === 'mid_left');
+  const charRect = leftLowerBusy
+    ? { left: 560, top: 585, width: 325, height: 420 }
+    : { left: 6, top: 585, width: 325, height: 420 };
+  const charCenterX = charRect.left + charRect.width * 0.5;
+  const faceFlipX = activeCx < charCenterX ? -1 : 1;
+
+  // Karakter pozu ve duygusu aktif kavrama göre canlı değişir
+  const guidePoses = ['point_side', 'explain_open', 'amazed_raise', 'thinking_chin', 'calm_chest'];
+  const guide = block.character_guide || {};
+  const charEmotion = guide.emotion || block.character_emotion || 'curious';
+  const charPose = activeIdx === 0
+    ? (guide.pose || block.character_pose || 'point_side')
+    : guidePoses[(activeIdx + (block.index || 0)) % guidePoses.length];
+  const charBounce = Math.sin(t * 2.4) * 5;
+
+  const safeLeft = safeBounds.xMin;
+  const safeW = safeBounds.width;
+
   return (
     <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: "'Segoe UI', Arial, sans-serif" }}>
-      {/* Per-scene atmospheric tint */}
+      {/* Per-scene atmospheric glow focused around active concept */}
       {Boolean(block.scene_bg_tint) && (
         <div
           style={{
@@ -271,7 +328,7 @@ export const InstantVisualScene = ({
         />
       )}
 
-      {/* Radiant finale luminance so closing scene stays lively & bright */}
+      {/* Radiant finale luminance so closing scene stays bright & full */}
       {Boolean(block.isLast) && (
         <div
           style={{
@@ -283,7 +340,7 @@ export const InstantVisualScene = ({
         />
       )}
 
-      {/* TAM EKRAN AÇIK GÖRSEL ANLATIM TUVALİ (y: 135..1160 · 1025px yükseklik) — Üst, orta, alt-orta, sol ve sağ dengeli */}
+      {/* TAM EKRAN KALICI & BAĞLANTILI GÖRSEL ANLATI TUVALİ (y: 135..1160 · 1025px yükseklik) */}
       <div
         style={{
           position: 'absolute',
@@ -294,134 +351,167 @@ export const InstantVisualScene = ({
           pointerEvents: 'none'
         }}
       >
-        {/* Anlamlı aksiyon efektleri (yalnızca tap/drop/unlock anında, tam öğe merkezinde) */}
+        {/* Yalnızca senaryo aksiyonuna özel kısa efekt */}
         <SemanticActionFx
           action={activeCue.action}
           cx={activeCx}
           cy={activeCy}
-          localF={localF}
+          localF={activeLocalF}
           fps={fps}
-          accent={cueAccent}
+          accent={activeCue.color || accent}
           hlBg={hlBg}
         />
 
-        {/* Farklı ekran bölgeleri arası sebep-sonuç geçiş oku (yalnızca geçiş anında) */}
-        {showPrevContext && (
-          <SpatialHandoffConnector
-            fromRect={prevRect}
-            toRect={activeRect}
-            progress={handoffAge / 14}
-            accent={cueAccent}
+        {/* Sahnedeki kalıcı düğümler arasındaki canlı sebep-sonuç okları & karakter işaret ışığı */}
+        <svg viewBox="0 0 896 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
+          {persistentNodes.map((node, nIdx) => {
+            if (nIdx === 0) return null;
+            const prevNode = persistentNodes[nIdx - 1];
+            const nodeAge = Math.max(0, frame - (node.enterFrame || 0));
+            const drawPop = spring({ frame: nodeAge, fps, config: { damping: 16, stiffness: 150 } });
+            return (
+              <PersistentCausalArrow
+                key={`link-${prevNode.index}-${node.index}`}
+                fromRect={resolveZoneRect(prevNode.position)}
+                toRect={resolveZoneRect(node.position)}
+                drawPop={drawPop}
+                t={t}
+                accent={node.color || accent}
+                hlBg={hlBg}
+                relationLabel={node.relation_label || ''}
+                isDark={isDark}
+              />
+            );
+          })}
+          <CharacterGuideSightline
+            charRect={charRect}
+            targetRect={activeRect}
+            age={activeLocalF}
+            accent={accent}
             hlBg={hlBg}
           />
-        )}
+        </svg>
 
-        {/* Yumuşak bölgesel atmosfer ışığı (kutu/çerçeve zorunluluğu yok) */}
-        {showHalo && (
-          <div
-            style={{
-              position: 'absolute',
-              left: activeCx - activeRect.width * 0.52,
-              top: activeCy - activeRect.height * 0.52,
-              width: activeRect.width * 1.04,
-              height: activeRect.height * 1.04,
-              borderRadius: '50%',
-              background: `radial-gradient(circle, ${cueAccent}${isDark ? '28' : '1E'} 0%, ${cueSecondary}10 48%, transparent 72%)`,
-              transform: `scale(${(0.92 + 0.08 * enterPop).toFixed(3)})`
-            }}
-          />
-        )}
+        {/* Kalıcı olarak sahnede kalan ve birbirine bağlanarak büyüyen görsel düğümler */}
+        {persistentNodes.map((node) => {
+          const isCurrent = node.index === activeCue.index;
+          const nodeRect = resolveZoneRect(node.position);
+          const localF = Math.max(0, frame - (node.enterFrame || 0));
+          const enterPop = node.alreadyOnStage
+            ? 1
+            : spring({ frame: localF, fps, config: { damping: 14, stiffness: 195 } });
+          const tr = computeNodeEntrance(node.action, enterPop, t, node.alreadyOnStage);
+          // Yalnızca ilk düğüm tek başınayken biraz daha büyük görünür; yeni kavram gelince zarifçe yerleşir
+          const soloBoost = persistentNodes.length === 1 ? 1.12 : (isCurrent ? 1.04 : 0.90);
+          const nodeOpacity = isCurrent ? Math.min(1, 0.55 + enterPop * 0.55) : 0.90;
+          const isCleanCard = node.container_style === 'clean_card';
+          const showHalo = node.container_style === 'subtle_halo' || node.container_style === 'free_floating';
+          const nodeAccent = node.color || accent;
+          const nodeSecondary = node.secondaryColor || secondary;
+          const calloutPop = spring({ frame: Math.max(0, localF - 2), fps, config: { damping: 14, stiffness: 210 } });
 
-        {/* Önceki kavram kendi bölgesinde kısa süre bağlam olarak kalıp yumuşakça çıkar */}
-        {showPrevContext && (
-          <div
-            style={{
-              position: 'absolute',
-              left: prevRect.left,
-              top: prevRect.top,
-              width: prevRect.width,
-              height: prevRect.height,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: prevContextOpacity,
-              transform: `scale(${(0.86 - handoffAge * 0.012).toFixed(3)})`,
-              zIndex: 2
-            }}
-          >
-            <div style={{ width: '88%', height: '86%' }}>
-              <IllustrationMotif
-                motif={prevCue.visual_subject}
-                frame={frame}
-                fps={fps}
-                accent={prevCue.color || secondary}
-                secondary={accent}
-                emotion={block.character_emotion || 'curious'}
-                pose={block.character_pose || 'point_side'}
-              />
+          return (
+            <div
+              key={`node-${node.index}-${node.visual_subject}`}
+              style={{
+                position: 'absolute',
+                left: nodeRect.left,
+                top: nodeRect.top,
+                width: nodeRect.width,
+                height: nodeRect.height,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: isCleanCard ? 30 : 0,
+                background: isCleanCard
+                  ? (isDark ? 'rgba(15, 23, 42, 0.56)' : 'rgba(255, 255, 255, 0.84)')
+                  : 'transparent',
+                border: isCleanCard ? `2px solid ${nodeAccent}55` : 'none',
+                boxShadow: isCleanCard ? '0 18px 44px rgba(2,6,23,0.36)' : 'none',
+                filter: isCleanCard ? 'none' : `drop-shadow(0 18px 28px rgba(2, 6, 23, ${isDark ? '0.56' : '0.16'}))`,
+                transform: `translate3d(${tr.tx.toFixed(1)}px, ${tr.ty.toFixed(1)}px, 0) scale(${(tr.scale * soloBoost).toFixed(3)}) rotate(${tr.rot.toFixed(2)}deg)`,
+                opacity: nodeOpacity,
+                zIndex: isCurrent ? 5 : 4
+              }}
+            >
+              {showHalo && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: -14,
+                    borderRadius: '50%',
+                    background: `radial-gradient(circle, ${nodeAccent}${isDark ? (isCurrent ? '30' : '1B') : (isCurrent ? '22' : '14')} 0%, transparent 72%)`,
+                    pointerEvents: 'none'
+                  }}
+                />
+              )}
+              <div style={{ width: '92%', height: '90%', position: 'relative', zIndex: 2 }}>
+                <IllustrationMotif
+                  motif={node.visual_subject}
+                  frame={frame}
+                  fps={fps}
+                  accent={nodeAccent}
+                  secondary={nodeSecondary}
+                  emotion={charEmotion}
+                  pose={charPose}
+                />
+              </div>
+
+              {Boolean(node.callout_text) && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: -6,
+                    right: 6,
+                    padding: '7px 16px',
+                    borderRadius: 999,
+                    backgroundColor: isCurrent ? hlBg : (isDark ? 'rgba(15,23,42,0.82)' : 'rgba(255,255,255,0.90)'),
+                    color: isCurrent ? hlText : textColor,
+                    border: isCurrent ? 'none' : `1.5px solid ${nodeAccent}66`,
+                    fontSize: 18,
+                    fontWeight: 900,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    boxShadow: isCurrent ? `0 8px 20px ${hlBg}55` : 'none',
+                    transform: `scale(${(0.88 + 0.12 * calloutPop).toFixed(3)})`,
+                    opacity: Math.min(1, calloutPop * 1.2),
+                    zIndex: 6
+                  }}
+                >
+                  {node.callout_text}
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          );
+        })}
 
-        {/* Aktif Anlık Görsel — Anlatıma göre kendi uzamsal bölgesinde (üst/orta/alt-orta/sol/sağ) */}
+        {/* ANA ANLATICI REHBER KARAKTER — Kutusuz, sahnedeki görselleri işaret edip hikâyeyi bağlar */}
         <div
           style={{
             position: 'absolute',
-            left: activeRect.left,
-            top: activeRect.top,
-            width: activeRect.width,
-            height: activeRect.height,
+            left: charRect.left,
+            top: charRect.top,
+            width: charRect.width,
+            height: charRect.height,
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-end',
             justifyContent: 'center',
-            borderRadius: isCleanCard ? 32 : 0,
-            background: isCleanCard
-              ? (isDark ? 'rgba(15, 23, 42, 0.56)' : 'rgba(255, 255, 255, 0.84)')
-              : 'transparent',
-            border: isCleanCard ? `2px solid ${cueAccent}55` : 'none',
-            boxShadow: isCleanCard ? '0 22px 52px rgba(2,6,23,0.40)' : 'none',
-            filter: isCleanCard ? 'none' : `drop-shadow(0 20px 30px rgba(2, 6, 23, ${isDark ? '0.58' : '0.16'}))`,
-            transform: `translate3d(${tr.tx.toFixed(1)}px, ${tr.ty.toFixed(1)}px, 0) scale(${tr.scale.toFixed(3)}) rotate(${tr.rot.toFixed(2)}deg)`,
-            opacity: Math.max(0.18, Math.min(1, enterPop * 1.15) * (1 - exitProg * 0.65)),
-            zIndex: 4
+            filter: `drop-shadow(0 18px 28px rgba(2, 6, 23, ${isDark ? '0.60' : '0.18'}))`,
+            transform: `translateY(${charBounce.toFixed(1)}px) scaleX(${faceFlipX})`,
+            zIndex: 6
           }}
         >
-          <div style={{ width: '94%', height: '92%' }}>
+          <div style={{ width: '96%', height: '96%' }}>
             <IllustrationMotif
-              motif={activeCue.visual_subject}
+              motif="character"
               frame={frame}
               fps={fps}
-              accent={cueAccent}
-              secondary={cueSecondary}
-              emotion={block.character_emotion || 'curious'}
-              pose={block.character_pose || 'explain_open'}
+              accent={accent}
+              secondary={secondary}
+              emotion={charEmotion}
+              pose={charPose}
             />
           </div>
-
-          {/* İsteğe bağlı kısa etiket yalnızca senaryoda somut callout varsa, öğenin hemen yanında */}
-          {Boolean(activeCue.callout_text) && (
-            <div
-              style={{
-                position: 'absolute',
-                top: -8,
-                right: 10,
-                padding: '9px 20px',
-                borderRadius: 999,
-                backgroundColor: hlBg,
-                color: hlText,
-                fontSize: 21,
-                fontWeight: 900,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
-                boxShadow: `0 10px 24px ${hlBg}55`,
-                transform: `translateY(${((1 - calloutPop) * -12).toFixed(1)}px) scale(${(0.88 + 0.12 * calloutPop).toFixed(3)})`,
-                opacity: Math.min(1, calloutPop * 1.2),
-                zIndex: 6
-              }}
-            >
-              {activeCue.callout_text}
-            </div>
-          )}
         </div>
       </div>
 

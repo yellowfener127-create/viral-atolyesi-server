@@ -366,7 +366,7 @@ const KineticPhraseBlock = ({
         const isOutline = hStyle === 'outline_frame';
         const tilt = lit && isPill && tok.isNumber ? '-2deg' : (lit && isPill ? (idx % 2 === 0 ? '-1.2deg' : '1.1deg') : '0deg');
         const scale = lit
-          ? (isColorPop ? (0.94 + 0.18 * hlPop) : (0.88 + 0.15 * hlPop))
+          ? (isColorPop ? (0.94 + 0.11 * hlPop) : (0.88 + 0.14 * hlPop))
           : (isCurrentWord ? (0.94 + 0.09 * wordPop) : 1.0);
 
         const baseShadow = isDark
@@ -388,8 +388,8 @@ const KineticPhraseBlock = ({
           } else if (isColorPop) {
             litStyle = {
               color: hlBg,
-              fontSize: Math.round(fontSize * 1.16),
-              padding: '4px 8px',
+              fontSize: Math.round(fontSize * 1.10),
+              padding: '4px 12px',
               borderRadius: 0,
               backgroundColor: 'transparent',
               boxShadow: 'none',

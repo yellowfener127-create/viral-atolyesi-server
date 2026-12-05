@@ -341,10 +341,42 @@ function buildVisualBeatsForBlock(bodyText, tokens, durationInFrames, fps, prima
   return beats;
 }
 
+const GLOBAL_FRESH_SUBJECT_POOL = Object.freeze([
+  'brain_signal',
+  'nerve_signal',
+  'heart_pulse',
+  'breath_lungs',
+  'cold_splash',
+  'finger_tap',
+  'pen_write',
+  'lock_unlock',
+  'phone_screen',
+  'gauge_counter',
+  'versus_split',
+  'eye_perception',
+  'scale_balance',
+  'shield_protect',
+  'lightbulb',
+  'clock_anim',
+  'sound_waves',
+  'magnet_focus',
+  'water_molecule',
+  'word_speech',
+  'money_growth',
+  'sleep_moon',
+  'cosmos_space',
+  'comparison_bars',
+  'process_timeline',
+  'spark_gear',
+  'arrow'
+]);
+
 /**
- * Versiyon 2 (Kutu Zorunluluğu Olmayan Anlık Görsel Akış) için her sahne bloğundaki
- * Gemini/yerel `instant_visuals` vuruşlarını doğrudan ElevenLabs `tokens` kelime zamanlamalarına
- * kilitler; her yeni fikir/kavram konuşulduğunda sahneye anlık görsel girip dönüşür.
+ * Versiyon 2 (Kutu Zorunluluğu Olmayan, Kalıcı ve Bağlantılı Görsel Akış) için:
+ * - Her anlamlı görsel/simge video boyunca TEK SEFER girer (3-5 kez gereksiz tekrar etmez)
+ *   ve sahnede kalıcı (persist_on_stage) kalır.
+ * - Yeni fikir/kavram geldikçe önceki kalıcı öğelere ok/ilişki çizgisiyle bağlanarak
+ *   büyüyen, kopuk olmayan bir görsel anlatı kurar.
  */
 function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames, fps, opts) {
   const options = opts || {};
@@ -353,6 +385,9 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
   const accent = options.accent || '#38BDF8';
   const secondary = options.secondary || '#34D399';
   const lang = options.lang || 'en';
+  const globalSeen = options.globalEnteredSubjects instanceof Set ? options.globalEnteredSubjects : new Set();
+  const prevBlockAnchor = options.prevBlockAnchor || null;
+
   const baseCues = (Array.isArray(rawInstantVisuals) && rawInstantVisuals.length >= 2)
     ? rawInstantVisuals
     : visualStoryboard.buildLocalInstantVisuals({
@@ -360,7 +395,7 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       spoken_segment: tokList.map((t) => t.word).join(' ') || options.bodyText || ''
     }, lang);
 
-  const count = Math.max(2, Math.min(5, baseCues.length));
+  const count = Math.max(2, Math.min(4, baseCues.length));
   const minSpan = Math.min(18, Math.max(10, Math.floor(totalF / Math.max(2, count))));
   const starts = [];
   let tokenCursor = 0;
@@ -398,38 +433,79 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     starts.push(candidate);
   }
 
-  const SPATIAL_ZONES = ['upper_left', 'mid_right', 'lower_center', 'upper_right', 'mid_left', 'center_hero', 'full_span'];
-  const normalizeZone = (rawPos, idx, prevZone) => {
+  // Birbirini asla kapatmayan ve anlatıcı karaktere (sol-alt/sağ-alt) net alan bırakan büyüyen takımyıldız bölgeleri
+  const CONSTELLATION_FLOWS = [
+    ['upper_left', 'upper_right', 'lower_center', 'mid_right'],
+    ['upper_right', 'mid_left', 'lower_center', 'upper_left'],
+    ['upper_left', 'mid_right', 'lower_center', 'upper_right']
+  ];
+  const SPATIAL_ZONES = ['upper_left', 'upper_right', 'mid_left', 'mid_right', 'center_hero', 'lower_center', 'full_span'];
+  const flowSlots = CONSTELLATION_FLOWS[(options.blockIndex || 0) % CONSTELLATION_FLOWS.length];
+  const usedInBlock = new Set();
+
+  const pickNonCollidingZone = (rawPos, idx, prevZone) => {
     const p = String(rawPos || '').trim().toLowerCase();
     let mapped = p;
     if (p === 'center') mapped = 'center_hero';
     else if (p === 'lower_stage') mapped = 'lower_center';
-    if (!SPATIAL_ZONES.includes(mapped) || mapped === prevZone) {
-      const start = ((options.blockIndex || 0) * 2 + idx) % SPATIAL_ZONES.length;
-      for (let step = 0; step < SPATIAL_ZONES.length; step++) {
-        const cand = SPATIAL_ZONES[(start + step) % SPATIAL_ZONES.length];
-        if (cand !== prevZone) return cand;
+    if (SPATIAL_ZONES.includes(mapped) && mapped !== prevZone && !usedInBlock.has(mapped) && mapped !== 'full_span' && mapped !== 'center_hero') {
+      usedInBlock.add(mapped);
+      return mapped;
+    }
+    for (const slot of flowSlots) {
+      if (slot !== prevZone && !usedInBlock.has(slot)) {
+        usedInBlock.add(slot);
+        return slot;
       }
     }
-    return mapped;
+    for (const slot of SPATIAL_ZONES) {
+      if (slot !== prevZone && !usedInBlock.has(slot)) {
+        usedInBlock.add(slot);
+        return slot;
+      }
+    }
+    return flowSlots[idx % flowSlots.length];
   };
 
   let prevSubject = '';
   let prevZone = '';
+  const blockUsedSubjects = new Set();
+
   return baseCues.slice(0, count).map((cue, idx) => {
     const enterFrame = starts[idx];
     const exitFrame = idx === count - 1 ? totalF : starts[idx + 1];
     let subject = String(cue.visual_subject || '').trim().toLowerCase();
-    if (!subject || subject === 'smart_emblem') {
+    if (!subject || subject === 'smart_emblem' || subject === 'character') {
       subject = idx === 0 ? (options.primaryMotif || 'spark_gear') : (options.secondaryMotif || 'lightbulb');
     }
-    if (subject === prevSubject) {
-      const alts = [options.secondaryMotif, options.primaryMotif, 'finger_tap', 'gauge_counter', 'versus_split', 'nerve_signal', 'lock_unlock', 'pen_write'];
-      subject = alts.find((a) => a && a !== prevSubject && a !== 'smart_emblem') || 'lightbulb';
+
+    // Tek sefer giriş kuralı: Aynı simge önceki blokta zaten girdiyse tekrar girip çıkma!
+    // Yalnızca önceki bloktan doğrudan devralınan ilk sabit düğümde "alreadyOnStage" olarak kalır;
+    // aksi halde video boyunca görülmemiş taze, konuya uygun yeni bir görsel seçilir.
+    let alreadyOnStage = false;
+    if (idx === 0 && prevBlockAnchor && prevBlockAnchor.visual_subject === subject) {
+      alreadyOnStage = true;
+    } else if (globalSeen.has(subject) || blockUsedSubjects.has(subject) || subject === prevSubject) {
+      const freshCandidates = [
+        options.primaryMotif,
+        options.secondaryMotif,
+        ...GLOBAL_FRESH_SUBJECT_POOL
+      ].filter((m) => m && m !== 'smart_emblem' && m !== 'character');
+      const unseenGlobal = freshCandidates.find((m) => !globalSeen.has(m) && !blockUsedSubjects.has(m) && m !== prevSubject);
+      const unseenBlock = freshCandidates.find((m) => !blockUsedSubjects.has(m) && m !== prevSubject);
+      subject = unseenGlobal || unseenBlock || subject;
     }
+
+    const isFirstAppearance = !globalSeen.has(subject);
+    globalSeen.add(subject);
+    blockUsedSubjects.add(subject);
     prevSubject = subject;
-    const position = normalizeZone(cue.position, idx, prevZone);
+
+    const position = alreadyOnStage && prevBlockAnchor && SPATIAL_ZONES.includes(prevBlockAnchor.position)
+      ? (usedInBlock.add(prevBlockAnchor.position), prevBlockAnchor.position)
+      : pickNonCollidingZone(cue.position, idx, prevZone);
     prevZone = position;
+
     return {
       index: idx,
       enterFrame,
@@ -440,6 +516,11 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       action: String(cue.action || 'morph_burst'),
       position,
       callout_text: String(cue.callout_text || '').trim().slice(0, 22),
+      persist_on_stage: cue.persist_on_stage !== false,
+      isFirstAppearance,
+      alreadyOnStage,
+      connects_from_index: idx > 0 ? idx - 1 : null,
+      relation_label: String(cue.relation_label || '').trim().slice(0, 14),
       color: idx % 2 === 0 ? accent : secondary,
       secondaryColor: idx % 2 === 0 ? secondary : accent
     };
@@ -512,6 +593,8 @@ function buildRemotionProps(storyboard, opts) {
     'eye_perception', 'scale_balance', 'magnet_focus', 'comparison_bars', 'process_timeline'
   ];
   const usedObjectMotifs = new Set();
+  const globalEnteredSubjects = new Set();
+  let prevBlockAnchor = null;
   let prevObjectMotif = '';
   let prevPose = '';
   const posesPool = artDirector.CHARACTER_POSES || ['point_side', 'amazed_raise', 'thinking_chin', 'calm_chest', 'explain_open'];
@@ -730,8 +813,30 @@ function buildRemotionProps(storyboard, opts) {
       secondaryMotif: (illustrations[1] && illustrations[1].motif) || artScene.support_motif || '',
       accent: sceneAccent,
       secondary: theme.secondary_color,
-      lang: videoLang
+      lang: videoLang,
+      globalEnteredSubjects,
+      prevBlockAnchor
     });
+    const lastCueOfBlock = instantVisuals[instantVisuals.length - 1] || null;
+    prevBlockAnchor = lastCueOfBlock
+      ? {
+        visual_subject: lastCueOfBlock.visual_subject,
+        position: lastCueOfBlock.position,
+        color: lastCueOfBlock.color,
+        secondaryColor: lastCueOfBlock.secondaryColor
+      }
+      : prevBlockAnchor;
+    const narrativeLinks = (b.narrative_links && typeof b.narrative_links === 'object')
+      ? b.narrative_links
+      : ((origBlock.narrative_links && typeof origBlock.narrative_links === 'object') ? origBlock.narrative_links : {});
+    const characterGuide = {
+      role: 'narrator_guide',
+      alwaysVisible: true,
+      emotion: characterEmotion,
+      pose: characterPose,
+      color: sceneAccent,
+      interaction: String(narrativeLinks.character_interaction || (videoLang === 'tr' ? 'Görselleri işaret ederek anlatıyor' : 'Guides and points to active visuals'))
+    };
 
     return {
       index: idx,
@@ -754,9 +859,11 @@ function buildRemotionProps(storyboard, opts) {
       scene_bg_tint: artScene.scene_bg_tint || theme.bg_secondary,
       character_emotion: characterEmotion,
       character_pose: characterPose,
+      character_guide: characterGuide,
       character_cameo: !includeFullCharacter && storyboardUsesCharacter
         ? { emotion: characterEmotion, pose: characterPose, color: sceneAccent }
         : null,
+      narrative_links: narrativeLinks,
       scene_metric: sceneMetric,
       callout_badge: artScene.callout_badge || '',
       action_tags: Array.isArray(artScene.action_tags) ? artScene.action_tags : [],

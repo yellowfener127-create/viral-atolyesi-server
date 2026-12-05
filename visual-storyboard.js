@@ -155,6 +155,15 @@ const BEAT_MAP_SCHEMA = Object.freeze({
       },
       required: ['style_name', 'bg_color', 'card_color', 'accent_color', 'text_color']
     },
+    creative_direction: {
+      type: 'OBJECT',
+      properties: {
+        holistic_arc: { type: 'STRING' },
+        persistent_entities: { type: 'ARRAY', items: { type: 'STRING' } },
+        character_guide_role: { type: 'STRING' },
+        rule_flex_notes: { type: 'STRING' }
+      }
+    },
     blocks: {
       type: 'ARRAY',
       items: {
@@ -267,10 +276,22 @@ const BLOCK_DETAIL_SCHEMA = Object.freeze({
           action: { type: 'STRING' },
           position: { type: 'STRING' },
           callout_text: { type: 'STRING' },
+          persist_on_stage: { type: 'BOOLEAN' },
+          connects_from: { type: 'STRING' },
+          relation_label: { type: 'STRING' },
           enter_ratio: { type: 'NUMBER' },
           exit_ratio: { type: 'NUMBER' }
         },
         required: ['trigger_phrase', 'visual_subject', 'action']
+      }
+    },
+    narrative_links: {
+      type: 'OBJECT',
+      properties: {
+        carry_from_prev: { type: 'STRING' },
+        relation_label: { type: 'STRING' },
+        character_interaction: { type: 'STRING' },
+        rule_flex_choice: { type: 'STRING' }
       }
     },
     director_note: { type: 'STRING' }
@@ -328,8 +349,11 @@ function buildBeatMapPrompt(ctx) {
     'You are the Lead Visual Director and Visual Story Scriptwriter ("Görsel Hikâye Senaristi") for a 9:16 vertical short-form video.',
     'PASS 1 OF 2 — GLOBAL VISUAL SYSTEM & TIME-SLICE MAP.',
     isV2
-      ? 'MODE: VERSION 2 — BOX-FREE INSTANT VISUAL FLOW. Do NOT trap every visual inside rigid cards or boxes. Plan rapid, live, open-canvas illustrations that directly depict every spoken object, action, mechanism, or emotion (e.g., tapping finger, writing pen, unlocking padlock, glowing screen, water drop, electric nerve pulse, speed gauge, dynamic comparison) entering and transforming smoothly with every new phrase.'
-      : 'Do NOT write a shallow summary. Divide the entire video into crisp, fast-paced visual time blocks (typically 2.5 to 3.5 seconds each, e.g., 0-3s, 3-6s, 6-9s...) covering from 0.0s to the full duration with zero gaps or overlaps.',
+      ? 'MODE: VERSION 2 — BOX-FREE INSTANT VISUAL FLOW & CONNECTED STORYTELLING. Do NOT trap every visual in rigid cards, and NEVER spawn the same icon/concept 3-5 times popping in and out! Introduce each meaningful visual ONCE (`persist_on_stage: true`) so it stays anchored on stage while new concepts enter complementary zones and link to it via arrows/relationships.'
+      : 'Do NOT write a shallow summary. Divide the entire video into crisp, connected visual time blocks covering from 0.0s to the full duration with zero gaps or overlaps.',
+    'CHARACTER AS MAIN NARRATOR GUIDE: Keep the recurring character actively pointing at, reacting to, and explaining the on-stage visuals — the character is the narrative spine linking ideas together, not a passive decoration.',
+    'HOLISTIC CREATIVE FREEDOM (RULE-FLEXING AUTHORITY): You are explicitly empowered to bend or break rigid template patterns (fixed block cadence, symmetric grids, card wrappers, or repetitive formulas) and re-orchestrate the entire video end-to-end whenever the story flows more naturally as one cohesive visual journey. The ONLY hard invariants are crisp non-overlapping subtitles (y=1185..1445) and Reels/Shorts/TikTok safe margins (right >= 120px, bottom >= 470px).',
+    'Fill creative_direction with holistic_arc, persistent_entities (key visuals that stay across scenes instead of repeating), character_guide_role, and rule_flex_notes.',
     `Channel: ${ctx.channel}. Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}.`,
     `Topic: ${ctx.topic}`,
     `Total target duration: ${ctx.totalDuration.toFixed(1)} seconds (~${blockTarget} visual blocks).`,
@@ -373,9 +397,10 @@ function buildBlockDetailPrompt(ctx, visualTheme, block, prevDetail) {
     '5. typography: font_family, title_size (28-46), body_size (22-38), weight (bold|semibold|regular), alignment (left|center), text_color.',
     '6. transition_out: type (cut|fade|dissolve|smoothleft|smoothright|smoothup) and duration_sec (0 to 0.4).',
     isV2
-      ? `7. instant_visuals (CRITICAL FOR VERSION 2 — 3 to 5 rapid box-free visual beats inside this block, each 0.7s–1.4s): tie EACH beat to an exact trigger_phrase from spoken_segment. Choose visual_subject from (${INSTANT_VISUAL_SUBJECTS.join('|')}), container_style primarily "free_floating" or "subtle_halo" (use "micro_tag" or "clean_card" ONLY when truly needed), action from (${INSTANT_ACTIONS.join('|')}), position from (${INSTANT_POSITIONS.join('|')}), optional short callout_text (1-2 words in ${ctx.lang === 'tr' ? 'Turkish' : 'English'} or empty ""), and enter_ratio/exit_ratio (0.0..1.0). Never freeze one visual for 3 seconds—swap/transform visuals smoothly with every new spoken idea!`
-      : `7. instant_visuals (optional 2 to 4 concept-synced visual moments): trigger_phrase, visual_subject (${INSTANT_VISUAL_SUBJECTS.slice(0, 14).join('|')}), container_style (${INSTANT_CONTAINER_STYLES.join('|')}), action (${INSTANT_ACTIONS.join('|')}), position (${INSTANT_POSITIONS.join('|')}), enter_ratio, exit_ratio.`,
-    '8. director_note: one crisp sentence describing the full visual choreography of this time block.',
+      ? `7. instant_visuals (CRITICAL FOR VERSION 2 — 3 to 4 connected box-free visual beats): tie EACH beat to an exact trigger_phrase from spoken_segment. Choose visual_subject from (${INSTANT_VISUAL_SUBJECTS.join('|')}), container_style primarily "free_floating" or "subtle_halo", action from (${INSTANT_ACTIONS.join('|')}), position from (${INSTANT_POSITIONS.slice(0, 7).join('|')}). SINGLE-ENTRY PERSISTENCE: do NOT repeat the same icon popping in/out across the video; set persist_on_stage=true for core concepts so they remain visible while new ideas enter adjacent zones and connect via connects_from + optional short relation_label! You may flex rigid templates whenever holistic story continuity demands it while keeping y=1185..1445 subtitles clear.`
+      : `7. instant_visuals (optional 2 to 4 concept-synced persistent visual moments): trigger_phrase, visual_subject (${INSTANT_VISUAL_SUBJECTS.slice(0, 14).join('|')}), container_style (${INSTANT_CONTAINER_STYLES.join('|')}), action (${INSTANT_ACTIONS.join('|')}), position (${INSTANT_POSITIONS.slice(0, 7).join('|')}), persist_on_stage, connects_from.`,
+    '8. narrative_links: specify carry_from_prev (which prior visual stays on stage), relation_label (brief connector word), character_interaction (how the narrator character points to/explains this visual), and rule_flex_choice (any creative template break used for story cohesion).',
+    '9. director_note: one crisp sentence describing the full visual choreography of this time block.',
     'Return valid JSON only.'
   ].join('\n');
 }
@@ -735,6 +760,9 @@ function buildLocalInstantVisuals(block, lang) {
       action: actionForSubject(subject, i),
       position: posCycle[(posOffset + i) % posCycle.length],
       callout_text: (i % 2 === 1 && keyWord) ? keyWord.toUpperCase().slice(0, 14) : '',
+      persist_on_stage: true,
+      connects_from: i > 0 ? prevSubject : '',
+      relation_label: '',
       enter_ratio: enterRatio,
       exit_ratio: exitRatio
     });
@@ -755,7 +783,6 @@ function normalizeInstantVisuals(rawList, block, lang) {
     const subject = INSTANT_VISUAL_SUBJECTS.includes(rawSubj)
       ? rawSubj
       : inferInstantSubject(`${rawSubj} ${phrase}`, null, i, prevSubject);
-    prevSubject = subject;
     const enterRaw = Number(item.enter_ratio);
     const exitRaw = Number(item.exit_ratio);
     const defEnter = round2(i / list.length);
@@ -767,11 +794,15 @@ function normalizeInstantVisuals(rawList, block, lang) {
       visual_subject: subject,
       container_style: pickAllowed(item.container_style, INSTANT_CONTAINER_STYLES, i % 2 === 0 ? 'free_floating' : 'subtle_halo'),
       action: pickAllowed(item.action, INSTANT_ACTIONS, actionForSubject(subject, i)),
-      position: pickAllowed(item.position, INSTANT_POSITIONS, 'center'),
+      position: pickAllowed(item.position, INSTANT_POSITIONS, 'center_hero'),
       callout_text: String(item.callout_text || '').replace(/\s+/g, ' ').trim().slice(0, 22),
+      persist_on_stage: item.persist_on_stage !== false,
+      connects_from: String(item.connects_from || (i > 0 ? prevSubject : '')).trim().toLowerCase().slice(0, 32),
+      relation_label: String(item.relation_label || '').replace(/\s+/g, ' ').trim().slice(0, 16),
       enter_ratio,
       exit_ratio
     });
+    prevSubject = subject;
   }
   return clean.length >= 2 ? clean : fb;
 }
@@ -850,6 +881,16 @@ function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
   };
 
   const instant_visuals = normalizeInstantVisuals(src.instant_visuals, block, ctx.lang);
+  const linksSrc = src.narrative_links && typeof src.narrative_links === 'object' ? src.narrative_links : {};
+  const prevHeroSubj = prevDetail && Array.isArray(prevDetail.instant_visuals) && prevDetail.instant_visuals.length
+    ? prevDetail.instant_visuals[prevDetail.instant_visuals.length - 1].visual_subject
+    : '';
+  const narrative_links = {
+    carry_from_prev: String(linksSrc.carry_from_prev || prevHeroSubj || '').trim().toLowerCase().slice(0, 32),
+    relation_label: String(linksSrc.relation_label || '').replace(/\s+/g, ' ').trim().slice(0, 18),
+    character_interaction: String(linksSrc.character_interaction || (ctx.lang === 'tr' ? 'Karakter aktif görseli işaret edip açıklıyor' : 'Character guides and points to the active visual')).replace(/\s+/g, ' ').trim().slice(0, 120),
+    rule_flex_choice: String(linksSrc.rule_flex_choice || '').replace(/\s+/g, ' ').trim().slice(0, 120)
+  };
 
   return {
     index: block.index,
@@ -860,6 +901,7 @@ function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
     layout,
     elements,
     instant_visuals,
+    narrative_links,
     text_layers,
     emphasis,
     typography,
@@ -1010,6 +1052,13 @@ async function generateVisualStoryboard(opts) {
     prevDetail = normalized;
   }
 
+  const rawCreative = rawBeatMap && rawBeatMap.creative_direction && typeof rawBeatMap.creative_direction === 'object'
+    ? rawBeatMap.creative_direction
+    : {};
+  const persistentEntities = Array.isArray(rawCreative.persistent_entities) && rawCreative.persistent_entities.length
+    ? rawCreative.persistent_entities.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean).slice(0, 5)
+    : [...new Set(detailedBlocks.map((b) => b.instant_visuals && b.instant_visuals[0] && b.instant_visuals[0].visual_subject).filter(Boolean))].slice(0, 4);
+
   const storyboard = {
     version: '1.0',
     visual_style: visualStyle,
@@ -1019,6 +1068,12 @@ async function generateVisualStoryboard(opts) {
     lang,
     total_duration_sec: ctx.totalDuration,
     source: (pass1Gemini || detailGeminiCount > 0) ? 'gemini_multipass' : 'local_fallback',
+    creative_direction: {
+      holistic_arc: String(rawCreative.holistic_arc || (lang === 'tr' ? 'Tek sefer girişli, kalıcı ve karakter rehberliğinde bağlantılı anlatı' : 'Single-entry persistent visuals guided by the narrator character')).trim().slice(0, 220),
+      persistent_entities: persistentEntities,
+      character_guide_role: String(rawCreative.character_guide_role || (lang === 'tr' ? 'Ana anlatıcı rehber karakter' : 'Primary narrator guide connecting visuals')).trim().slice(0, 140),
+      rule_flex_notes: String(rawCreative.rule_flex_notes || 'Flexible holistic scene pacing within 9:16 safe bounds').trim().slice(0, 220)
+    },
     pass_stats: {
       pass1_gemini: pass1Gemini,
       detail_passes: detailedBlocks.length,
