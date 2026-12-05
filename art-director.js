@@ -140,6 +140,21 @@ const STAGE_LAYOUTS = Object.freeze([
   'spotlight_focus'
 ]);
 
+const COMPOSITION_MODES = Object.freeze([
+  'hero_center_open',
+  'kinetic_type_lead',
+  'split_versus',
+  'editorial_offset',
+  'focus_callout'
+]);
+
+const ACTION_TAG_KINDS = Object.freeze([
+  'status',
+  'warning',
+  'result',
+  'direction'
+]);
+
 const CAMERA_MOTIONS = Object.freeze([
   'slow_push_in',
   'gentle_drift_left',
@@ -173,12 +188,24 @@ const ART_DIRECTION_SCHEMA = Object.freeze({
         properties: {
           index: { type: 'INTEGER' },
           stage_layout: { type: 'STRING' },
+          composition_mode: { type: 'STRING' },
           camera_motion: { type: 'STRING' },
           scene_accent: { type: 'STRING' },
           scene_bg_tint: { type: 'STRING' },
           hero_motif: { type: 'STRING' },
           support_motif: { type: 'STRING' },
           callout_badge: { type: 'STRING' },
+          action_tags: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                text: { type: 'STRING' },
+                kind: { type: 'STRING' }
+              },
+              required: ['text', 'kind']
+            }
+          },
           visual_focus_note: { type: 'STRING' }
         },
         required: ['index', 'stage_layout', 'camera_motion', 'hero_motif']
@@ -333,6 +360,25 @@ function inferRichMotifFromText(text) {
   return 'smart_emblem';
 }
 
+function inferActionTags(text, index, total, calloutBadge) {
+  const s = String(text || '');
+  const tags = [];
+  const badge = String(calloutBadge || '').trim();
+  if (/\b(myth|efsane|yanlış|false|trap|tuzak|trick|kandır|illusion|yanılgı|danger|uyarı|warning|stop)\b/i.test(s)) {
+    tags.push({ text: badge || 'YANILGI', kind: 'warning' });
+    if (/\b(fact|gerçek|truth|actually|aslında)\b/i.test(s)) {
+      tags.push({ text: 'GERÇEK', kind: 'result' });
+    }
+  } else if (/\b(result|sonuç|therefore|demek ki|so |cause|etki|saves|protects|korur|sağlar)\b/i.test(s) || index === total - 1) {
+    tags.push({ text: badge || 'SONUÇ', kind: 'result' });
+  } else if (/\b(how|nasıl|step|adım|then|sonra|next|shifts|değiş|çeker|yönlendir)\b/i.test(s)) {
+    tags.push({ text: badge || 'YÖNLENDİRME', kind: 'direction' });
+  } else {
+    tags.push({ text: badge || `SAHNE 0${index + 1}`, kind: 'status' });
+  }
+  return tags.slice(0, 2);
+}
+
 function buildLocalArtDirection(opts) {
   const options = opts || {};
   const channel = String(options.channel || 'therapy').toLowerCase();
@@ -350,6 +396,7 @@ function buildLocalArtDirection(opts) {
   const palette = ensureReadablePalette(preset, presetId);
 
   const stageCycle = ['immersive_hero', 'floating_editorial', 'split_showcase', 'spotlight_focus'];
+  const compCycle = ['kinetic_type_lead', 'hero_center_open', 'editorial_offset', 'focus_callout', 'split_versus'];
   const camCycle = ['slow_push_in', 'parallax_depth', 'gentle_drift_right', 'pulse_zoom', 'gentle_drift_left'];
   const sceneAccentCycle = [palette.accent_primary, palette.accent_secondary, '#FACC15', palette.accent_primary];
 
@@ -368,6 +415,7 @@ function buildLocalArtDirection(opts) {
     const hero = inferRichMotifFromText(txt);
     const isComparison = /\b(vs|myth|fact|compare|efsane|gerçek|karşılaştır)\b/i.test(txt);
     const stageLayout = isComparison ? 'split_showcase' : stageCycle[i % stageCycle.length];
+    const compositionMode = isComparison ? 'split_versus' : compCycle[i % compCycle.length];
     const support = hero === 'heart_pulse'
       ? 'sound_waves'
       : hero === 'bee_honey'
@@ -375,17 +423,20 @@ function buildLocalArtDirection(opts) {
         : hero === 'eye_perception'
           ? 'brain_signal'
           : (stageLayout === 'split_showcase' ? 'comparison_bars' : 'process_timeline');
+    const calloutBadge = inferCalloutBadge(txt, i, count);
 
     scenes.push({
       index: i,
       stage_layout: stageLayout,
+      composition_mode: compositionMode,
       camera_motion: camCycle[i % camCycle.length],
       scene_accent: sceneAccentCycle[i % sceneAccentCycle.length],
       scene_bg_tint: i % 2 === 0 ? palette.bg_primary : palette.bg_secondary,
       hero_motif: hero,
       support_motif: support,
-      callout_badge: inferCalloutBadge(txt, i, count),
-      visual_focus_note: `${preset.label} atmosferinde ${stageLayout} katmanlı sahne kurgusu.`
+      callout_badge: calloutBadge,
+      action_tags: inferActionTags(txt, i, count, calloutBadge),
+      visual_focus_note: `${preset.label} atmosferinde şablonsuz ${compositionMode} sahne kurgusu.`
     });
   }
 
@@ -420,7 +471,9 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang) {
     '  * vibrant_pop (efsane vs gerçek, ikna/iletişim hileleri, trafik, şaşırtıcı karşılaştırmalar)',
     '  * clean_studio_light (yalnızca çok sakin/ferah huzur konularında)',
     '- bg_texture seçenekleri: aurora_glow, tech_grid, cinematic_spotlight, editorial_waves, radial_rays, floating_bokeh.',
-    '- Her sahne için stage_layout çeşitlendir (ardışık aynı kutu düzenine düşme): immersive_hero, split_showcase, floating_editorial, spotlight_focus.',
+    '- SABİT KUTU ŞABLONUNDAN KAÇIN! Her sahne için özgür composition_mode çeşitlendir (ardışık aynı yerleşime düşme): hero_center_open, kinetic_type_lead, split_versus, editorial_offset, focus_callout.',
+    '- Her sahne için stage_layout: immersive_hero, split_showcase, floating_editorial, spotlight_focus.',
+    '- action_tags: sahne aksiyonuna eşlik eden 1-2 kısa etiket ({ text: "max 16 karakter", kind: "status|warning|result|direction" }).',
     '- camera_motion seçenekleri: slow_push_in, gentle_drift_left, gentle_drift_right, parallax_depth, pulse_zoom.',
     '- hero_motif ve support_motif için konuya tam uyan motif seç: heart_pulse, cosmos_space, money_growth, sleep_moon, traffic_scene, bee_honey, honeycomb, shield_protect, comparison_bars, process_timeline, water_molecule, eye_perception, brain_signal, clock_anim, lightbulb, word_speech, sound_waves, character, arrow, badge.',
     '- callout_badge en fazla 2-3 kelimelik (max 16 karakter) vurucu görsel rozet olsun (ör. "BPM SENKRON", "%99 ETKİ", "3000 YIL", "GERÇEK").',
@@ -469,6 +522,9 @@ async function directVisualArt(opts) {
       const stageLayout = STAGE_LAYOUTS.includes(String(g.stage_layout || '').trim())
         ? String(g.stage_layout).trim()
         : fbScene.stage_layout;
+      const compositionMode = COMPOSITION_MODES.includes(String(g.composition_mode || '').trim())
+        ? String(g.composition_mode).trim()
+        : fbScene.composition_mode;
       const cameraMotion = CAMERA_MOTIONS.includes(String(g.camera_motion || '').trim())
         ? String(g.camera_motion).trim()
         : fbScene.camera_motion;
@@ -477,15 +533,25 @@ async function directVisualArt(opts) {
       const heroMotif = String(g.hero_motif || '').trim() || fbScene.hero_motif;
       const supportMotif = String(g.support_motif || '').trim() || fbScene.support_motif;
       const badge = String(g.callout_badge || '').replace(/\s+/g, ' ').trim().slice(0, 18) || fbScene.callout_badge;
+      const rawTags = Array.isArray(g.action_tags) ? g.action_tags : [];
+      const cleanTags = rawTags
+        .filter((tg) => tg && String(tg.text || '').trim())
+        .slice(0, 2)
+        .map((tg) => ({
+          text: String(tg.text).replace(/\s+/g, ' ').trim().slice(0, 18),
+          kind: ACTION_TAG_KINDS.includes(String(tg.kind || '').trim()) ? String(tg.kind).trim() : 'status'
+        }));
       return {
         index: i,
         stage_layout: stageLayout,
+        composition_mode: compositionMode,
         camera_motion: cameraMotion,
         scene_accent: sceneAccent,
         scene_bg_tint: sceneTint,
         hero_motif: heroMotif,
         support_motif: supportMotif,
         callout_badge: badge,
+        action_tags: cleanTags.length ? cleanTags : fbScene.action_tags,
         visual_focus_note: String(g.visual_focus_note || fbScene.visual_focus_note).trim()
       };
     });
@@ -516,12 +582,15 @@ module.exports = {
   THEME_PRESETS,
   BG_TEXTURES,
   STAGE_LAYOUTS,
+  COMPOSITION_MODES,
+  ACTION_TAG_KINDS,
   CAMERA_MOTIONS,
   ART_DIRECTION_SCHEMA,
   contrastRatio,
   ensureReadablePalette,
   pickPresetForTopic,
   inferRichMotifFromText,
+  inferActionTags,
   buildLocalArtDirection,
   directVisualArt,
   saveArtDirection

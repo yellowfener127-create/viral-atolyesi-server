@@ -35,6 +35,17 @@ const SAFE_ZONES = Object.freeze({
   bottomMargin: 512
 });
 
+const FREEFORM_SAFE_BOUNDS = Object.freeze({
+  xMin: 64,
+  xMax: 960,
+  yMin: 376,
+  yMax: 1440,
+  width: 896,
+  height: 1064,
+  rightMargin: 120,
+  bottomMargin: 480
+});
+
 const REQUIRED_PACKAGES = Object.freeze([
   'remotion',
   '@remotion/bundler',
@@ -93,6 +104,71 @@ function checkRemotionAvailability() {
 
 function normalizeToken(word) {
   return String(word || '').toLowerCase().replace(/[^0-9a-zçğıöşü]+/gi, '');
+}
+
+/**
+ * Konuşma kelimelerini 3–5 kelimelik akıcı kinetik cümle gruplarına böler;
+ * kelime zaman damgaları (spokenFrame) varsa geçişleri konuşmaya kilitler.
+ */
+function chunkTokensForKineticFlow(tokens, durationInFrames, fps) {
+  const list = Array.isArray(tokens) ? tokens : [];
+  const totalF = Math.max(15, Number(durationInFrames) || 60);
+  if (!list.length) return [];
+
+  // 3–5 kelimelik okunaklı gruplar oluştur (noktalama sonlarında doğal kırılım)
+  const rawChunks = [];
+  let cur = [];
+  for (let i = 0; i < list.length; i++) {
+    const tok = list[i];
+    cur.push(tok);
+    const endsSentence = /[.!?;:,…]$/.test(String(tok.word || ''));
+    const remain = list.length - 1 - i;
+    if (cur.length >= 4 || (cur.length >= 3 && endsSentence) || (cur.length >= 3 && remain === 2)) {
+      rawChunks.push(cur);
+      cur = [];
+    }
+  }
+  if (cur.length) {
+    if (rawChunks.length && cur.length === 1 && rawChunks[rawChunks.length - 1].length <= 4) {
+      rawChunks[rawChunks.length - 1].push(cur[0]);
+    } else {
+      rawChunks.push(cur);
+    }
+  }
+
+  const n = rawChunks.length;
+  const minSpan = Math.min(18, Math.floor(totalF / Math.max(1, n)));
+  const starts = [0];
+  for (let c = 1; c < n; c++) {
+    const firstTok = rawChunks[c][0];
+    const spokenF = firstTok && Number.isFinite(firstTok.spokenFrame) ? firstTok.spokenFrame : null;
+    const evenF = Math.round((totalF * c) / n);
+    let candidate = spokenF != null ? spokenF : evenF;
+    const minAllowed = starts[c - 1] + minSpan;
+    const maxAllowed = totalF - (n - c) * minSpan;
+    candidate = Math.max(minAllowed, Math.min(maxAllowed, candidate));
+    starts.push(candidate);
+  }
+
+  return rawChunks.map((chunkTokens, idx) => {
+    const fromFrame = starts[idx];
+    const toFrame = idx === n - 1 ? totalF : starts[idx + 1];
+    const localTokens = chunkTokens.map((tok, tIdx) => {
+      const relAppear = tok.isHighlighted
+        ? Math.max(0, Math.min(Math.max(2, toFrame - fromFrame - 4), (tok.appearFrame || 0) - fromFrame))
+        : 0;
+      return Object.assign({}, tok, {
+        chunkAppearFrame: tok.isHighlighted ? (tok.audioSynced ? relAppear : Math.min(10, tIdx * 3)) : 0
+      });
+    });
+    return {
+      index: idx,
+      fromFrame,
+      toFrame,
+      durationInFrames: Math.max(8, toFrame - fromFrame),
+      tokens: localTokens
+    };
+  });
 }
 
 /**
@@ -161,21 +237,29 @@ function buildRemotionProps(storyboard, opts) {
     let timingCursor = 0;
     const tokens = words.map((w) => {
       const norm = normalizeToken(w);
-      const isHighlighted = Boolean(norm && hlSet.has(norm));
+      const isNumber = /\d/.test(w);
+      const isHighlighted = Boolean((norm && hlSet.has(norm)) || isNumber);
       let appearFrame = 0;
+      let spokenFrame = null;
       let audioSynced = false;
-      if (isHighlighted) {
-        let hit = null;
-        if (wordTimings.length && norm) {
-          for (let k = timingCursor; k < wordTimings.length; k++) {
-            if (wordTimings[k].norm === norm) {
-              hit = wordTimings[k];
-              timingCursor = k + 1;
-              break;
-            }
+
+      let hit = null;
+      if (wordTimings.length && norm) {
+        for (let k = timingCursor; k < wordTimings.length; k++) {
+          if (wordTimings[k].norm === norm) {
+            hit = wordTimings[k];
+            timingCursor = k + 1;
+            break;
           }
-          if (!hit) hit = wordTimings.find((wt) => wt.norm === norm) || null;
         }
+        if (!hit) hit = wordTimings.find((wt) => wt.norm === norm) || null;
+      }
+      if (hit) {
+        const sec = Math.max(0, Math.min((durationInFrames / fps) - 0.12, hit.localStart - 0.04));
+        spokenFrame = Math.round(sec * fps);
+      }
+
+      if (isHighlighted) {
         if (hit) {
           const sec = Math.max(0.05, Math.min((durationInFrames / fps) - 0.15, hit.localStart - 0.06));
           appearFrame = Math.round(sec * fps);
@@ -185,8 +269,10 @@ function buildRemotionProps(storyboard, opts) {
         }
         hlOrder++;
       }
-      return { word: w, isHighlighted, appearFrame, audioSynced };
+      return { word: w, isHighlighted, isNumber, appearFrame, spokenFrame, audioSynced };
     });
+
+    const phraseChunks = chunkTokensForKineticFlow(tokens, durationInFrames, fps);
 
     const sceneAccent = artScene.scene_accent || theme.accent_color;
     const resolvedEls = storyboardRenderer.resolveBlockIllustrations(b);
@@ -218,11 +304,13 @@ function buildRemotionProps(storyboard, opts) {
       duration_sec: b.duration_sec,
       zone: (b.layout && b.layout.zone) || 'center',
       stage_layout: artScene.stage_layout || 'immersive_hero',
+      composition_mode: artScene.composition_mode || 'hero_center_open',
       camera_motion: artScene.camera_motion || 'parallax_depth',
       card_type: (b.layout && b.layout.card_type) || 'diagram_stage',
       accent_color: sceneAccent,
       scene_bg_tint: artScene.scene_bg_tint || theme.bg_secondary,
       callout_badge: artScene.callout_badge || '',
+      action_tags: Array.isArray(artScene.action_tags) ? artScene.action_tags : [],
       card_color: theme.surface_bg,
       top_text: String((b.text_layers && b.text_layers.top_text) || '').trim().slice(0, 44),
       bottom_text: String((b.text_layers && b.text_layers.bottom_text) || '').trim().slice(0, 44),
@@ -230,6 +318,7 @@ function buildRemotionProps(storyboard, opts) {
       highlight_text: theme.highlight_text,
       highlight_style: emp.style || 'pill_accent',
       tokens,
+      phraseChunks,
       illustrations
     };
   });
@@ -408,11 +497,13 @@ module.exports = {
   OUT_W,
   OUT_H,
   SAFE_ZONES,
+  FREEFORM_SAFE_BOUNDS,
   COMPOSITION_ID,
   ENTRY_POINT,
   REQUIRED_PACKAGES,
   detectBrowserExecutable,
   checkRemotionAvailability,
+  chunkTokensForKineticFlow,
   buildRemotionProps,
   renderRemotionStoryboard,
   renderRemotionStillJpg

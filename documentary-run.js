@@ -1016,9 +1016,14 @@ async function produceRecipe(opts, config, deps) {
   fs.writeFileSync(assFile, timeline.buildAss(cues, hook), 'utf8');
   const escaped = assFile.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
   const graded = path.join(dir, 'graded.mp4');
+  // Remotion modunda dinamik/vurgulu kinetik tipografi doğrudan sahnenin içine gömülü çizildiği için
+  // üstüne ayrıca ikinci bir sabit ASS altyazı kutusu basılmaz (diğer tüm modlar ASS altyazıyı korur).
+  const gradeVf = appliedVariation.remotion_used
+    ? `eq=gamma=${Number(config.grade_gamma) || 1.06},noise=alls=${Number(config.grain) || 3}:allf=t`
+    : `eq=gamma=${Number(config.grade_gamma) || 1.06},noise=alls=${Number(config.grain) || 3}:allf=t,subtitles='${escaped}'`;
   await ffmpeg(ffmpegBin, [
     '-y', '-i', withVoice,
-    '-vf', `eq=gamma=${Number(config.grade_gamma) || 1.06},noise=alls=${Number(config.grain) || 3}:allf=t,subtitles='${escaped}'`,
+    '-vf', gradeVf,
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
     '-c:a', 'copy', '-movflags', '+faststart', graded
   ]);
