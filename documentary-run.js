@@ -17,6 +17,7 @@ const vectorCardAnimator = require('./vector-card-animator');
 const visualStoryboard = require('./visual-storyboard');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
+const voiceTempoPlan = require('./voice-tempo-plan');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -455,6 +456,35 @@ async function produceRecipe(opts, config, deps) {
         storyboardSummary.audio_sync = builtStoryboard.audio_sync;
       }
       console.log(`[belgesel] görsel hikâye ses senkronu tamamlandı (yöntem=${synced.method}, süre=${synced.totalDuration.toFixed(2)}s, vurgulanan=${synced.syncedHighlightsCount})`);
+    }
+  }
+  let voiceTempoSummary = null;
+  const wantVoiceTempoPlan = opts.voiceTempoPlan === true || (opts.voiceTempoPlan !== false && (opts.ttsModel === 'eleven_v3' || renderMode === 'storyboard_anim' || renderMode === 'remotion'));
+  if (wantVoiceTempoPlan) {
+    try {
+      const vtPlan = await voiceTempoPlan.generateVoiceTempoPlan({
+        topic: subject,
+        scenes: plan.scenes,
+        storyboard: builtStoryboard || undefined,
+        totalDuration: spokenDur,
+        channel: selected,
+        lang: language,
+        apiKey: opts.geminiKey,
+        askJson: deps.askGeminiJson
+      });
+      voiceTempoPlan.saveVoiceTempoPlan(dir, vtPlan);
+      voiceTempoSummary = {
+        model_id: vtPlan.model_id,
+        source: vtPlan.source,
+        segments: vtPlan.segments.length,
+        speed_range: vtPlan.speed_range,
+        file_json: 'voice_tempo_plan.json',
+        file_md: 'voice_tempo_plan.md'
+      };
+      console.log(`[belgesel] ElevenLabs v3 ses/tempo planı hazır (parça=${vtPlan.segments.length}, hız=${vtPlan.speed_range.min}-${vtPlan.speed_range.max}x, kaynak=${vtPlan.source})`);
+    } catch (err) {
+      const msg = String(err && err.message || 'ses/tempo planı').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 160);
+      console.warn(`[belgesel] ses/tempo planı atlandı: ${msg}`);
     }
   }
   const vectorPlan = renderMode === 'vector_card'
@@ -1083,6 +1113,7 @@ async function produceRecipe(opts, config, deps) {
     intro_video: usedIntroName || undefined,
     variation: variationSummary,
     visual_storyboard: storyboardSummary || undefined,
+    voice_tempo_plan: voiceTempoSummary || undefined,
     reddit: reddit ? { id: reddit.id, subreddit: reddit.subreddit, title: reddit.title, score: reddit.score } : null
   };
 }

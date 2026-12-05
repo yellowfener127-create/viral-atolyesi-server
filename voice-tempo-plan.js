@@ -1,0 +1,795 @@
+'use strict';
+
+/**
+ * Gemini ElevenLabs v3 Odaklı "Uzun Ses, Tonlama ve Tempo Planı" Modülü.
+ *
+ * Mevcut TTS sentez hattını veya FFmpeg/Remotion akışını bozmadan, verilen senaryo
+ * ve/veya görsel hikâye senaryosu (storyboard) için sahne/blok bazlı ayrıntılı
+ * seslendirme yönetimi üretir:
+ *   Pass 1 — Genel ses yayı (vocal arc), dramatik roller ve sahne bazlı tempo haritası.
+ *   Pass 2 — Her sahne/konuşma bloğu için ElevenLabs v3 uyumlu metin etiketleri ([curious],
+ *            [pauses], [excited], [serious] vb.), konuşma hızı (0.82–1.18), stability/style,
+ *            vurgulanacak kilit kelimeler ve nefes/duraklama süreleri.
+ *   Pass 3 — Monotonluk önleme, altyazı/Remotion zamanlama senkronu doğrulaması ve
+ *            JSON + okunabilir Markdown kaydı.
+ *
+ * Gemini anahtarı yoksa veya kota/hata oluşursa yerel kural motoru noktalama, soru/ünlem,
+ * sayı/vurgu ve anlatım konumuna göre doğal, çeşitlendirilmiş bir v3 planı üretir.
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const ELEVENLABS_V3_MODEL = 'eleven_v3';
+
+const ALLOWED_V3_TAGS = Object.freeze([
+  'curious',
+  'excited',
+  'amazed',
+  'whispers',
+  'serious',
+  'calm',
+  'warm',
+  'thoughtful',
+  'dramatic',
+  'urgent',
+  'playful',
+  'intrigued',
+  'confident',
+  'reflective',
+  'pauses',
+  'short pause',
+  'long pause',
+  'sighs',
+  'inhales',
+  'slowly',
+  'quietly',
+  'emphatic'
+]);
+
+const EMOTION_TONES = Object.freeze({
+  curious: 'Meraklı ve Sürükleyici',
+  suspenseful: 'Gerilimli ve Beklenti Yaratan',
+  amazed: 'Şaşkın ve Hayret Verici',
+  energetic: 'Enerjik ve Hızlı Akışlı',
+  calm_explanatory: 'Sakin, Net ve Açıklayıcı',
+  dramatic_serious: 'Dramatik, Ağır ve Vurgulu',
+  warm_reflective: 'Sıcak ve Düşündürücü',
+  punchy_closer: 'Keskin ve Akılda Kalıcı Kapanış'
+});
+
+const PACING_MODES = Object.freeze({
+  fast_hook: { label: 'Hızlı Kanca Girişi', speed: 1.09, pauseBefore: 0.0, pauseAfter: 0.14 },
+  accelerating_curiosity: { label: 'Merakla Hızlanan Tempo', speed: 1.11, pauseBefore: 0.06, pauseAfter: 0.12 },
+  steady_clear: { label: 'Dengeli ve Akıcı Açıklama', speed: 1.0, pauseBefore: 0.1, pauseAfter: 0.16 },
+  slow_emphasis: { label: 'Kritik Vurguda Yavaşlatma', speed: 0.9, pauseBefore: 0.16, pauseAfter: 0.24 },
+  dramatic_pause_reveal: { label: 'Dramatik Duraklama ve Açılım', speed: 0.88, pauseBefore: 0.22, pauseAfter: 0.28 },
+  crisp_closer: { label: 'Net ve Etkili Kapanış', speed: 0.95, pauseBefore: 0.14, pauseAfter: 0.1 }
+});
+
+const CHANNEL_BASELINES = Object.freeze({
+  therapy: {
+    style_note: 'Net, güven veren, merak uyandıran öğretici sunum; şaşırtıcı bilgi anında canlanır, kritik açıklamada nefes açar.',
+    base_speed: 1.0,
+    base_stability: 0.5,
+    base_similarity: 0.82,
+    base_style: 0.45
+  },
+  chaos: {
+    style_note: 'Dinamik, canlı, izleyiciyle doğrudan konuşan iletişim/ikna temposu; hızlı kanca, keskin vurgu ve kontrastlı duraklamalar.',
+    base_speed: 1.06,
+    base_stability: 0.0,
+    base_similarity: 0.78,
+    base_style: 0.68
+  },
+  epoch: {
+    style_note: 'Sinematik, derin ve gerilimli hikâye anlatımı; merak anında hafif hızlanma, dönüm noktasında ağır ve dramatik duraklama.',
+    base_speed: 0.94,
+    base_stability: 0.5,
+    base_similarity: 0.82,
+    base_style: 0.42
+  }
+});
+
+const ARC_PASS_SCHEMA = Object.freeze({
+  type: 'OBJECT',
+  properties: {
+    arc_summary: { type: 'STRING' },
+    voice_direction_overview: { type: 'STRING' },
+    base_speed: { type: 'NUMBER' },
+    segments: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          index: { type: 'INTEGER' },
+          dramatic_role: { type: 'STRING' },
+          emotion_tone: { type: 'STRING' },
+          pacing_mode: { type: 'STRING' },
+          target_speed: { type: 'NUMBER' },
+          brief_reason: { type: 'STRING' }
+        },
+        required: ['index', 'dramatic_role', 'emotion_tone', 'pacing_mode', 'target_speed']
+      }
+    }
+  },
+  required: ['arc_summary', 'segments']
+});
+
+const SEGMENT_DETAIL_SCHEMA = Object.freeze({
+  type: 'OBJECT',
+  properties: {
+    emotion_tone: { type: 'STRING' },
+    pacing_mode: { type: 'STRING' },
+    speed: { type: 'NUMBER' },
+    v3_stability: { type: 'NUMBER' },
+    similarity_boost: { type: 'NUMBER' },
+    style: { type: 'NUMBER' },
+    pause_before_sec: { type: 'NUMBER' },
+    pause_after_sec: { type: 'NUMBER' },
+    v3_audio_tags: { type: 'ARRAY', items: { type: 'STRING' } },
+    v3_tagged_text: { type: 'STRING' },
+    emphasis_words: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          word: { type: 'STRING' },
+          delivery: { type: 'STRING' }
+        },
+        required: ['word', 'delivery']
+      }
+    },
+    director_note: { type: 'STRING' }
+  },
+  required: ['emotion_tone', 'pacing_mode', 'speed', 'v3_tagged_text', 'emphasis_words', 'director_note']
+});
+
+function clamp(val, min, max, fallback) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+/**
+ * ElevenLabs v3 kararlılık (stability) değerini resmi v3 kademelerine (0.0 Creative, 0.5 Natural, 1.0 Robust) hizalar.
+ */
+function snapV3Stability(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0.5;
+  if (n < 0.28) return 0.0;
+  if (n > 0.78) return 1.0;
+  return 0.5;
+}
+
+function normalizeEmotionTone(raw) {
+  const key = String(raw || '').trim().toLowerCase();
+  if (EMOTION_TONES[key]) return key;
+  if (/suspens|gerilim|tense|mystery/.test(key)) return 'suspenseful';
+  if (/amaz|shock|surpris|şaşkın|hayret/.test(key)) return 'amazed';
+  if (/energ|fast|hızlı|canlı|excit/.test(key)) return 'energetic';
+  if (/dramat|serious|ağır|ciddi|dark/.test(key)) return 'dramatic_serious';
+  if (/warm|reflect|sıcak|düşün/.test(key)) return 'warm_reflective';
+  if (/close|punch|kapan|final/.test(key)) return 'punchy_closer';
+  if (/explain|calm|sakin|açıkla|clear/.test(key)) return 'calm_explanatory';
+  return 'curious';
+}
+
+function normalizePacingMode(raw) {
+  const key = String(raw || '').trim().toLowerCase();
+  if (PACING_MODES[key]) return key;
+  if (/hook|kanca/.test(key)) return 'fast_hook';
+  if (/accel|fast|quick|hızlan|curios/.test(key)) return 'accelerating_curiosity';
+  if (/dramat|pause|reveal|durak|açılım/.test(key)) return 'dramatic_pause_reveal';
+  if (/slow|empha|yavaş|vurgu|kritik/.test(key)) return 'slow_emphasis';
+  if (/close|final|kapan/.test(key)) return 'crisp_closer';
+  return 'steady_clear';
+}
+
+function sanitizeV3Tags(rawTags) {
+  const list = Array.isArray(rawTags) ? rawTags : [];
+  const out = [];
+  for (const t of list) {
+    const clean = String(t || '').toLowerCase().replace(/[\[\]]+/g, '').replace(/\s+/g, ' ').trim();
+    if (!clean) continue;
+    if (ALLOWED_V3_TAGS.includes(clean) && !out.includes(clean)) {
+      out.push(clean);
+    }
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+/**
+ * ElevenLabs v3 ses etiketlerini ([curious], [pauses] vb.) temizleyerek
+ * altyazı ve Remotion kelime senkronuyla birebir uyumlu saf metni döndürür.
+ */
+function stripV3AudioTags(taggedText) {
+  return String(taggedText || '')
+    .replace(/\[[^\[\]]*\]/g, ' ')
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeWord(w) {
+  return String(w || '').toLowerCase().replace(/[^0-9a-zçğıöşü]+/gi, '');
+}
+
+/**
+ * Gemini'nin ürettiği v3_tagged_text içinde konuşma kelimelerinin bozulmadığından emin olur;
+ * eğer Gemini metni fazla değiştirdiyse orijinal konuşma metnine temiz v3 etiketlerini enjekte eder.
+ */
+function enforceSafeV3Text(candidateTagged, cleanSource, tags, pacingMode) {
+  const sourceClean = String(cleanSource || '').replace(/\s+/g, ' ').trim();
+  const cand = String(candidateTagged || '').replace(/\s+/g, ' ').trim();
+  const safeTags = sanitizeV3Tags(tags);
+
+  if (cand) {
+    // Yalnızca izinli v3 etiketlerini koru, bilinmeyen köşeli parantezleri ayıkla
+    const filtered = cand.replace(/\[([^\[\]]+)\]/g, (_m, inner) => {
+      const norm = String(inner || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      return ALLOWED_V3_TAGS.includes(norm) ? `[${norm}]` : '';
+    }).replace(/\s+/g, ' ').trim();
+
+    const srcWords = sourceClean.split(/\s+/).map(normalizeWord).filter(Boolean);
+    const candWords = stripV3AudioTags(filtered).split(/\s+/).map(normalizeWord).filter(Boolean);
+    if (srcWords.length > 0 && candWords.length > 0) {
+      const srcSet = new Set(srcWords);
+      let matched = 0;
+      for (const cw of candWords) if (srcSet.has(cw)) matched++;
+      const overlap = matched / Math.max(srcWords.length, candWords.length);
+      if (overlap >= 0.72) {
+        return filtered;
+      }
+    }
+  }
+
+  // Orijinal konuşma kelimelerini 1:1 koruyarak v3 etiketleri ve doğal nefes duraklamaları uygula
+  const leadTag = safeTags[0] ? `[${safeTags[0]}] ` : '';
+  let decorated = sourceClean;
+  if ((pacingMode === 'dramatic_pause_reveal' || pacingMode === 'slow_emphasis') && !/\[pauses\]/i.test(decorated)) {
+    const commaIdx = decorated.indexOf(',');
+    if (commaIdx > 6 && commaIdx < decorated.length - 6) {
+      decorated = `${decorated.slice(0, commaIdx + 1)} [short pause] ${decorated.slice(commaIdx + 1).trim()}`;
+    } else if (safeTags.includes('pauses')) {
+      decorated = `${decorated} [pauses]`;
+    }
+  }
+  return `${leadTag}${decorated}`.replace(/\s+/g, ' ').trim();
+}
+
+function pickKeyWords(text, preferredWords) {
+  const cleanWords = String(text || '').split(/\s+/).filter(Boolean);
+  const stop = new Set([
+    've', 'veya', 'ama', 'fakat', 'için', 'gibi', 'bir', 'bu', 'şu', 'o', 'da', 'de', 'ki', 'mi', 'mı', 'mu', 'mü', 'ile', 'çok', 'daha', 'en',
+    'the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'you', 'are', 'was', 'were', 'have', 'has', 'had', 'not', 'but', 'into', 'about', 'what', 'when', 'why', 'how'
+  ]);
+  const out = [];
+  const seen = new Set();
+
+  if (Array.isArray(preferredWords)) {
+    for (const item of preferredWords) {
+      const rawW = typeof item === 'string' ? item : (item && item.word);
+      const delivery = (item && typeof item === 'object' && item.delivery) ? String(item.delivery) : 'clear_stress';
+      const norm = normalizeWord(rawW);
+      if (!norm || seen.has(norm)) continue;
+      // Metinde gerçekten geçen kelimeyi koru
+      const actual = cleanWords.find((cw) => normalizeWord(cw) === norm);
+      if (actual) {
+        seen.add(norm);
+        out.push({ word: actual.replace(/^[.,!?;:"'()]+|[.,!?;:"'()]+$/g, ''), delivery });
+      }
+      if (out.length >= 4) break;
+    }
+  }
+
+  if (out.length < 2) {
+    const candidates = cleanWords
+      .map((w) => w.replace(/^[.,!?;:"'()]+|[.,!?;:"'()]+$/g, ''))
+      .filter((w) => {
+        const n = normalizeWord(w);
+        return n.length >= 4 && !stop.has(n) && !seen.has(n);
+      })
+      .sort((a, b) => (/\d/.test(b) ? 1 : 0) - (/\d/.test(a) ? 1 : 0) || b.length - a.length);
+    for (const c of candidates) {
+      const n = normalizeWord(c);
+      if (seen.has(n)) continue;
+      seen.add(n);
+      out.push({ word: c, delivery: /\d/.test(c) ? 'slow_and_heavy' : 'bright_punch' });
+      if (out.length >= 3) break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Giriş verisinden (storyboard.blocks[], scenes[] veya düz narration metni)
+ * konuşma bloklarını ve varsa görsel zaman sınırlarını çıkarır.
+ */
+function extractInputSegments(input) {
+  const opts = input || {};
+  const sbBlocks = Array.isArray(opts.storyboard && opts.storyboard.blocks) ? opts.storyboard.blocks : [];
+  if (sbBlocks.length) {
+    return sbBlocks.map((b, idx) => {
+      const spoken = String(
+        b.narration_excerpt ||
+        (b.text_layers && (b.text_layers.spoken_line || b.text_layers.body_text)) ||
+        ''
+      ).replace(/\s+/g, ' ').trim();
+      const startSec = Number.isFinite(Number(b.start_sec)) ? Number(b.start_sec) : null;
+      const endSec = Number.isFinite(Number(b.end_sec)) ? Number(b.end_sec) : null;
+      const durSec = Number(b.duration_sec) || (startSec != null && endSec != null ? Math.max(0.6, endSec - startSec) : null);
+      return {
+        index: idx,
+        spoken_text: spoken || `Sahne ${idx + 1}`,
+        visual_goal: String(b.visual_goal || (b.text_layers && b.text_layers.top_text) || '').trim(),
+        highlight_words: (b.emphasis && Array.isArray(b.emphasis.highlight_words)) ? b.emphasis.highlight_words : [],
+        start_sec: startSec,
+        end_sec: endSec,
+        duration_sec: durSec
+      };
+    });
+  }
+
+  const rawScenes = Array.isArray(opts.scenes) ? opts.scenes : [];
+  if (rawScenes.length) {
+    return rawScenes
+      .map((s) => (typeof s === 'string' ? { narration: s } : s))
+      .filter((s) => s && String(s.narration || s.text || '').trim())
+      .map((s, idx) => ({
+        index: idx,
+        spoken_text: String(s.narration || s.text || '').replace(/\s+/g, ' ').trim(),
+        visual_goal: String(s.visual_goal || s.image_prompt || '').slice(0, 140),
+        highlight_words: [],
+        start_sec: null,
+        end_sec: null,
+        duration_sec: null
+      }));
+  }
+
+  const narr = String(opts.narration || opts.story || opts.text || '').replace(/\s+/g, ' ').trim();
+  if (!narr) return [];
+  const sentences = narr.split(/(?<=[.!?…])\s+/).map((s) => s.trim()).filter(Boolean);
+  const grouped = sentences.length >= 2 ? sentences : [narr];
+  return grouped.map((line, idx) => ({
+    index: idx,
+    spoken_text: line,
+    visual_goal: '',
+    highlight_words: [],
+    start_sec: null,
+    end_sec: null,
+    duration_sec: null
+  }));
+}
+
+/**
+ * Yerel Kural Motoru (Gemini anahtarı yoksa veya kota/hata durumunda devreye girer).
+ * Noktalama (?, !, ...), sayısal vurgular, şaşkınlık/uyarı kelimeleri ve anlatım konumuna göre
+ * tekdüze olmayan, ElevenLabs v3 uyumlu tempo + tonlama + duraklama planı üretir.
+ */
+function buildRuleBasedSegment(seg, index, total, channel) {
+  const base = CHANNEL_BASELINES[channel] || CHANNEL_BASELINES.therapy;
+  const text = seg.spoken_text || '';
+  const hasQuestion = /\?/.test(text);
+  const hasExclaim = /!/.test(text);
+  const hasEllipsis = /\.\.\.|…|—/.test(text);
+  const hasNumber = /\b\d+(?:[.,]\d+)?%?\b/.test(text);
+  const hasSurprise = /\b(actually|never|secret|myth|wrong|shocking|hidden|trillion|ancient|aslında|gizli|efsane|yanlış|şaşırtıcı|inanılmaz|hiç|sır|yanılgı|tuzak)\b/i.test(text);
+  const hasCaution = /\b(but|however|wait|warning|stop|danger|because|ama|ancak|fakat|bekle|dikkat|çünkü|nedeni|sebebi)\b/i.test(text);
+
+  let dramaticRole = 'explanation';
+  let emotionTone = 'calm_explanatory';
+  let pacingMode = 'steady_clear';
+  let tags = ['calm'];
+  let note = 'Net ve akıcı bilgilendirici tempo; izleyiciyi yormadan kavramı yerleştirir.';
+
+  if (index === 0) {
+    dramaticRole = 'hook_curiosity';
+    emotionTone = hasQuestion ? 'curious' : (hasSurprise ? 'amazed' : 'energetic');
+    pacingMode = 'fast_hook';
+    tags = hasQuestion ? ['curious', 'intrigued'] : ['excited', 'curious'];
+    note = 'İlk 2 saniyede dikkat yakalamak için canlı, merak uyandıran ve hafif hızlandırılmış kanca temposu.';
+  } else if (index === total - 1) {
+    dramaticRole = 'memorable_closer';
+    emotionTone = hasQuestion ? 'warm_reflective' : 'punchy_closer';
+    pacingMode = 'crisp_closer';
+    tags = hasQuestion ? ['thoughtful', 'warm'] : ['confident', 'short pause'];
+    note = 'Kapanış cümlesi akılda kalıcı olacak şekilde hafif yavaşlatılır ve kısa nefes boşluğu bırakılır.';
+  } else if (hasSurprise || hasExclaim) {
+    dramaticRole = 'surprise_twist';
+    emotionTone = 'amazed';
+    pacingMode = 'accelerating_curiosity';
+    tags = ['amazed', 'excited'];
+    note = 'Şaşırtıcı dönüm noktasında enerji yükselir ve merak temposu hızlanır.';
+  } else if (hasEllipsis || (hasCaution && index >= Math.floor(total / 2))) {
+    dramaticRole = 'dramatic_reveal';
+    emotionTone = channel === 'epoch' ? 'suspenseful' : 'dramatic_serious';
+    pacingMode = 'dramatic_pause_reveal';
+    tags = ['serious', 'pauses'];
+    note = 'Kritik açıklama/kırılma anı öncesi kısa duraklama ve ağırlıklı yavaşlatılmış vurgu uygulanır.';
+  } else if (hasNumber || hasCaution) {
+    dramaticRole = 'critical_insight';
+    emotionTone = 'calm_explanatory';
+    pacingMode = 'slow_emphasis';
+    tags = ['emphatic', 'short pause'];
+    note = 'Sayısal veri ve temel mekanizma net anlaşılsın diye kritik kelimelerde tempo hafifçe düşürülür.';
+  } else if (hasQuestion) {
+    dramaticRole = 'tension_build';
+    emotionTone = 'curious';
+    pacingMode = 'accelerating_curiosity';
+    tags = ['curious'];
+    note = 'Soru vurgusuyla merak canlı tutulur, yükselen tonlamayla sonraki sahneye köprü kurulur.';
+  } else {
+    dramaticRole = index % 2 === 1 ? 'curiosity_escalation' : 'clear_explanation';
+    emotionTone = index % 2 === 1 ? 'curious' : 'calm_explanatory';
+    pacingMode = index % 2 === 1 ? 'accelerating_curiosity' : 'steady_clear';
+    tags = index % 2 === 1 ? ['intrigued'] : ['calm'];
+    note = index % 2 === 1
+      ? 'Anlatım tekdüzeleşmesin diye ara sahnede meraklı ve akıcı hız artışı uygulanır.'
+      : 'Bilgiyi sindirmek için dengeli ve berrak anlatım temposuna geçilir.';
+  }
+
+  const paceSpec = PACING_MODES[pacingMode] || PACING_MODES.steady_clear;
+  const speed = round2(clamp((paceSpec.speed + (base.base_speed - 1.0) * 0.55), 0.84, 1.16, 1.0));
+  const v3Stability = (emotionTone === 'amazed' || emotionTone === 'energetic' || channel === 'chaos') ? 0.0 : 0.5;
+  const styleVal = round2(clamp(
+    base.base_style + (emotionTone === 'amazed' || emotionTone === 'dramatic_serious' ? 0.12 : 0),
+    0.25,
+    0.78,
+    base.base_style
+  ));
+  const emphasisWords = pickKeyWords(text, seg.highlight_words);
+  const v3Text = enforceSafeV3Text('', text, tags, pacingMode);
+
+  return {
+    index,
+    dramatic_role: dramaticRole,
+    emotion_tone: emotionTone,
+    tone_label: EMOTION_TONES[emotionTone] || emotionTone,
+    pacing_mode: pacingMode,
+    pacing_label: paceSpec.label,
+    speed,
+    pause_before_sec: round2(paceSpec.pauseBefore),
+    pause_after_sec: round2(paceSpec.pauseAfter),
+    elevenlabs_v3: {
+      model_id: ELEVENLABS_V3_MODEL,
+      stability: v3Stability,
+      similarity_boost: round2(base.base_similarity),
+      style: styleVal,
+      use_speaker_boost: true,
+      speed
+    },
+    v3_audio_tags: sanitizeV3Tags(tags),
+    v3_tagged_text: v3Text,
+    clean_subtitle_text: stripV3AudioTags(v3Text),
+    emphasis_words: emphasisWords,
+    director_note: note,
+    source: 'local_rule_engine'
+  };
+}
+
+function ensureDynamicVariety(segments) {
+  if (!Array.isArray(segments) || segments.length < 3) return segments;
+  const speeds = segments.map((s) => Number(s.speed) || 1.0);
+  const spread = Math.max(...speeds) - Math.min(...speeds);
+  // Tüm parçalar neredeyse aynı hızda kaldıysa (monotonluk) doğal kontrast enjekte et
+  if (spread < 0.08) {
+    segments[0].speed = round2(clamp(segments[0].speed + 0.07, 0.84, 1.16, 1.07));
+    segments[0].elevenlabs_v3.speed = segments[0].speed;
+    const mid = Math.floor(segments.length / 2);
+    segments[mid].speed = round2(clamp(segments[mid].speed - 0.07, 0.84, 1.16, 0.91));
+    segments[mid].elevenlabs_v3.speed = segments[mid].speed;
+    segments[mid].pause_before_sec = Math.max(segments[mid].pause_before_sec, 0.16);
+  }
+  return segments;
+}
+
+function attachTimingSync(segments, rawInputs, targetTotalSec) {
+  const wordsPerSecBase = 2.65;
+  const rawEst = segments.map((seg, i) => {
+    const inp = rawInputs[i] || {};
+    if (Number(inp.duration_sec) > 0.5) return Number(inp.duration_sec);
+    const wc = Math.max(3, String(seg.clean_subtitle_text || '').split(/\s+/).filter(Boolean).length);
+    const spd = Math.max(0.8, Number(seg.speed) || 1.0);
+    return Math.max(1.2, (wc / (wordsPerSecBase * spd)) + (seg.pause_before_sec || 0) + (seg.pause_after_sec || 0));
+  });
+  const sumEst = rawEst.reduce((a, b) => a + b, 0) || 1;
+  const hasExplicitSbBounds = rawInputs.every((r) => r.start_sec != null && r.end_sec != null && r.end_sec > r.start_sec);
+  const finalTotal = hasExplicitSbBounds
+    ? Math.max(...rawInputs.map((r) => Number(r.end_sec)))
+    : (Number(targetTotalSec) > 1 ? Number(targetTotalSec) : sumEst);
+
+  let cursor = 0;
+  segments.forEach((seg, i) => {
+    const inp = rawInputs[i] || {};
+    let st;
+    let en;
+    if (hasExplicitSbBounds) {
+      st = Number(inp.start_sec);
+      en = Number(inp.end_sec);
+    } else {
+      const share = i === segments.length - 1
+        ? Math.max(0.8, finalTotal - cursor)
+        : Math.max(0.8, (rawEst[i] / sumEst) * finalTotal);
+      st = cursor;
+      en = Math.min(finalTotal, cursor + share);
+      cursor = en;
+    }
+    seg.sync_start_sec = round2(st);
+    seg.sync_end_sec = round2(en);
+    seg.estimated_duration_sec = round2(Math.max(0.5, en - st));
+  });
+
+  return round2(finalTotal);
+}
+
+function buildPass1Prompt(topic, rawSegments, channel, lang) {
+  const base = CHANNEL_BASELINES[channel] || CHANNEL_BASELINES.therapy;
+  const lines = rawSegments.map((s, i) =>
+    `${i}. [${s.start_sec != null ? `${s.start_sec}-${s.end_sec}s` : `Sahne ${i + 1}`}] "${s.spoken_text}"` +
+    (s.visual_goal ? ` | Görsel: ${s.visual_goal}` : '')
+  ).join('\n');
+
+  return [
+    'Sen ElevenLabs v3 seslendirme yönetmeni ve ses/tempo mimarısın.',
+    `Kanal: ${channel} (${base.style_note})`,
+    `Dil: ${lang === 'tr' ? 'Türkçe' : 'İngilizce'} (Yönetmen açıklamaları Türkçe olabilir, konuşma metni orijinal dilinde kalır).`,
+    `Konu: ${topic || '(senaryodan çıkar)'}`,
+    'GÖREV (Pass 1 — Genel Ses Yayı ve Tempo Haritası):',
+    '- Metni ASLA tekdüze/monoton okutma; her sahneyi gerilime, meraka, şaşkınlığa, açıklamaya veya kapanışa göre çeşitlendir.',
+    '- Şaşırtıcı veya merak uyandıran yerde hızı hafifçe artır (1.06 - 1.15); kritik bilgi, dramatik an veya dönüm noktasında yavaşlat (0.85 - 0.94).',
+    '- emotion_tone değeri şu listeden biri olmalı: curious, suspenseful, amazed, energetic, calm_explanatory, dramatic_serious, warm_reflective, punchy_closer.',
+    '- pacing_mode değeri şu listeden biri olmalı: fast_hook, accelerating_curiosity, steady_clear, slow_emphasis, dramatic_pause_reveal, crisp_closer.',
+    '',
+    'SAHNELER:',
+    lines,
+    '',
+    'Sadece geçerli JSON döndür.'
+  ].join('\n');
+}
+
+function buildPass2Prompt(seg, arcRow, arcSummary, channel, total) {
+  const base = CHANNEL_BASELINES[channel] || CHANNEL_BASELINES.therapy;
+  return [
+    'Sen ElevenLabs v3 (eleven_v3) ses yönetmenisin.',
+    `Genel Ses Yayı: ${arcSummary}`,
+    `Kanal Profili: ${channel} (${base.style_note})`,
+    `Bölüm: ${seg.index + 1} / ${total}`,
+    `Konuşma Metni (kelimeleri değiştirme/ekleme, sadece v3 ifadeleri ve doğal noktalama ekle): "${seg.spoken_text}"`,
+    seg.visual_goal ? `Görsel Sahne Hedefi: ${seg.visual_goal}` : '',
+    seg.highlight_words && seg.highlight_words.length ? `Ekranda Vurgulanan Kelimeler: ${seg.highlight_words.join(', ')}` : '',
+    arcRow ? `Pass 1 Planı: rol=${arcRow.dramatic_role}, ton=${arcRow.emotion_tone}, tempo=${arcRow.pacing_mode}, hedef_hız=${arcRow.target_speed}` : '',
+    '',
+    'KURALLAR:',
+    `- İzinli ElevenLabs v3 ses etiketleri: ${ALLOWED_V3_TAGS.map((t) => `[${t}]`).join(', ')}.`,
+    '- v3_tagged_text içine en fazla 2-3 doğal v3 etiketi yerleştir; konuşma kelimelerini eksiltme veya uydurma (altyazı ve Remotion zamanlamasıyla birebir uyumlu kalmalı).',
+    '- speed değeri 0.84 ile 1.16 arasında olsun.',
+    '- v3_stability değeri 0.0 (Creative), 0.5 (Natural) veya 1.0 (Robust) olsun.',
+    '- emphasis_words içinde metinden 2-4 kilit kelime ve nasıl okunacağını (slow_and_heavy, bright_punch, rising_inflection, whisper_contrast, clear_stress) belirt.',
+    '- director_note alanında Türkçe olarak bu sahnede neden hızlanıldığını/yavaşlandığını ve ton değişimini net açıkla.',
+    'Sadece geçerli JSON döndür.'
+  ].filter(Boolean).join('\n');
+}
+
+/**
+ * Ana üretim fonksiyonu: Gemini Pass 1 + Pass 2 ile ElevenLabs v3 Uzun Ses, Tonlama ve Tempo Planı oluşturur.
+ * Gemini yoksa veya hata/kota verirse yerel kural motoruna sorunsuz düşer.
+ */
+async function generateVoiceTempoPlan(opts) {
+  const options = opts || {};
+  const channel = ['therapy', 'chaos', 'epoch'].includes(String(options.channel || '').toLowerCase())
+    ? String(options.channel).toLowerCase()
+    : 'therapy';
+  const lang = String(options.lang || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
+  const topic = String(options.topic || (options.storyboard && options.storyboard.topic) || '').replace(/\s+/g, ' ').trim();
+  const rawSegments = extractInputSegments(options);
+  if (!rawSegments.length) {
+    throw new Error('Ses ve tempo planı için senaryo, sahne listesi veya storyboard gerekli.');
+  }
+
+  const apiKey = String(options.apiKey || options.geminiApiKey || '').trim();
+  const askJson = typeof options.askJson === 'function' ? options.askJson : null;
+  const base = CHANNEL_BASELINES[channel] || CHANNEL_BASELINES.therapy;
+
+  let pass1Gemini = false;
+  let arcSummary = `${channel.toUpperCase()} kanalı için tekdüze olmayan, merak-gerilim-açıklama-kapanış dinamikli ElevenLabs v3 seslendirme yayı.`;
+  let voiceOverview = base.style_note;
+  let arcMap = new Map();
+
+  // Pass 1: Genel ses yayı ve tempo haritası
+  if (apiKey && askJson) {
+    try {
+      const p1 = await askJson(apiKey, buildPass1Prompt(topic, rawSegments, channel, lang), ARC_PASS_SCHEMA);
+      if (p1 && Array.isArray(p1.segments) && p1.segments.length) {
+        pass1Gemini = true;
+        if (p1.arc_summary) arcSummary = String(p1.arc_summary).trim();
+        if (p1.voice_direction_overview) voiceOverview = String(p1.voice_direction_overview).trim();
+        p1.segments.forEach((row, i) => {
+          const idx = Number.isInteger(Number(row.index)) ? Number(row.index) : i;
+          arcMap.set(idx, row);
+        });
+      }
+    } catch {
+      pass1Gemini = false;
+    }
+  }
+
+  // Pass 2: Her sahne/konuşma bloğu için ayrı ElevenLabs v3 derinleştirme
+  const segments = [];
+  let detailGemini = 0;
+  let detailFallback = 0;
+
+  for (let i = 0; i < rawSegments.length; i++) {
+    const seg = rawSegments[i];
+    const fallbackSeg = buildRuleBasedSegment(seg, i, rawSegments.length, channel);
+    const arcRow = arcMap.get(i) || null;
+    let built = null;
+
+    if (apiKey && askJson) {
+      try {
+        const p2 = await askJson(
+          apiKey,
+          buildPass2Prompt(seg, arcRow, arcSummary, channel, rawSegments.length),
+          SEGMENT_DETAIL_SCHEMA
+        );
+        if (p2 && typeof p2 === 'object') {
+          const emotionTone = normalizeEmotionTone(p2.emotion_tone || (arcRow && arcRow.emotion_tone) || fallbackSeg.emotion_tone);
+          const pacingMode = normalizePacingMode(p2.pacing_mode || (arcRow && arcRow.pacing_mode) || fallbackSeg.pacing_mode);
+          const paceSpec = PACING_MODES[pacingMode] || PACING_MODES.steady_clear;
+          const speed = round2(clamp(p2.speed ?? (arcRow && arcRow.target_speed), 0.82, 1.18, fallbackSeg.speed));
+          const v3Stability = snapV3Stability(p2.v3_stability ?? fallbackSeg.elevenlabs_v3.stability);
+          const similarityBoost = round2(clamp(p2.similarity_boost, 0.72, 0.92, base.base_similarity));
+          const styleVal = round2(clamp(p2.style, 0.2, 0.85, base.base_style));
+          const pauseBefore = round2(clamp(p2.pause_before_sec, 0, 0.45, paceSpec.pauseBefore));
+          const pauseAfter = round2(clamp(p2.pause_after_sec, 0, 0.45, paceSpec.pauseAfter));
+          const tags = sanitizeV3Tags(p2.v3_audio_tags);
+          const effectiveTags = tags.length ? tags : fallbackSeg.v3_audio_tags;
+          const safeV3Text = enforceSafeV3Text(p2.v3_tagged_text, seg.spoken_text, effectiveTags, pacingMode);
+          const emphasisWords = pickKeyWords(seg.spoken_text, (p2.emphasis_words || []).concat(seg.highlight_words || []));
+
+          built = {
+            index: i,
+            dramatic_role: String((arcRow && arcRow.dramatic_role) || fallbackSeg.dramatic_role),
+            emotion_tone: emotionTone,
+            tone_label: EMOTION_TONES[emotionTone] || emotionTone,
+            pacing_mode: pacingMode,
+            pacing_label: paceSpec.label,
+            speed,
+            pause_before_sec: pauseBefore,
+            pause_after_sec: pauseAfter,
+            elevenlabs_v3: {
+              model_id: ELEVENLABS_V3_MODEL,
+              stability: v3Stability,
+              similarity_boost: similarityBoost,
+              style: styleVal,
+              use_speaker_boost: true,
+              speed
+            },
+            v3_audio_tags: effectiveTags,
+            v3_tagged_text: safeV3Text,
+            clean_subtitle_text: stripV3AudioTags(safeV3Text),
+            emphasis_words: emphasisWords,
+            director_note: String(p2.director_note || fallbackSeg.director_note).trim(),
+            source: 'gemini_v3_director'
+          };
+          detailGemini++;
+        }
+      } catch {
+        built = null;
+      }
+    }
+
+    if (!built) {
+      built = fallbackSeg;
+      detailFallback++;
+    }
+    segments.push(built);
+  }
+
+  // Pass 3: Monotonluk koruması ve zamanlama senkronu
+  ensureDynamicVariety(segments);
+  const totalDurationSec = attachTimingSync(segments, rawSegments, options.totalDuration);
+
+  const combinedV3Script = segments.map((s) => s.v3_tagged_text).join(' ');
+  const combinedCleanScript = segments.map((s) => s.clean_subtitle_text).join(' ');
+  const speeds = segments.map((s) => s.speed);
+
+  return {
+    version: '1.0',
+    generated_at: new Date().toISOString(),
+    model_id: ELEVENLABS_V3_MODEL,
+    topic: topic || rawSegments[0].spoken_text.slice(0, 80),
+    channel,
+    lang,
+    source: detailGemini > 0 ? 'gemini_multipass' : 'local_rule_engine',
+    pass_stats: {
+      pass1_gemini: pass1Gemini,
+      detail_passes: rawSegments.length,
+      detail_gemini: detailGemini,
+      detail_fallback: detailFallback
+    },
+    arc_summary: arcSummary,
+    voice_direction_overview: voiceOverview,
+    total_duration_sec: totalDurationSec,
+    speed_range: {
+      min: Math.min(...speeds),
+      max: Math.max(...speeds)
+    },
+    combined_v3_script: combinedV3Script,
+    combined_clean_script: combinedCleanScript,
+    segments
+  };
+}
+
+function formatReadableVoicePlan(plan) {
+  const p = plan || {};
+  const lines = [
+    `# ElevenLabs v3 Uzun Ses, Tonlama ve Tempo Planı`,
+    '',
+    `- **Konu:** ${p.topic || '-'}`,
+    `- **Kanal / Dil:** ${p.channel || 'therapy'} / ${p.lang || 'en'}`,
+    `- **Model:** \`${p.model_id || ELEVENLABS_V3_MODEL}\``,
+    `- **Kaynak:** ${p.source === 'gemini_multipass' ? 'Gemini Çok Aşamalı Ses Yönetmeni' : 'Yerel Kural Motoru (Güvenli Yedek)'}`,
+    `- **Toplam Süre:** ${p.total_duration_sec || 0} sn | **Hız Aralığı:** ${p.speed_range ? `${p.speed_range.min}x – ${p.speed_range.max}x` : '-'}`,
+    `- **Genel Ses Yayı:** ${p.arc_summary || '-'}`,
+    `- **Anlatım Tarzı:** ${p.voice_direction_overview || '-'}`,
+    '',
+    '## Birleşik ElevenLabs v3 Metni',
+    '```text',
+    p.combined_v3_script || '',
+    '```',
+    '',
+    '## Sahne / Blok Bazlı Tonlama, Tempo ve Parametre Planı',
+    ''
+  ];
+
+  (p.segments || []).forEach((s) => {
+    const v3 = s.elevenlabs_v3 || {};
+    const emph = (s.emphasis_words || []).map((e) => `**${e.word}** (${e.delivery})`).join(', ') || '-';
+    const tags = (s.v3_audio_tags || []).map((t) => `[${t}]`).join(' ') || '-';
+    lines.push(`### Parça ${s.index + 1} · ${s.sync_start_sec}s – ${s.sync_end_sec}s (${s.estimated_duration_sec}s)`);
+    lines.push(`- **Duygu / Ton:** ${s.tone_label} (\`${s.emotion_tone}\`) | **Rol:** \`${s.dramatic_role}\``);
+    lines.push(`- **Tempo / Hız:** ${s.pacing_label} — **${s.speed}x** | **Duraklama:** Önce ${s.pause_before_sec}s / Sonra ${s.pause_after_sec}s`);
+    lines.push(`- **ElevenLabs v3 Ayarları:** \`stability=${v3.stability}\`, \`similarity_boost=${v3.similarity_boost}\`, \`style=${v3.style}\`, \`speed=${v3.speed}\``);
+    lines.push(`- **v3 Ses Etiketleri:** ${tags}`);
+    lines.push(`- **Vurgulu Kelimeler:** ${emph}`);
+    lines.push(`- **v3 Metni:** ${s.v3_tagged_text}`);
+    lines.push(`- **Altyazı Metni (Saf):** ${s.clean_subtitle_text}`);
+    lines.push(`- **Yönetmen Notu:** ${s.director_note}`);
+    lines.push('');
+  });
+
+  return lines.join('\n');
+}
+
+function saveVoiceTempoPlan(dir, plan) {
+  fs.mkdirSync(dir, { recursive: true });
+  const jsonPath = path.join(dir, 'voice_tempo_plan.json');
+  const mdPath = path.join(dir, 'voice_tempo_plan.md');
+  const readable = formatReadableVoicePlan(plan);
+  fs.writeFileSync(jsonPath, JSON.stringify(plan, null, 2), 'utf8');
+  fs.writeFileSync(mdPath, readable, 'utf8');
+  return { jsonPath, mdPath, readable };
+}
+
+module.exports = {
+  ELEVENLABS_V3_MODEL,
+  ALLOWED_V3_TAGS,
+  EMOTION_TONES,
+  PACING_MODES,
+  CHANNEL_BASELINES,
+  ARC_PASS_SCHEMA,
+  SEGMENT_DETAIL_SCHEMA,
+  snapV3Stability,
+  stripV3AudioTags,
+  extractInputSegments,
+  buildRuleBasedSegment,
+  generateVoiceTempoPlan,
+  formatReadableVoicePlan,
+  saveVoiceTempoPlan
+};

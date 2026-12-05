@@ -34,6 +34,7 @@ const documentaryFactory = require('./documentary-factory');
 const visualStoryboard = require('./visual-storyboard');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
+const voiceTempoPlan = require('./voice-tempo-plan');
 const docKeys = require('./documentary-keys');
 const { listJobs } = require('./documentary-job');
 const { JOBS_ROOT } = require('./documentary-run');
@@ -2726,6 +2727,56 @@ app.post('/api/visual-storyboard', async (req, res) => {
   } catch (e) {
     const code = e && e.statusCode ? e.statusCode : 500;
     return res.status(code).json({ error: (e && e.message) ? e.message : 'Görsel hikâye senaryosu oluşturulamadı.' });
+  }
+});
+
+app.post('/api/voice-tempo-plan', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const topic = String(body.topic || '').replace(/\s+/g, ' ').trim();
+    const narration = String(body.narration || body.story_text || '').replace(/\s+/g, ' ').trim();
+    const scenes = Array.isArray(body.scenes) ? body.scenes : (Array.isArray(body.script_scenes) ? body.script_scenes : []);
+    const storyboard = (body.storyboard && Array.isArray(body.storyboard.blocks) && body.storyboard.blocks.length) ? body.storyboard : null;
+    if (!topic && !narration && !scenes.length && !storyboard) {
+      return res.status(400).json({ error: 'Ses/tempo planı için senaryo, sahne listesi veya storyboard gerekli.' });
+    }
+    let channel = 'therapy';
+    try {
+      channel = documentaryFactory.resolveDocChannel(body.channel || (storyboard && storyboard.channel) || 'therapy');
+    } catch {
+      channel = 'therapy';
+    }
+    const lang = String(body.lang || (storyboard && storyboard.lang) || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
+    const geminiKey = String(body.gemini_api_key || body.geminiApiKey || '').trim();
+    const totalDuration = Number(body.total_duration || body.totalDuration || (storyboard && storyboard.total_duration_sec)) || undefined;
+
+    const plan = await voiceTempoPlan.generateVoiceTempoPlan({
+      topic,
+      narration,
+      scenes,
+      storyboard,
+      totalDuration,
+      channel,
+      lang,
+      apiKey: geminiKey,
+      askJson: documentaryFactory.askGeminiJson
+    });
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const saveDir = path.join(JOBS_ROOT, 'voice-plans', `${stamp}_${channel}`);
+    const saved = voiceTempoPlan.saveVoiceTempoPlan(saveDir, plan);
+    return res.json({
+      ok: true,
+      plan,
+      readable: saved.readable,
+      files: {
+        json: saved.jsonPath,
+        md: saved.mdPath
+      }
+    });
+  } catch (e) {
+    const code = e && e.statusCode ? e.statusCode : 500;
+    return res.status(code).json({ error: (e && e.message) ? e.message : 'Ses ve tempo planı oluşturulamadı.' });
   }
 });
 
