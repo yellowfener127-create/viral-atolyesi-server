@@ -18,6 +18,7 @@ const visualStoryboard = require('./visual-storyboard');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
+const artDirector = require('./art-director');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -510,6 +511,36 @@ async function produceRecipe(opts, config, deps) {
   let characterRef = '';
   const isRemotionRender = renderMode === 'remotion' && Boolean(builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length);
   const isStoryboardRender = (renderMode === 'storyboard_anim' || isRemotionRender) && Boolean(builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length);
+  let builtArtDirection = null;
+  if (isStoryboardRender) {
+    try {
+      builtArtDirection = await artDirector.directVisualArt({
+        topic: subject,
+        scenes: plan.scenes,
+        storyboard: builtStoryboard,
+        channel: selected,
+        lang: language,
+        apiKey: opts.geminiKey,
+        askJson: deps.askGeminiJson
+      });
+      artDirector.saveArtDirection(dir, builtArtDirection);
+      // Yedek storyboard motorunun da dinamik paleti kullanması için visual_theme alanını güncelle
+      if (builtArtDirection && builtArtDirection.palette) {
+        const pal = builtArtDirection.palette;
+        builtStoryboard.visual_theme = Object.assign({}, builtStoryboard.visual_theme || {}, {
+          bg_color: pal.bg_primary,
+          accent_color: pal.accent_primary,
+          secondary_color: pal.accent_secondary,
+          text_color: pal.text_primary
+        });
+      }
+      console.log(`[belgesel] görsel sanat yönetmeni hazır (tema=${builtArtDirection.theme_preset}, doku=${builtArtDirection.palette.bg_texture}, kaynak=${builtArtDirection.source})`);
+    } catch (err) {
+      const msg = String(err && err.message || 'sanat yönetmeni').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 140);
+      console.warn(`[belgesel] sanat yönetmeni atlandı, yerel dinamik tema kullanılıyor: ${msg}`);
+      builtArtDirection = artDirector.buildLocalArtDirection({ topic: subject, scenes: plan.scenes, storyboard: builtStoryboard, channel: selected });
+    }
+  }
   const needsPerson = !vectorPlan && !isStoryboardRender && selected !== 'therapy' && selected !== 'chaos' && clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
   if (needsPerson && deps.downloadReferencedStill && opts.geminiKey) {
     if (rank(from) > rank('images') && fs.existsSync(characterFile)) {
@@ -731,6 +762,7 @@ async function produceRecipe(opts, config, deps) {
       const remRes = await remotionRenderer.renderRemotionStoryboard({
         storyboard: builtStoryboard,
         sceneAudio,
+        artDirection: builtArtDirection,
         dest: joined,
         targetDuration: spokenDur
       });
@@ -1118,6 +1150,13 @@ async function produceRecipe(opts, config, deps) {
     variation: variationSummary,
     visual_storyboard: storyboardSummary || undefined,
     voice_tempo_plan: voiceTempoSummary || undefined,
+    art_direction: builtArtDirection ? {
+      theme_preset: builtArtDirection.theme_preset,
+      theme_label: builtArtDirection.theme_label,
+      source: builtArtDirection.source,
+      bg_texture: builtArtDirection.palette && builtArtDirection.palette.bg_texture,
+      is_dark: builtArtDirection.palette && builtArtDirection.palette.is_dark
+    } : undefined,
     reddit: reddit ? { id: reddit.id, subreddit: reddit.subreddit, title: reddit.title, score: reddit.score } : null
   };
 }

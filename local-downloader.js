@@ -35,6 +35,7 @@ const visualStoryboard = require('./visual-storyboard');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
+const artDirector = require('./art-director');
 const docKeys = require('./documentary-keys');
 const { listJobs } = require('./documentary-job');
 const { JOBS_ROOT } = require('./documentary-run');
@@ -2826,6 +2827,24 @@ app.get('/api/remotion/status', (_req, res) => {
   return res.json(Object.assign({ ok: true }, remotionRenderer.checkRemotionAvailability()));
 });
 
+app.post('/api/art-direction', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const art = await artDirector.directVisualArt({
+      topic: String(body.topic || '').trim(),
+      scenes: Array.isArray(body.scenes) ? body.scenes : [],
+      storyboard: body.storyboard || undefined,
+      channel: String(body.channel || 'therapy'),
+      lang: String(body.lang || 'en'),
+      apiKey: String(body.gemini_api_key || body.geminiApiKey || '').trim(),
+      askJson: documentaryFactory.askGeminiJson
+    });
+    return res.json({ ok: true, art_direction: art });
+  } catch (e) {
+    return res.status(500).json({ error: (e && e.message) ? e.message : 'Sanat yönetimi oluşturulamadı.' });
+  }
+});
+
 app.post('/api/render-remotion', async (req, res) => {
   try {
     const body = req.body || {};
@@ -2841,6 +2860,16 @@ app.post('/api/render-remotion', async (req, res) => {
     const dest = path.join(outDir, fileName);
     const targetDuration = Number(body.target_duration || storyboard.total_duration_sec) || undefined;
     const sceneAudio = Array.isArray(body.scene_audio) ? body.scene_audio : undefined;
+    const artDirection = (body.art_direction && body.art_direction.palette)
+      ? body.art_direction
+      : await artDirector.directVisualArt({
+        topic: storyboard.topic || '',
+        storyboard,
+        channel,
+        lang: storyboard.lang || 'en',
+        apiKey: String(body.gemini_api_key || body.geminiApiKey || '').trim(),
+        askJson: documentaryFactory.askGeminiJson
+      });
 
     let engine = 'remotion';
     let fallbackUsed = false;
@@ -2851,6 +2880,7 @@ app.post('/api/render-remotion', async (req, res) => {
       renderRes = await remotionRenderer.renderRemotionStoryboard({
         storyboard,
         sceneAudio,
+        artDirection,
         dest,
         targetDuration
       });

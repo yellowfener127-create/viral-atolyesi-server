@@ -491,8 +491,154 @@ export const SmartDiagramSvg = ({ frame, fps, accent = '#2563EB', secondary = '#
   );
 };
 
+export const HeartPulseSvg = ({ frame, fps, accent = '#FB7185', secondary = '#22D3EE' }) => {
+  const t = frame / fps;
+  const beat = 1 + 0.11 * Math.pow(Math.max(0, Math.sin(t * 5.6)), 3);
+  const waveShift = (t * 120) % 160;
+  const ringR = 72 + ((t * 55) % 58);
+  const ringOp = Math.max(0, 0.45 * (1 - ((t * 55) % 58) / 58));
+
+  return (
+    <svg viewBox="0 0 420 280" width="100%" height="100%">
+      {/* Expanding rhythm pulse rings */}
+      <circle cx="150" cy="136" r={ringR} fill="none" stroke={accent} strokeWidth="4" opacity={ringOp} />
+      <circle cx="150" cy="136" r="76" fill={accent} opacity="0.16" />
+      {/* Beating vector heart */}
+      <g transform={`translate(150,136) scale(${beat.toFixed(3)})`}>
+        <path
+          d="M 0 54 C -58 18 -72 -30 -38 -52 C -16 -66 0 -46 0 -32 C 0 -46 16 -66 38 -52 C 72 -30 58 18 0 54 Z"
+          fill={accent}
+        />
+        <path
+          d="M -28 -32 C -38 -26 -42 -12 -34 2"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="6"
+          strokeLinecap="round"
+          opacity="0.55"
+        />
+      </g>
+      {/* Live scrolling ECG + music rhythm waveform */}
+      <g clipPath="url(#ecgClip)">
+        <defs>
+          <clipPath id="ecgClip">
+            <rect x="218" y="46" width="186" height="184" rx="18" />
+          </clipPath>
+        </defs>
+        <rect x="218" y="46" width="186" height="184" rx="18" fill="rgba(15,23,42,0.28)" stroke={secondary} strokeWidth="2.5" opacity="0.9" />
+        <g transform={`translate(${(-waveShift).toFixed(1)}, 0)`}>
+          <polyline
+            points="210,140 245,140 258,140 268,108 278,174 290,82 302,158 314,140 370,140 405,140 418,140 428,108 438,174 450,82 462,158 474,140 530,140 565,140"
+            fill="none"
+            stroke={secondary}
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
+        {/* Music beat equalizer bars at bottom */}
+        {[0, 1, 2, 3, 4, 5].map((i) => {
+          const bh = 12 + 28 * Math.abs(Math.sin(t * 6.2 + i * 0.9));
+          return (
+            <rect
+              key={i}
+              x={236 + i * 26}
+              y={216 - bh}
+              width="14"
+              height={bh}
+              rx="6"
+              fill={i % 2 === 0 ? accent : secondary}
+              opacity="0.88"
+            />
+          );
+        })}
+      </g>
+    </svg>
+  );
+};
+
+export const CosmosSpaceSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A855F7' }) => {
+  const t = frame / fps;
+  const moonX = 210 + Math.cos(t * 1.9) * 124;
+  const moonY = 138 + Math.sin(t * 1.9) * 44;
+  return (
+    <svg viewBox="0 0 420 280" width="100%" height="100%">
+      {[
+        [56, 52], [352, 46], [84, 224], [344, 218], [292, 68], [122, 62]
+      ].map(([sx, sy], i) => (
+        <circle key={i} cx={sx} cy={sy} r={3.5 + 2 * Math.sin(t * 4.5 + i)} fill="#FDE047" opacity={0.5 + 0.45 * Math.sin(t * 3.8 + i)} />
+      ))}
+      <circle cx="210" cy="138" r="96" fill={secondary} opacity="0.16" />
+      <ellipse cx="210" cy="138" rx="134" ry="38" fill="none" stroke={accent} strokeWidth="9" opacity="0.65" transform="rotate(-14 210 138)" />
+      <circle cx="210" cy="138" r="64" fill={accent} />
+      <path d="M 156 122 Q 210 144 264 118" fill="none" stroke={secondary} strokeWidth="14" opacity="0.55" strokeLinecap="round" />
+      <path d="M 164 160 Q 212 178 258 154" fill="none" stroke="#FFFFFF" strokeWidth="8" opacity="0.35" strokeLinecap="round" />
+      <circle cx={moonX} cy={moonY} r="16" fill="#FACC15" />
+    </svg>
+  );
+};
+
+export const MoneyGrowthSvg = ({ frame, fps, accent = '#F59E0B', secondary = '#10B981' }) => {
+  const t = frame / fps;
+  const grow = spring({ frame, fps, config: { damping: 14, stiffness: 110 } });
+  return (
+    <svg viewBox="0 0 420 280" width="100%" height="100%">
+      {[0, 1, 2].map((col) => {
+        const stacks = col + 2;
+        return Array.from({ length: stacks }).map((_, s) => {
+          const cy = 212 - s * 20 * grow;
+          return (
+            <g key={`${col}-${s}`}>
+              <ellipse cx={104 + col * 84} cy={cy} rx="32" ry="12" fill={col === 2 ? secondary : accent} stroke="#FFFBEB" strokeWidth="2.5" />
+            </g>
+          );
+        });
+      })}
+      <polyline
+        points={`74,194 188,148 272,110 344,${(68 + Math.sin(t * 3.5) * 6).toFixed(1)}`}
+        fill="none"
+        stroke={secondary}
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="344" cy={68 + Math.sin(t * 3.5) * 6} r="14" fill="#FDE047" stroke="#FFFFFF" strokeWidth="3" />
+    </svg>
+  );
+};
+
+export const SleepMoonSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A855F7' }) => {
+  const t = frame / fps;
+  const floatY = Math.sin(t * 2.2) * 8;
+  return (
+    <svg viewBox="0 0 420 280" width="100%" height="100%">
+      <circle cx="186" cy={132 + floatY} r="92" fill={secondary} opacity="0.18" />
+      <path
+        d={`M ${214} ${68 + floatY} A 68 68 0 1 0 ${214} ${196 + floatY} A 52 52 0 1 1 ${214} ${68 + floatY} Z`}
+        fill="#FDE047"
+      />
+      <g transform={`translate(${Math.sin(t * 1.4) * 14}, 0)`}>
+        <ellipse cx="268" cy="186" rx="58" ry="26" fill={accent} opacity="0.72" />
+        <circle cx="246" cy="168" r="26" fill={accent} opacity="0.82" />
+        <circle cx="284" cy="170" r="22" fill={accent} opacity="0.76" />
+      </g>
+      {[0, 1, 2].map((i) => (
+        <circle key={i} cx={274 + i * 34} cy={92 - i * 16 + Math.sin(t * 3 + i) * 7} r={6 + i} fill="#FFFFFF" opacity={0.55 + 0.35 * Math.sin(t * 3 + i)} />
+      ))}
+    </svg>
+  );
+};
+
 export const IllustrationMotif = ({ motif, frame, fps, accent, secondary }) => {
   switch (motif) {
+    case 'heart_pulse':
+      return <HeartPulseSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'cosmos_space':
+      return <CosmosSpaceSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'money_growth':
+      return <MoneyGrowthSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'sleep_moon':
+      return <SleepMoonSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'traffic_scene':
       return <TrafficSvg frame={frame} fps={fps} accent={accent} />;
     case 'bee_honey':

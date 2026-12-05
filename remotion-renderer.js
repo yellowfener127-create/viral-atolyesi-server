@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const storyboardRenderer = require('./storyboard-renderer');
+const artDirector = require('./art-director');
 
 const FPS = 30;
 const OUT_W = 1080;
@@ -23,14 +24,14 @@ const COMPOSITION_ID = 'StoryboardVideo';
 
 const SAFE_ZONES = Object.freeze({
   hookBanner: Object.freeze({ yMin: 0, yMax: 364 }),
-  stepBar: Object.freeze({ yMin: 376, yMax: 456 }),
-  bodyText: Object.freeze({ yMin: 472, yMax: 656 }),
-  cardStage: Object.freeze({ yMin: 670, yMax: 1068 }),
+  stepBar: Object.freeze({ yMin: 374, yMax: 448 }),
+  bodyText: Object.freeze({ yMin: 458, yMax: 626 }),
+  cardStage: Object.freeze({ yMin: 638, yMax: 1084 }),
   subtitleCorridor: Object.freeze({ yMin: 1106, yMax: 1272 }),
   bottomLabel: Object.freeze({ yMin: 1308, yMax: 1360 }),
   progressBar: Object.freeze({ yMin: 1384, yMax: 1408 }),
-  leftMargin: 76,
-  rightMargin: 136,
+  leftMargin: 64,
+  rightMargin: 120,
   bottomMargin: 512
 });
 
@@ -111,16 +112,31 @@ function buildRemotionProps(storyboard, opts) {
     targetDuration: options.targetDuration
   });
   const alignedSb = sync.storyboard;
-  const theme = Object.assign(
-    {
-      bg_color: '#F4FBF8',
-      card_color: '#FFFFFF',
-      accent_color: '#10B981',
-      secondary_color: '#06B6D4',
-      text_color: '#0F172A'
-    },
-    alignedSb.visual_theme || {}
-  );
+  const art = (options.artDirection && options.artDirection.palette)
+    ? options.artDirection
+    : artDirector.buildLocalArtDirection({
+      storyboard: alignedSb,
+      topic: alignedSb.topic,
+      channel: alignedSb.channel
+    });
+  const pal = artDirector.ensureReadablePalette(art.palette, art.theme_preset);
+  const theme = {
+    preset: art.theme_preset,
+    is_dark: pal.is_dark,
+    bg_color: pal.bg_primary,
+    bg_secondary: pal.bg_secondary,
+    bg_texture: pal.bg_texture,
+    surface_bg: pal.surface_bg,
+    surface_border: pal.surface_border,
+    card_color: pal.surface_bg,
+    accent_color: pal.accent_primary,
+    secondary_color: pal.accent_secondary,
+    text_color: pal.text_primary,
+    text_muted: pal.text_muted,
+    highlight_bg: pal.highlight_bg,
+    highlight_text: pal.highlight_text,
+    subtitle_scrim: pal.subtitle_scrim
+  };
 
   let frameCursor = 0;
   const totalTargetFrames = Math.max(fps, Math.round(sync.totalDuration * fps));
@@ -134,6 +150,7 @@ function buildRemotionProps(storyboard, opts) {
     const fromFrame = frameCursor;
     frameCursor += durationInFrames;
 
+    const artScene = (Array.isArray(art.scenes) && art.scenes[idx]) ? art.scenes[idx] : {};
     const emp = b.emphasis || {};
     const hlSet = new Set((emp.highlight_words || []).map(normalizeToken).filter(Boolean));
     const wordTimings = Array.isArray(b.word_timings) ? b.word_timings : [];
@@ -171,12 +188,26 @@ function buildRemotionProps(storyboard, opts) {
       return { word: w, isHighlighted, appearFrame, audioSynced };
     });
 
+    const sceneAccent = artScene.scene_accent || theme.accent_color;
     const resolvedEls = storyboardRenderer.resolveBlockIllustrations(b);
-    const illustrations = resolvedEls.map((el) => ({
+    let illustrations = resolvedEls.map((el) => ({
       motif: el._resolvedMotif || storyboardRenderer.classifyVisualMotif(el, b),
       position: String(el.position || 'center'),
-      color: el.color || (b.layout && b.layout.accent_color) || theme.accent_color
+      color: el.color || sceneAccent
     }));
+    // Sanat yönetmeninin konuya özel seçtiği hero/support motifleri önceliklendir (tekdüze veya alakasız motif kalmasın)
+    if (artScene.hero_motif && artScene.hero_motif !== 'smart_emblem') {
+      const hasExplicitElements = Array.isArray(b.elements) && b.elements.length > 0;
+      const hasStrong = hasExplicitElements && illustrations.some((il) => il.motif !== 'smart_emblem' && il.motif !== 'badge' && il.motif !== 'process_timeline');
+      if (!hasStrong) {
+        illustrations = [
+          { motif: artScene.hero_motif, position: 'left', color: sceneAccent },
+          ...(artScene.support_motif ? [{ motif: artScene.support_motif, position: 'right', color: theme.secondary_color }] : [])
+        ];
+      } else if (illustrations.length === 1 && artScene.support_motif && artScene.support_motif !== illustrations[0].motif) {
+        illustrations.push({ motif: artScene.support_motif, position: 'right', color: theme.secondary_color });
+      }
+    }
 
     return {
       index: idx,
@@ -186,12 +217,17 @@ function buildRemotionProps(storyboard, opts) {
       end_sec: b.end_sec,
       duration_sec: b.duration_sec,
       zone: (b.layout && b.layout.zone) || 'center',
+      stage_layout: artScene.stage_layout || 'immersive_hero',
+      camera_motion: artScene.camera_motion || 'parallax_depth',
       card_type: (b.layout && b.layout.card_type) || 'diagram_stage',
-      accent_color: (b.layout && b.layout.accent_color) || theme.accent_color,
-      card_color: (b.layout && b.layout.card_color) || theme.card_color,
+      accent_color: sceneAccent,
+      scene_bg_tint: artScene.scene_bg_tint || theme.bg_secondary,
+      callout_badge: artScene.callout_badge || '',
+      card_color: theme.surface_bg,
       top_text: String((b.text_layers && b.text_layers.top_text) || '').trim().slice(0, 44),
       bottom_text: String((b.text_layers && b.text_layers.bottom_text) || '').trim().slice(0, 44),
-      highlight_color: emp.highlight_color || '#FACC15',
+      highlight_color: theme.highlight_bg,
+      highlight_text: theme.highlight_text,
       highlight_style: emp.style || 'pill_accent',
       tokens,
       illustrations
@@ -205,6 +241,13 @@ function buildRemotionProps(storyboard, opts) {
     totalDuration: Number((totalFrames / fps).toFixed(3)),
     theme,
     blocks,
+    artDirection: {
+      theme_preset: art.theme_preset,
+      theme_label: art.theme_label,
+      source: art.source,
+      is_dark: pal.is_dark,
+      bg_texture: pal.bg_texture
+    },
     audioSync: alignedSb.audio_sync || null,
     alignedStoryboard: alignedSb
   };
@@ -248,6 +291,7 @@ async function renderRemotionStoryboard(opts) {
 
   const built = buildRemotionProps(options.storyboard, {
     sceneAudio: options.sceneAudio,
+    artDirection: options.artDirection,
     targetDuration: options.targetDuration,
     fps: options.fps || FPS
   });
@@ -302,6 +346,7 @@ async function renderRemotionStoryboard(opts) {
     blocks: built.blocks.length,
     renderedBlocks: built.blocks.length,
     recoveredBlocks: 0,
+    artDirection: built.artDirection,
     audioSync: built.audioSync,
     alignedStoryboard: built.alignedStoryboard
   };
@@ -318,6 +363,7 @@ async function renderRemotionStillJpg(opts) {
   }
   const built = buildRemotionProps(options.storyboard, {
     sceneAudio: options.sceneAudio,
+    artDirection: options.artDirection,
     targetDuration: options.targetDuration,
     fps: options.fps || FPS
   });
