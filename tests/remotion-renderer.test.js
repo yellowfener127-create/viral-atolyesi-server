@@ -175,6 +175,7 @@ test('Studio UI and backend routes wire Remotion mode and safe fallback cleanly'
   const docRunSrc = fs.readFileSync(path.join(__dirname, '..', 'documentary-run.js'), 'utf8');
   assert.ok(docRunSrc.includes('remotionRenderer.renderRemotionStoryboard'), 'documentary-run invokes Remotion when selected');
   assert.ok(docRunSrc.includes('remotion_fallback_reason'), 'documentary-run records fallback cleanly');
+  assert.ok(docRunSrc.includes('effectiveDurationRange'), 'intro-free renders adjust QC min duration for short reels');
 
   const scripts = [...pubHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   for (const m of scripts) {

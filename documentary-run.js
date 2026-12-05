@@ -1062,8 +1062,12 @@ async function produceRecipe(opts, config, deps) {
   if (reelReport && reelReport.watermark_detected) reelIssues.push('watermark');
   if (reelReport && config.reel_variable_cuts !== false && cutStats.cv < 0.15) reelIssues.push('uniform_cadence');
   if (reelReport && config.reel_variable_cuts !== false && cutStats.max > 3.05) reelIssues.push('max_shot_duration');
+  const baseDurationRange = (config.duration_range && config.duration_range[selected]) || [24, 70];
+  const effectiveDurationRange = !usedIntroName
+    ? [Math.min(baseDurationRange[0], 14), baseDurationRange[1]]
+    : baseDurationRange;
   const qc = judgeQc(measure, {
-    duration: config.duration_range[selected],
+    duration: effectiveDurationRange,
     shots: clock.shots.length,
     imageCount: reelCut ? clock.shots.length : (clock.shots.length >= 8 && clock.shots.length <= 9 ? clock.shots.length : (config.image_count || 9)),
     hardMax: config.hard_max_duration,
