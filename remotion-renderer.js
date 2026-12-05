@@ -150,22 +150,52 @@ function chunkTokensForKineticFlow(tokens, durationInFrames, fps) {
     starts.push(candidate);
   }
 
+  const STOPWORDS = new Set([
+    'the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'into', 'when', 'what', 'then',
+    'bir', 'için', 'ile', 'ama', 'gibi', 'daha', 'çok', 'olarak', 'bu', 've', 'da', 'de'
+  ]);
+
   return rawChunks.map((chunkTokens, idx) => {
     const fromFrame = starts[idx];
     const toFrame = idx === n - 1 ? totalF : starts[idx + 1];
+    const span = Math.max(8, toFrame - fromFrame);
     const localTokens = chunkTokens.map((tok, tIdx) => {
       const relAppear = tok.isHighlighted
-        ? Math.max(0, Math.min(Math.max(2, toFrame - fromFrame - 4), (tok.appearFrame || 0) - fromFrame))
+        ? Math.max(0, Math.min(Math.max(2, span - 4), (tok.appearFrame || 0) - fromFrame))
         : 0;
+      const relSpoken = Number.isFinite(tok.spokenFrame)
+        ? Math.max(0, Math.min(span - 2, tok.spokenFrame - fromFrame))
+        : Math.round((span * tIdx) / Math.max(1, chunkTokens.length));
       return Object.assign({}, tok, {
-        chunkAppearFrame: tok.isHighlighted ? (tok.audioSynced ? relAppear : Math.min(10, tIdx * 3)) : 0
+        chunkAppearFrame: tok.isHighlighted ? (tok.audioSynced ? relAppear : Math.min(10, tIdx * 3)) : 0,
+        chunkSpokenFrame: relSpoken
       });
     });
+
+    // Her cümle grubunda en az 1 güçlü anahtar kelime vurgulu olsun (hiçbir sahne donuk/düz kalmasın)
+    if (localTokens.length && !localTokens.some((t) => t.isHighlighted)) {
+      let bestIdx = 0;
+      let bestScore = -1;
+      for (let tIdx = 0; tIdx < localTokens.length; tIdx++) {
+        const clean = normalizeToken(localTokens[tIdx].word);
+        const score = (STOPWORDS.has(clean) ? 0 : 10) + clean.length;
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = tIdx;
+        }
+      }
+      localTokens[bestIdx] = Object.assign({}, localTokens[bestIdx], {
+        isHighlighted: true,
+        autoHighlighted: true,
+        chunkAppearFrame: Math.max(2, Math.min(12, localTokens[bestIdx].chunkSpokenFrame || bestIdx * 3))
+      });
+    }
+
     return {
       index: idx,
       fromFrame,
       toFrame,
-      durationInFrames: Math.max(8, toFrame - fromFrame),
+      durationInFrames: span,
       tokens: localTokens
     };
   });
@@ -200,7 +230,15 @@ function buildRemotionProps(storyboard, opts) {
     `${alignedSb.topic || ''} ${alignedSb.blocks.map((b) => (b && b.narration_excerpt) || '').join(' ')}`,
     options.lang || alignedSb.lang
   );
-  const pal = artDirector.ensureReadablePalette(art.palette, art.theme_preset);
+  const basePal = artDirector.ensureReadablePalette(art.palette, art.theme_preset);
+  const vividHl = artDirector.resolveVividHighlight(
+    basePal.highlight_bg,
+    basePal.bg_primary,
+    basePal.bg_secondary,
+    basePal.is_dark,
+    artDirector.THEME_PRESETS[art.theme_preset]
+  );
+  const pal = Object.assign({}, basePal, vividHl);
   const theme = {
     preset: art.theme_preset,
     is_dark: pal.is_dark,
@@ -227,6 +265,12 @@ function buildRemotionProps(storyboard, opts) {
   ];
   const usedObjectMotifs = new Set();
   let prevObjectMotif = '';
+  let prevPose = '';
+  const posesPool = artDirector.CHARACTER_POSES || ['point_side', 'amazed_raise', 'thinking_chin', 'calm_chest', 'explain_open'];
+  const storyboardUsesCharacter = alignedSb.blocks.some((blk) => {
+    const els = Array.isArray(blk && blk.elements) ? blk.elements : [];
+    return els.some((el) => el && (el.kind === 'character' || el.type === 'character'));
+  });
 
   const pickFreshObjectMotif = (preferredList, idx) => {
     for (const m of preferredList) {
@@ -300,8 +344,16 @@ function buildRemotionProps(storyboard, opts) {
 
     const phraseChunks = chunkTokensForKineticFlow(tokens, durationInFrames, fps);
 
-    const sceneAccent = artScene.scene_accent || theme.accent_color;
+    const rawSceneAccent = artScene.scene_accent || theme.accent_color;
+    const sceneAccent = artDirector.contrastRatio(rawSceneAccent, pal.bg_primary) >= 3.4
+      ? rawSceneAccent
+      : theme.accent_color;
     const characterEmotion = artScene.character_emotion || artDirector.inferCharacterEmotion(bodyText, idx, alignedSb.blocks.length);
+    let characterPose = artScene.character_pose || artDirector.inferCharacterPose(bodyText, idx, alignedSb.blocks.length, characterEmotion);
+    if (characterPose === prevPose) {
+      characterPose = posesPool[(idx + 1) % posesPool.length];
+    }
+    prevPose = characterPose;
     const resolvedEls = storyboardRenderer.resolveBlockIllustrations(b);
     const rawIllustrations = resolvedEls.map((el) => ({
       motif: el._resolvedMotif || storyboardRenderer.classifyVisualMotif(el, b),
@@ -310,9 +362,18 @@ function buildRemotionProps(storyboard, opts) {
     }));
 
     const rawElements = Array.isArray(b.elements) ? b.elements : [];
-    const hasCharacter =
+    const hasExplicitCharacter =
       rawIllustrations.some((il) => il.motif === 'character') ||
       rawElements.some((el) => el && (el.kind === 'character' || el.type === 'character'));
+    // Karakter sürekliliği: ilk sahnelerde kalıp kaybolmasın; açılış, tepki ve kapanış
+    // sahnelerinde değişen duruş/mimikle tekrar sahneye gelsin (ara teknik sahnede cameo rozetle yer alsın).
+    const includeFullCharacter = hasExplicitCharacter || (
+      storyboardUsesCharacter && (
+        idx === 0 ||
+        idx === alignedSb.blocks.length - 1 ||
+        idx % 2 === 1
+      )
+    );
     const explicitObjects = rawIllustrations
       .map((il) => il.motif)
       .filter((m) => m && m !== 'character' && m !== 'smart_emblem' && m !== 'badge');
@@ -327,9 +388,9 @@ function buildRemotionProps(storyboard, opts) {
     prevObjectMotif = primaryObject;
 
     let illustrations;
-    if (hasCharacter) {
+    if (includeFullCharacter) {
       illustrations = [
-        { motif: 'character', position: 'left', color: sceneAccent, emotion: characterEmotion },
+        { motif: 'character', position: 'left', color: sceneAccent, emotion: characterEmotion, pose: characterPose },
         { motif: primaryObject, position: 'right', color: theme.secondary_color }
       ];
     } else {
@@ -344,9 +405,14 @@ function buildRemotionProps(storyboard, opts) {
           : [])
       ];
     }
+    const sceneMetric = (artScene.scene_metric && typeof artScene.scene_metric === 'object')
+      ? artScene.scene_metric
+      : artDirector.buildSceneMetric(primaryObject, bodyText, idx, alignedSb.blocks.length, videoLang);
 
     return {
       index: idx,
+      totalBlocks: alignedSb.blocks.length,
+      lang: videoLang,
       fromFrame,
       durationInFrames,
       start_sec: b.start_sec,
@@ -360,6 +426,11 @@ function buildRemotionProps(storyboard, opts) {
       accent_color: sceneAccent,
       scene_bg_tint: artScene.scene_bg_tint || theme.bg_secondary,
       character_emotion: characterEmotion,
+      character_pose: characterPose,
+      character_cameo: !includeFullCharacter && storyboardUsesCharacter
+        ? { emotion: characterEmotion, pose: characterPose, color: sceneAccent }
+        : null,
+      scene_metric: sceneMetric,
       callout_badge: artScene.callout_badge || '',
       action_tags: Array.isArray(artScene.action_tags) ? artScene.action_tags : [],
       card_color: theme.surface_bg,

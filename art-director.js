@@ -163,6 +163,14 @@ const CHARACTER_EMOTIONS = Object.freeze([
   'confident'
 ]);
 
+const CHARACTER_POSES = Object.freeze([
+  'point_side',
+  'amazed_raise',
+  'thinking_chin',
+  'calm_chest',
+  'explain_open'
+]);
+
 const DIVERSE_FALLBACK_MOTIFS = Object.freeze([
   'spark_gear',
   'nerve_signal',
@@ -267,6 +275,36 @@ function contrastRatio(hexA, hexB) {
   return (bright + 0.05) / (dark + 0.05);
 }
 
+function pickHighContrastColor(candidate, bgPrimary, bgSecondary, minPrimary, minSecondary, fallbacks) {
+  const list = [candidate, ...(Array.isArray(fallbacks) ? fallbacks : [])];
+  for (const hex of list) {
+    const clean = String(hex || '').trim();
+    if (!isValidHex(clean)) continue;
+    const c1 = contrastRatio(clean, bgPrimary);
+    const c2 = contrastRatio(clean, bgSecondary || bgPrimary);
+    if (c1 >= minPrimary && c2 >= minSecondary) {
+      return clean;
+    }
+  }
+  return fallbacks && fallbacks[0] ? fallbacks[0] : '#FACC15';
+}
+
+function resolveVividHighlight(rawHighlightBg, bgPrimary, bgSecondary, isDark, preset) {
+  const fallbacks = isDark
+    ? [preset && preset.highlight_bg, '#FACC15', '#FDE047', '#22D3EE']
+    : ['#FACC15', '#F59E0B', '#2563EB'];
+  const highlightBg = pickHighContrastColor(
+    rawHighlightBg,
+    bgPrimary,
+    bgSecondary,
+    isDark ? 5.2 : 3.2,
+    isDark ? 4.2 : 2.6,
+    fallbacks
+  );
+  const highlightText = contrastRatio(highlightBg, '#0F172A') >= contrastRatio(highlightBg, '#FFFFFF') ? '#0F172A' : '#FFFFFF';
+  return { highlight_bg: highlightBg, highlight_text: highlightText };
+}
+
 /**
  * Seçilen renk paletinin koyu/açık tüm temalarda yüksek okunabilirlik (WCAG kontrast)
  * sağlamasını garanti eder; karanlık üstüne karanlık veya açık üstüne açık yazı oluşmaz.
@@ -282,8 +320,22 @@ function ensureReadablePalette(rawPalette, presetId) {
 
   const textPrimary = isDark ? '#F8FAFC' : '#0F172A';
   const textMuted = isDark ? '#CBD5E1' : '#334155';
-  const accentPrimary = isValidHex(raw.accent_primary) ? raw.accent_primary : preset.accent_primary;
-  const accentSecondary = isValidHex(raw.accent_secondary) ? raw.accent_secondary : preset.accent_secondary;
+  const accentPrimary = pickHighContrastColor(
+    raw.accent_primary,
+    bgPrimary,
+    bgSecondary,
+    3.6,
+    3.0,
+    isDark ? [preset.accent_primary, '#38BDF8', '#22D3EE', '#FBBF24'] : [preset.accent_primary, '#0284C7', '#059669']
+  );
+  const accentSecondary = pickHighContrastColor(
+    raw.accent_secondary,
+    bgPrimary,
+    bgSecondary,
+    3.2,
+    2.6,
+    isDark ? [preset.accent_secondary, '#34D399', '#A855F7', '#FB7185'] : [preset.accent_secondary, '#2563EB', '#7C3AED']
+  );
   const highlightBg = isValidHex(raw.highlight_bg) ? raw.highlight_bg : preset.highlight_bg;
   const highlightText = contrastRatio(highlightBg, '#0F172A') >= contrastRatio(highlightBg, '#FFFFFF') ? '#0F172A' : '#FFFFFF';
   const bgTexture = BG_TEXTURES.includes(String(raw.bg_texture || '').trim()) ? String(raw.bg_texture).trim() : preset.bg_texture;
@@ -477,6 +529,83 @@ function pickSupportForHero(hero, stageLayout, index) {
   return fallback === hero ? DIVERSE_FALLBACK_MOTIFS[(index + 4) % DIVERSE_FALLBACK_MOTIFS.length] : fallback;
 }
 
+function inferCharacterPose(text, index, total, emotion) {
+  const s = String(text || '').toLowerCase();
+  if (emotion === 'amazed' || /\b(shock|instant|sudden|surpris|wow|dive reflex|anında|şaşır|şok)\b/i.test(s)) {
+    return 'amazed_raise';
+  }
+  if (emotion === 'calm' || /\b(calm|slow|heart|breath|relax|settle|peace|kalp|nefes|sakin|yavaş|rahat)\b/i.test(s)) {
+    return 'calm_chest';
+  }
+  if (/\b(why|how|wonder|think|brain|nerve|signal|filter|neden|nasıl|düşün|beyin|sinir|algı)\b/i.test(s)) {
+    return 'thinking_chin';
+  }
+  if (index === total - 1 || emotion === 'confident') {
+    return 'explain_open';
+  }
+  return CHARACTER_POSES[index % CHARACTER_POSES.length];
+}
+
+function buildSceneMetric(motif, text, index, total, lang) {
+  const isTr = detectLanguage(text, lang) === 'tr';
+  const m = String(motif || '').trim();
+  const numMatch = String(text || '').match(/\b(\d{1,4}(?:[.,]\d+)?\s*(?:%|x|bpm|s|sec|sn|dk|years?|yıl))\b/i);
+  const detectedVal = numMatch ? numMatch[1].toUpperCase() : null;
+
+  const byMotif = {
+    cold_splash: isTr
+      ? { label: 'SOĞUK TETİK', value: detectedVal || '0.4 SN', meter: 0.86, flow: ['SOĞUK SU', 'DERİ ALGISI', 'REFLEKS'] }
+      : { label: 'COLD TRIGGER', value: detectedVal || '0.4 SEC', meter: 0.86, flow: ['COLD WATER', 'SKIN SIGNAL', 'REFLEX'] },
+    nerve_signal: isTr
+      ? { label: 'SİNİR HIZI', value: detectedVal || 'FAST PATH', meter: 0.92, flow: ['UYARI', 'VAGUS SİNİRİ', 'BEYİN'] }
+      : { label: 'NERVE SPEED', value: detectedVal || 'FAST PATH', meter: 0.92, flow: ['TRIGGER', 'VAGUS NERVE', 'BRAIN'] },
+    heart_pulse: isTr
+      ? { label: 'KALP RİTMİ', value: detectedVal || '-25% BPM', meter: 0.74, flow: ['HIZLI NABIZ', 'SİNYAL', 'DENGE'] }
+      : { label: 'HEART RATE', value: detectedVal || '-25% BPM', meter: 0.74, flow: ['FAST PULSE', 'REFLEX', 'STEADY'] },
+    breath_lungs: isTr
+      ? { label: 'NEFES DERİNLİĞİ', value: detectedVal || 'CALM MODE', meter: 0.88, flow: ['DERİN NEFES', 'OKSİJEN', 'SAKİNLİK'] }
+      : { label: 'BREATH DEPTH', value: detectedVal || 'CALM MODE', meter: 0.88, flow: ['DEEP BREATH', 'OXYGEN', 'CALM'] },
+    brain_signal: isTr
+      ? { label: 'BEYİN ODAĞI', value: detectedVal || '92% AKTİF', meter: 0.90, flow: ['VERİ', 'FİLTRE', 'KARAR'] }
+      : { label: 'BRAIN FOCUS', value: detectedVal || '92% ACTIVE', meter: 0.90, flow: ['INPUT', 'FILTER', 'ACTION'] },
+    eye_perception: isTr
+      ? { label: 'ALGI FİLTRESİ', value: detectedVal || '3X FARK', meter: 0.84, flow: ['GÖRME', 'SEÇİCİ ODAK', 'FARK ETME'] }
+      : { label: 'VISUAL FILTER', value: detectedVal || '3X FOCUS', meter: 0.84, flow: ['SEE', 'FILTER', 'NOTICE'] },
+    scale_balance: isTr
+      ? { label: 'DENGE SEVİYESİ', value: detectedVal || '100% DENGE', meter: 0.95, flow: ['STRES', 'RESET', 'KONTROL'] }
+      : { label: 'SELF BALANCE', value: detectedVal || '100% RESET', meter: 0.95, flow: ['STRESS', 'RESET', 'CONTROL'] },
+    bee_honey: isTr
+      ? { label: 'DOĞAL KORUMA', value: detectedVal || '3000 YIL', meter: 0.96, flow: ['NEKTAR', 'ENZİM', 'KORUMA'] }
+      : { label: 'NATURAL SHIELD', value: detectedVal || '3000 YRS', meter: 0.96, flow: ['NECTAR', 'ENZYME', 'PRESERVED'] },
+    shield_protect: isTr
+      ? { label: 'KORUMA DUVARI', value: detectedVal || '99% GÜVENLİ', meter: 0.93, flow: ['TEHDİT', 'KALKAN', 'KORUMA'] }
+      : { label: 'DEFENSE SHIELD', value: detectedVal || '99% SAFE', meter: 0.93, flow: ['STRESS', 'SHIELD', 'PROTECTED'] },
+    clock_anim: isTr
+      ? { label: 'TEPKİ SÜRESİ', value: detectedVal || '< 15 SN', meter: 0.82, flow: ['BAŞLANGIÇ', 'DEĞİŞİM', 'SONUÇ'] }
+      : { label: 'RESPONSE TIME', value: detectedVal || '< 15 SEC', meter: 0.82, flow: ['START', 'SHIFT', 'RESULT'] }
+  };
+
+  if (byMotif[m]) {
+    return Object.assign({}, byMotif[m], { activeStep: Math.min(2, Math.floor((index / Math.max(1, total - 1)) * 2.4)) });
+  }
+  const pct = Math.min(96, 48 + Math.round(((index + 1) / Math.max(1, total)) * 46));
+  return isTr
+    ? {
+      label: `AŞAMA 0${index + 1}`,
+      value: detectedVal || `%${pct}`,
+      meter: pct / 100,
+      flow: ['BAŞLANGIÇ', 'MEKANİZMA', 'SONUÇ'],
+      activeStep: Math.min(2, Math.floor((index / Math.max(1, total - 1)) * 2.4))
+    }
+    : {
+      label: `PHASE 0${index + 1}`,
+      value: detectedVal || `${pct}%`,
+      meter: pct / 100,
+      flow: ['TRIGGER', 'MECHANISM', 'RESULT'],
+      activeStep: Math.min(2, Math.floor((index / Math.max(1, total - 1)) * 2.4))
+    };
+}
+
 function buildLocalArtDirection(opts) {
   const options = opts || {};
   const channel = String(options.channel || 'therapy').toLowerCase();
@@ -503,6 +632,7 @@ function buildLocalArtDirection(opts) {
   const scenes = [];
   const usedHeroes = new Set();
   let prevHero = '';
+  let prevPose = '';
 
   for (let i = 0; i < count; i++) {
     const b = blocks[i] || {};
@@ -525,6 +655,12 @@ function buildLocalArtDirection(opts) {
     const support = pickSupportForHero(hero, stageLayout, i);
     const calloutBadge = inferCalloutBadge(txt, i, count, lang);
     const emotion = inferCharacterEmotion(txt, i, count);
+    let pose = inferCharacterPose(txt, i, count, emotion);
+    if (pose === prevPose) {
+      pose = CHARACTER_POSES[(i + 1) % CHARACTER_POSES.length];
+    }
+    prevPose = pose;
+    const sceneMetric = buildSceneMetric(hero, txt, i, count, lang);
 
     scenes.push({
       index: i,
@@ -536,6 +672,8 @@ function buildLocalArtDirection(opts) {
       hero_motif: hero,
       support_motif: support,
       character_emotion: emotion,
+      character_pose: pose,
+      scene_metric: sceneMetric,
       callout_badge: calloutBadge,
       action_tags: inferActionTags(txt, i, count, calloutBadge, lang),
       visual_focus_note: `${preset.label} atmosferinde şablonsuz ${compositionMode} sahne kurgusu.`
@@ -619,7 +757,15 @@ async function directVisualArt(opts) {
       ? String(raw.theme_preset).trim()
       : fallback.theme_preset;
     const preset = THEME_PRESETS[presetId] || THEME_PRESETS.dark_neon;
-    const palette = ensureReadablePalette(raw.palette, presetId);
+    const basePalette = ensureReadablePalette(raw.palette, presetId);
+    const vividHl = resolveVividHighlight(
+      basePalette.highlight_bg,
+      basePalette.bg_primary,
+      basePalette.bg_secondary,
+      basePalette.is_dark,
+      preset
+    );
+    const palette = Object.assign({}, basePalette, vividHl);
 
     const rawScenes = Array.isArray(raw.scenes) ? raw.scenes : [];
     const usedHeroes = new Set();
@@ -641,7 +787,14 @@ async function directVisualArt(opts) {
       const cameraMotion = CAMERA_MOTIONS.includes(String(g.camera_motion || '').trim())
         ? String(g.camera_motion).trim()
         : fbScene.camera_motion;
-      const sceneAccent = isValidHex(g.scene_accent) ? g.scene_accent : fbScene.scene_accent;
+      const sceneAccent = pickHighContrastColor(
+        g.scene_accent,
+        palette.bg_primary,
+        palette.bg_secondary,
+        3.4,
+        2.8,
+        [fbScene.scene_accent, palette.accent_primary, palette.accent_secondary, '#FACC15']
+      );
       const sceneTint = isValidHex(g.scene_bg_tint) ? g.scene_bg_tint : fbScene.scene_bg_tint;
 
       const rawHero = String(g.hero_motif || '').trim();
@@ -656,6 +809,8 @@ async function directVisualArt(opts) {
 
       const rawEmotion = String(g.character_emotion || '').trim();
       const characterEmotion = CHARACTER_EMOTIONS.includes(rawEmotion) ? rawEmotion : fbScene.character_emotion;
+      const characterPose = fbScene.character_pose || CHARACTER_POSES[i % CHARACTER_POSES.length];
+      const sceneMetric = buildSceneMetric(heroMotif, (blocks[i] && (blocks[i].narration || blocks[i].narration_excerpt)) || '', i, fallback.scenes.length, lang);
 
       const rawBadge = String(g.callout_badge || '').replace(/\s+/g, ' ').trim().slice(0, 18);
       const badge = (rawBadge && !(lang === 'en' && hasTurkishChars(rawBadge))) ? rawBadge : fbScene.callout_badge;
@@ -679,6 +834,8 @@ async function directVisualArt(opts) {
         hero_motif: heroMotif,
         support_motif: supportMotif,
         character_emotion: characterEmotion,
+        character_pose: characterPose,
+        scene_metric: sceneMetric,
         callout_badge: badge,
         action_tags: cleanTags.length ? cleanTags : fbScene.action_tags,
         visual_focus_note: String(g.visual_focus_note || fbScene.visual_focus_note).trim()
@@ -715,12 +872,16 @@ module.exports = {
   COMPOSITION_MODES,
   ACTION_TAG_KINDS,
   CHARACTER_EMOTIONS,
+  CHARACTER_POSES,
   DIVERSE_FALLBACK_MOTIFS,
   CAMERA_MOTIONS,
   ART_DIRECTION_SCHEMA,
   detectLanguage,
   inferCharacterEmotion,
+  inferCharacterPose,
+  buildSceneMetric,
   contrastRatio,
+  resolveVividHighlight,
   ensureReadablePalette,
   pickPresetForTopic,
   inferCalloutBadge,

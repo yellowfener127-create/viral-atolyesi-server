@@ -405,154 +405,174 @@ export const SoundWavesSvg = ({ frame, fps, accent = '#2563EB' }) => {
   );
 };
 
-export const CharacterSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A855F7', emotion = 'curious' }) => {
+export const CharacterSvg = ({
+  frame,
+  fps,
+  accent = '#38BDF8',
+  secondary = '#A855F7',
+  emotion = 'curious',
+  pose = 'point_side'
+}) => {
   const t = frame / fps;
   const bob = Math.sin(t * 2.6) * 5.5;
+  const torsoLean =
+    pose === 'point_side'
+      ? 3.2
+      : pose === 'thinking_chin'
+        ? -2.8
+        : pose === 'amazed_raise'
+          ? -1.5
+          : pose === 'explain_open'
+            ? Math.sin(t * 2.0) * 2.6
+            : 0;
   const headTilt =
-    emotion === 'curious'
-      ? Math.sin(t * 1.9) * 4.5 + 3
-      : emotion === 'amazed'
-        ? Math.sin(t * 3.1) * 3.5 - 2
-        : emotion === 'calm'
-          ? Math.sin(t * 1.3) * 2.2
-          : Math.sin(t * 2.2) * 3.0;
+    pose === 'thinking_chin'
+      ? -6 + Math.sin(t * 1.7) * 3.0
+      : emotion === 'curious'
+        ? Math.sin(t * 1.9) * 4.5 + 3.5
+        : emotion === 'amazed'
+          ? Math.sin(t * 3.1) * 3.5 - 2.5
+          : emotion === 'calm'
+            ? Math.sin(t * 1.3) * 2.2
+            : Math.sin(t * 2.2) * 3.0;
   const blink = (t % 3.1) > 2.96;
   const talkAmp = Math.abs(Math.sin(t * 7.2)) * 0.65 + Math.abs(Math.sin(t * 11.4)) * 0.35;
-  const pupilShiftX = Math.sin(t * 1.5) * 2.1;
-  const pupilShiftY = emotion === 'amazed' ? -1.4 : Math.cos(t * 1.2) * 1.0;
-
-  const rightHandY =
-    emotion === 'amazed'
-      ? 144 + bob + Math.sin(t * 4.8) * 11
-      : emotion === 'calm'
-        ? 194 + bob + Math.sin(t * 2.0) * 6
-        : 164 + bob + Math.sin(t * 3.8) * 10;
-  const leftHandY =
-    emotion === 'amazed'
-      ? 156 + bob + Math.cos(t * 4.6) * 9
-      : 204 + bob + Math.cos(t * 2.4) * 5;
+  const pupilShiftX = pose === 'point_side' ? 2.6 + Math.sin(t * 1.5) * 1.2 : Math.sin(t * 1.5) * 2.1;
+  const pupilShiftY = pose === 'thinking_chin' ? -1.8 : emotion === 'amazed' ? -1.4 : Math.cos(t * 1.2) * 1.0;
 
   const browLeftD =
     emotion === 'amazed'
-      ? 'M 150 74 Q 165 62 180 71'
+      ? 'M 150 74 Q 165 61 180 71'
       : emotion === 'focused'
         ? 'M 151 78 Q 166 76 181 82'
         : emotion === 'calm'
           ? 'M 152 79 Q 166 73 180 78'
           : emotion === 'confident'
-            ? 'M 151 77 Q 166 71 180 76'
+            ? 'M 151 77 Q 166 70 180 76'
             : 'M 151 79 Q 166 75 180 79';
 
   const browRightD =
     emotion === 'amazed'
-      ? 'M 200 71 Q 215 62 230 74'
+      ? 'M 200 71 Q 215 61 230 74'
       : emotion === 'focused'
         ? 'M 199 82 Q 214 76 229 78'
         : emotion === 'calm'
           ? 'M 200 78 Q 214 73 228 79'
-          : emotion === 'curious'
-            ? 'M 200 74 Q 215 64 229 73'
+          : emotion === 'curious' || pose === 'thinking_chin'
+            ? 'M 200 73 Q 215 63 229 73'
             : 'M 200 76 Q 214 70 229 76';
 
-  const eyeRadius = emotion === 'amazed' ? 11.2 : 9.8;
-  const mouthOpen = emotion === 'calm' ? 3 + talkAmp * 5 : 4 + talkAmp * 10;
+  const eyeRadius = emotion === 'amazed' ? 11.4 : 9.8;
+  const mouthOpen = emotion === 'calm' ? 3 + talkAmp * 4.5 : 4 + talkAmp * 10;
+  const handWave = Math.sin(t * 4.2) * 9;
 
   return (
-    <svg viewBox="0 0 380 300" width="100%" height="100%">
+    <svg viewBox="0 0 380 310" width="100%" height="100%">
       <defs>
         <linearGradient id="charSkinGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#FCDCC5" />
-          <stop offset="100%" stopColor="#EEB996" />
+          <stop offset="0%" stopColor="#FDE2CC" />
+          <stop offset="100%" stopColor="#ECB590" />
         </linearGradient>
         <linearGradient id="charJacketGrad" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={accent} />
           <stop offset="100%" stopColor={secondary} />
         </linearGradient>
         <linearGradient id="charHairGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#26334D" />
+          <stop offset="0%" stopColor="#2D3C5B" />
           <stop offset="100%" stopColor="#0F172A" />
         </linearGradient>
       </defs>
 
-      {/* Ambient character aura */}
-      <circle cx="190" cy="148" r={116 + Math.sin(t * 2.2) * 5} fill={accent} opacity="0.11" />
-      <circle cx="190" cy="134" r="88" fill={secondary} opacity="0.09" />
-      <ellipse cx="190" cy="278" rx="94" ry="14" fill="#020617" opacity="0.24" />
+      {/* Rich layered character rim glow */}
+      <circle cx="190" cy="148" r={126 + Math.sin(t * 2.2) * 6} fill={accent} opacity="0.14" />
+      <circle cx="190" cy="136" r="94" fill={secondary} opacity="0.11" />
+      <ellipse cx="190" cy="288" rx="102" ry="15" fill="#020617" opacity="0.28" />
 
-      {/* Left arm & hand (gesturing) */}
-      <g>
-        <path
-          d={`M 122 ${198 + bob} Q 84 ${208 + bob} 78 ${leftHandY}`}
-          fill="none"
-          stroke="url(#charJacketGrad)"
-          strokeWidth="24"
-          strokeLinecap="round"
-        />
-        <circle cx="78" cy={leftHandY - 2} r="14" fill="url(#charSkinGrad)" />
-        <ellipse cx="89" cy={leftHandY - 8} rx="5" ry="7" fill="#F5C3A2" transform={`rotate(24 89 ${leftHandY - 8})`} />
-      </g>
+      <g transform={`translate(0, ${bob.toFixed(1)}) rotate(${torsoLean.toFixed(2)} 190 245)`}>
+        {/* Back / Left Arm variations per pose */}
+        {pose === 'amazed_raise' && (
+          <g>
+            <path d={`M 122 194 Q 74 166 64 ${(112 + handWave * 0.7).toFixed(1)}`} fill="none" stroke="url(#charJacketGrad)" strokeWidth="25" strokeLinecap="round" />
+            <circle cx="64" cy={104 + handWave * 0.7} r="15" fill="url(#charSkinGrad)" />
+            <line x1="56" y1={94 + handWave * 0.7} x2="48" y2={82 + handWave * 0.7} stroke="#F6CEB2" strokeWidth="6" strokeLinecap="round" />
+            <line x1="66" y1={90 + handWave * 0.7} x2="64" y2={76 + handWave * 0.7} stroke="#F6CEB2" strokeWidth="6" strokeLinecap="round" />
+          </g>
+        )}
+        {pose === 'explain_open' && (
+          <g>
+            <path d={`M 120 198 Q 76 206 58 ${(178 - handWave * 0.8).toFixed(1)}`} fill="none" stroke="url(#charJacketGrad)" strokeWidth="25" strokeLinecap="round" />
+            <ellipse cx="52" cy={174 - handWave * 0.8} rx="17" ry="12" fill="url(#charSkinGrad)" transform={`rotate(-18 52 ${(174 - handWave * 0.8).toFixed(1)})`} />
+          </g>
+        )}
+        {(pose === 'point_side' || pose === 'calm_chest') && (
+          <g>
+            <path d="M 122 198 Q 84 222 96 254" fill="none" stroke="url(#charJacketGrad)" strokeWidth="24" strokeLinecap="round" />
+            <circle cx="100" cy="256" r="14" fill="url(#charSkinGrad)" />
+          </g>
+        )}
+        {pose === 'thinking_chin' && (
+          <g>
+            <path d="M 122 198 Q 92 238 156 232" fill="none" stroke="url(#charJacketGrad)" strokeWidth="24" strokeLinecap="round" />
+            <circle cx="160" cy="230" r="13" fill="url(#charSkinGrad)" />
+          </g>
+        )}
 
-      {/* Layered torso & hoodie/jacket */}
-      <g transform={`translate(0, ${bob.toFixed(1)})`}>
+        {/* Layered torso & detailed modern hoodie/jacket */}
         <path
-          d="M 104 270 L 114 190 C 118 164 140 152 166 150 L 214 150 C 240 152 262 164 266 190 L 276 270 Z"
+          d="M 102 276 L 114 190 C 118 164 140 152 166 150 L 214 150 C 240 152 262 164 266 190 L 278 276 Z"
           fill="url(#charJacketGrad)"
         />
-        {/* Jacket inner shadow & collar */}
-        <path d="M 156 150 L 190 202 L 224 150 Z" fill="#F8FAFC" opacity="0.94" />
-        <path d="M 150 150 L 184 206 L 166 212 L 138 158 Z" fill="#0F172A" opacity="0.22" />
-        <path d="M 230 150 L 196 206 L 214 212 L 242 158 Z" fill="#0F172A" opacity="0.22" />
-        {/* Hoodie drawstrings & chest highlight */}
-        <line x1="176" y1="184" x2="173" y2="226" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" opacity="0.82" />
-        <line x1="204" y1="184" x2="207" y2="226" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" opacity="0.82" />
-        <circle cx="173" cy="228" r="3.5" fill="#FDE047" />
-        <circle cx="207" cy="228" r="3.5" fill="#FDE047" />
-        <line x1="190" y1="202" x2="190" y2="268" stroke="#0F172A" strokeWidth="3" opacity="0.22" />
-        <rect x="218" y="206" width="24" height="8" rx="4" fill="#FFFFFF" opacity="0.35" />
+        {/* Shoulder rim highlight & jacket seams */}
+        <path d="M 124 168 Q 146 154 166 154" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity="0.34" />
+        <path d="M 256 168 Q 234 154 214 154" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity="0.34" />
+        <path d="M 156 150 L 190 204 L 224 150 Z" fill="#F8FAFC" opacity="0.95" />
+        <path d="M 150 150 L 184 208 L 166 215 L 136 160 Z" fill="#0F172A" opacity="0.24" />
+        <path d="M 230 150 L 196 208 L 214 215 L 244 160 Z" fill="#0F172A" opacity="0.24" />
+        <line x1="176" y1="184" x2="173" y2="230" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" opacity="0.86" />
+        <line x1="204" y1="184" x2="207" y2="230" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" opacity="0.86" />
+        <circle cx="173" cy="232" r="4" fill="#FDE047" />
+        <circle cx="207" cy="232" r="4" fill="#FDE047" />
+        <line x1="190" y1="204" x2="190" y2="274" stroke="#0F172A" strokeWidth="3.2" opacity="0.26" />
+        <rect x="218" y="206" width="26" height="9" rx="4.5" fill="#FFFFFF" opacity="0.40" />
+        <rect x="132" y="242" width="38" height="7" rx="3.5" fill="#0F172A" opacity="0.16" />
+        <rect x="210" y="242" width="38" height="7" rx="3.5" fill="#0F172A" opacity="0.16" />
 
         {/* Neck & soft chin shadow */}
         <rect x="171" y="130" width="38" height="36" rx="16" fill="#E3AD8A" />
-        <path d="M 171 142 Q 190 156 209 142 L 209 132 L 171 132 Z" fill="#C98F6C" opacity="0.45" />
+        <path d="M 171 142 Q 190 157 209 142 L 209 132 L 171 132 Z" fill="#C48662" opacity="0.48" />
 
         {/* Expressive animated head group */}
         <g transform={`rotate(${headTilt.toFixed(2)} 190 100)`}>
           {/* Back hair volume */}
-          <path d="M 126 96 C 122 46 150 22 190 22 C 232 22 258 48 254 96 C 252 114 244 122 238 118 L 142 118 C 136 122 128 114 126 96 Z" fill="url(#charHairGrad)" />
+          <path d="M 124 96 C 120 44 148 20 190 20 C 234 20 260 46 256 96 C 254 114 244 122 238 118 L 142 118 C 136 122 126 114 124 96 Z" fill="url(#charHairGrad)" />
 
           {/* Ears */}
-          <circle cx="136" cy="100" r="12" fill="#EEB996" />
-          <path d="M 134 95 Q 130 100 135 105" fill="none" stroke="#C98F6C" strokeWidth="2.5" strokeLinecap="round" />
-          <circle cx="244" cy="100" r="12" fill="#EEB996" />
-          <path d="M 246 95 Q 250 100 245 105" fill="none" stroke="#C98F6C" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="136" cy="100" r="12" fill="#ECB590" />
+          <path d="M 134 95 Q 130 100 135 105" fill="none" stroke="#C48662" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="244" cy="100" r="12" fill="#ECB590" />
+          <path d="M 246 95 Q 250 100 245 105" fill="none" stroke="#C48662" strokeWidth="2.5" strokeLinecap="round" />
 
-          {/* Sculpted face */}
+          {/* Sculpted face with subtle jaw highlight */}
           <path
             d="M 138 84 C 138 48 162 34 190 34 C 218 34 242 48 242 84 C 242 122 220 148 190 148 C 160 148 138 122 138 84 Z"
             fill="url(#charSkinGrad)"
           />
-          {/* Subtle warm cheek blush */}
-          <ellipse cx="157" cy="112" rx="11" ry="6" fill="#FB7185" opacity="0.22" />
-          <ellipse cx="223" cy="112" rx="11" ry="6" fill="#FB7185" opacity="0.22" />
+          <ellipse cx="157" cy="112" rx="12" ry="6.5" fill="#FB7185" opacity="0.24" />
+          <ellipse cx="223" cy="112" rx="12" ry="6.5" fill="#FB7185" opacity="0.24" />
 
-          {/* Styled layered front hair sweep + specular highlight */}
+          {/* Styled layered front hair sweep + sculpted tuft + specular shine */}
           <path
-            d="M 134 86 C 132 42 158 20 194 22 C 228 24 248 44 246 84 C 234 62 212 52 184 56 C 164 58 148 68 134 86 Z"
+            d="M 134 86 C 132 40 158 18 194 20 C 228 22 248 44 246 84 C 234 62 212 52 184 56 C 164 58 148 68 134 86 Z"
             fill="url(#charHairGrad)"
           />
-          <path
-            d="M 152 44 Q 186 28 222 42"
-            fill="none"
-            stroke="#64748B"
-            strokeWidth="5"
-            strokeLinecap="round"
-            opacity="0.48"
-          />
+          <path d="M 176 22 Q 194 10 212 26" fill="none" stroke="url(#charHairGrad)" strokeWidth="10" strokeLinecap="round" />
+          <path d="M 152 44 Q 186 28 222 42" fill="none" stroke="#94A3B8" strokeWidth="5" strokeLinecap="round" opacity="0.52" />
 
           {/* Expressive Eyebrows */}
-          <path d={browLeftD} fill="none" stroke="#1E293B" strokeWidth="4.6" strokeLinecap="round" />
-          <path d={browRightD} fill="none" stroke="#1E293B" strokeWidth="4.6" strokeLinecap="round" />
+          <path d={browLeftD} fill="none" stroke="#1E293B" strokeWidth="4.8" strokeLinecap="round" />
+          <path d={browRightD} fill="none" stroke="#1E293B" strokeWidth="4.8" strokeLinecap="round" />
 
-          {/* Detailed Eyes with Iris, Pupil & Catchlight */}
+          {/* Detailed Eyes */}
           {blink ? (
             <>
               <path d="M 156 96 Q 168 103 180 96" fill="none" stroke="#1E293B" strokeWidth="4.2" strokeLinecap="round" />
@@ -562,23 +582,23 @@ export const CharacterSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A85
             <>
               <circle cx="168" cy="95" r={eyeRadius} fill="#FFFFFF" />
               <circle cx="212" cy="95" r={eyeRadius} fill="#FFFFFF" />
-              <circle cx={168 + pupilShiftX} cy={95 + pupilShiftY} r="5.8" fill="#1D4ED8" />
-              <circle cx={212 + pupilShiftX} cy={95 + pupilShiftY} r="5.8" fill="#1D4ED8" />
+              <circle cx={168 + pupilShiftX} cy={95 + pupilShiftY} r="5.9" fill="#1D4ED8" />
+              <circle cx={212 + pupilShiftX} cy={95 + pupilShiftY} r="5.9" fill="#1D4ED8" />
               <circle cx={168 + pupilShiftX} cy={95 + pupilShiftY} r="3.4" fill="#0F172A" />
               <circle cx={212 + pupilShiftX} cy={95 + pupilShiftY} r="3.4" fill="#0F172A" />
-              <circle cx={165 + pupilShiftX * 0.5} cy={91.5 + pupilShiftY * 0.5} r="2.2" fill="#FFFFFF" />
-              <circle cx={209 + pupilShiftX * 0.5} cy={91.5 + pupilShiftY * 0.5} r="2.2" fill="#FFFFFF" />
-              <path d="M 157 90 Q 168 82 179 90" fill="none" stroke="#0F172A" strokeWidth="2.6" strokeLinecap="round" />
-              <path d="M 201 90 Q 212 82 223 90" fill="none" stroke="#0F172A" strokeWidth="2.6" strokeLinecap="round" />
+              <circle cx={165 + pupilShiftX * 0.5} cy={91.5 + pupilShiftY * 0.5} r="2.3" fill="#FFFFFF" />
+              <circle cx={209 + pupilShiftX * 0.5} cy={91.5 + pupilShiftY * 0.5} r="2.3" fill="#FFFFFF" />
+              <path d="M 157 90 Q 168 82 179 90" fill="none" stroke="#0F172A" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M 201 90 Q 212 82 223 90" fill="none" stroke="#0F172A" strokeWidth="2.8" strokeLinecap="round" />
             </>
           )}
 
           {/* Nose */}
-          <path d="M 190 98 Q 194 108 188 111" fill="none" stroke="#C98F6C" strokeWidth="3" strokeLinecap="round" />
+          <path d="M 190 98 Q 194 108 188 111" fill="none" stroke="#C48662" strokeWidth="3" strokeLinecap="round" />
 
           {/* Expressive Speaking Mouth */}
           {emotion === 'amazed' ? (
-            <ellipse cx="190" cy="126" rx={9 + talkAmp * 3} ry={7 + talkAmp * 5} fill="#7F1D1D" stroke="#1E293B" strokeWidth="2.4" />
+            <ellipse cx="190" cy="126" rx={9.5 + talkAmp * 3} ry={7.5 + talkAmp * 5} fill="#7F1D1D" stroke="#1E293B" strokeWidth="2.4" />
           ) : (
             <g>
               <path
@@ -591,7 +611,7 @@ export const CharacterSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A85
                 stroke="#FFFFFF"
                 strokeWidth="3"
                 strokeLinecap="round"
-                opacity="0.88"
+                opacity="0.9"
               />
               <path
                 d={`M 173 122 Q 190 ${130 + mouthOpen} 207 122`}
@@ -603,47 +623,71 @@ export const CharacterSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A85
             </g>
           )}
         </g>
-      </g>
 
-      {/* Right arm & expressive pointing/explaining hand */}
-      <g>
-        <path
-          d={`M 258 ${196 + bob} Q 294 ${188 + bob} 308 ${rightHandY}`}
-          fill="none"
-          stroke="url(#charJacketGrad)"
-          strokeWidth="24"
-          strokeLinecap="round"
-        />
-        <circle cx="312" cy={rightHandY - 6} r="15" fill="url(#charSkinGrad)" />
-        <line x1="316" y1={rightHandY - 14} x2="326" y2={rightHandY - 28} stroke="#F6CEB2" strokeWidth="8" strokeLinecap="round" />
-        <circle cx="300" cy={rightHandY - 10} r="5.5" fill="#EEB996" />
+        {/* Right / Foreground Arm — Distinct Dynamic Pose Per Scene */}
+        {pose === 'point_side' && (
+          <g>
+            <path d={`M 258 196 Q 298 186 326 ${(168 + handWave * 0.6).toFixed(1)}`} fill="none" stroke="url(#charJacketGrad)" strokeWidth="25" strokeLinecap="round" />
+            <circle cx="330" cy={166 + handWave * 0.6} r="15" fill="url(#charSkinGrad)" />
+            <line x1="336" y1={164 + handWave * 0.6} x2="356" y2={156 + handWave * 0.6} stroke="#F6CEB2" strokeWidth="8.5" strokeLinecap="round" />
+            <circle cx="362" cy={154 + handWave * 0.6} r={5 + Math.sin(t * 6) * 2} fill="#FDE047" />
+          </g>
+        )}
+        {pose === 'amazed_raise' && (
+          <g>
+            <path d={`M 258 194 Q 306 166 316 ${(112 - handWave * 0.7).toFixed(1)}`} fill="none" stroke="url(#charJacketGrad)" strokeWidth="25" strokeLinecap="round" />
+            <circle cx="316" cy={104 - handWave * 0.7} r="15" fill="url(#charSkinGrad)" />
+            <line x1="324" y1={94 - handWave * 0.7} x2="332" y2={82 - handWave * 0.7} stroke="#F6CEB2" strokeWidth="6" strokeLinecap="round" />
+            <line x1="314" y1={90 - handWave * 0.7} x2="316" y2={76 - handWave * 0.7} stroke="#F6CEB2" strokeWidth="6" strokeLinecap="round" />
+          </g>
+        )}
+        {pose === 'thinking_chin' && (
+          <g>
+            <path d={`M 254 198 Q 282 224 218 ${(152 + Math.sin(t * 2.4) * 3).toFixed(1)}`} fill="none" stroke="url(#charJacketGrad)" strokeWidth="23" strokeLinecap="round" />
+            <circle cx="212" cy={148 + Math.sin(t * 2.4) * 3} r="14" fill="url(#charSkinGrad)" />
+            <line x1="208" y1={144 + Math.sin(t * 2.4) * 3} x2="196" y2={140 + Math.sin(t * 2.4) * 3} stroke="#F6CEB2" strokeWidth="7" strokeLinecap="round" />
+          </g>
+        )}
+        {pose === 'calm_chest' && (
+          <g>
+            <path d={`M 256 196 Q 272 238 206 ${(212 + Math.sin(t * 2.0) * 4).toFixed(1)}`} fill="none" stroke="url(#charJacketGrad)" strokeWidth="23" strokeLinecap="round" />
+            <ellipse cx="198" cy={210 + Math.sin(t * 2.0) * 4} rx="17" ry="13" fill="url(#charSkinGrad)" />
+            <circle cx="198" cy="210" r={26 + Math.sin(t * 2.2) * 8} fill="none" stroke="#FDE047" strokeWidth="3" opacity="0.45" />
+          </g>
+        )}
+        {pose === 'explain_open' && (
+          <g>
+            <path d={`M 260 198 Q 304 206 322 ${(178 + handWave * 0.8).toFixed(1)}`} fill="none" stroke="url(#charJacketGrad)" strokeWidth="25" strokeLinecap="round" />
+            <ellipse cx="328" cy={174 + handWave * 0.8} rx="17" ry="12" fill="url(#charSkinGrad)" transform={`rotate(18 328 ${(174 + handWave * 0.8).toFixed(1)})`} />
+          </g>
+        )}
       </g>
 
       {/* Subtle emotion micro-accent near head */}
-      {emotion === 'amazed' && (
-        <g opacity={0.7 + 0.3 * Math.sin(t * 7)}>
-          <line x1="274" y1="54" x2="292" y2="42" stroke="#FDE047" strokeWidth="5" strokeLinecap="round" />
-          <line x1="280" y1="74" x2="300" y2="72" stroke={accent} strokeWidth="4.5" strokeLinecap="round" />
-          <line x1="260" y1="36" x2="270" y2="20" stroke={secondary} strokeWidth="4.5" strokeLinecap="round" />
+      {(emotion === 'amazed' || pose === 'amazed_raise') && (
+        <g opacity={0.75 + 0.25 * Math.sin(t * 7)}>
+          <line x1="276" y1="52" x2="296" y2="38" stroke="#FDE047" strokeWidth="5.5" strokeLinecap="round" />
+          <line x1="282" y1="74" x2="304" y2="72" stroke={accent} strokeWidth="5" strokeLinecap="round" />
+          <line x1="262" y1="34" x2="274" y2="16" stroke={secondary} strokeWidth="5" strokeLinecap="round" />
         </g>
       )}
-      {emotion === 'curious' && (
-        <g transform={`translate(274, ${(54 + Math.sin(t * 3.4) * 5).toFixed(1)})`}>
-          <circle cx="0" cy="0" r="18" fill={accent} opacity="0.22" />
-          <circle cx="0" cy="0" r="11" fill={accent} />
-          <circle cx="0" cy="0" r="4" fill="#FFFFFF" />
+      {(pose === 'thinking_chin' || emotion === 'curious') && (
+        <g transform={`translate(278, ${(52 + Math.sin(t * 3.4) * 5).toFixed(1)})`}>
+          <circle cx="0" cy="0" r="20" fill="#FDE047" opacity="0.22" />
+          <circle cx="0" cy="0" r="11" fill="#FDE047" />
+          <circle cx="0" cy="0" r="4.5" fill="#0F172A" />
         </g>
       )}
-      {emotion === 'calm' && (
+      {(pose === 'calm_chest' || emotion === 'calm') && (
         <circle
           cx="190"
           cy="102"
-          r={76 + Math.sin(t * 1.8) * 10}
+          r={80 + Math.sin(t * 1.8) * 10}
           fill="none"
           stroke={accent}
-          strokeWidth="3"
+          strokeWidth="3.5"
           strokeDasharray="10 10"
-          opacity="0.34"
+          opacity="0.38"
         />
       )}
     </svg>
@@ -1103,7 +1147,7 @@ export const SleepMoonSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A85
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious' }) => {
+export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side' }) => {
   switch (motif) {
     case 'cold_splash':
       return <ColdSplashSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
@@ -1152,7 +1196,7 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
     case 'sound_waves':
       return <SoundWavesSvg frame={frame} fps={fps} accent={accent} />;
     case 'character':
-      return <CharacterSvg frame={frame} fps={fps} accent={accent} secondary={secondary} emotion={emotion} />;
+      return <CharacterSvg frame={frame} fps={fps} accent={accent} secondary={secondary} emotion={emotion} pose={pose} />;
     case 'arrow':
       return <ArrowSvg frame={frame} fps={fps} accent={accent} />;
     case 'badge':
