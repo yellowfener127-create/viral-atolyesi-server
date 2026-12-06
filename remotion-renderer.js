@@ -342,6 +342,18 @@ function buildVisualBeatsForBlock(bodyText, tokens, durationInFrames, fps, prima
 }
 
 const GLOBAL_FRESH_SUBJECT_POOL = Object.freeze([
+  'prism_light',
+  'compass_map',
+  'book_pages',
+  'hourglass_sand',
+  'mirror_reflection',
+  'seed_sprout',
+  'chess_strategy',
+  'megaphone_voice',
+  'battery_charge',
+  'mountain_peak',
+  'puzzle_connect',
+  'coffee_steam',
   'brain_signal',
   'nerve_signal',
   'heart_pulse',
@@ -370,6 +382,18 @@ const GLOBAL_FRESH_SUBJECT_POOL = Object.freeze([
   'spark_gear',
   'arrow'
 ]);
+
+function resolveChannelRecLabel(channel, explicitLabel) {
+  const custom = String(explicitLabel || '').replace(/\s+/g, ' ').trim();
+  if (custom) return custom.toUpperCase().slice(0, 24);
+  const raw = String(channel || 'therapy').trim().toLowerCase();
+  if (raw === 'therapy' || raw === 'terapi' || raw === 'therapylab' || raw === 'therapy lab') return 'THERAPY LAB';
+  if (raw === 'chaos' || raw === 'kaos' || raw === 'chaoslab' || raw === 'chaos lab') return 'CHAOS LAB';
+  if (raw === 'epoch' || raw === 'umut' || raw === 'epochlab' || raw === 'epoch lab') return 'EPOCH LAB';
+  if (raw === 'origins' || raw === 'origin') return 'ORIGINS LAB';
+  if (raw === 'myths' || raw === 'myth') return 'MYTHS LAB';
+  return raw.toUpperCase().slice(0, 24) || 'THERAPY LAB';
+}
 
 /**
  * Versiyon 2 (Kutu Zorunluluğu Olmayan, Kalıcı ve Bağlantılı Görsel Akış) için:
@@ -551,9 +575,22 @@ function buildRemotionProps(storyboard, opts) {
     : artDirector.buildLocalArtDirection({
       storyboard: alignedSb,
       topic: alignedSb.topic,
-      channel: alignedSb.channel,
-      lang: options.lang || alignedSb.lang
+      channel: options.channel || alignedSb.channel,
+      lang: options.lang || alignedSb.lang,
+      variationSeed: options.variationSeed || '',
+      enforceUnique: options.enforceUnique,
+      recordUnique: options.recordUnique,
+      historyFile: options.historyFile,
+      characterVariant: options.characterVariant || options.character_variant,
+      layoutArchetype: options.layoutArchetype || options.layout_archetype
     });
+  const characterVariant = artDirector.CHARACTER_VARIANTS.includes(String(options.characterVariant || art.character_variant || '').trim())
+    ? String(options.characterVariant || art.character_variant).trim()
+    : 'classic_beanie';
+  const layoutArchetype = artDirector.LAYOUT_ARCHETYPES.includes(String(options.layoutArchetype || art.layout_archetype || '').trim())
+    ? String(options.layoutArchetype || art.layout_archetype).trim()
+    : 'constellation_diagonal';
+  const channelRecLabel = resolveChannelRecLabel(options.channel || alignedSb.channel, options.channelRecLabel || options.pageLabel);
   const videoLang = art.lang || artDirector.detectLanguage(
     `${alignedSb.topic || ''} ${alignedSb.blocks.map((b) => (b && b.narration_excerpt) || '').join(' ')}`,
     options.lang || alignedSb.lang
@@ -776,7 +813,7 @@ function buildRemotionProps(storyboard, opts) {
     let illustrations;
     if (includeFullCharacter) {
       illustrations = [
-        { motif: 'character', position: 'left', color: sceneAccent, emotion: characterEmotion, pose: characterPose },
+        { motif: 'character', position: 'left', color: sceneAccent, emotion: characterEmotion, pose: characterPose, variant: characterVariant },
         { motif: primaryObject, position: 'right', color: theme.secondary_color }
       ];
     } else {
@@ -872,6 +909,8 @@ function buildRemotionProps(storyboard, opts) {
       bottom_text: String((b.text_layers && b.text_layers.bottom_text) || '').trim().slice(0, 44),
       highlight_color: theme.highlight_bg,
       highlight_text: theme.highlight_text,
+      character_variant: characterVariant,
+      layout_archetype: layoutArchetype,
       highlight_style: theme.highlight_style || emp.style || 'pill_accent',
       tokens,
       phraseChunks,
@@ -886,6 +925,9 @@ function buildRemotionProps(storyboard, opts) {
     fps,
     lang: videoLang,
     visualVersion,
+    channelRecLabel,
+    characterVariant,
+    layoutArchetype,
     totalFrames,
     totalDuration: Number((totalFrames / fps).toFixed(3)),
     subtitleAnchor: FIXED_SUBTITLE_ANCHOR,
@@ -894,6 +936,8 @@ function buildRemotionProps(storyboard, opts) {
     artDirection: {
       theme_preset: art.theme_preset,
       theme_label: art.theme_label,
+      character_variant: characterVariant,
+      layout_archetype: layoutArchetype,
       source: art.source,
       lang: videoLang,
       is_dark: pal.is_dark,
@@ -945,6 +989,10 @@ async function renderRemotionStoryboard(opts) {
     artDirection: options.artDirection,
     targetDuration: options.targetDuration,
     visualVersion: options.visualVersion || options.renderMode,
+    channel: options.channel,
+    channelRecLabel: options.channelRecLabel || options.pageLabel,
+    characterVariant: options.characterVariant,
+    layoutArchetype: options.layoutArchetype,
     fps: options.fps || FPS
   });
 
@@ -960,6 +1008,9 @@ async function renderRemotionStoryboard(opts) {
   const inputProps = {
     fps: built.fps,
     visualVersion: built.visualVersion,
+    channelRecLabel: built.channelRecLabel,
+    characterVariant: built.characterVariant,
+    layoutArchetype: built.layoutArchetype,
     totalFrames: built.totalFrames,
     theme: built.theme,
     blocks: built.blocks
@@ -1019,6 +1070,10 @@ async function renderRemotionStillJpg(opts) {
     artDirection: options.artDirection,
     targetDuration: options.targetDuration,
     visualVersion: options.visualVersion || options.renderMode,
+    channel: options.channel,
+    channelRecLabel: options.channelRecLabel || options.pageLabel,
+    characterVariant: options.characterVariant,
+    layoutArchetype: options.layoutArchetype,
     fps: options.fps || FPS
   });
   const dest = options.dest;
@@ -1032,6 +1087,9 @@ async function renderRemotionStillJpg(opts) {
   const inputProps = {
     fps: built.fps,
     visualVersion: built.visualVersion,
+    channelRecLabel: built.channelRecLabel,
+    characterVariant: built.characterVariant,
+    layoutArchetype: built.layoutArchetype,
     totalFrames: built.totalFrames,
     theme: built.theme,
     blocks: built.blocks
@@ -1112,6 +1170,7 @@ module.exports = {
   COMPOSITION_ID,
   ENTRY_POINT,
   REQUIRED_PACKAGES,
+  resolveChannelRecLabel,
   detectBrowserExecutable,
   checkRemotionAvailability,
   chunkTokensForKineticFlow,

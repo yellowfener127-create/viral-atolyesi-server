@@ -77,6 +77,18 @@ const INSTANT_POSITIONS = Object.freeze([
 ]);
 
 const INSTANT_VISUAL_SUBJECTS = Object.freeze([
+  'book_pages',
+  'compass_map',
+  'hourglass_sand',
+  'mirror_reflection',
+  'coffee_steam',
+  'seed_sprout',
+  'prism_light',
+  'chess_strategy',
+  'megaphone_voice',
+  'battery_charge',
+  'mountain_peak',
+  'puzzle_connect',
   'finger_tap',
   'pen_write',
   'lock_unlock',
@@ -397,8 +409,8 @@ function buildBlockDetailPrompt(ctx, visualTheme, block, prevDetail) {
     '5. typography: font_family, title_size (28-46), body_size (22-38), weight (bold|semibold|regular), alignment (left|center), text_color.',
     '6. transition_out: type (cut|fade|dissolve|smoothleft|smoothright|smoothup) and duration_sec (0 to 0.4).',
     isV2
-      ? `7. instant_visuals (CRITICAL FOR VERSION 2 — 3 to 4 connected box-free visual beats): tie EACH beat to an exact trigger_phrase from spoken_segment. Choose visual_subject from (${INSTANT_VISUAL_SUBJECTS.join('|')}), container_style primarily "free_floating" or "subtle_halo", action from (${INSTANT_ACTIONS.join('|')}), position from (${INSTANT_POSITIONS.slice(0, 7).join('|')}). SINGLE-ENTRY PERSISTENCE: do NOT repeat the same icon popping in/out across the video; set persist_on_stage=true for core concepts so they remain visible while new ideas enter adjacent zones and connect via connects_from + optional short relation_label! You may flex rigid templates whenever holistic story continuity demands it while keeping y=1185..1445 subtitles clear.`
-      : `7. instant_visuals (optional 2 to 4 concept-synced persistent visual moments): trigger_phrase, visual_subject (${INSTANT_VISUAL_SUBJECTS.slice(0, 14).join('|')}), container_style (${INSTANT_CONTAINER_STYLES.join('|')}), action (${INSTANT_ACTIONS.join('|')}), position (${INSTANT_POSITIONS.slice(0, 7).join('|')}), persist_on_stage, connects_from.`,
+      ? `7. instant_visuals (CRITICAL FOR VERSION 2 — 3 to 4 connected box-free visual beats): tie EACH beat to an exact trigger_phrase from spoken_segment. NEVER recycle the same 7-8 generic icons or copy previous videos' visual sequence — invent fresh metaphors directly matching THIS story from (${INSTANT_VISUAL_SUBJECTS.join('|')}), container_style primarily "free_floating" or "subtle_halo", action from (${INSTANT_ACTIONS.join('|')}), position from (${INSTANT_POSITIONS.slice(0, 7).join('|')}). SINGLE-ENTRY PERSISTENCE: do NOT repeat the same icon popping in/out across the video; set persist_on_stage=true for core concepts so they remain visible while new ideas enter adjacent zones and connect via connects_from + optional short relation_label! You may flex rigid templates whenever holistic story continuity demands it while keeping lower subtitles clear.`
+      : `7. instant_visuals (optional 2 to 4 concept-synced persistent visual moments): trigger_phrase, visual_subject (${INSTANT_VISUAL_SUBJECTS.slice(0, 20).join('|')}), container_style (${INSTANT_CONTAINER_STYLES.join('|')}), action (${INSTANT_ACTIONS.join('|')}), position (${INSTANT_POSITIONS.slice(0, 7).join('|')}), persist_on_stage, connects_from.`,
     '8. narrative_links: specify carry_from_prev (which prior visual stays on stage), relation_label (brief connector word), character_interaction (how the narrator character points to/explains this visual), and rule_flex_choice (any creative template break used for story cohesion).',
     '9. director_note: one crisp sentence describing the full visual choreography of this time block.',
     'Return valid JSON only.'
@@ -680,7 +692,19 @@ function normalizeBeatMap(raw, ctx) {
 function inferInstantSubject(phrase, fallbackPool, idx, prevSubject) {
   const s = String(phrase || '').toLowerCase();
   let picked = '';
-  if (/\b(finger|tap|tapping|touch|press|click|button|swipe)\b|parmak|dokun|tıkla|bas/i.test(s)) picked = 'finger_tap';
+  if (/\b(book|read|reading|page|chapter|library|study|story|journal)\b|kitap|sayfa|okuma|kütüphane/i.test(s)) picked = 'book_pages';
+  else if (/\b(compass|direction|navigate|journey|map|north|guide|choice)\b|pusula|yön|harita|yolculuk|rota/i.test(s)) picked = 'compass_map';
+  else if (/\b(hourglass|sand|patience|aging|deadline|fleeting|decade)\b|kum saati|sabır|ömür/i.test(s)) picked = 'hourglass_sand';
+  else if (/\b(mirror|reflect|reflection|self|ego|identity|confidence)\b|ayna|yansıma|benlik|kimlik|özgüven/i.test(s)) picked = 'mirror_reflection';
+  else if (/\b(coffee|caffeine|espresso|tea|morning|cup|mug|wake)\b|kahve|kafein|çay|fincan|sabah/i.test(s)) picked = 'coffee_steam';
+  else if (/\b(seed|sprout|grow|growth|plant|bloom|root|compound|heal)\b|tohum|filiz|büyüme|bitki|kök|iyileş/i.test(s)) picked = 'seed_sprout';
+  else if (/\b(prism|spectrum|rainbow|perspective|angle|reframe|clarity|truth)\b|prizma|bakış açısı|netlik|gerçeklik/i.test(s)) picked = 'prism_light';
+  else if (/\b(chess|strategy|tactic|negotiate|game|board|outsmart)\b|satranç|strateji|taktik|hamle|pazarlık/i.test(s)) picked = 'chess_strategy';
+  else if (/\b(megaphone|announce|public|broadcast|persuade|rhetoric|influence|audience)\b|megafon|hitabet|ikna|kitle/i.test(s)) picked = 'megaphone_voice';
+  else if (/\b(battery|charge|recharge|burnout|drain|exhausted|stamina|willpower|energy)\b|pil|şarj|tükenmişlik|enerji|irade/i.test(s)) picked = 'battery_charge';
+  else if (/\b(mountain|summit|peak|climb|goal|ambition|resilience|breakthrough)\b|dağ|zirve|hedef|tırman|azim|başarı/i.test(s)) picked = 'mountain_peak';
+  else if (/\b(puzzle|piece|connect|connection|solve|solution|fit|relationship|bond)\b|yapboz|parça|bağlantı|çözüm|ilişki/i.test(s)) picked = 'puzzle_connect';
+  else if (/\b(finger|tap|tapping|touch|press|click|button|swipe)\b|parmak|dokun|tıkla|bas/i.test(s)) picked = 'finger_tap';
   else if (/\b(pen|pencil|write|writing|draw|sketch|note|ink)\b|kalem|yaz|çiz|mürekkep/i.test(s)) picked = 'pen_write';
   else if (/\b(lock|unlock|key|secret|private|vault|block|hidden)\b|kilit|anahtar|gizli|şifre/i.test(s)) picked = 'lock_unlock';
   else if (/\b(phone|screen|app|notification|scroll|display|feed|device)\b|telefon|ekran|bildirim|uygulama/i.test(s)) picked = 'phone_screen';
@@ -706,7 +730,7 @@ function inferInstantSubject(phrase, fallbackPool, idx, prevSubject) {
   if (picked && picked !== prevSubject) return picked;
   const pool = fallbackPool && fallbackPool.length
     ? fallbackPool
-    : ['finger_tap', 'nerve_signal', 'gauge_counter', 'versus_split', 'lock_unlock', 'lightbulb', 'heart_pulse', 'arrow'];
+    : ['prism_light', 'compass_map', 'book_pages', 'hourglass_sand', 'mirror_reflection', 'seed_sprout', 'chess_strategy', 'megaphone_voice', 'battery_charge', 'mountain_peak', 'puzzle_connect', 'coffee_steam', 'finger_tap', 'lock_unlock', 'versus_split'];
   for (let offset = 0; offset < pool.length; offset++) {
     const cand = pool[(idx + offset) % pool.length];
     if (cand && cand !== prevSubject) return cand;

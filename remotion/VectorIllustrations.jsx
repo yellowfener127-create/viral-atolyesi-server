@@ -483,8 +483,21 @@ export const CharacterSvg = ({
   accent = '#38BDF8',
   secondary = '#A855F7',
   emotion = 'curious',
-  pose = 'point_side'
+  pose = 'point_side',
+  variant = 'classic_beanie'
 }) => {
+  if (variant === 'long_hair_glasses') {
+    return (
+      <LongHairGlassesCharacterSvg
+        frame={frame}
+        fps={fps}
+        accent={accent}
+        secondary={secondary}
+        emotion={emotion}
+        pose={pose}
+      />
+    );
+  }
   const t = frame / fps;
   const bob = Math.sin(t * 2.6) * 5.5;
   const torsoLean =
@@ -576,7 +589,7 @@ export const CharacterSvg = ({
             <ellipse cx="52" cy={174 - handWave * 0.8} rx="17" ry="12" fill="url(#charSkinGrad)" transform={`rotate(-18 52 ${(174 - handWave * 0.8).toFixed(1)})`} />
           </g>
         )}
-        {(pose === 'point_side' || pose === 'calm_chest') && (
+        {(pose === 'point_side' || pose === 'calm_chest' || pose === 'approve_nod') && (
           <g>
             <path d="M 122 198 Q 84 222 96 254" fill="none" stroke="url(#charJacketGrad)" strokeWidth="24" strokeLinecap="round" />
             <circle cx="100" cy="256" r="14" fill="url(#charSkinGrad)" />
@@ -733,6 +746,15 @@ export const CharacterSvg = ({
             <ellipse cx="328" cy={174 + handWave * 0.8} rx="17" ry="12" fill="url(#charSkinGrad)" transform={`rotate(18 328 ${(174 + handWave * 0.8).toFixed(1)})`} />
           </g>
         )}
+        {pose === 'approve_nod' && (
+          <g>
+            <path d={`M 258 196 Q 294 188 312 ${(154 + handWave * 0.5).toFixed(1)}`} fill="none" stroke="url(#charJacketGrad)" strokeWidth="24" strokeLinecap="round" />
+            <circle cx="316" cy={146 + handWave * 0.5} r="15" fill="url(#charSkinGrad)" />
+            <path d={`M 316 ${(140 + handWave * 0.5).toFixed(1)} L 316 ${(120 + handWave * 0.5).toFixed(1)}`} stroke="#F6CEB2" strokeWidth="9" strokeLinecap="round" />
+            <circle cx="334" cy={126 + handWave * 0.5} r="14" fill="#10B981" opacity="0.22" />
+            <polyline points={`327,${(126 + handWave * 0.5).toFixed(1)} 332,${(132 + handWave * 0.5).toFixed(1)} 342,${(120 + handWave * 0.5).toFixed(1)}`} fill="none" stroke="#34D399" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        )}
       </g>
 
       {/* Subtle emotion micro-accent near head */}
@@ -755,6 +777,381 @@ export const CharacterSvg = ({
           cx="190"
           cy="102"
           r={80 + Math.sin(t * 1.8) * 10}
+          fill="none"
+          stroke={accent}
+          strokeWidth="3.5"
+          strokeDasharray="10 10"
+          opacity="0.38"
+        />
+      )}
+    </svg>
+  );
+};
+
+/**
+ * Uzun saçlı, modern gözlüklü ve etkileyici mimik/duruşlara sahip ikinci ana anlatıcı karakter.
+ * Bereli/kapüşonlu klasik karakterden tamamen farklı silüet (uzun katmanlı dalgalı saçlar,
+ * modern çerçeveli gözlük + cam parıltısı, yakalı ceket/triko kombinasyonu ve 6 canlı poz).
+ */
+export const LongHairGlassesCharacterSvg = ({
+  frame,
+  fps,
+  accent = '#F59E0B',
+  secondary = '#06B6D4',
+  emotion = 'curious',
+  pose = 'explain_open'
+}) => {
+  const t = frame / fps;
+  const bob = Math.sin(t * 2.5) * 5.2;
+  const hairSway = Math.sin(t * 2.1) * 3.8;
+  const torsoLean =
+    pose === 'point_side'
+      ? 3.0
+      : pose === 'thinking_chin'
+        ? -2.6
+        : pose === 'amazed_raise'
+          ? -1.6
+          : pose === 'approve_nod'
+            ? 2.2
+            : pose === 'explain_open'
+              ? Math.sin(t * 2.0) * 2.4
+              : 0;
+  const headTilt =
+    pose === 'thinking_chin'
+      ? -5.5 + Math.sin(t * 1.7) * 2.8
+      : pose === 'approve_nod'
+        ? Math.sin(t * 4.2) * 4.0 + 2.0
+        : emotion === 'curious'
+          ? Math.sin(t * 1.9) * 4.2 + 3.0
+          : emotion === 'amazed'
+            ? Math.sin(t * 3.0) * 3.2 - 2.2
+            : emotion === 'calm'
+              ? Math.sin(t * 1.3) * 2.0
+              : Math.sin(t * 2.1) * 2.8;
+  const blink = (t % 3.4) > 3.26;
+  const talkAmp = Math.abs(Math.sin(t * 6.8)) * 0.65 + Math.abs(Math.sin(t * 10.9)) * 0.35;
+  const pupilShiftX = pose === 'point_side' ? 2.5 + Math.sin(t * 1.5) * 1.1 : Math.sin(t * 1.5) * 2.0;
+  const pupilShiftY = pose === 'thinking_chin' ? -1.6 : emotion === 'amazed' ? -1.3 : Math.cos(t * 1.2) * 0.9;
+  const handWave = Math.sin(t * 4.0) * 8.5;
+
+  const browLeftD =
+    emotion === 'amazed'
+      ? 'M 151 70 Q 166 58 180 68'
+      : emotion === 'focused'
+        ? 'M 152 74 Q 166 72 180 78'
+        : emotion === 'calm'
+          ? 'M 152 75 Q 166 70 180 74'
+          : emotion === 'confident'
+            ? 'M 151 73 Q 166 66 180 72'
+            : 'M 152 75 Q 166 70 180 75';
+  const browRightD =
+    emotion === 'amazed'
+      ? 'M 200 68 Q 214 58 229 70'
+      : emotion === 'focused'
+        ? 'M 200 78 Q 214 72 228 74'
+        : emotion === 'calm'
+          ? 'M 200 74 Q 214 70 228 75'
+          : emotion === 'confident'
+            ? 'M 200 70 Q 215 61 229 71'
+            : 'M 200 73 Q 214 67 228 73';
+
+  const eyeRadius = emotion === 'amazed' ? 10.6 : 9.2;
+  const mouthOpen = emotion === 'calm' ? 3 + talkAmp * 4.2 : 4 + talkAmp * 9.5;
+
+  return (
+    <svg viewBox="24 6 346 296" width="100%" height="100%">
+      <defs>
+        <linearGradient id="lhSkinGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#FFE6D4" />
+          <stop offset="100%" stopColor="#EAB491" />
+        </linearGradient>
+        <linearGradient id="lhHairGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#4A2536" />
+          <stop offset="52%" stopColor="#2A1626" />
+          <stop offset="100%" stopColor="#160B18" />
+        </linearGradient>
+        <linearGradient id="lhHairSheen" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#8C4B63" stopOpacity="0.65" />
+          <stop offset="100%" stopColor="#4A2536" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id="lhBlazerGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={accent} />
+          <stop offset="100%" stopColor={secondary} />
+        </linearGradient>
+      </defs>
+
+      {/* Soft studio rim halo */}
+      <circle cx="190" cy="148" r={126 + Math.sin(t * 2.1) * 6} fill={accent} opacity="0.14" />
+      <circle cx="190" cy="136" r="96" fill={secondary} opacity="0.11" />
+      <ellipse cx="190" cy="289" rx="106" ry="15" fill="#020617" opacity="0.26" />
+
+      <g transform={`translate(0, ${bob.toFixed(1)}) rotate(${torsoLean.toFixed(2)} 190 245)`}>
+        {/* Flowing long wavy back hair draping below shoulders */}
+        <g transform={`rotate(${(headTilt * 0.45).toFixed(2)} 190 100)`}>
+          <path
+            d={`M 118 88 C 110 32 146 12 190 12 C 234 12 270 32 262 88 C 272 138 276 192 ${(264 + hairSway).toFixed(1)} 252 C 244 264 226 258 214 244 L 166 244 C 154 258 136 264 ${(116 - hairSway).toFixed(1)} 252 C 104 192 108 138 118 88 Z`}
+            fill="url(#lhHairGrad)"
+          />
+          {/* Wavy lower hair curl silhouettes */}
+          <path
+            d={`M 124 148 Q 108 192 ${(122 - hairSway * 0.8).toFixed(1)} 238`}
+            fill="none"
+            stroke="#6B374C"
+            strokeWidth="6"
+            strokeLinecap="round"
+            opacity="0.48"
+          />
+          <path
+            d={`M 256 148 Q 272 192 ${(258 + hairSway * 0.8).toFixed(1)} 238`}
+            fill="none"
+            stroke="#6B374C"
+            strokeWidth="6"
+            strokeLinecap="round"
+            opacity="0.48"
+          />
+        </g>
+
+        {/* Left / Back Arm variations */}
+        {pose === 'amazed_raise' && (
+          <g>
+            <path d={`M 122 196 Q 74 166 64 ${(112 + handWave * 0.7).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="23" strokeLinecap="round" />
+            <circle cx="64" cy={104 + handWave * 0.7} r="14.5" fill="url(#lhSkinGrad)" />
+            <line x1="56" y1={94 + handWave * 0.7} x2="48" y2={82 + handWave * 0.7} stroke="#F6CEB2" strokeWidth="5.5" strokeLinecap="round" />
+            <line x1="66" y1={90 + handWave * 0.7} x2="64" y2={76 + handWave * 0.7} stroke="#F6CEB2" strokeWidth="5.5" strokeLinecap="round" />
+          </g>
+        )}
+        {pose === 'explain_open' && (
+          <g>
+            <path d={`M 120 198 Q 76 206 58 ${(178 - handWave * 0.8).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="23" strokeLinecap="round" />
+            <ellipse cx="52" cy={174 - handWave * 0.8} rx="16.5" ry="11.5" fill="url(#lhSkinGrad)" transform={`rotate(-18 52 ${(174 - handWave * 0.8).toFixed(1)})`} />
+          </g>
+        )}
+        {(pose === 'point_side' || pose === 'calm_chest' || pose === 'approve_nod') && (
+          <g>
+            <path d="M 122 200 Q 86 224 98 255" fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <circle cx="102" cy="257" r="13.5" fill="url(#lhSkinGrad)" />
+          </g>
+        )}
+        {pose === 'thinking_chin' && (
+          <g>
+            <path d="M 122 200 Q 94 238 156 232" fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <circle cx="160" cy="230" r="13" fill="url(#lhSkinGrad)" />
+          </g>
+        )}
+
+        {/* Modern editorial blazer + cream knit V-neck top */}
+        <path
+          d="M 104 276 L 116 192 C 120 166 142 154 168 152 L 212 152 C 238 154 260 166 264 192 L 276 276 Z"
+          fill="url(#lhBlazerGrad)"
+        />
+        {/* Inner cream knit top */}
+        <path d="M 162 152 L 190 228 L 218 152 Z" fill="#FFFBEB" opacity="0.96" />
+        {/* Sculpted blazer lapels */}
+        <path d="M 152 152 L 184 226 L 160 218 L 138 164 Z" fill="#0F172A" opacity="0.22" />
+        <path d="M 228 152 L 196 226 L 220 218 L 242 164 Z" fill="#0F172A" opacity="0.22" />
+        {/* Subtle gold lapel pin & pocket accent */}
+        <circle cx="222" cy="196" r="5" fill="#FDE047" />
+        <rect x="218" y="238" width="32" height="6" rx="3" fill="#FFFFFF" opacity="0.34" />
+        <rect x="130" y="238" width="32" height="6" rx="3" fill="#FFFFFF" opacity="0.26" />
+
+        {/* Neck & warm collar shadow */}
+        <rect x="173" y="130" width="34" height="34" rx="15" fill="#E3AD8A" />
+        <path d="M 173 141 Q 190 155 207 141 L 207 132 L 173 132 Z" fill="#C48662" opacity="0.42" />
+
+        {/* Expressive head group with flowing side hair & modern eyeglasses */}
+        <g transform={`rotate(${headTilt.toFixed(2)} 190 100)`}>
+          {/* Ears & tiny modern stud earrings */}
+          <circle cx="137" cy="100" r="11" fill="#EAB491" />
+          <circle cx="136" cy="111" r="3.6" fill="#FDE047" />
+          <circle cx="243" cy="100" r="11" fill="#EAB491" />
+          <circle cx="244" cy="111" r="3.6" fill="#FDE047" />
+
+          {/* Sculpted face */}
+          <path
+            d="M 139 84 C 139 48 162 34 190 34 C 218 34 241 48 241 84 C 241 122 219 148 190 148 C 161 148 139 122 139 84 Z"
+            fill="url(#lhSkinGrad)"
+          />
+          <ellipse cx="156" cy="112" rx="11.5" ry="6" fill="#FB7185" opacity="0.25" />
+          <ellipse cx="224" cy="112" rx="11.5" ry="6" fill="#FB7185" opacity="0.25" />
+
+          {/* Side-parted front hair sweep + face-framing long strands */}
+          <path
+            d="M 132 88 C 130 38 156 16 194 18 C 230 20 250 44 248 88 C 234 58 210 46 176 50 C 154 54 142 66 132 88 Z"
+            fill="url(#lhHairGrad)"
+          />
+          {/* Left & right long front strands resting over shoulders */}
+          <path
+            d={`M 134 74 C 122 114 122 162 ${(134 - hairSway * 0.5).toFixed(1)} 214 C 144 196 146 154 142 108 Z`}
+            fill="url(#lhHairGrad)"
+          />
+          <path
+            d={`M 246 74 C 258 114 258 162 ${(246 + hairSway * 0.5).toFixed(1)} 214 C 236 196 234 154 238 108 Z`}
+            fill="url(#lhHairGrad)"
+          />
+          {/* Soft crown hair sheen */}
+          <path d="M 154 38 Q 188 22 224 38" fill="none" stroke="url(#lhHairSheen)" strokeWidth="6" strokeLinecap="round" />
+
+          {/* Eyebrows */}
+          <path d={browLeftD} fill="none" stroke="#2A1626" strokeWidth="4.2" strokeLinecap="round" />
+          <path d={browRightD} fill="none" stroke="#2A1626" strokeWidth="4.2" strokeLinecap="round" />
+
+          {/* Expressive eyes (clearly visible behind lenses) */}
+          {blink ? (
+            <>
+              <path d="M 157 96 Q 168 103 179 96" fill="none" stroke="#1E293B" strokeWidth="3.8" strokeLinecap="round" />
+              <path d="M 201 96 Q 212 103 223 96" fill="none" stroke="#1E293B" strokeWidth="3.8" strokeLinecap="round" />
+            </>
+          ) : (
+            <>
+              <circle cx="168" cy="95" r={eyeRadius} fill="#FFFFFF" />
+              <circle cx="212" cy="95" r={eyeRadius} fill="#FFFFFF" />
+              <circle cx={168 + pupilShiftX} cy={95 + pupilShiftY} r="5.5" fill="#0F766E" />
+              <circle cx={212 + pupilShiftX} cy={95 + pupilShiftY} r="5.5" fill="#0F766E" />
+              <circle cx={168 + pupilShiftX} cy={95 + pupilShiftY} r="3.1" fill="#0F172A" />
+              <circle cx={212 + pupilShiftX} cy={95 + pupilShiftY} r="3.1" fill="#0F172A" />
+              <circle cx={165 + pupilShiftX * 0.5} cy={91.5 + pupilShiftY * 0.5} r="2.2" fill="#FFFFFF" />
+              <circle cx={209 + pupilShiftX * 0.5} cy={91.5 + pupilShiftY * 0.5} r="2.2" fill="#FFFFFF" />
+              <path d="M 156 89 Q 168 81 179 89" fill="none" stroke="#0F172A" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M 201 89 Q 212 81 224 89" fill="none" stroke="#0F172A" strokeWidth="2.8" strokeLinecap="round" />
+            </>
+          )}
+
+          {/* Stylish modern eyeglasses (translucent lenses + crisp frame + subtle reflection glint) */}
+          <g>
+            {/* Left lens */}
+            <rect
+              x="146"
+              y="81"
+              width="40"
+              height="29"
+              rx="11"
+              fill="#FFFFFF"
+              fillOpacity="0.14"
+              stroke="#1E293B"
+              strokeWidth="4"
+            />
+            {/* Right lens */}
+            <rect
+              x="194"
+              y="81"
+              width="40"
+              height="29"
+              rx="11"
+              fill="#FFFFFF"
+              fillOpacity="0.14"
+              stroke="#1E293B"
+              strokeWidth="4"
+            />
+            {/* Bridge & temple arms */}
+            <path d="M 186 93 Q 190 89 194 93" fill="none" stroke="#1E293B" strokeWidth="3.8" strokeLinecap="round" />
+            <line x1="138" y1="92" x2="146" y2="92" stroke="#1E293B" strokeWidth="3.8" strokeLinecap="round" />
+            <line x1="234" y1="92" x2="242" y2="92" stroke="#1E293B" strokeWidth="3.8" strokeLinecap="round" />
+            {/* Gold rim accents & diagonal lens shine */}
+            <line x1="153" y1="86" x2="161" y2="96" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" opacity="0.58" />
+            <line x1="201" y1="86" x2="209" y2="96" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" opacity="0.58" />
+            <circle cx="148" cy="88" r="2.2" fill="#FDE047" />
+            <circle cx="232" cy="88" r="2.2" fill="#FDE047" />
+          </g>
+
+          {/* Nose */}
+          <path d="M 190 99 Q 193 108 188 111" fill="none" stroke="#C48662" strokeWidth="2.8" strokeLinecap="round" />
+
+          {/* Expressive mouth */}
+          {emotion === 'amazed' ? (
+            <ellipse cx="190" cy="127" rx={9 + talkAmp * 2.8} ry={7 + talkAmp * 4.5} fill="#881337" stroke="#1E293B" strokeWidth="2.2" />
+          ) : (
+            <g>
+              <path
+                d={`M 174 123 Q 190 ${129 + mouthOpen} 206 123 Q 190 ${123 + mouthOpen * 0.35} 174 123 Z`}
+                fill="#881337"
+              />
+              <path
+                d={`M 174 123 Q 190 ${127 + mouthOpen * 0.25} 206 123`}
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                opacity="0.92"
+              />
+              <path
+                d={`M 173 123 Q 190 ${131 + mouthOpen} 207 123`}
+                fill="none"
+                stroke="#1E293B"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+            </g>
+          )}
+        </g>
+
+        {/* Right / Foreground Arm — 6 Expressive Poses */}
+        {pose === 'point_side' && (
+          <g>
+            <path d={`M 258 196 Q 298 186 326 ${(168 + handWave * 0.6).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="23" strokeLinecap="round" />
+            <circle cx="330" cy={166 + handWave * 0.6} r="14.5" fill="url(#lhSkinGrad)" />
+            <line x1="336" y1={164 + handWave * 0.6} x2="356" y2={156 + handWave * 0.6} stroke="#F6CEB2" strokeWidth="8" strokeLinecap="round" />
+            <circle cx="362" cy={154 + handWave * 0.6} r={5 + Math.sin(t * 6) * 2} fill="#FDE047" />
+          </g>
+        )}
+        {pose === 'amazed_raise' && (
+          <g>
+            <path d={`M 258 194 Q 306 166 316 ${(112 - handWave * 0.7).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="23" strokeLinecap="round" />
+            <circle cx="316" cy={104 - handWave * 0.7} r="14.5" fill="url(#lhSkinGrad)" />
+            <line x1="324" y1={94 - handWave * 0.7} x2="332" y2={82 - handWave * 0.7} stroke="#F6CEB2" strokeWidth="5.5" strokeLinecap="round" />
+            <line x1="314" y1={90 - handWave * 0.7} x2="316" y2={76 - handWave * 0.7} stroke="#F6CEB2" strokeWidth="5.5" strokeLinecap="round" />
+          </g>
+        )}
+        {pose === 'thinking_chin' && (
+          <g>
+            <path d={`M 254 198 Q 280 222 218 ${(152 + Math.sin(t * 2.4) * 3).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <circle cx="212" cy={148 + Math.sin(t * 2.4) * 3} r="13.5" fill="url(#lhSkinGrad)" />
+            <line x1="208" y1={144 + Math.sin(t * 2.4) * 3} x2="196" y2={140 + Math.sin(t * 2.4) * 3} stroke="#F6CEB2" strokeWidth="6.5" strokeLinecap="round" />
+          </g>
+        )}
+        {pose === 'calm_chest' && (
+          <g>
+            <path d={`M 256 196 Q 272 238 206 ${(212 + Math.sin(t * 2.0) * 4).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <ellipse cx="198" cy={210 + Math.sin(t * 2.0) * 4} rx="16" ry="12.5" fill="url(#lhSkinGrad)" />
+            <circle cx="198" cy="210" r={26 + Math.sin(t * 2.2) * 8} fill="none" stroke="#FDE047" strokeWidth="3" opacity="0.45" />
+          </g>
+        )}
+        {pose === 'explain_open' && (
+          <g>
+            <path d={`M 260 198 Q 304 206 322 ${(178 + handWave * 0.8).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="23" strokeLinecap="round" />
+            <ellipse cx="328" cy={174 + handWave * 0.8} rx="16.5" ry="11.5" fill="url(#lhSkinGrad)" transform={`rotate(18 328 ${(174 + handWave * 0.8).toFixed(1)})`} />
+          </g>
+        )}
+        {pose === 'approve_nod' && (
+          <g>
+            <path d={`M 258 196 Q 294 186 314 ${(152 + handWave * 0.5).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <circle cx="318" cy={145 + handWave * 0.5} r="14.5" fill="url(#lhSkinGrad)" />
+            <path d={`M 318 ${(138 + handWave * 0.5).toFixed(1)} L 318 ${(118 + handWave * 0.5).toFixed(1)}`} stroke="#F6CEB2" strokeWidth="8.5" strokeLinecap="round" />
+            <circle cx="336" cy={124 + handWave * 0.5} r="15" fill="#10B981" opacity="0.24" />
+            <polyline points={`329,${(124 + handWave * 0.5).toFixed(1)} 334,${(130 + handWave * 0.5).toFixed(1)} 344,${(118 + handWave * 0.5).toFixed(1)}`} fill="none" stroke="#34D399" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        )}
+      </g>
+
+      {/* Subtle emotion micro-accent near head */}
+      {(emotion === 'amazed' || pose === 'amazed_raise') && (
+        <g opacity={0.75 + 0.25 * Math.sin(t * 7)}>
+          <line x1="278" y1="50" x2="298" y2="36" stroke="#FDE047" strokeWidth="5.5" strokeLinecap="round" />
+          <line x1="284" y1="72" x2="306" y2="70" stroke={accent} strokeWidth="5" strokeLinecap="round" />
+          <line x1="264" y1="32" x2="276" y2="14" stroke={secondary} strokeWidth="5" strokeLinecap="round" />
+        </g>
+      )}
+      {(pose === 'thinking_chin' || emotion === 'curious') && (
+        <g transform={`translate(280, ${(52 + Math.sin(t * 3.4) * 5).toFixed(1)})`}>
+          <circle cx="0" cy="0" r="20" fill="#FDE047" opacity="0.22" />
+          <circle cx="0" cy="0" r="11" fill="#FDE047" />
+          <circle cx="0" cy="0" r="4.5" fill="#0F172A" />
+        </g>
+      )}
+      {(pose === 'calm_chest' || emotion === 'calm') && (
+        <circle
+          cx="190"
+          cy="102"
+          r={82 + Math.sin(t * 1.8) * 10}
           fill="none"
           stroke={accent}
           strokeWidth="3.5"
@@ -1626,8 +2023,327 @@ export const VersusSplitSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#F
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side' }) => {
+export const BookPagesSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#F59E0B' }) => {
+  const t = frame / fps;
+  const flip = Math.sin(t * 2.8) * 16;
+  return (
+    <svg viewBox="46 34 328 214" width="100%" height="100%">
+      <ellipse cx="210" cy="212" rx="142" ry="22" fill={accent} opacity="0.16" />
+      {/* Open hardcover spine */}
+      <path d="M 66 94 Q 138 74 210 96 Q 282 74 354 94 L 354 206 Q 282 186 210 208 Q 138 186 66 206 Z" fill={accent} stroke="#FFFFFF" strokeWidth="4" />
+      {/* Left & right cream pages */}
+      <path d="M 78 88 Q 144 68 206 94 L 206 196 Q 144 176 78 194 Z" fill="#FFFBEB" stroke="#CBD5E1" strokeWidth="2.5" />
+      <path d="M 342 88 Q 276 68 214 94 L 214 196 Q 276 176 342 194 Z" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="2.5" />
+      {/* Turning luminous page */}
+      <path d={`M 210 94 Q ${(250 + flip).toFixed(1)} ${(56 - Math.abs(flip) * 0.6).toFixed(1)} ${(296 + flip * 0.7).toFixed(1)} 88 L ${(296 + flip * 0.7).toFixed(1)} 188 Q ${(250 + flip).toFixed(1)} 164 210 196 Z`} fill="#FFFFFF" stroke={secondary} strokeWidth="3" opacity="0.94" />
+      {/* Animated text lines */}
+      {[114, 134, 154].map((ly, i) => (
+        <g key={i}>
+          <line x1="98" y1={ly} x2={182 - i * 12} y2={ly + 4} stroke={accent} strokeWidth="6" strokeLinecap="round" opacity="0.65" />
+          <line x1="234" y1={ly + 4} x2={318 - i * 14} y2={ly} stroke={secondary} strokeWidth="6" strokeLinecap="round" opacity="0.72" />
+        </g>
+      ))}
+      <circle cx="210" cy={64 + Math.sin(t * 4) * 6} r="10" fill="#FDE047" opacity="0.9" />
+    </svg>
+  );
+};
+
+export const CompassMapSvg = ({ frame, fps, accent = '#06B6D4', secondary = '#F97316' }) => {
+  const t = frame / fps;
+  const rot = Math.sin(t * 2.2) * 38 + 24;
+  return (
+    <svg viewBox="62 24 296 232" width="100%" height="100%">
+      <circle cx="210" cy="140" r="106" fill={accent} opacity="0.14" />
+      <circle cx="210" cy="140" r="92" fill="#0F172A" stroke={accent} strokeWidth="9" />
+      <circle cx="210" cy="140" r="76" fill="none" stroke="#FFFFFF" strokeWidth="2.5" strokeDasharray="8 10" opacity="0.4" />
+      {[0, 90, 180, 270].map((deg) => (
+        <line key={deg} x1="210" y1="62" x2="210" y2="76" stroke={deg === 0 ? secondary : '#E2E8F0'} strokeWidth="5" strokeLinecap="round" transform={`rotate(${deg} 210 140)`} />
+      ))}
+      <g transform={`rotate(${rot.toFixed(1)} 210 140)`}>
+        <polygon points="210,72 226,140 210,152 194,140" fill={secondary} />
+        <polygon points="210,208 226,140 210,128 194,140" fill="#E2E8F0" />
+      </g>
+      <circle cx="210" cy="140" r="13" fill="#FDE047" stroke="#0F172A" strokeWidth="4" />
+    </svg>
+  );
+};
+
+export const HourglassSandSvg = ({ frame, fps, accent = '#F59E0B', secondary = '#38BDF8' }) => {
+  const t = frame / fps;
+  const p = (t * 0.45) % 1;
+  const topSand = Math.max(8, 46 * (1 - p));
+  const botSand = 10 + 46 * p;
+  return (
+    <svg viewBox="82 18 256 244" width="100%" height="100%">
+      <circle cx="210" cy="140" r="106" fill={accent} opacity="0.12" />
+      {/* Frame caps */}
+      <rect x="128" y="32" width="164" height="18" rx="9" fill={secondary} />
+      <rect x="128" y="230" width="164" height="18" rx="9" fill={secondary} />
+      {/* Glass bulbs */}
+      <path d="M 148 50 L 272 50 C 272 104 226 126 218 140 C 226 154 272 176 272 230 L 148 230 C 148 176 194 154 202 140 C 194 126 148 104 148 50 Z" fill="rgba(255,255,255,0.14)" stroke="#E2E8F0" strokeWidth="5" />
+      {/* Upper shrinking sand */}
+      <polygon points={`${210 - topSand * 1.05},${132 - topSand} ${210 + topSand * 1.05},${132 - topSand} 210,136`} fill={accent} />
+      {/* Falling golden sand stream */}
+      <line x1="210" y1="138" x2="210" y2="224" stroke="#FDE047" strokeWidth="5" strokeDasharray="8 6" strokeDashoffset={-(t * 90)} strokeLinecap="round" />
+      {/* Lower growing sand pyramid */}
+      <polygon points={`${210 - botSand * 1.1},226 ${210 + botSand * 1.1},226 210,${226 - botSand * 0.92}`} fill={accent} />
+    </svg>
+  );
+};
+
+export const MirrorReflectionSvg = ({ frame, fps, accent = '#A855F7', secondary = '#38BDF8' }) => {
+  const t = frame / fps;
+  const shimmer = Math.sin(t * 3.0) * 12;
+  return (
+    <svg viewBox="52 24 316 232" width="100%" height="100%">
+      {/* Oval mirror frame */}
+      <ellipse cx="210" cy="140" rx="124" ry="102" fill={secondary} opacity="0.14" stroke={accent} strokeWidth="9" />
+      {/* Split vertical reflection line */}
+      <line x1="210" y1="42" x2="210" y2="238" stroke="#FFFFFF" strokeWidth="4" strokeDasharray="8 8" opacity="0.7" />
+      {/* Left silhouette (outer self) */}
+      <circle cx="156" cy="112" r="26" fill={secondary} opacity="0.88" />
+      <path d="M 118 202 C 122 158 142 146 156 146 C 170 146 186 158 190 202 Z" fill={secondary} opacity="0.82" />
+      {/* Right glowing reflection (inner self) */}
+      <circle cx="264" cy={112 + shimmer * 0.25} r="28" fill="#FDE047" opacity="0.92" />
+      <path d={`M 230 202 C 234 156 250 146 264 146 C 278 146 298 156 302 202 Z`} fill={accent} opacity="0.92" />
+      {/* Mirror sheen diagonal */}
+      <line x1={144 + shimmer} y1="68" x2={182 + shimmer} y2="112" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" opacity="0.45" />
+    </svg>
+  );
+};
+
+export const CoffeeSteamSvg = ({ frame, fps, accent = '#F59E0B', secondary = '#EA580C' }) => {
+  const t = frame / fps;
+  const w = Math.sin(t * 3.8) * 10;
+  return (
+    <svg viewBox="62 22 296 236" width="100%" height="100%">
+      <ellipse cx="204" cy="232" rx="108" ry="18" fill={accent} opacity="0.22" />
+      {/* Rising aromatic steam ribbons */}
+      {[166, 204, 242].map((sx, i) => (
+        <path
+          key={i}
+          d={`M ${sx} 112 Q ${(sx + (i % 2 === 0 ? w : -w)).toFixed(1)} 78 ${sx} 44`}
+          fill="none"
+          stroke={i === 1 ? '#FDE047' : '#E2E8F0'}
+          strokeWidth="7"
+          strokeLinecap="round"
+          opacity={0.55 + 0.35 * Math.sin(t * 4 + i)}
+        />
+      ))}
+      {/* Handle */}
+      <path d="M 272 138 C 322 138 322 198 272 198" fill="none" stroke={secondary} strokeWidth="16" strokeLinecap="round" />
+      {/* Cup body */}
+      <path d="M 122 122 L 282 122 L 268 214 C 264 228 140 228 136 214 Z" fill={accent} stroke="#FFFFFF" strokeWidth="4" />
+      <ellipse cx="202" cy="122" rx="80" ry="16" fill="#451A03" stroke="#FFFFFF" strokeWidth="3.5" />
+      <rect x="148" y="154" width="108" height="16" rx="8" fill="#FFFFFF" opacity="0.28" />
+    </svg>
+  );
+};
+
+export const SeedSproutSvg = ({ frame, fps, accent = '#10B981', secondary = '#A3E635' }) => {
+  const t = frame / fps;
+  const sway = Math.sin(t * 2.5) * 6;
+  const grow = spring({ frame, fps, config: { damping: 14, stiffness: 120 } });
+  return (
+    <svg viewBox="62 24 296 232" width="100%" height="100%">
+      <circle cx="210" cy="120" r="96" fill={secondary} opacity="0.14" />
+      {/* Soil mound */}
+      <path d="M 88 228 Q 210 184 332 228 Z" fill="#92400E" opacity="0.88" />
+      <g transform={`translate(210, 210) scale(${(0.75 + 0.25 * grow).toFixed(3)}) rotate(${(sway * 0.4).toFixed(2)}) translate(-210, -210)`}>
+        <path d="M 210 210 Q 204 152 210 96" fill="none" stroke={accent} strokeWidth="12" strokeLinecap="round" />
+        {/* Left vibrant leaf */}
+        <path d="M 208 136 C 148 132 122 86 138 64 C 174 62 204 94 208 136 Z" fill={accent} stroke="#ECFDF5" strokeWidth="3" />
+        {/* Right vibrant leaf */}
+        <path d="M 212 118 C 272 114 298 68 282 46 C 246 44 216 76 212 118 Z" fill={secondary} stroke="#ECFDF5" strokeWidth="3" />
+      </g>
+      {[138, 210, 282].map((px, i) => (
+        <circle key={i} cx={px} cy={62 + Math.sin(t * 3.8 + i) * 10} r="6.5" fill="#FDE047" opacity={0.6 + 0.35 * Math.sin(t * 4 + i)} />
+      ))}
+    </svg>
+  );
+};
+
+export const PrismLightSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#F43F5E' }) => {
+  const t = frame / fps;
+  const rays = ['#F43F5E', '#FB923C', '#FACC15', '#34D399', '#38BDF8'];
+  return (
+    <svg viewBox="36 28 348 224" width="100%" height="100%">
+      {/* Incoming white beam */}
+      <line x1="42" y1="154" x2="174" y2="128" stroke="#FFFFFF" strokeWidth="10" strokeLinecap="round" opacity="0.92" />
+      {/* Outgoing vivid refracted spectrum rays */}
+      {rays.map((col, i) => (
+        <line
+          key={i}
+          x1="236"
+          y1={122 + i * 7}
+          x2="374"
+          y2={74 + i * 32 + Math.sin(t * 3.5 + i) * 4}
+          stroke={col}
+          strokeWidth="8.5"
+          strokeLinecap="round"
+          opacity="0.92"
+        />
+      ))}
+      {/* Crystalline triangular prism */}
+      <polygon points="208,42 124,218 292,218" fill={accent} fillOpacity="0.24" stroke="#E0F2FE" strokeWidth="7" strokeLinejoin="round" />
+      <polygon points="208,68 156,202 260,202" fill="#FFFFFF" fillOpacity="0.14" />
+    </svg>
+  );
+};
+
+export const ChessStrategySvg = ({ frame, fps, accent = '#F59E0B', secondary = '#38BDF8' }) => {
+  const t = frame / fps;
+  const glide = Math.sin(t * 2.4) * 18;
+  return (
+    <svg viewBox="52 24 316 232" width="100%" height="100%">
+      {/* Perspective checkerboard base */}
+      <polygon points="74,216 140,164 344,164 278,216" fill="#1E293B" stroke={secondary} strokeWidth="4" />
+      <polygon points="140,164 208,164 176,190 108,190" fill={secondary} opacity="0.34" />
+      <polygon points="208,190 276,190 244,216 176,216" fill={secondary} opacity="0.34" />
+      {/* Bold King / Strategy piece */}
+      <g transform={`translate(${glide.toFixed(1)}, ${(-Math.abs(glide) * 0.35).toFixed(1)})`}>
+        <ellipse cx="210" cy="186" rx="42" ry="12" fill="#020617" opacity="0.34" />
+        <rect x="180" y="168" width="60" height="16" rx="8" fill={accent} />
+        <path d="M 188 168 L 198 104 L 222 104 L 232 168 Z" fill={accent} stroke="#FFFFFF" strokeWidth="3" />
+        <circle cx="210" cy="86" r="22" fill={accent} stroke="#FFFFFF" strokeWidth="3.5" />
+        <line x1="210" y1="42" x2="210" y2="66" stroke="#FDE047" strokeWidth="8" strokeLinecap="round" />
+        <line x1="198" y1="54" x2="222" y2="54" stroke="#FDE047" strokeWidth="8" strokeLinecap="round" />
+      </g>
+      {/* Tactical arrow arc */}
+      <path d="M 96 154 Q 152 84 268 112" fill="none" stroke={secondary} strokeWidth="6" strokeDasharray="10 8" strokeLinecap="round" opacity="0.82" />
+      <polyline points="256,100 274,114 252,124" fill="none" stroke={secondary} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+};
+
+export const MegaphoneVoiceSvg = ({ frame, fps, accent = '#FB7185', secondary = '#FACC15' }) => {
+  const t = frame / fps;
+  const pulse = 1 + 0.06 * Math.sin(t * 6.5);
+  return (
+    <svg viewBox="42 28 336 224" width="100%" height="100%">
+      {/* Expanding sound arcs */}
+      {[0, 1, 2].map((i) => (
+        <path
+          key={i}
+          d={`M ${266 + i * 26} ${92 - i * 16} Q ${308 + i * 30} 136 ${266 + i * 26} ${180 + i * 16}`}
+          fill="none"
+          stroke={i === 1 ? secondary : accent}
+          strokeWidth="8"
+          strokeLinecap="round"
+          opacity={0.42 + 0.45 * Math.abs(Math.sin(t * 5 - i * 0.8))}
+        />
+      ))}
+      <g transform={`translate(170, 140) scale(${pulse.toFixed(3)}) translate(-170, -140)`}>
+        {/* Grip handle */}
+        <path d="M 116 156 L 132 216 L 156 210 L 142 156 Z" fill="#E2E8F0" />
+        {/* Megaphone cone */}
+        <polygon points="82,118 242,64 242,206 82,158" fill={accent} stroke="#FFFFFF" strokeWidth="4.5" strokeLinejoin="round" />
+        <ellipse cx="242" cy="135" rx="16" ry="70" fill={secondary} stroke="#FFFFFF" strokeWidth="4" />
+        <rect x="66" y="114" width="28" height="48" rx="12" fill="#0F172A" stroke="#FFFFFF" strokeWidth="3.5" />
+      </g>
+    </svg>
+  );
+};
+
+export const BatteryChargeSvg = ({ frame, fps, accent = '#10B981', secondary = '#FACC15' }) => {
+  const t = frame / fps;
+  const level = Math.floor((t * 2.2) % 4) + 1;
+  return (
+    <svg viewBox="44 48 332 184" width="100%" height="100%">
+      {/* Outer rounded battery chassis */}
+      <rect x="62" y="72" width="266" height="136" rx="28" fill="rgba(15,23,42,0.52)" stroke="#E2E8F0" strokeWidth="8" />
+      {/* Positive terminal */}
+      <rect x="330" y="112" width="26" height="56" rx="10" fill="#E2E8F0" />
+      {/* 4 charging bars */}
+      {[0, 1, 2, 3].map((i) => (
+        <rect
+          key={i}
+          x={84 + i * 58}
+          y="92"
+          width="46"
+          height="96"
+          rx="12"
+          fill={i < level ? (i === 3 ? secondary : accent) : 'rgba(148,163,184,0.22)'}
+          opacity={i < level ? 0.94 : 0.45}
+        />
+      ))}
+      {/* Glowing energy bolt overlay */}
+      <polygon points="204,88 168,144 198,144 186,192 232,132 200,132" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3" strokeLinejoin="round" opacity={0.85 + 0.15 * Math.sin(t * 7)} />
+    </svg>
+  );
+};
+
+export const MountainPeakSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#F59E0B' }) => {
+  const t = frame / fps;
+  const wave = Math.sin(t * 5.2) * 8;
+  return (
+    <svg viewBox="42 28 336 224" width="100%" height="100%">
+      {/* Rising sun halo */}
+      <circle cx="294" cy="86" r="46" fill={secondary} opacity="0.24" />
+      <circle cx="294" cy="86" r="30" fill="#FDE047" />
+      {/* Back ridge */}
+      <polygon points="154,234 268,94 366,234" fill={accent} opacity="0.52" />
+      {/* Hero front peak */}
+      <polygon points="56,234 184,68 312,234" fill={accent} stroke="#FFFFFF" strokeWidth="4" strokeLinejoin="round" />
+      {/* Snow cap */}
+      <polygon points="184,68 148,116 172,108 184,124 202,106 220,116" fill="#F8FAFC" />
+      {/* Summit flag */}
+      <line x1="184" y1="68" x2="184" y2="34" stroke="#F8FAFC" strokeWidth="5.5" strokeLinecap="round" />
+      <path d={`M 184 36 Q 214 ${(32 + wave * 0.5).toFixed(1)} 234 44 Q 212 ${(54 - wave * 0.4).toFixed(1)} 184 58 Z`} fill={secondary} />
+    </svg>
+  );
+};
+
+export const PuzzleConnectSvg = ({ frame, fps, accent = '#A855F7', secondary = '#22D3EE' }) => {
+  const t = frame / fps;
+  const gap = (1 - Math.abs(Math.sin(t * 1.9))) * 22;
+  return (
+    <svg viewBox="44 40 332 200" width="100%" height="100%">
+      {/* Left piece */}
+      <g transform={`translate(${(-gap).toFixed(1)}, 0)`}>
+        <path d="M 74 78 L 194 78 L 194 114 C 222 110 222 166 194 162 L 194 202 L 74 202 Z" fill={accent} stroke="#FFFFFF" strokeWidth="4" strokeLinejoin="round" />
+      </g>
+      {/* Right piece */}
+      <g transform={`translate(${gap.toFixed(1)}, 0)`}>
+        <path d="M 218 78 L 338 78 L 338 202 L 218 202 L 218 162 C 246 166 246 110 218 114 Z" fill={secondary} stroke="#FFFFFF" strokeWidth="4" strokeLinejoin="round" />
+      </g>
+      {/* Connection spark when pieces lock */}
+      {gap < 6 && (
+        <g>
+          <circle cx="206" cy="140" r="24" fill="#FDE047" opacity="0.34" />
+          <circle cx="206" cy="140" r="9" fill="#FFFFFF" />
+        </g>
+      )}
+    </svg>
+  );
+};
+
+export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'classic_beanie' }) => {
   switch (motif) {
+    case 'book_pages':
+      return <BookPagesSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'compass_map':
+      return <CompassMapSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'hourglass_sand':
+      return <HourglassSandSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'mirror_reflection':
+      return <MirrorReflectionSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'coffee_steam':
+      return <CoffeeSteamSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'seed_sprout':
+      return <SeedSproutSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'prism_light':
+      return <PrismLightSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'chess_strategy':
+      return <ChessStrategySvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'megaphone_voice':
+      return <MegaphoneVoiceSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'battery_charge':
+      return <BatteryChargeSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'mountain_peak':
+      return <MountainPeakSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'puzzle_connect':
+      return <PuzzleConnectSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'finger_tap':
       return <FingerTapSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'pen_write':
@@ -1687,12 +2403,12 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
     case 'sound_waves':
       return <SoundWavesSvg frame={frame} fps={fps} accent={accent} />;
     case 'character':
-      return <CharacterSvg frame={frame} fps={fps} accent={accent} secondary={secondary} emotion={emotion} pose={pose} />;
+      return <CharacterSvg frame={frame} fps={fps} accent={accent} secondary={secondary} emotion={emotion} pose={pose} variant={characterVariant} />;
     case 'arrow':
       return <ArrowSvg frame={frame} fps={fps} accent={accent} />;
     case 'badge':
       return <BadgeSvg frame={frame} fps={fps} accent={accent} />;
     default:
-      return <SparkGearSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+      return <PrismLightSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
 };

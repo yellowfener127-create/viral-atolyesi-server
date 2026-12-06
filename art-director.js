@@ -22,8 +22,22 @@ const path = require('path');
 const CREATIVE_DIRECTOR_PRINCIPLES = Object.freeze({
   single_entry_persistence: true,
   character_narrator_axis: true,
-  holistic_rule_flex_with_safe_bounds: true
+  holistic_rule_flex_with_safe_bounds: true,
+  anti_template_uniqueness: true
 });
+
+const CHARACTER_VARIANTS = Object.freeze([
+  'classic_beanie',
+  'long_hair_glasses'
+]);
+
+const LAYOUT_ARCHETYPES = Object.freeze([
+  'constellation_diagonal',
+  'spotlight_tower',
+  'cascade_right',
+  'hub_and_orbit',
+  'editorial_magazine'
+]);
 
 const HIGHLIGHT_STYLES = Object.freeze([
   'pill_accent',
@@ -213,6 +227,150 @@ const THEME_PRESETS = Object.freeze({
     highlight_text: '#FFFFFF',
     highlight_style: 'color_pop',
     subtitle_scrim: 'rgba(30, 27, 75, 0.08)'
+  }),
+  terracotta_warm: Object.freeze({
+    id: 'terracotta_warm',
+    label: 'Sıcak Terracotta & Gün Batımı',
+    is_dark: true,
+    bg_primary: '#23110B',
+    bg_secondary: '#422015',
+    bg_texture: 'warm_paper_grain',
+    surface_bg: 'rgba(54, 26, 17, 0.74)',
+    surface_border: 'rgba(251, 146, 60, 0.48)',
+    accent_primary: '#FB923C',
+    accent_secondary: '#FDE047',
+    text_primary: '#FFF7ED',
+    text_muted: '#FED7AA',
+    highlight_bg: '#FDE047',
+    highlight_text: '#1C1917',
+    highlight_style: 'pill_accent',
+    subtitle_scrim: 'rgba(24, 10, 6, 0.48)'
+  }),
+  nordic_sage_light: Object.freeze({
+    id: 'nordic_sage_light',
+    label: 'İskandinav Adaçayı & Minimal',
+    is_dark: false,
+    bg_primary: '#F1F7F4',
+    bg_secondary: '#DCEBE2',
+    bg_texture: 'minimal_dot_canvas',
+    surface_bg: 'rgba(255, 255, 255, 0.90)',
+    surface_border: 'rgba(15, 118, 110, 0.40)',
+    accent_primary: '#0F766E',
+    accent_secondary: '#EA580C',
+    text_primary: '#0F172A',
+    text_muted: '#334155',
+    highlight_bg: '#0F766E',
+    highlight_text: '#FFFFFF',
+    highlight_style: 'underline',
+    subtitle_scrim: 'rgba(15, 23, 42, 0.08)'
+  }),
+  midnight_plum_velvet: Object.freeze({
+    id: 'midnight_plum_velvet',
+    label: 'Gece Eriği & Şeftali Stüdyo',
+    is_dark: true,
+    bg_primary: '#150A24',
+    bg_secondary: '#2C1547',
+    bg_texture: 'mesh_gradient_studio',
+    surface_bg: 'rgba(38, 19, 64, 0.74)',
+    surface_border: 'rgba(251, 146, 60, 0.48)',
+    accent_primary: '#FB923C',
+    accent_secondary: '#34D399',
+    text_primary: '#FAF5FF',
+    text_muted: '#E9D5FF',
+    highlight_bg: '#34D399',
+    highlight_text: '#042F2E',
+    highlight_style: 'bold_glow',
+    subtitle_scrim: 'rgba(14, 6, 26, 0.50)'
+  }),
+  cobalt_blueprint_light: Object.freeze({
+    id: 'cobalt_blueprint_light',
+    label: 'Aydınlık Kobalt & Prizma',
+    is_dark: false,
+    bg_primary: '#EFF6FF',
+    bg_secondary: '#DBEAFE',
+    bg_texture: 'diagonal_prism_bands',
+    surface_bg: 'rgba(255, 255, 255, 0.90)',
+    surface_border: 'rgba(29, 78, 216, 0.40)',
+    accent_primary: '#1D4ED8',
+    accent_secondary: '#DB2777',
+    text_primary: '#0F172A',
+    text_muted: '#334155',
+    highlight_bg: '#1D4ED8',
+    highlight_text: '#FFFFFF',
+    highlight_style: 'outline_frame',
+    subtitle_scrim: 'rgba(15, 23, 42, 0.08)'
+  }),
+  graphite_lime_kinetic: Object.freeze({
+    id: 'graphite_lime_kinetic',
+    label: 'Mat Grafit & Kinetik Lime',
+    is_dark: true,
+    bg_primary: '#111317',
+    bg_secondary: '#20252C',
+    bg_texture: 'organic_topography',
+    surface_bg: 'rgba(28, 33, 40, 0.76)',
+    surface_border: 'rgba(163, 230, 53, 0.48)',
+    accent_primary: '#A3E635',
+    accent_secondary: '#38BDF8',
+    text_primary: '#F8FAFC',
+    text_muted: '#CBD5E1',
+    highlight_bg: '#A3E635',
+    highlight_text: '#052E16',
+    highlight_style: 'color_pop',
+    subtitle_scrim: 'rgba(8, 10, 14, 0.52)'
+  }),
+  peach_studio_day: Object.freeze({
+    id: 'peach_studio_day',
+    label: 'Gün Işığı Şeftali & İndigo',
+    is_dark: false,
+    bg_primary: '#FFF6EF',
+    bg_secondary: '#FDE5D4',
+    bg_texture: 'soft_bokeh_clouds',
+    surface_bg: 'rgba(255, 255, 255, 0.90)',
+    surface_border: 'rgba(55, 48, 163, 0.40)',
+    accent_primary: '#3730A3',
+    accent_secondary: '#0D9488',
+    text_primary: '#1C1917',
+    text_muted: '#44403C',
+    highlight_bg: '#3730A3',
+    highlight_text: '#FFFFFF',
+    highlight_style: 'pill_accent',
+    subtitle_scrim: 'rgba(28, 25, 23, 0.08)'
+  }),
+  arctic_glacier_light: Object.freeze({
+    id: 'arctic_glacier_light',
+    label: 'Buzul Beyazı & Mercan',
+    is_dark: false,
+    bg_primary: '#F0FAFF',
+    bg_secondary: '#D6EFFD',
+    bg_texture: 'organic_topography',
+    surface_bg: 'rgba(255, 255, 255, 0.90)',
+    surface_border: 'rgba(12, 74, 110, 0.40)',
+    accent_primary: '#0C4A6E',
+    accent_secondary: '#E11D48',
+    text_primary: '#0F172A',
+    text_muted: '#334155',
+    highlight_bg: '#0C4A6E',
+    highlight_text: '#FFFFFF',
+    highlight_style: 'underline',
+    subtitle_scrim: 'rgba(15, 23, 42, 0.08)'
+  }),
+  espresso_gold_noir: Object.freeze({
+    id: 'espresso_gold_noir',
+    label: 'Kavrulmuş Espresso & Altın',
+    is_dark: true,
+    bg_primary: '#18110C',
+    bg_secondary: '#302116',
+    bg_texture: 'warm_paper_grain',
+    surface_bg: 'rgba(42, 29, 20, 0.76)',
+    surface_border: 'rgba(252, 211, 77, 0.48)',
+    accent_primary: '#FCD34D',
+    accent_secondary: '#2DD4BF',
+    text_primary: '#FFFBEB',
+    text_muted: '#FDE68A',
+    highlight_bg: '#FCD34D',
+    highlight_text: '#1C1917',
+    highlight_style: 'bold_glow',
+    subtitle_scrim: 'rgba(16, 10, 6, 0.52)'
   })
 });
 
@@ -222,7 +380,13 @@ const BG_TEXTURES = Object.freeze([
   'cinematic_spotlight',
   'editorial_waves',
   'radial_rays',
-  'floating_bokeh'
+  'floating_bokeh',
+  'mesh_gradient_studio',
+  'warm_paper_grain',
+  'diagonal_prism_bands',
+  'minimal_dot_canvas',
+  'organic_topography',
+  'soft_bokeh_clouds'
 ]);
 
 const STAGE_LAYOUTS = Object.freeze([
@@ -260,10 +424,23 @@ const CHARACTER_POSES = Object.freeze([
   'amazed_raise',
   'thinking_chin',
   'calm_chest',
-  'explain_open'
+  'explain_open',
+  'approve_nod'
 ]);
 
 const DIVERSE_FALLBACK_MOTIFS = Object.freeze([
+  'prism_light',
+  'compass_map',
+  'book_pages',
+  'hourglass_sand',
+  'mirror_reflection',
+  'seed_sprout',
+  'chess_strategy',
+  'megaphone_voice',
+  'battery_charge',
+  'mountain_peak',
+  'puzzle_connect',
+  'coffee_steam',
   'spark_gear',
   'nerve_signal',
   'breath_lungs',
@@ -288,6 +465,8 @@ const ART_DIRECTION_SCHEMA = Object.freeze({
   type: 'OBJECT',
   properties: {
     theme_preset: { type: 'STRING' },
+    character_variant: { type: 'STRING' },
+    layout_archetype: { type: 'STRING' },
     atmosphere_rationale: { type: 'STRING' },
     creative_override: {
       type: 'OBJECT',
@@ -615,6 +794,18 @@ function inferCalloutBadge(text, index, total, lang) {
 
 function inferRichMotifFromText(text) {
   const blob = String(text || '').toLowerCase();
+  if (/\b(book|read|reading|page|chapter|library|study|story|novel|journal)\b|kitap|sayfa|okuma|kütüphane|çalışma|hikâye/i.test(blob)) return 'book_pages';
+  if (/\b(compass|direction|navigate|journey|path|map|north|lost|guide|choice)\b|pusula|yön|harita|yolculuk|rota|rehber/i.test(blob)) return 'compass_map';
+  if (/\b(hourglass|sand|patience|aging|deadline|fleeting|decade|lifespan)\b|kum saati|sabır|ömür|süreç/i.test(blob)) return 'hourglass_sand';
+  if (/\b(mirror|reflect|reflection|self|ego|identity|image|confidence|personality)\b|ayna|yansıma|benlik|kimlik|özgüven/i.test(blob)) return 'mirror_reflection';
+  if (/\b(coffee|caffeine|espresso|tea|morning|cup|mug|roast|wake)\b|kahve|kafein|çay|fincan|sabah|uyan/i.test(blob)) return 'coffee_steam';
+  if (/\b(seed|sprout|grow|growth|plant|bloom|root|compound|garden|heal|healing)\b|tohum|filiz|büyüme|bitki|kök|iyileş/i.test(blob)) return 'seed_sprout';
+  if (/\b(prism|spectrum|rainbow|perspective|angle|reframe|light|clarity|truth)\b|prizma|bakış açısı|ışık|netlik|gerçeklik/i.test(blob)) return 'prism_light';
+  if (/\b(chess|strategy|tactic|negotiate|game|move|board|smart|outsmart|king)\b|satranç|strateji|taktik|hamle|pazarlık|oyun/i.test(blob)) return 'chess_strategy';
+  if (/\b(megaphone|announce|public|broadcast|persuade|rhetoric|influence|shout|audience)\b|megafon|hitabet|ikna|etki|kitle|anons/i.test(blob)) return 'megaphone_voice';
+  if (/\b(battery|charge|recharge|burnout|drain|exhausted|stamina|willpower|energy)\b|pil|şarj|tükenmişlik|enerji|irade|bitkin/i.test(blob)) return 'battery_charge';
+  if (/\b(mountain|summit|peak|climb|goal|ambition|resilience|overcome|breakthrough)\b|dağ|zirve|hedef|tırman|azim|başarı/i.test(blob)) return 'mountain_peak';
+  if (/\b(puzzle|piece|connect|connection|solve|solution|fit|relationship|bond)\b|yapboz|parça|bağlantı|çözüm|ilişki|uyum/i.test(blob)) return 'puzzle_connect';
   if (/\b(cold|ice|icy|freeze|chill|splash|cool|dive|face)\b|soğuk|buzlu|buz\b|serin|yüzüne/i.test(blob)) return 'cold_splash';
   if (/\b(nerve|vagus|reflex|signal|impulse|pathway|trigger|autonomic|receptor)\b|sinir|refleks|sinyal|tetik|reseptör/i.test(blob)) return 'nerve_signal';
   if (/\b(breath|breathe|exhale|inhale|lung|lungs|oxygen|sigh)\b|nefes|akciğer|oksijen|soluk/i.test(blob)) return 'breath_lungs';
@@ -667,14 +858,120 @@ function inferActionTags(text, index, total, calloutBadge, lang) {
   return tags.slice(0, 2);
 }
 
-function pickDistinctMotif(candidate, prevMotif, usedSet, index) {
+function visualHistoryFile(explicitPath) {
+  return explicitPath || process.env.VISUAL_UNIQUENESS_FILE || path.join(__dirname, 'data', 'visual-uniqueness-history.json');
+}
+
+function readVisualHistory(explicitPath) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(visualHistoryFile(explicitPath), 'utf8'));
+    return Array.isArray(raw) ? raw.slice(-12) : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordVisualHistory(entry, explicitPath) {
+  try {
+    const file = visualHistoryFile(explicitPath);
+    const list = readVisualHistory(explicitPath);
+    list.push({
+      at: new Date().toISOString(),
+      channel: String(entry.channel || ''),
+      preset: String(entry.preset || ''),
+      texture: String(entry.texture || ''),
+      characterVariant: String(entry.characterVariant || ''),
+      layoutArchetype: String(entry.layoutArchetype || ''),
+      highlightStyle: String(entry.highlightStyle || ''),
+      motifs: Array.isArray(entry.motifs) ? entry.motifs.slice(0, 6) : []
+    });
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(list.slice(-12), null, 2), 'utf8');
+  } catch {
+    // Non-fatal history persistence
+  }
+}
+
+function pickUniqueVisualIdentity({ basePresetId, combinedText, channel, variationSeed, enforceUnique, historyFile, explicitCharacter, explicitLayout }) {
+  const allPresets = Object.keys(THEME_PRESETS);
+  const seedKey = `${variationSeed || ''}|${channel || ''}|${combinedText || ''}`;
+  const h = hashTopicStr(seedKey);
+
+  const history = enforceUnique ? readVisualHistory(historyFile) : [];
+  const last = history.length ? history[history.length - 1] : null;
+  const recentPresets = new Set(history.slice(-3).map((e) => e.preset).filter(Boolean));
+  const recentTextures = new Set(history.slice(-2).map((e) => e.texture).filter(Boolean));
+  const recentArchetypes = new Set(history.slice(-2).map((e) => e.layoutArchetype).filter(Boolean));
+  const recentMotifs = new Set(history.slice(-1).flatMap((e) => Array.isArray(e.motifs) ? e.motifs : []));
+
+  // 1) Theme preset: when uniqueness is enforced, NEVER repeat last 3 videos' theme preset
+  let presetId = basePresetId;
+  if (enforceUnique && (recentPresets.has(presetId) || (last && last.preset === presetId))) {
+    const freshPresets = allPresets.filter((p) => !recentPresets.has(p));
+    const pool = freshPresets.length ? freshPresets : allPresets.filter((p) => !last || p !== last.preset);
+    presetId = pool[h % pool.length] || basePresetId;
+  }
+
+  const preset = THEME_PRESETS[presetId] || THEME_PRESETS.dark_neon;
+
+  // 2) Texture: never repeat last 2 textures and break dark tech_grid monotony
+  let texture = preset.bg_texture;
+  if (enforceUnique && (recentTextures.has(texture) || (last && last.texture === texture))) {
+    const preferred = preset.is_dark
+      ? ['mesh_gradient_studio', 'warm_paper_grain', 'organic_topography', 'aurora_glow', 'cinematic_spotlight', 'radial_rays', 'diagonal_prism_bands']
+      : ['minimal_dot_canvas', 'soft_bokeh_clouds', 'diagonal_prism_bands', 'organic_topography', 'floating_bokeh', 'warm_paper_grain'];
+    const freshTex = preferred.filter((tx) => !recentTextures.has(tx));
+    texture = (freshTex.length ? freshTex : preferred)[(h >>> 3) % (freshTex.length ? freshTex.length : preferred.length)];
+  }
+
+  // 3) Character variant: strictly alternate across consecutive videos and diversify across channels/topics
+  let characterVariant = CHARACTER_VARIANTS.includes(String(explicitCharacter || '').trim())
+    ? String(explicitCharacter).trim()
+    : '';
+  if (!characterVariant) {
+    if (enforceUnique && last && CHARACTER_VARIANTS.includes(last.characterVariant)) {
+      characterVariant = last.characterVariant === 'classic_beanie' ? 'long_hair_glasses' : 'classic_beanie';
+    } else {
+      characterVariant = CHARACTER_VARIANTS[(h >>> 5) % CHARACTER_VARIANTS.length];
+    }
+  }
+
+  // 4) Layout archetype: change spatial framing rhythm across consecutive videos
+  let layoutArchetype = LAYOUT_ARCHETYPES.includes(String(explicitLayout || '').trim())
+    ? String(explicitLayout).trim()
+    : '';
+  if (!layoutArchetype) {
+    const freshArch = enforceUnique ? LAYOUT_ARCHETYPES.filter((a) => !recentArchetypes.has(a)) : LAYOUT_ARCHETYPES;
+    const pool = freshArch.length ? freshArch : LAYOUT_ARCHETYPES;
+    layoutArchetype = pool[(h >>> 7) % pool.length];
+  }
+
+  return {
+    presetId,
+    preset,
+    texture,
+    characterVariant,
+    layoutArchetype,
+    recentPresets: [...recentPresets],
+    recentTextures: [...recentTextures],
+    recentMotifs: [...recentMotifs],
+    lastCharacterVariant: last ? last.characterVariant : ''
+  };
+}
+
+function pickDistinctMotif(candidate, prevMotif, usedSet, index, avoidRecentSet) {
   const clean = String(candidate || '').trim();
   if (clean && clean !== 'smart_emblem' && clean !== prevMotif) {
     return clean;
   }
-  for (let offset = 0; offset < DIVERSE_FALLBACK_MOTIFS.length; offset++) {
-    const pick = DIVERSE_FALLBACK_MOTIFS[(index + offset) % DIVERSE_FALLBACK_MOTIFS.length];
-    if (pick !== prevMotif && !usedSet.has(pick)) return pick;
+  const shift = (index * 3 + (avoidRecentSet ? avoidRecentSet.size : 0)) % DIVERSE_FALLBACK_MOTIFS.length;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let offset = 0; offset < DIVERSE_FALLBACK_MOTIFS.length; offset++) {
+      const pick = DIVERSE_FALLBACK_MOTIFS[(shift + offset) % DIVERSE_FALLBACK_MOTIFS.length];
+      if (pick !== prevMotif && !usedSet.has(pick) && (pass === 1 || !avoidRecentSet || !avoidRecentSet.has(pick))) {
+        return pick;
+      }
+    }
   }
   const alt = DIVERSE_FALLBACK_MOTIFS[index % DIVERSE_FALLBACK_MOTIFS.length];
   return alt === prevMotif ? DIVERSE_FALLBACK_MOTIFS[(index + 1) % DIVERSE_FALLBACK_MOTIFS.length] : alt;
@@ -812,14 +1109,27 @@ function buildLocalArtDirection(opts) {
   ].join(' ');
   const lang = detectLanguage(combinedText, options.lang || (options.storyboard && options.storyboard.lang));
 
-  const presetId = pickPresetForTopic(combinedText, channel);
-  const preset = THEME_PRESETS[presetId] || THEME_PRESETS.dark_neon;
+  const basePresetId = pickPresetForTopic(combinedText, channel);
+  const enforceUnique = Boolean(options.enforceUnique || options.variationSeed || options.historyFile);
+  const identity = pickUniqueVisualIdentity({
+    basePresetId,
+    combinedText,
+    channel,
+    variationSeed: options.variationSeed || '',
+    enforceUnique,
+    historyFile: options.historyFile,
+    explicitCharacter: options.characterVariant || options.character_variant,
+    explicitLayout: options.layoutArchetype || options.layout_archetype
+  });
+  const presetId = identity.presetId;
+  const preset = identity.preset;
   const palette = Object.assign(
     {},
-    ensureReadablePalette(preset, presetId),
-    { highlight_style: pickHighlightStyleForTheme(presetId, combinedText) }
+    ensureReadablePalette(Object.assign({}, preset, { bg_texture: identity.texture }), presetId),
+    { highlight_style: pickHighlightStyleForTheme(presetId, `${combinedText}|${options.variationSeed || ''}`) }
   );
 
+  const stageShift = hashTopicStr(`${presetId}|${identity.layoutArchetype}|${options.variationSeed || ''}`);
   const stageCycle = ['immersive_hero', 'floating_editorial', 'split_showcase', 'spotlight_focus'];
   const compCycle = ['kinetic_type_lead', 'hero_center_open', 'editorial_offset', 'focus_callout', 'split_versus'];
   const camCycle = ['slow_push_in', 'parallax_depth', 'gentle_drift_right', 'pulse_zoom', 'gentle_drift_left'];
@@ -828,6 +1138,7 @@ function buildLocalArtDirection(opts) {
   const count = Math.max(1, blocks.length || 5);
   const scenes = [];
   const usedHeroes = new Set();
+  const avoidRecentMotifs = new Set(identity.recentMotifs);
   let prevHero = '';
   let prevPose = '';
 
@@ -842,19 +1153,19 @@ function buildLocalArtDirection(opts) {
       ''
     );
     const rawHero = inferRichMotifFromText(txt);
-    const hero = pickDistinctMotif(rawHero, prevHero, usedHeroes, i);
+    const hero = pickDistinctMotif(rawHero, prevHero, usedHeroes, i + (stageShift % 7), avoidRecentMotifs);
     usedHeroes.add(hero);
     prevHero = hero;
 
     const isComparison = /\b(vs|myth|fact|compare|efsane|gerçek|karşılaştır)\b/i.test(txt);
-    const stageLayout = isComparison ? 'split_showcase' : stageCycle[i % stageCycle.length];
-    const compositionMode = isComparison ? 'split_versus' : compCycle[i % compCycle.length];
-    const support = pickSupportForHero(hero, stageLayout, i);
+    const stageLayout = isComparison ? 'split_showcase' : stageCycle[(i + stageShift) % stageCycle.length];
+    const compositionMode = isComparison ? 'split_versus' : compCycle[(i + (stageShift >>> 2)) % compCycle.length];
+    const support = pickSupportForHero(hero, stageLayout, i + (stageShift % 5));
     const calloutBadge = inferCalloutBadge(txt, i, count, lang);
     const emotion = inferCharacterEmotion(txt, i, count);
     let pose = inferCharacterPose(txt, i, count, emotion);
     if (pose === prevPose) {
-      pose = CHARACTER_POSES[(i + 1) % CHARACTER_POSES.length];
+      pose = CHARACTER_POSES[(i + 1 + (stageShift % 3)) % CHARACTER_POSES.length];
     }
     prevPose = pose;
     const sceneMetric = buildSceneMetric(hero, txt, i, count, lang);
@@ -863,58 +1174,84 @@ function buildLocalArtDirection(opts) {
       index: i,
       stage_layout: stageLayout,
       composition_mode: compositionMode,
-      camera_motion: camCycle[i % camCycle.length],
+      camera_motion: camCycle[(i + (stageShift >>> 3)) % camCycle.length],
       scene_accent: sceneAccentCycle[i % sceneAccentCycle.length],
       scene_bg_tint: i % 2 === 0 ? palette.bg_primary : palette.bg_secondary,
       hero_motif: hero,
       support_motif: support,
+      character_variant: identity.characterVariant,
       character_emotion: emotion,
       character_pose: pose,
       scene_metric: sceneMetric,
       callout_badge: calloutBadge,
       action_tags: inferActionTags(txt, i, count, calloutBadge, lang),
-      visual_focus_note: `${preset.label} atmosferinde şablonsuz ${compositionMode} sahne kurgusu.`
+      visual_focus_note: `${preset.label} (${identity.layoutArchetype}) atmosferinde şablonsuz ${compositionMode} sahne kurgusu.`
     });
   }
 
-  return {
-    version: '1.0',
+  const result = {
+    version: '1.1',
     generated_at: new Date().toISOString(),
     source: 'local_art_director',
     lang,
     theme_preset: presetId,
     theme_label: preset.label,
-    atmosphere_rationale: `Konu ve duygu analizine göre ${preset.label} renk paleti ve ${palette.bg_texture} arka plan atmosferi seçildi.`,
+    character_variant: identity.characterVariant,
+    layout_archetype: identity.layoutArchetype,
+    atmosphere_rationale: `Konu ve anti-tekrar benzersizlik motoruna göre ${preset.label} renk paleti, ${palette.bg_texture} arka planı, ${identity.characterVariant} karakteri ve ${identity.layoutArchetype} yerleşim ritmi seçildi.`,
     palette,
     scenes
   };
+  if (options.recordUnique) {
+    recordVisualHistory({
+      channel,
+      preset: presetId,
+      texture: palette.bg_texture,
+      characterVariant: identity.characterVariant,
+      layoutArchetype: identity.layoutArchetype,
+      highlightStyle: palette.highlight_style,
+      motifs: scenes.map((s) => s.hero_motif)
+    }, options.historyFile);
+  }
+  return result;
 }
 
-function buildArtDirectorPrompt(topic, blocks, channel, lang) {
+function buildArtDirectorPrompt(topic, blocks, channel, lang, uniquenessHints) {
   const isTr = detectLanguage(topic, lang) === 'tr';
+  const hints = uniquenessHints || {};
   const sceneLines = blocks.map((b, i) => {
     const txt = String(b.narration || b.narration_excerpt || (b.text_layers && b.text_layers.body_text) || '').trim();
     return `${i}. "${txt}"`;
   }).join('\n');
 
+  const avoidLines = [];
+  if (hints.recentPresets && hints.recentPresets.length) {
+    avoidLines.push(`- YASAKLI TEKRAR TEMALARI (son videolarda kullanıldı, bunları SEÇME): ${hints.recentPresets.join(', ')}`);
+  }
+  if (hints.recentTextures && hints.recentTextures.length) {
+    avoidLines.push(`- YASAKLI TEKRAR DOKULARI (son videolarda kullanıldı, bunları SEÇME): ${hints.recentTextures.join(', ')}`);
+  }
+  if (hints.lastCharacterVariant) {
+    avoidLines.push(`- KARAKTER ÇEŞİTLİLİĞİ: Önceki videoda "${hints.lastCharacterVariant}" kullanıldı; bu videoda MÜMKÜNSE diğer karakteri ("${hints.lastCharacterVariant === 'classic_beanie' ? 'long_hair_glasses' : 'classic_beanie'}") seç!`);
+  }
+  if (hints.recentMotifs && hints.recentMotifs.length) {
+    avoidLines.push(`- YASAKLI TEKRAR İKON KALIPLARI (aynı 7-8 ikonu döndürme, yeni hikâyeye özgü motif seç): ${hints.recentMotifs.join(', ')}`);
+  }
+
   return [
     'Sen üst düzey bir kısa dikey video (Reels/Shorts/TikTok) Görsel Sanat Yönetmeni ve Motion Graphics yönetmenisin.',
     `Kanal: ${channel} | Dil: ${isTr ? 'Türkçe (tr)' : 'English (en)'} | Konu: ${topic || '(sahnelerden çıkar)'}`,
     '',
-    'GÖREV:',
-    '- Sabit tek renk/arka plan ve tek tip sarı vurgu kutusu tekdüzeliğinden TAMAMEN çık! Her video ve senaryonun ruhuna/atmosferine özel renk paleti, zemin tonu (koyu veya aydınlık) ve kelime vurgu stili seç:',
-    '  * dark_neon (psikoloji, beyin, illüzyon, teknoloji, frekans, modern bilim)',
-    '  * deep_ocean_science (kalp, müzik/ritim, biyoloji, su, soğuk su, uyku, fizik, beden)',
-    '  * cinematic_noir (tarih, gizem, gerilim, antik sırlar)',
-    '  * warm_editorial (doğa, arı/bal, yemek, günlük eşya kökenleri, sıcak hikâyeler)',
-    '  * vibrant_pop (efsane vs gerçek, ikna/iletişim hileleri, trafik, şaşırtıcı karşılaştırmalar)',
-    '  * emerald_botanical (orman, bitki, doğal canlılık, büyüme)',
-    '  * crimson_tension (uyarı, stres, panik, tehlike, yüksek gerilim)',
-    '  * clean_studio_light (sakinlik, huzur, şükran, ferah modern stüdyo)',
-    '  * warm_paper_ink (yazı, kalem, kitap, çalışma, sıcak kâğıt & kobalt mürekkep)',
-    '  * solar_amber_pop (enerji, yaratıcılık, fikir kıvılcımı, aydınlık yüksek kontrast)',
-    `- palette.highlight_style: vurgulanan kelimelerin görünüm stilini senaryoya göre çeşitlendir (${HIGHLIGHT_STYLES.join(', ')}). Her videoda aynı sarı kutuyu tekrarlama!`,
-    '- bg_texture seçenekleri: aurora_glow, tech_grid, cinematic_spotlight, editorial_waves, radial_rays, floating_bokeh (editorial_waves yalnızca su/dalga/nefes/doğa akışı gerektiğinde seçilsin).',
+    'KESİN ANTI-KOPYA VE ÖZGÜNLÜK KURALLARI:',
+    '- İki video arasında görsel/yapısal kopya hissi KESİNLİKLE YASAKTIR! Her videoyu sıfırdan, kendi atmosferi, kendi renk hikâyesi, kendi görsel metaforları ve kendi sahne ritmiyle kurgula.',
+    '- Her videoda aynı koyu ızgara (tech_grid) arka planını ve aynı 7-8 ikonu (sürekli beyin/nöron/kalp/terazi/ampul/saat/gösterge dizilimi) döndürme!',
+    ...avoidLines,
+    '- 18 zengin tema önayarından konunun ruhuna en uygun ve taze olanı seç (koyu, açık, sıcak, soğuk, minimal, editorial çeşitlendir):',
+    `  * ${Object.keys(THEME_PRESETS).join(', ')}`,
+    `- character_variant: iki özgün ana karakterden birini seç (${CHARACTER_VARIANTS.join(' | ')} — classic_beanie: bereli kapüşonlu anlatıcı, long_hair_glasses: uzun saçlı ve modern gözlüklü ceketli anlatıcı).`,
+    `- layout_archetype: sahne yerleşim ritmini her videoda değiştir (${LAYOUT_ARCHETYPES.join(', ')}).`,
+    `- palette.highlight_style: vurgulanan kelimelerin görünüm stilini senaryoya göre çeşitlendir (${HIGHLIGHT_STYLES.join(', ')}). Her videoda aynı vurgu kutusunu tekrarlama!`,
+    `- bg_texture seçenekleri: ${BG_TEXTURES.join(', ')} (editorial_waves yalnızca su/dalga/nefes/doğa akışı gerektiğinde seçilsin; tech_grid varsayılan değildir!).`,
     '- TEK SEFER GİRİŞ & KALICI BAĞLANTI: Aynı ikonu/nesneyi video boyunca 3-5 kez girip çıkacak şekilde tekrarlama! Ana kavram sahneye bir kez girip kalıcı kalsın, sonraki sahnelerdeki yeni kavramlar ona ok/ilişkiyle bağlansın.',
     '- KARAKTER ANA ANLATICI EKSENİDİR: Karakteri süs gibi kenara koyma; her sahnede görselleri işaret eden, açıklayan ve kavramlar arası bağı kuran canlı anlatıcı olarak konumlandır.',
     '- ESNEK KURGU VE KURALLARI MANTIKLI ÇİĞNEME YETKİSİ: Hikâye bütünlüğü gerektiriyorsa katı şablon veya tek tip yerleşim kalıplarını mantıklı şekilde esnetip/çiğneyip videoyu baştan sona tek bir görsel akış olarak yeniden kurgulayabilirsin (creative_override içine not düş). Yalnızca altyazı okunabilirliğini ve Reels/Shorts/TikTok sağ-alt güvenli alanlarını kesinlikle koru.',
@@ -924,7 +1261,7 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang) {
     '- action_tags: sahne aksiyonuna eşlik eden 1-2 kısa etiket ({ text: "max 16 karakter", kind: "status|warning|result|direction" }).',
     '- camera_motion seçenekleri: slow_push_in, gentle_drift_left, gentle_drift_right, parallax_depth, pulse_zoom.',
     '- character_emotion seçenekleri: curious, amazed, focused, calm, confident (sahnenin duygusuna göre değiştir).',
-    '- hero_motif ve support_motif için konuya tam uyan ve ARDIŞIK SAHNELERDE TEKRARLAMAYAN motif seç (asla smart_emblem kullanma): cold_splash, nerve_signal, breath_lungs, magnet_focus, scale_balance, spark_gear, heart_pulse, cosmos_space, money_growth, sleep_moon, traffic_scene, bee_honey, honeycomb, shield_protect, comparison_bars, process_timeline, water_molecule, eye_perception, brain_signal, clock_anim, lightbulb, word_speech, sound_waves, character, arrow, badge.',
+    '- hero_motif ve support_motif için konuya tam uyan ve ARDIŞIK SAHNELERDE TEKRARLAMAYAN taze motif seç (asla smart_emblem kullanma): book_pages, compass_map, hourglass_sand, mirror_reflection, coffee_steam, seed_sprout, prism_light, chess_strategy, megaphone_voice, battery_charge, mountain_peak, puzzle_connect, finger_tap, pen_write, lock_unlock, phone_screen, gauge_counter, versus_split, cold_splash, nerve_signal, breath_lungs, magnet_focus, scale_balance, spark_gear, heart_pulse, cosmos_space, money_growth, sleep_moon, traffic_scene, bee_honey, honeycomb, shield_protect, comparison_bars, process_timeline, water_molecule, eye_perception, brain_signal, clock_anim, lightbulb, word_speech, sound_waves, character, arrow, badge.',
     `- callout_badge en fazla 2-3 kelimelik (max 16 karakter) vurucu görsel rozet olsun (${isTr ? 'ör. "RİTİM SENKRONU", "%99 ETKİ", "SOĞUK REFLEKS"' : 'e.g. "COLD REFLEX", "NERVE SIGNAL", "HEART SYNC"'}).`,
     '',
     'SAHNELER:',
@@ -941,28 +1278,59 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang) {
  */
 async function directVisualArt(opts) {
   const options = opts || {};
-  const fallback = buildLocalArtDirection(options);
   const apiKey = String(options.apiKey || options.geminiApiKey || '').trim();
   const askJson = typeof options.askJson === 'function' ? options.askJson : null;
-  if (!apiKey || !askJson) return fallback;
-
   const blocks = Array.isArray(options.storyboard && options.storyboard.blocks)
     ? options.storyboard.blocks
     : (Array.isArray(options.scenes) ? options.scenes : []);
-  if (!blocks.length) return fallback;
+  if (!apiKey || !askJson || !blocks.length) {
+    return buildLocalArtDirection(options);
+  }
+
+  // Fallback without prematurely writing history before Gemini runs
+  const fallback = buildLocalArtDirection(Object.assign({}, options, { recordUnique: false }));
+  const enforceUnique = Boolean(options.enforceUnique || options.variationSeed || options.historyFile);
+  const channel = String(options.channel || 'therapy').toLowerCase();
+  const lang = fallback.lang || detectLanguage(options.topic || '', options.lang);
+  const topic = String(options.topic || (options.storyboard && options.storyboard.topic) || '').trim();
+  const history = enforceUnique ? readVisualHistory(options.historyFile) : [];
+  const last = history.length ? history[history.length - 1] : null;
+  const uniquenessHints = {
+    recentPresets: [...new Set(history.slice(-3).map((e) => e.preset).filter(Boolean))],
+    recentTextures: [...new Set(history.slice(-2).map((e) => e.texture).filter(Boolean))],
+    recentMotifs: [...new Set(history.slice(-1).flatMap((e) => Array.isArray(e.motifs) ? e.motifs : []))],
+    lastCharacterVariant: last ? last.characterVariant : ''
+  };
 
   try {
-    const channel = String(options.channel || 'therapy').toLowerCase();
-    const lang = fallback.lang || detectLanguage(options.topic || '', options.lang);
-    const topic = String(options.topic || (options.storyboard && options.storyboard.topic) || '').trim();
-    const raw = await askJson(apiKey, buildArtDirectorPrompt(topic, blocks, channel, lang), ART_DIRECTION_SCHEMA);
-    if (!raw || typeof raw !== 'object') return fallback;
+    const raw = await askJson(apiKey, buildArtDirectorPrompt(topic, blocks, channel, lang, uniquenessHints), ART_DIRECTION_SCHEMA);
+    if (!raw || typeof raw !== 'object') {
+      if (options.recordUnique) {
+        recordVisualHistory({
+          channel,
+          preset: fallback.theme_preset,
+          texture: fallback.palette && fallback.palette.bg_texture,
+          characterVariant: fallback.character_variant,
+          layoutArchetype: fallback.layout_archetype,
+          highlightStyle: fallback.palette && fallback.palette.highlight_style,
+          motifs: fallback.scenes.map((s) => s.hero_motif)
+        }, options.historyFile);
+      }
+      return fallback;
+    }
 
-    const presetId = THEME_PRESETS[String(raw.theme_preset || '').trim()]
+    let presetId = THEME_PRESETS[String(raw.theme_preset || '').trim()]
       ? String(raw.theme_preset).trim()
       : fallback.theme_preset;
+    // Anti-copy guard: if enforceUnique is active and Gemini still repeated the exact previous video's preset, shift to fresh fallback preset
+    if (enforceUnique && uniquenessHints.recentPresets.includes(presetId)) {
+      presetId = fallback.theme_preset;
+    }
     const preset = THEME_PRESETS[presetId] || THEME_PRESETS.dark_neon;
     const basePalette = ensureReadablePalette(raw.palette, presetId);
+    if (enforceUnique && uniquenessHints.recentTextures.includes(basePalette.bg_texture)) {
+      basePalette.bg_texture = fallback.palette.bg_texture;
+    }
     const vividHl = resolveVividHighlight(
       basePalette.highlight_bg,
       basePalette.bg_primary,
@@ -974,8 +1342,19 @@ async function directVisualArt(opts) {
       highlight_style: pickHighlightStyleForTheme(presetId, topic, raw.palette && raw.palette.highlight_style)
     });
 
+    let characterVariant = CHARACTER_VARIANTS.includes(String(raw.character_variant || '').trim())
+      ? String(raw.character_variant).trim()
+      : fallback.character_variant;
+    if (enforceUnique && uniquenessHints.lastCharacterVariant && characterVariant === uniquenessHints.lastCharacterVariant) {
+      characterVariant = fallback.character_variant;
+    }
+    const layoutArchetype = LAYOUT_ARCHETYPES.includes(String(raw.layout_archetype || '').trim())
+      ? String(raw.layout_archetype).trim()
+      : fallback.layout_archetype;
+
     const rawScenes = Array.isArray(raw.scenes) ? raw.scenes : [];
     const usedHeroes = new Set();
+    const avoidRecentMotifs = new Set(uniquenessHints.recentMotifs);
     let prevHero = '';
 
     const scenes = fallback.scenes.map((fbScene, i) => {
@@ -983,7 +1362,7 @@ async function directVisualArt(opts) {
       if (!g || typeof g !== 'object') {
         prevHero = fbScene.hero_motif;
         usedHeroes.add(prevHero);
-        return fbScene;
+        return Object.assign({}, fbScene, { character_variant: characterVariant });
       }
       const stageLayout = STAGE_LAYOUTS.includes(String(g.stage_layout || '').trim())
         ? String(g.stage_layout).trim()
@@ -1005,7 +1384,7 @@ async function directVisualArt(opts) {
       const sceneTint = isValidHex(g.scene_bg_tint) ? g.scene_bg_tint : fbScene.scene_bg_tint;
 
       const rawHero = String(g.hero_motif || '').trim();
-      const heroMotif = pickDistinctMotif(rawHero || fbScene.hero_motif, prevHero, usedHeroes, i);
+      const heroMotif = pickDistinctMotif(rawHero || fbScene.hero_motif, prevHero, usedHeroes, i, avoidRecentMotifs);
       usedHeroes.add(heroMotif);
       prevHero = heroMotif;
 
@@ -1040,6 +1419,7 @@ async function directVisualArt(opts) {
         scene_bg_tint: sceneTint,
         hero_motif: heroMotif,
         support_motif: supportMotif,
+        character_variant: characterVariant,
         character_emotion: characterEmotion,
         character_pose: characterPose,
         scene_metric: sceneMetric,
@@ -1049,13 +1429,15 @@ async function directVisualArt(opts) {
       };
     });
 
-    return {
-      version: '1.0',
+    const result = {
+      version: '1.1',
       generated_at: new Date().toISOString(),
       source: 'gemini_art_director',
       lang,
       theme_preset: presetId,
       theme_label: preset.label,
+      character_variant: characterVariant,
+      layout_archetype: layoutArchetype,
       atmosphere_rationale: String(raw.atmosphere_rationale || fallback.atmosphere_rationale).trim(),
       creative_override: {
         allow_rule_flex: raw.creative_override ? raw.creative_override.allow_rule_flex !== false : true,
@@ -1066,7 +1448,30 @@ async function directVisualArt(opts) {
       palette,
       scenes
     };
+    if (options.recordUnique) {
+      recordVisualHistory({
+        channel,
+        preset: presetId,
+        texture: palette.bg_texture,
+        characterVariant,
+        layoutArchetype,
+        highlightStyle: palette.highlight_style,
+        motifs: scenes.map((s) => s.hero_motif)
+      }, options.historyFile);
+    }
+    return result;
   } catch {
+    if (options.recordUnique) {
+      recordVisualHistory({
+        channel,
+        preset: fallback.theme_preset,
+        texture: fallback.palette && fallback.palette.bg_texture,
+        characterVariant: fallback.character_variant,
+        layoutArchetype: fallback.layout_archetype,
+        highlightStyle: fallback.palette && fallback.palette.highlight_style,
+        motifs: fallback.scenes.map((s) => s.hero_motif)
+      }, options.historyFile);
+    }
     return fallback;
   }
 }
@@ -1080,6 +1485,8 @@ function saveArtDirection(dir, art) {
 
 module.exports = {
   CREATIVE_DIRECTOR_PRINCIPLES,
+  CHARACTER_VARIANTS,
+  LAYOUT_ARCHETYPES,
   HIGHLIGHT_STYLES,
   THEME_PRESETS,
   BG_TEXTURES,
@@ -1091,6 +1498,9 @@ module.exports = {
   DIVERSE_FALLBACK_MOTIFS,
   CAMERA_MOTIONS,
   ART_DIRECTION_SCHEMA,
+  readVisualHistory,
+  recordVisualHistory,
+  pickUniqueVisualIdentity,
   detectLanguage,
   detectVisualLanguage,
   inferCharacterEmotion,

@@ -554,6 +554,9 @@ async function produceRecipe(opts, config, deps) {
         storyboard: builtStoryboard,
         channel: selected,
         lang: language,
+        variationSeed: opts.variationSeed || `${selected}-${Date.now()}`,
+        enforceUnique: true,
+        recordUnique: true,
         apiKey: opts.geminiKey,
         askJson: deps.askGeminiJson
       });
@@ -799,6 +802,7 @@ async function produceRecipe(opts, config, deps) {
         storyboard: builtStoryboard,
         sceneAudio,
         artDirection: builtArtDirection,
+        channel: selected,
         visualVersion: isRemotionV2 ? 'v2' : 'v1',
         dest: joined,
         targetDuration: spokenDur

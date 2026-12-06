@@ -186,6 +186,112 @@ const DynamicAtmosphereBackdrop = ({ frame, fps, theme }) => {
         />
       )}
 
+      {texture === 'mesh_gradient_studio' && (
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              left: -180 + Math.sin(t * 0.7) * 70,
+              top: -80 + Math.cos(t * 0.6) * 50,
+              width: 960,
+              height: 960,
+              borderRadius: '50%',
+              background: `radial-gradient(circle, ${accent}${isDark ? '44' : '26'} 0%, transparent 66%)`,
+              filter: 'blur(36px)'
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              right: -200 + Math.cos(t * 0.8) * 60,
+              bottom: 180 + Math.sin(t * 0.6) * 65,
+              width: 980,
+              height: 980,
+              borderRadius: '50%',
+              background: `radial-gradient(circle, ${secondary}${isDark ? '42' : '24'} 0%, transparent 68%)`,
+              filter: 'blur(42px)'
+            }}
+          />
+        </>
+      )}
+
+      {texture === 'warm_paper_grain' && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: `radial-gradient(${accent}${isDark ? '18' : '16'} 1.2px, transparent 1.2px), linear-gradient(180deg, ${accent}${isDark ? '14' : '0E'} 0%, transparent 28%, transparent 72%, ${secondary}${isDark ? '1C' : '12'} 100%)`,
+            backgroundSize: '28px 28px, 100% 100%'
+          }}
+        />
+      )}
+
+      {texture === 'diagonal_prism_bands' && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: -240,
+            transform: `rotate(-24deg) translateX(${(Math.sin(t * 0.7) * 48).toFixed(1)}px)`,
+            backgroundImage: `repeating-linear-gradient(90deg, transparent 0px, transparent 120px, ${accent}${isDark ? '16' : '14'} 120px, ${accent}${isDark ? '16' : '14'} 178px, transparent 178px, transparent 260px, ${secondary}${isDark ? '14' : '12'} 260px, ${secondary}${isDark ? '14' : '12'} 308px)`
+          }}
+        />
+      )}
+
+      {texture === 'minimal_dot_canvas' && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: `radial-gradient(${accent}${isDark ? '34' : '2A'} 2.2px, transparent 2.2px)`,
+            backgroundSize: '44px 44px',
+            transform: `translateY(${((t * 10) % 44).toFixed(1)}px)`
+          }}
+        />
+      )}
+
+      {texture === 'organic_topography' && (
+        <svg viewBox="0 0 1080 1920" width="1080" height="1920" style={{ position: 'absolute', inset: 0, opacity: isDark ? 0.22 : 0.16 }}>
+          {[0, 1, 2, 3, 4].map((ring) => (
+            <ellipse
+              key={ring}
+              cx={540 + Math.sin(t * 0.6 + ring) * 24}
+              cy={760 + ring * 70}
+              rx={280 + ring * 135 + Math.cos(t * 0.8 + ring) * 18}
+              ry={190 + ring * 110}
+              fill="none"
+              stroke={ring % 2 === 0 ? accent : secondary}
+              strokeWidth="2.5"
+              transform={`rotate(${(-10 + ring * 7).toFixed(1)} 540 760)`}
+            />
+          ))}
+        </svg>
+      )}
+
+      {texture === 'soft_bokeh_clouds' && (
+        <>
+          {[
+            [180, 320, 420, accent],
+            [860, 620, 480, secondary],
+            [240, 1240, 520, secondary],
+            [840, 1520, 440, accent]
+          ].map(([bx, by, br, col], idx) => (
+            <div
+              key={idx}
+              style={{
+                position: 'absolute',
+                left: bx - br * 0.5 + Math.sin(t * 0.8 + idx) * 28,
+                top: by - br * 0.5 + Math.cos(t * 0.7 + idx) * 22,
+                width: br,
+                height: br,
+                borderRadius: '50%',
+                background: `radial-gradient(circle, ${col}${isDark ? '2C' : '24'} 0%, transparent 70%)`,
+                filter: 'blur(24px)'
+              }}
+            />
+          ))}
+        </>
+      )}
+
       {/* Living ambient glow orbs (prevents false freeze detection & adds depth) */}
       <div
         style={{
@@ -607,7 +713,7 @@ const FlowConnectorArrow = ({ frame, fps, accent, secondary }) => {
  *   yalnızca doğal kavram akışı (ör. Cold Water → Face Contact → Reflex) ve organik dalga çizgisi gösterir.
  * - Yalnızca senaryoda gerçek sayısal veri/karşılaştırma olduğunda veri vurgusunu gösterir.
  */
-const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary, hlBg, hlText, isDark }) => {
+const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary, hlBg, hlText, isDark, characterVariant = 'classic_beanie' }) => {
   const t = frame / fps;
   const enter = spring({ frame: Math.max(0, frame), fps, config: { damping: 16, stiffness: 180 } });
   const m = metric && typeof metric === 'object'
@@ -655,6 +761,7 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
             secondary={secondary}
             emotion={cameo.emotion || 'focused'}
             pose={cameo.pose || 'thinking_chin'}
+            characterVariant={characterVariant}
           />
         </div>
       )}
@@ -825,6 +932,7 @@ const FreeformScene = ({ block, theme }) => {
   const secondaryIl = illustrations.find((il, i) => i > 0 && il.motif !== 'badge') || null;
   const emotion = primaryIl.emotion || block.character_emotion || 'curious';
   const pose = primaryIl.pose || block.character_pose || 'point_side';
+  const charVariant = primaryIl.variant || block.character_variant || 'classic_beanie';
   const fullWidthMotif = primaryIl.motif === 'traffic_scene' || primaryIl.motif === 'process_timeline';
 
   const safeLeft = FREEFORM_SAFE_BOUNDS.xMin;
@@ -842,6 +950,7 @@ const FreeformScene = ({ block, theme }) => {
             secondary={secondary}
             emotion={emotion}
             pose={pose}
+            characterVariant={charVariant}
           />
         </div>
       );
@@ -857,6 +966,7 @@ const FreeformScene = ({ block, theme }) => {
             secondary={secondary}
             emotion={emotion}
             pose={pose}
+            characterVariant={charVariant}
           />
         </div>
         <FlowConnectorArrow frame={frame} fps={fps} accent={accent} secondary={secondary} />
@@ -869,6 +979,7 @@ const FreeformScene = ({ block, theme }) => {
             secondary={accent}
             emotion={emotion}
             pose={pose}
+            characterVariant={charVariant}
           />
         </div>
       </>
@@ -929,6 +1040,7 @@ const FreeformScene = ({ block, theme }) => {
         hlBg={hlBg}
         hlText={hlText}
         isDark={isDark}
+        characterVariant={charVariant}
       />
     </div>
   );
@@ -1244,11 +1356,85 @@ const FreeformScene = ({ block, theme }) => {
   );
 };
 
+/**
+ * Sol üst kamera vizörü (REC tarzı) sayfa / kanal kimliği rozeti.
+ * Yanıp sönen kırmızı kayıt noktası + net kanal/sayfa adı (örn. THERAPY LAB, CHAOS LAB, EPOCH LAB).
+ * Üst kenarda (left: 44, top: 44, y: 44..88) durarak sahne görselleri ve altyazılarla asla çakışmaz.
+ */
+export const CameraRecChannelBadge = ({ label, frame, fps, isDark = true }) => {
+  const cleanLabel = String(label || 'THERAPY LAB').trim().toUpperCase();
+  const t = frame / Math.max(1, fps);
+  const dotOpacity = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(t * 4.6));
+  const dotGlow = dotOpacity > 0.65 ? '0 0 14px rgba(239, 68, 68, 0.95), 0 0 28px rgba(239, 68, 68, 0.55)' : '0 0 6px rgba(239, 68, 68, 0.45)';
+  const fg = isDark ? '#F8FAFC' : '#0F172A';
+  const bracketCol = isDark ? 'rgba(248, 250, 252, 0.46)' : 'rgba(15, 23, 42, 0.40)';
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: 44,
+        top: 44,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 11,
+        padding: '8px 18px 8px 14px',
+        borderRadius: 10,
+        backgroundColor: isDark ? 'rgba(9, 13, 26, 0.58)' : 'rgba(255, 255, 255, 0.78)',
+        border: `1.5px solid ${isDark ? 'rgba(248, 250, 252, 0.22)' : 'rgba(15, 23, 42, 0.16)'}`,
+        boxShadow: isDark ? '0 8px 24px rgba(2, 6, 23, 0.42)' : '0 6px 18px rgba(15, 23, 42, 0.10)',
+        backdropFilter: 'blur(8px)',
+        pointerEvents: 'none',
+        zIndex: 20
+      }}
+    >
+      {/* Subtle camera viewfinder L-corner tick */}
+      <span
+        style={{
+          position: 'absolute',
+          left: -5,
+          top: -5,
+          width: 14,
+          height: 14,
+          borderTop: `3px solid ${bracketCol}`,
+          borderLeft: `3px solid ${bracketCol}`,
+          borderTopLeftRadius: 3
+        }}
+      />
+      <span
+        style={{
+          width: 13,
+          height: 13,
+          borderRadius: '50%',
+          backgroundColor: '#EF4444',
+          opacity: dotOpacity,
+          boxShadow: dotGlow,
+          flexShrink: 0
+        }}
+      />
+      <span
+        style={{
+          fontFamily: "'Consolas', 'Courier New', 'Segoe UI', monospace",
+          fontSize: 22,
+          fontWeight: 900,
+          letterSpacing: '0.12em',
+          color: fg,
+          lineHeight: 1,
+          whiteSpace: 'nowrap'
+        }}
+      >
+        {cleanLabel}
+      </span>
+    </div>
+  );
+};
+
 export const StoryboardVideo = (props) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const theme = (props && props.theme) || DEFAULT_STORYBOARD_PROPS.theme;
   const visualVersion = (props && props.visualVersion === 'v2') ? 'v2' : 'v1';
+  const channelRecLabel = (props && props.channelRecLabel) || 'THERAPY LAB';
   const blocks = Array.isArray(props && props.blocks) && props.blocks.length
     ? props.blocks
     : DEFAULT_STORYBOARD_PROPS.blocks;
@@ -1276,6 +1462,14 @@ export const StoryboardVideo = (props) => {
           )}
         </Sequence>
       ))}
+
+      {/* Sol üst kamera REC tarzı kanal/sayfa etiketi (tüm V1 & V2 videolarda) */}
+      <CameraRecChannelBadge
+        label={channelRecLabel}
+        frame={frame}
+        fps={fps}
+        isDark={theme && theme.is_dark !== false}
+      />
     </AbsoluteFill>
   );
 };

@@ -309,20 +309,27 @@ export const InstantVisualScene = ({
   const activeCx = activeRect.left + activeRect.width * 0.5;
   const activeCy = activeRect.top + activeRect.height * 0.5;
 
-  // Anlatıcı Rehber Karakter konumu (telefon ekranında iri, ifadeli ve net · 432x405)
-  // Görsellerle (mid_left/mid_right/lower_center) ve alt altyazıyla (y=1185) çakışmaz; sağ güvenli bölge (<=960) korunur.
+  // Anlatıcı Rehber Karakter konumu (telefon ekranında iri, ifadeli ve net · 444x520)
+  // Görsellerle (mid_left/mid_right/lower_center) ve alt altyazıyla (y=1445) çakışmaz; sağ güvenli bölge (<=960) korunur.
+  const layoutArchetype = String(block.layout_archetype || 'constellation_diagonal');
+  const charVariant = String(block.character_variant || 'classic_beanie');
   const leftLowerBusy = persistentNodes.some((n) => n.position === 'mid_left');
   const lowerRightBusy = persistentNodes.some((n) => n.position === 'lower_center' || n.position === 'lower_stage');
-  const charRect = (leftLowerBusy && !lowerRightBusy) ? CHARACTER_GUIDE_BOUNDS.rightSide : CHARACTER_GUIDE_BOUNDS.leftSide;
+  const preferRightHost = layoutArchetype === 'cascade_right' || layoutArchetype === 'editorial_magazine';
+  const charRect = !lowerRightBusy && (leftLowerBusy || (preferRightHost && persistentNodes.length <= 2))
+    ? CHARACTER_GUIDE_BOUNDS.rightSide
+    : CHARACTER_GUIDE_BOUNDS.leftSide;
   const charCenterX = charRect.left + charRect.width * 0.5;
   const faceFlipX = activeCx < charCenterX ? -1 : 1;
 
-  // Karakter pozu ve duygusu aktif kavrama göre canlı değişir
-  const guidePoses = ['point_side', 'explain_open', 'amazed_raise', 'thinking_chin', 'calm_chest'];
+  // Karakter pozu ve duygusu aktif kavrama, karakter varyantına ve yerleşim ritmine göre canlı değişir
+  const guidePoses = charVariant === 'long_hair_glasses'
+    ? ['explain_open', 'approve_nod', 'point_side', 'thinking_chin', 'amazed_raise', 'calm_chest']
+    : ['point_side', 'explain_open', 'amazed_raise', 'thinking_chin', 'approve_nod', 'calm_chest'];
   const guide = block.character_guide || {};
   const charEmotion = guide.emotion || block.character_emotion || 'curious';
   const charPose = activeIdx === 0
-    ? (guide.pose || block.character_pose || 'point_side')
+    ? (guide.pose || block.character_pose || guidePoses[0])
     : guidePoses[(activeIdx + (block.index || 0)) % guidePoses.length];
   const charBounce = Math.sin(t * 2.4) * 5;
 
@@ -470,6 +477,7 @@ export const InstantVisualScene = ({
                   secondary={nodeSecondary}
                   emotion={charEmotion}
                   pose={charPose}
+                  characterVariant={charVariant}
                 />
               </div>
 
@@ -526,6 +534,7 @@ export const InstantVisualScene = ({
               secondary={secondary}
               emotion={charEmotion}
               pose={charPose}
+              characterVariant={charVariant}
             />
           </div>
         </div>
