@@ -2630,19 +2630,31 @@ app.post('/api/refine-script', async (req, res) => {
   }
 });
 
-app.get('/api/brand-voices', (req, res) => {
+function buildBrandVoicesSnapshot() {
   const saved = readSavedVoices();
   const voices = {};
   ['epoch', 'therapy', 'chaos'].forEach((id) => {
-    voices[id] = { voiceId: brandVoiceId(id), saved: Boolean(saved[id]) };
+    const envVoice = String(process.env[`ELEVENLABS_${id.toUpperCase()}_VOICE_ID`] || '').trim();
+    voices[id] = {
+      voiceId: brandVoiceId(id),
+      saved: Boolean(saved[id]),
+      savedVoiceId: saved[id] || '',
+      envOverride: /^[A-Za-z0-9]{10,40}$/.test(envVoice)
+    };
   });
+  return { saved, voices };
+}
+
+app.get('/api/brand-voices', (req, res) => {
+  const { voices } = buildBrandVoicesSnapshot();
   return res.json({ ok: true, voices });
 });
 
 app.post('/api/brand-voices', (req, res) => {
   try {
-    const saved = writeSavedVoice(req.body?.channel || req.body?.brand, req.body?.voiceId || req.body?.voice_id);
-    return res.json({ ok: true, saved });
+    writeSavedVoice(req.body?.channel || req.body?.brand, req.body?.voiceId || req.body?.voice_id);
+    const { saved, voices } = buildBrandVoicesSnapshot();
+    return res.json({ ok: true, saved, voices });
   } catch (err) {
     const code = err instanceof BrandProfileError && err.statusCode ? err.statusCode : 400;
     return res.status(code).json({ error: (err && err.message) ? err.message : 'Ses kaydedilemedi.' });
