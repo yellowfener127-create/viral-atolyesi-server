@@ -363,7 +363,9 @@ function buildBeatMapPrompt(ctx) {
     isV2
       ? 'MODE: VERSION 2 — BOX-FREE INSTANT VISUAL FLOW & CONNECTED STORYTELLING. Do NOT trap every visual in rigid cards, and NEVER spawn the same icon/concept 3-5 times popping in and out! Introduce each meaningful visual ONCE (`persist_on_stage: true`) so it stays anchored on stage while new concepts enter complementary zones and link to it via arrows/relationships.'
       : 'Do NOT write a shallow summary. Divide the entire video into crisp, connected visual time blocks covering from 0.0s to the full duration with zero gaps or overlaps.',
-    'CHARACTER AS MAIN NARRATOR GUIDE: Keep the recurring character actively pointing at, reacting to, and explaining the on-stage visuals — the character is the narrative spine linking ideas together, not a passive decoration.',
+    ctx.noHostMode
+      ? 'STRICT CHARACTER-FREE EVENT ANIMATION MODE: DO NOT include ANY human host, presenter, narrator character, or talking person on screen! Instead, animate the exact concrete physical, scientific, or historical event, mechanism, or cause-and-effect described by EACH spoken sentence directly on stage (e.g., storm clouds charging and striking a tall lightning rod twice, everyday object blueprint transforming into modern item, myth shattering into verified truth).'
+      : 'CHARACTER AS MAIN NARRATOR GUIDE: Keep the recurring character actively pointing at, reacting to, and explaining the on-stage visuals — the character is the narrative spine linking ideas together, not a passive decoration.',
     'HOLISTIC CREATIVE FREEDOM (RULE-FLEXING AUTHORITY): You are explicitly empowered to bend or break rigid template patterns (fixed block cadence, symmetric grids, card wrappers, or repetitive formulas) and re-orchestrate the entire video end-to-end whenever the story flows more naturally as one cohesive visual journey. The ONLY hard invariants are crisp non-overlapping subtitles (y=1185..1445) and Reels/Shorts/TikTok safe margins (right >= 120px, bottom >= 470px).',
     'Fill creative_direction with holistic_arc, persistent_entities (key visuals that stay across scenes instead of repeating), character_guide_role, and rule_flex_notes.',
     `Channel: ${ctx.channel}. Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}.`,
@@ -403,7 +405,9 @@ function buildBlockDetailPrompt(ctx, visualTheme, block, prevDetail) {
       : 'This is the opening hook block (0s start): create an immediate visual hook in the first 1.2 seconds.',
     'REQUIRED DETAILS:',
     `1. layout: zone (${LAYOUT_ZONES.join('|')}), card_type (${CARD_TYPES.join('|')}), bg_color, card_color, accent_color (hex).`,
-    `2. elements (2 to 5 concrete on-screen items): characters, scene objects, icons, arrows, badges, or UI cards. For EACH item define kind (${ELEMENT_KINDS.join('|')}), name, position, color, state, and exact motion (action such as "cars lining up in traffic", "headlights blinking", "speech bubble popping in", "arrow sweeping right", direction, easing, timing_sec, loop).`,
+    ctx.noHostMode
+      ? `2. elements (2 to 5 concrete on-screen event objects — ZERO human characters/presenters!): animate the literal event/process in spoken_segment using objects, icons, arrows, or badges (${ELEMENT_KINDS.filter((k) => k !== 'character').join('|')}) with exact step-by-step physical motion.`
+      : `2. elements (2 to 5 concrete on-screen items): characters, scene objects, icons, arrows, badges, or UI cards. For EACH item define kind (${ELEMENT_KINDS.join('|')}), name, position, color, state, and exact motion (action such as "cars lining up in traffic", "headlights blinking", "speech bubble popping in", "arrow sweeping right", direction, easing, timing_sec, loop).`,
     '3. text_layers: concise top_text (short header/tag), body_text (on-card visual text), bottom_text (optional micro-cue), and spoken_line.',
     `4. emphasis: pick 1 to 3 exact key words from body_text/spoken_line in highlight_words, set highlight_count to match highlight_words.length, choose style (${EMPHASIS_STYLES.join('|')}), and highlight_color.`,
     '5. typography: font_family, title_size (28-46), body_size (22-38), weight (bold|semibold|regular), alignment (left|center), text_color.',
@@ -545,21 +549,37 @@ function fallbackBlockDetail(ctx, visualTheme, block, prevDetail) {
   const hlWords = extractHighlightWords(block.spoken_segment, 2);
   const dur = Math.max(0.6, round2(block.end_sec - block.start_sec));
   const elements = [
-    {
-      id: `el_char_${block.index}`,
-      kind: 'character',
-      name: visualTheme.recurring_character || 'Consistent vector narrator',
-      position: zone === 'split_horizontal' ? 'left' : 'bottom',
-      color: visualTheme.accent_color || pal.accent_color,
-      state: block.index === 0 ? 'curious_pointing' : 'explaining_open_palm',
-      motion: {
-        action: 'spring entrance with gentle breathing bob',
-        direction: 'up',
-        easing: 'ease_out',
-        timing_sec: `0.0-${Math.min(0.6, dur).toFixed(1)}`,
-        loop: true
+    ctx.noHostMode
+      ? {
+        id: `el_event_${block.index}`,
+        kind: 'object',
+        name: 'Sentence-driven live event animation centerpiece',
+        position: 'center',
+        color: visualTheme.accent_color || pal.accent_color,
+        state: 'animating_event',
+        motion: {
+          action: 'animate the concrete cause-and-effect event of this sentence across 3 live stages',
+          direction: 'right',
+          easing: 'ease_out',
+          timing_sec: `0.0-${dur.toFixed(1)}`,
+          loop: true
+        }
       }
-    },
+      : {
+        id: `el_char_${block.index}`,
+        kind: 'character',
+        name: visualTheme.recurring_character || 'Consistent vector narrator',
+        position: zone === 'split_horizontal' ? 'left' : 'bottom',
+        color: visualTheme.accent_color || pal.accent_color,
+        state: block.index === 0 ? 'curious_pointing' : 'explaining_open_palm',
+        motion: {
+          action: 'spring entrance with gentle breathing bob',
+          direction: 'up',
+          easing: 'ease_out',
+          timing_sec: `0.0-${Math.min(0.6, dur).toFixed(1)}`,
+          loop: true
+        }
+      },
     {
       id: `el_card_${block.index}`,
       kind: 'ui_card',
@@ -844,11 +864,13 @@ function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
   };
 
   const rawElements = Array.isArray(src.elements) && src.elements.length ? src.elements : fb.elements;
+  const allowedKinds = ctx.noHostMode ? ELEMENT_KINDS.filter((k) => k !== 'character') : ELEMENT_KINDS;
   const elements = rawElements.slice(0, 6).map((el, idx) => {
     const m = el && el.motion && typeof el.motion === 'object' ? el.motion : {};
+    const pickedKind = pickAllowed(el && el.kind, allowedKinds, 'object');
     return {
       id: String((el && el.id) || `el_${block.index}_${idx}`).trim().slice(0, 48),
-      kind: pickAllowed(el && el.kind, ELEMENT_KINDS, 'object'),
+      kind: pickedKind,
       name: String((el && el.name) || 'Visual element').replace(/\s+/g, ' ').trim().slice(0, 120),
       position: String((el && el.position) || 'center').trim().toLowerCase().slice(0, 32),
       color: cleanHex(el && el.color, layout.accent_color),
@@ -1020,12 +1042,21 @@ function saveVisualStoryboard(dir, storyboard) {
 async function generateVisualStoryboard(opts) {
   const options = opts || {};
   const channel = String(options.channel || 'therapy').trim().toLowerCase();
+  const nicheId = String(options.nicheId || options.niche || channel).trim().toLowerCase();
+  const noHostMode = Boolean(
+    options.noHostCharacter === true ||
+    options.eventAnimationMode === true ||
+    /^(epoch|umut|myth|origin|efsane|koken|köken)/i.test(nicheId) ||
+    /^(epoch|umut|myth|origin)/i.test(channel)
+  );
   const lang = String(options.lang || 'en').trim().toLowerCase() === 'tr' ? 'tr' : 'en';
   const rawStyle = String(options.visualStyle || options.visual_style || '').trim().toLowerCase();
   const visualStyle = (rawStyle === 'v2_instant' || rawStyle === 'v2' || rawStyle === 'remotion_v2') ? 'v2_instant' : 'v1_classic';
   const ctx = {
     ...normalizeSpokenInput(options),
     channel,
+    nicheId,
+    noHostMode,
     lang,
     visualStyle
   };
@@ -1089,13 +1120,20 @@ async function generateVisualStoryboard(opts) {
     generated_at: new Date().toISOString(),
     topic: ctx.topic,
     channel,
+    niche_id: nicheId,
+    no_host_character: noHostMode,
+    event_animation_mode: noHostMode,
     lang,
     total_duration_sec: ctx.totalDuration,
     source: (pass1Gemini || detailGeminiCount > 0) ? 'gemini_multipass' : 'local_fallback',
     creative_direction: {
-      holistic_arc: String(rawCreative.holistic_arc || (lang === 'tr' ? 'Tek sefer girişli, kalıcı ve karakter rehberliğinde bağlantılı anlatı' : 'Single-entry persistent visuals guided by the narrator character')).trim().slice(0, 220),
+      holistic_arc: String(rawCreative.holistic_arc || (noHostMode
+        ? (lang === 'tr' ? 'Karaktersiz, her cümlenin olayını sahnede doğrudan animasyonla canlandıran akış' : 'Character-free sentence-by-sentence animated event storytelling')
+        : (lang === 'tr' ? 'Tek sefer girişli, kalıcı ve karakter rehberliğinde bağlantılı anlatı' : 'Single-entry persistent visuals guided by the narrator character'))).trim().slice(0, 220),
       persistent_entities: persistentEntities,
-      character_guide_role: String(rawCreative.character_guide_role || (lang === 'tr' ? 'Ana anlatıcı rehber karakter' : 'Primary narrator guide connecting visuals')).trim().slice(0, 140),
+      character_guide_role: noHostMode
+        ? 'none_event_animation'
+        : String(rawCreative.character_guide_role || (lang === 'tr' ? 'Ana anlatıcı rehber karakter' : 'Primary narrator guide connecting visuals')).trim().slice(0, 140),
       rule_flex_notes: String(rawCreative.rule_flex_notes || 'Flexible holistic scene pacing within 9:16 safe bounds').trim().slice(0, 220)
     },
     pass_stats: {

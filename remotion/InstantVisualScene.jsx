@@ -1,6 +1,7 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { IllustrationMotif } from './VectorIllustrations.jsx';
+import { EventDramaScene } from './EventDramaScenes.jsx';
 
 const DEFAULT_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
@@ -335,6 +336,8 @@ export const InstantVisualScene = ({
 
   const safeLeft = STAGE_CANVAS_BOUNDS.left;
   const safeW = STAGE_CANVAS_BOUNDS.width;
+  const isEventDramaMode = Boolean(block.event_animation_mode || block.no_host_character);
+  const eventDrama = block.event_drama && typeof block.event_drama === 'object' ? block.event_drama : null;
 
   return (
     <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: "'Segoe UI', Arial, sans-serif" }}>
@@ -344,7 +347,7 @@ export const InstantVisualScene = ({
           style={{
             position: 'absolute',
             inset: 0,
-            background: `radial-gradient(ellipse at ${Math.round((activeCx / safeW) * 100)}% ${Math.round(((STAGE_CANVAS_BOUNDS.top + activeCy) / 1920) * 100)}%, ${block.scene_bg_tint}${isDark ? '6E' : '2A'} 0%, transparent 72%)`,
+            background: `radial-gradient(ellipse at ${isEventDramaMode ? 50 : Math.round((activeCx / safeW) * 100)}% ${isEventDramaMode ? 40 : Math.round(((STAGE_CANVAS_BOUNDS.top + activeCy) / 1920) * 100)}%, ${block.scene_bg_tint}${isDark ? '6E' : '2A'} 0%, transparent 72%)`,
             pointerEvents: 'none'
           }}
         />
@@ -362,7 +365,7 @@ export const InstantVisualScene = ({
         />
       )}
 
-      {/* TAM EKRAN MOBİL ÖLÇEKLİ KALICI & BAĞLANTILI GÖRSEL TUVALİ (y: 100..1420 · 904x1320) */}
+      {/* TAM EKRAN MOBİL ÖLÇEKLİ GÖRSEL TUVALİ (y: 100..1420 · 904x1320) */}
       <div
         style={{
           position: 'absolute',
@@ -373,171 +376,189 @@ export const InstantVisualScene = ({
           pointerEvents: 'none'
         }}
       >
-        {/* Yalnızca senaryo aksiyonuna özel kısa efekt */}
-        <SemanticActionFx
-          action={activeCue.action}
-          cx={activeCx}
-          cy={activeCy}
-          localF={activeLocalF}
-          fps={fps}
-          accent={activeCue.color || accent}
-          hlBg={hlBg}
-        />
-
-        {/* Sahnedeki kalıcı düğümler arasındaki canlı sebep-sonuç okları & karakter işaret ışığı */}
-        <svg viewBox="0 0 904 1320" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 7 }}>
-          {persistentNodes.map((node, nIdx) => {
-            if (nIdx === 0) return null;
-            const prevNode = persistentNodes[nIdx - 1];
-            const nodeAge = Math.max(0, frame - (node.enterFrame || 0));
-            const drawPop = spring({ frame: nodeAge, fps, config: { damping: 16, stiffness: 150 } });
-            return (
-              <PersistentCausalArrow
-                key={`link-${prevNode.index}-${node.index}`}
-                fromRect={resolveZoneRect(prevNode.position)}
-                toRect={resolveZoneRect(node.position)}
-                drawPop={drawPop}
-                t={t}
-                accent={node.color || accent}
-                hlBg={hlBg}
-                relationLabel={node.relation_label || ''}
-                isDark={isDark}
-              />
-            );
-          })}
-          <CharacterGuideSightline
-            charRect={charRect}
-            targetRect={activeRect}
-            age={activeLocalF}
+        {isEventDramaMode ? (
+          /* KARAKTERSİZ CÜMLE BAZLI OLAY ANİMASYONU (Epoch / Efsaneler & Gerçekler / Köken) */
+          <EventDramaScene
+            eventType={(eventDrama && eventDrama.type) || 'causal_chain_reaction'}
+            focalMotif={(eventDrama && eventDrama.focalMotif) || (activeCue && activeCue.visual_subject) || 'prism_light'}
+            phaseLabels={(eventDrama && eventDrama.phaseLabels) || undefined}
+            frame={frame}
+            fps={fps}
+            durationInFrames={block.durationInFrames || 90}
             accent={accent}
+            secondary={secondary}
             hlBg={hlBg}
+            hlText={hlText}
+            isDark={isDark}
           />
-        </svg>
+        ) : (
+          <>
+            {/* Yalnızca senaryo aksiyonuna özel kısa efekt */}
+            <SemanticActionFx
+              action={activeCue.action}
+              cx={activeCx}
+              cy={activeCy}
+              localF={activeLocalF}
+              fps={fps}
+              accent={activeCue.color || accent}
+              hlBg={hlBg}
+            />
 
-        {/* Kalıcı olarak sahnede kalan ve birbirine bağlanarak büyüyen mobil ölçekli görsel düğümler */}
-        {persistentNodes.map((node) => {
-          const isCurrent = node.index === activeCue.index;
-          // Tek düğüm sahnedeyken telefonu dolduran büyük merkez/üst odak; ikinci kavram gelince çakışmasız takımyıldızına yerleşir
-          const isSolo = persistentNodes.length === 1;
-          const nodeRect = isSolo ? SPATIAL_ZONE_RECTS.center_hero : resolveZoneRect(node.position);
-          const localF = Math.max(0, frame - (node.enterFrame || 0));
-          const enterPop = node.alreadyOnStage
-            ? 1
-            : spring({ frame: localF, fps, config: { damping: 14, stiffness: 195 } });
-          const tr = computeNodeEntrance(node.action, enterPop, t, node.alreadyOnStage);
-          const soloBoost = isSolo ? 1.06 : (isCurrent ? 1.05 : 0.94);
-          const nodeOpacity = isCurrent ? Math.min(1, 0.55 + enterPop * 0.55) : 0.92;
-          const isCleanCard = node.container_style === 'clean_card';
-          const showHalo = node.container_style === 'subtle_halo' || node.container_style === 'free_floating';
-          const nodeAccent = node.color || accent;
-          const nodeSecondary = node.secondaryColor || secondary;
-          const calloutPop = spring({ frame: Math.max(0, localF - 2), fps, config: { damping: 14, stiffness: 210 } });
+            {/* Sahnedeki kalıcı düğümler arasındaki canlı sebep-sonuç okları & karakter işaret ışığı */}
+            <svg viewBox="0 0 904 1320" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 7 }}>
+              {persistentNodes.map((node, nIdx) => {
+                if (nIdx === 0) return null;
+                const prevNode = persistentNodes[nIdx - 1];
+                const nodeAge = Math.max(0, frame - (node.enterFrame || 0));
+                const drawPop = spring({ frame: nodeAge, fps, config: { damping: 16, stiffness: 150 } });
+                return (
+                  <PersistentCausalArrow
+                    key={`link-${prevNode.index}-${node.index}`}
+                    fromRect={resolveZoneRect(prevNode.position)}
+                    toRect={resolveZoneRect(node.position)}
+                    drawPop={drawPop}
+                    t={t}
+                    accent={node.color || accent}
+                    hlBg={hlBg}
+                    relationLabel={node.relation_label || ''}
+                    isDark={isDark}
+                  />
+                );
+              })}
+              <CharacterGuideSightline
+                charRect={charRect}
+                targetRect={activeRect}
+                age={activeLocalF}
+                accent={accent}
+                hlBg={hlBg}
+              />
+            </svg>
 
-          return (
-            <div
-              key={`node-${node.index}-${node.visual_subject}`}
-              style={{
-                position: 'absolute',
-                left: nodeRect.left,
-                top: nodeRect.top,
-                width: nodeRect.width,
-                height: nodeRect.height,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: isCleanCard ? 30 : 0,
-                background: isCleanCard
-                  ? (isDark ? 'rgba(15, 23, 42, 0.56)' : 'rgba(255, 255, 255, 0.84)')
-                  : 'transparent',
-                border: isCleanCard ? `2px solid ${nodeAccent}55` : 'none',
-                boxShadow: isCleanCard ? '0 18px 44px rgba(2,6,23,0.36)' : 'none',
-                filter: isCleanCard ? 'none' : `drop-shadow(0 18px 28px rgba(2, 6, 23, ${isDark ? '0.56' : '0.16'}))`,
-                transform: `translate3d(${tr.tx.toFixed(1)}px, ${tr.ty.toFixed(1)}px, 0) scale(${(tr.scale * soloBoost).toFixed(3)}) rotate(${tr.rot.toFixed(2)}deg)`,
-                opacity: nodeOpacity,
-                zIndex: isCurrent ? 5 : 4
-              }}
-            >
-              {showHalo && (
+            {/* Kalıcı olarak sahnede kalan ve birbirine bağlanarak büyüyen mobil ölçekli görsel düğümler */}
+            {persistentNodes.map((node) => {
+              const isCurrent = node.index === activeCue.index;
+              const isSolo = persistentNodes.length === 1;
+              const nodeRect = isSolo ? SPATIAL_ZONE_RECTS.center_hero : resolveZoneRect(node.position);
+              const localF = Math.max(0, frame - (node.enterFrame || 0));
+              const enterPop = node.alreadyOnStage
+                ? 1
+                : spring({ frame: localF, fps, config: { damping: 14, stiffness: 195 } });
+              const tr = computeNodeEntrance(node.action, enterPop, t, node.alreadyOnStage);
+              const soloBoost = isSolo ? 1.06 : (isCurrent ? 1.05 : 0.94);
+              const nodeOpacity = isCurrent ? Math.min(1, 0.55 + enterPop * 0.55) : 0.92;
+              const isCleanCard = node.container_style === 'clean_card';
+              const showHalo = node.container_style === 'subtle_halo' || node.container_style === 'free_floating';
+              const nodeAccent = node.color || accent;
+              const nodeSecondary = node.secondaryColor || secondary;
+              const calloutPop = spring({ frame: Math.max(0, localF - 2), fps, config: { damping: 14, stiffness: 210 } });
+
+              return (
                 <div
+                  key={`node-${node.index}-${node.visual_subject}`}
                   style={{
                     position: 'absolute',
-                    inset: -16,
-                    borderRadius: '50%',
-                    background: `radial-gradient(circle, ${nodeAccent}${isDark ? (isCurrent ? '32' : '1D') : (isCurrent ? '24' : '15')} 0%, transparent 72%)`,
-                    pointerEvents: 'none'
+                    left: nodeRect.left,
+                    top: nodeRect.top,
+                    width: nodeRect.width,
+                    height: nodeRect.height,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: isCleanCard ? 30 : 0,
+                    background: isCleanCard
+                      ? (isDark ? 'rgba(15, 23, 42, 0.56)' : 'rgba(255, 255, 255, 0.84)')
+                      : 'transparent',
+                    border: isCleanCard ? `2px solid ${nodeAccent}55` : 'none',
+                    boxShadow: isCleanCard ? '0 18px 44px rgba(2,6,23,0.36)' : 'none',
+                    filter: isCleanCard ? 'none' : `drop-shadow(0 18px 28px rgba(2, 6, 23, ${isDark ? '0.56' : '0.16'}))`,
+                    transform: `translate3d(${tr.tx.toFixed(1)}px, ${tr.ty.toFixed(1)}px, 0) scale(${(tr.scale * soloBoost).toFixed(3)}) rotate(${tr.rot.toFixed(2)}deg)`,
+                    opacity: nodeOpacity,
+                    zIndex: isCurrent ? 5 : 4
                   }}
-                />
-              )}
-              <div style={{ width: '99%', height: '98%', position: 'relative', zIndex: 2 }}>
+                >
+                  {showHalo && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: -16,
+                        borderRadius: '50%',
+                        background: `radial-gradient(circle, ${nodeAccent}${isDark ? (isCurrent ? '32' : '1D') : (isCurrent ? '24' : '15')} 0%, transparent 72%)`,
+                        pointerEvents: 'none'
+                      }}
+                    />
+                  )}
+                  <div style={{ width: '99%', height: '98%', position: 'relative', zIndex: 2 }}>
+                    <IllustrationMotif
+                      motif={node.visual_subject}
+                      frame={frame}
+                      fps={fps}
+                      accent={nodeAccent}
+                      secondary={nodeSecondary}
+                      emotion={charEmotion}
+                      pose={charPose}
+                      characterVariant={charVariant}
+                    />
+                  </div>
+
+                  {Boolean(node.callout_text) && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: -4,
+                        right: 8,
+                        padding: '9px 20px',
+                        borderRadius: 999,
+                        backgroundColor: isCurrent ? hlBg : (isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)'),
+                        color: isCurrent ? hlText : textColor,
+                        border: isCurrent ? 'none' : `2px solid ${nodeAccent}77`,
+                        fontSize: 22,
+                        fontWeight: 900,
+                        letterSpacing: '0.05em',
+                        textTransform: 'uppercase',
+                        boxShadow: isCurrent ? `0 10px 24px ${hlBg}55` : 'none',
+                        transform: `scale(${(0.90 + 0.10 * calloutPop).toFixed(3)})`,
+                        opacity: Math.min(1, calloutPop * 1.2),
+                        zIndex: 6
+                      }}
+                    >
+                      {node.callout_text}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* ANA ANLATICI REHBER KARAKTER — Mobil ekranda iri, net ve ifadeli */}
+            <div
+              style={{
+                position: 'absolute',
+                left: charRect.left,
+                top: charRect.top,
+                width: charRect.width,
+                height: charRect.height,
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                filter: `drop-shadow(0 20px 30px rgba(2, 6, 23, ${isDark ? '0.62' : '0.20'}))`,
+                transform: `translateY(${charBounce.toFixed(1)}px) scaleX(${faceFlipX})`,
+                zIndex: 6
+              }}
+            >
+              <div style={{ width: '100%', height: '100%' }}>
                 <IllustrationMotif
-                  motif={node.visual_subject}
+                  motif="character"
                   frame={frame}
                   fps={fps}
-                  accent={nodeAccent}
-                  secondary={nodeSecondary}
+                  accent={accent}
+                  secondary={secondary}
                   emotion={charEmotion}
                   pose={charPose}
                   characterVariant={charVariant}
                 />
               </div>
-
-              {Boolean(node.callout_text) && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: -4,
-                    right: 8,
-                    padding: '9px 20px',
-                    borderRadius: 999,
-                    backgroundColor: isCurrent ? hlBg : (isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)'),
-                    color: isCurrent ? hlText : textColor,
-                    border: isCurrent ? 'none' : `2px solid ${nodeAccent}77`,
-                    fontSize: 22,
-                    fontWeight: 900,
-                    letterSpacing: '0.05em',
-                    textTransform: 'uppercase',
-                    boxShadow: isCurrent ? `0 10px 24px ${hlBg}55` : 'none',
-                    transform: `scale(${(0.90 + 0.10 * calloutPop).toFixed(3)})`,
-                    opacity: Math.min(1, calloutPop * 1.2),
-                    zIndex: 6
-                  }}
-                >
-                  {node.callout_text}
-                </div>
-              )}
             </div>
-          );
-        })}
-
-        {/* ANA ANLATICI REHBER KARAKTER — Mobil ekranda iri, net ve ifadeli */}
-        <div
-          style={{
-            position: 'absolute',
-            left: charRect.left,
-            top: charRect.top,
-            width: charRect.width,
-            height: charRect.height,
-            display: 'flex',
-            alignItems: 'flex-end',
-            justifyContent: 'center',
-            filter: `drop-shadow(0 20px 30px rgba(2, 6, 23, ${isDark ? '0.62' : '0.20'}))`,
-            transform: `translateY(${charBounce.toFixed(1)}px) scaleX(${faceFlipX})`,
-            zIndex: 6
-          }}
-        >
-          <div style={{ width: '100%', height: '100%' }}>
-            <IllustrationMotif
-              motif="character"
-              frame={frame}
-              fps={fps}
-              accent={accent}
-              secondary={secondary}
-              emotion={charEmotion}
-              pose={charPose}
-              characterVariant={charVariant}
-            />
-          </div>
-        </div>
+          </>
+        )}
       </div>
 
       {/* ALT GÜVENLİ SABİT KÜMÜLATİF ALTYAZI KONUMU (y=1445..1665) — Alt %35 boşluk yok, telefon için net ölçek */}

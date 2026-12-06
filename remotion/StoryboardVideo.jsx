@@ -2,6 +2,7 @@ import React from 'react';
 import { AbsoluteFill, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { IllustrationMotif } from './VectorIllustrations.jsx';
 import { InstantVisualScene } from './InstantVisualScene.jsx';
+import { EventDramaScene } from './EventDramaScenes.jsx';
 
 export const FREEFORM_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
@@ -1057,6 +1058,51 @@ const FreeformScene = ({ block, theme }) => {
       isDark={isDark}
     />
   );
+
+  const isEventDramaMode = Boolean(block.event_animation_mode || block.no_host_character);
+  const eventDrama = block.event_drama && typeof block.event_drama === 'object' ? block.event_drama : null;
+
+  if (isEventDramaMode) {
+    return (
+      <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: "'Segoe UI', Arial, sans-serif" }}>
+        {Boolean(block.scene_bg_tint) && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: `radial-gradient(ellipse at 50% 40%, ${block.scene_bg_tint}${isDark ? '74' : '30'} 0%, transparent 72%)`,
+              pointerEvents: 'none'
+            }}
+          />
+        )}
+        <div
+          style={{
+            position: 'absolute',
+            left: 56,
+            top: 100,
+            width: 904,
+            height: 1320,
+            pointerEvents: 'none'
+          }}
+        >
+          <EventDramaScene
+            eventType={(eventDrama && eventDrama.type) || 'causal_chain_reaction'}
+            focalMotif={(eventDrama && eventDrama.focalMotif) || primaryIl.motif || 'prism_light'}
+            phaseLabels={(eventDrama && eventDrama.phaseLabels) || undefined}
+            frame={frame}
+            fps={fps}
+            durationInFrames={durFrames}
+            accent={accent}
+            secondary={secondary}
+            hlBg={hlBg}
+            hlText={hlText}
+            isDark={isDark}
+          />
+        </div>
+        {fixedSubtitleEl}
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: "'Segoe UI', Arial, sans-serif" }}>

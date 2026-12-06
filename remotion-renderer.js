@@ -383,6 +383,111 @@ const GLOBAL_FRESH_SUBJECT_POOL = Object.freeze([
   'arrow'
 ]);
 
+const EVENT_DRAMA_TYPES = Object.freeze([
+  'lightning_strike_drama',
+  'origin_craft_evolution',
+  'myth_shatter_fact',
+  'physics_force_motion',
+  'biology_internal_action',
+  'history_timeline_shift',
+  'experiment_compare_drama',
+  'causal_chain_reaction'
+]);
+
+const NO_HOST_EVENT_NICHES = Object.freeze([
+  'epoch',
+  'umut',
+  'myths',
+  'myth',
+  'myths_science',
+  'myths_history',
+  'efsaneler',
+  'origins',
+  'origin',
+  'koken'
+]);
+
+function isNoHostEventNiche(opts) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const sb = o.storyboard && typeof o.storyboard === 'object' ? o.storyboard : {};
+  if (o.noHostCharacter === true || o.eventAnimationMode === true) return true;
+  if (sb.no_host_character === true || sb.event_animation_mode === true) return true;
+  const candidates = [
+    o.nicheId,
+    o.niche,
+    sb.niche_id,
+    sb.niche,
+    o.channel,
+    sb.channel,
+    o.artDirection && o.artDirection.channel
+  ]
+    .map((v) => String(v || '').trim().toLowerCase())
+    .filter(Boolean);
+  for (const val of candidates) {
+    if (NO_HOST_EVENT_NICHES.includes(val)) return true;
+    if (/^(epoch|myth|origin|efsane|koken|köken)/i.test(val)) return true;
+  }
+  return false;
+}
+
+function inferEventDramaForSentence(text, index, total, nicheId, prevEventType, lang) {
+  const s = String(text || '').toLowerCase();
+  const isTr = String(lang || '').toLowerCase() === 'tr';
+  const niche = String(nicheId || '').trim().toLowerCase();
+  let eventType = '';
+  let explicitTrigger = false;
+
+  if (/\b(lightning|thunder|storm|bolt|strike|spire|tower|conductor|electric|charge|cloud)\b|yıldırım|şimşek|fırtına|paratoner|iletken|bulut|çarp/i.test(s)) {
+    eventType = 'lightning_strike_drama';
+    explicitTrigger = true;
+  } else if (/\b(myth|false|wrong|believe|actually|debunk|truth|misconception|really)\b|efsane|yanlış|sanılır|inanılır|aslında|gerçek|yanılgı/i.test(s)) {
+    eventType = 'myth_shatter_fact';
+  } else if (/\b(origin|invent|invented|design|designed|pocket|button|jeans|collar|habit|everyday|object|craft|tool|purpose|originally)\b|köken|icat|tasarım|cep|düğme|alışkanlık|eşya|aslen|üretil/i.test(s)) {
+    eventType = 'origin_craft_evolution';
+  } else if (/\b(history|ancient|century|roman|medieval|king|war|empire|ago|years|era|tradition)\b|tarih|antik|yüzyıl|roma|ortaçağ|eski|imparator|savaş|gelenek/i.test(s)) {
+    eventType = 'history_timeline_shift';
+  } else if (/\b(gravity|light|speed|water|space|cold|heat|sound|pressure|force|energy|wave|magnet|orbit|earth|fire)\b|yerçekimi|ışık|hız|basınç|kuvvet|enerji|dalga|mıknatıs|uzay|sıcak|soğuk|su\b/i.test(s)) {
+    eventType = 'physics_force_motion';
+  } else if (/\b(brain|memory|body|animal|heart|fish|goldfish|blood|cell|eye|sleep|nerve|muscle|breath|stomach)\b|beyin|hafıza|vücut|hayvan|kalp|balık|kan\b|hücre|göz|uyku|sinir|nefes/i.test(s)) {
+    eventType = 'biology_internal_action';
+  } else if (/\b(compare|percent|twice|double|more|less|experiment|test|study|proof|data|ratio|times)\b|karşılaştır|yüzde|iki kat|deney|test|kanıt|fark|oran|kez/i.test(s)) {
+    eventType = 'experiment_compare_drama';
+  }
+
+  const rotation = niche.startsWith('origin')
+    ? ['origin_craft_evolution', 'history_timeline_shift', 'causal_chain_reaction', 'experiment_compare_drama', 'physics_force_motion', 'biology_internal_action']
+    : ['myth_shatter_fact', 'physics_force_motion', 'experiment_compare_drama', 'causal_chain_reaction', 'biology_internal_action', 'history_timeline_shift'];
+
+  if (!eventType || (!explicitTrigger && eventType === prevEventType)) {
+    const startOffset = Number(index) || 0;
+    let picked = '';
+    for (let off = 0; off < rotation.length; off++) {
+      const cand = rotation[(startOffset + off) % rotation.length];
+      if (cand !== prevEventType) {
+        picked = cand;
+        break;
+      }
+    }
+    eventType = picked || 'causal_chain_reaction';
+  }
+
+  const PHASE_MAP = {
+    lightning_strike_drama: isTr ? ['FIRTINA BULUTU', 'YÜK BİRİKİMİ', '2× ÇARPMA'] : ['STORM CLOUD', 'CHARGE BUILD', '2× STRIKE'],
+    origin_craft_evolution: isTr ? ['İLK İHTİYAÇ', 'TASARIM EVRİMİ', 'BUGÜNKÜ HALİ'] : ['ORIGINAL NEED', 'CRAFT SHIFT', 'MODERN OBJECT'],
+    myth_shatter_fact: isTr ? ['YAYGIN EFSANE', 'KIRILMA ANI', 'GERÇEK KANIT'] : ['COMMON MYTH', 'SHATTER TEST', 'VERIFIED FACT'],
+    physics_force_motion: isTr ? ['ETKİ KUVVETİ', 'ENERJİ AKIŞI', 'FİZİKSEL SONUÇ'] : ['APPLIED FORCE', 'ENERGY WAVE', 'PHYSICAL RESULT'],
+    biology_internal_action: isTr ? ['UYARAN SİNYAL', 'İÇ MEKANİZMA', 'CANLI TEPKİ'] : ['TRIGGER SIGNAL', 'INTERNAL FLOW', 'BIO RESPONSE'],
+    history_timeline_shift: isTr ? ['ESKİ ÇAĞ', 'DÖNÜM NOKTASI', 'GÜNÜMÜZ'] : ['ORIGIN ERA', 'TURNING POINT', 'TODAY'],
+    experiment_compare_drama: isTr ? ['HİPOTEZ', 'CANLI TEST', 'NET SONUÇ'] : ['HYPOTHESIS', 'LIVE TEST', 'CLEAR RESULT'],
+    causal_chain_reaction: isTr ? ['İLK TETİK', 'ZİNCİR ETKİ', 'SONUÇ'] : ['FIRST TRIGGER', 'CHAIN EFFECT', 'OUTCOME']
+  };
+
+  return {
+    eventType,
+    phaseLabels: PHASE_MAP[eventType] || PHASE_MAP.causal_chain_reaction
+  };
+}
+
 function resolveChannelRecLabel(channel, explicitLabel) {
   const custom = String(explicitLabel || '').replace(/\s+/g, ' ').trim();
   if (custom) return custom.toUpperCase().slice(0, 24);
@@ -390,8 +495,10 @@ function resolveChannelRecLabel(channel, explicitLabel) {
   if (raw === 'therapy' || raw === 'terapi' || raw === 'therapylab' || raw === 'therapy lab') return 'THERAPY LAB';
   if (raw === 'chaos' || raw === 'kaos' || raw === 'chaoslab' || raw === 'chaos lab') return 'CHAOS LAB';
   if (raw === 'epoch' || raw === 'umut' || raw === 'epochlab' || raw === 'epoch lab') return 'EPOCH LAB';
-  if (raw === 'origins' || raw === 'origin') return 'ORIGINS LAB';
-  if (raw === 'myths' || raw === 'myth') return 'MYTHS LAB';
+  if (raw === 'origins' || raw === 'origin' || raw === 'koken') return 'ORIGINS LAB';
+  if (raw === 'myths_science') return 'MYTHS SCIENCE';
+  if (raw === 'myths_history') return 'MYTHS HISTORY';
+  if (raw === 'myths' || raw === 'myth' || raw === 'efsaneler') return 'MYTHS LAB';
   return raw.toUpperCase().slice(0, 24) || 'THERAPY LAB';
 }
 
@@ -590,7 +697,22 @@ function buildRemotionProps(storyboard, opts) {
   const layoutArchetype = artDirector.LAYOUT_ARCHETYPES.includes(String(options.layoutArchetype || art.layout_archetype || '').trim())
     ? String(options.layoutArchetype || art.layout_archetype).trim()
     : 'constellation_diagonal';
-  const channelRecLabel = resolveChannelRecLabel(options.channel || alignedSb.channel, options.channelRecLabel || options.pageLabel);
+  const resolvedNicheId = String(
+    options.nicheId || options.niche || alignedSb.niche_id || alignedSb.niche || options.channel || alignedSb.channel || 'therapy'
+  ).trim().toLowerCase();
+  const noHostCharacter = isNoHostEventNiche({
+    channel: options.channel || alignedSb.channel,
+    nicheId: resolvedNicheId,
+    storyboard: alignedSb,
+    artDirection: art,
+    noHostCharacter: options.noHostCharacter,
+    eventAnimationMode: options.eventAnimationMode
+  });
+  const eventAnimationMode = noHostCharacter;
+  const channelRecLabel = resolveChannelRecLabel(
+    options.channelRecLabel ? (options.channel || alignedSb.channel) : (options.nicheId || alignedSb.niche_id || options.channel || alignedSb.channel),
+    options.channelRecLabel || options.pageLabel
+  );
   const videoLang = art.lang || artDirector.detectLanguage(
     `${alignedSb.topic || ''} ${alignedSb.blocks.map((b) => (b && b.narration_excerpt) || '').join(' ')}`,
     options.lang || alignedSb.lang
@@ -634,8 +756,9 @@ function buildRemotionProps(storyboard, opts) {
   let prevBlockAnchor = null;
   let prevObjectMotif = '';
   let prevPose = '';
+  let prevEventType = '';
   const posesPool = artDirector.CHARACTER_POSES || ['point_side', 'amazed_raise', 'thinking_chin', 'calm_chest', 'explain_open'];
-  const storyboardUsesCharacter = alignedSb.blocks.some((blk) => {
+  const storyboardUsesCharacter = !noHostCharacter && alignedSb.blocks.some((blk) => {
     const els = Array.isArray(blk && blk.elements) ? blk.elements : [];
     return els.some((el) => el && (el.kind === 'character' || el.type === 'character'));
   });
@@ -785,18 +908,20 @@ function buildRemotionProps(storyboard, opts) {
     }));
 
     const rawElements = Array.isArray(b.elements) ? b.elements : [];
-    const hasExplicitCharacter =
+    const hasExplicitCharacter = !noHostCharacter && (
       rawIllustrations.some((il) => il.motif === 'character') ||
-      rawElements.some((el) => el && (el.kind === 'character' || el.type === 'character'));
+      rawElements.some((el) => el && (el.kind === 'character' || el.type === 'character'))
+    );
     // Karakter sürekliliği: ilk sahnelerde kalıp kaybolmasın; açılış, tepki ve kapanış
     // sahnelerinde değişen duruş/mimikle tekrar sahneye gelsin (ara teknik sahnede cameo rozetle yer alsın).
-    const includeFullCharacter = hasExplicitCharacter || (
+    // NOT: Karaktersiz olay animasyonu nişlerinde (Epoch / Efsaneler ve Gerçekler / Köken) ekrana ASLA kişi çıkmaz!
+    const includeFullCharacter = !noHostCharacter && (hasExplicitCharacter || (
       storyboardUsesCharacter && (
         idx === 0 ||
         idx === alignedSb.blocks.length - 1 ||
         idx % 2 === 1
       )
-    );
+    ));
     const explicitObjects = rawIllustrations
       .map((il) => il.motif)
       .filter((m) => m && m !== 'character' && m !== 'smart_emblem' && m !== 'badge');
@@ -866,14 +991,34 @@ function buildRemotionProps(storyboard, opts) {
     const narrativeLinks = (b.narrative_links && typeof b.narrative_links === 'object')
       ? b.narrative_links
       : ((origBlock.narrative_links && typeof origBlock.narrative_links === 'object') ? origBlock.narrative_links : {});
-    const characterGuide = {
-      role: 'narrator_guide',
-      alwaysVisible: true,
-      emotion: characterEmotion,
-      pose: characterPose,
-      color: sceneAccent,
-      interaction: String(narrativeLinks.character_interaction || (videoLang === 'tr' ? 'Görselleri işaret ederek anlatıyor' : 'Guides and points to active visuals'))
-    };
+    const characterGuide = noHostCharacter
+      ? null
+      : {
+        role: 'narrator_guide',
+        alwaysVisible: true,
+        emotion: characterEmotion,
+        pose: characterPose,
+        color: sceneAccent,
+        interaction: String(narrativeLinks.character_interaction || (videoLang === 'tr' ? 'Görselleri işaret ederek anlatıyor' : 'Guides and points to active visuals'))
+      };
+
+    let eventDrama = null;
+    if (eventAnimationMode) {
+      const inferredDrama = inferEventDramaForSentence(
+        bodyText,
+        idx,
+        alignedSb.blocks.length,
+        resolvedNicheId,
+        prevEventType,
+        videoLang
+      );
+      prevEventType = inferredDrama.eventType;
+      eventDrama = {
+        type: inferredDrama.eventType,
+        phaseLabels: inferredDrama.phaseLabels,
+        focalMotif: primaryObject
+      };
+    }
 
     return {
       index: idx,
@@ -882,6 +1027,9 @@ function buildRemotionProps(storyboard, opts) {
       totalBlocks: alignedSb.blocks.length,
       lang: videoLang,
       visual_language: (sceneMetric && sceneMetric.visual_language) || artDirector.detectVisualLanguage(bodyText),
+      no_host_character: noHostCharacter,
+      event_animation_mode: eventAnimationMode,
+      event_drama: eventDrama,
       fromFrame,
       durationInFrames,
       start_sec: b.start_sec,
@@ -894,10 +1042,10 @@ function buildRemotionProps(storyboard, opts) {
       card_type: (b.layout && b.layout.card_type) || 'diagram_stage',
       accent_color: sceneAccent,
       scene_bg_tint: artScene.scene_bg_tint || theme.bg_secondary,
-      character_emotion: characterEmotion,
-      character_pose: characterPose,
+      character_emotion: noHostCharacter ? '' : characterEmotion,
+      character_pose: noHostCharacter ? '' : characterPose,
       character_guide: characterGuide,
-      character_cameo: !includeFullCharacter && storyboardUsesCharacter
+      character_cameo: !noHostCharacter && !includeFullCharacter && storyboardUsesCharacter
         ? { emotion: characterEmotion, pose: characterPose, color: sceneAccent }
         : null,
       narrative_links: narrativeLinks,
@@ -909,7 +1057,7 @@ function buildRemotionProps(storyboard, opts) {
       bottom_text: String((b.text_layers && b.text_layers.bottom_text) || '').trim().slice(0, 44),
       highlight_color: theme.highlight_bg,
       highlight_text: theme.highlight_text,
-      character_variant: characterVariant,
+      character_variant: noHostCharacter ? '' : characterVariant,
       layout_archetype: layoutArchetype,
       highlight_style: theme.highlight_style || emp.style || 'pill_accent',
       tokens,
@@ -925,8 +1073,11 @@ function buildRemotionProps(storyboard, opts) {
     fps,
     lang: videoLang,
     visualVersion,
+    nicheId: resolvedNicheId,
+    noHostCharacter,
+    eventAnimationMode,
     channelRecLabel,
-    characterVariant,
+    characterVariant: noHostCharacter ? '' : characterVariant,
     layoutArchetype,
     totalFrames,
     totalDuration: Number((totalFrames / fps).toFixed(3)),
@@ -936,8 +1087,10 @@ function buildRemotionProps(storyboard, opts) {
     artDirection: {
       theme_preset: art.theme_preset,
       theme_label: art.theme_label,
-      character_variant: characterVariant,
+      character_variant: noHostCharacter ? '' : characterVariant,
       layout_archetype: layoutArchetype,
+      no_host_character: noHostCharacter,
+      event_animation_mode: eventAnimationMode,
       source: art.source,
       lang: videoLang,
       is_dark: pal.is_dark,
@@ -990,6 +1143,9 @@ async function renderRemotionStoryboard(opts) {
     targetDuration: options.targetDuration,
     visualVersion: options.visualVersion || options.renderMode,
     channel: options.channel,
+    nicheId: options.nicheId || options.niche,
+    noHostCharacter: options.noHostCharacter,
+    eventAnimationMode: options.eventAnimationMode,
     channelRecLabel: options.channelRecLabel || options.pageLabel,
     characterVariant: options.characterVariant,
     layoutArchetype: options.layoutArchetype,
@@ -1008,6 +1164,9 @@ async function renderRemotionStoryboard(opts) {
   const inputProps = {
     fps: built.fps,
     visualVersion: built.visualVersion,
+    nicheId: built.nicheId,
+    noHostCharacter: built.noHostCharacter,
+    eventAnimationMode: built.eventAnimationMode,
     channelRecLabel: built.channelRecLabel,
     characterVariant: built.characterVariant,
     layoutArchetype: built.layoutArchetype,
@@ -1071,6 +1230,9 @@ async function renderRemotionStillJpg(opts) {
     targetDuration: options.targetDuration,
     visualVersion: options.visualVersion || options.renderMode,
     channel: options.channel,
+    nicheId: options.nicheId || options.niche,
+    noHostCharacter: options.noHostCharacter,
+    eventAnimationMode: options.eventAnimationMode,
     channelRecLabel: options.channelRecLabel || options.pageLabel,
     characterVariant: options.characterVariant,
     layoutArchetype: options.layoutArchetype,
@@ -1087,6 +1249,9 @@ async function renderRemotionStillJpg(opts) {
   const inputProps = {
     fps: built.fps,
     visualVersion: built.visualVersion,
+    nicheId: built.nicheId,
+    noHostCharacter: built.noHostCharacter,
+    eventAnimationMode: built.eventAnimationMode,
     channelRecLabel: built.channelRecLabel,
     characterVariant: built.characterVariant,
     layoutArchetype: built.layoutArchetype,
@@ -1170,6 +1335,10 @@ module.exports = {
   COMPOSITION_ID,
   ENTRY_POINT,
   REQUIRED_PACKAGES,
+  EVENT_DRAMA_TYPES,
+  NO_HOST_EVENT_NICHES,
+  isNoHostEventNiche,
+  inferEventDramaForSentence,
   resolveChannelRecLabel,
   detectBrowserExecutable,
   checkRemotionAvailability,

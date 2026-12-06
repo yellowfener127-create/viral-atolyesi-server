@@ -414,7 +414,7 @@
   .start-title,.logo,.tool-title,.section-title{color:#f8fafc}
   .rail-kicker,.api-hint,.tool-desc{color:#94a3b8}
   #brandVoiceRows{display:grid !important;grid-template-columns:minmax(0,420px);gap:12px}
-  #reelBrandVoiceRows{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #reelBrandVoiceRows{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
   .voice-id-meta{font-size:11px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
   .voice-id-tag{font-family:'Outfit',sans-serif;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,.16);color:#cbd5e1}
   .voice-id-tag.saved{background:rgba(16,185,129,.18);color:#34d399}
@@ -684,7 +684,6 @@
   <div class="rail-kicker">Üret</div>
   <div class="nav">
     <button class="nav-btn active" data-page="main" onclick="showPage('main')">Başlangıç</button>
-    <button class="nav-btn" data-page="wiki" onclick="showPage('wiki')">Listeden üret</button>
     <button class="nav-btn" data-page="reel" onclick="showPage('reel')">Hikâye</button>
   </div>
   <div class="rail-kicker">Stüdyo</div>
@@ -700,7 +699,7 @@
 <div class="header">
   <div class="top-title">
     <h1 id="stageTitle">Başlangıç</h1>
-    <p class="stage-note" id="stageLabel">Üç kanaldan video üret.</p>
+    <p class="stage-note" id="stageLabel">Dört nişten video üret.</p>
   </div>
   <div class="top-pills">
     <span class="pill" id="linkStatus">Bağlantı bakılıyor</span>
@@ -714,12 +713,12 @@
   <div class="start">
     <p class="start-kicker">Stüdyo</p>
     <h1 class="start-title">Bugün bir video üret.</h1>
-    <p class="start-lead">Kaybolacak yer yok. Epoch listesinden seç, Chaos ile iletişim sırrı ya da Therapy ile günün bilgisini 5 sahnede hemen üret.</p>
+    <p class="start-lead">Kaybolacak yer yok. 4 nişten birini seç: Epoch dahil Efsaneler vs. Gerçekler, Chaos iletişim sırları, Therapy günün bilgisi ya da Eşyaların &amp; Alışkanlıkların Bilinmeyen Kökeni.</p>
     <div class="start-grid">
-      <button type="button" class="start-card" onclick="showPage('wiki')">
-        <span>01 · EPOCH LAB</span>
-        <strong>Listeden üret</strong>
-        <em>Epoch Lab listesinden bir satır seç. Hikâye sağda geniş durur.</em>
+      <button type="button" class="start-card myths-daily" onclick="openMythsDailyFact()">
+        <span>01 · EPOCH LAB · EFSANELER VE GERÇEKLER</span>
+        <strong>Efsaneler vs. Gerçekler</strong>
+        <em>Epoch Lab ve diğer 2 Efsaneler &amp; Gerçekler alanı tek nişte. Ekrana kişi çıkmadan her cümlenin olayını sahnede animasyonla canlandır.</em>
       </button>
       <button type="button" class="start-card chaos-daily" onclick="openChaosDailyFact()">
         <span>02 · CHAOS LAB</span>
@@ -734,12 +733,7 @@
       <button type="button" class="start-card origins-daily" onclick="openOriginsDailyFact()">
         <span>04 · KÖKEN NİŞİ</span>
         <strong>Eşyaların &amp; Alışkanlıkların Bilinmeyen Kökeni</strong>
-        <em>Günlük eşyaların tasarım sırlarını ve alışkanlıkların kökenini hazır havuzdan seç ya da kendi konunu yaz.</em>
-      </button>
-      <button type="button" class="start-card myths-daily" onclick="openMythsDailyFact()">
-        <span>05 · GERÇEK NİŞİ</span>
-        <strong>Efsaneler vs. Gerçekler</strong>
-        <em>Doğru sanılan yaygın efsaneler ile bilimsel ve tarihsel gerçekleri 5 sahnede net biçimde ayırıp üret.</em>
+        <em>Günlük eşyaların ve alışkanlıkların bilinmeyen kökenini ekrana kişi çıkmadan, her cümleyi sahnede animasyonla canlandırarak üret.</em>
       </button>
     </div>
   </div>
@@ -1162,6 +1156,7 @@
         <div class="tf-head">
           <div class="tf-title-wrap">
             <span class="tf-title ch-origins">Eşyaların &amp; Alışkanlıkların Bilinmeyen Kökeni</span>
+            <span class="tf-pill" id="ofEventAnimPill">Karaktersiz · Olay Animasyonu</span>
             <span class="tf-stats" id="ofStats">Hazır: 0 · Kullanıldı: 0</span>
           </div>
           <div class="tf-row">
@@ -1212,7 +1207,8 @@
       <div class="tf-card myths-mode" id="mythsDailyCard" style="display:none">
         <div class="tf-head">
           <div class="tf-title-wrap">
-            <span class="tf-title ch-myths">Efsaneler vs. Gerçekler</span>
+            <span class="tf-title ch-myths">Efsaneler vs. Gerçekler (Epoch Dahil)</span>
+            <span class="tf-pill" id="mfEventAnimPill">Karaktersiz · Olay Animasyonu</span>
             <span class="tf-stats" id="mfStats">Hazır: 0 · Kullanıldı: 0</span>
           </div>
           <div class="tf-row">
@@ -1221,9 +1217,14 @@
         </div>
         <div class="tf-body" id="mythsDailyBody">
           <div class="tool-desc" style="margin:0">
-            Hazır havuzdan doğru sanılan bir efsane seç ya da kendi konunu yaz. Aydınlık, efsane ile gerçeği net biçimde ayıran bilgilendirici tonla otomatik 5 sahneye (Yaygın Efsane → Gerçek Ne? → Kanıt → Neden Yanlış Biliniyor? → Kapanış) bölünüp aşağıdaki kutulara dolar.
+            Epoch Lab ve diğer 2 Efsaneler &amp; Gerçekler alanını tek nişte yönet. Ekrana kişi/sunucu çıkmadan, her cümlenin anlattığı somut olayı (ör. bulut yüklenmesi, yıldırımın aynı yere iki kez düşmesi, deney veya kırılma anı) sahnede doğrudan animasyonla canlandırır.
           </div>
           <div class="tf-row">
+            <select class="tool-input tf-lang-select" id="mfSubChannel" onchange="onMythsSubChannelChange()" title="Efsaneler ve Gerçekler kanal / alanı">
+              <option value="epoch" selected>Alan 1: Epoch Lab (Efsaneler &amp; Gerçekler)</option>
+              <option value="myths_science">Alan 2: Efsaneler · Bilim &amp; Doğa</option>
+              <option value="myths_history">Alan 3: Efsaneler · Tarih &amp; Kültür</option>
+            </select>
             <button type="button" class="tool-btn tf-btn-soft" onclick="pickTodayMythsFact()">Günün Gerçeği</button>
             <button type="button" class="tool-btn tf-btn-soft" onclick="pickRandomMythsFact()">Rastgele Yeni Efsane</button>
             <select class="tool-input tf-lang-select" id="mfNarrationLang" onchange="onMythsLangChange()" title="5 sahne anlatım dili">
@@ -1260,15 +1261,15 @@
           <div class="tf-msg" id="mfStatusMsg"></div>
         </div>
       </div>
-      <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:420px">Görüntü tarzı
+      <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:460px">Görüntü tarzı
         <select class="tool-input" id="reelChannel" onchange="onReelChannelChange()">
-          <option value="epoch" selected>Epoch Lab — karanlık tarih</option>
+          <option value="epoch" selected>Epoch Lab — Efsaneler ve Gerçekler (Karaktersiz Olay Animasyonu)</option>
           <option value="chaos">Chaos Lab — dil, kelime ve iletişim sırları</option>
           <option value="therapy">Therapy Lab — her gün yeni bir bilgi / psikoloji</option>
         </select>
       </label>
       <div class="tool-card" id="reelBrandVoiceCard" style="margin-top:12px;margin-bottom:4px;padding:14px">
-        <div class="tool-title" style="font-size:14px">Therapy &amp; Chaos · ElevenLabs Ses Ayarları</div>
+        <div class="tool-title" style="font-size:14px">Epoch, Therapy &amp; Chaos · ElevenLabs Ses Ayarları</div>
         <div class="tool-desc" style="margin-bottom:8px">Hazır ses seç veya ElevenLabs Voice ID girip kaydet. Seslendir ve Kuyruğa Ekle doğrudan kayıtlı kanal sesini kullanır.</div>
         <div id="reelBrandVoiceRows" style="display:grid;gap:12px;margin-top:8px"></div>
         <div class="tool-result" id="reelBrandVoiceMsg" style="display:none;margin-top:8px;font-size:12px;color:var(--muted)"></div>
@@ -1438,65 +1439,22 @@
       <label style="font-size:12px;color:var(--muted);display:block;margin-top:8px">Caption
         <textarea id="reelFrameCaption" rows="3" class="tool-input" style="margin-top:4px" placeholder="İngilizce açıklama"></textarea>
       </label>
+      <div class="rm-bar" style="margin-top:10px">
+        <div>
+          <div class="rm-label">Sahne Üretim Modu</div>
+          <div class="rm-hint" data-rm-hint>Standart Ken Burns veya ücretsiz sınırsız çok katmanlı yerel animasyon.</div>
+        </div>
+        <div class="rm-seg">
+          <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
+          <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion · Versiyon 1</button>
+          <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
+        </div>
+      </div>
       <div class="mcc-row" style="margin-top:10px">
         <button type="button" class="tool-btn mcc-primary" id="reelFrameBuildBtn" onclick="produceFromReelFrame()">Üret</button>
         <button type="button" class="tool-btn" onclick="showReelStep('make')">Üretime geç</button>
       </div>
       <div class="tool-result" id="reelFrameMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
-    </div>
-  </div>
-</div>
-</div>
-
-<div class="page" id="page-wiki">
-<div class="wrap">
-  <p class="page-hint">Epoch Lab listesini getir, satırdan videoya geç.</p>
-  <div class="tool-card" id="brandVoiceCard" style="margin-bottom:14px">
-    <div class="tool-title" style="font-size:14px">Epoch Lab sesi</div>
-    <div class="tool-desc">Sesi dinle, seç, kaydet. Kayıt Epoch Lab videolarında kullanılır.</div>
-    <div id="brandVoiceRows" style="display:grid;gap:10px;margin-top:10px"></div>
-    <div class="tool-result" id="brandVoiceMsg" style="display:none;margin-top:8px;font-size:12px;color:var(--muted)"></div>
-  </div>
-  <div class="tool-card">
-    <div class="wiki-lists">
-      <div class="wiki-bar">
-        <span class="wiki-list-label ch-epoch">Epoch Lab</span>
-        <input class="tool-input" id="wikiQuery" placeholder="Epoch liste linki veya konu" />
-        <button class="tool-btn" type="button" id="wikiLoadBtn" style="width:auto;white-space:nowrap" onclick="loadWikiPage('', 'epoch')">Listeyi getir</button>
-      </div>
-    </div>
-    <div class="wiki-picks" id="wikiPicks"></div>
-    <label class="wiki-filter"><input type="checkbox" id="wikiUnusedOnly" onchange="renderWikiRows()" /> Sadece Kullanılmayanları Göster</label>
-    <div class="auto-var-bar" style="margin:8px 0">
-      <span class="auto-var-badge"><span class="auto-var-dot"></span>Rastgele Varyasyon: Aktif</span>
-      <span class="auto-var-seed" data-auto-var-seed>Otomatik tohum hazırlanıyor…</span>
-      <button type="button" class="auto-var-btn" onclick="rollAutoVariationSeed(true)">Yeni Varyasyon Üret</button>
-    </div>
-    <div class="rm-bar" style="margin:6px 0 10px">
-      <div>
-        <div class="rm-label">Sahne Üretim Modu</div>
-        <div class="rm-hint" data-rm-hint>Standart Ken Burns veya ücretsiz sınırsız çok katmanlı yerel animasyon.</div>
-      </div>
-      <div class="rm-seg">
-        <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
-        <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion · Versiyon 1</button>
-            <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
-      </div>
-    </div>
-    <div id="wikiQueueLine" style="font-size:12px;color:var(--muted);min-height:18px"></div>
-    <div id="wikiMsg" style="font-size:12px;color:var(--muted);min-height:18px"></div>
-    <div id="wikiLinks" class="wiki-links"></div>
-    <div class="wiki-table-wrap" id="wikiTableWrap" style="display:none">
-      <table class="wiki-table">
-        <thead>
-          <tr>
-            <th class="wiki-facts">Kişi / Tarih / Yer</th>
-            <th>Hikâye</th>
-            <th class="wiki-side"></th>
-          </tr>
-        </thead>
-        <tbody id="wikiBody"></tbody>
-      </table>
     </div>
   </div>
 </div>
@@ -3130,6 +3088,10 @@ const resultsState = {
 
 // SAYFA YÖNETİMİ
 function showPage(page) {
+  if (page === 'wiki') {
+    if (typeof openMythsDailyFact === 'function') openMythsDailyFact();
+    return;
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   const pageEl = document.getElementById('page-' + page);
@@ -3137,8 +3099,7 @@ function showPage(page) {
   const btn = document.querySelector('.nav-btn[data-page="' + page + '"]');
   if (btn) btn.classList.add('active');
   const names = {
-    main: ['Başlangıç', 'İki kapıdan video üret.'],
-    wiki: ['Listeden üret', 'Satırı seç, videoya çevir.'],
+    main: ['Başlangıç', 'Dört nişten video üret.'],
     reel: ['Hikâye', 'Metin, sahne, üretim.'],
     mix: ['Mix', 'İki video, bir sıra.'],
     voice: ['Ses', 'Aralığa ses kartı.'],
@@ -3156,7 +3117,6 @@ function showPage(page) {
   if (page === 'doc') { refreshDocElevenStatus(); refreshDocJobs(); }
   if (page === 'reel') { showReelStep(reelStep); loadBrandVoices(); }
   if (page === 'voice') refreshVoiceElevenStatus();
-  if (page === 'wiki') { openWikiReader(); loadBrandVoices(); }
   if (page === 'accounts') loadSocialAccounts();
 }
 
@@ -3901,13 +3861,10 @@ function renderBrandVoiceCards(rows, voices, prefix) {
 }
 
 function paintBrandVoices(voices) {
-  const wikiBox = document.getElementById("brandVoiceRows");
-  if (wikiBox) {
-    wikiBox.innerHTML = renderBrandVoiceCards([["epoch", "Epoch Lab"]], voices, "brand");
-  }
   const reelBox = document.getElementById("reelBrandVoiceRows");
   if (reelBox) {
     reelBox.innerHTML = renderBrandVoiceCards([
+      ["epoch", "Epoch Lab"],
       ["therapy", "Therapy Lab"],
       ["chaos", "Chaos Lab"]
     ], voices, "reelBrand");
@@ -7116,7 +7073,13 @@ function setReelSceneLabels(dailyMode) {
 
 function onReelChannelChange() {
   const ch = String((document.getElementById("reelChannel") || {}).value || "epoch");
-  if (ch === "chaos") {
+  if (ch === "epoch") {
+    activeDailyNiche = "myths";
+    syncReelDailyPanels("myths");
+    renderMythsDailyUi();
+    if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === "myths") setReelSceneLabels("myths");
+    else setReelSceneLabels(false);
+  } else if (ch === "chaos") {
     activeDailyNiche = "chaos";
     syncReelDailyPanels("chaos");
     const st = readChaosDailyState();
@@ -7128,7 +7091,7 @@ function onReelChannelChange() {
     if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === "chaos") setReelSceneLabels("chaos");
     else setReelSceneLabels(false);
   } else if (ch === "therapy") {
-    const target = (activeDailyNiche === "origins" || activeDailyNiche === "myths") ? activeDailyNiche : "therapy";
+    const target = activeDailyNiche === "origins" ? "origins" : "therapy";
     activeDailyNiche = target;
     syncReelDailyPanels(target);
     if (target === "therapy") {
@@ -7137,8 +7100,6 @@ function onReelChannelChange() {
       renderTherapyDailyUi();
     } else if (target === "origins") {
       renderOriginsDailyUi();
-    } else if (target === "myths") {
-      renderMythsDailyUi();
     }
     if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === target) {
       setReelSceneLabels(target === "therapy" ? true : target);
@@ -10752,12 +10713,49 @@ const mythsDailyCtrl = makeDailyNicheController({
   bodyId: "mythsDailyBody",
   prefix: "mf",
   fnPrefix: "mythsDaily",
-  backendChannel: "therapy",
+  backendChannel: "epoch",
   geminiSystem: MYTHS_DAILY_GEMINI_SYSTEM,
   geminiPrefix: "Myth vs. Fact Topic:",
-  todayPickedMsg: "Günün efsane vs. gerçek konusu seçildi. “5 Sahneye Böl ve Doldur” ile kutuları hemen doldurabilirsin.",
+  todayPickedMsg: "Günün efsane vs. gerçek konusu seçildi (Epoch / Karaktersiz Olay Animasyonu). “5 Sahneye Böl ve Doldur” ile kutuları hemen doldurabilirsin.",
   buildLocal: buildLocalMythsFiveScenes
 });
+
+function onMythsSubChannelChange() {
+  const sel = document.getElementById("mfSubChannel");
+  const area = sel ? String(sel.value || "epoch") : "epoch";
+  if (area === "myths_science") {
+    mythsDailyCtrl.setCategory("Bilim & Doğa");
+  } else if (area === "myths_history") {
+    mythsDailyCtrl.setCategory("Tarih & Kültür");
+  } else {
+    mythsDailyCtrl.setCategory("all");
+  }
+}
+
+function resolveEventDramaNicheMeta(channel, dailyFactChannel) {
+  const ch = String(channel || "").trim().toLowerCase();
+  const niche = String(dailyFactChannel || activeDailyNiche || "").trim().toLowerCase();
+  if (niche === "origins") {
+    return { noHost: true, nicheId: "origins" };
+  }
+  if (niche === "myths" || ch === "epoch") {
+    const subEl = document.getElementById("mfSubChannel");
+    const subArea = subEl ? String(subEl.value || "epoch").trim().toLowerCase() : "epoch";
+    return { noHost: true, nicheId: subArea || "epoch" };
+  }
+  return { noHost: false, nicheId: niche || ch || "therapy" };
+}
+
+function stampEventAnimationOnStoryboard(storyboard, channel, dailyFactChannel) {
+  if (!storyboard || typeof storyboard !== "object") return storyboard;
+  const meta = resolveEventDramaNicheMeta(channel, dailyFactChannel);
+  storyboard.niche_id = meta.nicheId;
+  if (meta.noHost) {
+    storyboard.no_host_character = true;
+    storyboard.event_animation_mode = true;
+  }
+  return storyboard;
+}
 
 function renderOtherDailyPanels(skipId) {
   if (skipId !== "origins") originsDailyCtrl.render();
@@ -10969,7 +10967,9 @@ function enqueueReelScenes() {
       : (channel === "therapy" ? "calm, curious, clear" : channel === "chaos" ? "curious, crisp, lively, clear" : "")
   }));
   const dailyFactId = (reelPlan && reelPlan.dailyFactId) ? String(reelPlan.dailyFactId) : "";
-  const dailyFactChannel = (reelPlan && reelPlan.dailyFactChannel) ? String(reelPlan.dailyFactChannel) : (channel === "chaos" ? "chaos" : "therapy");
+  const dailyFactChannel = (reelPlan && reelPlan.dailyFactChannel)
+    ? String(reelPlan.dailyFactChannel)
+    : (activeDailyNiche || (channel === "chaos" ? "chaos" : channel === "epoch" ? "myths" : "therapy"));
   const matchedFact = findDailyFactByNiche(dailyFactChannel, dailyFactId);
   const wasUsedBefore = isDailyFactUsedByNiche(dailyFactChannel, dailyFactId);
   const title = (matchedFact && matchedFact.title)
@@ -10978,7 +10978,7 @@ function enqueueReelScenes() {
 
   const selectedRenderMode = getSelectedRenderMode();
   const matchedStoryboard = (reelStoryboardState && reelStoryboardState.data && reelStoryboardState.sig === sig)
-    ? reelStoryboardState.data
+    ? stampEventAnimationOnStoryboard(reelStoryboardState.data, channel, dailyFactChannel)
     : null;
   const matchedVoiceTempoPlan = (reelVoicePlanState && reelVoicePlanState.data && reelVoicePlanState.sig === sig)
     ? reelVoicePlanState.data
@@ -11076,7 +11076,7 @@ async function prepareReelQueueAutoPlans(item, keys) {
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data && data.ok && data.storyboard) {
-          item.storyboard = data.storyboard;
+          item.storyboard = stampEventAnimationOnStoryboard(data.storyboard, item.channel, item.dailyFactChannel);
           break;
         }
         const errText = (data && data.error) ? data.error : "";
@@ -11323,7 +11323,11 @@ async function buildReelVisualStoryboard() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
-    reelStoryboardState.data = data.storyboard;
+    reelStoryboardState.data = stampEventAnimationOnStoryboard(
+      data.storyboard,
+      channel,
+      (reelPlan && reelPlan.dailyFactChannel) || activeDailyNiche
+    );
     reelStoryboardState.readable = data.readable || "";
     const curOpening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
     reelStoryboardState.sig = channel + "|" + curOpening + "|" + lines.join("||");
@@ -11359,6 +11363,11 @@ async function renderCurrentReelStoryboard() {
   const useRemotion = curMode === "remotion" || curMode === "remotion_v2";
   if (btn) { btn.disabled = true; btn.textContent = useRemotion ? (curMode === "remotion_v2" ? "Remotion V2 (Anlık Görsel) render ediliyor (30fps)…" : "Remotion V1 render ediliyor (30fps)…") : "Kare kare render ediliyor (30fps)…"; }
   try {
+    stampEventAnimationOnStoryboard(
+      reelStoryboardState.data,
+      channel,
+      (reelPlan && reelPlan.dailyFactChannel) || activeDailyNiche
+    );
     const res = await fetch(LOCAL_API + (useRemotion ? "/api/render-remotion" : "/api/render-storyboard"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
