@@ -20,6 +20,7 @@ const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
 const artDirector = require('./art-director');
 const profileCover = require('./profile-cover');
+const audioPacing = require('./audio-pacing');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -944,6 +945,50 @@ async function produceRecipe(opts, config, deps) {
   fs.writeFileSync(audioList, sceneAudio.map((audio) => `file '${String(audio.file).replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
   let narration = path.join(dir, 'audio', 'narration.mp3');
   await ffmpeg(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', audioList, '-c:a', 'libmp3lame', '-b:a', '192k', narration]);
+  // Duraksama sıkıştırma + tutarlı kuyruk (0.5-0.8 sn) + words[] yeniden hesabı (config: AUDIO_PAUSE_COMPRESS)
+  let pausePacingReport = null;
+  if (config.audio_pause_compress !== false) {
+    try {
+      const flatWords = [];
+      let wCur = 0;
+      sceneAudio.forEach((audio, scIdx) => {
+        (audio.words || []).forEach((w) => {
+          flatWords.push({ word: w.word, start: wCur + (Number(w.start) || 0), end: wCur + (Number(w.end) || 0), sceneIndex: scIdx });
+        });
+        wCur += Number(audio.duration) || 0;
+      });
+      const rawNarDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', narration])).stdout) || wCur;
+      const compressedNar = path.join(dir, 'audio', 'narration-paced.mp3');
+      const pacingPlan = await audioPacing.compressAudioPausesAndTail(
+        ffmpegBin,
+        narration,
+        flatWords,
+        rawNarDur,
+        compressedNar,
+        { targetTailSec: 0.65 }
+      );
+      if (fs.existsSync(compressedNar) && pacingPlan.words.length === flatWords.length) {
+        narration = compressedNar;
+        // coverage.json doğrulamasını yeniden kontrol et (kelime sayısı %100 korunmalı)
+        const postCov = story.coverageReport(
+          plan.scenes.map((scene) => scene.narration).join(' '),
+          pacingPlan.words
+        );
+        postCov.audio_duration = pacingPlan.totalDuration;
+        if (postCov.match) {
+          job.writeJson(dir, 'coverage.json', postCov);
+        }
+        pausePacingReport = {
+          compressed_gaps: pacingPlan.compressedCount,
+          before: pacingPlan.before,
+          after: pacingPlan.after
+        };
+        job.writeJson(dir, 'audio_pacing.json', pausePacingReport);
+      }
+    } catch (err) {
+      console.warn(`[belgesel] ses duraksama sıkıştırma atlandı: ${String(err && err.message || '').slice(0, 140)}`);
+    }
+  }
   let picture = joined;
   let cueShift = 0;
   // Yeşil ekranlı intro havuzu (therapy-intro, chaos-intro, epoch-intro) devre dışı;
@@ -1070,7 +1115,7 @@ async function produceRecipe(opts, config, deps) {
   ]);
   const music = deps.musicFileForMood(plan.music_mood);
   const mixed = path.join(dir, 'mixed.mp4');
-  await deps.mixMusicBed(ffmpegBin, ffprobe, graded, music.file, mixed);
+  await deps.mixMusicBed(ffmpegBin, ffprobe, graded, music.file, mixed, { volume: config.music_bed_level });
   let current = mixed;
   if (reelCut && config.sfx === 'on') {
     const sfxDir = path.join(__dirname, 'assets', 'sfx');

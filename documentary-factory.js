@@ -1681,10 +1681,11 @@ async function breatheSentences(ffmpegPath, ffprobePath, src, words, narration, 
   return { duration, words: nextWords };
 }
 
-async function mixMusicBed(ffmpegPath, ffprobePath, videoFile, musicFile, dest) {
+async function mixMusicBed(ffmpegPath, ffprobePath, videoFile, musicFile, dest, options) {
   const duration = await probeDurationSec(ffprobePath, videoFile);
   if (!(duration > 0.5)) throw new DocumentaryError('Müzik bindirilecek video süresi yok.');
-  const vol = MUSIC_VOLUME.toFixed(2);
+  const rawVol = options && Number.isFinite(Number(options.volume)) ? Number(options.volume) : MUSIC_VOLUME;
+  const vol = Math.max(0.005, Math.min(0.5, rawVol)).toFixed(3);
   const graph = [
     `[1:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${vol},atrim=duration=${duration.toFixed(3)},asetpts=PTS-STARTPTS[bg]`,
     '[0:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[vo]',

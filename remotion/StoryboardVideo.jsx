@@ -409,6 +409,7 @@ const KineticPhraseBlock = ({
   hlBg,
   hlText,
   highlightStyle = 'pill_accent',
+  heroWord = '',
   isDark,
   align = 'center',
   fontSize = 52
@@ -426,6 +427,16 @@ const KineticPhraseBlock = ({
   }
   const localFrame = Math.max(0, frame - (active.fromFrame || 0));
   const chunkTokens = Array.isArray(active.tokens) ? active.tokens : [];
+  // Sessizlikte (>= 0.4 sn = 12 kare) altyazıyı temizle
+  const silenceThresholdF = Math.round((fps || 30) * 0.4);
+  if (chunkTokens.length) {
+    const lastTok = chunkTokens[chunkTokens.length - 1];
+    const lastSpokenEnd = Number.isFinite(lastTok.chunkSpokenFrame) ? (lastTok.chunkSpokenFrame + Math.round((fps || 30) * 0.35)) : null;
+    if (lastSpokenEnd != null && localFrame - lastSpokenEnd >= silenceThresholdF && active.index < list.length - 1) {
+      return null;
+    }
+  }
+  const normHero = String(heroWord || '').toLowerCase().replace(/[^0-9a-zçğıöşü]+/gi, '');
   // Kümülatif kelime akışı: okunmadan hemen önce (revealFrame) giren her kelime
   // blok sonuna dek ekranda kalır; yeni kelime yanına eklenir.
   let activeWordIdx = 0;
@@ -442,8 +453,10 @@ const KineticPhraseBlock = ({
         alignContent: 'center',
         alignItems: 'center',
         justifyContent: align === 'left' ? 'flex-start' : 'center',
-        gap: '12px 16px',
-        width: '100%'
+        gap: '10px 16px',
+        width: '100%',
+        maxHeight: Math.round(fontSize * 1.24 * 2 + 28),
+        overflow: 'hidden'
       }}
     >
       {chunkTokens.map((tok, idx) => {
@@ -457,15 +470,17 @@ const KineticPhraseBlock = ({
           config: { damping: 13, stiffness: 230 }
         });
         const isCurrentWord = idx === activeWordIdx;
-        const hlPop = tok.isHighlighted
+        const tokNorm = String(tok.word || '').toLowerCase().replace(/[^0-9a-zçğıöşü]+/gi, '');
+        const isHeroToken = Boolean(normHero && tokNorm && tokNorm === normHero);
+        const hlPop = (tok.isHighlighted || isHeroToken)
           ? spring({
             frame: Math.max(0, localFrame - (Number.isFinite(tok.chunkAppearFrame) ? tok.chunkAppearFrame : revealAt)),
             fps,
             config: { damping: 12, stiffness: 210 }
           })
           : 0;
-        const lit = tok.isHighlighted && hlPop > 0.04;
-        const hStyle = highlightStyle || 'pill_accent';
+        const lit = (tok.isHighlighted || isHeroToken) && hlPop > 0.04;
+        const hStyle = isHeroToken ? 'pill_accent' : (highlightStyle || 'pill_accent');
         const isPill = hStyle === 'pill_accent';
         const isUnderline = hStyle === 'underline';
         const isColorPop = hStyle === 'color_pop';
@@ -474,15 +489,26 @@ const KineticPhraseBlock = ({
         const tilt = lit && isPill && tok.isNumber ? '-2deg' : (lit && isPill ? (idx % 2 === 0 ? '-1.2deg' : '1.1deg') : '0deg');
         const scale = lit
           ? (isColorPop ? (0.94 + 0.11 * hlPop) : (0.88 + 0.14 * hlPop))
-          : (isCurrentWord ? (0.94 + 0.09 * wordPop) : 1.0);
+          : (isCurrentWord ? (0.96 + 0.06 * wordPop) : 1.0);
 
         const baseShadow = isDark
-          ? '0 6px 24px rgba(0,0,0,0.85), 0 2px 5px rgba(0,0,0,0.94)'
-          : '0 4px 16px rgba(255,255,255,0.92)';
+          ? '0 6px 24px rgba(0,0,0,0.92), 0 2px 6px rgba(0,0,0,0.96)'
+          : '0 4px 16px rgba(255,255,255,0.96)';
+        const accessibleBaseColor = isDark ? '#FFFFFF' : '#0F172A';
 
         let litStyle = {};
         if (lit) {
-          if (isUnderline) {
+          if (isHeroToken) {
+            litStyle = {
+              color: hlText,
+              padding: '8px 24px',
+              borderRadius: 20,
+              backgroundColor: hlBg,
+              border: '3px solid #FFFFFF',
+              boxShadow: `0 14px 36px ${hlBg}AA`,
+              textShadow: 'none'
+            };
+          } else if (isUnderline) {
             litStyle = {
               color: hlBg,
               padding: '4px 6px 6px 6px',
@@ -517,7 +543,7 @@ const KineticPhraseBlock = ({
             };
           } else if (isOutline) {
             litStyle = {
-              color: isDark ? '#FFFFFF' : textColor,
+              color: isDark ? '#FFFFFF' : accessibleBaseColor,
               padding: '6px 18px',
               borderRadius: 16,
               backgroundColor: `${hlBg}24`,
@@ -543,11 +569,11 @@ const KineticPhraseBlock = ({
             key={`${active.index}-${idx}`}
             style={{
               display: 'inline-block',
-              fontSize: tok.isNumber ? Math.round(fontSize * 1.12) : fontSize,
+              fontSize: isHeroToken ? Math.round(fontSize * 1.24) : (tok.isNumber ? Math.round(fontSize * 1.12) : fontSize),
               lineHeight: 1.15,
               fontWeight: 900,
               letterSpacing: '-0.015em',
-              color: textColor,
+              color: accessibleBaseColor,
               padding: '4px 5px',
               borderRadius: 0,
               backgroundColor: 'transparent',
@@ -555,8 +581,8 @@ const KineticPhraseBlock = ({
               boxShadow: 'none',
               textShadow: baseShadow,
               ...litStyle,
-              opacity: Math.min(1, 0.35 + 0.65 * wordPop),
-              transform: `translateY(${((1 - wordPop) * 14).toFixed(1)}px) scale(${scale.toFixed(3)}) rotate(${tilt})`
+              opacity: 1,
+              transform: `translateY(${((1 - wordPop) * 10).toFixed(1)}px) scale(${scale.toFixed(3)}) rotate(${tilt})`
             }}
           >
             {tok.word}
