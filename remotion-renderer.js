@@ -826,7 +826,8 @@ function buildRemotionProps(storyboard, opts) {
       recordUnique: options.recordUnique,
       historyFile: options.historyFile,
       characterVariant: options.characterVariant || options.character_variant,
-      layoutArchetype: options.layoutArchetype || options.layout_archetype
+      layoutArchetype: options.layoutArchetype || options.layout_archetype,
+      formatArchetype: options.formatArchetype || options.format_archetype
     });
   const characterVariant = artDirector.CHARACTER_VARIANTS.includes(String(options.characterVariant || art.character_variant || '').trim())
     ? String(options.characterVariant || art.character_variant).trim()
@@ -1272,6 +1273,8 @@ function buildRemotionProps(storyboard, opts) {
       theme_label: art.theme_label,
       character_variant: noHostCharacter ? '' : characterVariant,
       layout_archetype: layoutArchetype,
+      format_archetype: art.format_archetype || 'question_answer',
+      format_archetype_repeated: Boolean(art.format_archetype_repeated),
       no_host_character: noHostCharacter,
       event_animation_mode: eventAnimationMode,
       source: art.source,

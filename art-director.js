@@ -18,6 +18,60 @@
 
 const fs = require('fs');
 const path = require('path');
+const docConfig = require('./documentary-config');
+
+const FORMAT_ARCHETYPES = Object.freeze({
+  myth_vs_fact: Object.freeze({
+    id: 'myth_vs_fact',
+    label: 'Efsane vs. Gerçek',
+    layout: 'split_compare',
+    hookStyle: 'kinetic_text',
+    grammar: Object.freeze(['myth_claim', 'evidence_break', 'verified_fact', 'why_believed', 'takeaway'])
+  }),
+  ab_experiment: Object.freeze({
+    id: 'ab_experiment',
+    label: 'A/B Deney & Karşılaştırma',
+    layout: 'bubble_duel',
+    hookStyle: 'kinetic_text',
+    grammar: Object.freeze(['curiosity_hook', 'ab_setup', 'bubble_comparison', 'mechanism', 'practical_tip'])
+  }),
+  number_shock: Object.freeze({
+    id: 'number_shock',
+    label: 'Sayı Şoku & Oran',
+    layout: 'center_number',
+    hookStyle: 'kinetic_text',
+    grammar: Object.freeze(['stat_hook', 'number_reveal', 'ratio_compare', 'why_it_matters', 'reset_closer'])
+  }),
+  three_steps: Object.freeze({
+    id: 'three_steps',
+    label: '3 Adımlı Mekanizma',
+    layout: 'hero_large',
+    hookStyle: 'kinetic_text',
+    grammar: Object.freeze(['problem_hook', 'step_1', 'step_2', 'step_3', 'payoff'])
+  }),
+  question_answer: Object.freeze({
+    id: 'question_answer',
+    label: 'Soru → Net Cevap',
+    layout: 'hero_large',
+    hookStyle: 'kinetic_text',
+    grammar: Object.freeze(['question_hook', 'clue_1', 'mechanism_reveal', 'everyday_impact', 'direct_answer'])
+  }),
+  before_after: Object.freeze({
+    id: 'before_after',
+    label: 'Önce / Sonra Dönüşüm',
+    layout: 'split_compare',
+    hookStyle: 'kinetic_text',
+    grammar: Object.freeze(['before_pain', 'trigger_shift', 'after_state', 'science_link', 'action_closer'])
+  })
+});
+
+const FORMAT_ARCHETYPE_IDS = Object.freeze(Object.keys(FORMAT_ARCHETYPES));
+
+const CHANNEL_PALETTE_FAMILIES = Object.freeze({
+  therapy: Object.freeze(['deep_ocean_science', 'dark_neon', 'emerald_botanical', 'clean_studio_light', 'nordic_sage_light', 'arctic_glacier_light']),
+  chaos: Object.freeze(['vibrant_pop', 'midnight_plum_velvet', 'solar_amber_pop', 'graphite_lime_kinetic', 'cobalt_blueprint_light', 'peach_studio_day']),
+  epoch: Object.freeze(['cinematic_noir', 'warm_editorial', 'espresso_gold_noir', 'terracotta_warm', 'crimson_tension', 'warm_paper_ink'])
+});
 
 const CREATIVE_DIRECTOR_PRINCIPLES = Object.freeze({
   single_entry_persistence: true,
@@ -886,18 +940,73 @@ function recordVisualHistory(entry, explicitPath) {
       texture: String(entry.texture || ''),
       characterVariant: String(entry.characterVariant || ''),
       layoutArchetype: String(entry.layoutArchetype || ''),
+      formatArchetype: String(entry.formatArchetype || ''),
       highlightStyle: String(entry.highlightStyle || ''),
       motifs: Array.isArray(entry.motifs) ? entry.motifs.slice(0, 6) : []
     });
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(list.slice(-12), null, 2), 'utf8');
+    fs.writeFileSync(file, JSON.stringify(list.slice(-24), null, 2), 'utf8');
   } catch {
     // Non-fatal history persistence
   }
 }
 
-function pickUniqueVisualIdentity({ basePresetId, combinedText, channel, variationSeed, enforceUnique, historyFile, explicitCharacter, explicitLayout }) {
+function inferFormatArchetypeFromTopic(text, channel) {
+  const s = String(text || '').toLowerCase();
+  const ch = String(channel || '').toLowerCase();
+  if (/\b(myth|false|wrong|efsane|yanlış|gerçek)\b/i.test(s) || ch === 'epoch') return 'myth_vs_fact';
+  if (/\b(copy[- ]line|study|experiment|favor|request|because|a\/b|deney|ikna)\b/i.test(s)) return 'ab_experiment';
+  if (/\b(\d+\s*%|percent|two percent|twenty percent|sixty|ninety|ratio|yüzde|oran)\b/i.test(s)) return 'number_shock';
+  if (/\b(three|3\s+steps|step\s+1|first.*second|üç\s+adım|adım)\b/i.test(s)) return 'three_steps';
+  if (/\b(before|after|reset|pause|transform|önce|sonra|dönüşüm)\b/i.test(s)) return 'before_after';
+  return 'question_answer';
+}
+
+function lastFormatArchetypeForChannel(channel, explicitPath) {
+  const ch = String(channel || '').trim().toLowerCase();
+  const list = readVisualHistory(explicitPath);
+  for (let i = list.length - 1; i >= 0; i--) {
+    const row = list[i];
+    if (row && String(row.channel || '').trim().toLowerCase() === ch && row.formatArchetype) {
+      return String(row.formatArchetype);
+    }
+  }
+  return '';
+}
+
+function isFormatArchetypeRepeated(channel, formatArchetype, explicitPath) {
+  const cur = String(formatArchetype || '').trim().toLowerCase();
+  if (!cur) return false;
+  const last = lastFormatArchetypeForChannel(channel, explicitPath);
+  return Boolean(last && last === cur);
+}
+
+function channelPalettePool(channel, palettesPerChannel) {
   const allPresets = Object.keys(THEME_PRESETS);
+  const limit = Number(palettesPerChannel);
+  if (!Number.isFinite(limit) || limit >= allPresets.length) return allPresets;
+  const ch = String(channel || 'therapy').trim().toLowerCase();
+  const fam = CHANNEL_PALETTE_FAMILIES[ch] || CHANNEL_PALETTE_FAMILIES.therapy;
+  return fam.slice(0, Math.max(2, Math.min(fam.length, Math.round(limit))));
+}
+
+function pickUniqueVisualIdentity({
+  basePresetId,
+  combinedText,
+  channel,
+  variationSeed,
+  enforceUnique,
+  historyFile,
+  explicitCharacter,
+  explicitLayout,
+  explicitFormatArchetype,
+  palettesPerChannel,
+  formatArchetypeLock
+}) {
+  const cfg = docConfig.loadDocConfig();
+  const palLimit = palettesPerChannel !== undefined ? palettesPerChannel : cfg.palettes_per_channel;
+  const lockFormat = formatArchetypeLock !== undefined ? Boolean(formatArchetypeLock) : cfg.format_archetype_lock;
+  const allowedPresets = channelPalettePool(channel, palLimit);
   const seedKey = `${variationSeed || ''}|${channel || ''}|${combinedText || ''}`;
   const h = hashTopicStr(seedKey);
 
@@ -908,11 +1017,15 @@ function pickUniqueVisualIdentity({ basePresetId, combinedText, channel, variati
   const recentArchetypes = new Set(history.slice(-2).map((e) => e.layoutArchetype).filter(Boolean));
   const recentMotifs = new Set(history.slice(-1).flatMap((e) => Array.isArray(e.motifs) ? e.motifs : []));
 
-  // 1) Theme preset: when uniqueness is enforced, NEVER repeat last 3 videos' theme preset
-  let presetId = basePresetId;
+  // 1) Theme preset: üretimde (enforceUnique veya açık palettesPerChannel) kanal başına PALETTES_PER_CHANNEL (4) marka tutarlılığı
+  const applyChannelPaletteLimit = Boolean(enforceUnique || palettesPerChannel !== undefined);
+  let presetId = applyChannelPaletteLimit
+    ? (allowedPresets.includes(basePresetId) ? basePresetId : (allowedPresets[h % allowedPresets.length] || basePresetId))
+    : basePresetId;
   if (enforceUnique && (recentPresets.has(presetId) || (last && last.preset === presetId))) {
-    const freshPresets = allPresets.filter((p) => !recentPresets.has(p));
-    const pool = freshPresets.length ? freshPresets : allPresets.filter((p) => !last || p !== last.preset);
+    const freshInChannel = allowedPresets.filter((p) => !recentPresets.has(p));
+    const fallbackInChannel = allowedPresets.filter((p) => !last || p !== last.preset);
+    const pool = freshInChannel.length ? freshInChannel : (fallbackInChannel.length ? fallbackInChannel : Object.keys(THEME_PRESETS).filter((p) => !last || p !== last.preset));
     presetId = pool[h % pool.length] || basePresetId;
   }
 
@@ -940,14 +1053,30 @@ function pickUniqueVisualIdentity({ basePresetId, combinedText, channel, variati
     }
   }
 
-  // 4) Layout archetype: change spatial framing rhythm across consecutive videos
+  // 4) Format archetype: aynı kanalda art arda aynı arketip kullanılamaz!
+  const lastChannelFmt = lastFormatArchetypeForChannel(channel, historyFile);
+  let formatArchetype = FORMAT_ARCHETYPE_IDS.includes(String(explicitFormatArchetype || '').trim())
+    ? String(explicitFormatArchetype).trim()
+    : inferFormatArchetypeFromTopic(combinedText, channel);
+  if (lockFormat && !explicitFormatArchetype && lastChannelFmt && formatArchetype === lastChannelFmt) {
+    const freshFmts = FORMAT_ARCHETYPE_IDS.filter((f) => f !== lastChannelFmt);
+    formatArchetype = freshFmts[(h >>> 4) % freshFmts.length] || formatArchetype;
+  }
+  const formatSpec = FORMAT_ARCHETYPES[formatArchetype] || FORMAT_ARCHETYPES.question_answer;
+
+  // 5) Layout archetype: format arketipinin önerdiği yerleşimle uyumlu + ardışık tekrar yasağı
   let layoutArchetype = LAYOUT_ARCHETYPES.includes(String(explicitLayout || '').trim())
     ? String(explicitLayout).trim()
     : '';
   if (!layoutArchetype) {
-    const freshArch = enforceUnique ? LAYOUT_ARCHETYPES.filter((a) => !recentArchetypes.has(a)) : LAYOUT_ARCHETYPES;
-    const pool = freshArch.length ? freshArch : LAYOUT_ARCHETYPES;
-    layoutArchetype = pool[(h >>> 7) % pool.length];
+    const preferredLayout = formatSpec.layout;
+    if (LAYOUT_ARCHETYPES.includes(preferredLayout) && (!enforceUnique || !recentArchetypes.has(preferredLayout))) {
+      layoutArchetype = preferredLayout;
+    } else {
+      const freshArch = enforceUnique ? LAYOUT_ARCHETYPES.filter((a) => !recentArchetypes.has(a)) : LAYOUT_ARCHETYPES;
+      const pool = freshArch.length ? freshArch : LAYOUT_ARCHETYPES;
+      layoutArchetype = pool[(h >>> 7) % pool.length];
+    }
   }
 
   return {
@@ -956,10 +1085,14 @@ function pickUniqueVisualIdentity({ basePresetId, combinedText, channel, variati
     texture,
     characterVariant,
     layoutArchetype,
+    formatArchetype,
+    formatSpec,
+    formatArchetypeRepeated: Boolean(lastChannelFmt && lastChannelFmt === formatArchetype),
     recentPresets: [...recentPresets],
     recentTextures: [...recentTextures],
     recentMotifs: [...recentMotifs],
-    lastCharacterVariant: last ? last.characterVariant : ''
+    lastCharacterVariant: last ? last.characterVariant : '',
+    lastChannelFormatArchetype: lastChannelFmt
   };
 }
 
@@ -1123,7 +1256,10 @@ function buildLocalArtDirection(opts) {
     enforceUnique,
     historyFile: options.historyFile,
     explicitCharacter: options.characterVariant || options.character_variant,
-    explicitLayout: options.layoutArchetype || options.layout_archetype
+    explicitLayout: options.layoutArchetype || options.layout_archetype,
+    explicitFormatArchetype: options.formatArchetype || options.format_archetype,
+    palettesPerChannel: options.palettesPerChannel,
+    formatArchetypeLock: options.formatArchetypeLock
   });
   const presetId = identity.presetId;
   const preset = identity.preset;
@@ -1202,7 +1338,10 @@ function buildLocalArtDirection(opts) {
     theme_label: preset.label,
     character_variant: identity.characterVariant,
     layout_archetype: identity.layoutArchetype,
-    atmosphere_rationale: `Konu ve anti-tekrar benzersizlik motoruna göre ${preset.label} renk paleti, ${palette.bg_texture} arka planı, ${identity.characterVariant} karakteri ve ${identity.layoutArchetype} yerleşim ritmi seçildi.`,
+    format_archetype: identity.formatArchetype,
+    format_spec: identity.formatSpec,
+    format_archetype_repeated: identity.formatArchetypeRepeated,
+    atmosphere_rationale: `Konu ve anti-tekrar benzersizlik motoruna göre ${preset.label} renk paleti, ${palette.bg_texture} arka planı, ${identity.characterVariant} karakteri, ${identity.formatArchetype} format arketipi ve ${identity.layoutArchetype} yerleşim ritmi seçildi.`,
     palette,
     scenes
   };
@@ -1213,6 +1352,7 @@ function buildLocalArtDirection(opts) {
       texture: palette.bg_texture,
       characterVariant: identity.characterVariant,
       layoutArchetype: identity.layoutArchetype,
+      formatArchetype: identity.formatArchetype,
       highlightStyle: palette.highlight_style,
       motifs: scenes.map((s) => s.hero_motif)
     }, options.historyFile);
@@ -1442,6 +1582,9 @@ async function directVisualArt(opts) {
       theme_label: preset.label,
       character_variant: characterVariant,
       layout_archetype: layoutArchetype,
+      format_archetype: fallback.format_archetype,
+      format_spec: fallback.format_spec,
+      format_archetype_repeated: fallback.format_archetype_repeated,
       atmosphere_rationale: String(raw.atmosphere_rationale || fallback.atmosphere_rationale).trim(),
       creative_override: {
         allow_rule_flex: raw.creative_override ? raw.creative_override.allow_rule_flex !== false : true,
@@ -1459,6 +1602,7 @@ async function directVisualArt(opts) {
         texture: palette.bg_texture,
         characterVariant,
         layoutArchetype,
+        formatArchetype: fallback.format_archetype,
         highlightStyle: palette.highlight_style,
         motifs: scenes.map((s) => s.hero_motif)
       }, options.historyFile);
@@ -1489,6 +1633,9 @@ function saveArtDirection(dir, art) {
 
 module.exports = {
   CREATIVE_DIRECTOR_PRINCIPLES,
+  FORMAT_ARCHETYPES,
+  FORMAT_ARCHETYPE_IDS,
+  CHANNEL_PALETTE_FAMILIES,
   CHARACTER_VARIANTS,
   LAYOUT_ARCHETYPES,
   HIGHLIGHT_STYLES,
@@ -1504,6 +1651,10 @@ module.exports = {
   ART_DIRECTION_SCHEMA,
   readVisualHistory,
   recordVisualHistory,
+  inferFormatArchetypeFromTopic,
+  lastFormatArchetypeForChannel,
+  isFormatArchetypeRepeated,
+  channelPalettePool,
   pickUniqueVisualIdentity,
   detectLanguage,
   detectVisualLanguage,
