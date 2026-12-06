@@ -1407,27 +1407,32 @@ const FreeformScene = ({ block, theme }) => {
  * Yanıp sönen kırmızı kayıt noktası + net kanal/sayfa adı (örn. THERAPY LAB, CHAOS LAB, EPOCH LAB).
  * Üst kenarda (left: 44, top: 44, y: 44..88) durarak sahne görselleri ve altyazılarla asla çakışmaz.
  */
-export const CameraRecChannelBadge = ({ label, frame, fps, isDark = true }) => {
+export const CameraRecChannelBadge = ({ label, frame, fps, isDark = true, badgeConfig = null, enhanced = false }) => {
   const cleanLabel = String(label || 'THERAPY LAB').trim().toUpperCase();
   const t = frame / Math.max(1, fps);
   const dotOpacity = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(t * 4.6));
   const dotGlow = dotOpacity > 0.65 ? '0 0 14px rgba(239, 68, 68, 0.95), 0 0 28px rgba(239, 68, 68, 0.55)' : '0 0 6px rgba(239, 68, 68, 0.45)';
   const fg = isDark ? '#F8FAFC' : '#0F172A';
   const bracketCol = isDark ? 'rgba(248, 250, 252, 0.46)' : 'rgba(15, 23, 42, 0.40)';
+  const legacyPos = { left: 44, top: 44 };
+  const fontSize = enhanced ? Math.max(36, Number(badgeConfig && badgeConfig.fontSize) || 38) : 22;
+  const topPx = enhanced ? Math.max(96, Number(badgeConfig && badgeConfig.topOffset) || 108) : legacyPos.top;
+  const leftPx = enhanced ? Math.max(44, Number(badgeConfig && badgeConfig.leftOffset) || 54) : legacyPos.left;
+  const dotPx = enhanced ? 18 : 13;
 
   return (
     <div
       style={{
         position: 'absolute',
-        left: 44,
-        top: 44,
+        left: leftPx,
+        top: topPx,
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 11,
-        padding: '8px 18px 8px 14px',
-        borderRadius: 10,
-        backgroundColor: isDark ? 'rgba(9, 13, 26, 0.58)' : 'rgba(255, 255, 255, 0.78)',
-        border: `1.5px solid ${isDark ? 'rgba(248, 250, 252, 0.22)' : 'rgba(15, 23, 42, 0.16)'}`,
+        gap: enhanced ? 14 : 11,
+        padding: enhanced ? '11px 24px 11px 18px' : '8px 18px 8px 14px',
+        borderRadius: enhanced ? 14 : 10,
+        backgroundColor: isDark ? 'rgba(9, 13, 26, 0.68)' : 'rgba(255, 255, 255, 0.84)',
+        border: `2px solid ${isDark ? 'rgba(248, 250, 252, 0.28)' : 'rgba(15, 23, 42, 0.20)'}`,
         boxShadow: isDark ? '0 8px 24px rgba(2, 6, 23, 0.42)' : '0 6px 18px rgba(15, 23, 42, 0.10)',
         backdropFilter: 'blur(8px)',
         pointerEvents: 'none',
@@ -1449,8 +1454,8 @@ export const CameraRecChannelBadge = ({ label, frame, fps, isDark = true }) => {
       />
       <span
         style={{
-          width: 13,
-          height: 13,
+          width: dotPx,
+          height: dotPx,
           borderRadius: '50%',
           backgroundColor: '#EF4444',
           opacity: dotOpacity,
@@ -1461,9 +1466,9 @@ export const CameraRecChannelBadge = ({ label, frame, fps, isDark = true }) => {
       <span
         style={{
           fontFamily: "'Consolas', 'Courier New', 'Segoe UI', monospace",
-          fontSize: 22,
+          fontSize,
           fontWeight: 900,
-          letterSpacing: '0.12em',
+          letterSpacing: '0.10em',
           color: fg,
           lineHeight: 1,
           whiteSpace: 'nowrap'
@@ -1509,12 +1514,14 @@ export const StoryboardVideo = (props) => {
         </Sequence>
       ))}
 
-      {/* Sol üst kamera REC tarzı kanal/sayfa etiketi (tüm V1 & V2 videolarda) */}
+      {/* Sol üst kamera REC tarzı kanal/sayfa etiketi (V2'de >= 36px & üst platform güvenli alanında) */}
       <CameraRecChannelBadge
         label={channelRecLabel}
         frame={frame}
         fps={fps}
         isDark={theme && theme.is_dark !== false}
+        badgeConfig={props && props.channelBadge}
+        enhanced={visualVersion === 'v2' && (!props || props.layoutEnhanced !== false)}
       />
     </AbsoluteFill>
   );

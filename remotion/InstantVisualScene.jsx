@@ -51,11 +51,24 @@ export const SPATIAL_ZONE_RECTS = Object.freeze({
   full_span: Object.freeze({ left: 22, top: 32, width: 856, height: 725 })
 });
 
-const resolveZoneRect = (position) => {
+export const ENHANCED_ARCHETYPE_RECTS = Object.freeze({
+  hero_large: Object.freeze({ left: 10, top: 72, width: 884, height: 1010 }),
+  split_compare: Object.freeze({ left: 10, top: 76, width: 884, height: 1120 }),
+  center_number: Object.freeze({ left: 16, top: 90, width: 872, height: 1090 }),
+  bubble_duel: Object.freeze({ left: 10, top: 74, width: 884, height: 1150 })
+});
+
+const resolveZoneRect = (position, layoutArchetype, layoutEnhanced) => {
   const key = String(position || '').trim().toLowerCase();
+  if (layoutEnhanced && layoutArchetype === 'hero_large' && (key === 'center_hero' || key === 'full_span')) {
+    return ENHANCED_ARCHETYPE_RECTS.hero_large;
+  }
+  if (layoutEnhanced && (layoutArchetype === 'split_compare' || layoutArchetype === 'center_number' || layoutArchetype === 'bubble_duel') && key === 'center_hero') {
+    return ENHANCED_ARCHETYPE_RECTS[layoutArchetype];
+  }
   if (SPATIAL_ZONE_RECTS[key]) return SPATIAL_ZONE_RECTS[key];
   if (key === 'lower_stage') return SPATIAL_ZONE_RECTS.lower_center;
-  return SPATIAL_ZONE_RECTS.center_hero;
+  return layoutEnhanced ? ENHANCED_ARCHETYPE_RECTS.hero_large : SPATIAL_ZONE_RECTS.center_hero;
 };
 
 const computeNodeEntrance = (action, enterPop, t, alreadyOnStage) => {
@@ -332,21 +345,36 @@ export const InstantVisualScene = ({
   const persistentNodes = enteredCues.slice(-3);
   const activeCue = cues[activeIdx] || cues[0];
   const isSoloStage = persistentNodes.length === 1;
-  const activeRect = isSoloStage ? SPATIAL_ZONE_RECTS.center_hero : resolveZoneRect(activeCue.position);
+  const layoutArchetype = String(block.layout_archetype || 'constellation_diagonal');
+  const layoutEnhanced = block.layout_enhanced !== false;
+  const charScaleCfg = Math.max(0.8, Math.min(2.2, Number(block.character_scale) || 1.5));
+  const charMode = String(block.character_mode || 'reactor');
+  const activeRect = isSoloStage
+    ? (layoutEnhanced ? ENHANCED_ARCHETYPE_RECTS.hero_large : SPATIAL_ZONE_RECTS.center_hero)
+    : resolveZoneRect(activeCue.position, layoutArchetype, layoutEnhanced);
   const activeLocalF = Math.max(0, frame - (activeCue.enterFrame || 0));
   const activeCx = activeRect.left + activeRect.width * 0.5;
   const activeCy = activeRect.top + activeRect.height * 0.5;
 
-  // Anlatıcı Rehber Karakter konumu (telefon ekranında iri, ifadeli ve net · 444x520)
-  // Görsellerle (mid_left/mid_right/lower_center) ve alt altyazıyla (y=1445) çakışmaz; sağ güvenli bölge (<=960) korunur.
-  const layoutArchetype = String(block.layout_archetype || 'constellation_diagonal');
+  // Anlatıcı Rehber / Reactor Karakter konumu (config: character.scale >= 1.5, boş sağ yarıyı dengeli kullanır;
+  // büyük veri görseliyle çakışıyorsa küçülür veya gizlenir).
   const charVariant = String(block.character_variant || 'classic_beanie');
   const leftLowerBusy = persistentNodes.some((n) => n.position === 'mid_left');
   const lowerRightBusy = persistentNodes.some((n) => n.position === 'lower_center' || n.position === 'lower_stage');
-  const preferRightHost = layoutArchetype === 'cascade_right' || layoutArchetype === 'editorial_magazine';
-  const charRect = !lowerRightBusy && (leftLowerBusy || (preferRightHost && persistentNodes.length <= 2))
+  const preferRightHost = layoutArchetype === 'cascade_right' || layoutArchetype === 'editorial_magazine' || layoutArchetype === 'hero_large';
+  const baseCharRect = !lowerRightBusy && (leftLowerBusy || (preferRightHost && persistentNodes.length <= 2))
     ? CHARACTER_GUIDE_BOUNDS.rightSide
     : CHARACTER_GUIDE_BOUNDS.leftSide;
+  const enhancedCharW = layoutEnhanced ? Math.min(540, Math.round(baseCharRect.width * Math.min(1.22, charScaleCfg * 0.8))) : baseCharRect.width;
+  const enhancedCharH = layoutEnhanced ? Math.min(680, Math.round(baseCharRect.height * Math.min(1.30, charScaleCfg * 0.86))) : baseCharRect.height;
+  const charRect = layoutEnhanced
+    ? {
+      left: baseCharRect === CHARACTER_GUIDE_BOUNDS.rightSide ? (STAGE_CANVAS_BOUNDS.width - enhancedCharW) : 0,
+      top: Math.max(620, STAGE_CANVAS_BOUNDS.height - enhancedCharH - 8),
+      width: enhancedCharW,
+      height: enhancedCharH
+    }
+    : baseCharRect;
   const charCenterX = charRect.left + charRect.width * 0.5;
   const faceFlipX = activeCx < charCenterX ? -1 : 1;
 
@@ -426,31 +454,94 @@ export const InstantVisualScene = ({
             isDark={isDark}
           />
         ) : isActiveDataVisual ? (
-          /* VERİ & ANAHTAR KELİME GÖRSEL KARTI (number_card / compare_bars / word_card / ab_bubbles / steps / before_after) */
-          <div
-            style={{
-              position: 'absolute',
-              left: 10,
-              top: 28,
-              width: safeW - 20,
-              height: 920,
-              zIndex: 6
-            }}
-          >
-            <DataVisualCard
-              visualType={activeCue.visual_type}
-              data={activeCue.data}
-              frame={activeLocalF}
-              fps={fps}
-              accent={activeCue.color || accent}
-              secondary={activeCue.secondaryColor || secondary}
-              hlBg={hlBg}
-              hlText={hlText}
-              isDark={isDark}
-            />
-          </div>
+          /* VERİ & ANAHTAR KELİME GÖRSEL KARTI — Tam ekran (y: 170..1360) sıfır boş sağ yarı + opsiyonel çakışmasız reactor */
+          <>
+            <div
+              style={{
+                position: 'absolute',
+                left: 8,
+                top: 76,
+                width: safeW - 16,
+                height: layoutEnhanced ? 1140 : 920,
+                zIndex: 6
+              }}
+            >
+              <DataVisualCard
+                visualType={activeCue.visual_type}
+                data={activeCue.data}
+                frame={activeLocalF}
+                fps={fps}
+                accent={activeCue.color || accent}
+                secondary={activeCue.secondaryColor || secondary}
+                hlBg={hlBg}
+                hlText={hlText}
+                isDark={isDark}
+              />
+            </div>
+            {/* Reactor karakter: büyük veri kartıyla (ab_bubbles / word_card) çakışıyorsa gizlenir; diğerlerinde köşede kompakt tepki */}
+            {layoutEnhanced && charMode === 'reactor' && activeCue.visual_type !== 'ab_bubbles' && activeCue.visual_type !== 'word_card' && (
+              <div
+                style={{
+                  position: 'absolute',
+                  right: 12,
+                  bottom: 12,
+                  width: 196,
+                  height: 196,
+                  borderRadius: '50%',
+                  border: `4px solid ${accent}`,
+                  background: isDark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.95)',
+                  overflow: 'hidden',
+                  boxShadow: `0 14px 34px rgba(2, 6, 23, 0.45)`,
+                  zIndex: 8
+                }}
+              >
+                <IllustrationMotif
+                  motif="character"
+                  frame={frame}
+                  fps={fps}
+                  accent={accent}
+                  secondary={secondary}
+                  emotion={charEmotion}
+                  pose={charPose}
+                  characterVariant={charVariant}
+                />
+              </div>
+            )}
+          </>
         ) : (
           <>
+            {/* Gelişmiş tam-ekran sahne çerçevesi: üst + orta + alt-sağ boşluğu azaltır, görsel ile altyazı mesafesini daraltır */}
+            {layoutEnhanced && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 72,
+                  width: safeW,
+                  height: STAGE_CANVAS_BOUNDS.height - 80,
+                  borderRadius: 42,
+                  background: isDark
+                    ? `linear-gradient(155deg, ${accent}22 0%, rgba(15, 23, 42, 0.56) 46%, ${secondary}24 100%)`
+                    : `linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, ${accent}18 55%, ${secondary}1E 100%)`,
+                  border: `3px solid ${accent}48`,
+                  boxShadow: `inset 0 0 80px ${accent}1F`,
+                  overflow: 'hidden',
+                  pointerEvents: 'none',
+                  zIndex: 0
+                }}
+              >
+                <svg viewBox="0 0 904 1240" width="100%" height="100%" style={{ position: 'absolute', inset: 0, opacity: isDark ? 0.34 : 0.24 }}>
+                  <defs>
+                    <pattern id="stageRichMesh" width="64" height="64" patternUnits="userSpaceOnUse">
+                      <path d="M 64 0 L 0 0 0 64" fill="none" stroke={accent} strokeWidth="2" />
+                    </pattern>
+                  </defs>
+                  <rect width="904" height="1240" fill="url(#stageRichMesh)" />
+                  <circle cx="220" cy="340" r="240" fill={accent} opacity="0.22" />
+                  <circle cx="710" cy="960" r="280" fill={secondary} opacity="0.22" />
+                </svg>
+              </div>
+            )}
             {/* Yalnızca senaryo aksiyonuna özel kısa efekt */}
             <SemanticActionFx
               action={activeCue.action}
@@ -497,7 +588,9 @@ export const InstantVisualScene = ({
             {persistentNodes.map((node) => {
               const isCurrent = node.index === activeCue.index;
               const isSolo = persistentNodes.length === 1;
-              const nodeRect = isSolo ? SPATIAL_ZONE_RECTS.center_hero : resolveZoneRect(node.position);
+              const nodeRect = isSolo
+                ? (layoutEnhanced ? ENHANCED_ARCHETYPE_RECTS.hero_large : SPATIAL_ZONE_RECTS.center_hero)
+                : resolveZoneRect(node.position, layoutArchetype, layoutEnhanced);
               const localF = Math.max(0, frame - (node.enterFrame || 0));
               const enterPop = node.alreadyOnStage
                 ? 1

@@ -36,7 +36,11 @@ const LAYOUT_ARCHETYPES = Object.freeze([
   'spotlight_tower',
   'cascade_right',
   'hub_and_orbit',
-  'editorial_magazine'
+  'editorial_magazine',
+  'hero_large',
+  'split_compare',
+  'center_number',
+  'bubble_duel'
 ]);
 
 const HIGHLIGHT_STYLES = Object.freeze([

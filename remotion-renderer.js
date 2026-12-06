@@ -731,6 +731,16 @@ function buildRemotionProps(storyboard, opts) {
     eventAnimationMode: options.eventAnimationMode
   });
   const eventAnimationMode = noHostCharacter;
+  const cfg = options.docConfig || docConfig.loadDocConfig();
+  const layoutEnhanced = options.layoutEnhanced !== undefined ? Boolean(options.layoutEnhanced) : cfg.layout_enhanced;
+  const characterConfig = Object.assign(
+    { scale: cfg.character.scale, mode: cfg.character.mode },
+    options.characterConfig || {}
+  );
+  const channelBadge = Object.assign(
+    { fontSize: cfg.channel_badge.fontSize, topOffset: cfg.channel_badge.topOffset, leftOffset: cfg.channel_badge.leftOffset },
+    options.channelBadge || {}
+  );
   const channelRecLabel = resolveChannelRecLabel(
     options.channelRecLabel ? (options.channel || alignedSb.channel) : (options.nicheId || alignedSb.niche_id || options.channel || alignedSb.channel),
     options.channelRecLabel || options.pageLabel
@@ -1089,6 +1099,9 @@ function buildRemotionProps(storyboard, opts) {
       highlight_text: theme.highlight_text,
       character_variant: noHostCharacter ? '' : characterVariant,
       layout_archetype: layoutArchetype,
+      layout_enhanced: layoutEnhanced,
+      character_scale: characterConfig.scale,
+      character_mode: characterConfig.mode,
       hero_word: heroWord,
       hook_visual: hookVisual,
       data_visuals_enabled: dataVisualsOn,
@@ -1110,6 +1123,9 @@ function buildRemotionProps(storyboard, opts) {
     noHostCharacter,
     eventAnimationMode,
     channelRecLabel,
+    channelBadge,
+    layoutEnhanced,
+    characterConfig,
     characterVariant: noHostCharacter ? '' : characterVariant,
     layoutArchetype,
     totalFrames,
@@ -1201,6 +1217,9 @@ async function renderRemotionStoryboard(opts) {
     noHostCharacter: built.noHostCharacter,
     eventAnimationMode: built.eventAnimationMode,
     channelRecLabel: built.channelRecLabel,
+    channelBadge: built.channelBadge,
+    layoutEnhanced: built.layoutEnhanced,
+    characterConfig: built.characterConfig,
     characterVariant: built.characterVariant,
     layoutArchetype: built.layoutArchetype,
     totalFrames: built.totalFrames,
@@ -1286,6 +1305,9 @@ async function renderRemotionStillJpg(opts) {
     noHostCharacter: built.noHostCharacter,
     eventAnimationMode: built.eventAnimationMode,
     channelRecLabel: built.channelRecLabel,
+    channelBadge: built.channelBadge,
+    layoutEnhanced: built.layoutEnhanced,
+    characterConfig: built.characterConfig,
     characterVariant: built.characterVariant,
     layoutArchetype: built.layoutArchetype,
     totalFrames: built.totalFrames,
