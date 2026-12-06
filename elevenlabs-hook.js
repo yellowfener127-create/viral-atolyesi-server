@@ -347,33 +347,50 @@ async function synthesizeHookAligned(input) {
     const filePath = path.join(outDir, fileName);
     const url = `${TTS_URL}/${encodeURIComponent(voiceId)}/with-timestamps?output_format=${OUTPUT_FORMAT}`;
 
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'xi-api-key': apiKey,
-        'Content-Type': 'application/json',
-        Accept: 'application/json'
-      },
-      body: JSON.stringify({
-        text,
-        model_id: modelId,
-        voice_settings: normalizeVoiceSettingsForModel(HOOK_VOICE_SETTINGS, modelId)
-      }),
-      signal: AbortSignal.timeout(30000)
-    });
+    let data = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'xi-api-key': apiKey,
+            'Content-Type': 'application/json',
+            Accept: 'application/json'
+          },
+          body: JSON.stringify({
+            text,
+            model_id: modelId,
+            voice_settings: normalizeVoiceSettingsForModel(HOOK_VOICE_SETTINGS, modelId)
+          }),
+          signal: AbortSignal.timeout(30000)
+        });
 
-    if (!res.ok) {
-      const detail = await readErrorBody(res);
-      console.warn(`[elevenlabs] http=${detail.status} detail.status=${detail.detailStatus || '-'} detail.message=${detail.detailMessage || detail.text} model_id=${modelId} anahtar=****${String(apiKey).slice(-4)}`);
-      throw new ElevenLabsHookError(`ElevenLabs ${detail.status}: ${detail.text}`, {
-        status: detail.status,
-        detailStatus: detail.detailStatus,
-        detailMessage: detail.detailMessage
-      });
+        if (!res.ok) {
+          const detail = await readErrorBody(res);
+          console.warn(`[elevenlabs] http=${detail.status} detail.status=${detail.detailStatus || '-'} detail.message=${detail.detailMessage || detail.text} model_id=${modelId} anahtar=****${String(apiKey).slice(-4)}`);
+          const error = new ElevenLabsHookError(`ElevenLabs ${detail.status}: ${detail.text}`, {
+            status: detail.status,
+            detailStatus: detail.detailStatus,
+            detailMessage: detail.detailMessage
+          });
+          const retry = detail.status === 429 || detail.status >= 500;
+          const quota = /quota|credits remaining|exceeds your quota/i.test(detail.text);
+          if (!retry || quota || attempt === 2) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
+          continue;
+        }
+        data = await res.json();
+        break;
+      } catch (err) {
+        if (err instanceof ElevenLabsHookError) throw err;
+        if (attempt < 2 && isTransientNetworkError(err)) {
+          await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
+          continue;
+        }
+        throw err;
+      }
     }
-
-    const data = await res.json();
-    const audio = Buffer.from(String(data.audio_base64 || ''), 'base64');
+    const audio = Buffer.from(String((data && data.audio_base64) || ''), 'base64');
     if (audio.length < 64) {
       throw new ElevenLabsHookError('ElevenLabs boş bir ses dosyası döndürdü.');
     }
@@ -404,12 +421,38 @@ function speechCachePaths(text, voiceId, modelId, settings) {
   return { dir, mp3: path.join(dir, `${hash}.mp3`), json: path.join(dir, `${hash}.json`) };
 }
 
+function isTransientNetworkError(err) {
+  const msg = String((err && err.message) || err || '');
+  const code = String((err && (err.code || (err.cause && err.cause.code))) || '');
+  const name = String((err && err.name) || '');
+  if (name === 'TimeoutError' || name === 'AbortError') return true;
+  return /terminated|fetch failed|econnreset|etimedout|epipe|socket|other side closed|und_err|network|aborted|premature close/i.test(`${msg} ${code}`);
+}
+
 async function checkElevenCredits(apiKey, needed) {
   const key = resolveSpeechApiKey(apiKey);
-  const res = await fetch('https://api.elevenlabs.io/v1/user/subscription', {
-    headers: { 'xi-api-key': key, Accept: 'application/json' },
-    signal: AbortSignal.timeout(15000)
-  });
+  let res = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      res = await fetch('https://api.elevenlabs.io/v1/user/subscription', {
+        headers: { 'xi-api-key': key, Accept: 'application/json' },
+        signal: AbortSignal.timeout(15000)
+      });
+      break;
+    } catch (err) {
+      if (attempt < 2 && isTransientNetworkError(err)) {
+        console.warn(`[elevenlabs] kredi kontrolü geçici bağlantı hatası (deneme ${attempt + 1}/3): ${err && err.message}`);
+        await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+        continue;
+      }
+      if (isTransientNetworkError(err)) {
+        console.warn(`[elevenlabs] kredi ön-kontrolü ağ nedeniyle atlandı, TTS adımı devam ediyor: ${err && err.message}`);
+        return;
+      }
+      throw err;
+    }
+  }
+  if (!res) return;
   if (res.status === 401) throw new ElevenLabsHookError('ElevenLabs anahtarı geçersiz.', { status: 401 });
   if (!res.ok) return;
   const data = await res.json().catch(() => ({}));
@@ -447,8 +490,10 @@ async function synthesizeSpeechAligned(input) {
     }
     const url = `${TTS_URL}/${encodeURIComponent(voiceId)}/with-timestamps?output_format=${OUTPUT_FORMAT}`;
     let lastError = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const maxAttempts = 4;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       let res;
+      let data;
       try {
         res = await fetch(url, {
           method: 'POST',
@@ -464,33 +509,37 @@ async function synthesizeSpeechAligned(input) {
           }),
           signal: AbortSignal.timeout(90000)
         });
+        if (!res.ok) {
+          const detail = await readErrorBody(res);
+          console.warn(`[elevenlabs] http=${detail.status} detail.status=${detail.detailStatus || '-'} detail.message=${detail.detailMessage || detail.text} model_id=${modelId} anahtar=****${String(apiKey).slice(-4)}`);
+          const error = new ElevenLabsHookError(`ElevenLabs ${detail.status}: ${detail.text}`, {
+            status: detail.status,
+            detailStatus: detail.detailStatus,
+            detailMessage: detail.detailMessage
+          });
+          const retry = detail.status === 429 || detail.status >= 500;
+          const quota = /quota|credits remaining|exceeds your quota/i.test(detail.text);
+          if (!retry || quota || attempt === maxAttempts - 1) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
+          lastError = error;
+          continue;
+        }
+        // res.json() stream okumasını da retry bloğu içinde tut — bağlantı ortada kesilirse (terminated) otomatik yeniden dener!
+        data = await res.json();
       } catch (err) {
-        lastError = err && err.name === 'TimeoutError'
-          ? new ElevenLabsHookError('ElevenLabs 90 saniye içinde yanıt vermedi.')
-          : new ElevenLabsHookError(err && err.message ? err.message : 'Ses üretilemedi.');
-        if (attempt < 2) {
+        if (err instanceof ElevenLabsHookError) throw err;
+        const msg = err && err.name === 'TimeoutError'
+          ? 'ElevenLabs 90 saniye içinde yanıt vermedi.'
+          : (err && err.message ? err.message : 'Ses üretilemedi.');
+        lastError = new ElevenLabsHookError(msg);
+        if (attempt < maxAttempts - 1 && isTransientNetworkError(err)) {
+          console.warn(`[elevenlabs] geçici ağ/akış kesintisi (deneme ${attempt + 1}/${maxAttempts}): ${msg}`);
           await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
           continue;
         }
         throw lastError;
       }
-      if (!res.ok) {
-        const detail = await readErrorBody(res);
-        console.warn(`[elevenlabs] http=${detail.status} detail.status=${detail.detailStatus || '-'} detail.message=${detail.detailMessage || detail.text} model_id=${modelId} anahtar=****${String(apiKey).slice(-4)}`);
-        const error = new ElevenLabsHookError(`ElevenLabs ${detail.status}: ${detail.text}`, {
-          status: detail.status,
-          detailStatus: detail.detailStatus,
-          detailMessage: detail.detailMessage
-        });
-        const retry = detail.status === 429 || detail.status >= 500;
-        const quota = /quota|credits remaining|exceeds your quota/i.test(detail.text);
-        if (!retry || quota || attempt === 2) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
-        lastError = error;
-        continue;
-      }
-      const data = await res.json();
-      const audio = Buffer.from(String(data.audio_base64 || ''), 'base64');
+      const audio = Buffer.from(String((data && data.audio_base64) || ''), 'base64');
       if (audio.length < 64) throw new ElevenLabsHookError('ElevenLabs boş bir ses dosyası döndürdü.');
       await fs.promises.mkdir(outDir, { recursive: true });
       await fs.promises.writeFile(filePath, audio);
