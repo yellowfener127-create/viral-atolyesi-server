@@ -23,15 +23,22 @@ function clip(text, max) {
 
 function buildMetadata({ channel, topic, bible, scriptWords, hookVariants, sources, graphicLanguage, topicTags }) {
   const title = clip(topic || (bible && bible.logline) || channel, 80);
-  const description = clip(
+  const isTherapy = String(channel || '').trim().toLowerCase() === 'therapy';
+  const therapyNote = 'Informational only — not medical or psychological advice. Source: peer-reviewed research summary.';
+  const baseDesc = clip(
     (bible && bible.logline) || topic || '',
     180
   );
-  const tags = topicHashtags(`${title} ${description}`, topicTags);
+  const description = isTherapy
+    ? clip(baseDesc ? `${baseDesc} (${therapyNote})` : therapyNote, 260)
+    : baseDesc;
+  const tags = topicHashtags(`${title} ${baseDesc}`, topicTags);
   return {
     channel,
     title,
     description,
+    informational_disclaimer: isTherapy ? therapyNote : '',
+    source_hint: isTherapy ? ((Array.isArray(sources) && sources.length) ? sources[0] : 'Peer-reviewed cognitive / behavioral research summary') : '',
     hashtags: tags.slice(0, 5),
     platforms: {
       reels: { caption: `${title} ${tags.join(' ')}`.trim() },

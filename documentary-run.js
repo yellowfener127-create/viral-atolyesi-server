@@ -21,6 +21,7 @@ const voiceTempoPlan = require('./voice-tempo-plan');
 const artDirector = require('./art-director');
 const profileCover = require('./profile-cover');
 const audioPacing = require('./audio-pacing');
+const claimsCritic = require('./claims-critic');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -350,6 +351,27 @@ async function produceRecipe(opts, config, deps) {
         const msg = String(err && err.message || 'görsel hikâye senaryosu').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 160);
         console.warn(`[belgesel] görsel hikâye senaryosu atlandı: ${msg}`);
       }
+    }
+  }
+
+  // 1.5) Doğruluk & claims.json / düşük-temperature Critic kontrolü (Stüdyodan gelen 5 sahneyi değiştirmez, yalnızca raporlar)
+  let claimsCriticReport = null;
+  if (config.claims_critic !== false) {
+    try {
+      const fullNarrationText = plan.scenes.map((sc) => sc.narration).join(' ');
+      claimsCriticReport = await claimsCritic.runClaimsCritic({
+        narration: fullNarrationText,
+        hookText: plan.scenes[0] && plan.scenes[0].narration,
+        hookVisual: builtStoryboard && builtStoryboard.hook_visual,
+        channel: selected,
+        sources: Array.isArray(opts.sources) ? opts.sources : [],
+        fromStudio: Boolean(opts.scriptScenes || opts.authorDraft),
+        apiKey: opts.geminiKey,
+        askJson: deps.askGeminiJson
+      });
+      claimsCritic.saveClaimsArtifacts(dir, claimsCriticReport);
+    } catch (err) {
+      console.warn(`[belgesel] claims critic atlandı: ${String(err && err.message || '').slice(0, 120)}`);
     }
   }
 

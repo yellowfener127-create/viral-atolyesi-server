@@ -35,6 +35,7 @@ const visualStoryboard = require('./visual-storyboard');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
+const claimsCritic = require('./claims-critic');
 const artDirector = require('./art-director');
 const docKeys = require('./documentary-keys');
 const { listJobs } = require('./documentary-job');
@@ -2743,6 +2744,37 @@ app.post('/api/visual-storyboard', async (req, res) => {
   } catch (e) {
     const code = e && e.statusCode ? e.statusCode : 500;
     return res.status(code).json({ error: (e && e.message) ? e.message : 'Görsel hikâye senaryosu oluşturulamadı.' });
+  }
+});
+
+app.post('/api/claims-critic', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const scenes = Array.isArray(body.scenes) ? body.scenes : [];
+    const narration = String(body.narration || scenes.map((s) => (typeof s === 'string' ? s : (s && s.narration) || '')).join(' ')).trim();
+    if (!narration) {
+      return res.status(400).json({ error: 'Doğruluk kontrolü için anlatım metni veya sahne listesi gerekli.' });
+    }
+    let channel = 'therapy';
+    try {
+      channel = documentaryFactory.resolveDocChannel(body.channel || 'therapy');
+    } catch {
+      channel = 'therapy';
+    }
+    const geminiKey = resolveGeminiKey(body.gemini_api_key || body.api_key || '');
+    const result = await claimsCritic.runClaimsCritic({
+      narration,
+      hookText: String(body.hook_text || (scenes[0] && (typeof scenes[0] === 'string' ? scenes[0] : scenes[0].narration)) || ''),
+      hookVisual: String(body.hook_visual || ''),
+      channel,
+      sources: Array.isArray(body.sources) ? body.sources : [],
+      fromStudio: body.from_studio !== false,
+      apiKey: geminiKey,
+      askJson: documentaryFactory.askGeminiJson
+    });
+    return res.json({ ok: true, critic: result });
+  } catch (e) {
+    return res.status(500).json({ error: (e && e.message) ? e.message : 'Doğruluk kontrolü yapılamadı.' });
   }
 });
 

@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const claimsCritic = require('./claims-critic');
 
 const DREAM_MARKS = [
   'it was a dream', 'it was all a dream', 'he woke up', 'she woke up',
@@ -191,6 +192,7 @@ function scriptPrompt(bible, language, shotsPerScene, note, opts) {
       : 'Aim for 80 to 90 spoken words. Stay between 75 and 100.',
     'The close pays off the hook. A dream, a coincidence, or an unexplained event cannot be the answer.',
     'A number, year, or proper name must be a claim. Disputed or legendary claims use "one theory holds" or "a legend says". Debunked claims are not stated as fact. The final line is a concrete conclusion, not a slogan.',
+    claimsCritic.buildClaimsGuardPromptRules(opts && opts.channel),
     variationBlock,
     note ? `Fix: ${note}` : '',
     `Bible: ${JSON.stringify(bible)}`

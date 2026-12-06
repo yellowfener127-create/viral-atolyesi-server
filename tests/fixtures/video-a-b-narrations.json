@@ -1,0 +1,38 @@
+{
+  "videoA": {
+    "id": "video_a_brain_energy",
+    "channel": "therapy",
+    "topic": "Why can thinking leave you physically exhausted?",
+    "hook_visual_bad": "prism_light",
+    "hook_visual_good": "battery_charge",
+    "scenes": [
+      { "narration": "Why can thinking leave you physically exhausted?" },
+      { "narration": "Your brain makes up just two percent of your body weight yet burns roughly twenty percent of your energy." },
+      { "narration": "Even while you rest, it sends nonstop signals that keep breathing and focus alive." },
+      { "narration": "Mental work is physical work. Pushing on without breaks slowly drains focus and calm." },
+      { "narration": "A five-minute quiet pause gives your busiest organ the reset it needs." }
+    ],
+    "expected_critic_issues": ["causal_leap", "unanswered_hook"],
+    "verified_sources": [
+      "Raichle, M. E., & Gusnard, D. A. (2002). Appraising the brain's energy budget. PNAS, 99(16), 10237-10239.",
+      "Wiehler, A., Branzoli, F., Adanyeguh, I., Mochel, F., & Pessiglione, M. (2022). A neuro-metabolic account of why daylong cognitive work alters the control of economic decisions. Current Biology, 32(16), 3564-3575."
+    ]
+  },
+  "videoB": {
+    "id": "video_b_because_study",
+    "channel": "therapy",
+    "topic": "One ordinary word quietly makes people say yes almost every single time.",
+    "hook_visual_good": "word_speech",
+    "scenes": [
+      { "narration": "One ordinary word quietly makes people say yes almost every single time. Adding one word to a request lifts yes percent from sixty to ninety-three." },
+      { "narration": "In a famous copy-line study, people got ahead simply by adding the word because." },
+      { "narration": "Even an obvious reason like because I need copies worked as well as a real emergency." },
+      { "narration": "Our brain hears because as a fairness signal and relaxes resistance before analyzing the logic." },
+      { "narration": "Next time you ask a favor, use a short because and watch how fast people agree." }
+    ],
+    "expected_critic_issues": ["overclaim", "missing_caveat"],
+    "verified_sources": [
+      "Langer, E. J., Blank, A., & Chanowitz, B. (1978). The mindlessness of ostensibly thoughtful action: The role of 'placebic' information in interpersonal interaction. Journal of Personality and Social Psychology, 36(6), 635-642."
+    ]
+  }
+}
