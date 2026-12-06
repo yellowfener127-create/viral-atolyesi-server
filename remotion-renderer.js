@@ -536,13 +536,45 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       isLastBlock: Boolean(options.isLastBlock)
     });
 
-  const count = Math.max(2, Math.min(4, baseCues.length));
+  const tempoPacingOn = options.tempoPacing !== undefined
+    ? Boolean(options.tempoPacing)
+    : docConfig.loadDocConfig().tempo_pacing;
+  const maxCuesForDur = tempoPacingOn
+    ? Math.max(4, Math.min(8, Math.ceil((totalF / Math.max(1, fps)) / 2.7)))
+    : 4;
+  let workingCues = [...baseCues];
+  // Uzun bloklarda (örn. 12 sn) aynı nesne 3 sn'den uzun statik kalmasın diye taze vuruşlarla doldur
+  const neededForStaticLimit = tempoPacingOn ? Math.ceil((totalF / Math.max(1, fps)) / 2.8) : 0;
+  if (tempoPacingOn && workingCues.length < neededForStaticLimit) {
+    const extraNeeded = Math.min(maxCuesForDur, neededForStaticLimit) - workingCues.length;
+    const wordsAll = (tokList.map((t) => t.word).join(' ') || options.bodyText || '').split(/\s+/).filter(Boolean);
+    for (let e = 0; e < extraNeeded; e++) {
+      const idxTotal = workingCues.length;
+      const ratio = Number(((idxTotal) / maxCuesForDur).toFixed(2));
+      const sliceStart = Math.floor((wordsAll.length * idxTotal) / maxCuesForDur);
+      const phrase = wordsAll.slice(sliceStart, sliceStart + 4).join(' ') || `beat ${idxTotal + 1}`;
+      workingCues.push({
+        trigger_phrase: phrase,
+        visual_type: 'svg_metaphor',
+        visual_subject: GLOBAL_FRESH_SUBJECT_POOL[((options.blockIndex || 0) * 5 + idxTotal) % GLOBAL_FRESH_SUBJECT_POOL.length],
+        data: null,
+        container_style: idxTotal % 2 === 0 ? 'free_floating' : 'subtle_halo',
+        action: idxTotal % 2 === 0 ? 'swoosh_enter' : 'morph_burst',
+        position: 'center_hero',
+        callout_text: '',
+        persist_on_stage: true,
+        enter_ratio: ratio,
+        exit_ratio: 1.0
+      });
+    }
+  }
+  const count = Math.max(2, Math.min(maxCuesForDur, workingCues.length));
   const minSpan = Math.min(18, Math.max(10, Math.floor(totalF / Math.max(2, count))));
   const starts = [];
   let tokenCursor = 0;
 
   for (let i = 0; i < count; i++) {
-    const cue = baseCues[i] || {};
+    const cue = workingCues[i] || {};
     const isDataCue = Boolean(dataVisualsOn && cue.visual_type && cue.visual_type !== 'svg_metaphor');
     const phraseNorms = String(cue.trigger_phrase || '')
       .split(/\s+/)
@@ -615,7 +647,7 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
   let prevZone = '';
   const blockUsedSubjects = new Set();
 
-  return baseCues.slice(0, count).map((cue, idx) => {
+  return workingCues.slice(0, count).map((cue, idx) => {
     const enterFrame = starts[idx];
     const exitFrame = idx === count - 1 ? totalF : starts[idx + 1];
     let subject = String(cue.visual_subject || '').trim().toLowerCase();
@@ -681,6 +713,89 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
 }
 
 /**
+ * Ardışık iki görsel olay arasının <= 2.5 sn kalmasını garanti eden micro_events üretici:
+ * yeni öğe girişleri arasındaki > 2.2 sn'lik boşluklara kilit kelime punch-in (0.25 sn),
+ * kamera itmesi veya karakter tepki pozu olayı yerleştirir.
+ */
+function buildVisualMicroEvents(instantVisuals, tokens, durationInFrames, fps, rawMicroEvents) {
+  const safeFps = Math.max(24, Number(fps) || FPS);
+  const totalF = Math.max(15, Number(durationInFrames) || 60);
+  const maxGapF = Math.round(safeFps * 2.35); // <= 2.5s hedefine güvenli pay
+  const punchDurF = Math.max(6, Math.round(safeFps * 0.25)); // 0.25 sn punch-in
+  const events = [];
+
+  // 1) Storyboard Pass 2'den gelen micro_events
+  if (Array.isArray(rawMicroEvents)) {
+    for (const me of rawMicroEvents) {
+      const f = Math.round(Math.max(0.05, Math.min(0.95, Number(me.at_ratio) || 0.5)) * totalF);
+      events.push({
+        frame: f,
+        durationFrames: punchDurF,
+        kind: String(me.kind || 'punch_in'),
+        target_word: String(me.target_word || '')
+      });
+    }
+  }
+
+  // 2) Kilit vurgulu kelimelerde 0.25s punch-in (scale 1.00 -> 1.12)
+  const hlToks = (Array.isArray(tokens) ? tokens : []).filter((t) => t && t.isHighlighted && Number.isFinite(t.spokenFrame));
+  for (const ht of hlToks) {
+    if (!events.some((ev) => Math.abs(ev.frame - ht.spokenFrame) < Math.round(safeFps * 0.6))) {
+      events.push({
+        frame: Math.max(2, Math.min(totalF - punchDurF, ht.spokenFrame)),
+        durationFrames: punchDurF,
+        kind: 'punch_in',
+        target_word: String(ht.word || '')
+      });
+    }
+  }
+
+  // 3) Görsel olaylar arası boşluğu (cue girişleri + micro_events) <= 2.5s sınırına sıkıştır
+  const cueFrames = (Array.isArray(instantVisuals) ? instantVisuals : []).map((c) => Number(c.enterFrame) || 0);
+  const kinds = ['punch_in', 'camera_push', 'emphasis_pulse', 'pose_shift'];
+  let guard = 0;
+  while (guard++ < 16) {
+    const anchors = [...new Set([0, ...cueFrames, ...events.map((e) => e.frame), totalF])].sort((a, b) => a - b);
+    let inserted = false;
+    for (let i = 1; i < anchors.length; i++) {
+      const gap = anchors[i] - anchors[i - 1];
+      if (gap > maxGapF) {
+        const mid = Math.round(anchors[i - 1] + Math.min(maxGapF * 0.85, gap * 0.5));
+        events.push({
+          frame: Math.max(2, Math.min(totalF - 4, mid)),
+          durationFrames: punchDurF,
+          kind: kinds[events.length % kinds.length],
+          target_word: ''
+        });
+        inserted = true;
+        break;
+      }
+    }
+    if (!inserted) break;
+  }
+
+  return events.sort((a, b) => a.frame - b.frame);
+}
+
+function computeMaxVisualEventIntervalSec(block, fps) {
+  const safeFps = Math.max(24, Number(fps) || FPS);
+  const totalF = Math.max(15, Number(block && block.durationInFrames) || 60);
+  const cueFrames = Array.isArray(block && block.instantVisuals)
+    ? block.instantVisuals.map((c) => Number(c.enterFrame) || 0)
+    : [];
+  const microFrames = Array.isArray(block && block.microEvents)
+    ? block.microEvents.map((e) => Number(e.frame) || 0)
+    : [];
+  const anchors = [...new Set([0, ...cueFrames, ...microFrames, totalF])].sort((a, b) => a - b);
+  let maxGap = 0;
+  for (let i = 1; i < anchors.length; i++) {
+    const g = anchors[i] - anchors[i - 1];
+    if (g > maxGap) maxGap = g;
+  }
+  return Math.round((maxGap / safeFps) * 1000) / 1000;
+}
+
+/**
  * Görsel hikâye senaryosunu + seslendirme zamanlamalarını (sceneAudio)
  * 9:16 dikey Remotion bileşen props'larına (fromFrame, durationInFrames, appearFrame, SVG motifler) çevirir.
  */
@@ -733,6 +848,10 @@ function buildRemotionProps(storyboard, opts) {
   const eventAnimationMode = noHostCharacter;
   const cfg = options.docConfig || docConfig.loadDocConfig();
   const layoutEnhanced = options.layoutEnhanced !== undefined ? Boolean(options.layoutEnhanced) : cfg.layout_enhanced;
+  const tempoPacingOn = options.tempoPacing !== undefined ? Boolean(options.tempoPacing) : cfg.tempo_pacing;
+  const hookMode = String(options.hookMode || cfg.hook_mode || 'kinetic_text').trim().toLowerCase() === 'legacy'
+    ? 'legacy'
+    : 'kinetic_text';
   const characterConfig = Object.assign(
     { scale: cfg.character.scale, mode: cfg.character.mode },
     options.characterConfig || {}
@@ -1016,9 +1135,19 @@ function buildRemotionProps(storyboard, opts) {
       globalEnteredSubjects,
       prevBlockAnchor,
       dataVisuals: dataVisualsOn,
+      tempoPacing: tempoPacingOn,
       heroWord,
       hookVisual
     });
+    const rawMicroEvents = Array.isArray(b.micro_events)
+      ? b.micro_events
+      : (Array.isArray(origBlock.micro_events) ? origBlock.micro_events : []);
+    const microEvents = tempoPacingOn
+      ? buildVisualMicroEvents(instantVisuals, tokens, durationInFrames, fps, rawMicroEvents)
+      : [];
+    const hookSentence = idx === 0
+      ? String(bodyText || '').split(/(?<=[.!?])\s+/)[0].trim()
+      : '';
     const lastCueOfBlock = instantVisuals[instantVisuals.length - 1] || null;
     prevBlockAnchor = lastCueOfBlock
       ? {
@@ -1104,12 +1233,17 @@ function buildRemotionProps(storyboard, opts) {
       character_mode: characterConfig.mode,
       hero_word: heroWord,
       hook_visual: hookVisual,
+      hook_mode: hookMode,
+      hook_text: hookSentence,
+      hook_window_frames: Math.round(fps * 2.5),
+      tempo_pacing_enabled: tempoPacingOn,
       data_visuals_enabled: dataVisualsOn,
       highlight_style: theme.highlight_style || emp.style || 'pill_accent',
       tokens,
       phraseChunks,
       visualBeats,
       instantVisuals,
+      microEvents,
       illustrations
     };
   });
@@ -1400,6 +1534,8 @@ module.exports = {
   chunkTokensForKineticFlow,
   buildVisualBeatsForBlock,
   buildInstantVisualTimeline,
+  buildVisualMicroEvents,
+  computeMaxVisualEventIntervalSec,
   buildRemotionProps,
   renderRemotionStoryboard,
   renderRemotionStillJpg,

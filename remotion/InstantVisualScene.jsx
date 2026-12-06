@@ -393,13 +393,48 @@ export const InstantVisualScene = ({
   const safeW = STAGE_CANVAS_BOUNDS.width;
   const isEventDramaMode = Boolean(block.event_animation_mode || block.no_host_character);
   const eventDrama = block.event_drama && typeof block.event_drama === 'object' ? block.event_drama : null;
+  const hookWindowFrames = Math.max(15, Number(block.hook_window_frames) || Math.round(fps * 2.5));
+  const inKineticHookWindow = Boolean(
+    isFirst &&
+    !isEventDramaMode &&
+    String(block.hook_mode || 'kinetic_text') === 'kinetic_text' &&
+    String(block.hook_text || '').trim().length >= 4 &&
+    frame < hookWindowFrames
+  );
   const isActiveDataVisual = Boolean(
+    !inKineticHookWindow &&
     block.data_visuals_enabled !== false &&
     activeCue &&
     activeCue.visual_type &&
     activeCue.visual_type !== 'svg_metaphor' &&
     activeCue.data
   );
+
+  // Tempo & micro_events: kilit kelimede 0.25 sn kısa punch-in (1.00 -> 1.12) + persist_on_stage yavaş itme (1.00 -> 1.06)
+  const tempoPacingOn = block.tempo_pacing_enabled !== false;
+  const microEvents = Array.isArray(block.microEvents) ? block.microEvents : [];
+  let punchScale = 1.0;
+  let poseBoostOffset = 0;
+  if (tempoPacingOn && microEvents.length) {
+    for (let mIdx = 0; mIdx < microEvents.length; mIdx++) {
+      const ev = microEvents[mIdx];
+      const durF = Math.max(6, Number(ev.durationFrames) || Math.round(fps * 0.25));
+      if (frame >= ev.frame) poseBoostOffset = mIdx + 1;
+      if (frame >= ev.frame && frame <= ev.frame + durF) {
+        const p = (frame - ev.frame) / durF;
+        punchScale = Math.max(punchScale, 1.0 + 0.12 * Math.sin(p * Math.PI));
+      }
+    }
+  }
+  const slowStagePush = tempoPacingOn
+    ? interpolate(frame, [0, Math.max(15, Number(block.durationInFrames) || 90)], [1.0, 1.06], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp'
+    })
+    : 1.0;
+  const effectiveCharPose = poseBoostOffset > 0 && tempoPacingOn
+    ? guidePoses[(activeIdx + poseBoostOffset + (block.index || 0)) % guidePoses.length]
+    : charPose;
 
   return (
     <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: "'Segoe UI', Arial, sans-serif" }}>
@@ -453,6 +488,85 @@ export const InstantVisualScene = ({
             hlText={hlText}
             isDark={isDark}
           />
+        ) : inKineticHookWindow ? (
+          /* HOOK MODU (hook_mode=kinetic_text, 0-2.5 sn): >= 96px büyük kinetik başlık + ilgili hook görseli, çift metin YOK */
+          <div
+            style={{
+              position: 'absolute',
+              left: 8,
+              top: 84,
+              width: safeW - 16,
+              height: STAGE_CANVAS_BOUNDS.height - 96,
+              borderRadius: 42,
+              background: isDark
+                ? `linear-gradient(160deg, rgba(15, 23, 42, 0.86) 0%, ${accent}24 100%)`
+                : `linear-gradient(160deg, rgba(255, 255, 255, 0.94) 0%, ${accent}1A 100%)`,
+              border: `4px solid ${accent}88`,
+              boxShadow: `0 28px 66px rgba(2, 6, 23, ${isDark ? 0.54 : 0.16})`,
+              padding: '44px 36px 28px',
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 20,
+              transform: `scale(${(slowStagePush * punchScale).toFixed(3)})`,
+              zIndex: 9
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '10px 16px',
+                textAlign: 'center'
+              }}
+            >
+              {String(block.hook_text || '').split(/\s+/).filter(Boolean).slice(0, 12).map((word, wIdx) => {
+                const wPop = spring({ frame: Math.max(0, frame - wIdx * 2), fps, config: { damping: 13, stiffness: 220 } });
+                const cleanW = word.toLowerCase().replace(/[^a-z0-9çğıöşü]/gi, '');
+                const isHeroOrNum = Boolean(
+                  /\d/.test(word) ||
+                  (block.hero_word && cleanW === String(block.hero_word).toLowerCase()) ||
+                  wIdx === 0 ||
+                  /\?$/.test(word)
+                );
+                return (
+                  <span
+                    key={wIdx}
+                    style={{
+                      display: 'inline-block',
+                      fontSize: 98,
+                      lineHeight: 1.06,
+                      fontWeight: 900,
+                      letterSpacing: '-0.025em',
+                      color: isHeroOrNum ? hlBg : textColor,
+                      textShadow: isDark ? '0 8px 28px rgba(0,0,0,0.72)' : 'none',
+                      transform: `translateY(${((1 - wPop) * 20).toFixed(1)}px) scale(${(0.88 + 0.12 * wPop).toFixed(3)})`,
+                      opacity: Math.min(1, 0.25 + 0.75 * wPop)
+                    }}
+                  >
+                    {word}
+                  </span>
+                );
+              })}
+            </div>
+            <div style={{ width: '78%', height: 470, position: 'relative', flexShrink: 0 }}>
+              <IllustrationMotif
+                motif={block.hook_visual || (activeCue && activeCue.visual_subject) || 'battery_charge'}
+                frame={frame}
+                fps={fps}
+                accent={accent}
+                secondary={secondary}
+                emotion={charEmotion}
+                pose={effectiveCharPose}
+                characterVariant={charVariant}
+              />
+            </div>
+          </div>
         ) : isActiveDataVisual ? (
           /* VERİ & ANAHTAR KELİME GÖRSEL KARTI — Tam ekran (y: 170..1360) sıfır boş sağ yarı + opsiyonel çakışmasız reactor */
           <>
@@ -463,6 +577,7 @@ export const InstantVisualScene = ({
                 top: 76,
                 width: safeW - 16,
                 height: layoutEnhanced ? 1140 : 920,
+                transform: `scale(${(slowStagePush * punchScale).toFixed(3)})`,
                 zIndex: 6
               }}
             >
@@ -623,7 +738,7 @@ export const InstantVisualScene = ({
                     border: isCleanCard ? `2px solid ${nodeAccent}55` : 'none',
                     boxShadow: isCleanCard ? '0 18px 44px rgba(2,6,23,0.36)' : 'none',
                     filter: isCleanCard ? 'none' : `drop-shadow(0 18px 28px rgba(2, 6, 23, ${isDark ? '0.56' : '0.16'}))`,
-                    transform: `translate3d(${tr.tx.toFixed(1)}px, ${tr.ty.toFixed(1)}px, 0) scale(${(tr.scale * soloBoost).toFixed(3)}) rotate(${tr.rot.toFixed(2)}deg)`,
+                    transform: `translate3d(${tr.tx.toFixed(1)}px, ${tr.ty.toFixed(1)}px, 0) scale(${(tr.scale * soloBoost * slowStagePush * (isCurrent ? punchScale : 1)).toFixed(3)}) rotate(${tr.rot.toFixed(2)}deg)`,
                     opacity: nodeOpacity,
                     zIndex: isCurrent ? 5 : 4
                   }}
@@ -721,7 +836,7 @@ export const InstantVisualScene = ({
                   accent={accent}
                   secondary={secondary}
                   emotion={charEmotion}
-                  pose={charPose}
+                  pose={effectiveCharPose}
                   characterVariant={charVariant}
                 />
               </div>
@@ -730,37 +845,40 @@ export const InstantVisualScene = ({
         )}
       </div>
 
-      {/* ALT GÜVENLİ SABİT KÜMÜLATİF ALTYAZI KONUMU (y=1445..1665) — Alt %35 boşluk yok, telefon için net ölçek */}
-      <div
-        style={{
-          position: 'absolute',
-          left: subtitleAnchor.xMin,
-          top: subtitleAnchor.yMin,
-          width: subtitleAnchor.width,
-          height: subtitleAnchor.height,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '0 10px',
-          boxSizing: 'border-box',
-          zIndex: 8
-        }}
-      >
-        {SubtitleRenderer && (
-          <SubtitleRenderer
-            chunks={block.phraseChunks}
-            fallbackTokens={block.tokens}
-            frame={frame}
-            fps={fps}
-            textColor={textColor}
-            hlBg={hlBg}
-            hlText={hlText}
-            highlightStyle={hlStyle}
-            isDark={isDark}
-            fontSize={64}
-          />
-        )}
-      </div>
+      {/* ALT GÜVENLİ SABİT KÜMÜLATİF ALTYAZI KONUMU (y=1445..1665) — kinetic_text hook sırasında (0-2.5 sn) gizlenir (çift metin yok) */}
+      {!inKineticHookWindow && (
+        <div
+          style={{
+            position: 'absolute',
+            left: subtitleAnchor.xMin,
+            top: subtitleAnchor.yMin,
+            width: subtitleAnchor.width,
+            height: subtitleAnchor.height,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0 10px',
+            boxSizing: 'border-box',
+            zIndex: 8
+          }}
+        >
+          {SubtitleRenderer && (
+            <SubtitleRenderer
+              chunks={block.phraseChunks}
+              fallbackTokens={block.tokens}
+              frame={frame}
+              fps={fps}
+              textColor={textColor}
+              hlBg={hlBg}
+              hlText={hlText}
+              highlightStyle={hlStyle}
+              heroWord={block.hero_word || ''}
+              isDark={isDark}
+              fontSize={64}
+            />
+          )}
+        </div>
+      )}
     </AbsoluteFill>
   );
 };
