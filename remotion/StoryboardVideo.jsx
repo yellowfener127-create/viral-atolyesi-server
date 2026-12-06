@@ -6,21 +6,21 @@ import { InstantVisualScene } from './InstantVisualScene.jsx';
 export const FREEFORM_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
   xMax: 960,
-  yMin: 150,
-  yMax: 1450,
+  yMin: 120,
+  yMax: 1665,
   width: 896,
-  height: 1300,
+  height: 1545,
   rightMargin: 120,
-  bottomMargin: 470
+  bottomMargin: 255
 });
 
 export const FIXED_SUBTITLE_ANCHOR = Object.freeze({
   xMin: 64,
   xMax: 960,
-  yMin: 1185,
-  yMax: 1445,
+  yMin: 1445,
+  yMax: 1665,
   width: 896,
-  height: 260
+  height: 220
 });
 
 export const DEFAULT_STORYBOARD_PROPS = {
@@ -637,8 +637,8 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
       {cameo && (
         <div
           style={{
-            width: 156,
-            height: 156,
+            width: 176,
+            height: 176,
             borderRadius: '50%',
             flexShrink: 0,
             border: `3.5px solid ${accent}`,
@@ -875,7 +875,7 @@ const FreeformScene = ({ block, theme }) => {
     );
   };
 
-  // SABİT, TUTARLI ALT GÜVENLİ ALTYAZI KONUMU — tüm sahne kompozisyonlarında y=1185..1445 bandında!
+  // SABİT, TUTARLI ALT GÜVENLİ ALTYAZI KONUMU — tüm sahne kompozisyonlarında y=1445..1665 bandında!
   const fixedSubtitleEl = (
     <div
       style={{
@@ -902,7 +902,7 @@ const FreeformScene = ({ block, theme }) => {
         hlText={hlText}
         highlightStyle={block.highlight_style || (theme && theme.highlight_style) || 'pill_accent'}
         isDark={isDark}
-        fontSize={60}
+        fontSize={64}
       />
     </div>
   );
@@ -912,9 +912,9 @@ const FreeformScene = ({ block, theme }) => {
       style={{
         position: 'absolute',
         left: safeLeft,
-        top: 965,
+        top: 1175,
         width: safeW,
-        height: 195,
+        height: 230,
         zIndex: 6
       }}
     >
@@ -998,7 +998,7 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 155,
+              top: 120,
               width: safeW,
               height: 62,
               display: 'flex',
@@ -1013,9 +1013,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 208,
+              top: 192,
               width: safeW,
-              height: 745,
+              height: 965,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 34 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
@@ -1034,7 +1034,7 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 155,
+              top: 120,
               width: safeW,
               height: 62,
               display: 'flex',
@@ -1049,9 +1049,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 208,
+              top: 192,
               width: safeW,
-              height: 745,
+              height: 965,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 38 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
@@ -1070,7 +1070,7 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 155,
+              top: 120,
               width: safeW,
               height: 62,
               display: 'flex',
@@ -1085,9 +1085,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 208,
+              top: 192,
               width: safeW,
-              height: 745,
+              height: 965,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -1136,7 +1136,7 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 155,
+              top: 120,
               width: safeW,
               height: 62,
               display: 'flex',
@@ -1151,9 +1151,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 208,
+              top: 192,
               width: safeW,
-              height: 745,
+              height: 965,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 28 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
@@ -1195,7 +1195,7 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 155,
+              top: 120,
               width: safeW,
               height: 62,
               display: 'flex',
@@ -1210,9 +1210,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 208,
+              top: 192,
               width: safeW,
-              height: 745,
+              height: 965,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >

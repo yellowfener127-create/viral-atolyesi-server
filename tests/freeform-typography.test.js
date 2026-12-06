@@ -89,7 +89,7 @@ test('FREEFORM_SAFE_BOUNDS protects Reels/Shorts/TikTok right, bottom, and top s
   assert.ok(b.xMin >= 60);
   assert.ok(1080 - b.xMax >= 120, 'right UI button margin >= 120px');
   assert.ok(b.yMin >= 120, 'top status-bar safe margin >= 120px (fixed top hook banner removed)');
-  assert.ok(1920 - b.yMax >= 450, 'bottom platform UI margin >= 450px');
+  assert.ok(1920 - b.yMax >= 240, 'bottom platform UI margin >= 240px without leaving bottom 35% empty');
 });
 
 test('Art Director produces varied freeform composition modes and concise action tags, and Remotion skips duplicate ASS burn', () => {

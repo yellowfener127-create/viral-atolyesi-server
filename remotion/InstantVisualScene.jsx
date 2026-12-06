@@ -5,47 +5,48 @@ import { IllustrationMotif } from './VectorIllustrations.jsx';
 const DEFAULT_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
   xMax: 960,
-  yMin: 150,
-  yMax: 1450,
+  yMin: 120,
+  yMax: 1665,
   width: 896,
-  height: 1300
+  height: 1545
 });
 
 const DEFAULT_SUBTITLE_ANCHOR = Object.freeze({
   xMin: 64,
   xMax: 960,
-  yMin: 1185,
-  yMax: 1445,
+  yMin: 1445,
+  yMax: 1665,
   width: 896,
-  height: 260
+  height: 220
 });
 
 /**
- * Mobil (telefon ekranı) izleme odaklı 7 büyütülmüş, çakışmasız tam-ekran uzamsal bölge
- * (stage: x=56..960, y=135..1160 · 904x1025 görsel tuvali içinde).
- * Tüm öğeler ve anlatıcı karakter altyazı bandının (y=1185..1445) üstünde kalır,
- * Reels/Shorts/TikTok sağ (>=120px) ve alt (>=470px) güvenli alanlarına asla taşmaz.
+ * Tam-ekran mobil (telefon ekranı) izleme odaklı 7 dev, çakışmasız uzamsal bölge
+ * (stage: x=56..960, y=100..1420 · 904x1320 tam dikey görsel tuvali içinde).
+ * Görseller üst-orta + alt yarıyı dengeli doldurur; anlatıcı karakter alt yarıda iri durur;
+ * altyazı bandı (y=1445..1665) hemen altında sabit kalır, alt %35 boş zemin kalmaz.
+ * Reels/Shorts/TikTok sağ (>=120px) ve alt (>=255px) güvenli bölgelerine asla taşmaz.
  */
 export const STAGE_CANVAS_BOUNDS = Object.freeze({
   left: 56,
-  top: 135,
+  top: 100,
   width: 904,
-  height: 1025
+  height: 1320
 });
 
 export const CHARACTER_GUIDE_BOUNDS = Object.freeze({
-  leftSide: Object.freeze({ left: 0, top: 615, width: 432, height: 405 }),
-  rightSide: Object.freeze({ left: 462, top: 615, width: 432, height: 405 })
+  leftSide: Object.freeze({ left: 0, top: 785, width: 444, height: 520 }),
+  rightSide: Object.freeze({ left: 454, top: 785, width: 444, height: 520 })
 });
 
 export const SPATIAL_ZONE_RECTS = Object.freeze({
-  upper_left: Object.freeze({ left: 14, top: 4, width: 495, height: 365 }),
-  upper_right: Object.freeze({ left: 390, top: 8, width: 495, height: 365 }),
-  mid_left: Object.freeze({ left: 14, top: 248, width: 505, height: 355 }),
-  mid_right: Object.freeze({ left: 380, top: 252, width: 505, height: 355 }),
-  center_hero: Object.freeze({ left: 52, top: 68, width: 800, height: 535 }),
-  lower_center: Object.freeze({ left: 434, top: 555, width: 454, height: 435 }),
-  full_span: Object.freeze({ left: 22, top: 58, width: 856, height: 545 })
+  upper_left: Object.freeze({ left: 8, top: 8, width: 438, height: 465 }),
+  upper_right: Object.freeze({ left: 454, top: 82, width: 438, height: 465 }),
+  mid_left: Object.freeze({ left: 8, top: 315, width: 438, height: 450 }),
+  mid_right: Object.freeze({ left: 454, top: 315, width: 438, height: 450 }),
+  center_hero: Object.freeze({ left: 26, top: 38, width: 852, height: 720 }),
+  lower_center: Object.freeze({ left: 448, top: 760, width: 436, height: 530 }),
+  full_span: Object.freeze({ left: 22, top: 32, width: 856, height: 725 })
 });
 
 const resolveZoneRect = (position) => {
@@ -92,7 +93,7 @@ const SemanticActionFx = ({ action, cx, cy, localF, fps, accent, hlBg }) => {
 
   if (action === 'tap_ripple' || action === 'drop_splash') {
     return (
-      <svg viewBox="0 0 904 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
+      <svg viewBox="0 0 904 1320" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
         <circle cx={cx} cy={cy} r={ringR * 1.15} fill="none" stroke={accent} strokeWidth="5" opacity={fade} />
         <circle cx={cx} cy={cy} r={ringR * 0.74} fill="none" stroke={hlBg} strokeWidth="3.5" opacity={fade * 0.9} />
       </svg>
@@ -100,7 +101,7 @@ const SemanticActionFx = ({ action, cx, cy, localF, fps, accent, hlBg }) => {
   }
   if (action === 'unlock_pop') {
     return (
-      <svg viewBox="0 0 904 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
+      <svg viewBox="0 0 904 1320" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
         <g transform={`translate(${cx}, ${cy})`} opacity={fade}>
           {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
             <line
@@ -354,7 +355,7 @@ export const InstantVisualScene = ({
         />
       )}
 
-      {/* TAM EKRAN MOBİL ÖLÇEKLİ KALICI & BAĞLANTILI GÖRSEL TUVALİ (y: 135..1160 · 904x1025) */}
+      {/* TAM EKRAN MOBİL ÖLÇEKLİ KALICI & BAĞLANTILI GÖRSEL TUVALİ (y: 100..1420 · 904x1320) */}
       <div
         style={{
           position: 'absolute',
@@ -377,7 +378,7 @@ export const InstantVisualScene = ({
         />
 
         {/* Sahnedeki kalıcı düğümler arasındaki canlı sebep-sonuç okları & karakter işaret ışığı */}
-        <svg viewBox="0 0 904 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
+        <svg viewBox="0 0 904 1320" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 7 }}>
           {persistentNodes.map((node, nIdx) => {
             if (nIdx === 0) return null;
             const prevNode = persistentNodes[nIdx - 1];
@@ -530,7 +531,7 @@ export const InstantVisualScene = ({
         </div>
       </div>
 
-      {/* ALT GÜVENLİ SABİT KÜMÜLATİF ALTYAZI KONUMU (y=1185..1445) — Çakışmasız, dinamik vurgu stiliyle */}
+      {/* ALT GÜVENLİ SABİT KÜMÜLATİF ALTYAZI KONUMU (y=1445..1665) — Alt %35 boşluk yok, telefon için net ölçek */}
       <div
         style={{
           position: 'absolute',
@@ -557,7 +558,7 @@ export const InstantVisualScene = ({
             hlText={hlText}
             highlightStyle={hlStyle}
             isDark={isDark}
-            fontSize={58}
+            fontSize={64}
           />
         )}
       </div>

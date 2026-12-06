@@ -39,24 +39,24 @@ const SAFE_ZONES = Object.freeze({
 const FREEFORM_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
   xMax: 960,
-  yMin: 150,
-  yMax: 1450,
+  yMin: 120,
+  yMax: 1665,
   width: 896,
-  height: 1300,
+  height: 1545,
   rightMargin: 120,
-  bottomMargin: 470
+  bottomMargin: 255
 });
 
-// Sabit ve tutarlı alt güvenli altyazı konumu: tüm sahnelerde alt-orta güvenli bantta (y: 1185..1445)
-// sabit kalır (alt platform boşluğu 475px >= 470px); böylece üst + orta + alt-orta (y: 135..1160)
-// görsel anlatım için tam ekran dengeli kullanılabilir.
+// Sabit ve tutarlı alt güvenli altyazı konumu: tüm sahnelerde mobil izleme için alt güvenli bantta
+// (y: 1445..1665, alt platform arayüz boşluğu 255px) sabit kalır; böylece üst + orta + alt yarı
+// (y: 100..1420) dev görseller ve anlatıcı karakter için tam ekran dengeli kullanılır, alt %35 boş kalmaz.
 const FIXED_SUBTITLE_ANCHOR = Object.freeze({
   xMin: 64,
   xMax: 960,
-  yMin: 1185,
-  yMax: 1445,
+  yMin: 1445,
+  yMax: 1665,
   width: 896,
-  height: 260
+  height: 220
 });
 
 // Kelime seslendirilmeden hemen önce (~133ms @ 30fps) ekrana kümülatif olarak girer.

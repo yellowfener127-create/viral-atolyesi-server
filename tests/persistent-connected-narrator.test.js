@@ -72,7 +72,7 @@ test('Character acts as the always-visible narrator guide connecting visuals in 
   assert.ok(ivJsx.includes('CharacterGuideSightline'), 'character guide sightline highlights narration focus');
   assert.ok(ivJsx.includes('motif="character"'), 'narrator character rendered live on V2 canvas');
   assert.ok(ivJsx.includes('persistentNodes'), 'multiple entered concepts stay persistent on canvas');
-  assert.ok(ivJsx.includes('yMin: 1185') && ivJsx.includes('yMax: 1445'), 'lower safe subtitle zone strictly protected');
+  assert.ok(ivJsx.includes('yMin: 1445') && ivJsx.includes('yMax: 1665'), 'lower safe subtitle zone strictly protected');
 });
 
 test('Gemini storyboard and art director grant holistic rule-flexing authority while preserving safe margins', async () => {

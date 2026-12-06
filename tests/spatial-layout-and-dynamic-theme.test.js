@@ -10,18 +10,18 @@ const artDirector = require('../art-director');
 const visualStoryboard = require('../visual-storyboard');
 const remotionRenderer = require('../remotion-renderer');
 
-test('Subtitles sit in the lower safe band (y=1185..1445) leaving full upper/middle/lower-mid canvas (y=135..1160) with zero overlap', () => {
+test('Subtitles sit in the lower mobile safe band (y=1445..1665) leaving full vertical canvas (y=100..1420) with zero overlap', () => {
   const anchor = remotionRenderer.FIXED_SUBTITLE_ANCHOR;
-  assert.ok(anchor.yMin >= 1160, `Expected lower subtitle yMin >= 1160, got ${anchor.yMin}`);
-  assert.ok(1920 - anchor.yMax >= 470, `Bottom platform UI safe margin preserved (${1920 - anchor.yMax}px)`);
+  assert.ok(anchor.yMin >= 1400, `Expected lower mobile subtitle yMin >= 1400, got ${anchor.yMin}`);
+  assert.ok(1920 - anchor.yMax >= 240, `Bottom platform UI safe margin preserved (${1920 - anchor.yMax}px)`);
   assert.ok(1080 - anchor.xMax >= 120, `Right platform UI safe margin preserved (${1080 - anchor.xMax}px)`);
 
   const sbJsx = fs.readFileSync(path.join(ROOT, 'remotion', 'StoryboardVideo.jsx'), 'utf8');
-  assert.ok(sbJsx.includes('yMin: 1185') && sbJsx.includes('yMax: 1445'), 'StoryboardVideo uses lower FIXED_SUBTITLE_ANCHOR');
+  assert.ok(sbJsx.includes('yMin: 1445') && sbJsx.includes('yMax: 1665'), 'StoryboardVideo uses lower mobile FIXED_SUBTITLE_ANCHOR');
 
   const ivJsx = fs.readFileSync(path.join(ROOT, 'remotion', 'InstantVisualScene.jsx'), 'utf8');
-  assert.ok(ivJsx.includes('height: 1025'), 'InstantVisualScene uses expanded 1025px full vertical canvas (135..1160)');
-  assert.ok(ivJsx.includes('yMin: 1185') && ivJsx.includes('yMax: 1445'), 'InstantVisualScene matches lower subtitle anchor');
+  assert.ok(ivJsx.includes('height: 1320'), 'InstantVisualScene uses expanded 1320px full vertical canvas (100..1420)');
+  assert.ok(ivJsx.includes('yMin: 1445') && ivJsx.includes('yMax: 1665'), 'InstantVisualScene matches lower mobile subtitle anchor');
 });
 
 test('Visual elements distribute across distinct spatial screen zones instead of stacking in one top spot', async () => {

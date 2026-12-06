@@ -146,7 +146,7 @@ export const ShieldProtectSvg = ({ frame, fps, accent = '#10B981' }) => {
   const scale = 1 + 0.045 * Math.sin(t * 4.0);
   const checkProg = clamp01((t - 0.1) / 0.45);
   return (
-    <svg viewBox="0 0 380 260" width="100%" height="100%">
+    <svg viewBox="24 22 332 216" width="100%" height="100%">
       <circle cx="190" cy="130" r={96 + Math.sin(t * 3.5) * 8} fill={accent} opacity="0.14" />
       <g transform={`translate(190,130) scale(${scale.toFixed(3)})`}>
         <path
@@ -202,7 +202,7 @@ export const ComparisonBarsSvg = ({ frame, fps, accent = '#2563EB', secondary = 
   const poly = pts.map((p) => `${p.cx},${p.topY.toFixed(1)}`).join(' ');
 
   return (
-    <svg viewBox="0 0 380 260" width="100%" height="100%">
+    <svg viewBox="34 22 316 206" width="100%" height="100%">
       <rect x="44" y={baseY} width="296" height="7" rx="3.5" fill="#94A3B8" />
       {pts.map((p, i) => (
         <rect key={i} x={p.bx} y={p.by} width="52" height={p.bh} rx="12" fill={p.col} />
@@ -250,7 +250,7 @@ export const WaterMoleculeSvg = ({ frame, fps, accent = '#0EA5E9' }) => {
   const t = frame / fps;
   const bob = Math.sin(t * 3.2) * 10;
   return (
-    <svg viewBox="0 0 380 260" width="100%" height="100%">
+    <svg viewBox="64 26 252 210" width="100%" height="100%">
       <circle cx="190" cy={132 + bob} r="78" fill="#0EA5E9" opacity="0.14" />
       {[0, 1, 2].map((i) => {
         const ang = t * 1.8 + i * ((Math.PI * 2) / 3);
@@ -279,7 +279,7 @@ export const EyePerceptionSvg = ({ frame, fps, accent = '#2563EB' }) => {
   const blink = (t % 3.1) > 2.95;
   const ringR = 82 + ((t * 50) % 48);
   return (
-    <svg viewBox="0 0 380 260" width="100%" height="100%">
+    <svg viewBox="32 34 316 192" width="100%" height="100%">
       <ellipse cx="190" cy="130" rx={ringR} ry={ringR * 0.62} fill="none" stroke={accent} strokeWidth="3.5" opacity="0.32" />
       <ellipse cx="190" cy="130" rx="112" ry={blink ? 12 : 62} fill={accent} />
       {!blink && (
@@ -302,7 +302,7 @@ export const BrainSignalSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#3
   const t = frame / fps;
   const pulse = 1 + 0.035 * Math.sin(t * 3.2);
   return (
-    <svg viewBox="0 0 380 280" width="100%" height="100%">
+    <svg viewBox="58 34 264 226" width="100%" height="100%">
       <defs>
         <linearGradient id="brainGradL" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={accent} />
@@ -388,8 +388,22 @@ export const ClockSvg = ({ frame, fps, accent = '#2563EB' }) => {
   const secAng = -Math.PI / 2 + t * 2.2;
   const minAng = -Math.PI / 2 + t * 0.45;
   return (
-    <svg viewBox="0 0 380 260" width="100%" height="100%">
+    <svg viewBox="86 26 208 208" width="100%" height="100%">
+      <circle cx="190" cy="130" r="98" fill={accent} opacity="0.16" />
       <circle cx="190" cy="130" r="88" fill="#FFFFFF" stroke={accent} strokeWidth="10" />
+      {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
+        <line
+          key={deg}
+          x1="190"
+          y1={deg % 90 === 0 ? 52 : 56}
+          x2="190"
+          y2="64"
+          stroke={deg % 90 === 0 ? accent : '#94A3B8'}
+          strokeWidth={deg % 90 === 0 ? 4.5 : 3}
+          strokeLinecap="round"
+          transform={`rotate(${deg} 190 130)`}
+        />
+      ))}
       <line x1="190" y1="130" x2={190 + Math.cos(minAng) * 48} y2={130 + Math.sin(minAng) * 48} stroke="#1E293B" strokeWidth="7" strokeLinecap="round" />
       <line x1="190" y1="130" x2={190 + Math.cos(secAng) * 66} y2={130 + Math.sin(secAng) * 66} stroke={accent} strokeWidth="5" strokeLinecap="round" />
       <circle cx="190" cy="130" r="9" fill={accent} />
@@ -401,7 +415,7 @@ export const LightbulbSvg = ({ frame, fps, accent = '#F59E0B' }) => {
   const t = frame / fps;
   const glow = 0.55 + 0.35 * Math.sin(t * 5.2);
   return (
-    <svg viewBox="0 0 380 260" width="100%" height="100%">
+    <svg viewBox="82 14 216 196" width="100%" height="100%">
       <circle cx="190" cy="116" r="98" fill="#FEF08A" opacity={glow * 0.52} />
       <circle cx="190" cy="112" r="54" fill="#FACC15" />
       <rect x="164" y="158" width="52" height="32" rx="9" fill="#64748B" />
@@ -525,7 +539,7 @@ export const CharacterSvg = ({
   const handWave = Math.sin(t * 4.2) * 9;
 
   return (
-    <svg viewBox="0 0 380 310" width="100%" height="100%">
+    <svg viewBox="28 8 344 294" width="100%" height="100%">
       <defs>
         <linearGradient id="charSkinGrad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#FDE2CC" />
@@ -818,7 +832,7 @@ export const ColdSplashSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#67
   const waveShift = Math.sin(t * 3.6) * 8;
 
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="34 42 350 202" width="100%" height="100%">
       <defs>
         <linearGradient id="icyDropGrad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#E0F2FE" />
@@ -923,7 +937,7 @@ export const NerveSignalSvg = ({ frame, fps, accent = '#22D3EE', secondary = '#3
   const pulseY = 140 + Math.sin(p * Math.PI * 2) * 10;
 
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="20 42 384 196" width="100%" height="100%">
       <defs>
         <radialGradient id="neuronSomaGrad" cx="45%" cy="45%" r="55%">
           <stop offset="0%" stopColor="#E0F2FE" />
@@ -1007,7 +1021,7 @@ export const BreathLungsSvg = ({ frame, fps, accent = '#2DD4BF', secondary = '#3
   const t = frame / fps;
   const inhale = 0.92 + 0.11 * Math.sin(t * 2.0);
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="74 18 272 246" width="100%" height="100%">
       {/* Calm expanding breath halo */}
       <circle cx="210" cy="156" r={104 * inhale} fill={accent} opacity="0.14" />
       <circle cx="210" cy="156" r={124 * inhale} fill="none" stroke={secondary} strokeWidth="2.5" strokeDasharray="10 10" opacity="0.30" />
@@ -1062,7 +1076,7 @@ export const MagnetFocusSvg = ({ frame, fps, accent = '#FB7185', secondary = '#3
   const t = frame / fps;
   const pull = (t * 0.9) % 1;
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="58 46 318 190" width="100%" height="100%">
       {/* Magnetic field arcs */}
       {[0, 1, 2].map((i) => (
         <path
@@ -1098,7 +1112,7 @@ export const ScaleBalanceSvg = ({ frame, fps, accent = '#F59E0B', secondary = '#
   const t = frame / fps;
   const tilt = Math.sin(t * 2.2) * 10;
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="56 36 308 224" width="100%" height="100%">
       {/* Center pillar & base */}
       <rect x="134" y="232" width="152" height="18" rx="9" fill={accent} opacity="0.85" />
       <rect x="202" y="72" width="16" height="162" rx="8" fill="#E2E8F0" />
@@ -1128,7 +1142,7 @@ export const SparkGearSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#F59
   const teeth = [0, 45, 90, 135, 180, 225, 270, 315];
 
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="76 54 266 184" width="100%" height="100%">
       {/* Primary gear */}
       <g transform={`translate(162,148) rotate(${rotA.toFixed(1)})`}>
         {teeth.map((deg) => (
@@ -1168,7 +1182,7 @@ export const HeartPulseSvg = ({ frame, fps, accent = '#FB7185', secondary = '#22
   const ringOp = Math.max(0, 0.45 * (1 - ((t * 55) % 58) / 58));
 
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="54 34 358 212" width="100%" height="100%">
       {/* Expanding rhythm pulse rings */}
       <circle cx="150" cy="136" r={ringR} fill="none" stroke={accent} strokeWidth="4" opacity={ringOp} />
       <circle cx="150" cy="136" r="76" fill={accent} opacity="0.16" />
@@ -1231,7 +1245,7 @@ export const CosmosSpaceSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A
   const moonX = 210 + Math.cos(t * 1.9) * 124;
   const moonY = 138 + Math.sin(t * 1.9) * 44;
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="46 34 328 212" width="100%" height="100%">
       {[
         [56, 52], [352, 46], [84, 224], [344, 218], [292, 68], [122, 62]
       ].map(([sx, sy], i) => (
@@ -1280,7 +1294,7 @@ export const SleepMoonSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A85
   const t = frame / fps;
   const floatY = Math.sin(t * 2.2) * 8;
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="86 38 274 196" width="100%" height="100%">
       <circle cx="186" cy={132 + floatY} r="92" fill={secondary} opacity="0.18" />
       <path
         d={`M ${214} ${68 + floatY} A 68 68 0 1 0 ${214} ${196 + floatY} A 52 52 0 1 1 ${214} ${68 + floatY} Z`}
@@ -1307,7 +1321,7 @@ export const FingerTapSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FAC
   const rippleOp = Math.max(0, 0.78 * (1 - rippleP));
 
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="64 18 292 232" width="100%" height="100%">
       {/* Glowing floating touch plane (no heavy card!) */}
       <ellipse cx="210" cy="206" rx="138" ry="34" fill={accent} opacity="0.16" />
       <ellipse cx="210" cy="206" rx="104" ry="22" fill="none" stroke={accent} strokeWidth="3.5" opacity="0.55" />
@@ -1363,7 +1377,7 @@ export const PenWriteSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FACC
   const penY = 196 - Math.sin(drawProg * Math.PI * 2.2) * 34;
 
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="42 28 336 218" width="100%" height="100%">
       {/* Soft open glow behind active ink curve */}
       <ellipse cx="210" cy="186" rx="164" ry="52" fill={accent} opacity="0.12" />
 
@@ -1422,7 +1436,7 @@ export const LockUnlockSvg = ({ frame, fps, accent = '#34D399', secondary = '#FA
   const shackleRot = openLift * -16;
 
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="86 22 248 234" width="100%" height="100%">
       {/* Radiating unlock halo */}
       <circle cx="210" cy="154" r={92 + openLift * 24} fill={accent} opacity={0.14 + openLift * 0.08} />
       {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
@@ -1477,7 +1491,7 @@ export const PhoneScreenSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#F
   const notifPop = spring({ frame: Math.max(0, frame - 6), fps, config: { damping: 12, stiffness: 190 } });
 
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="82 12 256 256" width="100%" height="100%">
       {/* Open glow behind floating device */}
       <ellipse cx="210" cy="146" rx="124" ry="96" fill={accent} opacity="0.14" />
 
@@ -1521,7 +1535,7 @@ export const GaugeCounterSvg = ({ frame, fps, accent = '#22D3EE', secondary = '#
   const needleDeg = -72 + surge * 124 + Math.sin(t * 4.2) * 12;
 
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="66 48 288 208" width="100%" height="100%">
       <circle cx="210" cy="182" r="118" fill={accent} opacity="0.11" />
       {/* Base arc track */}
       <path d="M 92 194 A 118 118 0 0 1 328 194" fill="none" stroke="rgba(148,163,184,0.30)" strokeWidth="22" strokeLinecap="round" />
@@ -1572,7 +1586,7 @@ export const VersusSplitSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#F
   const rightH = 148 + Math.cos(t * 3.0) * 14;
 
   return (
-    <svg viewBox="0 0 420 280" width="100%" height="100%">
+    <svg viewBox="46 28 328 218" width="100%" height="100%">
       {/* Left contrasting column / orb */}
       <g transform={`translate(${((1 - pop) * -40).toFixed(1)}, 0)`}>
         <circle cx="116" cy={218 - leftH - 28} r="28" fill={secondary} opacity="0.22" />

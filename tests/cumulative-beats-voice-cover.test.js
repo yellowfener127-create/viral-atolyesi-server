@@ -17,7 +17,7 @@ test('Cumulative subtitles reveal word-by-word just before speech and lock to a 
   assert.ok(remotionRenderer.PRE_SPEECH_LEAD_FRAMES >= 2 && remotionRenderer.PRE_SPEECH_LEAD_FRAMES <= 8);
   assert.ok(anchor.xMin >= 60);
   assert.ok(1080 - anchor.xMax >= 120, 'subtitle anchor preserves right platform safe margin');
-  assert.ok(1920 - anchor.yMax >= 470, 'subtitle anchor preserves bottom platform safe margin');
+  assert.ok(1920 - anchor.yMax >= 240, 'subtitle anchor preserves bottom platform safe margin without 35% dead void');
 
   const sb = {
     topic: 'Cold water calms your heart',
