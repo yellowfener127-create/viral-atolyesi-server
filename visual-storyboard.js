@@ -509,10 +509,12 @@ function splitIntoTimeSlices(ctx) {
       segments[desiredCount - 1] = `${segments[desiredCount - 1]} ${units.slice(desiredCount).join(' ')}`.trim();
     }
   } else {
-    // Uzun cümleleri 2.5-3.5 sn'lik bloklara böl
+    // Uzun cümleleri 2.5-3.5 sn'lik bloklara böl — ancak tek cümlede 2+ sayısal karşılaştırma varsa
+    // (örn. "two percent ... twenty percent") cümleyi ortadan bölme ki compare_bars birlikte görünür kalsın!
     for (const line of units) {
       const words = line.split(/\s+/).filter(Boolean);
-      if (words.length > 14 && segments.length + 1 < desiredCount) {
+      const hasNumericComparison = extractSpokenNumbers(line).length >= 2;
+      if (words.length > 14 && !hasNumericComparison && segments.length + 1 < desiredCount) {
         const mid = Math.ceil(words.length / 2);
         segments.push(words.slice(0, mid).join(' '));
         segments.push(words.slice(mid).join(' '));

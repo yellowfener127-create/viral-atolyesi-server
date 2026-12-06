@@ -545,8 +545,8 @@ export const InstantVisualScene = ({
                       letterSpacing: '-0.025em',
                       color: isHeroOrNum ? hlBg : textColor,
                       textShadow: isDark ? '0 8px 28px rgba(0,0,0,0.72)' : 'none',
-                      transform: `translateY(${((1 - wPop) * 20).toFixed(1)}px) scale(${(0.88 + 0.12 * wPop).toFixed(3)})`,
-                      opacity: Math.min(1, 0.25 + 0.75 * wPop)
+                      transform: `translateY(${((1 - wPop) * 18).toFixed(1)}px) scale(${(0.92 + 0.08 * wPop).toFixed(3)})`,
+                      opacity: 1
                     }}
                   >
                     {word}
