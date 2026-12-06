@@ -2,6 +2,7 @@ import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { IllustrationMotif } from './VectorIllustrations.jsx';
 import { EventDramaScene } from './EventDramaScenes.jsx';
+import { DataVisualCard, clampMaxTwoWords, MIN_CANVAS_LABEL_FONT_PX } from './DataVisualCards.jsx';
 
 const DEFAULT_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
@@ -128,7 +129,7 @@ const SemanticActionFx = ({ action, cx, cy, localF, fps, accent, hlBg }) => {
  * Sahnedeki kalıcı görsel öğeleri birbirine bağlayan canlı, yönlü ve akıcı sebep-sonuç oku.
  * Öğe ekranda kaldığı sürece bağlantı kopmaz; üzerinde yumuşak enerji noktası akar.
  */
-const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, relationLabel, isDark }) => {
+const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, relationLabel, isDark, legacyFonts = false }) => {
   if (!fromRect || !toRect || drawPop <= 0.02) return null;
   const x1 = fromRect.left + fromRect.width * 0.5;
   const y1 = fromRect.top + fromRect.height * 0.5;
@@ -198,29 +199,55 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
         </>
       )}
       {Boolean(relationLabel) && drawPop > 0.65 && (
-        <g transform={`translate(${mx.toFixed(1)}, ${(my - 18).toFixed(1)})`}>
-          <rect
-            x="-78"
-            y="-20"
-            width="156"
-            height="40"
-            rx="20"
-            fill={isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)'}
-            stroke={accent}
-            strokeWidth="3"
-          />
-          <text
-            x="0"
-            y="7"
-            textAnchor="middle"
-            fill={isDark ? '#F8FAFC' : '#0F172A'}
-            fontSize="19"
-            fontWeight="900"
-            fontFamily="'Segoe UI', Arial, sans-serif"
-          >
-            {relationLabel.toUpperCase()}
-          </text>
-        </g>
+        legacyFonts ? (
+          <g transform={`translate(${mx.toFixed(1)}, ${(my - 18).toFixed(1)})`}>
+            <rect
+              x="-78"
+              y="-20"
+              width="156"
+              height="40"
+              rx="20"
+              fill={isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)'}
+              stroke={accent}
+              strokeWidth="3"
+            />
+            <text
+              x="0"
+              y="7"
+              textAnchor="middle"
+              fill={isDark ? '#F8FAFC' : '#0F172A'}
+              fontSize="19"
+              fontWeight="900"
+              fontFamily="'Segoe UI', Arial, sans-serif"
+            >
+              {relationLabel.toUpperCase()}
+            </text>
+          </g>
+        ) : (
+          <g transform={`translate(${mx.toFixed(1)}, ${(my - 28).toFixed(1)})`}>
+            <rect
+              x="-168"
+              y="-36"
+              width="336"
+              height="72"
+              rx="36"
+              fill={isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)'}
+              stroke={accent}
+              strokeWidth="4"
+            />
+            <text
+              x="0"
+              y="15"
+              textAnchor="middle"
+              fill={isDark ? '#F8FAFC' : '#0F172A'}
+              fontSize={MIN_CANVAS_LABEL_FONT_PX}
+              fontWeight="900"
+              fontFamily="'Segoe UI', Arial, sans-serif"
+            >
+              {clampMaxTwoWords(relationLabel).toUpperCase()}
+            </text>
+          </g>
+        )
       )}
     </g>
   );
@@ -338,6 +365,13 @@ export const InstantVisualScene = ({
   const safeW = STAGE_CANVAS_BOUNDS.width;
   const isEventDramaMode = Boolean(block.event_animation_mode || block.no_host_character);
   const eventDrama = block.event_drama && typeof block.event_drama === 'object' ? block.event_drama : null;
+  const isActiveDataVisual = Boolean(
+    block.data_visuals_enabled !== false &&
+    activeCue &&
+    activeCue.visual_type &&
+    activeCue.visual_type !== 'svg_metaphor' &&
+    activeCue.data
+  );
 
   return (
     <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: "'Segoe UI', Arial, sans-serif" }}>
@@ -391,6 +425,30 @@ export const InstantVisualScene = ({
             hlText={hlText}
             isDark={isDark}
           />
+        ) : isActiveDataVisual ? (
+          /* VERİ & ANAHTAR KELİME GÖRSEL KARTI (number_card / compare_bars / word_card / ab_bubbles / steps / before_after) */
+          <div
+            style={{
+              position: 'absolute',
+              left: 10,
+              top: 28,
+              width: safeW - 20,
+              height: 920,
+              zIndex: 6
+            }}
+          >
+            <DataVisualCard
+              visualType={activeCue.visual_type}
+              data={activeCue.data}
+              frame={activeLocalF}
+              fps={fps}
+              accent={activeCue.color || accent}
+              secondary={activeCue.secondaryColor || secondary}
+              hlBg={hlBg}
+              hlText={hlText}
+              isDark={isDark}
+            />
+          </div>
         ) : (
           <>
             {/* Yalnızca senaryo aksiyonuna özel kısa efekt */}
@@ -422,6 +480,7 @@ export const InstantVisualScene = ({
                     hlBg={hlBg}
                     relationLabel={node.relation_label || ''}
                     isDark={isDark}
+                    legacyFonts={block.data_visuals_enabled === false}
                   />
                 );
               })}
@@ -502,7 +561,7 @@ export const InstantVisualScene = ({
 
                   {Boolean(node.callout_text) && (
                     <div
-                      style={{
+                      style={block.data_visuals_enabled === false ? {
                         position: 'absolute',
                         top: -4,
                         right: 8,
@@ -519,9 +578,26 @@ export const InstantVisualScene = ({
                         transform: `scale(${(0.90 + 0.10 * calloutPop).toFixed(3)})`,
                         opacity: Math.min(1, calloutPop * 1.2),
                         zIndex: 6
+                      } : {
+                        position: 'absolute',
+                        top: -8,
+                        right: 6,
+                        padding: '10px 26px',
+                        borderRadius: 999,
+                        backgroundColor: isCurrent ? hlBg : (isDark ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.96)'),
+                        color: isCurrent ? hlText : textColor,
+                        border: isCurrent ? 'none' : `3px solid ${nodeAccent}88`,
+                        fontSize: MIN_CANVAS_LABEL_FONT_PX,
+                        fontWeight: 900,
+                        letterSpacing: '0.04em',
+                        textTransform: 'uppercase',
+                        boxShadow: isCurrent ? `0 12px 28px ${hlBg}55` : 'none',
+                        transform: `scale(${(0.92 + 0.08 * calloutPop).toFixed(3)})`,
+                        opacity: Math.min(1, calloutPop * 1.2),
+                        zIndex: 6
                       }}
                     >
-                      {node.callout_text}
+                      {clampMaxTwoWords(node.callout_text)}
                     </div>
                   )}
                 </div>

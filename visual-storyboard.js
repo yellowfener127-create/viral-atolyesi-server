@@ -46,6 +46,18 @@ const EMPHASIS_STYLES = Object.freeze([
   'bold_glow'
 ]);
 
+const VISUAL_TYPES = Object.freeze([
+  'svg_metaphor',
+  'number_card',
+  'compare_bars',
+  'word_card',
+  'ab_bubbles',
+  'steps',
+  'before_after'
+]);
+
+const MIN_CANVAS_LABEL_PX = 44;
+
 const INSTANT_CONTAINER_STYLES = Object.freeze([
   'free_floating',
   'subtle_halo',
@@ -167,6 +179,8 @@ const BEAT_MAP_SCHEMA = Object.freeze({
       },
       required: ['style_name', 'bg_color', 'card_color', 'accent_color', 'text_color']
     },
+    hero_word: { type: 'STRING' },
+    hook_visual: { type: 'STRING' },
     creative_direction: {
       type: 'OBJECT',
       properties: {
@@ -283,7 +297,55 @@ const BLOCK_DETAIL_SCHEMA = Object.freeze({
         type: 'OBJECT',
         properties: {
           trigger_phrase: { type: 'STRING' },
+          visual_type: { type: 'STRING' },
           visual_subject: { type: 'STRING' },
+          data: {
+            type: 'OBJECT',
+            properties: {
+              value: { type: 'NUMBER' },
+              unit: { type: 'STRING' },
+              label: { type: 'STRING' },
+              sublabel: { type: 'STRING' },
+              word: { type: 'STRING' },
+              title: { type: 'STRING' },
+              bars: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    label: { type: 'STRING' },
+                    value: { type: 'NUMBER' },
+                    unit: { type: 'STRING' }
+                  }
+                }
+              },
+              bubble_a: {
+                type: 'OBJECT',
+                properties: {
+                  tag: { type: 'STRING' },
+                  quote: { type: 'STRING' },
+                  stat: { type: 'STRING' }
+                }
+              },
+              bubble_b: {
+                type: 'OBJECT',
+                properties: {
+                  tag: { type: 'STRING' },
+                  quote: { type: 'STRING' },
+                  stat: { type: 'STRING' }
+                }
+              },
+              steps: { type: 'ARRAY', items: { type: 'STRING' } },
+              before: {
+                type: 'OBJECT',
+                properties: { label: { type: 'STRING' }, value: { type: 'STRING' } }
+              },
+              after: {
+                type: 'OBJECT',
+                properties: { label: { type: 'STRING' }, value: { type: 'STRING' } }
+              }
+            }
+          },
           container_style: { type: 'STRING' },
           action: { type: 'STRING' },
           position: { type: 'STRING' },
@@ -294,7 +356,18 @@ const BLOCK_DETAIL_SCHEMA = Object.freeze({
           enter_ratio: { type: 'NUMBER' },
           exit_ratio: { type: 'NUMBER' }
         },
-        required: ['trigger_phrase', 'visual_subject', 'action']
+        required: ['trigger_phrase', 'visual_type', 'visual_subject', 'action']
+      }
+    },
+    micro_events: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          at_ratio: { type: 'NUMBER' },
+          kind: { type: 'STRING' },
+          target_word: { type: 'STRING' }
+        }
       }
     },
     narrative_links: {
@@ -367,6 +440,7 @@ function buildBeatMapPrompt(ctx) {
       ? 'STRICT CHARACTER-FREE EVENT ANIMATION MODE: DO NOT include ANY human host, presenter, narrator character, or talking person on screen! Instead, animate the exact concrete physical, scientific, or historical event, mechanism, or cause-and-effect described by EACH spoken sentence directly on stage (e.g., storm clouds charging and striking a tall lightning rod twice, everyday object blueprint transforming into modern item, myth shattering into verified truth).'
       : 'CHARACTER AS MAIN NARRATOR GUIDE: Keep the recurring character actively pointing at, reacting to, and explaining the on-stage visuals — the character is the narrative spine linking ideas together, not a passive decoration.',
     'HOLISTIC CREATIVE FREEDOM (RULE-FLEXING AUTHORITY): You are explicitly empowered to bend or break rigid template patterns (fixed block cadence, symmetric grids, card wrappers, or repetitive formulas) and re-orchestrate the entire video end-to-end whenever the story flows more naturally as one cohesive visual journey. The ONLY hard invariants are crisp non-overlapping subtitles (y=1185..1445) and Reels/Shorts/TikTok safe margins (right >= 120px, bottom >= 470px).',
+    'Specify hero_word (the SINGLE core keyword carrying the whole video idea, e.g. "because") and hook_visual (the exact visual subject matching the hook claim — NEVER pick an unrelated decorative motif).',
     'Fill creative_direction with holistic_arc, persistent_entities (key visuals that stay across scenes instead of repeating), character_guide_role, and rule_flex_notes.',
     `Channel: ${ctx.channel}. Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}.`,
     `Topic: ${ctx.topic}`,
@@ -413,8 +487,8 @@ function buildBlockDetailPrompt(ctx, visualTheme, block, prevDetail) {
     '5. typography: font_family, title_size (28-46), body_size (22-38), weight (bold|semibold|regular), alignment (left|center), text_color.',
     '6. transition_out: type (cut|fade|dissolve|smoothleft|smoothright|smoothup) and duration_sec (0 to 0.4).',
     isV2
-      ? `7. instant_visuals (CRITICAL FOR VERSION 2 — 3 to 4 connected box-free visual beats): tie EACH beat to an exact trigger_phrase from spoken_segment. NEVER recycle the same 7-8 generic icons or copy previous videos' visual sequence — invent fresh metaphors directly matching THIS story from (${INSTANT_VISUAL_SUBJECTS.join('|')}), container_style primarily "free_floating" or "subtle_halo", action from (${INSTANT_ACTIONS.join('|')}), position from (${INSTANT_POSITIONS.slice(0, 7).join('|')}). SINGLE-ENTRY PERSISTENCE: do NOT repeat the same icon popping in/out across the video; set persist_on_stage=true for core concepts so they remain visible while new ideas enter adjacent zones and connect via connects_from + optional short relation_label! You may flex rigid templates whenever holistic story continuity demands it while keeping lower subtitles clear.`
-      : `7. instant_visuals (optional 2 to 4 concept-synced persistent visual moments): trigger_phrase, visual_subject (${INSTANT_VISUAL_SUBJECTS.slice(0, 20).join('|')}), container_style (${INSTANT_CONTAINER_STYLES.join('|')}), action (${INSTANT_ACTIONS.join('|')}), position (${INSTANT_POSITIONS.slice(0, 7).join('|')}), persist_on_stage, connects_from.`,
+      ? `7. instant_visuals (CRITICAL FOR VERSION 2 — 3 to 4 connected visual beats): tie EACH beat to an exact trigger_phrase from spoken_segment. Choose visual_type from (${VISUAL_TYPES.join('|')}) and ALWAYS populate data for data types! RULE: every number, percentage, or comparison in spoken_segment MUST use number_card or compare_bars (with real values and <=2-word labels); A/B request examples MUST use ab_bubbles; hero_word MUST appear as word_card on first mention and closing line; use svg_metaphor ONLY when no data visual type fits. SINGLE-ENTRY PERSISTENCE: do NOT repeat the same icon popping in/out across the video; set persist_on_stage=true for core concepts. All on-canvas labels MUST be <= 2 words (>= 44px legibility — NO tiny micro-tags). Also include micro_events so consecutive visual events stay <= 2.5s apart.`
+      : `7. instant_visuals (optional 2 to 4 concept-synced persistent visual moments): trigger_phrase, visual_type (${VISUAL_TYPES.join('|')}), visual_subject (${INSTANT_VISUAL_SUBJECTS.slice(0, 20).join('|')}), container_style (${INSTANT_CONTAINER_STYLES.join('|')}), action (${INSTANT_ACTIONS.join('|')}), position (${INSTANT_POSITIONS.slice(0, 7).join('|')}), persist_on_stage, connects_from.`,
     '8. narrative_links: specify carry_from_prev (which prior visual stays on stage), relation_label (brief connector word), character_interaction (how the narrator character points to/explains this visual), and rule_flex_choice (any creative template break used for story cohesion).',
     '9. director_note: one crisp sentence describing the full visual choreography of this time block.',
     'Return valid JSON only.'
@@ -669,6 +743,235 @@ function normalizeTheme(raw, channel) {
   };
 }
 
+function clampMaxTwoWords(raw) {
+  return String(raw || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(' ');
+}
+
+const WRITTEN_NUMBERS = Object.freeze({
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50,
+  sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
+  bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9,
+  on: 10, yirmi: 20, otuz: 30, kırk: 40, elli: 50, altmış: 60, yetmiş: 70, seksen: 80, doksan: 90, yüz: 100
+});
+
+function parseWordNumber(phrase) {
+  const clean = String(phrase || '').toLowerCase().replace(/-/g, ' ').trim();
+  if (/^\d+(?:[.,]\d+)?$/.test(clean)) return Number(clean.replace(',', '.'));
+  const parts = clean.split(/\s+/).filter(Boolean);
+  let total = 0;
+  let matched = false;
+  for (const p of parts) {
+    if (Object.prototype.hasOwnProperty.call(WRITTEN_NUMBERS, p)) {
+      total += WRITTEN_NUMBERS[p];
+      matched = true;
+    }
+  }
+  return matched ? total : null;
+}
+
+function inferLabelNearNumber(text, matchIndex, matchLen) {
+  const after = String(text || '').slice(matchIndex + matchLen, matchIndex + matchLen + 42).toLowerCase();
+  const before = String(text || '').slice(Math.max(0, matchIndex - 32), matchIndex).toLowerCase();
+  const ctx = `${before} ${after}`;
+  if (/body\s+weight|weight|ağırlık|ağırlığın/.test(after) || /weight/.test(ctx)) return 'BODY WEIGHT';
+  if (/energy|enerji|calories/.test(after) || /burns|energy/.test(ctx)) return 'ENERGY USED';
+  if (/quiet\s+pause|pause|break|rest|mola|dinlen/.test(after)) return 'QUIET PAUSE';
+  if (/yes|agree|compliance|evet/.test(ctx)) return 'YES RATE';
+  if (/memory|hafıza/.test(ctx)) return 'MEMORY';
+  if (/heart|bpm|pulse|nabız/.test(ctx)) return 'HEART RATE';
+  const wordsAfter = after
+    .replace(/^[^a-zçğıöşü]+/i, '')
+    .split(/\s+/)
+    .map((w) => w.replace(/[^a-zçğıöşü]/gi, ''))
+    .filter((w) => w.length >= 3 && !/^(of|the|your|our|to|in|and|for|from|percent|yüzde|minute|minutes|second|seconds|with|that|this)$/.test(w));
+  if (wordsAfter.length) return clampMaxTwoWords(wordsAfter.slice(0, 2).join(' ')).toUpperCase();
+  return 'KEY STAT';
+}
+
+/**
+ * Anlatımdaki hem rakamsal (2%, 20%, 60%, 93%, 5-minute) hem yazılı (two percent, twenty percent,
+ * sixty to ninety-three, five-minute, yüzde yirmi) sayı, yüzde ve karşılaştırmaları çıkarır.
+ */
+function extractSpokenNumbers(text) {
+  const src = String(text || '');
+  const found = [];
+  const usedRanges = [];
+  const overlaps = (s, e) => usedRanges.some(([a, b]) => s < b && e > a);
+
+  // 1) "from X to Y" / "X to Y" percent/comparison pattern (e.g. "from sixty to ninety-three" or "60% to 93%")
+  const rangeRx = /\b(?:from\s+)?(\d+(?:[.,]\d+)?%?|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety(?:[-\s](?:one|two|three|four|five|six|seven|eight|nine))?)\s*(?:percent|%)?\s+(?:to|versus|vs\.?)\s+(\d+(?:[.,]\d+)?%?|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety(?:[-\s](?:one|two|three|four|five|six|seven|eight|nine))?)\s*(percent|%)?/gi;
+  let m;
+  while ((m = rangeRx.exec(src)) !== null) {
+    const v1 = parseWordNumber(m[1].replace(/%/g, ''));
+    const v2 = parseWordNumber(m[2].replace(/%/g, ''));
+    if (v1 != null && v2 != null) {
+      const hasPct = /percent|%/i.test(src.slice(Math.max(0, m.index - 24), m.index + m[0].length + 14));
+      const unit = hasPct ? '%' : '';
+      usedRanges.push([m.index, m.index + m[0].length]);
+      found.push({ value: v1, unit, phrase: m[1].trim(), label: 'WITHOUT', index: m.index, isRangeStart: true });
+      found.push({ value: v2, unit, phrase: m[2].trim(), label: 'WITH IT', index: m.index + m[0].indexOf(m[2]), isRangeEnd: true });
+    }
+  }
+
+  // 2) Numeric digits with optional units (2%, 20%, 5-minute, 93%, 3x)
+  const digitRx = /\b(\d+(?:[.,]\d+)?)\s*(%|percent|x|min(?:ute)?s?|sec(?:ond)?s?|hours?|years?|sn|dk|yıl)?\b/gi;
+  while ((m = digitRx.exec(src)) !== null) {
+    if (overlaps(m.index, m.index + m[0].length)) continue;
+    const val = Number(m[1].replace(',', '.'));
+    if (!Number.isFinite(val)) continue;
+    const rawUnit = String(m[2] || '').toLowerCase();
+    let unit = '';
+    if (rawUnit === '%' || rawUnit === 'percent') unit = '%';
+    else if (rawUnit.startsWith('min') || rawUnit === 'dk') unit = ' MIN';
+    else if (rawUnit.startsWith('sec') || rawUnit === 'sn') unit = ' SEC';
+    else if (rawUnit.startsWith('hour')) unit = ' HR';
+    else if (rawUnit.startsWith('year') || rawUnit === 'yıl') unit = ' YR';
+    else if (rawUnit === 'x') unit = '×';
+    if (!unit && val === 1 && !/\b1\b/.test(m[0])) continue;
+    usedRanges.push([m.index, m.index + m[0].length]);
+    found.push({
+      value: val,
+      unit,
+      phrase: m[0].trim(),
+      label: inferLabelNearNumber(src, m.index, m[0].length),
+      index: m.index
+    });
+  }
+
+  // 3) Written English/Turkish numbers with units (two percent, twenty percent, five-minute, ninety-three, yüzde yirmi)
+  const wordNumRx = /\b(?:yüzde\s+)?((?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[-\s](?:one|two|three|four|five|six|seven|eight|nine)|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|iki|üç|dört|beş|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz)(?:[-\s]+(percent|%|minute|minutes|second|seconds|hour|hours|times|yıl|dakika|saniye))?\b/gi;
+  while ((m = wordNumRx.exec(src)) !== null) {
+    if (overlaps(m.index, m.index + m[0].length)) continue;
+    const full = m[0];
+    const hasUnit = Boolean(m[2]) || /^yüzde\s+/i.test(full);
+    const val = parseWordNumber(m[1]);
+    if (val == null) continue;
+    // Skip bare small words without unit unless >= 20 or explicitly paired with percent/unit
+    if (!hasUnit && val < 20) continue;
+    const rawUnit = String(m[2] || '').toLowerCase();
+    let unit = '';
+    if (/^yüzde\s+/i.test(full) || rawUnit === 'percent' || rawUnit === '%') unit = '%';
+    else if (rawUnit.startsWith('min') || rawUnit === 'dakika') unit = ' MIN';
+    else if (rawUnit.startsWith('sec') || rawUnit === 'saniye') unit = ' SEC';
+    else if (rawUnit.startsWith('hour')) unit = ' HR';
+    else if (rawUnit === 'times') unit = '×';
+    usedRanges.push([m.index, m.index + m[0].length]);
+    found.push({
+      value: val,
+      unit,
+      phrase: full.trim(),
+      label: inferLabelNearNumber(src, m.index, full.length),
+      index: m.index
+    });
+  }
+
+  return found.sort((a, b) => a.index - b.index);
+}
+
+/**
+ * Pass 1 için videonun fikrini taşıyan tek anahtar kelimeyi (hero_word) belirler.
+ */
+function inferHeroWord(topic, narration, explicitHero) {
+  const exp = String(explicitHero || '').replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü%'-]/g, '').trim();
+  if (exp && exp.length >= 2 && exp.length <= 18) return exp.toLowerCase();
+  const blob = `${topic || ''} ${narration || ''}`;
+  // Explicit pattern: "word because", "word 'X'", "adding the word X"
+  const explicitWordMatch = blob.match(/\b(?:the\s+word|adding\s+(?:the\s+)?word|use\s+a\s+short)\s+["'“”]?([a-zçğıöşü]{3,16})["'“”]?/i);
+  if (explicitWordMatch) return explicitWordMatch[1].toLowerCase();
+  // Most repeated meaningful content word (3+ times in narration, e.g. "because", "brain", "focus")
+  const stop = new Set([
+    'the', 'and', 'for', 'that', 'this', 'with', 'from', 'into', 'your', 'they', 'them', 'have', 'when', 'what', 'why', 'how',
+    'just', 'like', 'more', 'only', 'even', 'very', 'also', 'people', 'make', 'makes', 'work', 'word', 'simple', 'ordinary',
+    'bir', 've', 'ile', 'ama', 'için', 'gibi', 'daha', 'çok', 'olan', 'olarak', 'bu', 'şu'
+  ]);
+  const counts = new Map();
+  for (const raw of blob.toLowerCase().replace(/[^a-zçğıöşü\s]/gi, ' ').split(/\s+/)) {
+    if (raw.length < 4 || stop.has(raw)) continue;
+    counts.set(raw, (counts.get(raw) || 0) + 1);
+  }
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length);
+  if (ranked.length && ranked[0][1] >= 2) return ranked[0][0];
+  return ranked.length ? ranked[0][0] : 'focus';
+}
+
+/**
+ * Pass 1 için hook'un iddiasıyla doğrudan uyumlu görseli seçer (ilgisiz prizma düşüşünü engeller).
+ */
+function inferHookVisual(hookText, explicitHookVisual) {
+  const exp = String(explicitHookVisual || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (exp && INSTANT_VISUAL_SUBJECTS.includes(exp) && exp !== 'character') return exp;
+  const s = String(hookText || '').toLowerCase();
+  if (/\b(exhausted|tired|drained|burnout|energy|fatigue|yorgun|bitkin|tüken)\b/i.test(s)) return 'battery_charge';
+  if (/\b(thinking|brain|mind|memory|focus|beyin|zihin|düşün)\b/i.test(s)) return 'brain_signal';
+  if (/\b(word|say\s+yes|persua|request|favor|because|kelime|ikna|evet)\b/i.test(s)) return 'word_speech';
+  if (/\b(cold|water|ice|splash|soğuk|su|buz)\b/i.test(s)) return 'cold_splash';
+  if (/\b(lightning|storm|thunder|yıldırım|fırtına)\b/i.test(s)) return 'nerve_signal';
+  if (/\b(heart|pulse|music|rhythm|kalp|nabız|müzik)\b/i.test(s)) return 'heart_pulse';
+  if (/\b(sleep|night|dream|rest|uyku|dinlen)\b/i.test(s)) return 'sleep_moon';
+  if (/\b(myth|lie|false|efsane|yanlış)\b/i.test(s)) return 'versus_split';
+  return inferInstantSubject(s, ['brain_signal', 'battery_charge', 'word_speech', 'lightbulb'], 0, '');
+}
+
+function validateVisualItemData(item) {
+  const issues = [];
+  if (!item || typeof item !== 'object') return ['item missing'];
+  const vt = String(item.visual_type || 'svg_metaphor').trim().toLowerCase();
+  if (!VISUAL_TYPES.includes(vt)) issues.push(`invalid visual_type: ${vt}`);
+  const data = item.data && typeof item.data === 'object' ? item.data : null;
+  if (vt !== 'svg_metaphor' && !data) {
+    issues.push(`${vt} requires data object`);
+    return issues;
+  }
+  if (vt === 'number_card' && (!Number.isFinite(Number(data.value)) && !String(data.display || '').trim())) {
+    issues.push('number_card requires numeric value');
+  }
+  if (vt === 'compare_bars' && (!Array.isArray(data.bars) || data.bars.length < 2)) {
+    issues.push('compare_bars requires at least 2 bars');
+  }
+  if (vt === 'word_card' && !String(data.word || '').trim()) {
+    issues.push('word_card requires data.word');
+  }
+  if (vt === 'ab_bubbles' && (!data.bubble_a || !data.bubble_b)) {
+    issues.push('ab_bubbles requires bubble_a and bubble_b');
+  }
+  if (vt === 'steps' && (!Array.isArray(data.steps) || data.steps.length < 2)) {
+    issues.push('steps requires at least 2 steps');
+  }
+  if (vt === 'before_after' && (!data.before || !data.after)) {
+    issues.push('before_after requires before and after');
+  }
+  if (item.callout_text && String(item.callout_text).trim().split(/\s+/).length > 2) {
+    issues.push('callout_text exceeds 2 words');
+  }
+  return issues;
+}
+
+/**
+ * Bileşen seviyesinde minimum font boyutu (>= 44px) lint denetimi.
+ */
+function lintMinCanvasFontSizes(sourceCode, minPx) {
+  const threshold = Number(minPx) || MIN_CANVAS_LABEL_PX;
+  const violations = [];
+  const src = String(sourceCode || '');
+  const rx = /fontSize\s*:\s*(\d+(?:\.\d+)?)/g;
+  let match;
+  while ((match = rx.exec(src)) !== null) {
+    const val = Number(match[1]);
+    if (Number.isFinite(val) && val < threshold) {
+      violations.push({ fontSize: val, index: match.index });
+    }
+  }
+  return { ok: violations.length === 0, minPx: threshold, violations };
+}
+
 function normalizeBeatMap(raw, ctx) {
   const fb = fallbackBeatMap(ctx);
   const theme = normalizeTheme(raw && raw.visual_theme, ctx.channel);
@@ -706,7 +1009,11 @@ function normalizeBeatMap(raw, ctx) {
     }
   }
 
-  return { visual_theme: theme, blocks };
+  const fullText = blocks.map((b) => b.spoken_segment).join(' ') || ctx.narration;
+  const hero_word = inferHeroWord(ctx.topic, fullText, raw && raw.hero_word);
+  const hook_visual = inferHookVisual((blocks[0] && blocks[0].spoken_segment) || ctx.topic, raw && raw.hook_visual);
+
+  return { visual_theme: theme, hero_word, hook_visual, blocks };
 }
 
 function inferInstantSubject(phrase, fallbackPool, idx, prevSubject) {
@@ -775,35 +1082,119 @@ function actionForSubject(subject, idx) {
   return map[subject] || INSTANT_ACTIONS[idx % INSTANT_ACTIONS.length];
 }
 
-function buildLocalInstantVisuals(block, lang) {
+function buildLocalInstantVisuals(block, lang, opts) {
+  const options = opts || {};
+  const dataVisualsOn = options.dataVisuals !== false;
+  const heroWord = String(options.heroWord || '').trim().toLowerCase();
+  const hookVisual = String(options.hookVisual || '').trim();
+  const isFirstBlock = Number(block.index) === 0;
+  const isLastBlock = Boolean(options.isLastBlock);
   const spoken = String(block.spoken_segment || (block.text_layers && block.text_layers.spoken_line) || '').replace(/\s+/g, ' ').trim();
   const words = spoken.split(/\s+/).filter(Boolean);
   const cueCount = Math.max(3, Math.min(4, Math.ceil(words.length / 4)));
   const perCue = Math.max(1, Math.ceil(words.length / cueCount));
-  const stop = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'into', 'when', 'what', 'then', 'bir', 'için', 'ile', 'ama', 'gibi', 'bu', 've']);
   const posCycle = ['upper_left', 'mid_right', 'lower_center', 'upper_right', 'mid_left', 'center_hero'];
   const posOffset = (Number(block.index) || 0) * 2;
   const cues = [];
   let prevSubject = '';
 
+  const spokenNums = dataVisualsOn ? extractSpokenNumbers(spoken) : [];
+  const lowerSpoken = spoken.toLowerCase();
+  const hasAbStudy = dataVisualsOn && (
+    /\b(copy[- ]line|xerox|favor|request|without\s+(?:a\s+)?reason|obvious\s+reason|because\s+i\s+need|a\/b\s+test|two\s+versions|gerekçesiz|gerekçeli)\b/i.test(lowerSpoken)
+  );
+  const mentionsHeroWord = Boolean(dataVisualsOn && heroWord && new RegExp(`\\b${heroWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lowerSpoken));
+  let emittedCompare = false;
+  let emittedAb = false;
+  let emittedHeroWord = false;
+  const usedNumberIndices = new Set();
+
   for (let i = 0; i < cueCount; i++) {
     const slice = words.slice(i * perCue, (i + 1) * perCue);
     const phrase = slice.join(' ') || spoken || `beat ${i + 1}`;
-    const subject = inferInstantSubject(phrase, null, (Number(block.index) || 0) * 3 + i, prevSubject);
-    prevSubject = subject;
-    const keyWord = slice
-      .map((w) => w.replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü%+-]/g, ''))
-      .filter((w) => w.length >= 4 && !stop.has(w.toLowerCase()))
-      .sort((a, b) => b.length - a.length)[0] || '';
     const enterRatio = round2(i / cueCount);
     const exitRatio = round2(i === cueCount - 1 ? 1.0 : Math.min(1.0, (i + 1) / cueCount + 0.04));
+
+    let visualType = 'svg_metaphor';
+    let visualData = null;
+    let triggerPhrase = phrase.slice(0, 48);
+    let subject = (isFirstBlock && i === 0 && hookVisual)
+      ? hookVisual
+      : inferInstantSubject(phrase, null, (Number(block.index) || 0) * 3 + i, prevSubject);
+
+    // 1) A/B experiment / two-version request bubbles
+    if (hasAbStudy && !emittedAb && (i === 1 || (i === 0 && spokenNums.length < 2))) {
+      emittedAb = true;
+      visualType = 'ab_bubbles';
+      const statA = spokenNums[0] ? `${spokenNums[0].value}${spokenNums[0].unit || '%'}` : '60%';
+      const statB = spokenNums[1] ? `${spokenNums[1].value}${spokenNums[1].unit || '%'}` : '93%';
+      const isCopy = /cop(y|ies)/i.test(lowerSpoken);
+      visualData = {
+        bubble_a: { tag: 'NO REASON', quote: isCopy ? 'May I use the copier?' : 'Can I go first?', stat: statA },
+        bubble_b: { tag: heroWord ? `+ ${heroWord.toUpperCase()}` : '+ BECAUSE', quote: isCopy ? 'Because I need copies.' : 'Because I need this.', stat: statB }
+      };
+      subject = 'word_speech';
+    }
+    // 2) Two or more spoken numbers -> compare_bars (first) + number_card (second)
+    else if (spokenNums.length >= 2 && !emittedCompare) {
+      emittedCompare = true;
+      visualType = 'compare_bars';
+      const n1 = spokenNums[0];
+      const n2 = spokenNums[1];
+      visualData = {
+        title: (n1.unit === '%' || n2.unit === '%') ? 'REAL RATIO' : 'COMPARISON',
+        unit: n1.unit || n2.unit || '%',
+        bars: [
+          { label: clampMaxTwoWords(n1.label || 'FIRST'), value: n1.value, unit: n1.unit || '%' },
+          { label: clampMaxTwoWords(n2.label || 'SECOND'), value: n2.value, unit: n2.unit || '%' }
+        ]
+      };
+      triggerPhrase = `${n1.phrase} ${n2.phrase}`.slice(0, 48);
+      subject = 'comparison_bars';
+      usedNumberIndices.add(0);
+    }
+    // 3) Single spoken number or remaining number -> number_card
+    else if (spokenNums.length >= 1) {
+      const nextNumIdx = spokenNums.findIndex((_, idx) => !usedNumberIndices.has(idx));
+      if (nextNumIdx >= 0) {
+        usedNumberIndices.add(nextNumIdx);
+        const numObj = spokenNums[nextNumIdx];
+        visualType = 'number_card';
+        visualData = {
+          value: numObj.value,
+          unit: numObj.unit || '',
+          label: clampMaxTwoWords(numObj.label || 'KEY STAT'),
+          sublabel: ''
+        };
+        triggerPhrase = numObj.phrase.slice(0, 48);
+        subject = 'gauge_counter';
+      }
+    }
+
+    // 4) Hero word card on first mention or closing sentence
+    if (visualType === 'svg_metaphor' && !emittedHeroWord && (mentionsHeroWord || (isLastBlock && heroWord && i === 0))) {
+      emittedHeroWord = true;
+      visualType = 'word_card';
+      visualData = {
+        word: heroWord.toUpperCase(),
+        sublabel: isLastBlock ? 'KEY WORD' : 'TRIGGER WORD'
+      };
+      triggerPhrase = heroWord;
+      subject = 'word_speech';
+    }
+
+    prevSubject = subject;
     cues.push({
-      trigger_phrase: phrase.slice(0, 48),
+      trigger_phrase: triggerPhrase,
+      visual_type: visualType,
       visual_subject: subject,
-      container_style: i % 3 === 2 ? 'micro_tag' : (i % 2 === 0 ? 'free_floating' : 'subtle_halo'),
+      data: visualData,
+      container_style: visualType === 'svg_metaphor'
+        ? (i % 2 === 0 ? 'free_floating' : 'subtle_halo')
+        : 'clean_card',
       action: actionForSubject(subject, i),
-      position: posCycle[(posOffset + i) % posCycle.length],
-      callout_text: (i % 2 === 1 && keyWord) ? keyWord.toUpperCase().slice(0, 14) : '',
+      position: visualType === 'svg_metaphor' ? posCycle[(posOffset + i) % posCycle.length] : 'center_hero',
+      callout_text: '',
       persist_on_stage: true,
       connects_from: i > 0 ? prevSubject : '',
       relation_label: '',
@@ -814,8 +1205,10 @@ function buildLocalInstantVisuals(block, lang) {
   return cues;
 }
 
-function normalizeInstantVisuals(rawList, block, lang) {
-  const fb = buildLocalInstantVisuals(block, lang);
+function normalizeInstantVisuals(rawList, block, lang, opts) {
+  const options = opts || {};
+  const dataVisualsOn = options.dataVisuals !== false;
+  const fb = buildLocalInstantVisuals(block, lang, options);
   if (!Array.isArray(rawList) || !rawList.length) return fb;
   const clean = [];
   let prevSubject = '';
@@ -833,21 +1226,55 @@ function normalizeInstantVisuals(rawList, block, lang) {
     const defExit = round2(i === list.length - 1 ? 1.0 : Math.min(1.0, (i + 1) / list.length + 0.04));
     const enter_ratio = Number.isFinite(enterRaw) ? round2(Math.max(0, Math.min(0.92, enterRaw))) : defEnter;
     const exit_ratio = Number.isFinite(exitRaw) ? round2(Math.max(enter_ratio + 0.14, Math.min(1.0, exitRaw))) : defExit;
+
+    let visual_type = dataVisualsOn
+      ? pickAllowed(item.visual_type, VISUAL_TYPES, 'svg_metaphor')
+      : 'svg_metaphor';
+    let data = (visual_type !== 'svg_metaphor' && item.data && typeof item.data === 'object') ? item.data : null;
+    if (visual_type !== 'svg_metaphor' && validateVisualItemData({ visual_type, data }).length > 0) {
+      visual_type = 'svg_metaphor';
+      data = null;
+    }
+
     clean.push({
       trigger_phrase: phrase,
+      visual_type,
       visual_subject: subject,
+      data,
       container_style: pickAllowed(item.container_style, INSTANT_CONTAINER_STYLES, i % 2 === 0 ? 'free_floating' : 'subtle_halo'),
       action: pickAllowed(item.action, INSTANT_ACTIONS, actionForSubject(subject, i)),
       position: pickAllowed(item.position, INSTANT_POSITIONS, 'center_hero'),
-      callout_text: String(item.callout_text || '').replace(/\s+/g, ' ').trim().slice(0, 22),
+      callout_text: clampMaxTwoWords(String(item.callout_text || '').replace(/\s+/g, ' ').trim().slice(0, 22)),
       persist_on_stage: item.persist_on_stage !== false,
       connects_from: String(item.connects_from || (i > 0 ? prevSubject : '')).trim().toLowerCase().slice(0, 32),
-      relation_label: String(item.relation_label || '').replace(/\s+/g, ' ').trim().slice(0, 16),
+      relation_label: clampMaxTwoWords(String(item.relation_label || '').replace(/\s+/g, ' ').trim().slice(0, 16)),
       enter_ratio,
       exit_ratio
     });
     prevSubject = subject;
   }
+
+  // Veri görseli zorunlu kuralı: Gemini ham SVG döndürse bile cümlede sayı/yüzde/hero_word varsa fb'deki veri kartını ekle
+  // (ilk cue'nun Gemini tarafından seçilen visual_subject'ini bozmadan)
+  if (dataVisualsOn && clean.length) {
+    const fbDataCues = fb.filter((c) => c.visual_type && c.visual_type !== 'svg_metaphor');
+    for (const dataCue of fbDataCues) {
+      const alreadyHas = clean.some((c) => c.visual_type === dataCue.visual_type);
+      if (!alreadyHas) {
+        const replaceIdx = clean.findIndex((c, idx) => idx > 0 && c.visual_type === 'svg_metaphor');
+        if (replaceIdx >= 0) {
+          clean[replaceIdx] = Object.assign({}, clean[replaceIdx], {
+            trigger_phrase: dataCue.trigger_phrase || clean[replaceIdx].trigger_phrase,
+            visual_type: dataCue.visual_type,
+            data: dataCue.data,
+            position: 'center_hero',
+            container_style: 'clean_card'
+          });
+        }
+      }
+    }
+  }
+
   return clean.length >= 2 ? clean : fb;
 }
 
@@ -926,7 +1353,19 @@ function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
     duration_sec: Number.isFinite(trDur) ? round2(Math.max(0, Math.min(0.6, trDur))) : 0.25
   };
 
-  const instant_visuals = normalizeInstantVisuals(src.instant_visuals, block, ctx.lang);
+  const instant_visuals = normalizeInstantVisuals(src.instant_visuals, block, ctx.lang, {
+    dataVisuals: ctx.dataVisuals !== false,
+    heroWord: ctx.heroWord || '',
+    hookVisual: ctx.hookVisual || '',
+    isLastBlock: Boolean(ctx.totalBlocks && block.index === ctx.totalBlocks - 1)
+  });
+  const micro_events = Array.isArray(src.micro_events)
+    ? src.micro_events.slice(0, 6).map((me) => ({
+      at_ratio: round2(Math.max(0.05, Math.min(0.95, Number(me && me.at_ratio) || 0.5))),
+      kind: String((me && me.kind) || 'punch_in').trim().toLowerCase().slice(0, 24),
+      target_word: String((me && me.target_word) || '').trim().slice(0, 24)
+    }))
+    : [];
   const linksSrc = src.narrative_links && typeof src.narrative_links === 'object' ? src.narrative_links : {};
   const prevHeroSubj = prevDetail && Array.isArray(prevDetail.instant_visuals) && prevDetail.instant_visuals.length
     ? prevDetail.instant_visuals[prevDetail.instant_visuals.length - 1].visual_subject
@@ -947,6 +1386,7 @@ function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
     layout,
     elements,
     instant_visuals,
+    micro_events,
     narrative_links,
     text_layers,
     emphasis,
@@ -1076,6 +1516,10 @@ async function generateVisualStoryboard(opts) {
     }
   }
   const beatMap = normalizeBeatMap(rawBeatMap, ctx);
+  ctx.heroWord = beatMap.hero_word;
+  ctx.hookVisual = beatMap.hook_visual;
+  ctx.totalBlocks = beatMap.blocks.length;
+  ctx.dataVisuals = options.dataVisuals !== false;
 
   const detailedBlocks = [];
   let detailGeminiCount = 0;
@@ -1123,6 +1567,8 @@ async function generateVisualStoryboard(opts) {
     niche_id: nicheId,
     no_host_character: noHostMode,
     event_animation_mode: noHostMode,
+    hero_word: beatMap.hero_word,
+    hook_visual: beatMap.hook_visual,
     lang,
     total_duration_sec: ctx.totalDuration,
     source: (pass1Gemini || detailGeminiCount > 0) ? 'gemini_multipass' : 'local_fallback',
@@ -1154,6 +1600,8 @@ module.exports = {
   CARD_TYPES,
   ELEMENT_KINDS,
   EMPHASIS_STYLES,
+  VISUAL_TYPES,
+  MIN_CANVAS_LABEL_PX,
   INSTANT_CONTAINER_STYLES,
   INSTANT_ACTIONS,
   INSTANT_POSITIONS,
@@ -1161,6 +1609,12 @@ module.exports = {
   DEFAULT_PALETTES,
   BEAT_MAP_SCHEMA,
   BLOCK_DETAIL_SCHEMA,
+  clampMaxTwoWords,
+  extractSpokenNumbers,
+  inferHeroWord,
+  inferHookVisual,
+  validateVisualItemData,
+  lintMinCanvasFontSizes,
   buildBeatMapPrompt,
   buildBlockDetailPrompt,
   buildLocalInstantVisuals,

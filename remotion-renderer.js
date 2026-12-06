@@ -16,6 +16,7 @@ const path = require('path');
 const storyboardRenderer = require('./storyboard-renderer');
 const artDirector = require('./art-director');
 const visualStoryboard = require('./visual-storyboard');
+const docConfig = require('./documentary-config');
 
 const FPS = 30;
 const OUT_W = 1080;
@@ -519,12 +520,21 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
   const globalSeen = options.globalEnteredSubjects instanceof Set ? options.globalEnteredSubjects : new Set();
   const prevBlockAnchor = options.prevBlockAnchor || null;
 
+  const dataVisualsOn = options.dataVisuals !== undefined
+    ? Boolean(options.dataVisuals)
+    : docConfig.loadDocConfig().data_visuals;
+  const heroWord = String(options.heroWord || '').trim().toLowerCase();
   const baseCues = (Array.isArray(rawInstantVisuals) && rawInstantVisuals.length >= 2)
     ? rawInstantVisuals
     : visualStoryboard.buildLocalInstantVisuals({
       index: options.blockIndex || 0,
       spoken_segment: tokList.map((t) => t.word).join(' ') || options.bodyText || ''
-    }, lang);
+    }, lang, {
+      dataVisuals: dataVisualsOn,
+      heroWord,
+      hookVisual: options.hookVisual || '',
+      isLastBlock: Boolean(options.isLastBlock)
+    });
 
   const count = Math.max(2, Math.min(4, baseCues.length));
   const minSpan = Math.min(18, Math.max(10, Math.floor(totalF / Math.max(2, count))));
@@ -533,33 +543,36 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
 
   for (let i = 0; i < count; i++) {
     const cue = baseCues[i] || {};
-    if (i === 0) {
-      starts.push(0);
-      continue;
-    }
+    const isDataCue = Boolean(dataVisualsOn && cue.visual_type && cue.visual_type !== 'svg_metaphor');
     const phraseNorms = String(cue.trigger_phrase || '')
       .split(/\s+/)
       .map(normalizeToken)
       .filter((w) => w.length >= 2);
     let matchedFrame = null;
     if (phraseNorms.length && tokList.length) {
-      for (let tIdx = tokenCursor; tIdx < tokList.length; tIdx++) {
+      const searchFrom = isDataCue ? 0 : tokenCursor;
+      for (let tIdx = searchFrom; tIdx < tokList.length; tIdx++) {
         const tNorm = normalizeToken(tokList[tIdx].word);
         if (tNorm && phraseNorms.includes(tNorm)) {
           if (Number.isFinite(tokList[tIdx].spokenFrame)) {
+            // Sayı/karşılaştırma/hero_word söylendiği kelimeden en fazla +-0.3 sn (+-9 kare) içinde girer
             matchedFrame = Math.max(0, tokList[tIdx].spokenFrame - 3);
-            tokenCursor = tIdx + 1;
+            tokenCursor = Math.max(tokenCursor, tIdx + 1);
           }
           break;
         }
       }
     }
+    if (i === 0) {
+      starts.push(0);
+      continue;
+    }
     const ratioFrame = Number.isFinite(Number(cue.enter_ratio))
       ? Math.round(Number(cue.enter_ratio) * totalF)
       : Math.round((totalF * i) / count);
     let candidate = matchedFrame != null ? matchedFrame : ratioFrame;
-    const minAllowed = starts[i - 1] + minSpan;
-    const maxAllowed = totalF - (count - i) * minSpan;
+    const minAllowed = starts[i - 1] + (isDataCue ? Math.min(6, minSpan) : minSpan);
+    const maxAllowed = totalF - (count - i) * (isDataCue ? Math.min(6, minSpan) : minSpan);
     candidate = Math.max(minAllowed, Math.min(maxAllowed, candidate));
     starts.push(candidate);
   }
@@ -637,21 +650,30 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       : pickNonCollidingZone(cue.position, idx, prevZone);
     prevZone = position;
 
+    const visualType = (dataVisualsOn && cue.visual_type && visualStoryboard.VISUAL_TYPES.includes(cue.visual_type))
+      ? cue.visual_type
+      : 'svg_metaphor';
+    const visualData = (visualType !== 'svg_metaphor' && cue.data && typeof cue.data === 'object')
+      ? cue.data
+      : null;
+
     return {
       index: idx,
       enterFrame,
       exitFrame,
       trigger_phrase: String(cue.trigger_phrase || '').trim(),
+      visual_type: visualType,
       visual_subject: subject,
+      data: visualData,
       container_style: String(cue.container_style || (idx % 2 === 0 ? 'free_floating' : 'subtle_halo')),
       action: String(cue.action || 'morph_burst'),
-      position,
-      callout_text: String(cue.callout_text || '').trim().slice(0, 22),
+      position: visualType !== 'svg_metaphor' ? 'center_hero' : position,
+      callout_text: visualStoryboard.clampMaxTwoWords(String(cue.callout_text || '').trim().slice(0, 22)),
       persist_on_stage: cue.persist_on_stage !== false,
       isFirstAppearance,
       alreadyOnStage,
       connects_from_index: idx > 0 ? idx - 1 : null,
-      relation_label: String(cue.relation_label || '').trim().slice(0, 14),
+      relation_label: visualStoryboard.clampMaxTwoWords(String(cue.relation_label || '').trim().slice(0, 14)),
       color: idx % 2 === 0 ? accent : secondary,
       secondaryColor: idx % 2 === 0 ? secondary : accent
     };
@@ -968,8 +990,13 @@ function buildRemotionProps(storyboard, opts) {
     const rawInstantCues = (Array.isArray(b.instant_visuals) && b.instant_visuals.length)
       ? b.instant_visuals
       : (Array.isArray(origBlock.instant_visuals) ? origBlock.instant_visuals : []);
+    const heroWord = String(options.heroWord || alignedSb.hero_word || storyboard.hero_word || '').trim().toLowerCase();
+    const hookVisual = String(options.hookVisual || alignedSb.hook_visual || storyboard.hook_visual || '').trim();
+    const cfg = options.docConfig || docConfig.loadDocConfig();
+    const dataVisualsOn = options.dataVisuals !== undefined ? Boolean(options.dataVisuals) : cfg.data_visuals;
     const instantVisuals = buildInstantVisualTimeline(rawInstantCues, tokens, durationInFrames, fps, {
       blockIndex: idx,
+      isLastBlock: isLast,
       bodyText,
       primaryMotif: primaryObject,
       secondaryMotif: (illustrations[1] && illustrations[1].motif) || artScene.support_motif || '',
@@ -977,7 +1004,10 @@ function buildRemotionProps(storyboard, opts) {
       secondary: theme.secondary_color,
       lang: videoLang,
       globalEnteredSubjects,
-      prevBlockAnchor
+      prevBlockAnchor,
+      dataVisuals: dataVisualsOn,
+      heroWord,
+      hookVisual
     });
     const lastCueOfBlock = instantVisuals[instantVisuals.length - 1] || null;
     prevBlockAnchor = lastCueOfBlock
@@ -1059,6 +1089,9 @@ function buildRemotionProps(storyboard, opts) {
       highlight_text: theme.highlight_text,
       character_variant: noHostCharacter ? '' : characterVariant,
       layout_archetype: layoutArchetype,
+      hero_word: heroWord,
+      hook_visual: hookVisual,
+      data_visuals_enabled: dataVisualsOn,
       highlight_style: theme.highlight_style || emp.style || 'pill_accent',
       tokens,
       phraseChunks,
