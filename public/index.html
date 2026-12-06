@@ -1346,6 +1346,33 @@
             <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
           </div>
         </div>
+        <div class="tool-card" id="v2VisualControlsBar" style="margin-top:10px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text);cursor:pointer">
+            <input type="checkbox" id="v2DataVisualsToggle" checked />
+            <span>Veri görselleri</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)">
+            <span>Hook modu</span>
+            <select class="tool-input" id="v2HookModeSelect" style="width:auto;padding:5px 8px;font-size:12px">
+              <option value="kinetic_text" selected>Kinetik Yazı (0–2.5 sn)</option>
+              <option value="legacy">Klasik</option>
+            </select>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)">
+            <span>Format arketipi</span>
+            <select class="tool-input" id="v2FormatArchetypeSelect" style="width:auto;padding:5px 8px;font-size:12px">
+              <option value="auto" selected>Otomatik</option>
+              <option value="myth_vs_fact">Efsane vs. Gerçek</option>
+              <option value="ab_experiment">A/B Deney</option>
+              <option value="number_shock">Sayı Şoku</option>
+              <option value="three_steps">3 Adım</option>
+              <option value="question_answer">Soru → Cevap</option>
+              <option value="before_after">Önce / Sonra</option>
+            </select>
+          </label>
+          <button type="button" class="tool-btn tf-btn-soft" id="v2ClaimsCheckBtn" onclick="runStudioClaimsCheck()" style="width:auto;padding:6px 12px;font-size:12px">Doğruluk uyarıları</button>
+        </div>
+        <div class="tool-result" id="v2ClaimsWarnBox" style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);font-size:12px;color:#fde68a;white-space:pre-wrap"></div>
         <button class="tool-btn mcc-primary" type="button" id="reelQueueAddBtn" onclick="enqueueReelScenes()" style="margin-top:12px">Üret · Kuyruğa Ekle</button>
         <audio id="reelSceneAudio" controls style="display:none;width:100%;margin-top:10px"></audio>
         <div class="tool-result" id="reelSceneMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
@@ -4210,6 +4237,9 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           render_mode: item.renderMode || getSelectedRenderMode(),
           visual_storyboard: true,
           voice_tempo_plan: true,
+          data_visuals: getV2VisualOptions().data_visuals,
+          hook_mode: getV2VisualOptions().hook_mode,
+          format_archetype: getV2VisualOptions().format_archetype,
           storyboard: item.storyboard || undefined,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
@@ -10746,6 +10776,71 @@ function resolveEventDramaNicheMeta(channel, dailyFactChannel) {
   return { noHost: false, nicheId: niche || ch || "therapy" };
 }
 
+function getV2VisualOptions() {
+  const dataEl = document.getElementById("v2DataVisualsToggle");
+  const hookEl = document.getElementById("v2HookModeSelect");
+  const fmtEl = document.getElementById("v2FormatArchetypeSelect");
+  const fmtVal = fmtEl ? String(fmtEl.value || "auto") : "auto";
+  return {
+    data_visuals: dataEl ? Boolean(dataEl.checked) : true,
+    hook_mode: hookEl ? String(hookEl.value || "kinetic_text") : "kinetic_text",
+    format_archetype: fmtVal === "auto" ? "" : fmtVal
+  };
+}
+
+async function runStudioClaimsCheck() {
+  const box = document.getElementById("v2ClaimsWarnBox");
+  const btn = document.getElementById("v2ClaimsCheckBtn");
+  const lines = reelSceneLines().filter(Boolean);
+  const storyRaw = String((document.getElementById("reelStory") || {}).value || "").trim();
+  const narration = lines.length ? lines.join(" ") : storyRaw;
+  if (!narration) {
+    if (box) { box.style.display = "block"; box.textContent = "Doğruluk kontrolü için önce 5 sahne veya hikâye metni doldur."; }
+    return;
+  }
+  const channel = String((document.getElementById("reelChannel") || {}).value || "therapy");
+  const keys = geminiKeysInOrder();
+  if (btn) { btn.disabled = true; btn.textContent = "Doğruluk taranıyor…"; }
+  try {
+    const res = await fetch(LOCAL_API + "/api/claims-critic", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        narration: narration,
+        scenes: lines.map((line) => ({ narration: line })),
+        channel: channel,
+        hook_visual: (reelStoryboardState && reelStoryboardState.data && reelStoryboardState.data.hook_visual) || "",
+        from_studio: true,
+        gemini_api_key: keys[0] || ""
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    const critic = data.critic || {};
+    const issues = Array.isArray(critic.issues) ? critic.issues : [];
+    if (box) {
+      box.style.display = "block";
+      if (!issues.length) {
+        box.style.borderColor = "rgba(16,185,129,0.5)";
+        box.style.color = "#a7f3d0";
+        box.textContent = "✓ Doğruluk kontrolü temiz (abartı, eksik şerh veya nedensellik sıçraması bulunmadı). Stüdyo sahnelerin korunuyor.";
+      } else {
+        box.style.borderColor = "rgba(245,158,11,0.55)";
+        box.style.color = "#fde68a";
+        box.textContent = "⚠ Doğruluk uyarıları (hazır 5 sahnen değiştirilmedi, yalnızca bilgi amaçlı):\n" +
+          issues.map((it, idx) => (idx + 1) + ". [" + it.type + "] " + it.reason + (it.suggestion ? (" → Öneri: " + it.suggestion) : "")).join("\n");
+      }
+    }
+  } catch (e) {
+    if (box) {
+      box.style.display = "block";
+      box.textContent = "Doğruluk kontrolü hatası: " + ((e && e.message) ? e.message : String(e));
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Doğruluk uyarıları"; }
+  }
+}
+
 function stampEventAnimationOnStoryboard(storyboard, channel, dailyFactChannel) {
   if (!storyboard || typeof storyboard !== "object") return storyboard;
   const meta = resolveEventDramaNicheMeta(channel, dailyFactChannel);
@@ -11147,6 +11242,9 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           render_mode: item.renderMode || getSelectedRenderMode(),
           visual_storyboard: true,
           voice_tempo_plan: true,
+          data_visuals: getV2VisualOptions().data_visuals,
+          hook_mode: getV2VisualOptions().hook_mode,
+          format_archetype: getV2VisualOptions().format_archetype,
           storyboard: item.storyboard || undefined,
           voice_tempo_plan_data: item.voiceTempoPlan || undefined,
           gemini_api_key: keys[i],
@@ -11375,7 +11473,10 @@ async function renderCurrentReelStoryboard() {
         storyboard: reelStoryboardState.data,
         channel: channel,
         render_mode: curMode,
-        visual_version: curMode === "remotion_v2" ? "v2" : "v1"
+        visual_version: curMode === "remotion_v2" ? "v2" : "v1",
+        data_visuals: getV2VisualOptions().data_visuals,
+        hook_mode: getV2VisualOptions().hook_mode,
+        format_archetype: getV2VisualOptions().format_archetype
       })
     });
     const data = await res.json().catch(() => ({}));
