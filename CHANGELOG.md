@@ -1,5 +1,13 @@
 # Değişiklikler
 
+## Remotion V2 görsel kalite, tempo, ses ve doğruluk
+
+- Veri ve anahtar kelime görselleri (`number_card`, `compare_bars`, `word_card >= 160 px`, `ab_bubbles`, `steps`, `before_after`) ve `>= 44 px` tuval etiket lint'i eklendi.
+- 4 yeni yerleşim ve 6 format arketipi, `reactor` karakter ölçeği (`1.5x`), `>= 36 px` V2 kanal rozeti ve `PALETTES_PER_CHANNEL=4` ile boş blok oranı `>= %25` azaltıldı.
+- `<= 2.5 sn` görsel olay kuralı (`micro_events`, `0.25 sn` punch-in), `<= 3.0 sn` statik sınırı ve çift metinsiz `hook_mode=kinetic_text` (0–2.5 sn) eklendi.
+- `audio-pacing.js` ile duraksamalar sıkıştırılıp (`<= 0.45 / <= 0.60 sn`) ses kuyruğu `0.5–0.8 sn` + son 100 ms `<= -40 dBFS` sabitlendi; altyazı kontrastı `>= 4.5:1` ve `hero_word` vurgulu oldu.
+- `claims.json`, düşük-temperature critic (`overclaim`, `missing_caveat`, `causal_leap`, `unanswered_hook`, `hook_visual_match`), 11 yeni `qc.json` alanı ve senkron Stüdyo UI kontrolleri eklendi.
+
 ## Hutcherson reels
 
 - Hikâye reels true_event şablonu bir bayrağın arkasında: özneli hook, tekrar yasağı, akıbet ve döngüsel soru.
