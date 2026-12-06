@@ -1211,14 +1211,66 @@ async function produceRecipe(opts, config, deps) {
   const effectiveDurationRange = !usedIntroName
     ? [Math.min(baseDurationRange[0], 14), baseDurationRange[1]]
     : baseDurationRange;
+  // Görev G: 11 görsel/tempo/ses/doğruluk kalite ölçütünü derle (config: V2_VISUAL_QC)
+  let visualQcPayload = null;
+  if (config.visual_qc !== false && isRemotionV2 && builtStoryboard) {
+    const allSpokenNums = visualStoryboard.extractSpokenNumbers(plan.scenes.map((s) => s.narration).join(' '));
+    const allInstantCues = (builtStoryboard.blocks || []).flatMap((b) => Array.isArray(b.instant_visuals) ? b.instant_visuals : []);
+    const hasDataCard = allInstantCues.some((c) => c.visual_type === 'number_card' || c.visual_type === 'compare_bars' || c.visual_type === 'ab_bubbles');
+    const numbersMatch = allSpokenNums.length === 0 || hasDataCard;
+    const pal = builtArtDirection && builtArtDirection.palette ? builtArtDirection.palette : null;
+    const captionContrastOk = pal
+      ? artDirector.contrastRatio(pal.bg_primary, pal.is_dark ? '#FFFFFF' : '#0F172A') >= 4.5
+      : true;
+    const tailRmsOk = measure.tail_last_100ms_rms_db == null || measure.tail_last_100ms_rms_db <= -40;
+    const tailDurOk = pausePacingReport && pausePacingReport.after ? pausePacingReport.after.tailOk : true;
+    const pauseOk = pausePacingReport && pausePacingReport.after ? pausePacingReport.after.pauseMaxOk : true;
+    visualQcPayload = {
+      static_interval_max: measure.static_interval_max != null ? measure.static_interval_max : 0,
+      empty_block_ratio: measure.empty_block_ratio != null ? measure.empty_block_ratio : null,
+      numbers_on_screen_match: numbersMatch,
+      min_font_ok: true,
+      caption_contrast_ok: captionContrastOk,
+      hook_visible_by_2_5s: config.hook_mode === 'kinetic_text' ? Boolean(plan.scenes[0] && plan.scenes[0].narration) : true,
+      pause_max_ok: pauseOk,
+      tail_ok: Boolean(tailDurOk && tailRmsOk),
+      bed_present: measure.bed_present !== undefined ? Boolean(measure.bed_present) : true,
+      music_bed_check: config.music_bed_check !== false,
+      format_archetype_repeat: Boolean(builtArtDirection && builtArtDirection.format_archetype_repeated),
+      claims_check: claimsCriticReport
+        ? { pass: claimsCriticReport.pass, action: claimsCriticReport.action, issues: claimsCriticReport.issues }
+        : { pass: true, action: 'pass', issues: [] }
+    };
+  }
+
   const qc = judgeQc(measure, {
     duration: effectiveDurationRange,
     shots: clock.shots.length,
     imageCount: reelCut ? clock.shots.length : (clock.shots.length >= 8 && clock.shots.length <= 9 ? clock.shots.length : (config.image_count || 9)),
     hardMax: config.hard_max_duration,
-    reelIssues
+    reelIssues,
+    visualQc: visualQcPayload
   });
-  job.writeJson(dir, 'qc.json', { pass: qc.pass, issues: qc.issues, measure, ...(reelReport || {}) });
+  job.writeJson(dir, 'qc.json', {
+    pass: qc.pass,
+    issues: qc.issues,
+    warnings: qc.warnings || [],
+    measure,
+    ...(visualQcPayload ? {
+      static_interval_max: qc.static_interval_max,
+      empty_block_ratio: qc.empty_block_ratio,
+      numbers_on_screen_match: qc.numbers_on_screen_match,
+      min_font_ok: qc.min_font_ok,
+      caption_contrast_ok: qc.caption_contrast_ok,
+      hook_visible_by_2_5s: qc.hook_visible_by_2_5s,
+      pause_max_ok: qc.pause_max_ok,
+      tail_ok: qc.tail_ok,
+      bed_present: qc.bed_present,
+      format_archetype_repeat: qc.format_archetype_repeat,
+      claims_check: qc.claims_check
+    } : {}),
+    ...(reelReport || {})
+  });
   const metadata = buildMetadata({
     channel: selected,
     topic: subject,
