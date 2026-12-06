@@ -347,7 +347,7 @@ export const InstantVisualScene = ({
   const isSoloStage = persistentNodes.length === 1;
   const layoutArchetype = String(block.layout_archetype || 'constellation_diagonal');
   const layoutEnhanced = block.layout_enhanced !== false;
-  const charScaleCfg = Math.max(0.8, Math.min(2.2, Number(block.character_scale) || 1.5));
+  const charScaleCfg = Math.max(0.8, Math.min(2.2, Number(block.character_scale) || 1.6));
   const charMode = String(block.character_mode || 'reactor');
   const activeRect = isSoloStage
     ? (layoutEnhanced ? ENHANCED_ARCHETYPE_RECTS.hero_large : SPATIAL_ZONE_RECTS.center_hero)

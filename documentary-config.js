@@ -54,7 +54,7 @@ const DOC_CONFIG = Object.freeze({
   data_visuals: true,
   layout_enhanced: true,
   character: Object.freeze({
-    scale: 1.5,
+    scale: 1.6,
     mode: 'reactor'
   }),
   channel_badge: Object.freeze({

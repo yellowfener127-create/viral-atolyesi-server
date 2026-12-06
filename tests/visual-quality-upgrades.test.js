@@ -304,7 +304,8 @@ test('Task G & H: judgeQc enforces all 11 visual/audio/claims fields and Studio 
   assert.equal(defCfg.data_visuals, true);
   assert.equal(defCfg.hook_mode, 'kinetic_text');
   assert.equal(defCfg.palettes_per_channel, 4);
-  assert.equal(defCfg.character.scale, 1.5);
+  assert.equal(defCfg.character.scale, 1.6);
+  assert.equal(defCfg.character.mode, 'reactor');
   assert.equal(defCfg.music_bed_level, 0.05);
   const legCfg = docConfig.loadDocConfig({ V2_DATA_VISUALS: '0', HOOK_MODE: 'legacy', AUDIO_PAUSE_COMPRESS: '0' });
   assert.equal(legCfg.data_visuals, false);
