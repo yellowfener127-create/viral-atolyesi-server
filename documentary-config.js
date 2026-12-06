@@ -49,7 +49,28 @@ const DOC_CONFIG = Object.freeze({
   reel_tail_fade: true,
   reel_variable_cuts: true,
   reel_watermark_gate: true,
-  image_provider: 'classic'
+  image_provider: 'classic',
+  // Remotion V2 görsel kalite, tempo, ses ve doğruluk config bayrakları (varsayılan: açık, eski davranışa dönülebilir)
+  data_visuals: true,
+  layout_enhanced: true,
+  character: Object.freeze({
+    scale: 1.5,
+    mode: 'reactor'
+  }),
+  channel_badge: Object.freeze({
+    fontSize: 38,
+    topOffset: 108,
+    leftOffset: 54
+  }),
+  hook_mode: 'kinetic_text',
+  tempo_pacing: true,
+  audio_pause_compress: true,
+  music_bed_check: true,
+  music_bed_level: 0.05,
+  palettes_per_channel: 4,
+  format_archetype_lock: true,
+  claims_critic: true,
+  visual_qc: true
 });
 
 function pick(env, name, fallback, allowed) {
@@ -59,8 +80,19 @@ function pick(env, name, fallback, allowed) {
   return raw;
 }
 
+function floatOr(raw, fallback, min, max) {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(value * 1000) / 1000));
+}
+
 function loadDocConfig(env) {
   const source = env || process.env;
+  const charScale = floatOr(source.CHARACTER_SCALE, DOC_CONFIG.character.scale, 0.8, 2.2);
+  const charMode = pick(source, 'CHARACTER_MODE', DOC_CONFIG.character.mode, ['reactor', 'classic']);
+  const badgeFontSize = numberOr(source.CHANNEL_BADGE_FONT_SIZE, DOC_CONFIG.channel_badge.fontSize, 22, 56);
+  const badgeTopOffset = numberOr(source.CHANNEL_BADGE_TOP, DOC_CONFIG.channel_badge.topOffset, 44, 180);
+  const musicBedLevel = floatOr(source.MUSIC_BED_LEVEL, DOC_CONFIG.music_bed_level, 0.01, 0.4);
   return Object.freeze({
     ...DOC_CONFIG,
     STORY_PIPELINE: pick(source, 'STORY_PIPELINE', DOC_CONFIG.STORY_PIPELINE, ['v1', 'v2']),
@@ -81,7 +113,21 @@ function loadDocConfig(env) {
     reel_tail_fade: source.REEL_TAIL_FADE === '0' ? false : DOC_CONFIG.reel_tail_fade,
     reel_variable_cuts: source.REEL_VARIABLE_CUTS === '0' ? false : DOC_CONFIG.reel_variable_cuts,
     reel_watermark_gate: source.REEL_WATERMARK_GATE === '0' ? false : DOC_CONFIG.reel_watermark_gate,
-    image_provider: pick(source, 'IMAGE_PROVIDER', DOC_CONFIG.image_provider, ['classic', 'enter'])
+    image_provider: pick(source, 'IMAGE_PROVIDER', DOC_CONFIG.image_provider, ['classic', 'enter']),
+    data_visuals: source.V2_DATA_VISUALS === '0' ? false : DOC_CONFIG.data_visuals,
+    layout_enhanced: source.V2_LAYOUT_ENHANCED === '0' ? false : DOC_CONFIG.layout_enhanced,
+    character: Object.freeze({ scale: charScale, mode: charMode }),
+    channel_badge: Object.freeze({ fontSize: badgeFontSize, topOffset: badgeTopOffset, leftOffset: DOC_CONFIG.channel_badge.leftOffset }),
+    hook_mode: pick(source, 'HOOK_MODE', DOC_CONFIG.hook_mode, ['kinetic_text', 'legacy']),
+    tempo_pacing: source.V2_TEMPO_PACING === '0' ? false : DOC_CONFIG.tempo_pacing,
+    audio_pause_compress: source.AUDIO_PAUSE_COMPRESS === '0' ? false : DOC_CONFIG.audio_pause_compress,
+    music_bed_check: source.MUSIC_BED_CHECK === '0' ? false : DOC_CONFIG.music_bed_check,
+    music_bed_level: musicBedLevel,
+    music_volume: musicBedLevel,
+    palettes_per_channel: numberOr(source.PALETTES_PER_CHANNEL, DOC_CONFIG.palettes_per_channel, 2, 18),
+    format_archetype_lock: source.FORMAT_ARCHETYPE_LOCK === '0' ? false : DOC_CONFIG.format_archetype_lock,
+    claims_critic: source.CLAIMS_CRITIC === '0' ? false : DOC_CONFIG.claims_critic,
+    visual_qc: source.V2_VISUAL_QC === '0' ? false : DOC_CONFIG.visual_qc
   });
 }
 
