@@ -269,11 +269,11 @@ const ActionTagStrip = ({ tags, frame, fps, align = 'center', hlBg, hlText }) =>
               display: 'inline-flex',
               alignItems: 'center',
               gap: 8,
-              padding: '9px 20px',
+              padding: '10px 22px',
               borderRadius: 999,
               backgroundColor: spec.bg,
               color: spec.fg,
-              fontSize: 21,
+              fontSize: 24,
               fontWeight: 900,
               letterSpacing: '0.05em',
               textTransform: 'uppercase',
@@ -590,13 +590,13 @@ const FlowConnectorArrow = ({ frame, fps, accent, secondary }) => {
   const t = frame / fps;
   const pulsePos = (t * 68) % 64;
   return (
-    <svg viewBox="0 0 92 92" width="74" height="74" style={{ flexShrink: 0, zIndex: 3 }}>
-      <circle cx="46" cy="46" r="34" fill={accent} opacity="0.16" />
-      <circle cx="46" cy="46" r="24" fill="rgba(15,23,42,0.45)" stroke={accent} strokeWidth="2.5" />
-      <line x1="22" y1="46" x2="62" y2="46" stroke={accent} strokeWidth="5.5" strokeLinecap="round" />
-      <polyline points="50,34 64,46 50,58" fill="none" stroke="#FDE047" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={14 + pulsePos} cy="46" r="5" fill="#FDE047" opacity="0.92" />
-      <circle cx={46} cy={46} r={34 + Math.sin(t * 4) * 3} fill="none" stroke={secondary} strokeWidth="2" strokeDasharray="7 7" opacity="0.55" />
+    <svg viewBox="0 0 92 92" width="88" height="88" style={{ flexShrink: 0, zIndex: 3 }}>
+      <circle cx="46" cy="46" r="36" fill={accent} opacity="0.18" />
+      <circle cx="46" cy="46" r="27" fill="rgba(15,23,42,0.48)" stroke={accent} strokeWidth="3" />
+      <line x1="20" y1="46" x2="64" y2="46" stroke={accent} strokeWidth="6.5" strokeLinecap="round" />
+      <polyline points="50,32 66,46 50,60" fill="none" stroke="#FDE047" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={14 + pulsePos} cy="46" r="6" fill="#FDE047" opacity="0.95" />
+      <circle cx={46} cy={46} r={36 + Math.sin(t * 4) * 3} fill="none" stroke={secondary} strokeWidth="2.5" strokeDasharray="7 7" opacity="0.60" />
     </svg>
   );
 };
@@ -633,12 +633,12 @@ const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary
         opacity: 0.94 + 0.06 * Math.min(1, enter)
       }}
     >
-      {/* Optional Host Reaction Cameo on dual-object scenes */}
+      {/* Optional Host Reaction Cameo on dual-object scenes — enlarged for mobile clarity */}
       {cameo && (
         <div
           style={{
-            width: 132,
-            height: 132,
+            width: 156,
+            height: 156,
             borderRadius: '50%',
             flexShrink: 0,
             border: `3.5px solid ${accent}`,
@@ -830,10 +830,10 @@ const FreeformScene = ({ block, theme }) => {
   const safeLeft = FREEFORM_SAFE_BOUNDS.xMin;
   const safeW = FREEFORM_SAFE_BOUNDS.width;
 
-  const renderDualStage = (primaryWidth = '45%', secondaryWidth = '45%') => {
+  const renderDualStage = (primaryWidth = '47%', secondaryWidth = '47%') => {
     if (fullWidthMotif || !secondaryIl) {
       return (
-        <div style={{ width: '94%', height: '90%', position: 'relative', zIndex: 2 }}>
+        <div style={{ width: '99%', height: '98%', position: 'relative', zIndex: 2 }}>
           <IllustrationMotif
             motif={primaryIl.motif}
             frame={frame}
@@ -848,7 +848,7 @@ const FreeformScene = ({ block, theme }) => {
     }
     return (
       <>
-        <div style={{ width: primaryWidth, height: '88%', position: 'relative', zIndex: 2 }}>
+        <div style={{ width: primaryWidth, height: '97%', position: 'relative', zIndex: 2 }}>
           <IllustrationMotif
             motif={primaryIl.motif}
             frame={frame}
@@ -860,7 +860,7 @@ const FreeformScene = ({ block, theme }) => {
           />
         </div>
         <FlowConnectorArrow frame={frame} fps={fps} accent={accent} secondary={secondary} />
-        <div style={{ width: secondaryWidth, height: '86%', position: 'relative', zIndex: 2 }}>
+        <div style={{ width: secondaryWidth, height: '96%', position: 'relative', zIndex: 2 }}>
           <IllustrationMotif
             motif={secondaryIl.motif}
             frame={frame}
@@ -912,9 +912,9 @@ const FreeformScene = ({ block, theme }) => {
       style={{
         position: 'absolute',
         left: safeLeft,
-        top: 945,
+        top: 965,
         width: safeW,
-        height: 210,
+        height: 195,
         zIndex: 6
       }}
     >
@@ -1013,14 +1013,14 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 225,
+              top: 208,
               width: safeW,
-              height: 700,
+              height: 745,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 34 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 20px', boxSizing: 'border-box' }}>
-              {renderDualStage('44%', '46%')}
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '14px 12px', boxSizing: 'border-box' }}>
+              {renderDualStage('47%', '47%')}
               {beatOverlayEl}
             </VisualStagePanel>
           </div>
@@ -1049,14 +1049,14 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 225,
+              top: 208,
               width: safeW,
-              height: 700,
+              height: 745,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 38 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 22px', boxSizing: 'border-box' }}>
-              {renderDualStage('44%', '46%')}
+            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ width: '100%', height: '100%', padding: '14px 12px', boxSizing: 'border-box' }}>
+              {renderDualStage('47%', '47%')}
               {beatOverlayEl}
             </VisualStagePanel>
           </div>
@@ -1085,9 +1085,9 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 225,
+              top: 208,
               width: safeW,
-              height: 700,
+              height: 745,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -1095,8 +1095,8 @@ const FreeformScene = ({ block, theme }) => {
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ flex: 1, height: '100%', padding: '20px 16px', boxSizing: 'border-box' }}>
-              <div style={{ width: '96%', height: '90%', position: 'relative', zIndex: 2 }}>
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ flex: 1, height: '100%', padding: '12px 10px', boxSizing: 'border-box' }}>
+              <div style={{ width: '99%', height: '96%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={primaryIl.motif}
                   frame={frame}
@@ -1111,8 +1111,8 @@ const FreeformScene = ({ block, theme }) => {
 
             <FlowConnectorArrow frame={frame} fps={fps} accent={accent} secondary={secondary} />
 
-            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ flex: 1, height: '100%', padding: '20px 16px', boxSizing: 'border-box' }}>
-              <div style={{ width: '96%', height: '90%', position: 'relative', zIndex: 2 }}>
+            <VisualStagePanel organic={isOrganic} accent={secondary} secondary={accent} isDark={isDark} style={{ flex: 1, height: '100%', padding: '12px 10px', boxSizing: 'border-box' }}>
+              <div style={{ width: '99%', height: '96%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={(secondaryIl && secondaryIl.motif) || 'comparison_bars'}
                   frame={frame}
@@ -1151,14 +1151,14 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 225,
+              top: 208,
               width: safeW,
-              height: 700,
+              height: 745,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${((1 - enter) * 28 + cam.ty).toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '26px 28px', boxSizing: 'border-box', justifyContent: 'space-between', gap: 18 }}>
-              <div style={{ width: secondaryIl ? '52%' : '94%', height: '90%', position: 'relative', zIndex: 2 }}>
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '14px 16px', boxSizing: 'border-box', justifyContent: 'space-between', gap: 14 }}>
+              <div style={{ width: secondaryIl ? '52%' : '98%', height: '96%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={primaryIl.motif}
                   frame={frame}
@@ -1170,7 +1170,7 @@ const FreeformScene = ({ block, theme }) => {
                 />
               </div>
               {secondaryIl && (
-                <div style={{ width: '44%', height: '86%', position: 'relative', zIndex: 2 }}>
+                <div style={{ width: '46%', height: '94%', position: 'relative', zIndex: 2 }}>
                   <IllustrationMotif
                     motif={secondaryIl.motif}
                     frame={frame}
@@ -1210,25 +1210,25 @@ const FreeformScene = ({ block, theme }) => {
             style={{
               position: 'absolute',
               left: safeLeft,
-              top: 225,
+              top: 208,
               width: safeW,
-              height: 700,
+              height: 745,
               transform: `translate3d(${cam.tx.toFixed(1)}px, ${cam.ty.toFixed(1)}px, 0) scale(${cam.scale.toFixed(3)})`
             }}
           >
-            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '24px 20px', boxSizing: 'border-box' }}>
+            <VisualStagePanel organic={isOrganic} accent={accent} secondary={secondary} isDark={isDark} style={{ width: '100%', height: '100%', padding: '14px 12px', boxSizing: 'border-box' }}>
               <div
                 style={{
                   position: 'absolute',
-                  width: 540,
-                  height: 540,
+                  width: 580,
+                  height: 580,
                   borderRadius: '50%',
                   border: `3.5px dashed ${accent}66`,
                   transform: `rotate(${(t * 16).toFixed(1)}deg)`,
                   pointerEvents: 'none'
                 }}
               />
-              {renderDualStage('44%', '46%')}
+              {renderDualStage('47%', '47%')}
               {beatOverlayEl}
             </VisualStagePanel>
           </div>

@@ -21,18 +21,31 @@ const DEFAULT_SUBTITLE_ANCHOR = Object.freeze({
 });
 
 /**
- * 7 farklı çakışmasız tam-ekran uzamsal bölge (y: 135..1160, 896x1025 görsel tuvali içinde).
- * Kalıcı düğümler birbirini kapatmadan büyüyen bir anlatı takımyıldızı oluşturur;
- * anlatıcı karaktere (sol-alt veya sağ-alt) her zaman net ve çakışmasız alan bırakır.
+ * Mobil (telefon ekranı) izleme odaklı 7 büyütülmüş, çakışmasız tam-ekran uzamsal bölge
+ * (stage: x=56..960, y=135..1160 · 904x1025 görsel tuvali içinde).
+ * Tüm öğeler ve anlatıcı karakter altyazı bandının (y=1185..1445) üstünde kalır,
+ * Reels/Shorts/TikTok sağ (>=120px) ve alt (>=470px) güvenli alanlarına asla taşmaz.
  */
+export const STAGE_CANVAS_BOUNDS = Object.freeze({
+  left: 56,
+  top: 135,
+  width: 904,
+  height: 1025
+});
+
+export const CHARACTER_GUIDE_BOUNDS = Object.freeze({
+  leftSide: Object.freeze({ left: 0, top: 615, width: 432, height: 405 }),
+  rightSide: Object.freeze({ left: 462, top: 615, width: 432, height: 405 })
+});
+
 export const SPATIAL_ZONE_RECTS = Object.freeze({
-  upper_left: Object.freeze({ left: 16, top: 18, width: 425, height: 355 }),
-  upper_right: Object.freeze({ left: 455, top: 24, width: 425, height: 355 }),
-  mid_left: Object.freeze({ left: 18, top: 345, width: 425, height: 350 }),
-  mid_right: Object.freeze({ left: 455, top: 355, width: 425, height: 350 }),
-  center_hero: Object.freeze({ left: 168, top: 110, width: 560, height: 430 }),
-  lower_center: Object.freeze({ left: 345, top: 495, width: 515, height: 420 }),
-  full_span: Object.freeze({ left: 48, top: 90, width: 800, height: 460 })
+  upper_left: Object.freeze({ left: 14, top: 4, width: 495, height: 365 }),
+  upper_right: Object.freeze({ left: 390, top: 8, width: 495, height: 365 }),
+  mid_left: Object.freeze({ left: 14, top: 248, width: 505, height: 355 }),
+  mid_right: Object.freeze({ left: 380, top: 252, width: 505, height: 355 }),
+  center_hero: Object.freeze({ left: 52, top: 68, width: 800, height: 535 }),
+  lower_center: Object.freeze({ left: 434, top: 555, width: 454, height: 435 }),
+  full_span: Object.freeze({ left: 22, top: 58, width: 856, height: 545 })
 });
 
 const resolveZoneRect = (position) => {
@@ -79,25 +92,25 @@ const SemanticActionFx = ({ action, cx, cy, localF, fps, accent, hlBg }) => {
 
   if (action === 'tap_ripple' || action === 'drop_splash') {
     return (
-      <svg viewBox="0 0 896 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
-        <circle cx={cx} cy={cy} r={ringR} fill="none" stroke={accent} strokeWidth="3.5" opacity={fade} />
-        <circle cx={cx} cy={cy} r={ringR * 0.62} fill="none" stroke={hlBg} strokeWidth="2.5" opacity={fade * 0.9} />
+      <svg viewBox="0 0 904 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
+        <circle cx={cx} cy={cy} r={ringR * 1.15} fill="none" stroke={accent} strokeWidth="5" opacity={fade} />
+        <circle cx={cx} cy={cy} r={ringR * 0.74} fill="none" stroke={hlBg} strokeWidth="3.5" opacity={fade * 0.9} />
       </svg>
     );
   }
   if (action === 'unlock_pop') {
     return (
-      <svg viewBox="0 0 896 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
+      <svg viewBox="0 0 904 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
         <g transform={`translate(${cx}, ${cy})`} opacity={fade}>
           {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
             <line
               key={deg}
               x1="0"
-              y1={-78 - t * 32}
+              y1={-96 - t * 38}
               x2="0"
-              y2={-110 - t * 56}
+              y2={-136 - t * 66}
               stroke={deg % 90 === 0 ? hlBg : accent}
-              strokeWidth="4"
+              strokeWidth="5.5"
               strokeLinecap="round"
               transform={`rotate(${deg})`}
             />
@@ -141,9 +154,9 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
   const mx = (sx + ex) * 0.5 + nx * curve;
   const my = (sy + ey) * 0.5 + ny * curve;
 
-  // Ok ucu açısı (kavis son teğeti: ex - mx, ey - my)
+  // Ok ucu açısı (kavis son teğeti: ex - mx, ey - my) — telefonda net okunabilir kalınlık
   const ang = Math.atan2(ey - my, ex - mx);
-  const headLen = 17;
+  const headLen = 24;
   const hx1 = ex - headLen * Math.cos(ang - 0.52);
   const hy1 = ey - headLen * Math.sin(ang - 0.52);
   const hx2 = ex - headLen * Math.cos(ang + 0.52);
@@ -163,11 +176,11 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
         d={`M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`}
         fill="none"
         stroke={accent}
-        strokeWidth="5"
+        strokeWidth="7.5"
         strokeLinecap="round"
         strokeDasharray={`${pathLen}`}
         strokeDashoffset={dashOff}
-        opacity="0.78"
+        opacity="0.86"
       />
       {drawPop > 0.72 && (
         <>
@@ -175,31 +188,31 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
             points={`${hx1.toFixed(1)},${hy1.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)} ${hx2.toFixed(1)},${hy2.toFixed(1)}`}
             fill="none"
             stroke={hlBg}
-            strokeWidth="5.5"
+            strokeWidth="7.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <circle cx={px} cy={py} r="6.5" fill={hlBg} opacity="0.95" />
+          <circle cx={px} cy={py} r="9.5" fill={hlBg} opacity="0.96" />
         </>
       )}
       {Boolean(relationLabel) && drawPop > 0.65 && (
-        <g transform={`translate(${mx.toFixed(1)}, ${(my - 14).toFixed(1)})`}>
+        <g transform={`translate(${mx.toFixed(1)}, ${(my - 18).toFixed(1)})`}>
           <rect
-            x="-58"
-            y="-16"
-            width="116"
-            height="30"
-            rx="15"
-            fill={isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.92)'}
+            x="-78"
+            y="-20"
+            width="156"
+            height="40"
+            rx="20"
+            fill={isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)'}
             stroke={accent}
-            strokeWidth="2"
+            strokeWidth="3"
           />
           <text
             x="0"
-            y="4"
+            y="7"
             textAnchor="middle"
             fill={isDark ? '#F8FAFC' : '#0F172A'}
-            fontSize="14"
+            fontSize="19"
             fontWeight="900"
             fontFamily="'Segoe UI', Arial, sans-serif"
           >
@@ -289,16 +302,17 @@ export const InstantVisualScene = ({
   const enteredCues = cues.filter((c) => frame >= (c.enterFrame || 0));
   const persistentNodes = enteredCues.slice(-3);
   const activeCue = cues[activeIdx] || cues[0];
-  const activeRect = resolveZoneRect(activeCue.position);
+  const isSoloStage = persistentNodes.length === 1;
+  const activeRect = isSoloStage ? SPATIAL_ZONE_RECTS.center_hero : resolveZoneRect(activeCue.position);
   const activeLocalF = Math.max(0, frame - (activeCue.enterFrame || 0));
   const activeCx = activeRect.left + activeRect.width * 0.5;
   const activeCy = activeRect.top + activeRect.height * 0.5;
 
-  // Anlatıcı Rehber Karakter konumu: görsellerle çakışmayacak şekilde sol-alt (veya sol-orta doluysa sağ-alt)
+  // Anlatıcı Rehber Karakter konumu (telefon ekranında iri, ifadeli ve net · 432x405)
+  // Görsellerle (mid_left/mid_right/lower_center) ve alt altyazıyla (y=1185) çakışmaz; sağ güvenli bölge (<=960) korunur.
   const leftLowerBusy = persistentNodes.some((n) => n.position === 'mid_left');
-  const charRect = leftLowerBusy
-    ? { left: 560, top: 585, width: 325, height: 420 }
-    : { left: 6, top: 585, width: 325, height: 420 };
+  const lowerRightBusy = persistentNodes.some((n) => n.position === 'lower_center' || n.position === 'lower_stage');
+  const charRect = (leftLowerBusy && !lowerRightBusy) ? CHARACTER_GUIDE_BOUNDS.rightSide : CHARACTER_GUIDE_BOUNDS.leftSide;
   const charCenterX = charRect.left + charRect.width * 0.5;
   const faceFlipX = activeCx < charCenterX ? -1 : 1;
 
@@ -311,8 +325,8 @@ export const InstantVisualScene = ({
     : guidePoses[(activeIdx + (block.index || 0)) % guidePoses.length];
   const charBounce = Math.sin(t * 2.4) * 5;
 
-  const safeLeft = safeBounds.xMin;
-  const safeW = safeBounds.width;
+  const safeLeft = STAGE_CANVAS_BOUNDS.left;
+  const safeW = STAGE_CANVAS_BOUNDS.width;
 
   return (
     <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: "'Segoe UI', Arial, sans-serif" }}>
@@ -322,7 +336,7 @@ export const InstantVisualScene = ({
           style={{
             position: 'absolute',
             inset: 0,
-            background: `radial-gradient(ellipse at ${Math.round((activeCx / safeW) * 100)}% ${Math.round(((135 + activeCy) / 1920) * 100)}%, ${block.scene_bg_tint}${isDark ? '6E' : '2A'} 0%, transparent 72%)`,
+            background: `radial-gradient(ellipse at ${Math.round((activeCx / safeW) * 100)}% ${Math.round(((STAGE_CANVAS_BOUNDS.top + activeCy) / 1920) * 100)}%, ${block.scene_bg_tint}${isDark ? '6E' : '2A'} 0%, transparent 72%)`,
             pointerEvents: 'none'
           }}
         />
@@ -340,14 +354,14 @@ export const InstantVisualScene = ({
         />
       )}
 
-      {/* TAM EKRAN KALICI & BAĞLANTILI GÖRSEL ANLATI TUVALİ (y: 135..1160 · 1025px yükseklik) */}
+      {/* TAM EKRAN MOBİL ÖLÇEKLİ KALICI & BAĞLANTILI GÖRSEL TUVALİ (y: 135..1160 · 904x1025) */}
       <div
         style={{
           position: 'absolute',
           left: safeLeft,
-          top: 135,
+          top: STAGE_CANVAS_BOUNDS.top,
           width: safeW,
-          height: 1025,
+          height: STAGE_CANVAS_BOUNDS.height,
           pointerEvents: 'none'
         }}
       >
@@ -363,7 +377,7 @@ export const InstantVisualScene = ({
         />
 
         {/* Sahnedeki kalıcı düğümler arasındaki canlı sebep-sonuç okları & karakter işaret ışığı */}
-        <svg viewBox="0 0 896 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
+        <svg viewBox="0 0 904 1025" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
           {persistentNodes.map((node, nIdx) => {
             if (nIdx === 0) return null;
             const prevNode = persistentNodes[nIdx - 1];
@@ -392,18 +406,19 @@ export const InstantVisualScene = ({
           />
         </svg>
 
-        {/* Kalıcı olarak sahnede kalan ve birbirine bağlanarak büyüyen görsel düğümler */}
+        {/* Kalıcı olarak sahnede kalan ve birbirine bağlanarak büyüyen mobil ölçekli görsel düğümler */}
         {persistentNodes.map((node) => {
           const isCurrent = node.index === activeCue.index;
-          const nodeRect = resolveZoneRect(node.position);
+          // Tek düğüm sahnedeyken telefonu dolduran büyük merkez/üst odak; ikinci kavram gelince çakışmasız takımyıldızına yerleşir
+          const isSolo = persistentNodes.length === 1;
+          const nodeRect = isSolo ? SPATIAL_ZONE_RECTS.center_hero : resolveZoneRect(node.position);
           const localF = Math.max(0, frame - (node.enterFrame || 0));
           const enterPop = node.alreadyOnStage
             ? 1
             : spring({ frame: localF, fps, config: { damping: 14, stiffness: 195 } });
           const tr = computeNodeEntrance(node.action, enterPop, t, node.alreadyOnStage);
-          // Yalnızca ilk düğüm tek başınayken biraz daha büyük görünür; yeni kavram gelince zarifçe yerleşir
-          const soloBoost = persistentNodes.length === 1 ? 1.12 : (isCurrent ? 1.04 : 0.90);
-          const nodeOpacity = isCurrent ? Math.min(1, 0.55 + enterPop * 0.55) : 0.90;
+          const soloBoost = isSolo ? 1.06 : (isCurrent ? 1.05 : 0.94);
+          const nodeOpacity = isCurrent ? Math.min(1, 0.55 + enterPop * 0.55) : 0.92;
           const isCleanCard = node.container_style === 'clean_card';
           const showHalo = node.container_style === 'subtle_halo' || node.container_style === 'free_floating';
           const nodeAccent = node.color || accent;
@@ -438,14 +453,14 @@ export const InstantVisualScene = ({
                 <div
                   style={{
                     position: 'absolute',
-                    inset: -14,
+                    inset: -16,
                     borderRadius: '50%',
-                    background: `radial-gradient(circle, ${nodeAccent}${isDark ? (isCurrent ? '30' : '1B') : (isCurrent ? '22' : '14')} 0%, transparent 72%)`,
+                    background: `radial-gradient(circle, ${nodeAccent}${isDark ? (isCurrent ? '32' : '1D') : (isCurrent ? '24' : '15')} 0%, transparent 72%)`,
                     pointerEvents: 'none'
                   }}
                 />
               )}
-              <div style={{ width: '92%', height: '90%', position: 'relative', zIndex: 2 }}>
+              <div style={{ width: '99%', height: '98%', position: 'relative', zIndex: 2 }}>
                 <IllustrationMotif
                   motif={node.visual_subject}
                   frame={frame}
@@ -461,19 +476,19 @@ export const InstantVisualScene = ({
                 <div
                   style={{
                     position: 'absolute',
-                    top: -6,
-                    right: 6,
-                    padding: '7px 16px',
+                    top: -4,
+                    right: 8,
+                    padding: '9px 20px',
                     borderRadius: 999,
-                    backgroundColor: isCurrent ? hlBg : (isDark ? 'rgba(15,23,42,0.82)' : 'rgba(255,255,255,0.90)'),
+                    backgroundColor: isCurrent ? hlBg : (isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)'),
                     color: isCurrent ? hlText : textColor,
-                    border: isCurrent ? 'none' : `1.5px solid ${nodeAccent}66`,
-                    fontSize: 18,
+                    border: isCurrent ? 'none' : `2px solid ${nodeAccent}77`,
+                    fontSize: 22,
                     fontWeight: 900,
-                    letterSpacing: '0.06em',
+                    letterSpacing: '0.05em',
                     textTransform: 'uppercase',
-                    boxShadow: isCurrent ? `0 8px 20px ${hlBg}55` : 'none',
-                    transform: `scale(${(0.88 + 0.12 * calloutPop).toFixed(3)})`,
+                    boxShadow: isCurrent ? `0 10px 24px ${hlBg}55` : 'none',
+                    transform: `scale(${(0.90 + 0.10 * calloutPop).toFixed(3)})`,
                     opacity: Math.min(1, calloutPop * 1.2),
                     zIndex: 6
                   }}
@@ -485,7 +500,7 @@ export const InstantVisualScene = ({
           );
         })}
 
-        {/* ANA ANLATICI REHBER KARAKTER — Kutusuz, sahnedeki görselleri işaret edip hikâyeyi bağlar */}
+        {/* ANA ANLATICI REHBER KARAKTER — Mobil ekranda iri, net ve ifadeli */}
         <div
           style={{
             position: 'absolute',
@@ -496,12 +511,12 @@ export const InstantVisualScene = ({
             display: 'flex',
             alignItems: 'flex-end',
             justifyContent: 'center',
-            filter: `drop-shadow(0 18px 28px rgba(2, 6, 23, ${isDark ? '0.60' : '0.18'}))`,
+            filter: `drop-shadow(0 20px 30px rgba(2, 6, 23, ${isDark ? '0.62' : '0.20'}))`,
             transform: `translateY(${charBounce.toFixed(1)}px) scaleX(${faceFlipX})`,
             zIndex: 6
           }}
         >
-          <div style={{ width: '96%', height: '96%' }}>
+          <div style={{ width: '100%', height: '100%' }}>
             <IllustrationMotif
               motif="character"
               frame={frame}
