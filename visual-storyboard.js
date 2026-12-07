@@ -1041,13 +1041,27 @@ function inferHeroWord(topic, narration, explicitHero) {
   return ranked.length ? ranked[0][0] : 'focus';
 }
 
+function sanitizeFreeSubject(raw) {
+  const clean = String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9çğıöşü]+/gi, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  if (!clean || clean === 'none' || clean === 'null' || clean === 'undefined' || clean === 'smart_emblem' || clean === 'character') {
+    return '';
+  }
+  return clean;
+}
+
 /**
- * Pass 1 için hook'un iddiasıyla doğrudan uyumlu görseli seçer (ilgisiz prizma düşüşünü engeller).
+ * Pass 1 için hook'un iddiasıyla doğrudan uyumlu görseli seçer.
+ * Sabit whitelist kısıtı olmadan Gemini'nin ürettiği serbest konu adlarını (goldfish, fishbowl, lever, x_ray_hands vb.) korur.
  */
 function inferHookVisual(hookText, explicitHookVisual, topicContext) {
   const fullCtx = `${hookText || ''} ${topicContext || ''}`;
-  const exp = String(explicitHookVisual || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-  if (exp && INSTANT_VISUAL_SUBJECTS.includes(exp) && exp !== 'character' && !isSubjectOffTopicForDomain(exp, hookText, fullCtx)) {
+  const exp = sanitizeFreeSubject(explicitHookVisual);
+  if (exp && !isSubjectOffTopicForDomain(exp, hookText, fullCtx)) {
     return exp;
   }
   const s = fullCtx.toLowerCase();
@@ -1362,7 +1376,8 @@ function buildLocalInstantVisuals(block, lang, opts) {
           sublabel: ''
         };
         triggerPhrase = numObj.phrase.slice(0, 48);
-        subject = 'gauge_counter';
+        // Konunun kendi somut görselini koru; sabit 'gauge_counter' kelimesini zorla dayatma
+        if (!subject || subject === 'smart_emblem') subject = 'gauge_counter';
       }
     }
 
@@ -1375,7 +1390,7 @@ function buildLocalInstantVisuals(block, lang, opts) {
         sublabel: ''
       };
       triggerPhrase = heroWord;
-      subject = 'word_speech';
+      if (!subject || subject === 'smart_emblem') subject = 'word_speech';
     }
 
     prevSubject = subject;
@@ -1418,23 +1433,22 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
     const item = list[i] || {};
     const phrase = String(item.trigger_phrase || '').replace(/\s+/g, ' ').trim().slice(0, 60) || (fb[i] && fb[i].trigger_phrase) || '';
     const fullCtx = `${phrase} ${blockVisualHints} ${options.topicContext || block.spoken_segment || ''}`;
-    const rawSubj = String(item.visual_subject || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const rawSubj = sanitizeFreeSubject(item.visual_subject);
     const inferredConcrete = inferInstantSubject(`${phrase} ${i === 0 ? blockVisualHints : ''}`, null, i, prevSubject, `${blockVisualHints} ${options.topicContext || block.spoken_segment || ''}`);
-    const isGenericFiller = ['prism_light', 'compass_map', 'mirror_reflection', 'seed_sprout', 'spark_gear', 'bee_honey', 'honeycomb', 'shield_protect', 'dna_evolution', 'ocean_deep'].includes(rawSubj);
+    const isOldGenericFiller = ['prism_light', 'compass_map', 'mirror_reflection', 'seed_sprout', 'spark_gear', 'bee_honey', 'honeycomb', 'shield_protect', 'gauge_counter', 'versus_split'].includes(rawSubj);
     const hasSpecializedConcrete = [
       'goldfish_swim', 'goldfish_lever', 'fishbowl_vs_tank', 'calendar_timeline', 'crossed_timer',
       'hand_joint', 'synovial_bubbles', 'xray_compare', 'clinical_study', 'calendar_years',
       'octopus_creature', 'three_hearts', 'gills_ocean', 'tentacle_neurons', 'dna_evolution', 'ocean_deep'
     ].includes(inferredConcrete);
-    const isKnownValid = INSTANT_VISUAL_SUBJECTS.includes(rawSubj) &&
+    // Sabit whitelist (INSTANT_VISUAL_SUBJECTS) kısıtı kaldırıldı:
+    // Gemini'nin ürettiği serbest konu adları (goldfish, fishbowl, lever, x_ray_hands vb.) konu dışı değilse BİREBİR korunur!
+    const keepGeminiFreeSubject = Boolean(
+      rawSubj &&
       !isSubjectOffTopicForDomain(rawSubj, phrase, fullCtx) &&
-      !(isGenericFiller && hasSpecializedConcrete);
-    // Gemini bilinen listede olmayan ama somut bir öğe adı döndürdüyse (örn. "goldfish_lever", "calendar_timeline")
-    // onu körlemesine silme — önce eşleşen somut bileşene çevir, yoksa kendi özelleştirilmiş adı olarak koru!
-    const isCustomConcreteRaw = Boolean(rawSubj && !INSTANT_VISUAL_SUBJECTS.includes(rawSubj) && /^[a-z][a-z0-9_]{2,36}$/.test(rawSubj));
-    const subject = isKnownValid
-      ? rawSubj
-      : (hasSpecializedConcrete ? inferredConcrete : (isCustomConcreteRaw ? rawSubj : inferredConcrete));
+      !(isOldGenericFiller && hasSpecializedConcrete)
+    );
+    const subject = keepGeminiFreeSubject ? rawSubj : inferredConcrete;
     const enterRaw = Number(item.enter_ratio);
     const exitRaw = Number(item.exit_ratio);
     const defEnter = round2(i / list.length);
@@ -1501,7 +1515,8 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
     }
   }
 
-  return clean.length >= 2 ? clean : fb;
+  // Gemini 1 temiz cue döndürse bile onu çöpe atıp yerel yedek (fb) ile EZME!
+  return clean.length >= 1 ? clean : fb;
 }
 
 function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
@@ -2054,6 +2069,7 @@ module.exports = {
   BLOCK_DETAIL_SCHEMA,
   clampMaxTwoWords,
   sanitizeMetaLabel,
+  sanitizeFreeSubject,
   detectTopicDomain,
   isSubjectOffTopicForDomain,
   isScientificFactualNoHostTopic,

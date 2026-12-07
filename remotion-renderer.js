@@ -714,7 +714,8 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     // alakasız prizma/ampul/pusula/kitap/dişli çekme — yalnızca konunun kendi domain havuzunda kal!
     let alreadyOnStage = false;
     const isSpecializedDomain = domainKey === 'aquatic_animal' || domainKey === 'medical_anatomy' || domainKey === 'marine_biology';
-    const isConcreteDomainMotif = isSpecializedDomain && domainSafePool.includes(subject);
+    const isCustomGeminiSubject = Boolean(subject && !GLOBAL_FRESH_SUBJECT_POOL.includes(subject) && subject !== 'smart_emblem' && subject !== 'character');
+    const isConcreteDomainMotif = isCustomGeminiSubject || (isSpecializedDomain && domainSafePool.includes(subject));
     if (idx === 0 && prevBlockAnchor && prevBlockAnchor.visual_subject === subject) {
       alreadyOnStage = true;
     } else if (blockUsedSubjects.has(subject) || subject === prevSubject || (globalSeen.has(subject) && !isConcreteDomainMotif)) {

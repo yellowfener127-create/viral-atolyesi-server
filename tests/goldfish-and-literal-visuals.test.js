@@ -157,3 +157,53 @@ test('VectorIllustrations renders all 5 aquatic/timeline motifs and NEVER falls 
   assert.equal(cardsSrc.includes("'OLD WAY'"), false, 'DataVisualCards no longer prints hardcoded OLD WAY');
   assert.equal(cardsSrc.includes("'NEW WAY'"), false, 'DataVisualCards no longer prints hardcoded NEW WAY');
 });
+
+test('BEAT_MAP_SCHEMA and BLOCK_DETAIL_SCHEMA have zero enum restrictions and preserve free Gemini visual_subject strings verbatim', async () => {
+  const schemaText = JSON.stringify({
+    beat: visualStoryboard.BEAT_MAP_SCHEMA,
+    block: visualStoryboard.BLOCK_DETAIL_SCHEMA
+  });
+  assert.equal(schemaText.includes('"enum"'), false, 'Gemini responseSchemas must contain zero fixed enum restrictions');
+
+  // inferHookVisual preserves arbitrary free subject strings like "x_ray_hands" or "goldfish"
+  assert.equal(visualStoryboard.inferHookVisual('Compare left and right hands', 'x_ray_hands', 'Arthritis hand X-ray test'), 'x_ray_hands');
+  assert.equal(visualStoryboard.inferHookVisual('Goldfish memory myth', 'goldfish', 'Goldfish in a fishbowl'), 'goldfish');
+
+  // normalizeInstantVisuals preserves Gemini's exact free strings even when Gemini returns 1 focused cue
+  const singleCue = visualStoryboard.normalizeInstantVisuals(
+    [{ trigger_phrase: 'push a lever', visual_type: 'svg_metaphor', visual_subject: 'lever', action: 'tap_ripple', enter_ratio: 0, exit_ratio: 1 }],
+    { index: 2, spoken_segment: 'Scientists trained goldfish to push a lever.' },
+    'en',
+    { topicContext: 'Goldfish lever experiment' }
+  );
+  assert.equal(singleCue.length, 1, '1 clean Gemini cue is preserved instead of discarded to local fallback');
+  assert.equal(singleCue[0].visual_subject, 'lever', 'free Gemini subject "lever" preserved verbatim');
+
+  // End-to-end: Gemini free subjects ("goldfish", "fishbowl", "lever", "x_ray_hands") survive through buildRemotionProps
+  const freeSb = {
+    topic: 'A doctor X-rayed both hands while goldfish pushed a lever in a fishbowl',
+    channel: 'epoch',
+    lang: 'en',
+    source: 'gemini_multipass',
+    hook_visual: 'x_ray_hands',
+    visual_theme: { style_name: 'Clean', bg_color: '#FAF6EE', card_color: '#FFFDF8', accent_color: '#D97706', text_color: '#1C1917' },
+    blocks: [
+      {
+        index: 0,
+        start_sec: 0,
+        end_sec: 3.0,
+        duration_sec: 3.0,
+        narration_excerpt: 'Goldfish pushed a lever inside a fishbowl while X-ray hands proved no arthritis.',
+        text_layers: { top_text: 'REAL PROOF', spoken_line: 'Goldfish pushed a lever inside a fishbowl while X-ray hands proved no arthritis.' },
+        instant_visuals: [
+          { trigger_phrase: 'Goldfish', visual_type: 'svg_metaphor', visual_subject: 'goldfish', action: 'morph_burst', enter_ratio: 0, exit_ratio: 0.33 },
+          { trigger_phrase: 'fishbowl', visual_type: 'svg_metaphor', visual_subject: 'fishbowl', action: 'swoosh_enter', enter_ratio: 0.33, exit_ratio: 0.66 },
+          { trigger_phrase: 'X-ray hands', visual_type: 'svg_metaphor', visual_subject: 'x_ray_hands', action: 'unlock_pop', enter_ratio: 0.66, exit_ratio: 1.0 }
+        ]
+      }
+    ]
+  };
+  const props = remotionRenderer.buildRemotionProps(freeSb, { channel: 'epoch', lang: 'en', visualVersion: 'v2' });
+  const subjects = props.blocks[0].instantVisuals.map((c) => c.visual_subject);
+  assert.deepEqual(subjects, ['goldfish', 'fishbowl', 'x_ray_hands'], 'free Gemini subjects flow untouched to Remotion');
+});

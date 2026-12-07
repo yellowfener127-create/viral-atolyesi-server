@@ -3106,24 +3106,24 @@ const CrossedTimerSvg = ({ frame, fps, accent = '#D97706', secondary = '#EF4444'
 // Dinamik konu görseli: Bilinmeyen/yeni Gemini öğelerinde asla sabit prizma/dişli/pusula çizmez;
 // sahnenin gerçek öğesini/hedefini okuyup temiz animasyonlu görsel sahne oluşturur.
 const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
-  const combined = `${motif || ''} ${visualGoal || ''} ${subjectLabel || ''}`.toLowerCase();
-  // Önce yeni veya birleşik Gemini isimlerini somut çizimlere yönlendir (örn. "goldfish_lever", "small_bowl_vs_tank")
-  if (/(goldfish|fish).*lever|lever.*(goldfish|fish)|underwater.*lever/i.test(combined)) {
+  const combined = `${motif || ''} ${visualGoal || ''} ${subjectLabel || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
+  // Önce serbest Gemini isimlerini (goldfish, fishbowl, lever, x_ray_hands vb.) somut çizimlere yönlendir
+  if (/(goldfish|fish).*lever|lever.*(goldfish|fish)|underwater.*lever|\blever\b/i.test(combined)) {
     return <GoldfishLeverSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/(fishbowl|small\s+bowl).*(tank|aquarium)|cramped.*bowl|bowl.*wide\s+tank/i.test(combined)) {
+  if (/(fishbowl|small\s+bowl).*(tank|aquarium)|cramped.*bowl|bowl.*wide\s+tank|\bfishbowl\b/i.test(combined)) {
     return <FishbowlVsTankSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
   if (/calendar.*(timeline|month)|months?\s+of\s+memory|five\s+months/i.test(combined)) {
     return <CalendarTimelineSvg frame={frame} fps={fps} accent={accent} secondary={secondary} statNumber={statNumber} />;
   }
-  if (/crossed.*timer|3[- ]?second|three[- ]?second/i.test(combined)) {
+  if (/crossed.*timer|3\s*second|three\s*second/i.test(combined)) {
     return <CrossedTimerSvg frame={frame} fps={fps} accent={accent} secondary={secondary} statNumber={statNumber} />;
   }
-  if (/goldfish|fishbowl|aquarium/i.test(combined)) {
+  if (/goldfish|aquarium/i.test(combined)) {
     return <GoldfishSwimSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/x[- ]?ray|radiograph/i.test(combined)) {
+  if (/x\s*ray|radiograph/i.test(combined)) {
     return <XrayCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
   if (/synovial|joint\s+fluid|gas\s+bubble/i.test(combined)) {
