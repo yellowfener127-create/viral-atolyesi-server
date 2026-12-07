@@ -492,10 +492,11 @@ const KineticPhraseBlock = ({
         const isUnderline = hStyle === 'underline';
         const isColorPop = hStyle === 'color_pop';
         const isBoldGlow = hStyle === 'bold_glow';
+        const isScalePulse = hStyle === 'scale_pulse';
         const isOutline = hStyle === 'outline_frame';
         const tilt = lit && isPill && tok.isNumber ? '-2deg' : (lit && isPill ? (idx % 2 === 0 ? '-1.2deg' : '1.1deg') : '0deg');
         const scale = lit
-          ? (isColorPop ? (0.94 + 0.11 * hlPop) : (0.88 + 0.14 * hlPop))
+          ? (isScalePulse ? (1.02 + 0.16 * hlPop) : (isColorPop ? (0.94 + 0.11 * hlPop) : (0.88 + 0.14 * hlPop)))
           : (isCurrentWord ? (0.96 + 0.06 * wordPop) : 1.0);
 
         const baseShadow = isDark
@@ -536,6 +537,17 @@ const KineticPhraseBlock = ({
               textShadow: isDark
                 ? `0 6px 26px ${hlBg}66, 0 3px 6px rgba(0,0,0,0.94)`
                 : `0 4px 16px ${hlBg}33`
+            };
+          } else if (isScalePulse) {
+            litStyle = {
+              color: hlBg,
+              fontSize: Math.round(effectiveFontSize * 1.16),
+              padding: '4px 14px',
+              borderRadius: 14,
+              backgroundColor: `${hlBg}1E`,
+              borderBottom: `4px solid ${hlBg}`,
+              boxShadow: isDark ? `0 8px 26px ${hlBg}44` : `0 4px 14px ${hlBg}2A`,
+              textShadow: isDark ? '0 4px 16px rgba(0,0,0,0.85)' : 'none'
             };
           } else if (isBoldGlow) {
             litStyle = {

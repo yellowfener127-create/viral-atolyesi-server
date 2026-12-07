@@ -2348,31 +2348,49 @@ export const OctopusCreatureSvg = ({ frame, fps, accent = '#FB7185', secondary =
 };
 
 /**
- * 26) Üç Kalp (Three Hearts) — 2 solungaç kalbi + 1 sistemik kalp + damar akışı
+ * 26) Üç Kalp (Three Hearts) — 2 solungaç kalbi + 1 sistemik vücut kalbi + canlı dolaşım akışı
+ * Cümlede "two hearts for gills / third for body / pauses while it swims" anlatılıyorsa ilgili bölümü vurgular.
  */
-export const ThreeHeartsSvg = ({ frame, fps, accent = '#FB7185', secondary = '#38BDF8' }) => {
+export const ThreeHeartsSvg = ({ frame, fps, accent = '#FB7185', secondary = '#38BDF8', spokenLine = '', triggerPhrase = '' }) => {
   const t = frame / Math.max(1, fps);
-  const pulseMain = 1 + Math.pow(Math.max(0, Math.sin(t * 5.2)), 4) * 0.14;
-  const pulseSide = 1 + Math.pow(Math.max(0, Math.sin(t * 5.2 + 1.1)), 4) * 0.14;
+  const focus = `${triggerPhrase || ''} ${spokenLine || ''}`.toLowerCase();
+  const focusBodyHeart = /\b(third|body\s*heart|body|pauses|swims)\b/.test(String(triggerPhrase || '').toLowerCase());
+  const pauseSwimCycle = /pauses?\s+while\s+it\s+swims/.test(focus) && (t % 2.4 > 1.45);
+  const pulseMain = pauseSwimCycle ? 1.0 : (1 + Math.pow(Math.max(0, Math.sin(t * 5.2)), 4) * 0.16);
+  const pulseSide = 1 + Math.pow(Math.max(0, Math.sin(t * 5.2 + 1.1)), 4) * 0.16;
   const flowDash = -(t * 56) % 36;
   const heartPath = 'M 0 18 C -26 -4 -36 -26 -16 -34 C -4 -39 0 -24 0 -24 C 0 -24 4 -39 16 -34 C 36 -26 26 -4 0 18 Z';
   return (
-    <svg viewBox="20 16 380 248" width="100%" height="100%">
+    <svg viewBox="20 14 380 256" width="100%" height="100%">
       {/* Connecting circulatory vessels */}
       <path d="M 112 162 Q 158 106 210 106 Q 262 106 308 162" fill="none" stroke={secondary} strokeWidth="7" strokeDasharray="10 8" strokeDashoffset={flowDash} opacity="0.88" />
       <path d="M 112 168 Q 210 218 308 168" fill="none" stroke={accent} strokeWidth="6" strokeDasharray="10 8" strokeDashoffset={-flowDash} opacity="0.82" />
-      {/* Center systemic heart (top center) */}
-      <g transform={`translate(210, 108) scale(${(pulseMain * 1.48).toFixed(3)})`}>
+      {/* Center systemic body heart (top center) */}
+      {focusBodyHeart && (
+        <circle cx="210" cy="100" r={(54 + Math.sin(t * 4) * 6).toFixed(1)} fill={accent} opacity="0.22" />
+      )}
+      <g transform={`translate(210, 108) scale(${(pulseMain * (focusBodyHeart ? 1.62 : 1.48)).toFixed(3)})`} opacity={pauseSwimCycle ? 0.65 : 1}>
         <path d={heartPath} fill={accent} stroke="#FFFFFF" strokeWidth="3.2" />
       </g>
-      {/* Left branchial heart */}
-      <g transform={`translate(110, 178) scale(${(pulseSide * 1.16).toFixed(3)})`}>
+      {/* Left branchial gill heart */}
+      <g transform={`translate(110, 178) scale(${(pulseSide * (focusBodyHeart ? 1.08 : 1.24)).toFixed(3)})`}>
         <path d={heartPath} fill={secondary} stroke="#FFFFFF" strokeWidth="3.2" />
       </g>
-      {/* Right branchial heart */}
-      <g transform={`translate(310, 178) scale(${(pulseSide * 1.16).toFixed(3)})`}>
+      {/* Right branchial gill heart */}
+      <g transform={`translate(310, 178) scale(${(pulseSide * (focusBodyHeart ? 1.08 : 1.24)).toFixed(3)})`}>
         <path d={heartPath} fill={secondary} stroke="#FFFFFF" strokeWidth="3.2" />
       </g>
+      {/* Clean semantic distinction labels (only when gills/body distinction is discussed) */}
+      {/\b(gills|third|body)\b/.test(focus) && (
+        <>
+          <rect x="150" y="24" width="120" height="26" rx="13" fill="rgba(15,23,42,0.78)" stroke={accent} strokeWidth="2" />
+          <text x="210" y="42" textAnchor="middle" fill="#F8FAFC" fontSize="13" fontWeight="900" letterSpacing="1.2">
+            {pauseSwimCycle ? 'PAUSES' : '1 BODY'}
+          </text>
+          <rect x="144" y="232" width="132" height="26" rx="13" fill="rgba(15,23,42,0.78)" stroke={secondary} strokeWidth="2" />
+          <text x="210" y="250" textAnchor="middle" fill="#F8FAFC" fontSize="13" fontWeight="900" letterSpacing="1.2">2 GILLS</text>
+        </>
+      )}
       {/* 3 clear numeric count dots */}
       {[110, 210, 310].map((cx, i) => (
         <circle key={i} cx={cx} cy={i === 1 ? 100 : 172} r="6" fill="#FFFFFF" opacity="0.92" />
@@ -3541,15 +3559,155 @@ const WarmComplimentSvg = ({ frame, fps, accent = '#F97316', secondary = '#10B98
   );
 };
 
-// Dinamik konu görseli: Bilinmeyen/yeni Gemini öğelerinde asla sabit prizma/dişli/pusula çizmez;
-// sahnedeki aktif motif adına göre benzersiz çizim seçer (tüm bloğa aynı diyagramı kopyalamaz).
-const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
+// 68) Tek Merkezli vs Dağıtık Zeka Planı (Nature / Blueprint Comparison — tek kalıp değil, iki farklı zeka mimarisi!)
+const BlueprintCompareSvg = ({ frame, fps, accent = '#34D399', secondary = '#38BDF8' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 150 } });
+  const pulse = 0.85 + Math.sin(t * 3.6) * 0.15;
+  const branchAngles = [-55, -20, 20, 55, 130, 165, 200, 235];
+
+  return (
+    <svg viewBox="14 10 392 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Left schematic: Single centralized blueprint */}
+        <rect x="24" y="30" width="160" height="206" rx="24" fill="rgba(15, 23, 42, 0.72)" stroke={secondary} strokeWidth="3.5" strokeDasharray="8 6" />
+        <circle cx="104" cy="118" r="36" fill={secondary} opacity="0.22" />
+        <circle cx="104" cy="118" r="22" fill={secondary} stroke="#FFFFFF" strokeWidth="3" />
+        <line x1="104" y1="142" x2="104" y2="188" stroke="#94A3B8" strokeWidth="5" strokeLinecap="round" />
+        <text x="104" y="218" textAnchor="middle" fill="#E2E8F0" fontSize="14" fontWeight="900" letterSpacing="1.4">ONE HUB</text>
+
+        {/* Center contrast divider */}
+        <line x1="210" y1="46" x2="210" y2="220" stroke={accent} strokeWidth="3" strokeDasharray="6 8" opacity="0.55" />
+        <circle cx="210" cy="133" r="16" fill="#0F172A" stroke={accent} strokeWidth="3" />
+        <text x="210" y="138" textAnchor="middle" fill={accent} fontSize="13" fontWeight="900">≠</text>
+
+        {/* Right schematic: Distributed branching intelligence blueprint */}
+        <rect x="236" y="30" width="160" height="206" rx="24" fill="rgba(15, 23, 42, 0.84)" stroke={accent} strokeWidth="4" />
+        <circle cx="316" cy="118" r="16" fill={accent} stroke="#FFFFFF" strokeWidth="3" />
+        {branchAngles.map((deg, idx) => {
+          const rad = (deg * Math.PI) / 180;
+          const dist = 48 + (idx % 2) * 14;
+          const nx = 316 + Math.cos(rad) * dist;
+          const ny = 118 + Math.sin(rad) * dist;
+          const active = Math.floor(t * 3 + idx) % 3 === 0;
+          return (
+            <g key={deg}>
+              <line x1="316" y1="118" x2={nx.toFixed(1)} y2={ny.toFixed(1)} stroke={active ? accent : secondary} strokeWidth="3.5" strokeLinecap="round" opacity="0.82" />
+              <circle cx={nx.toFixed(1)} cy={ny.toFixed(1)} r={active ? 10 : 7.5} fill={active ? accent : '#E2E8F0'} stroke="#0F172A" strokeWidth="2.5" opacity={pulse} />
+            </g>
+          );
+        })}
+        <text x="316" y="218" textAnchor="middle" fill={accent} fontSize="14" fontWeight="900" letterSpacing="1.2">DISTRIBUTED</text>
+      </g>
+    </svg>
+  );
+};
+
+// 69) Sakin Okyanus & Özgün Zihin Kapanışı (Serene Ocean Depth + Luminous Neural Constellation — kutusuz sakin final)
+const OceanMindFinaleSvg = ({ frame, fps, accent = '#34D399', secondary = '#38BDF8' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 16, stiffness: 120 } });
+  const nodes = [
+    { x: 210, y: 124, r: 16 },
+    { x: 128, y: 98, r: 10 },
+    { x: 292, y: 98, r: 10 },
+    { x: 96, y: 162, r: 9 },
+    { x: 162, y: 184, r: 11 },
+    { x: 258, y: 184, r: 11 },
+    { x: 324, y: 162, r: 9 }
+  ];
+
+  return (
+    <svg viewBox="14 10 392 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.90 + 0.10 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Serene deep ocean surface shimmer at top */}
+        <path
+          d={`M 24 56 Q 116 ${42 + Math.sin(t * 1.6) * 7} 210 56 T 396 56`}
+          fill="none"
+          stroke={secondary}
+          strokeWidth="5"
+          strokeLinecap="round"
+          opacity="0.72"
+        />
+        <path
+          d={`M 36 78 Q 130 ${68 - Math.cos(t * 1.4) * 6} 210 78 T 384 78`}
+          fill="none"
+          stroke={accent}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          opacity="0.46"
+        />
+        {/* Soft bioluminescent aura */}
+        <ellipse cx="210" cy="148" rx={(128 + Math.sin(t * 1.8) * 10).toFixed(1)} ry="82" fill={accent} opacity="0.14" />
+        {/* Luminous distributed mind constellation beneath the quiet surface */}
+        {nodes.slice(1).map((n, i) => (
+          <line
+            key={`edge-${i}`}
+            x1={nodes[0].x}
+            y1={nodes[0].y}
+            x2={n.x}
+            y2={n.y}
+            stroke={i % 2 === 0 ? accent : secondary}
+            strokeWidth="3.5"
+            strokeDasharray="8 6"
+            opacity="0.72"
+          />
+        ))}
+        {nodes.map((n, i) => {
+          const glow = 0.72 + Math.sin(t * 2.4 + i * 0.9) * 0.28;
+          return (
+            <g key={`n-${i}`}>
+              <circle cx={n.x} cy={n.y} r={(n.r * 1.9).toFixed(1)} fill={i === 0 ? accent : secondary} opacity={(0.22 * glow).toFixed(2)} />
+              <circle cx={n.x} cy={n.y} r={n.r} fill={i === 0 ? accent : secondary} stroke="#FFFFFF" strokeWidth="3" />
+            </g>
+          );
+        })}
+        {/* Gentle rising ocean light bubbles */}
+        {[0, 1, 2, 3].map((b) => {
+          const bx = 74 + b * 90 + Math.sin(t * 1.5 + b) * 8;
+          const by = 236 - ((t * 28 + b * 46) % 156);
+          return <circle key={b} cx={bx.toFixed(1)} cy={by.toFixed(1)} r={4 + (b % 2) * 2.5} fill="#E0F2FE" opacity="0.58" />;
+        })}
+      </g>
+    </svg>
+  );
+};
+
+// Dinamik konu görseli: Gemini'nin serbest konu/nesne adlarını 60+ somut animasyonlu SVG bileşenine yönlendirir;
+// tek tip beyaz kutu + halka-nokta şablonunu TAMAMEN kaldırır ve card_type / layout / kapanışa göre çeşitlendirir.
+const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true, frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
   const motifClean = String(motif || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
-  const focusHint = `${motifClean} ${subjectLabel || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
+  const focusHint = `${motifClean} ${subjectLabel || ''} ${triggerPhrase || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
   const combined = `${motifClean} ${visualGoal || ''} ${subjectLabel || ''} ${bodyText || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
   const spokenLow = String(spokenLine || '').toLowerCase();
 
-  // 1) Önce aktif öğenin KENDİ adına (motifClean) göre somut çizim seç — aynı bloktaki farklı öğeleri tek diyagrama kopyalama!
+  // 1) Deniz biyolojisi / ahtapot / üç kalp / kollar / okyanus / zeka mimarisi
+  if (/(three.*heart|two.*heart|gills?.*heart|heart.*gills?|body.*heart|hearts?\s+and\s+a\s+brain)/i.test(focusHint) || (/\bhearts?\b/.test(motifClean) && /\b(three|two|gills?|third|octopus|pauses)\b/.test(spokenLow))) {
+    return <ThreeHeartsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} triggerPhrase={triggerPhrase || motifClean} />;
+  }
+  if (/\b(gills?|branchial)\b/i.test(motifClean)) {
+    return <GillsOceanSvg frame={frame} fps={fps} accent={secondary} secondary={accent} />;
+  }
+  if (/\b(arms?|tentacle|sprawling\s+neural|neural\s+arm|neural\s+cluster)\b/i.test(motifClean) || (/\b(independently|taste|explore|neurons?)\b/.test(motifClean) && /\b(arms?|tentacles?|octopus)\b/.test(spokenLow))) {
+    return <TentacleNeuronsSvg frame={frame} fps={fps} accent={secondary} secondary={accent} />;
+  }
+  if (/\b(octopus|cephalopod|squid)\b/i.test(focusHint)) {
+    return <OctopusCreatureSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(blueprint|one\s+blueprint)\b/i.test(focusHint) || (/\bnature\b/.test(motifClean) && /\b(blueprint|intelligence)\b/.test(spokenLow))) {
+    return <BlueprintCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (isLastBlock && /\b(ocean|mind|surface|evolution|unlike\s+our\s+own|beneath)\b/i.test(`${motifClean} ${spokenLow}`) && /\b(ocean|sea|underwater|mind|evolution)\b/i.test(spokenLow)) {
+    return <OceanMindFinaleSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(ocean|deep\s*sea|sea\s*surface|ocean\s*depth|ocean\s*surface|underwater|marine)\b/i.test(focusHint)) {
+    return <OceanDeepSvg frame={frame} fps={fps} accent={secondary} secondary={accent} />;
+  }
+  if (/\b(dna|evolution|evolve|genetic|species|lineage)\b/i.test(focusHint)) {
+    return <DnaEvolutionSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+
+  // 2) Etimoloji / dil / anlam dönüşümü / zaman
   if (/\b(clock|1700s?|1800s?|1600s?|century|centuries)\b/i.test(motifClean)) {
     return <EraClockSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} motif={motif} />;
   }
@@ -3557,7 +3715,6 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
     return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} durationInFrames={durationInFrames} contrastFrame={contrastFrame} />;
   }
   if (/\b(latin\s*scroll|latin\s*root|manuscript\s*scroll|nescius|ignorant|etymolog|entered\s+english)\b/i.test(motifClean)) {
-    // Yalnızca bu sahnede gerçekten Latince / etimoloji / parşömen anlatılıyorsa parşömen çiz (asla "warm and pleasant" sahnesine basma!)
     if (!spokenLow || /\b(latin|nescius|etymolog|root|scroll|manuscript|ignorant|entered\s+english)\b|latince|etimoloji/i.test(spokenLow)) {
       return <LatinScrollEtymologySvg frame={frame} fps={fps} accent={accent} secondary={secondary} bodyText={bodyText} spokenLine={spokenLine} />;
     }
@@ -3579,7 +3736,7 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
     return <DaggerInsultSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
 
-  // 2) Akvaryum / tıbbi / anatomi somut çizimleri (aktif motif veya hedefe göre)
+  // 3) Akvaryum / tıbbi / anatomi somut çizimleri
   if (/(goldfish|fish).*lever|lever.*(goldfish|fish)|underwater.*lever|\blever\b/i.test(focusHint) || (/(goldfish|fish).*lever|underwater.*lever/i.test(combined) && /goldfish|fish|lever/.test(motifClean))) {
     return <GoldfishLeverSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
@@ -3605,33 +3762,165 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
     return <HandJointSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
 
-  // 3) Herhangi bir yeni/özel Gemini konusu için taşmasız, çok satırlı, kırılmasız dinamik konsept kartı
+  // 4) Genel somut kavramları mevcut 40+ zengin animasyonlu SVG kütüphanesine yönlendir!
+  if (/\b(heart|hearts|heartbeat|pulse|cardiac)\b/i.test(focusHint)) {
+    return <HeartPulseSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(brain|mind|cognitive|intelligence|thought|mental|memory)\b/i.test(focusHint)) {
+    return <BrainSignalSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(neural|neuron|nerve|synapse|signal|impulse|electric)\b/i.test(focusHint)) {
+    return <NerveSignalSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(puzzle|solve|connect|connection|link)\b/i.test(focusHint)) {
+    return <PuzzleConnectSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(lung|lungs|breath|breathe|oxygen|inhale)\b/i.test(focusHint)) {
+    return <BreathLungsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(water|droplet|molecule|liquid|splash)\b/i.test(focusHint)) {
+    return <WaterMoleculeSvg frame={frame} fps={fps} accent={accent} />;
+  }
+  if (/\b(cold|ice|frost|snow|freeze)\b/i.test(focusHint)) {
+    return <ColdSplashSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(nature|plant|seed|sprout|forest|leaf|grow|tree)\b/i.test(focusHint)) {
+    return <SeedSproutSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(eye|eyes|vision|sight|observe|perception|look)\b/i.test(focusHint)) {
+    return <EyePerceptionSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(mirror|reflect|reflection)\b/i.test(focusHint)) {
+    return <MirrorReflectionSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(battery|energy|charge|drain|burnout|fatigue|exhaust)\b/i.test(focusHint)) {
+    return <BatteryChargeSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(sleep|moon|night|dream|rest)\b/i.test(focusHint)) {
+    return <SleepMoonSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(shield|protect|guard|defense|immune|safe)\b/i.test(focusHint)) {
+    return <ShieldProtectSvg frame={frame} fps={fps} accent={accent} />;
+  }
+  if (/\b(scale|balance|weigh|equal|ratio)\b/i.test(focusHint)) {
+    return <ScaleBalanceSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(sound|speaker|wave|audio|voice|tone|music|acoustic)\b/i.test(focusHint)) {
+    return <SoundWavesSvg frame={frame} fps={fps} accent={accent} />;
+  }
+  if (/\b(book|page|read|library|journal|study|dossier)\b/i.test(focusHint)) {
+    return <BookPagesSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(space|planet|star|galaxy|cosmos|orbit|universe)\b/i.test(focusHint)) {
+    return <CosmosSpaceSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(money|coin|dollar|price|wealth|profit|bank)\b/i.test(focusHint)) {
+    return <MoneyGrowthSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(phone|screen|mobile|app|scroll|notification)\b/i.test(focusHint)) {
+    return <PhoneScreenSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(pen|pencil|write|writing|ink|note)\b/i.test(focusHint)) {
+    return <PenWriteSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(lock|unlock|key|vault|secret)\b/i.test(focusHint)) {
+    return <LockUnlockSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(magnet|focus|attract|pull)\b/i.test(focusHint)) {
+    return <MagnetFocusSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(idea|lightbulb|spark|eureka|insight)\b/i.test(focusHint)) {
+    return <LightbulbSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(traffic|car|road|highway|drive)\b/i.test(focusHint)) {
+    return <TrafficSvg frame={frame} fps={fps} accent={accent} />;
+  }
+  if (/\b(chess|strategy|tactic|game)\b/i.test(focusHint)) {
+    return <ChessStrategySvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(mountain|peak|summit|climb)\b/i.test(focusHint)) {
+    return <MountainPeakSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(hourglass|sand|deadline)\b/i.test(focusHint)) {
+    return <HourglassSandSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(compass|map|navigate|route|direction)\b/i.test(focusHint)) {
+    return <CompassMapSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(compare|versus|vs|contrast|split|chart|bar|graph)\b/i.test(focusHint)) {
+    return <ComparisonBarsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(timeline|step|stage|process|sequence|path)\b/i.test(focusHint)) {
+    return <ProcessTimelineSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(word|quote|speak|talk|say|dialogue|conversation)\b/i.test(focusHint)) {
+    return <WordSpeechSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+
+  // 5) Gerçekten tamamen yeni/soyut bir kavram kalırsa ASLA beyaz kutu + halka-nokta basma!
+  // cardType, isDark, isLastBlock ve blockIndex'e göre değişen canlı, kutusuz/cam diyagram kur.
   const t = frame / Math.max(1, fps);
-  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 165 } });
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 155 } });
   const preferredText = (subjectLabel && subjectLabel.trim().length >= 2) ? subjectLabel : (motif || 'SCENE');
   const lines = wrapSvgLabelLines(preferredText, 14, 3);
-  const fontSize = fitSvgTextPx(lines, 276, 30, 15);
+  const fontSize = fitSvgTextPx(lines, 268, 28, 15);
   const lineHeight = Math.round(fontSize * 1.24);
-  const textBlockStartY = lines.length === 1 ? 188 : (lines.length === 2 ? 172 : 160);
+  const fgInk = isDark ? '#F8FAFC' : '#0F172A';
+  const glassFill = isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.92)';
+  const styleIdx = (Number(blockIndex) || 0) % 3;
 
+  if (isLastBlock || cardType === 'diagram_stage' || styleIdx === 0) {
+    // Açık tuvalde parlayan çok düğümlü takımyıldız diyagramı (beyaz kutu YOK, tekil halka-nokta YOK)
+    const pts = [[92, 92], [328, 92], [122, 198], [298, 198]];
+    return (
+      <svg viewBox="20 10 380 260" width="100%" height="100%">
+        <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+          <ellipse cx="210" cy="140" rx={(136 + Math.sin(t * 2.2) * 8).toFixed(1)} ry="92" fill={accent} opacity="0.14" />
+          {pts.map(([px, py], i) => (
+            <g key={i}>
+              <line x1="210" y1="140" x2={px} y2={py} stroke={i % 2 === 0 ? accent : secondary} strokeWidth="3.5" strokeDasharray="8 6" opacity="0.62" />
+              <circle cx={px} cy={py} r={(8 + Math.sin(t * 3 + i) * 2).toFixed(1)} fill={i % 2 === 0 ? accent : secondary} opacity="0.88" />
+            </g>
+          ))}
+          <rect x="66" y="100" width="288" height="80" rx="40" fill={glassFill} stroke={accent} strokeWidth="3.5" />
+          {lines.map((line, lIdx) => (
+            <text key={lIdx} x="210" y={(lines.length === 1 ? 148 : 132) + lIdx * lineHeight} textAnchor="middle" fill={fgInk} fontSize={fontSize} fontWeight="900" letterSpacing="1.1">
+              {line}
+            </text>
+          ))}
+        </g>
+      </svg>
+    );
+  }
+
+  if (cardType === 'comparison_card' || styleIdx === 1) {
+    // İki kutuplu yatay akış şeridi + dalga çizgisi
+    return (
+      <svg viewBox="20 10 380 260" width="100%" height="100%">
+        <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+          <path d={`M 32 140 Q 120 ${106 + Math.sin(t * 2.5) * 10} 210 140 T 388 140`} fill="none" stroke={secondary} strokeWidth="5" opacity="0.55" />
+          <rect x="44" y="64" width="332" height="152" rx="28" fill={glassFill} stroke={accent} strokeWidth="3.5" />
+          <rect x="44" y="64" width="14" height="152" rx="7" fill={accent} />
+          {lines.map((line, lIdx) => (
+            <text key={lIdx} x="216" y={(lines.length === 1 ? 148 : (lines.length === 2 ? 132 : 118)) + lIdx * lineHeight} textAnchor="middle" fill={fgInk} fontSize={fontSize} fontWeight="900" letterSpacing="1">
+              {line}
+            </text>
+          ))}
+        </g>
+      </svg>
+    );
+  }
+
+  // Kademeli yükselen çubuk + modern cam vurgu paneli
   return (
     <svg viewBox="20 10 380 260" width="100%" height="100%">
       <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
-        <rect x="40" y="34" width="340" height="212" rx="34" fill="#FFFFFF" stroke={accent} strokeWidth="5" />
-        <circle cx="210" cy="96" r={(34 + Math.sin(t * 3) * 4).toFixed(1)} fill={accent} opacity="0.16" />
-        <circle cx="210" cy="96" r="20" fill={accent} />
-        <circle cx="210" cy="96" r="8" fill="#FFFFFF" />
+        {[0, 1, 2, 3].map((b) => (
+          <rect key={b} x={68 + b * 74} y={96 - b * 12} width="54" height={34 + b * 12} rx="12" fill={b % 2 === 0 ? accent : secondary} opacity={0.28 + b * 0.14} />
+        ))}
+        <rect x="48" y="128" width="324" height="92" rx="26" fill={glassFill} stroke={secondary} strokeWidth="3.5" />
         {lines.map((line, lIdx) => (
-          <text
-            key={lIdx}
-            x="210"
-            y={textBlockStartY + lIdx * lineHeight}
-            textAnchor="middle"
-            fill="#0F172A"
-            fontSize={fontSize}
-            fontWeight="900"
-            letterSpacing="0.8"
-          >
+          <text key={lIdx} x="210" y={(lines.length === 1 ? 182 : 166) + lIdx * lineHeight} textAnchor="middle" fill={fgInk} fontSize={fontSize} fontWeight="900" letterSpacing="0.9">
             {line}
           </text>
         ))}
@@ -3640,8 +3929,12 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false }) => {
+export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true }) => {
   switch (motif) {
+    case 'blueprint_compare':
+      return <BlueprintCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'ocean_mind_finale':
+      return <OceanMindFinaleSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'dagger_to_smile':
       return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} durationInFrames={durationInFrames} contrastFrame={contrastFrame} />;
     case 'smile':
@@ -3693,7 +3986,7 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
     case 'octopus_creature':
       return <OctopusCreatureSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'three_hearts':
-      return <ThreeHeartsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+      return <ThreeHeartsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} triggerPhrase={triggerPhrase} />;
     case 'gills_ocean':
       return <GillsOceanSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'tentacle_neurons':
@@ -3804,6 +4097,9 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
           durationInFrames={durationInFrames}
           contrastFrame={contrastFrame}
           isLastBlock={isLastBlock}
+          cardType={cardType}
+          blockIndex={blockIndex}
+          isDark={isDark}
           frame={frame}
           fps={fps}
           accent={accent}

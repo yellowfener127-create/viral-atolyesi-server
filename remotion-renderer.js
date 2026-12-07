@@ -590,6 +590,10 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
 
   const getVisualFamily = (subj) => {
     const s = String(subj || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+    if (/(three.*heart|two.*heart|gills?.*heart|body.*heart|\bhearts?\b)/.test(s)) return 'three_hearts';
+    if (/(tentacle|\barms?\b|neural arm|neural cluster|sprawling neural)/.test(s)) return 'tentacle_neurons';
+    if (/(blueprint|one blueprint)/.test(s)) return 'blueprint_compare';
+    if (/(ocean|deep sea|sea surface|underwater)/.test(s)) return 'ocean_deep';
     if (/(speech bubble|word speech|warm compliment|thumbs up)/.test(s)) return 'speech_compliment';
     if (/(latin scroll|latin root|manuscript scroll|nescius|etymolog)/.test(s)) return 'latin_etymology';
     if (/(foolish|fussy|precise|refined|evolution path|evolution timeline|semantic evolution|chronological)/.test(s)) return 'semantic_evolution';
@@ -1146,6 +1150,8 @@ function buildRemotionProps(storyboard, opts) {
   };
 
   let prevBlockAction = '';
+  let prevBlockZone = '';
+  let prevBlockCardType = '';
 
   let frameCursor = 0;
   const totalTargetFrames = Math.max(fps, Math.round(sync.totalDuration * fps));
@@ -1549,6 +1555,20 @@ function buildRemotionProps(storyboard, opts) {
       : (Array.isArray(origBlock.elements) ? origBlock.elements : []);
     const sceneTitle = cleanSceneHeaderTitle((b.text_layers && b.text_layers.top_text) || (origBlock.text_layers && origBlock.text_layers.top_text) || '');
 
+    // Ardışık bloklarda birebir aynı yerleşim (zone) + kart tipinin tekrarlanmasını engelle (görsel ritim çeşitliliği)
+    const rawZone = String(blockLayout.zone || 'center').trim().toLowerCase();
+    const rawCardType = String(blockLayout.card_type || 'diagram_stage').trim().toLowerCase();
+    const zoneCycle = ['center', 'top', 'split_horizontal', 'bottom', 'full_stage', 'split_vertical'];
+    const cardCycle = ['diagram_stage', 'comparison_card', 'insight_card', 'ranking_card', 'speech_bubble'];
+    let resolvedZone = isLast ? 'full_stage' : rawZone;
+    let resolvedCardType = isLast ? 'diagram_stage' : rawCardType;
+    if (!isLast && prevBlockZone && resolvedZone === prevBlockZone && resolvedCardType === prevBlockCardType) {
+      resolvedZone = zoneCycle[(zoneCycle.indexOf(resolvedZone) + 1 + idx) % zoneCycle.length];
+      resolvedCardType = cardCycle[(cardCycle.indexOf(resolvedCardType) + 1) % cardCycle.length];
+    }
+    prevBlockZone = resolvedZone;
+    prevBlockCardType = resolvedCardType;
+
     return {
       index: idx,
       isFirst: idx === 0,
@@ -1564,11 +1584,11 @@ function buildRemotionProps(storyboard, opts) {
       start_sec: b.start_sec,
       end_sec: b.end_sec,
       duration_sec: b.duration_sec,
-      zone: blockLayout.zone || 'center',
+      zone: resolvedZone,
       stage_layout: artScene.stage_layout || 'immersive_hero',
       composition_mode: artScene.composition_mode || 'hero_center_open',
       camera_motion: artScene.camera_motion || 'parallax_depth',
-      card_type: blockLayout.card_type || 'diagram_stage',
+      card_type: resolvedCardType,
       bg_color: blockBgColor,
       accent_color: sceneAccent,
       scene_bg_tint: useStoryboardTheme ? theme.bg_secondary : (artScene.scene_bg_tint || theme.bg_secondary),

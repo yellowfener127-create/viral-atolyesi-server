@@ -306,6 +306,10 @@ const CharacterGuideSightline = ({ charRect, targetRect, age, accent, hlBg }) =>
 
 const resolveVisualFamilyKey = (subject) => {
   const s = String(subject || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+  if (/(three.*heart|two.*heart|gills?.*heart|body.*heart|\bhearts?\b)/.test(s)) return 'three_hearts';
+  if (/(tentacle|\barms?\b|neural arm|neural cluster|sprawling neural)/.test(s)) return 'tentacle_neurons';
+  if (/(blueprint|one blueprint)/.test(s)) return 'blueprint_compare';
+  if (/(ocean|deep sea|sea surface|underwater)/.test(s)) return 'ocean_deep';
   if (/(foolish|fussy|precise|refined|evolution path|evolution timeline|semantic evolution|semantic shift|chronological)/.test(s)) return 'semantic_evolution';
   if (/(latin scroll|latin root|manuscript scroll|nescius|ignorant|etymolog)/.test(s)) return 'latin_etymology';
   if (/(sharp edge softening|edge to warmth|harsh edge|smooth transition)/.test(s)) return 'edge_softening';
@@ -313,6 +317,155 @@ const resolveVisualFamilyKey = (subject) => {
   if (/(dagger.*smile|smile.*dagger)/.test(s)) return 'dagger_to_smile';
   if (/(clock|1700s?|1800s?|1600s?)/.test(s)) return 'era_clock';
   return s || 'focus';
+};
+
+/**
+ * Gemini storyboard'daki layout.zone ("top", "center", "bottom", "split_horizontal", "split_vertical", "full_stage")
+ * ve card_type bilgilerini gerçek görsel yerleşim geometrisine çevirir (her sahne aynı ortalanmış kutuya sıkışmaz!).
+ */
+const resolveStoryboardBlockRect = (zone, cardType, contentClearTop, safeBottom, isEventDramaMode, isLast) => {
+  const z = String(zone || 'center').trim().toLowerCase();
+  const ct = String(cardType || 'diagram_stage').trim().toLowerCase();
+  const availH = Math.max(400, safeBottom - contentClearTop);
+  if (isLast) {
+    return {
+      left: 14,
+      top: contentClearTop + Math.round(availH * 0.06),
+      width: 876,
+      height: Math.min(860, Math.round(availH * 0.84))
+    };
+  }
+  if (z === 'full_stage') {
+    return {
+      left: 6,
+      top: contentClearTop + 6,
+      width: 892,
+      height: Math.min(940, Math.round(availH * 0.90))
+    };
+  }
+  if (z === 'top') {
+    return {
+      left: 22,
+      top: contentClearTop + 6,
+      width: 860,
+      height: Math.min(620, Math.round(availH * 0.60))
+    };
+  }
+  if (z === 'bottom') {
+    const topShift = isEventDramaMode ? Math.round(availH * 0.24) : Math.round(availH * 0.08);
+    return {
+      left: 22,
+      top: contentClearTop + topShift,
+      width: 860,
+      height: Math.min(660, Math.round(availH * 0.68))
+    };
+  }
+  if (z === 'split_horizontal' || ct === 'comparison_card') {
+    return {
+      left: 8,
+      top: contentClearTop + Math.round(availH * 0.09),
+      width: 888,
+      height: Math.min(720, Math.round(availH * 0.74))
+    };
+  }
+  if (z === 'split_vertical') {
+    return {
+      left: 28,
+      top: contentClearTop + 10,
+      width: 848,
+      height: Math.min(820, Math.round(availH * 0.84))
+    };
+  }
+  return {
+    left: 16,
+    top: contentClearTop + Math.round(availH * 0.09),
+    width: 872,
+    height: Math.min(740, Math.round(availH * 0.74))
+  };
+};
+
+/**
+ * Gemini card_type ("diagram_stage", "comparison_card", "insight_card", "ranking_card", "speech_bubble", "character_spotlight")
+ * türüne göre gerçek görsel çerçeve/atmosfer stili üretir; kapanışta sakin ve kutusuz bitiş kurar.
+ */
+const resolveCardFrameStyle = (cardType, isCleanCard, isDark, nodeAccent, nodeSecondary, isLast) => {
+  if (isLast) {
+    return {
+      borderRadius: 0,
+      background: 'transparent',
+      border: 'none',
+      boxShadow: 'none',
+      padding: 0
+    };
+  }
+  const ct = String(cardType || 'diagram_stage').trim().toLowerCase();
+  if (ct === 'diagram_stage' && !isCleanCard) {
+    return {
+      borderRadius: 0,
+      background: 'transparent',
+      border: 'none',
+      boxShadow: 'none',
+      padding: 0
+    };
+  }
+  if (ct === 'comparison_card') {
+    return {
+      borderRadius: 34,
+      background: isDark
+        ? `linear-gradient(90deg, ${nodeAccent}1C 0%, rgba(15, 23, 42, 0.36) 50%, ${nodeSecondary}1C 100%)`
+        : `linear-gradient(90deg, ${nodeAccent}14 0%, rgba(255, 255, 255, 0.72) 50%, ${nodeSecondary}14 100%)`,
+      border: `2px solid ${nodeAccent}44`,
+      boxShadow: isDark ? '0 18px 46px rgba(2, 6, 23, 0.34)' : '0 14px 36px rgba(15, 23, 42, 0.08)',
+      padding: '12px 14px'
+    };
+  }
+  if (ct === 'ranking_card') {
+    return {
+      borderRadius: 28,
+      background: isDark ? 'rgba(15, 23, 42, 0.44)' : 'rgba(255, 255, 255, 0.78)',
+      border: `1.5px solid ${nodeAccent}3A`,
+      borderLeft: `8px solid ${nodeAccent}`,
+      boxShadow: isDark ? '0 18px 44px rgba(2, 6, 23, 0.36)' : '0 14px 32px rgba(15, 23, 42, 0.08)',
+      padding: '14px 18px'
+    };
+  }
+  if (ct === 'speech_bubble') {
+    return {
+      borderRadius: '44px 44px 44px 12px',
+      background: isDark ? 'rgba(15, 23, 42, 0.48)' : 'rgba(255, 255, 255, 0.82)',
+      border: `2.5px solid ${nodeAccent}55`,
+      boxShadow: isDark ? '0 20px 48px rgba(2, 6, 23, 0.38)' : '0 16px 36px rgba(15, 23, 42, 0.09)',
+      padding: '16px 18px'
+    };
+  }
+  if (ct === 'insight_card') {
+    return {
+      borderRadius: 34,
+      background: isDark
+        ? `linear-gradient(160deg, rgba(15, 23, 42, 0.50) 0%, ${nodeAccent}14 100%)`
+        : `linear-gradient(160deg, rgba(255, 255, 255, 0.84) 0%, ${nodeAccent}10 100%)`,
+      border: `2px solid ${nodeAccent}40`,
+      borderTop: `5px solid ${nodeAccent}`,
+      boxShadow: isDark ? '0 18px 44px rgba(2, 6, 23, 0.36)' : '0 14px 32px rgba(15, 23, 42, 0.08)',
+      padding: '14px 16px'
+    };
+  }
+  if (isCleanCard) {
+    return {
+      borderRadius: 30,
+      background: isDark ? 'rgba(15, 23, 42, 0.48)' : 'rgba(255, 255, 255, 0.82)',
+      border: `2px solid ${nodeAccent}4A`,
+      boxShadow: '0 18px 44px rgba(2,6,23,0.34)',
+      padding: '12px 14px'
+    };
+  }
+  return {
+    borderRadius: 0,
+    background: 'transparent',
+    border: 'none',
+    boxShadow: 'none',
+    padding: 0
+  };
 };
 
 export const InstantVisualScene = ({
@@ -668,9 +821,12 @@ export const InstantVisualScene = ({
                 const rawHookMotif = String(block.hook_visual || '').trim();
                 const hookSpokenLow = `${block.spoken_line || ''} ${block.hook_text || ''} ${block.visual_goal || ''}`.toLowerCase();
                 const hasPoliteInsultContrast = /\b(polite|smile|compliment|warm)\b/.test(hookSpokenLow) && /\b(insult|dagger|sharp|harsh|foolish)\b/.test(hookSpokenLow);
+                const activeCueMotif = activeCue && activeCue.visual_subject ? String(activeCue.visual_subject).trim() : '';
                 const effectiveHookMotif = hasPoliteInsultContrast
                   ? 'dagger_to_smile'
-                  : (rawHookMotif || (activeCue && activeCue.visual_subject) || 'battery_charge');
+                  : (activeIdx > 0 && activeCueMotif
+                    ? activeCueMotif
+                    : (rawHookMotif || activeCueMotif || 'battery_charge'));
                 return (
                   <IllustrationMotif
                     motif={effectiveHookMotif}
@@ -693,6 +849,9 @@ export const InstantVisualScene = ({
                     durationInFrames={block.durationInFrames || 120}
                     contrastFrame={block.hook_contrast_frame || null}
                     isLastBlock={Boolean(block.isLast)}
+                    cardType={block.card_type || 'diagram_stage'}
+                    blockIndex={block.index || 0}
+                    isDark={isDark}
                   />
                 );
               })()}
@@ -756,10 +915,34 @@ export const InstantVisualScene = ({
           </>
         ) : (
           <>
-            {/* Çeşitlendirilmiş sahne atmosferi: her videoda aynı sabit ızgara kutusu tekrarlanmaz! */}
+            {/* Çeşitlendirilmiş sahne atmosferi: kapanışta sakin ufuk ışığı, ara sahnelerde zone/card_type ile değişen zemin */}
             {layoutEnhanced && (() => {
+              if (block.isLast) {
+                // Kapanış sahnesinde kutusuz, dingin ve ferah final ışığı
+                return (
+                  <div style={{ position: 'absolute', left: 0, top: 64, width: safeW, height: STAGE_CANVAS_BOUNDS.height - 72, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+                    <svg viewBox="0 0 904 1240" width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
+                      <ellipse cx="452" cy="520" rx="440" ry="380" fill={secondary} opacity={isDark ? 0.16 : 0.11} />
+                      <ellipse cx="452" cy="600" rx="320" ry="260" fill={accent} opacity={isDark ? 0.14 : 0.09} />
+                      <path d={`M 0 880 Q 260 ${840 + Math.sin(t * 1.4) * 14} 520 880 T 904 860`} fill="none" stroke={secondary} strokeWidth="3" opacity="0.34" />
+                    </svg>
+                  </div>
+                );
+              }
               const stageTex = String((theme && theme.bg_texture) || '');
-              const stageVariantIdx = ((block.index || 0) + layoutArchetype.length + stageTex.length) % 4;
+              const stageVariantIdx = ((block.index || 0) + String(block.card_type || '').length + stageTex.length) % 4;
+              if (block.card_type === 'comparison_card' || block.zone === 'split_horizontal') {
+                // Karşılaştırma sahneleri için çift kutuplu bölünmüş atmosfer
+                return (
+                  <div style={{ position: 'absolute', left: 0, top: 68, width: safeW, height: STAGE_CANVAS_BOUNDS.height - 76, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+                    <svg viewBox="0 0 904 1240" width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
+                      <ellipse cx="240" cy="520" rx="280" ry="340" fill={accent} opacity={isDark ? 0.16 : 0.10} />
+                      <ellipse cx="664" cy="520" rx="280" ry="340" fill={secondary} opacity={isDark ? 0.16 : 0.10} />
+                      <line x1="452" y1="160" x2="452" y2="920" stroke={accent} strokeWidth="2" strokeDasharray="10 14" opacity="0.24" />
+                    </svg>
+                  </div>
+                );
+              }
               if (stageVariantIdx === 0) {
                 // Çerçevesiz saf atmosferik odak halkaları
                 return (
@@ -869,12 +1052,14 @@ export const InstantVisualScene = ({
               )}
             </svg>
 
-            {/* Kalıcı olarak sahnede kalan ve birbirine bağlanarak büyüyen mobil ölçekli görsel düğümler */}
+            {/* Sahne yerleşimi: layout.zone ("top", "center", "bottom", "split_horizontal", "split_vertical", "full_stage") ve card_type ile dinamik konum & stil */}
             {persistentNodes.map((node) => {
               const isCurrent = node.index === activeCue.index;
               const isSolo = persistentNodes.length === 1;
               const rawNodeRect = isSolo
-                ? (layoutEnhanced ? ENHANCED_ARCHETYPE_RECTS.hero_large : SPATIAL_ZONE_RECTS.center_hero)
+                ? (layoutEnhanced
+                  ? resolveStoryboardBlockRect(block.zone, block.card_type, contentClearTopLocal, safeNodeBottomLocal, isEventDramaMode, Boolean(block.isLast))
+                  : SPATIAL_ZONE_RECTS.center_hero)
                 : resolveZoneRect(node.position, layoutArchetype, layoutEnhanced);
               const nodeRect = clampNodeRectBelowHeader(rawNodeRect, contentClearTopLocal, safeNodeBottomLocal);
               const localF = Math.max(0, frame - (node.enterFrame || 0));
@@ -884,34 +1069,33 @@ export const InstantVisualScene = ({
               const enterPop = (node.alreadyOnStage || sameFamilyContinuation)
                 ? 1
                 : spring({ frame: localF, fps, config: { damping: 14, stiffness: 195 } });
-              const tr = computeNodeEntrance(node.action, enterPop, t, node.alreadyOnStage || sameFamilyContinuation);
-              const soloBoost = isSolo ? 1.04 : (isCurrent ? 1.04 : 0.94);
+              const variedActions = ['tap_ripple', 'swoosh_enter', 'unlock_pop', 'write_stroke', 'compare_tilt', 'drop_splash'];
+              const effectiveAction = node.action || variedActions[((block.index || 0) + node.index) % variedActions.length];
+              const tr = computeNodeEntrance(effectiveAction, enterPop, t, node.alreadyOnStage || sameFamilyContinuation);
+              const soloBoost = isSolo ? 1.03 : (isCurrent ? 1.04 : 0.94);
               const nodeOpacity = isCurrent ? Math.min(1, 0.55 + enterPop * 0.55) : 0.92;
               const isCleanCard = node.container_style === 'clean_card';
-              const showHalo = node.container_style === 'subtle_halo' || node.container_style === 'free_floating';
+              const showHalo = !block.isLast && (node.container_style === 'subtle_halo' || node.container_style === 'free_floating');
               const nodeAccent = node.color || accent;
               const nodeSecondary = node.secondaryColor || secondary;
+              const cardFrameStyle = resolveCardFrameStyle(block.card_type, isCleanCard, isDark, nodeAccent, nodeSecondary, Boolean(block.isLast));
               const calloutPop = spring({ frame: Math.max(0, localF - 2), fps, config: { damping: 14, stiffness: 210 } });
 
               return (
                 <div
-                  key={isSolo ? `focus-${nodeFamilyKey}` : `node-${node.index}-${node.visual_subject}`}
+                  key={isSolo ? `focus-${block.index}-${nodeFamilyKey}` : `node-${node.index}-${node.visual_subject}`}
                   style={{
                     position: 'absolute',
                     left: nodeRect.left,
                     top: nodeRect.top,
                     width: nodeRect.width,
                     height: nodeRect.height,
+                    boxSizing: 'border-box',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: isCleanCard ? 30 : 0,
-                    background: isCleanCard
-                      ? (isDark ? 'rgba(15, 23, 42, 0.56)' : 'rgba(255, 255, 255, 0.84)')
-                      : 'transparent',
-                    border: isCleanCard ? `2px solid ${nodeAccent}55` : 'none',
-                    boxShadow: isCleanCard ? '0 18px 44px rgba(2,6,23,0.36)' : 'none',
-                    filter: isCleanCard ? 'none' : `drop-shadow(0 18px 28px rgba(2, 6, 23, ${isDark ? '0.56' : '0.16'}))`,
+                    ...cardFrameStyle,
+                    filter: cardFrameStyle.border === 'none' ? `drop-shadow(0 18px 28px rgba(2, 6, 23, ${isDark ? '0.52' : '0.14'}))` : 'none',
                     transform: `translate3d(${tr.tx.toFixed(1)}px, ${tr.ty.toFixed(1)}px, 0) scale(${(tr.scale * soloBoost * slowStagePush * (isCurrent ? punchScale : 1)).toFixed(3)}) rotate(${tr.rot.toFixed(2)}deg)`,
                     opacity: nodeOpacity,
                     zIndex: isCurrent ? 5 : 4
@@ -950,6 +1134,9 @@ export const InstantVisualScene = ({
                       durationInFrames={block.durationInFrames || 120}
                       contrastFrame={block.hook_contrast_frame || null}
                       isLastBlock={Boolean(block.isLast)}
+                      cardType={block.card_type || 'diagram_stage'}
+                      blockIndex={block.index || 0}
+                      isDark={isDark}
                     />
                   </div>
 
