@@ -796,12 +796,15 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
   let prevZone = '';
   let prevAction = String(options.prevAction || '');
   const blockUsedSubjects = new Set();
+  const bannedVisualSet = options.bannedVisualSet instanceof Set ? options.bannedVisualSet : null;
 
   const topicContext = String(options.topicContext || options.bodyText || '').trim();
   const domainKey = visualStoryboard.detectTopicDomain(topicContext);
   const domainSafePool = visualStoryboard.DOMAIN_SAFE_FALLBACKS[domainKey] || visualStoryboard.DOMAIN_SAFE_FALLBACKS.general_editorial;
 
-  return workingCues.slice(0, count).map((cue, idx) => {
+  const out = [];
+  for (let idx = 0; idx < count; idx++) {
+    const cue = workingCues[idx] || {};
     const enterFrame = starts[idx];
     const exitFrame = idx === count - 1 ? totalF : starts[idx + 1];
     const cuePhrase = String(cue.trigger_phrase || options.bodyText || '');
@@ -816,31 +819,70 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       }
     }
 
-    // Tek sefer giriş kuralı: Aynı simge aynı blokta veya hemen ardışık olarak tekrar etmesin.
-    // Gemini senaryolarında ve uzmanlaşmış konularda (etimoloji, akvaryum/balık, tıbbi/eklem, deniz biyolojisi)
-    // ASLA GLOBAL_FRESH_SUBJECT_POOL'dan alakasız prizma/terazi/pusula/kum saati/dişli/göz çekme!
+    // 1) Aynı cümle/blok içinde zaten sahnede olan bir grafik 2. kez geçiyorsa (ör. kalp atış grafiği 2 defa):
+    // Ekrandan silip tekrar getirme — mevcut grafiği sola (upper_left) kaydır, yeni bağlam ögesini sağa (upper_right) okla bağla!
+    let dockAnchorIndex = Number.isInteger(cue.dock_anchor_index) && cue.dock_anchor_index >= 0 && cue.dock_anchor_index < out.length
+      ? cue.dock_anchor_index
+      : null;
+    const sameBlockAnchorIdx = out.findIndex((existing) => existing && existing.visual_subject === subject);
+    if (dockAnchorIndex == null && sameBlockAnchorIdx >= 0) {
+      dockAnchorIndex = sameBlockAnchorIdx;
+    } else if (dockAnchorIndex == null && cue.connects_from && out.length > 0 && cue.relation_label) {
+      const refIdx = out.findIndex((existing) => existing && existing.visual_subject === String(cue.connects_from).trim().toLowerCase());
+      if (refIdx >= 0) dockAnchorIndex = refIdx;
+    }
+
     let alreadyOnStage = false;
-    const isSpecializedDomain = domainKey === 'language_etymology' || domainKey === 'aquatic_animal' || domainKey === 'medical_anatomy' || domainKey === 'marine_biology';
-    const isCustomGeminiSubject = Boolean(subject && !GLOBAL_FRESH_SUBJECT_POOL.includes(subject) && subject !== 'smart_emblem' && subject !== 'character');
-    const isConcreteDomainMotif = isGeminiDirected || isCustomGeminiSubject || (isSpecializedDomain && domainSafePool.includes(subject));
-    if (idx === 0 && prevBlockAnchor && prevBlockAnchor.visual_subject === subject) {
+    const isBannedIn15 = Boolean(bannedVisualSet && bannedVisualSet.has(visualStoryboard.sanitizeFreeSubject(subject)));
+    if (idx === 0 && prevBlockAnchor && prevBlockAnchor.visual_subject === subject && !isBannedIn15) {
       alreadyOnStage = true;
-    } else if (blockUsedSubjects.has(subject) || subject === prevSubject || (globalSeen.has(subject) && !isConcreteDomainMotif)) {
+    } else if (dockAnchorIndex != null && sameBlockAnchorIdx >= 0) {
+      // Mevcut grafiği sola sabitle ve yeni gelen karşı taraf ögesine benzersiz yeni grafik seç
+      out[dockAnchorIndex] = Object.assign({}, out[dockAnchorIndex], {
+        persist_on_stage: true,
+        dock_on_context: true,
+        position: 'upper_left'
+      });
+      const combinedUsed = new Set([...globalSeen, ...blockUsedSubjects]);
+      subject = visualStoryboard.resolveNonRepeatingSubject(
+        visualStoryboard.buildLiteralPhraseSubject(cuePhrase, `${subject}_context`),
+        cuePhrase,
+        `${blockPhraseCtx} ${topicContext}`,
+        (options.blockIndex || 0) * 6 + idx + 1,
+        combinedUsed,
+        bannedVisualSet
+      );
+    } else if (isBannedIn15 || blockUsedSubjects.has(subject) || subject === prevSubject || globalSeen.has(subject)) {
+      // 15 video yasağı + aynı video içinde sıfır tekrar kuralı (render motoru kesin engeli)
+      const combinedUsed = new Set([...globalSeen, ...blockUsedSubjects]);
       if (isGeminiDirected) {
-        // Gemini bloğunda tekrar oluşursa sabit ikon havuzuna düşmek yerine kullanılmamış Gemini öğesini veya cümle kavramını kullan
-        const unusedGeminiEl = geminiElementSubjects.find((slug) => !blockUsedSubjects.has(slug) && slug !== prevSubject);
-        const literalBeat = visualStoryboard.buildLiteralPhraseSubject(cuePhrase, `${subject || 'beat'}_${idx + 1}`);
-        subject = unusedGeminiEl || (!blockUsedSubjects.has(literalBeat) && literalBeat !== prevSubject ? literalBeat : subject);
+        const unusedGeminiEl = geminiElementSubjects.find((slug) => !combinedUsed.has(slug) && !(bannedVisualSet && bannedVisualSet.has(slug)) && slug !== prevSubject);
+        subject = unusedGeminiEl || visualStoryboard.resolveNonRepeatingSubject(
+          subject,
+          cuePhrase,
+          `${blockPhraseCtx} ${topicContext}`,
+          (options.blockIndex || 0) * 6 + idx,
+          combinedUsed,
+          bannedVisualSet
+        );
       } else {
-        const candidatePool = isSpecializedDomain
-          ? [options.primaryMotif, options.secondaryMotif, ...domainSafePool]
-          : [options.primaryMotif, options.secondaryMotif, ...domainSafePool, ...GLOBAL_FRESH_SUBJECT_POOL];
-        const freshCandidates = candidatePool
-          .filter((m) => m && m !== 'smart_emblem' && m !== 'character' && !visualStoryboard.isSubjectOffTopicForDomain(m, cuePhrase, topicContext));
-        const unseenGlobal = freshCandidates.find((m) => !globalSeen.has(m) && !blockUsedSubjects.has(m) && m !== prevSubject);
-        const unseenBlock = freshCandidates.find((m) => !blockUsedSubjects.has(m) && m !== prevSubject);
-        subject = unseenGlobal || unseenBlock || subject;
+        subject = visualStoryboard.resolveNonRepeatingSubject(
+          subject,
+          cuePhrase,
+          `${blockPhraseCtx} ${topicContext}`,
+          (options.blockIndex || 0) * 6 + idx,
+          combinedUsed,
+          bannedVisualSet
+        );
       }
+    }
+
+    if (dockAnchorIndex != null && out[dockAnchorIndex]) {
+      out[dockAnchorIndex] = Object.assign({}, out[dockAnchorIndex], {
+        persist_on_stage: true,
+        dock_on_context: true,
+        position: 'upper_left'
+      });
     }
 
     const isFirstAppearance = !globalSeen.has(subject);
@@ -848,9 +890,11 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     blockUsedSubjects.add(subject);
     prevSubject = subject;
 
-    const position = alreadyOnStage && prevBlockAnchor && SPATIAL_ZONES.includes(prevBlockAnchor.position)
-      ? (usedInBlock.add(prevBlockAnchor.position), prevBlockAnchor.position)
-      : pickNonCollidingZone(cue.position, idx, prevZone);
+    const position = dockAnchorIndex != null
+      ? 'upper_right'
+      : (alreadyOnStage && prevBlockAnchor && SPATIAL_ZONES.includes(prevBlockAnchor.position)
+        ? (usedInBlock.add(prevBlockAnchor.position), prevBlockAnchor.position)
+        : pickNonCollidingZone(cue.position, idx, prevZone));
     prevZone = position;
 
     const visualType = (dataVisualsOn && cue.visual_type && visualStoryboard.VISUAL_TYPES.includes(cue.visual_type))
@@ -868,7 +912,8 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     }
     prevAction = cueAction;
 
-    return {
+    const cleanRelation = visualStoryboard.clampMaxTwoWords(visualStoryboard.sanitizeMetaLabel(String(cue.relation_label || '').trim().slice(0, 14)));
+    out.push({
       index: idx,
       enterFrame,
       exitFrame,
@@ -881,14 +926,17 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       position: visualType !== 'svg_metaphor' ? 'center_hero' : position,
       callout_text: visualStoryboard.clampMaxTwoWords(visualStoryboard.sanitizeMetaLabel(String(cue.callout_text || '').trim().slice(0, 22))),
       persist_on_stage: cue.persist_on_stage !== false,
+      dock_on_context: Boolean(cue.dock_on_context),
+      dock_anchor_index: dockAnchorIndex,
       isFirstAppearance,
       alreadyOnStage,
       connects_from_index: idx > 0 ? idx - 1 : null,
-      relation_label: visualStoryboard.clampMaxTwoWords(visualStoryboard.sanitizeMetaLabel(String(cue.relation_label || '').trim().slice(0, 14))),
+      relation_label: cleanRelation || (dockAnchorIndex != null ? (lang === 'tr' ? 'BAĞLAM' : 'LINKED') : ''),
       color: idx % 2 === 0 ? accent : secondary,
       secondaryColor: idx % 2 === 0 ? secondary : accent
-    };
-  });
+    });
+  }
+  return out;
 }
 
 /**
@@ -1167,6 +1215,18 @@ function buildRemotionProps(storyboard, opts) {
   ];
   const usedObjectMotifs = new Set();
   const globalEnteredSubjects = new Set();
+  // 15 video görsel öge tekrar yasağı (render motoru kesin koruması)
+  const enforceCooldown = Boolean(
+    options.enforceCooldown ||
+    options.enforce15VideoCooldown ||
+    options.historyFile ||
+    Array.isArray(options.bannedVisualElements)
+  );
+  const rawBannedList = Array.isArray(options.bannedVisualElements)
+    ? options.bannedVisualElements
+    : (enforceCooldown ? artDirector.getBannedVisualElements(artDirector.VISUAL_COOLDOWN_VIDEOS, options.historyFile) : []);
+  const bannedVisualElements = [...new Set(rawBannedList.map(visualStoryboard.sanitizeFreeSubject).filter(Boolean))];
+  const bannedVisualSet = bannedVisualElements.length ? new Set(bannedVisualElements) : null;
   let prevBlockAnchor = null;
   let prevObjectMotif = '';
   let prevPose = '';
@@ -1404,7 +1464,10 @@ function buildRemotionProps(storyboard, opts) {
       ? b.instant_visuals
       : (Array.isArray(origBlock.instant_visuals) ? origBlock.instant_visuals : []);
     const heroWord = String(options.heroWord || alignedSb.hero_word || storyboard.hero_word || '').trim().toLowerCase();
-    const hookVisual = String(options.hookVisual || alignedSb.hook_visual || storyboard.hook_visual || '').trim();
+    const rawHookVisual = String(options.hookVisual || alignedSb.hook_visual || storyboard.hook_visual || '').trim();
+    const hookVisual = (bannedVisualSet && bannedVisualSet.has(visualStoryboard.sanitizeFreeSubject(rawHookVisual)))
+      ? visualStoryboard.resolveNonRepeatingSubject(rawHookVisual, bodyText, fullNarrationContext, 0, globalEnteredSubjects, bannedVisualSet)
+      : rawHookVisual;
     const cfg = options.docConfig || docConfig.loadDocConfig();
     const dataVisualsOn = options.dataVisuals !== undefined ? Boolean(options.dataVisuals) : cfg.data_visuals;
     const blockVisualHintForTimeline = [
@@ -1429,6 +1492,7 @@ function buildRemotionProps(storyboard, opts) {
       secondary: theme.secondary_color,
       lang: videoLang,
       globalEnteredSubjects,
+      bannedVisualSet,
       prevBlockAnchor,
       prevAction: prevBlockAction,
       dataVisuals: dataVisualsOn,
@@ -1629,6 +1693,7 @@ function buildRemotionProps(storyboard, opts) {
       hook_contrast_frame: contrastFrame,
       tempo_pacing_enabled: tempoPacingOn,
       data_visuals_enabled: dataVisualsOn,
+      multi_node_stage: instantVisuals.some((iv) => iv && (iv.dock_on_context === true || iv.dock_anchor_index != null)),
       highlight_style: (useStoryboardTheme && emp.style) ? emp.style : (theme.highlight_style || emp.style || 'pill_accent'),
       tokens,
       phraseChunks,
@@ -1638,6 +1703,19 @@ function buildRemotionProps(storyboard, opts) {
       illustrations
     };
   });
+
+  const usedVisualElements = [...new Set(
+    blocks.flatMap((blk) => (Array.isArray(blk.instantVisuals) ? blk.instantVisuals.map((iv) => iv && iv.visual_subject) : []))
+      .map(visualStoryboard.sanitizeFreeSubject)
+      .filter(Boolean)
+  )];
+  if (options.recordUnique === true && usedVisualElements.length) {
+    artDirector.recordUsedVisualElements(usedVisualElements, {
+      channel: options.channel || alignedSb.channel,
+      topic: alignedSb.topic || '',
+      historyFile: options.historyFile
+    });
+  }
 
   const totalFrames = Math.max(fps, frameCursor);
   return {
@@ -1657,6 +1735,8 @@ function buildRemotionProps(storyboard, opts) {
     totalFrames,
     totalDuration: Number((totalFrames / fps).toFixed(3)),
     subtitleAnchor: FIXED_SUBTITLE_ANCHOR,
+    usedVisualElements,
+    bannedVisualElements,
     theme,
     blocks,
     artDirection: {
@@ -1726,6 +1806,10 @@ async function renderRemotionStoryboard(opts) {
     channelRecLabel: options.channelRecLabel || options.pageLabel,
     characterVariant: options.characterVariant,
     layoutArchetype: options.layoutArchetype,
+    enforceCooldown: options.enforceCooldown !== false,
+    bannedVisualElements: options.bannedVisualElements,
+    historyFile: options.historyFile,
+    recordUnique: false,
     fps: options.fps || FPS
   });
 
@@ -1780,6 +1864,15 @@ async function renderRemotionStoryboard(opts) {
     throw new Error('Remotion geçerli MP4 çıktısı üretemedi.');
   }
 
+  // Render başarıyla tamamlandı: kullanılan tüm görsel ögeleri 15 video tekrar yasağı geçmişine kaydet
+  if (options.recordUnique !== false && Array.isArray(built.usedVisualElements) && built.usedVisualElements.length) {
+    artDirector.recordUsedVisualElements(built.usedVisualElements, {
+      channel: options.channel || (options.storyboard && options.storyboard.channel) || '',
+      topic: (options.storyboard && options.storyboard.topic) || '',
+      historyFile: options.historyFile
+    });
+  }
+
   return {
     dest,
     engine: 'remotion',
@@ -1816,6 +1909,10 @@ async function renderRemotionStillJpg(opts) {
     channelRecLabel: options.channelRecLabel || options.pageLabel,
     characterVariant: options.characterVariant,
     layoutArchetype: options.layoutArchetype,
+    enforceCooldown: options.enforceCooldown !== false,
+    bannedVisualElements: options.bannedVisualElements,
+    historyFile: options.historyFile,
+    recordUnique: false,
     fps: options.fps || FPS
   });
   const dest = options.dest;

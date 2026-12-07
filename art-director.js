@@ -932,6 +932,20 @@ function inferActionTags(text, index, total, calloutBadge, lang) {
   return tags.slice(0, 2);
 }
 
+const VISUAL_COOLDOWN_VIDEOS = 15;
+const MAX_VISUAL_HISTORY = 30;
+
+function normalizeVisualElementKey(raw) {
+  const s = String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9çğıöşü]+/gi, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  if (!s || s === 'character' || s === 'smart_emblem' || s === 'none' || s === 'null' || s === 'undefined') return '';
+  return s;
+}
+
 function visualHistoryFile(explicitPath) {
   return explicitPath || process.env.VISUAL_UNIQUENESS_FILE || path.join(__dirname, 'data', 'visual-uniqueness-history.json');
 }
@@ -939,32 +953,108 @@ function visualHistoryFile(explicitPath) {
 function readVisualHistory(explicitPath) {
   try {
     const raw = JSON.parse(fs.readFileSync(visualHistoryFile(explicitPath), 'utf8'));
-    return Array.isArray(raw) ? raw.slice(-12) : [];
+    return Array.isArray(raw) ? raw.slice(-MAX_VISUAL_HISTORY) : [];
   } catch {
     return [];
   }
+}
+
+function getBannedVisualElements(cooldownVideos, explicitPath) {
+  const limit = Math.max(1, Number(cooldownVideos) || VISUAL_COOLDOWN_VIDEOS);
+  const history = readVisualHistory(explicitPath).slice(-limit);
+  const seen = new Set();
+  for (const row of history) {
+    if (!row || typeof row !== 'object') continue;
+    const rawList = [
+      ...(Array.isArray(row.visualElements) ? row.visualElements : []),
+      ...(Array.isArray(row.motifs) ? row.motifs : [])
+    ];
+    for (const item of rawList) {
+      const k = normalizeVisualElementKey(item);
+      if (k) seen.add(k);
+    }
+  }
+  return [...seen];
 }
 
 function recordVisualHistory(entry, explicitPath) {
   try {
     const file = visualHistoryFile(explicitPath);
     const list = readVisualHistory(explicitPath);
+    const cleanMotifs = [...new Set((Array.isArray(entry.motifs) ? entry.motifs : []).map(normalizeVisualElementKey).filter(Boolean))].slice(0, 16);
+    const cleanVisuals = [...new Set([
+      ...(Array.isArray(entry.visualElements) ? entry.visualElements : []),
+      ...cleanMotifs
+    ].map(normalizeVisualElementKey).filter(Boolean))].slice(0, 32);
     list.push({
       at: new Date().toISOString(),
       channel: String(entry.channel || ''),
+      topic: String(entry.topic || '').slice(0, 140),
       preset: String(entry.preset || ''),
       texture: String(entry.texture || ''),
       characterVariant: String(entry.characterVariant || ''),
       layoutArchetype: String(entry.layoutArchetype || ''),
       formatArchetype: String(entry.formatArchetype || ''),
       highlightStyle: String(entry.highlightStyle || ''),
-      motifs: Array.isArray(entry.motifs) ? entry.motifs.slice(0, 6) : []
+      motifs: cleanMotifs,
+      visualElements: cleanVisuals
     });
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(list.slice(-24), null, 2), 'utf8');
+    fs.writeFileSync(file, JSON.stringify(list.slice(-MAX_VISUAL_HISTORY), null, 2), 'utf8');
   } catch {
     // Non-fatal history persistence
   }
+}
+
+function recordUsedVisualElements(elements, opts) {
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const clean = [...new Set((Array.isArray(elements) ? elements : []).map(normalizeVisualElementKey).filter(Boolean))].slice(0, 32);
+  if (!clean.length) return clean;
+  try {
+    const file = visualHistoryFile(options.historyFile);
+    const list = readVisualHistory(options.historyFile);
+    const nowMs = Date.now();
+    const ch = String(options.channel || '').trim().toLowerCase();
+    const last = list.length ? list[list.length - 1] : null;
+    const lastMs = last && last.at ? Date.parse(last.at) : 0;
+    const mergeIntoLatest = Boolean(
+      options.mergeLatest !== false &&
+      last &&
+      Number.isFinite(lastMs) &&
+      (nowMs - lastMs) < 10 * 60 * 1000 &&
+      (!ch || !last.channel || String(last.channel).trim().toLowerCase() === ch) &&
+      (!last.visualElements || last.visualElements.length === 0 || options.topic && last.topic === String(options.topic).slice(0, 140))
+    );
+    if (mergeIntoLatest) {
+      const merged = [...new Set([
+        ...(Array.isArray(last.visualElements) ? last.visualElements : []),
+        ...(Array.isArray(last.motifs) ? last.motifs : []),
+        ...clean
+      ].map(normalizeVisualElementKey).filter(Boolean))].slice(0, 32);
+      last.visualElements = merged;
+      last.motifs = merged.slice(0, 16);
+      if (options.topic && !last.topic) last.topic = String(options.topic).slice(0, 140);
+    } else {
+      list.push({
+        at: new Date().toISOString(),
+        channel: String(options.channel || ''),
+        topic: String(options.topic || '').slice(0, 140),
+        preset: String(options.preset || ''),
+        texture: String(options.texture || ''),
+        characterVariant: String(options.characterVariant || ''),
+        layoutArchetype: String(options.layoutArchetype || ''),
+        formatArchetype: String(options.formatArchetype || ''),
+        highlightStyle: String(options.highlightStyle || ''),
+        motifs: clean.slice(0, 16),
+        visualElements: clean
+      });
+    }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(list.slice(-MAX_VISUAL_HISTORY), null, 2), 'utf8');
+  } catch {
+    // Non-fatal history persistence
+  }
+  return clean;
 }
 
 function inferFormatArchetypeFromTopic(text, channel) {
@@ -1031,7 +1121,12 @@ function pickUniqueVisualIdentity({
   const recentPresets = new Set(history.slice(-3).map((e) => e.preset).filter(Boolean));
   const recentTextures = new Set(history.slice(-2).map((e) => e.texture).filter(Boolean));
   const recentArchetypes = new Set(history.slice(-2).map((e) => e.layoutArchetype).filter(Boolean));
-  const recentMotifs = new Set(history.slice(-1).flatMap((e) => Array.isArray(e.motifs) ? e.motifs : []));
+  const recentMotifs = new Set(
+    history.slice(-VISUAL_COOLDOWN_VIDEOS).flatMap((e) => [
+      ...(Array.isArray(e.visualElements) ? e.visualElements : []),
+      ...(Array.isArray(e.motifs) ? e.motifs : [])
+    ]).map(normalizeVisualElementKey).filter(Boolean)
+  );
 
   // 1) Theme preset: üretimde (enforceUnique veya açık palettesPerChannel) kanal başına PALETTES_PER_CHANNEL (4) marka tutarlılığı
   const applyChannelPaletteLimit = Boolean(enforceUnique || palettesPerChannel !== undefined);
@@ -1398,7 +1493,7 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang, uniquenessHints) {
     avoidLines.push('- KARAKTER KURALI: Karakter kullanılacaksa DAİMA modern uzun saçlı ve gözlüklü karakteri ("long_hair_glasses") kullan; eski bereli karakteri ("classic_beanie") KULLANMA!');
   }
   if (hints.recentMotifs && hints.recentMotifs.length) {
-    avoidLines.push(`- YASAKLI TEKRAR İKON KALIPLARI (aynı 7-8 ikonu döndürme, yeni hikâyeye özgü motif seç): ${hints.recentMotifs.join(', ')}`);
+    avoidLines.push(`- 15 VİDEO YASAKLI GÖRSEL ÖGELERİ (son ${VISUAL_COOLDOWN_VIDEOS} videoda kullanıldı — HİÇBİRİNİ TEKRAR SEÇME!): ${hints.recentMotifs.slice(0, 60).join(', ')}`);
   }
 
   return [
@@ -1417,7 +1512,8 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang, uniquenessHints) {
     `- layout_archetype: sahne yerleşim ritmini her videoda değiştir (${LAYOUT_ARCHETYPES.join(', ')}).`,
     `- palette.highlight_style: vurgulanan kelimelerin görünüm stilini senaryoya göre çeşitlendir (${HIGHLIGHT_STYLES.join(', ')}). Her videoda aynı vurgu kutusunu tekrarlama!`,
     `- bg_texture seçenekleri: ${BG_TEXTURES.join(', ')} (editorial_waves yalnızca su/dalga/nefes/doğa akışı gerektiğinde seçilsin; tech_grid varsayılan değildir!).`,
-    '- TEK SEFER GİRİŞ & KALICI BAĞLANTI: Aynı ikonu/nesneyi video boyunca 3-5 kez girip çıkacak şekilde tekrarlama! Ana kavram sahneye bir kez girip kalıcı kalsın, sonraki sahnelerdeki yeni kavramlar ona ok/ilişkiyle bağlansın.',
+    '- TEK SEFER GİRİŞ & KENARA KAYDIRARAK BAĞLAM KURMA: Aynı cümle veya sahne içinde bir grafik (ör. kalp atış grafiği) iki kez geçiyorsa onu ekrandan silip tekrar getirme! Mevcut grafiği ekranın bir tarafına (sola) kaydır, yeni gelecek ögeyi diğer tarafa (sağa) yerleştir ve ikisini yönlü bağlam okuyla (connects_from / relation_label) bağla.',
+    `- KESİN 15 VİDEO & VİDEO İÇİ SIFIR TEKRAR KURALI: Bir kez kullanılan hiçbir grafik/öge aynı videonun içinde ikinci kez yeniden oluşturulamaz ve en az ${VISUAL_COOLDOWN_VIDEOS} video boyunca başka bir videoda da tekrar kullanılamaz!`,
     '- KARAKTER ANA ANLATICI EKSENİDİR: Karakteri süs gibi kenara koyma; her sahnede görselleri işaret eden, açıklayan ve kavramlar arası bağı kuran canlı anlatıcı olarak konumlandır.',
     '- ESNEK KURGU VE KURALLARI MANTIKLI ÇİĞNEME YETKİSİ: Hikâye bütünlüğü gerektiriyorsa katı şablon veya tek tip yerleşim kalıplarını mantıklı şekilde esnetip/çiğneyip videoyu baştan sona tek bir görsel akış olarak yeniden kurgulayabilirsin (creative_override içine not düş). Yalnızca altyazı okunabilirliğini ve Reels/Shorts/TikTok sağ-alt güvenli alanlarını kesinlikle koru.',
     '- SABİT KUTU ŞABLONUNDAN KAÇIN! Her sahne için özgür composition_mode çeşitlendir (ardışık aynı yerleşime düşme): hero_center_open, kinetic_type_lead, split_versus, editorial_offset, focus_callout.',
@@ -1463,7 +1559,7 @@ async function directVisualArt(opts) {
   const uniquenessHints = {
     recentPresets: [...new Set(history.slice(-3).map((e) => e.preset).filter(Boolean))],
     recentTextures: [...new Set(history.slice(-2).map((e) => e.texture).filter(Boolean))],
-    recentMotifs: [...new Set(history.slice(-1).flatMap((e) => Array.isArray(e.motifs) ? e.motifs : []))],
+    recentMotifs: enforceUnique ? getBannedVisualElements(VISUAL_COOLDOWN_VIDEOS, options.historyFile) : [],
     lastCharacterVariant: last ? last.characterVariant : ''
   };
 
@@ -1554,9 +1650,12 @@ async function directVisualArt(opts) {
       prevHero = heroMotif;
 
       const rawSupport = String(g.support_motif || '').trim();
-      const supportMotif = (rawSupport && rawSupport !== 'smart_emblem' && rawSupport !== heroMotif)
+      const rawSupportNorm = normalizeVisualElementKey(rawSupport);
+      const supportBlocked = !rawSupport || rawSupport === 'smart_emblem' || rawSupport === heroMotif || usedHeroes.has(rawSupport) || (avoidRecentMotifs && avoidRecentMotifs.has(rawSupportNorm));
+      const supportMotif = !supportBlocked
         ? rawSupport
-        : (fbScene.support_motif !== heroMotif ? fbScene.support_motif : pickSupportForHero(heroMotif, stageLayout, i));
+        : pickDistinctMotif(fbScene.support_motif !== heroMotif ? fbScene.support_motif : pickSupportForHero(heroMotif, stageLayout, i), heroMotif, usedHeroes, i + 7, avoidRecentMotifs);
+      if (supportMotif) usedHeroes.add(supportMotif);
 
       const rawEmotion = String(g.character_emotion || '').trim();
       const characterEmotion = CHARACTER_EMOTIONS.includes(rawEmotion) ? rawEmotion : fbScene.character_emotion;
@@ -1670,6 +1769,10 @@ module.exports = {
   DIVERSE_FALLBACK_MOTIFS,
   CAMERA_MOTIONS,
   ART_DIRECTION_SCHEMA,
+  VISUAL_COOLDOWN_VIDEOS,
+  normalizeVisualElementKey,
+  getBannedVisualElements,
+  recordUsedVisualElements,
   readVisualHistory,
   recordVisualHistory,
   inferFormatArchetypeFromTopic,

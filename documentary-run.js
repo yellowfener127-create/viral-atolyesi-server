@@ -334,6 +334,7 @@ async function produceRecipe(opts, config, deps) {
           channel: selected,
           lang: language,
           visualStyle: isRemotionV2 ? 'v2_instant' : 'v1_classic',
+          enforceCooldown: true,
           apiKey: opts.geminiKey,
           askJson: deps.askGeminiJson
         });
@@ -924,6 +925,8 @@ async function produceRecipe(opts, config, deps) {
         artDirection: builtArtDirection,
         channel: selected,
         visualVersion: isRemotionV2 ? 'v2' : 'v1',
+        enforceCooldown: true,
+        recordUnique: true,
         dest: joined,
         targetDuration: spokenDur
       });

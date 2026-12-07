@@ -2893,6 +2893,7 @@ app.post('/api/visual-storyboard', async (req, res) => {
       channel,
       lang,
       visualStyle,
+      enforceCooldown: true,
       apiKey: geminiKey,
       askJson: documentaryFactory.askGeminiJson
     });
@@ -3082,6 +3083,8 @@ app.post('/api/render-remotion', async (req, res) => {
         storyboard,
         channel,
         lang: storyboard.lang || 'en',
+        enforceUnique: true,
+        recordUnique: true,
         apiKey: String(body.gemini_api_key || body.geminiApiKey || '').trim(),
         askJson: documentaryFactory.askGeminiJson
       });
@@ -3099,6 +3102,8 @@ app.post('/api/render-remotion', async (req, res) => {
         sceneAudio,
         artDirection,
         visualVersion,
+        enforceCooldown: true,
+        recordUnique: true,
         dataVisuals: body.data_visuals !== undefined ? Boolean(body.data_visuals) : undefined,
         hookMode: body.hook_mode || body.hookMode || undefined,
         dest,

@@ -519,10 +519,30 @@ export const InstantVisualScene = ({
   }
   const enteredCues = cues.filter((c) => frame >= (c.enterFrame || 0));
   const activeCue = cues[activeIdx] || cues[0];
-  const persistentNodes = block.multi_node_stage === true
-    ? enteredCues.slice(-2)
+  // Tek sefer giriş + kenara kaydırarak bağlam kurma (Dock-and-Link):
+  // Eğer aktif öge bu bloktaki mevcut bir grafiğe bağlanıyorsa (dock_anchor_index veya multi_node_stage),
+  // mevcut grafiği silip yeniden getirmek yerine ekranın bir tarafına (sola) kaydır, yeni ögeyi karşı tarafa (sağa) bağlam okuyla al!
+  const explicitAnchorIdx = (activeCue && Number.isInteger(activeCue.dock_anchor_index) && activeCue.dock_anchor_index >= 0 && activeCue.dock_anchor_index < cues.length)
+    ? activeCue.dock_anchor_index
+    : null;
+  const dockAnchorCue = explicitAnchorIdx != null
+    ? cues[explicitAnchorIdx]
+    : (block.multi_node_stage === true && enteredCues.length >= 2 ? enteredCues[enteredCues.length - 2] : null);
+  const hasDistinctDockPair = Boolean(
+    dockAnchorCue &&
+    activeCue &&
+    dockAnchorCue.index !== activeCue.index &&
+    frame >= (activeCue.enterFrame || 0) &&
+    resolveVisualFamilyKey(dockAnchorCue.visual_subject) !== resolveVisualFamilyKey(activeCue.visual_subject)
+  );
+  const persistentNodes = hasDistinctDockPair
+    ? [dockAnchorCue, activeCue]
     : (activeCue ? [activeCue] : []);
   const isSoloStage = persistentNodes.length === 1;
+  const dockPairEnterFrame = hasDistinctDockPair ? (activeCue.enterFrame || 0) : 0;
+  const dockSlideProgress = hasDistinctDockPair
+    ? spring({ frame: Math.max(0, frame - dockPairEnterFrame), fps, config: { damping: 16, stiffness: 165 } })
+    : 0;
   const layoutArchetype = String(block.layout_archetype || 'constellation_diagonal');
   const layoutEnhanced = block.layout_enhanced !== false;
   const charScaleCfg = Math.max(0.8, Math.min(2.2, Number(block.character_scale) || 1.6));
@@ -1026,11 +1046,13 @@ export const InstantVisualScene = ({
                 const prevNode = persistentNodes[nIdx - 1];
                 const nodeAge = Math.max(0, frame - (node.enterFrame || 0));
                 const drawPop = spring({ frame: nodeAge, fps, config: { damping: 16, stiffness: 150 } });
+                const fromZone = hasDistinctDockPair ? 'upper_left' : prevNode.position;
+                const toZone = hasDistinctDockPair ? 'upper_right' : node.position;
                 return (
                   <PersistentCausalArrow
                     key={`link-${prevNode.index}-${node.index}`}
-                    fromRect={clampNodeRectBelowHeader(resolveZoneRect(prevNode.position), contentClearTopLocal, safeNodeBottomLocal)}
-                    toRect={clampNodeRectBelowHeader(resolveZoneRect(node.position), contentClearTopLocal, safeNodeBottomLocal)}
+                    fromRect={clampNodeRectBelowHeader(resolveZoneRect(fromZone), contentClearTopLocal, safeNodeBottomLocal)}
+                    toRect={clampNodeRectBelowHeader(resolveZoneRect(toZone), contentClearTopLocal, safeNodeBottomLocal)}
                     drawPop={drawPop}
                     t={t}
                     accent={node.color || accent}
@@ -1053,27 +1075,48 @@ export const InstantVisualScene = ({
             </svg>
 
             {/* Sahne yerleşimi: layout.zone ("top", "center", "bottom", "split_horizontal", "split_vertical", "full_stage") ve card_type ile dinamik konum & stil */}
-            {persistentNodes.map((node) => {
+            {persistentNodes.map((node, pIdx) => {
               const isCurrent = node.index === activeCue.index;
               const isSolo = persistentNodes.length === 1;
-              const rawNodeRect = isSolo
-                ? (layoutEnhanced
+              const isDockedAnchor = hasDistinctDockPair && pIdx === 0;
+              const isDockedLinked = hasDistinctDockPair && pIdx === 1;
+              const soloStartRect = clampNodeRectBelowHeader(
+                layoutEnhanced
                   ? resolveStoryboardBlockRect(block.zone, block.card_type, contentClearTopLocal, safeNodeBottomLocal, isEventDramaMode, Boolean(block.isLast))
-                  : SPATIAL_ZONE_RECTS.center_hero)
-                : resolveZoneRect(node.position, layoutArchetype, layoutEnhanced);
-              const nodeRect = clampNodeRectBelowHeader(rawNodeRect, contentClearTopLocal, safeNodeBottomLocal);
+                  : SPATIAL_ZONE_RECTS.center_hero,
+                contentClearTopLocal,
+                safeNodeBottomLocal
+              );
+              let nodeRect;
+              if (isSolo) {
+                nodeRect = soloStartRect;
+              } else if (isDockedAnchor) {
+                // Mevcut grafiği ekrandan silmek yerine merkezden sol tarafa yumuşakça kaydır
+                const leftDockRect = clampNodeRectBelowHeader(SPATIAL_ZONE_RECTS.upper_left, contentClearTopLocal, safeNodeBottomLocal);
+                nodeRect = {
+                  left: Math.round(soloStartRect.left + (leftDockRect.left - soloStartRect.left) * dockSlideProgress),
+                  top: Math.round(soloStartRect.top + (leftDockRect.top - soloStartRect.top) * dockSlideProgress),
+                  width: Math.round(soloStartRect.width + (leftDockRect.width - soloStartRect.width) * dockSlideProgress),
+                  height: Math.round(soloStartRect.height + (leftDockRect.height - soloStartRect.height) * dockSlideProgress)
+                };
+              } else if (isDockedLinked) {
+                // Yeni bağlam ögesini karşı tarafa (sağa) yerleştir
+                nodeRect = clampNodeRectBelowHeader(SPATIAL_ZONE_RECTS.upper_right, contentClearTopLocal, safeNodeBottomLocal);
+              } else {
+                nodeRect = clampNodeRectBelowHeader(resolveZoneRect(node.position, layoutArchetype, layoutEnhanced), contentClearTopLocal, safeNodeBottomLocal);
+              }
               const localF = Math.max(0, frame - (node.enterFrame || 0));
               const nodeFamilyKey = resolveVisualFamilyKey(node.visual_subject);
               const prevCueInBlock = node.index > 0 ? cues[node.index - 1] : null;
               const sameFamilyContinuation = Boolean(prevCueInBlock && resolveVisualFamilyKey(prevCueInBlock.visual_subject) === nodeFamilyKey);
-              const enterPop = (node.alreadyOnStage || sameFamilyContinuation)
+              const enterPop = (node.alreadyOnStage || sameFamilyContinuation || isDockedAnchor)
                 ? 1
                 : spring({ frame: localF, fps, config: { damping: 14, stiffness: 195 } });
               const variedActions = ['tap_ripple', 'swoosh_enter', 'unlock_pop', 'write_stroke', 'compare_tilt', 'drop_splash'];
               const effectiveAction = node.action || variedActions[((block.index || 0) + node.index) % variedActions.length];
-              const tr = computeNodeEntrance(effectiveAction, enterPop, t, node.alreadyOnStage || sameFamilyContinuation);
-              const soloBoost = isSolo ? 1.03 : (isCurrent ? 1.04 : 0.94);
-              const nodeOpacity = isCurrent ? Math.min(1, 0.55 + enterPop * 0.55) : 0.92;
+              const tr = computeNodeEntrance(effectiveAction, enterPop, t, node.alreadyOnStage || sameFamilyContinuation || isDockedAnchor);
+              const soloBoost = isSolo ? 1.03 : (isCurrent ? 1.02 : 0.94);
+              const nodeOpacity = isDockedAnchor ? 0.96 : (isCurrent ? Math.min(1, 0.55 + enterPop * 0.55) : 0.92);
               const isCleanCard = node.container_style === 'clean_card';
               const showHalo = !block.isLast && (node.container_style === 'subtle_halo' || node.container_style === 'free_floating');
               const nodeAccent = node.color || accent;
@@ -1083,7 +1126,7 @@ export const InstantVisualScene = ({
 
               return (
                 <div
-                  key={isSolo ? `focus-${block.index}-${nodeFamilyKey}` : `node-${node.index}-${node.visual_subject}`}
+                  key={(isSolo || isDockedAnchor) ? `focus-${block.index}-${nodeFamilyKey}` : `node-${node.index}-${node.visual_subject}`}
                   style={{
                     position: 'absolute',
                     left: nodeRect.left,

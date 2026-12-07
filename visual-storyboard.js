@@ -10,6 +10,9 @@
 
 const fs = require('fs');
 const path = require('path');
+const artDirector = require('./art-director');
+
+const VISUAL_COOLDOWN_VIDEOS = artDirector.VISUAL_COOLDOWN_VIDEOS || 15;
 
 const LAYOUT_ZONES = Object.freeze([
   'top',
@@ -615,6 +618,11 @@ function buildBeatMapPrompt(ctx) {
     '2. NO OFF-TOPIC VISUALS: Do not place unrelated filler or decorative icons that are not tied to the spoken words of this script.',
     '3. NO META-LABELS & NO BROKEN WORDS: Never print artificial labels like "TRIGGER WORD", "KEY WORD", "SENSORY", or "AUTONOMY". Keep on-screen text and titles concise so words never split mid-word across lines.',
     '4. VARIED PROGRESSION & SAFE MARGINS: Vary visual beats and compositions across blocks instead of repeating the same pattern back-to-back. Spread visuals cleanly within the visual stage (y=135..1160, right margin >= 120px) and keep the subtitle lane clear (y=1185..1445, bottom clearance >= 475px).',
+    '5. SINGLE-ENTRY DOCK & CONTEXTUAL LINKING (NO DELETE-AND-REENTER): If a graphic/diagram (e.g., a heartbeat chart, brain, or scroll) is referenced twice within the same sentence or consecutive beats, NEVER delete it and bring it back again! Keep it on screen (persist_on_stage: true), smoothly slide/dock it to one side (upper_left / mid_left), and bring the new related element onto the opposite side (upper_right / mid_right) linked via connects_from and relation_label.',
+    `6. STRICT ZERO WITHIN-VIDEO REPEAT & ${VISUAL_COOLDOWN_VIDEOS}-VIDEO COOLDOWN BAN: Once a visual graphic/element is used once in this video, NEVER spawn or reuse it again in this video. Furthermore, NO visual element may repeat for at least ${VISUAL_COOLDOWN_VIDEOS} consecutive videos.`,
+    ...(Array.isArray(ctx.bannedVisualElements) && ctx.bannedVisualElements.length
+      ? [`FORBIDDEN VISUAL ELEMENTS (used in the last ${VISUAL_COOLDOWN_VIDEOS} videos — DO NOT USE ANY OF THESE): ${ctx.bannedVisualElements.slice(0, 60).join(', ')}`]
+      : []),
     '',
     `Channel: ${ctx.channel}`,
     `Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}`,
@@ -646,6 +654,14 @@ function buildBlockDetailPrompt(ctx, visualTheme, block, _prevDetail) {
     `- Depict ONLY what is literally spoken in "${block.spoken_segment}" and align with the recurring character/visual theme without introducing unrelated filler icons or off-topic motifs.`,
     '- Never use meta-labels ("TRIGGER WORD", "KEY WORD", "SENSORY", "AUTONOMY") or split words mid-word across lines.',
     `- Keep visual beats distinct, focused, and synchronized with the spoken words across ${dur}s, avoiding repetitive back-to-back animations.`,
+    '- SINGLE-ENTRY DOCK & CONTEXTUAL LINKING: If the same concept/graphic (e.g. a heartbeat graph) is mentioned twice inside this sentence, DO NOT erase and re-enter it—keep it persistent (persist_on_stage: true), dock/shift it to one side (upper_left / mid_left), and place the newly introduced graphic on the opposite side (upper_right / mid_right) connected with connects_from + relation_label.',
+    `- STRICT ZERO REPEAT & ${VISUAL_COOLDOWN_VIDEOS}-VIDEO BAN: NEVER reuse any visual graphic already used earlier in this video OR any graphic from the last ${VISUAL_COOLDOWN_VIDEOS} videos.`,
+    ...(Array.isArray(ctx.usedInVideo) && ctx.usedInVideo.length
+      ? [`- ALREADY USED IN THIS VIDEO (DO NOT RE-SPAWN): ${ctx.usedInVideo.slice(0, 30).join(', ')}`]
+      : []),
+    ...(Array.isArray(ctx.bannedVisualElements) && ctx.bannedVisualElements.length
+      ? [`- BANNED FOR ${VISUAL_COOLDOWN_VIDEOS} VIDEOS (DO NOT USE): ${ctx.bannedVisualElements.slice(0, 60).join(', ')}`]
+      : []),
     '',
     `Channel: ${ctx.channel}`,
     `Topic: ${ctx.topic}`,
@@ -1345,6 +1361,43 @@ function actionForSubject(subject, idx, prevAction) {
   return picked;
 }
 
+function resolveNonRepeatingSubject(candidate, phrase, fullCtx, idx, usedInVideo, bannedSet) {
+  const used = usedInVideo instanceof Set ? usedInVideo : null;
+  const banned = bannedSet instanceof Set ? bannedSet : null;
+  const isBlocked = (slug) => {
+    const norm = sanitizeFreeSubject(slug);
+    if (!norm) return true;
+    if (used && used.has(norm)) return true;
+    if (banned && banned.has(norm)) return true;
+    return false;
+  };
+  const cleanCand = sanitizeFreeSubject(candidate);
+  if (cleanCand && !isBlocked(cleanCand)) return cleanCand;
+
+  const domain = detectTopicDomain(fullCtx);
+  const domainPool = (DOMAIN_SAFE_FALLBACKS[domain] || DOMAIN_SAFE_FALLBACKS.general_editorial)
+    .filter((m) => !isBlocked(m) && !isSubjectOffTopicForDomain(m, phrase, fullCtx));
+  if (domainPool.length) {
+    return domainPool[Math.abs(Number(idx) || 0) % domainPool.length];
+  }
+
+  const literalBase = buildLiteralPhraseSubject(phrase, cleanCand || `scene_concept_${(Number(idx) || 0) + 1}`);
+  if (!isBlocked(literalBase)) return literalBase;
+
+  const suffixes = ['diagram', 'detail', 'flow', 'shift', 'view', 'motion', 'focus', 'contrast', 'model', 'signal', 'map', 'lens'];
+  for (let s = 0; s < suffixes.length; s++) {
+    const attempt = sanitizeFreeSubject(`${literalBase}_${suffixes[(s + (Number(idx) || 0)) % suffixes.length]}`);
+    if (attempt && !isBlocked(attempt)) return attempt;
+  }
+  let counter = 2;
+  while (counter < 40) {
+    const attempt = sanitizeFreeSubject(`${literalBase}_v${counter}`);
+    if (attempt && !isBlocked(attempt)) return attempt;
+    counter++;
+  }
+  return literalBase || cleanCand || 'topic_beat';
+}
+
 function buildLocalInstantVisuals(block, lang, opts) {
   const options = opts || {};
   const dataVisualsOn = options.dataVisuals !== false;
@@ -1352,6 +1405,8 @@ function buildLocalInstantVisuals(block, lang, opts) {
   const hookVisual = String(options.hookVisual || '').trim();
   const isFirstBlock = Number(block.index) === 0;
   const isLastBlock = Boolean(options.isLastBlock);
+  const usedInVideo = options.usedInVideo instanceof Set ? options.usedInVideo : null;
+  const bannedSet = options.bannedSet instanceof Set ? options.bannedSet : null;
   const spoken = String(block.spoken_segment || (block.text_layers && block.text_layers.spoken_line) || '').replace(/\s+/g, ' ').trim();
   const blockVisualHints = [
     block.visual_goal || '',
@@ -1389,6 +1444,10 @@ function buildLocalInstantVisuals(block, lang, opts) {
     let subject = (isFirstBlock && i === 0 && hookVisual && !isSubjectOffTopicForDomain(hookVisual, `${phrase} ${blockVisualHints}`, options.topicContext || spoken))
       ? hookVisual
       : inferInstantSubject(i === 0 ? `${blockVisualHints} ${phrase}` : phrase, null, (Number(block.index) || 0) * 3 + i, prevSubject, `${blockVisualHints} ${options.topicContext || spoken}`);
+    if (usedInVideo || bannedSet) {
+      subject = resolveNonRepeatingSubject(subject, phrase, `${phrase} ${blockVisualHints} ${options.topicContext || spoken}`, (Number(block.index) || 0) * 4 + i, usedInVideo, bannedSet);
+      if (usedInVideo) usedInVideo.add(subject);
+    }
 
     // 1) A/B experiment / two-version request bubbles
     if (hasAbStudy && !emittedAb && (i === 1 || (i === 0 && spokenNums.length < 2))) {
@@ -1477,8 +1536,12 @@ function buildLocalInstantVisuals(block, lang, opts) {
 function normalizeInstantVisuals(rawList, block, lang, opts) {
   const options = opts || {};
   const dataVisualsOn = options.dataVisuals !== false;
-  const fb = buildLocalInstantVisuals(block, lang, options);
-  if (!Array.isArray(rawList) || !rawList.length) return fb;
+  const usedInVideo = options.usedInVideo instanceof Set ? options.usedInVideo : null;
+  const bannedSet = options.bannedSet instanceof Set ? options.bannedSet : null;
+  if (!Array.isArray(rawList) || !rawList.length) {
+    return buildLocalInstantVisuals(block, lang, options);
+  }
+  const fb = buildLocalInstantVisuals(block, lang, Object.assign({}, options, { usedInVideo: null }));
   const clean = [];
   let prevSubject = '';
   let prevAction = '';
@@ -1508,7 +1571,48 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
       !isSubjectOffTopicForDomain(rawSubj, phrase, fullCtx) &&
       !(isOldGenericFiller && hasSpecializedConcrete)
     );
-    const subject = keepGeminiFreeSubject ? rawSubj : inferredConcrete;
+    let subject = keepGeminiFreeSubject ? rawSubj : inferredConcrete;
+
+    // Aynı cümle/blok içinde zaten sahnede olan bir grafik 2. kez geçiyorsa (ör. kalp atış grafiği 2 defa):
+    // Onu ekrandan silip tekrar getirme — mevcut grafiği bir tarafa (sola) kaydır, yeni gelen ögeyi
+    // karşı tarafa (sağa) bağlam okuyla (connects_from / relation_label) yerleştir!
+    const existingAnchorIdx = clean.findIndex((c) => c && c.visual_subject === subject);
+    let dockedAnchorIdx = null;
+    let dockedPosition = pickAllowed(item.position, INSTANT_POSITIONS, 'center_hero');
+    let dockedConnectsFrom = String(item.connects_from || (i > 0 ? prevSubject : '')).trim().toLowerCase().slice(0, 32);
+    let dockedRelation = clampMaxTwoWords(sanitizeMetaLabel(String(item.relation_label || '').replace(/\s+/g, ' ').trim().slice(0, 16)));
+
+    if (existingAnchorIdx >= 0) {
+      clean[existingAnchorIdx] = Object.assign({}, clean[existingAnchorIdx], {
+        persist_on_stage: true,
+        dock_on_context: true,
+        dock_side: 'left',
+        position: 'upper_left'
+      });
+      dockedAnchorIdx = existingAnchorIdx;
+      dockedPosition = 'upper_right';
+      dockedConnectsFrom = clean[existingAnchorIdx].visual_subject;
+      if (!dockedRelation) dockedRelation = lang === 'tr' ? 'BAĞLAM' : 'LINKED';
+      subject = resolveNonRepeatingSubject(
+        buildLiteralPhraseSubject(phrase, `${subject}_context`),
+        phrase,
+        fullCtx,
+        (Number(block.index) || 0) * 5 + i + 1,
+        usedInVideo || new Set(clean.map((c) => c.visual_subject)),
+        bannedSet
+      );
+    } else if (usedInVideo || bannedSet) {
+      subject = resolveNonRepeatingSubject(
+        subject,
+        phrase,
+        fullCtx,
+        (Number(block.index) || 0) * 5 + i,
+        usedInVideo,
+        bannedSet
+      );
+    }
+    if (usedInVideo) usedInVideo.add(subject);
+
     const enterRaw = Number(item.enter_ratio);
     const exitRaw = Number(item.exit_ratio);
     const defEnter = round2(i / list.length);
@@ -1542,11 +1646,13 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
       data,
       container_style: pickAllowed(item.container_style, INSTANT_CONTAINER_STYLES, i % 2 === 0 ? 'free_floating' : 'subtle_halo'),
       action,
-      position: pickAllowed(item.position, INSTANT_POSITIONS, 'center_hero'),
+      position: dockedPosition,
       callout_text: clampMaxTwoWords(sanitizeMetaLabel(String(item.callout_text || '').replace(/\s+/g, ' ').trim().slice(0, 22))),
       persist_on_stage: item.persist_on_stage !== false,
-      connects_from: String(item.connects_from || (i > 0 ? prevSubject : '')).trim().toLowerCase().slice(0, 32),
-      relation_label: clampMaxTwoWords(sanitizeMetaLabel(String(item.relation_label || '').replace(/\s+/g, ' ').trim().slice(0, 16))),
+      dock_on_context: Boolean(item.dock_on_context),
+      dock_anchor_index: dockedAnchorIdx,
+      connects_from: dockedConnectsFrom,
+      relation_label: dockedRelation,
       enter_ratio,
       exit_ratio
     });
@@ -1680,7 +1786,9 @@ function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
     heroWord: ctx.heroWord || '',
     hookVisual: ctx.hookVisual || '',
     topicContext: `${ctx.topic || ''} ${ctx.narration || ''}`,
-    isLastBlock: Boolean(ctx.totalBlocks && block.index === ctx.totalBlocks - 1)
+    isLastBlock: Boolean(ctx.totalBlocks && block.index === ctx.totalBlocks - 1),
+    usedInVideo: ctx.usedInVideoSet instanceof Set ? ctx.usedInVideoSet : null,
+    bannedSet: ctx.bannedVisualSet instanceof Set ? ctx.bannedVisualSet : null
   });
   const micro_events = Array.isArray(src.micro_events)
     ? src.micro_events.slice(0, 6).map((me) => ({
@@ -1809,15 +1917,24 @@ function estimateFittedFontPx(text, maxWidthPx, maxPx, minPx) {
   return Math.max(minPx, Math.min(maxPx, maxByLongest));
 }
 
-function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverride) {
+function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverride, opts) {
   if (!storyboard || !Array.isArray(storyboard.blocks)) return { repairedCount: 0, repairs: [] };
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const bannedSet = options.bannedVisualSet instanceof Set ? options.bannedVisualSet : null;
+  const usedInVideo = options.usedInVideoSet instanceof Set ? new Set() : null;
   const allSpoken = narrationOverride || storyboard.blocks.map((b) => (b && (b.narration_excerpt || (b.text_layers && b.text_layers.spoken_line))) || '').join(' ');
   const fullContext = `${topicOverride || storyboard.topic || ''} ${allSpoken}`.trim();
   const repairs = [];
 
-  if (storyboard.hook_visual && isSubjectOffTopicForDomain(storyboard.hook_visual, storyboard.blocks[0] && storyboard.blocks[0].narration_excerpt, fullContext)) {
+  if (storyboard.hook_visual && (
+    isSubjectOffTopicForDomain(storyboard.hook_visual, storyboard.blocks[0] && storyboard.blocks[0].narration_excerpt, fullContext) ||
+    (bannedSet && bannedSet.has(sanitizeFreeSubject(storyboard.hook_visual)))
+  )) {
     const prev = storyboard.hook_visual;
-    const fixed = inferHookVisual((storyboard.blocks[0] && storyboard.blocks[0].narration_excerpt) || storyboard.topic, '', fullContext);
+    const baseFixed = inferHookVisual((storyboard.blocks[0] && storyboard.blocks[0].narration_excerpt) || storyboard.topic, '', fullContext);
+    const fixed = bannedSet
+      ? resolveNonRepeatingSubject(baseFixed, storyboard.topic || '', fullContext, 0, null, bannedSet)
+      : baseFixed;
     storyboard.hook_visual = fixed;
     repairs.push(`hook_visual: ${prev} -> ${fixed}`);
   }
@@ -1839,11 +1956,20 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
       const cue = blk.instant_visuals[ci];
       if (!cue) continue;
       const phrase = String(cue.trigger_phrase || blockSpoken);
-      if (cue.visual_subject && isSubjectOffTopicForDomain(cue.visual_subject, `${phrase} ${blockSpoken}`, `${blockVisualHint} ${blockSpoken} ${fullContext}`)) {
+      const isOffTopic = Boolean(cue.visual_subject && isSubjectOffTopicForDomain(cue.visual_subject, `${phrase} ${blockSpoken}`, `${blockVisualHint} ${blockSpoken} ${fullContext}`));
+      const isCooldownBanned = Boolean(bannedSet && cue.visual_subject && bannedSet.has(sanitizeFreeSubject(cue.visual_subject)));
+      const isDupInVideo = Boolean(usedInVideo && cue.visual_subject && usedInVideo.has(sanitizeFreeSubject(cue.visual_subject)));
+      if (isOffTopic || isCooldownBanned || isDupInVideo) {
         const oldSub = cue.visual_subject;
-        const fixedSub = inferInstantSubject(ci === 0 ? `${blockVisualHint} ${phrase}` : phrase, null, bi * 3 + ci, prevSub, `${blockVisualHint} ${blockSpoken}`);
+        const baseFixed = inferInstantSubject(ci === 0 ? `${blockVisualHint} ${phrase}` : phrase, null, bi * 3 + ci, prevSub, `${blockVisualHint} ${blockSpoken}`);
+        const fixedSub = (bannedSet || usedInVideo)
+          ? resolveNonRepeatingSubject(baseFixed, phrase, `${blockVisualHint} ${blockSpoken} ${fullContext}`, bi * 5 + ci, usedInVideo, bannedSet)
+          : baseFixed;
         cue.visual_subject = fixedSub;
         repairs.push(`block#${bi + 1}.cue#${ci + 1}: ${oldSub} -> ${fixedSub}`);
+      }
+      if (usedInVideo && cue.visual_subject) {
+        usedInVideo.add(sanitizeFreeSubject(cue.visual_subject));
       }
       // Önceki sahnede zaten gösterilen word_card'ın (özellikle kapanış sahnesinde) birebir tekrarlanmasını önle!
       // Kapanışta sabit "Old Myth / Proven Fact" şablonunu dayatmak yerine sahnenin kendi visual_goal/elements konusunu çiz.
@@ -1866,13 +1992,20 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
             } else {
               cue.visual_type = 'svg_metaphor';
               cue.data = null;
-              cue.visual_subject = concreteEndSubj;
+              cue.visual_subject = (bannedSet || usedInVideo)
+                ? resolveNonRepeatingSubject(concreteEndSubj, blockSpoken, `${blockVisualHint} ${fullContext}`, bi * 5 + ci + 1, usedInVideo, bannedSet)
+                : concreteEndSubj;
+              if (usedInVideo && cue.visual_subject) usedInVideo.add(sanitizeFreeSubject(cue.visual_subject));
             }
             repairs.push(`block#${bi + 1}.cue#${ci + 1}: replaced duplicate closing word_card "${wordKey}" with conclusion visual`);
           } else {
             cue.visual_type = 'svg_metaphor';
             cue.data = null;
-            cue.visual_subject = inferInstantSubject(`${blockVisualHint} ${phrase}`, null, bi * 3 + ci, prevSub, `${blockVisualHint} ${fullContext}`);
+            const dedupSubj = inferInstantSubject(`${blockVisualHint} ${phrase}`, null, bi * 3 + ci, prevSub, `${blockVisualHint} ${fullContext}`);
+            cue.visual_subject = (bannedSet || usedInVideo)
+              ? resolveNonRepeatingSubject(dedupSubj, phrase, `${blockVisualHint} ${fullContext}`, bi * 5 + ci + 2, usedInVideo, bannedSet)
+              : dedupSubj;
+            if (usedInVideo && cue.visual_subject) usedInVideo.add(sanitizeFreeSubject(cue.visual_subject));
             repairs.push(`block#${bi + 1}.cue#${ci + 1}: deduplicated repeated word_card "${wordKey}"`);
           }
         } else if (wordKey) {
@@ -2020,6 +2153,13 @@ async function generateVisualStoryboard(opts) {
   const rawStyle = String(options.visualStyle || options.visual_style || '').trim().toLowerCase();
   const visualStyle = (rawStyle === 'v2_instant' || rawStyle === 'v2' || rawStyle === 'remotion_v2') ? 'v2_instant' : 'v1_classic';
   const runId = String(options.runId || options.variationSeed || options.variation_seed || new Date().toISOString()).trim();
+  const enforceCooldown = Boolean(options.enforceCooldown || options.enforce15VideoCooldown || options.historyFile || Array.isArray(options.bannedVisualElements));
+  const rawBanned = Array.isArray(options.bannedVisualElements)
+    ? options.bannedVisualElements
+    : (enforceCooldown ? artDirector.getBannedVisualElements(VISUAL_COOLDOWN_VIDEOS, options.historyFile) : []);
+  const bannedVisualElements = [...new Set(rawBanned.map(sanitizeFreeSubject).filter(Boolean))];
+  const bannedVisualSet = bannedVisualElements.length ? new Set(bannedVisualElements) : null;
+  const usedInVideoSet = new Set();
   const ctx = {
     ...spokenInput,
     channel,
@@ -2027,7 +2167,11 @@ async function generateVisualStoryboard(opts) {
     noHostMode,
     lang,
     visualStyle,
-    runId
+    runId,
+    bannedVisualElements,
+    bannedVisualSet,
+    usedInVideoSet,
+    usedInVideo: []
   };
   const apiKey = String(options.apiKey || '').trim();
   const askJson = typeof options.askJson === 'function' ? options.askJson : null;
@@ -2046,7 +2190,9 @@ async function generateVisualStoryboard(opts) {
   }
   const beatMap = normalizeBeatMap(rawBeatMap, ctx);
   ctx.heroWord = beatMap.hero_word;
-  ctx.hookVisual = beatMap.hook_visual;
+  ctx.hookVisual = bannedVisualSet && bannedVisualSet.has(sanitizeFreeSubject(beatMap.hook_visual))
+    ? resolveNonRepeatingSubject(beatMap.hook_visual, spokenInput.topic || '', `${spokenInput.topic} ${spokenInput.narration}`, 0, null, bannedVisualSet)
+    : beatMap.hook_visual;
   ctx.totalBlocks = beatMap.blocks.length;
   ctx.dataVisuals = options.dataVisuals !== false;
 
@@ -2057,6 +2203,7 @@ async function generateVisualStoryboard(opts) {
 
   for (let i = 0; i < beatMap.blocks.length; i++) {
     const block = beatMap.blocks[i];
+    ctx.usedInVideo = [...usedInVideoSet];
     let rawDetail = null;
     if (apiKey && askJson) {
       try {
@@ -2120,7 +2267,10 @@ async function generateVisualStoryboard(opts) {
     visual_theme: beatMap.visual_theme,
     blocks: detailedBlocks
   };
-  const coherence = enforceTopicVisualCoherence(storyboard, ctx.topic, ctx.narration);
+  const coherence = enforceTopicVisualCoherence(storyboard, ctx.topic, ctx.narration, {
+    bannedVisualSet,
+    usedInVideoSet
+  });
   const preRenderCheck = validatePreRenderStoryboard(storyboard);
   storyboard.coherence_repairs = coherence.repairs;
   storyboard.pre_render_check = preRenderCheck;
@@ -2138,6 +2288,8 @@ module.exports = {
   INSTANT_CONTAINER_STYLES,
   INSTANT_ACTIONS,
   INSTANT_POSITIONS,
+  VISUAL_COOLDOWN_VIDEOS,
+  resolveNonRepeatingSubject,
   INSTANT_VISUAL_SUBJECTS,
   DOMAIN_SAFE_FALLBACKS,
   BANNED_META_LABELS_RE,
