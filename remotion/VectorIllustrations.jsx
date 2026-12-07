@@ -1245,11 +1245,10 @@ export const ElderlyScientistCharacterSvg = ({
         {/* Left / Back Arm in crisp white lab coat sleeve */}
         {pose === 'amazed_raise' && (
           <g>
-            <path d={`M 122 196 Q 74 166 64 ${(116 + handWave * 0.65).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="26" strokeLinecap="round" />
-            <path d={`M 122 196 Q 74 166 64 ${(116 + handWave * 0.65).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="22" strokeLinecap="round" />
-            <circle cx="64" cy={108 + handWave * 0.65} r="13.5" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.5" />
-            <line x1="56" y1={98 + handWave * 0.65} x2="49" y2={87 + handWave * 0.65} stroke="#F4C7A8" strokeWidth="5" strokeLinecap="round" />
-            <line x1="66" y1={94 + handWave * 0.65} x2="64" y2={82 + handWave * 0.65} stroke="#F4C7A8" strokeWidth="5" strokeLinecap="round" />
+            <path d={`M 122 196 Q 76 168 68 ${(124 + handWave * 0.55).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="26" strokeLinecap="round" />
+            <path d={`M 122 196 Q 76 168 68 ${(124 + handWave * 0.55).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="22" strokeLinecap="round" />
+            <ellipse cx="66" cy={116 + handWave * 0.55} rx="14.5" ry="12" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.5" transform={`rotate(-22 66 ${(116 + handWave * 0.55).toFixed(1)})`} />
+            <ellipse cx="77" cy={113 + handWave * 0.55} rx="5.5" ry="3.8" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.2" transform={`rotate(24 77 ${(113 + handWave * 0.55).toFixed(1)})`} />
           </g>
         )}
         {pose === 'explain_open' && (
@@ -1460,11 +1459,10 @@ export const ElderlyScientistCharacterSvg = ({
         )}
         {pose === 'amazed_raise' && (
           <g>
-            <path d={`M 258 194 Q 302 168 310 ${(120 - handWave * 0.55).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="25" strokeLinecap="round" />
-            <path d={`M 258 194 Q 302 168 310 ${(120 - handWave * 0.55).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="21" strokeLinecap="round" />
-            <circle cx="310" cy={114 - handWave * 0.55} r="13" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.4" />
-            <line x1="316" y1={105 - handWave * 0.55} x2="322" y2={95 - handWave * 0.55} stroke="#F4C7A8" strokeWidth="5" strokeLinecap="round" />
-            <line x1="308" y1={102 - handWave * 0.55} x2="310" y2={90 - handWave * 0.55} stroke="#F4C7A8" strokeWidth="5" strokeLinecap="round" />
+            <path d={`M 258 194 Q 300 170 308 ${(126 - handWave * 0.5).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="25" strokeLinecap="round" />
+            <path d={`M 258 194 Q 300 170 308 ${(126 - handWave * 0.5).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="21" strokeLinecap="round" />
+            <ellipse cx="310" cy={118 - handWave * 0.5} rx="14.5" ry="12" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.5" transform={`rotate(22 310 ${(118 - handWave * 0.5).toFixed(1)})`} />
+            <ellipse cx="299" cy={115 - handWave * 0.5} rx="5.5" ry="3.8" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.2" transform={`rotate(-24 299 ${(115 - handWave * 0.5).toFixed(1)})`} />
           </g>
         )}
         {pose === 'thinking_chin' && (
@@ -2735,52 +2733,57 @@ export const ThreeHeartsSvg = ({ frame, fps, accent = '#FB7185', secondary = '#3
   const pulseMain = pauseSwimCycle ? 1.0 : (1 + Math.pow(Math.max(0, Math.sin(t * 5.2)), 4) * 0.16);
   const pulseSide = 1 + Math.pow(Math.max(0, Math.sin(t * 5.2 + 1.1)), 4) * 0.16;
   const flowDash = -(t * 56) % 36;
+  // Yüksek kontrastlı biyolojik renk ayrımı: sistemik kalp sıcak mercan-kırmızı, solungaç kalpleri parlak camgöbeği
+  const bodyHeartCol = '#FB7185';
+  const gillHeartCol = '#38BDF8';
   const heartPath = 'M 0 18 C -26 -4 -36 -26 -16 -34 C -4 -39 0 -24 0 -24 C 0 -24 4 -39 16 -34 C 36 -26 26 -4 0 18 Z';
   return (
     <svg viewBox="20 14 380 256" width="100%" height="100%">
       {/* Connecting circulatory vessels */}
-      <path d="M 112 162 Q 158 106 210 106 Q 262 106 308 162" fill="none" stroke={secondary} strokeWidth="7" strokeDasharray="10 8" strokeDashoffset={flowDash} opacity="0.88" />
-      <path d="M 112 168 Q 210 218 308 168" fill="none" stroke={accent} strokeWidth="6" strokeDasharray="10 8" strokeDashoffset={-flowDash} opacity="0.82" />
+      <path d="M 112 162 Q 158 106 210 106 Q 262 106 308 162" fill="none" stroke={gillHeartCol} strokeWidth="7" strokeDasharray="10 8" strokeDashoffset={flowDash} opacity="0.90" />
+      <path d="M 112 168 Q 210 218 308 168" fill="none" stroke={bodyHeartCol} strokeWidth="6" strokeDasharray="10 8" strokeDashoffset={-flowDash} opacity="0.86" />
       {/* Center systemic body heart (top center) */}
       {focusBodyHeart && (
-        <circle cx="210" cy="100" r={(54 + Math.sin(t * 4) * 6).toFixed(1)} fill={accent} opacity="0.22" />
+        <circle cx="210" cy="100" r={(54 + Math.sin(t * 4) * 6).toFixed(1)} fill={bodyHeartCol} opacity="0.24" />
       )}
       <g transform={`translate(210, 108) scale(${(pulseMain * (focusBodyHeart ? 1.62 : 1.48)).toFixed(3)})`} opacity={pauseSwimCycle ? 0.65 : 1}>
-        <path d={heartPath} fill={accent} stroke="#FFFFFF" strokeWidth="3.2" />
+        <path d={heartPath} fill={bodyHeartCol} stroke="#FFFFFF" strokeWidth="3.2" />
       </g>
       {/* Left branchial gill heart */}
       <g transform={`translate(110, 178) scale(${(pulseSide * (focusBodyHeart ? 1.08 : 1.24)).toFixed(3)})`}>
-        <path d={heartPath} fill={secondary} stroke="#FFFFFF" strokeWidth="3.2" />
+        <path d={heartPath} fill={gillHeartCol} stroke="#FFFFFF" strokeWidth="3.2" />
       </g>
       {/* Right branchial gill heart */}
       <g transform={`translate(310, 178) scale(${(pulseSide * (focusBodyHeart ? 1.08 : 1.24)).toFixed(3)})`}>
-        <path d={heartPath} fill={secondary} stroke="#FFFFFF" strokeWidth="3.2" />
+        <path d={heartPath} fill={gillHeartCol} stroke="#FFFFFF" strokeWidth="3.2" />
       </g>
       {/* Clean semantic distinction labels (only when gills/body distinction is discussed) */}
       {/\b(gills|third|body)\b/.test(focus) && (
         <>
-          <rect x="150" y="24" width="120" height="26" rx="13" fill="rgba(15,23,42,0.78)" stroke={accent} strokeWidth="2" />
+          <rect x="150" y="24" width="120" height="26" rx="13" fill="rgba(15,23,42,0.86)" stroke={bodyHeartCol} strokeWidth="2.4" />
           <text x="210" y="42" textAnchor="middle" fill="#F8FAFC" fontSize="13" fontWeight="900" letterSpacing="1.2">
             {pauseSwimCycle ? 'PAUSES' : '1 BODY'}
           </text>
-          <rect x="144" y="232" width="132" height="26" rx="13" fill="rgba(15,23,42,0.78)" stroke={secondary} strokeWidth="2" />
+          <rect x="144" y="232" width="132" height="26" rx="13" fill="rgba(15,23,42,0.86)" stroke={gillHeartCol} strokeWidth="2.4" />
           <text x="210" y="250" textAnchor="middle" fill="#F8FAFC" fontSize="13" fontWeight="900" letterSpacing="1.2">2 GILLS</text>
         </>
       )}
       {/* 3 clear numeric count dots */}
       {[110, 210, 310].map((cx, i) => (
-        <circle key={i} cx={cx} cy={i === 1 ? 100 : 172} r="6" fill="#FFFFFF" opacity="0.92" />
+        <circle key={i} cx={cx} cy={i === 1 ? 100 : 172} r="6" fill="#FFFFFF" opacity="0.94" />
       ))}
     </svg>
   );
 };
 
 /**
- * 27) Solungaç & Okyanus Oksijen Akışı (Gills Ocean — kar tanesi YOK!)
+ * 27) Solungaç & Okyanus Oksijen Akışı (Gills Ocean — yüksek kontrastlı solungaç yayları ve oksijen akışı)
  */
 export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB7185' }) => {
   const t = frame / Math.max(1, fps);
   const flowX = (t * 68) % 90;
+  const oceanCol = '#38BDF8';
+  const gillCol = '#FB7185';
   return (
     <svg viewBox="20 18 380 244" width="100%" height="100%">
       {/* Animated ocean current ribbons */}
@@ -2789,13 +2792,13 @@ export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB
           key={y}
           d={`M 36 ${y} Q 130 ${y - 18 + Math.sin(t * 2.5 + idx) * 8} 210 ${y} T 384 ${y}`}
           fill="none"
-          stroke={accent}
-          strokeWidth="6"
+          stroke={oceanCol}
+          strokeWidth="6.5"
           strokeLinecap="round"
-          opacity="0.55"
+          opacity="0.72"
         />
       ))}
-      {/* Layered feathery gill arches */}
+      {/* Layered feathery gill arches with crisp biological coral contrast */}
       {[0, 1, 2, 3].map((g) => {
         const gx = 136 + g * 38;
         const flex = Math.sin(t * 3.8 + g * 0.7) * 5;
@@ -2804,8 +2807,8 @@ export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB
             <path
               d={`M ${gx} 56 Q ${(gx + 22 + flex).toFixed(1)} 140 ${gx} 224`}
               fill="none"
-              stroke={secondary}
-              strokeWidth="14"
+              stroke={gillCol}
+              strokeWidth="15"
               strokeLinecap="round"
             />
             {[82, 114, 146, 178, 204].map((fy) => (
@@ -2813,9 +2816,9 @@ export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB
                 key={fy}
                 x1={gx + 8}
                 y1={fy}
-                x2={gx + 26 + flex}
+                x2={gx + 28 + flex}
                 y2={fy - 4}
-                stroke="#FDA4AF"
+                stroke="#FFE4E6"
                 strokeWidth="4.5"
                 strokeLinecap="round"
               />
@@ -2827,7 +2830,7 @@ export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB
       {[0, 1, 2, 3, 4].map((b) => {
         const bx = 54 + ((b * 72 + flowX) % 312);
         const by = 82 + (b % 3) * 54 + Math.sin(t * 3 + b) * 7;
-        return <circle key={b} cx={bx.toFixed(1)} cy={by.toFixed(1)} r="8" fill="#E0F2FE" stroke={accent} strokeWidth="3" opacity="0.92" />;
+        return <circle key={b} cx={bx.toFixed(1)} cy={by.toFixed(1)} r="8.5" fill="#E0F2FE" stroke={oceanCol} strokeWidth="3.2" opacity="0.96" />;
       })}
     </svg>
   );
@@ -4155,13 +4158,13 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
   if (/\b(gills?|branchial)\b/i.test(motifClean)) {
     return <GillsOceanSvg frame={frame} fps={fps} accent={secondary} secondary={accent} />;
   }
-  if (/\b(arms?|tentacle|sprawling\s+neural|neural\s+arm|neural\s+cluster)\b/i.test(motifClean) || (/\b(independently|taste|explore|neurons?)\b/.test(motifClean) && /\b(arms?|tentacles?|octopus)\b/.test(spokenLow))) {
+  if (/\b(arms?|arm\s+nerves?|tentacle|sprawling\s+neural|neural\s+arm|neural\s+cluster)\b/i.test(motifClean) || (/\b(independently|taste|explore|neurons?)\b/.test(motifClean) && /\b(arms?|tentacles?|octopus)\b/.test(spokenLow))) {
     return <TentacleNeuronsSvg frame={frame} fps={fps} accent={secondary} secondary={accent} />;
   }
   if (/\b(octopus|cephalopod|squid)\b/i.test(focusHint)) {
     return <OctopusCreatureSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/\b(blueprint|one\s+blueprint)\b/i.test(focusHint) || (/\bnature\b/.test(motifClean) && /\b(blueprint|intelligence)\b/.test(spokenLow))) {
+  if (/\b(blueprints?|one\s+blueprint)\b/i.test(focusHint) || (/\b(nature|intelligence|never|limited)\b/.test(motifClean) && /\b(blueprints?|intelligence)\b/.test(spokenLow))) {
     return <BlueprintCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
   if (isLastBlock && /\b(ocean|mind|surface|evolution|unlike\s+our\s+own|beneath)\b/i.test(`${motifClean} ${spokenLow}`) && /\b(ocean|sea|underwater|mind|evolution)\b/i.test(spokenLow)) {
@@ -4317,7 +4320,7 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
   if (/\b(compare|versus|vs|contrast|split|chart|bar|graph)\b/i.test(focusHint)) {
     return <ComparisonBarsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/\b(timeline|step|stage|process|sequence|path)\b/i.test(focusHint)) {
+  if (/\b(timeline|process|sequence|workflow|milestone|step\s+by\s+step)\b/i.test(focusHint)) {
     return <ProcessTimelineSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
   if (/\b(word|quote|speak|talk|say|dialogue|conversation)\b/i.test(focusHint)) {
@@ -4397,6 +4400,16 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
 };
 
 export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'elderly_scientist', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true }) => {
+  const spokenLow = String(spokenLine || '').toLowerCase();
+  // Kapanış sahnesinde okyanus / zihin / evrim anlatılıyorsa switch'teki tekil dna_evolution/brain_signal
+  // dallarına takılmadan 3 fazlı akıcı okyanus-zihin kapanış animasyonunu oynat!
+  if (motif !== 'character' && isLastBlock && /\b(ocean|sea|underwater|beneath)\b/.test(spokenLow) && /\b(mind|evolution|unlike\s+our\s+own|surface)\b/.test(spokenLow)) {
+    return <OceanMindFinaleSvg frame={frame} fps={fps} durationInFrames={durationInFrames} accent={accent} secondary={secondary} />;
+  }
+  // Ahtapot yüzme / üçüncü kalp duraklama cümlesinde genel X-tik (versus_split) yerine doğrudan somut ahtapot çizimini göster
+  if (motif === 'versus_split' && /\b(octopus|swims?|pauses?\s+while)\b/.test(spokenLow)) {
+    return <OctopusCreatureSvg frame={frame} fps={fps} accent="#FB7185" secondary={secondary} />;
+  }
   switch (motif) {
     case 'blueprint_compare':
       return <BlueprintCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;

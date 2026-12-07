@@ -307,8 +307,8 @@ const CharacterGuideSightline = ({ charRect, targetRect, age, accent, hlBg }) =>
 const resolveVisualFamilyKey = (subject) => {
   const s = String(subject || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
   if (/(three.*heart|two.*heart|gills?.*heart|body.*heart|\bhearts?\b)/.test(s)) return 'three_hearts';
-  if (/(tentacle|\barms?\b|neural arm|neural cluster|sprawling neural)/.test(s)) return 'tentacle_neurons';
-  if (/(blueprint|one blueprint)/.test(s)) return 'blueprint_compare';
+  if (/(tentacle|\barms?\b|arm\s+nerves?|neural arm|neural cluster|sprawling neural)/.test(s)) return 'tentacle_neurons';
+  if (/(blueprints?|one blueprint)/.test(s)) return 'blueprint_compare';
   if (/(ocean|deep sea|sea surface|underwater)/.test(s)) return 'ocean_deep';
   if (/(foolish|fussy|precise|refined|evolution path|evolution timeline|semantic evolution|semantic shift|chronological)/.test(s)) return 'semantic_evolution';
   if (/(latin scroll|latin root|manuscript scroll|nescius|ignorant|etymolog)/.test(s)) return 'latin_etymology';
@@ -326,61 +326,61 @@ const resolveVisualFamilyKey = (subject) => {
 const resolveStoryboardBlockRect = (zone, cardType, contentClearTop, safeBottom, isEventDramaMode, isLast) => {
   const z = String(zone || 'center').trim().toLowerCase();
   const ct = String(cardType || 'diagram_stage').trim().toLowerCase();
-  const availH = Math.max(400, safeBottom - contentClearTop);
+  const availH = Math.max(460, safeBottom - contentClearTop);
   if (isLast) {
     return {
       left: 14,
-      top: contentClearTop + Math.round(availH * 0.06),
+      top: contentClearTop + Math.round(availH * 0.04),
       width: 876,
-      height: Math.min(860, Math.round(availH * 0.84))
+      height: Math.min(820, Math.round(availH * 0.90))
     };
   }
   if (z === 'full_stage') {
     return {
       left: 6,
-      top: contentClearTop + 6,
+      top: contentClearTop + 4,
       width: 892,
-      height: Math.min(940, Math.round(availH * 0.90))
+      height: Math.min(840, Math.round(availH * 0.92))
     };
   }
   if (z === 'top') {
     return {
-      left: 22,
+      left: 20,
       top: contentClearTop + 6,
-      width: 860,
-      height: Math.min(620, Math.round(availH * 0.60))
+      width: 864,
+      height: Math.min(680, Math.round(availH * 0.74))
     };
   }
   if (z === 'bottom') {
-    const topShift = isEventDramaMode ? Math.round(availH * 0.24) : Math.round(availH * 0.08);
+    const topShift = isEventDramaMode ? Math.round(availH * 0.20) : Math.round(availH * 0.08);
     return {
-      left: 22,
+      left: 20,
       top: contentClearTop + topShift,
-      width: 860,
-      height: Math.min(660, Math.round(availH * 0.68))
+      width: 864,
+      height: Math.min(720, Math.round(availH * 0.80))
     };
   }
   if (z === 'split_horizontal' || ct === 'comparison_card') {
     return {
       left: 8,
-      top: contentClearTop + Math.round(availH * 0.09),
+      top: contentClearTop + Math.round(availH * 0.06),
       width: 888,
-      height: Math.min(720, Math.round(availH * 0.74))
+      height: Math.min(760, Math.round(availH * 0.84))
     };
   }
   if (z === 'split_vertical') {
     return {
-      left: 28,
-      top: contentClearTop + 10,
-      width: 848,
-      height: Math.min(820, Math.round(availH * 0.84))
+      left: 24,
+      top: contentClearTop + 8,
+      width: 856,
+      height: Math.min(800, Math.round(availH * 0.88))
     };
   }
   return {
-    left: 16,
-    top: contentClearTop + Math.round(availH * 0.09),
-    width: 872,
-    height: Math.min(740, Math.round(availH * 0.74))
+    left: 14,
+    top: contentClearTop + Math.round(availH * 0.06),
+    width: 876,
+    height: Math.min(760, Math.round(availH * 0.84))
   };
 };
 
@@ -541,16 +541,19 @@ export const InstantVisualScene = ({
     : rawCharVariant;
   const leftLowerBusy = persistentNodes.some((n) => n.position === 'mid_left');
   const lowerRightBusy = persistentNodes.some((n) => n.position === 'lower_center' || n.position === 'lower_stage');
-  const preferRightHost = layoutArchetype === 'cascade_right' || layoutArchetype === 'editorial_magazine' || layoutArchetype === 'hero_large';
+  const alternateRightByBlock = ((block.index || 0) % 2 === 1);
+  const preferRightHost = alternateRightByBlock || layoutArchetype === 'cascade_right' || layoutArchetype === 'editorial_magazine';
   const baseCharRect = !lowerRightBusy && (leftLowerBusy || (preferRightHost && persistentNodes.length <= 2))
     ? CHARACTER_GUIDE_BOUNDS.rightSide
     : CHARACTER_GUIDE_BOUNDS.leftSide;
-  const enhancedCharW = layoutEnhanced ? Math.min(460, Math.round(baseCharRect.width * Math.min(1.04, charScaleCfg * 0.72))) : baseCharRect.width;
-  const enhancedCharH = layoutEnhanced ? Math.min(540, Math.round(baseCharRect.height * Math.min(1.04, charScaleCfg * 0.72))) : baseCharRect.height;
+  // Bilim insanı karakterini sahnedeki ana görselleri (ahtapot, 3 kalp, sinir ağı, şema) sıkıştırmadan
+  // net, okunaklı ve dengeli alt köşe boyutunda (330x375) konumlandır — ana görsel tuvali ~740-800px ferah kalsın!
+  const enhancedCharW = layoutEnhanced ? Math.min(350, Math.max(310, Math.round(330 * Math.min(1.06, charScaleCfg * 0.66)))) : baseCharRect.width;
+  const enhancedCharH = layoutEnhanced ? Math.min(395, Math.max(350, Math.round(375 * Math.min(1.06, charScaleCfg * 0.66)))) : baseCharRect.height;
   const charRect = layoutEnhanced
     ? {
-      left: baseCharRect === CHARACTER_GUIDE_BOUNDS.rightSide ? (STAGE_CANVAS_BOUNDS.width - enhancedCharW) : 0,
-      top: Math.max(760, STAGE_CANVAS_BOUNDS.height - enhancedCharH - 8),
+      left: baseCharRect === CHARACTER_GUIDE_BOUNDS.rightSide ? (STAGE_CANVAS_BOUNDS.width - enhancedCharW - 8) : 8,
+      top: Math.max(910, STAGE_CANVAS_BOUNDS.height - enhancedCharH - 6),
       width: enhancedCharW,
       height: enhancedCharH
     }
@@ -558,17 +561,15 @@ export const InstantVisualScene = ({
   const charCenterX = charRect.left + charRect.width * 0.5;
   const faceFlipX = activeCx < charCenterX ? -1 : 1;
 
-  // Karakter pozu ve duygusu aktif kavrama, karakter varyantına ve yerleşim ritmine göre canlı değişir
-  const guidePoses = (charVariant === 'elderly_scientist' || charVariant === 'long_hair_glasses')
-    ? ['point_side', 'explain_open', 'approve_nod', 'thinking_chin', 'amazed_raise', 'calm_chest']
-    : ['point_side', 'explain_open', 'amazed_raise', 'thinking_chin', 'approve_nod', 'calm_chest'];
+  // Karakter pozu bloktan bloğa ve aktif kavrama göre doğal, çeşitli bilim insanı hareketleriyle değişir (aynı donuk pozu tekrarlamaz)
+  const guidePoses = ['point_side', 'approve_nod', 'explain_open', 'thinking_chin', 'amazed_raise', 'calm_chest'];
   const guide = block.character_guide || {};
-  const charEmotion = block.isLast ? 'calm' : (guide.emotion || block.character_emotion || 'curious');
+  const charEmotion = block.isLast
+    ? 'calm'
+    : (['curious', 'confident', 'focused', 'amazed', 'calm'][(block.index || 0) % 5] || guide.emotion || block.character_emotion || 'curious');
   const charPose = block.isLast
     ? 'calm_chest'
-    : (activeIdx === 0
-      ? (guide.pose || block.character_pose || guidePoses[(block.index || 0) % guidePoses.length])
-      : guidePoses[(activeIdx + (block.index || 0)) % guidePoses.length]);
+    : guidePoses[((block.index || 0) * 2 + activeIdx) % (guidePoses.length - 1)];
   const charBounce = Math.sin(t * 2.4) * 5;
 
   const safeLeft = STAGE_CANVAS_BOUNDS.left;
@@ -821,6 +822,8 @@ export const InstantVisualScene = ({
                 // Açılış cümlesinde iki kutuplu karşıtlık (ör. polite vs sharp insult) varsa
                 // kırpılmış hook_visual yüzünden 5 sn tek bir sabit gülen yüze takılı kalma!
                 const rawHookMotif = String(block.hook_visual || '').trim();
+                const isCharOnlyHook = /^(?:elderly_)?(?:scientist|doctor|professor|narrator|host|presenter|character)/i.test(rawHookMotif);
+                const cleanHookMotif = isCharOnlyHook ? '' : rawHookMotif;
                 const hookSpokenLow = `${block.spoken_line || ''} ${block.hook_text || ''} ${block.visual_goal || ''}`.toLowerCase();
                 const hasPoliteInsultContrast = /\b(polite|smile|compliment|warm)\b/.test(hookSpokenLow) && /\b(insult|dagger|sharp|harsh|foolish)\b/.test(hookSpokenLow);
                 const activeCueMotif = activeCue && activeCue.visual_subject ? String(activeCue.visual_subject).trim() : '';
@@ -828,7 +831,7 @@ export const InstantVisualScene = ({
                   ? 'dagger_to_smile'
                   : (activeIdx > 0 && activeCueMotif
                     ? activeCueMotif
-                    : (rawHookMotif || activeCueMotif || 'battery_charge'));
+                    : (cleanHookMotif || activeCueMotif || 'battery_charge'));
                 return (
                   <IllustrationMotif
                     motif={effectiveHookMotif}
@@ -1105,7 +1108,7 @@ export const InstantVisualScene = ({
               const soloBoost = isSolo ? 1.02 : (isCurrent ? 1.03 : 0.94);
               const cueFadeIn = (node.alreadyOnStage || sameFamilyContinuation)
                 ? 1
-                : interpolate(localF, [0, 5], [0.22, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+                : interpolate(localF, [0, 3], [0.72, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
               const nodeOpacity = isCurrent ? cueFadeIn : 0.92;
               const isCleanCard = node.container_style === 'clean_card';
               const showHalo = !block.isLast && (node.container_style === 'subtle_halo' || node.container_style === 'free_floating');

@@ -105,3 +105,57 @@ test('Final scene animates across 3 evolving phases and scene transitions avoid 
   assert.ok(ivSrc.includes('const cueFadeIn = (node.alreadyOnStage || sameFamilyContinuation)'), 'InstantVisualScene smooths sequential cue transitions');
   assert.equal(ivSrc.includes('borderRadius: 48,'), false, 'removed nested bordered box from stageVariantIdx === 2 backdrop');
 });
+
+test('Prevents THREEHEARTS word_card bug, generic versus_split/process_timeline leaks, and keeps scientist balanced below rich topic visuals', async () => {
+  // 1) inferHeroWord must never concatenate multi-word phrases into "threehearts"
+  assert.equal(visualStoryboard.inferHeroWord('Octopus hearts', 'Imagine having three hearts', 'three hearts'), 'hearts');
+  assert.notEqual(visualStoryboard.inferHeroWord('Octopus hearts', 'Imagine having three hearts', 'three hearts'), 'threehearts');
+
+  // 2) Concrete marine sentences never leak to versus_split or dna_evolution
+  const octopusCtx = 'An octopus uses two hearts for its gills and a third for its body, which actually pauses while it swims.';
+  assert.equal(visualStoryboard.inferInstantSubject('actually pauses while it swims.', null, 3, 'three_hearts', octopusCtx), 'octopus_creature');
+  assert.equal(visualStoryboard.inferInstantSubject('third for its body, which', null, 2, 'gills_ocean', octopusCtx), 'three_hearts');
+  assert.equal(visualStoryboard.inferInstantSubject('one blueprint', null, 0, '', 'It proves that nature never limited intelligence to just one blueprint.'), 'blueprint_compare');
+
+  // 3) Closing ocean scene NEVER emits a stale word_card ("THREEHEARTS") and Block 3 NEVER invents "never_stage"
+  const sb = await visualStoryboard.generateVisualStoryboard({
+    topic: 'Imagine having three hearts and a brain that extends into every arm.',
+    scenes: [
+      { narration: 'Imagine having three hearts and a brain that extends into every arm.' },
+      { narration: 'An octopus uses two hearts for its gills and a third for its body, which actually pauses while it swims.' },
+      { narration: 'Most of its neurons sit inside its arms, letting each arm taste, explore, and solve puzzles independently.' },
+      { narration: 'It proves that nature never limited intelligence to just one blueprint.' },
+      { narration: 'Beneath the quiet ocean surface, evolution created a mind completely unlike our own.' }
+    ],
+    channel: 'therapy',
+    lang: 'en',
+    visualStyle: 'v2_instant'
+  });
+
+  const lastBlock = sb.blocks[sb.blocks.length - 1];
+  assert.equal(
+    lastBlock.instant_visuals.some((iv) => iv.visual_type === 'word_card'),
+    false,
+    'closing ocean block must never emit a stale word_card like THREEHEARTS'
+  );
+
+  const props = remotionRenderer.buildRemotionProps(sb, {
+    channel: 'therapy',
+    lang: 'en',
+    visualVersion: 'v2'
+  });
+  for (const blk of props.blocks) {
+    for (const iv of (blk.instantVisuals || [])) {
+      assert.equal(iv.visual_subject.endsWith('_stage'), false, `block ${blk.index} must never invent generic *_stage subject (${iv.visual_subject})`);
+      assert.notEqual(iv.visual_subject, 'versus_split', `block ${blk.index} marine sentence must never emit generic versus_split`);
+    }
+  }
+
+  // 4) VectorIllustrations routes isLastBlock ocean/mind BEFORE switch(motif) and InstantVisualScene keeps scientist compact at bottom corner (top >= 910)
+  const vecSrc = fs.readFileSync(path.join(ROOT, 'remotion', 'VectorIllustrations.jsx'), 'utf8');
+  const ivSrc = fs.readFileSync(path.join(ROOT, 'remotion', 'InstantVisualScene.jsx'), 'utf8');
+  assert.ok(vecSrc.includes('if (motif !== \'character\' && isLastBlock && /\\b(ocean|sea|underwater|beneath)\\b/.test(spokenLow)'), 'IllustrationMotif routes closing ocean scenes to 3-phase OceanMindFinaleSvg before switch');
+  assert.ok(vecSrc.includes('if (/\\b(blueprints?|one\\s+blueprint)\\b/i.test(focusHint)'), 'DynamicTopicVisualSvg matches plural intelligence_blueprints to BlueprintCompareSvg');
+  assert.ok(ivSrc.includes('top: Math.max(910, STAGE_CANVAS_BOUNDS.height - enhancedCharH - 6)'), 'scientist anchored cleanly at lower corner (top>=910) without squishing topic diagrams');
+  assert.ok(ivSrc.includes('const isCharOnlyHook = /^(?:elderly_)?(?:scientist|doctor|professor|narrator|host|presenter|character)/i.test(rawHookMotif);'), 'hook visual strips character-only slug so topic diagram renders cleanly');
+});

@@ -568,11 +568,11 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     : 4;
   let workingCues = [...baseCues];
 
-  // Gemini'nin kendi elements listesindeki gerçek sahne öğelerini (narrator/character/ui_card hariç) topla
+  // Gemini'nin kendi elements listesindeki gerçek sahne öğelerini (narrator/character/scientist/ui_card hariç) topla
   const geminiElementSubjects = (Array.isArray(options.blockElements) ? options.blockElements : [])
     .filter((el) => el && el.kind !== 'character' && el.type !== 'character' && el.kind !== 'ui_card' && el.kind !== 'badge')
     .map((el) => visualStoryboard.sanitizeFreeSubject(el.name || ''))
-    .filter((slug) => slug && !/(?:narrator|character|host|presenter|panel|card|background|stage)/i.test(slug));
+    .filter((slug) => slug && !/(?:narrator|character|host|presenter|scientist|doctor|professor|panel|card|background|stage)/i.test(slug));
 
   const CANNED_FILLER_SUBJECTS = new Set([
     'compass_map', 'scale_balance', 'prism_light', 'hourglass_sand', 'spark_gear',
@@ -583,8 +583,8 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
   const getVisualFamily = (subj) => {
     const s = String(subj || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
     if (/(three.*heart|two.*heart|gills?.*heart|body.*heart|\bhearts?\b)/.test(s)) return 'three_hearts';
-    if (/(tentacle|\barms?\b|neural arm|neural cluster|sprawling neural)/.test(s)) return 'tentacle_neurons';
-    if (/(blueprint|one blueprint)/.test(s)) return 'blueprint_compare';
+    if (/(tentacle|\barms?\b|arm\s+nerves?|neural arm|neural cluster|sprawling neural)/.test(s)) return 'tentacle_neurons';
+    if (/(blueprints?|one blueprint)/.test(s)) return 'blueprint_compare';
     if (/(ocean|deep sea|sea surface|underwater)/.test(s)) return 'ocean_deep';
     if (/(speech bubble|word speech|warm compliment|thumbs up)/.test(s)) return 'speech_compliment';
     if (/(latin scroll|latin root|manuscript scroll|nescius|etymolog)/.test(s)) return 'latin_etymology';
@@ -615,7 +615,7 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     const usedWorking = new Set(workingCues.map((c) => String(c && c.visual_subject || '').trim().toLowerCase()).filter(Boolean));
     const usedFamilies = new Set(workingCues.map((c) => getVisualFamily(c && c.visual_subject)).filter(Boolean));
     const hlList = Array.isArray(options.highlightWords) ? options.highlightWords : [];
-    const isEvolutionBlock = usedFamilies.has('semantic_evolution') || hlList.length >= 3;
+    const isEvolutionBlock = usedFamilies.has('semantic_evolution');
 
     // Eğer blokta ardışık aşamalı vurgu kelimeleri varsa (ör. foolish -> fussy -> precise -> refined),
     // eksik ara aşamaları gerçek konuşma kelimeleriyle (trigger_phrase = "fussy", "precise") ekle!
