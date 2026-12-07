@@ -591,16 +591,26 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
   const getVisualFamily = (subj) => {
     const s = String(subj || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
     if (/(speech bubble|word speech|warm compliment|thumbs up)/.test(s)) return 'speech_compliment';
-    if (/(latin scroll|latin root|nescius|etymolog)/.test(s)) return 'latin_etymology';
-    if (/(foolish|fussy|precise|refined|evolution path|semantic evolution)/.test(s)) return 'semantic_evolution';
-    if (/(sharp edge softening|edge to warmth|harsh edge)/.test(s)) return 'edge_softening';
+    if (/(latin scroll|latin root|manuscript scroll|nescius|etymolog)/.test(s)) return 'latin_etymology';
+    if (/(foolish|fussy|precise|refined|evolution path|evolution timeline|semantic evolution|chronological)/.test(s)) return 'semantic_evolution';
+    if (/(sharp edge softening|edge to warmth|harsh edge|smooth transition)/.test(s)) return 'edge_softening';
     if (/(clock|1700s?|1800s?|1600s?)/.test(s)) return 'era_clock';
     return s;
   };
 
+  const findPhraseWordIdx = (phraseStr) => {
+    const norms = String(phraseStr || '').split(/\s+/).map(normalizeToken).filter((w) => w.length >= 2);
+    if (!norms.length || !tokList.length) return -1;
+    for (let tIdx = 0; tIdx < tokList.length; tIdx++) {
+      const tn = normalizeToken(tokList[tIdx].word);
+      if (tn && norms.includes(tn)) return tIdx;
+    }
+    return -1;
+  };
+
   // Tek bir ikonun 4-5 sn boyunca hareketsiz kalmasını engelle: her ~2.2 sn'de anlamlı görsel geçiş sağla
-  // Gemini senaryosu varsa ASLA sabit pusula/terazi/prizma/kum saati/dişli/göz havuzundan ikon enjekte etme
-  // ve aynı görsel aileyi (ör. 3 konuşma balonu veya 2 saat) aynı blokta çoğaltma!
+  // Gemini senaryosu varsa ASLA sabit pusula/terazi/prizma/kum saati/dişli/göz havuzundan ikon enjekte etme,
+  // aynı görsel aileyi (ör. 3 konuşma balonu) çoğaltma ve eklenen vuruşları KONUŞMA SIRASINA göre yerleştir!
   const neededForStaticLimit = tempoPacingOn ? Math.ceil(durSec / 2.2) : 0;
   if (tempoPacingOn && workingCues.length < neededForStaticLimit) {
     const targetCount = Math.min(maxCuesForDur, neededForStaticLimit);
@@ -608,38 +618,65 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     const wordsAll = (tokList.map((t) => t.word).join(' ') || options.bodyText || '').split(/\s+/).filter(Boolean);
     const usedWorking = new Set(workingCues.map((c) => String(c && c.visual_subject || '').trim().toLowerCase()).filter(Boolean));
     const usedFamilies = new Set(workingCues.map((c) => getVisualFamily(c && c.visual_subject)).filter(Boolean));
+    const hlList = Array.isArray(options.highlightWords) ? options.highlightWords : [];
+    const isEvolutionBlock = usedFamilies.has('semantic_evolution') || hlList.length >= 3;
+
+    // Eğer blokta ardışık aşamalı vurgu kelimeleri varsa (ör. foolish -> fussy -> precise -> refined),
+    // eksik ara aşamaları gerçek konuşma kelimeleriyle (trigger_phrase = "fussy", "precise") ekle!
+    const missingStageHighlights = isEvolutionBlock
+      ? hlList.filter((w) => {
+        const normW = normalizeToken(w);
+        if (!normW || normW.length < 3) return false;
+        const alreadyCovered = workingCues.some((c) => {
+          const cs = String(c && c.visual_subject || '').toLowerCase();
+          const ct = String(c && c.trigger_phrase || '').toLowerCase();
+          return cs.includes(normW) || ct.includes(normW);
+        });
+        return !alreadyCovered && findPhraseWordIdx(w) >= 0;
+      })
+      : [];
+
     for (let e = 0; e < extraNeeded; e++) {
       const idxTotal = workingCues.length;
       const ratio = Number(((idxTotal) / targetCount).toFixed(2));
       const sliceStart = Math.floor((wordsAll.length * idxTotal) / targetCount);
-      const phrase = wordsAll.slice(sliceStart, sliceStart + 4).join(' ') || `beat ${idxTotal + 1}`;
+      let phrase = wordsAll.slice(sliceStart, sliceStart + 4).join(' ') || `beat ${idxTotal + 1}`;
       const prevSubj = workingCues[workingCues.length - 1] && workingCues[workingCues.length - 1].visual_subject || '';
 
       let pickedSubj = '';
       if (isGeminiDirected) {
-        // 1) Önce Gemini'nin bu blok için yazdığı kullanılmamış elements öğelerini kullan (ör. latin_scroll, evolution_path, edge_to_warmth)
-        const unusedEl = geminiElementSubjects.find((slug) => !usedWorking.has(slug) && slug !== prevSubj);
-        if (unusedEl) {
-          pickedSubj = unusedEl;
+        if (missingStageHighlights.length) {
+          const stageWord = missingStageHighlights.shift();
+          phrase = String(stageWord).trim();
+          pickedSubj = visualStoryboard.sanitizeFreeSubject(`${stageWord}_stage`) || visualStoryboard.sanitizeFreeSubject(stageWord);
         } else {
-          // 2) Konuşma diliminden somut kavram çıkar; sabit dolguya veya aynı blokta zaten bulunan aileye (ör. 2. konuşma balonu) düşerse literal kavram üret
-          const inferred = visualStoryboard.inferInstantSubject(phrase, domainSafeEarly, (options.blockIndex || 0) * 5 + idxTotal, prevSubj, topicContextEarly);
-          const inferredFam = getVisualFamily(inferred);
-          if (inferred && !CANNED_FILLER_SUBJECTS.has(inferred) && !usedWorking.has(inferred) && !usedFamilies.has(inferredFam) && inferred !== prevSubj) {
-            pickedSubj = inferred;
+          // 1) Önce Gemini'nin bu blok için yazdığı kullanılmamış elements öğelerini kullan (ör. latin_scroll, evolution_path, edge_to_warmth)
+          const unusedEl = geminiElementSubjects.find((slug) => !usedWorking.has(slug) && !usedFamilies.has(getVisualFamily(slug)) && slug !== prevSubj);
+          if (unusedEl) {
+            pickedSubj = unusedEl;
           } else {
-            const hlList = Array.isArray(options.highlightWords) ? options.highlightWords : [];
-            const unusedHl = hlList
-              .map((w) => visualStoryboard.sanitizeFreeSubject(w))
-              .find((slug) => slug && slug.length >= 3 && !usedWorking.has(slug) && !usedFamilies.has(getVisualFamily(slug)) && slug !== prevSubj);
-            pickedSubj = unusedHl || visualStoryboard.buildLiteralPhraseSubject(phrase, `${prevSubj || 'scene'}_${idxTotal + 1}`);
+            // 2) Konuşma diliminden somut kavram çıkar; sabit dolguya veya aynı blokta zaten bulunan aileye düşerse literal kavram üret
+            const inferred = visualStoryboard.inferInstantSubject(phrase, domainSafeEarly, (options.blockIndex || 0) * 5 + idxTotal, prevSubj, options.bodyText || topicContextEarly);
+            const inferredFam = getVisualFamily(inferred);
+            if (inferred && !CANNED_FILLER_SUBJECTS.has(inferred) && !usedWorking.has(inferred) && !usedFamilies.has(inferredFam) && inferred !== prevSubj) {
+              pickedSubj = inferred;
+            } else {
+              const unusedHl = hlList
+                .map((w) => visualStoryboard.sanitizeFreeSubject(w))
+                .find((slug) => slug && slug.length >= 3 && !usedWorking.has(slug) && !usedFamilies.has(getVisualFamily(slug)) && slug !== prevSubj);
+              pickedSubj = unusedHl || visualStoryboard.buildLiteralPhraseSubject(phrase, `${prevSubj || 'scene'}_${idxTotal + 1}`);
+            }
           }
         }
       } else {
-        pickedSubj = visualStoryboard.inferInstantSubject(phrase, domainSafeEarly, (options.blockIndex || 0) * 5 + idxTotal, prevSubj, topicContextEarly);
+        pickedSubj = visualStoryboard.inferInstantSubject(phrase, domainSafeEarly, (options.blockIndex || 0) * 5 + idxTotal, prevSubj, options.bodyText || topicContextEarly);
       }
       usedWorking.add(pickedSubj);
       usedFamilies.add(getVisualFamily(pickedSubj));
+      const matchedWIdx = findPhraseWordIdx(phrase);
+      const exactRatio = matchedWIdx >= 0 && tokList.length > 1
+        ? Number((matchedWIdx / tokList.length).toFixed(2))
+        : ratio;
       workingCues.push({
         trigger_phrase: phrase,
         visual_type: 'svg_metaphor',
@@ -650,12 +687,23 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
         position: 'center_hero',
         callout_text: '',
         persist_on_stage: true,
-        enter_ratio: ratio,
+        enter_ratio: exactRatio,
         exit_ratio: 1.0
       });
     }
-    // Yeni ara vuruşlar eklendikten sonra enter_ratio değerlerini bloğa dengeli dağıt
-    if (workingCues.length >= 3) {
+    // Tüm vuruşları gerçek konuşma sırasına göre sırala: erken geçen ifade ("then to finely precise") ASLA "refined" sonrasına düşmesin!
+    if (isGeminiDirected && workingCues.length >= 2 && tokList.length >= 4) {
+      workingCues = workingCues
+        .map((c, origIdx) => {
+          const wIdx = findPhraseWordIdx(c && c.trigger_phrase);
+          const sortKey = wIdx >= 0 ? wIdx / tokList.length : (Number.isFinite(Number(c && c.enter_ratio)) ? Number(c.enter_ratio) : (origIdx / workingCues.length));
+          return { c, origIdx, sortKey };
+        })
+        .sort((a, b) => (a.sortKey - b.sortKey) || (a.origIdx - b.origIdx))
+        .map((entry, newIdx, arr) => Object.assign({}, entry.c, {
+          enter_ratio: Number((newIdx / arr.length).toFixed(2))
+        }));
+    } else if (workingCues.length >= 3) {
       for (let wi = 0; wi < workingCues.length; wi++) {
         if (!Number.isFinite(Number(workingCues[wi].enter_ratio)) || (wi > 0 && Number(workingCues[wi].enter_ratio) <= Number(workingCues[wi - 1].enter_ratio))) {
           workingCues[wi] = Object.assign({}, workingCues[wi], {
@@ -753,13 +801,14 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     const enterFrame = starts[idx];
     const exitFrame = idx === count - 1 ? totalF : starts[idx + 1];
     const cuePhrase = String(cue.trigger_phrase || options.bodyText || '');
+    const blockPhraseCtx = `${cuePhrase} ${options.bodyText || ''}`.trim();
     let subject = String(cue.visual_subject || '').trim().toLowerCase();
-    if (!subject || subject === 'smart_emblem' || subject === 'character' || visualStoryboard.isSubjectOffTopicForDomain(subject, cuePhrase, topicContext)) {
+    if (!subject || subject === 'smart_emblem' || subject === 'character' || visualStoryboard.isSubjectOffTopicForDomain(subject, blockPhraseCtx, topicContext)) {
       const candidatePrimary = (idx === 0 ? options.primaryMotif : options.secondaryMotif) || '';
-      if (candidatePrimary && !visualStoryboard.isSubjectOffTopicForDomain(candidatePrimary, cuePhrase, topicContext)) {
+      if (candidatePrimary && !visualStoryboard.isSubjectOffTopicForDomain(candidatePrimary, blockPhraseCtx, topicContext)) {
         subject = candidatePrimary;
       } else {
-        subject = visualStoryboard.inferInstantSubject(cuePhrase, domainSafePool, (options.blockIndex || 0) * 3 + idx, prevSubject, topicContext);
+        subject = visualStoryboard.inferInstantSubject(cuePhrase, domainSafePool, (options.blockIndex || 0) * 3 + idx, prevSubject, options.bodyText || topicContext);
       }
     }
 
@@ -1417,6 +1466,18 @@ function buildRemotionProps(storyboard, opts) {
         }
       }
     }
+    // Açılış sahnesindeki anlam karşıtlığı (yet / but / however / virgül) tam seslendirme karesini hesapla
+    let contrastFrame = Math.round(hookWindowFrames * 0.46);
+    if (idx === 0 && tokens.length >= 4) {
+      const pivotTok = tokens.find((tk, ti) => ti >= 2 && /^(yet|but|however|instead|actually|whereas|oysa|fakat|ama|ancak)$/i.test(normalizeToken(tk.word)) && Number.isFinite(tk.spokenFrame));
+      const commaIdx = tokens.findIndex((tk, ti) => ti >= 2 && /[,;:—–]$/.test(String(tk.word || '')));
+      const afterComma = commaIdx >= 0 && tokens[commaIdx + 1] && Number.isFinite(tokens[commaIdx + 1].spokenFrame) ? tokens[commaIdx + 1] : null;
+      if (pivotTok) {
+        contrastFrame = Math.max(12, Math.min(hookWindowFrames - 18, pivotTok.spokenFrame));
+      } else if (afterComma) {
+        contrastFrame = Math.max(12, Math.min(hookWindowFrames - 18, afterComma.spokenFrame));
+      }
+    }
     const lastCueOfBlock = instantVisuals[instantVisuals.length - 1] || null;
     prevBlockAnchor = lastCueOfBlock
       ? {
@@ -1545,6 +1606,7 @@ function buildRemotionProps(storyboard, opts) {
       hook_mode: hookMode,
       hook_text: hookSentence,
       hook_window_frames: hookWindowFrames,
+      hook_contrast_frame: contrastFrame,
       tempo_pacing_enabled: tempoPacingOn,
       data_visuals_enabled: dataVisualsOn,
       highlight_style: (useStoryboardTheme && emp.style) ? emp.style : (theme.highlight_style || emp.style || 'pill_accent'),

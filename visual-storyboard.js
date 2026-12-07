@@ -162,7 +162,7 @@ function sanitizeMetaLabel(raw) {
 }
 
 const DOMAIN_SAFE_FALLBACKS = Object.freeze({
-  language_etymology: ['latin_scroll', 'dagger_to_smile', 'semantic_evolution', 'sharp_edge_softening', 'warm_compliment', 'word_speech'],
+  language_etymology: ['semantic_evolution', 'sharp_edge_softening', 'warm_compliment', 'smile_icon', 'word_speech', 'dagger_to_smile'],
   aquatic_animal: ['goldfish_swim', 'goldfish_lever', 'fishbowl_vs_tank', 'calendar_timeline', 'crossed_timer', 'sound_waves', 'clinical_study'],
   medical_anatomy: ['hand_joint', 'synovial_bubbles', 'xray_compare', 'clinical_study', 'calendar_years', 'heart_pulse', 'shield_protect', 'comparison_bars'],
   marine_biology: ['octopus_creature', 'three_hearts', 'gills_ocean', 'tentacle_neurons', 'ocean_deep', 'dna_evolution', 'heart_pulse', 'nerve_signal'],
@@ -203,6 +203,13 @@ const STRICT_LITERAL_SUBJECT_TRIGGERS = Object.freeze({
   xray_compare: /\b(x[- ]?ray|radiograph|scan|scans|left\s+hand|right\s+hand|both\s+hands|arthritis|bone|bones|joint|joints|identical|no\s+difference)\b|röntgen|tarama|sol\s+el|sağ\s+el|eklem/i,
   clinical_study: /\b(doctor|medical|clinical|study|studies|research|experiment|experiments|scientists?|science|trial|evidence|ig\s+nobel|hospital|patient)\b|doktor|tıbbi|klinik|araştırma|deney|bilim|kanıt/i,
   calendar_years: /\b(years?|decades?|sixty|60\s+years|lifetime|daily\s+for|calendar|long[- ]term|centur(?:y|ies))\b|yıl|on\s+yıl|altmış|60\s+yıl|takvim/i
+});
+
+// Yalnızca O SAHNENİN KENDİ CÜMLESİNDE ilgili kelime geçiyorsa gösterilebilen (başka bloktan sızamayan) öğeler
+const BLOCK_SCOPED_LITERAL_TRIGGERS = Object.freeze({
+  latin_scroll: /\b(latin|nescius|etymolog|root|scroll|manuscript|entered\s+english|ignorant)\b|latince|etimoloji|parşömen/i,
+  latin_root: /\b(latin|nescius|etymolog|root|scroll|manuscript|entered\s+english|ignorant)\b|latince|etimoloji|parşömen/i,
+  manuscript_scroll: /\b(latin|nescius|etymolog|root|scroll|manuscript|ancient\s+text)\b|latince|parşömen/i
 });
 
 function detectTopicDomain(text) {
@@ -246,6 +253,12 @@ function detectTopicDomain(text) {
 function isSubjectOffTopicForDomain(subject, phrase, fullContext) {
   const sub = String(subject || '').trim().toLowerCase();
   if (!sub || sub === 'character') return false;
+  // Blok-özel öğeler (örn. latin_scroll) yalnızca O bloğun konuşmasında ilgili kavram varsa geçerlidir;
+  // başka sahnedeki "Latin" kelimesi yüzünden "warm and pleasant" sahnesine sızamaz!
+  const blockReqRe = BLOCK_SCOPED_LITERAL_TRIGGERS[sub];
+  if (blockReqRe && String(phrase || '').trim() && !blockReqRe.test(String(phrase || ''))) {
+    return true;
+  }
   const combined = `${phrase || ''} ${fullContext || ''}`;
   const reqRe = STRICT_LITERAL_SUBJECT_TRIGGERS[sub];
   if (reqRe && !reqRe.test(combined)) {
@@ -1228,10 +1241,13 @@ function inferInstantSubject(phrase, fallbackPool, idx, prevSubject, topicContex
   const fullCtx = `${phrase || ''} ${topicContext || ''}`;
   let picked = '';
   // 1) Somut etimoloji, akvaryum/balık, tıbbi/anatomi, deney, deniz/biyoloji/evrim eşleşmeleri (alakasız sembollerden ÖNCE!)
-  if (/\b(dagger.*smile|smile.*dagger|polite.*insult|insult.*polite|sharp\s+insult)\b/i.test(s)) picked = 'dagger_to_smile';
-  else if (/\b(latin_scroll|latin_root|latin\s+\w+|nescius|etymolog|entered\s+english|ignorant)\b|latince|etimoloji/i.test(s)) picked = 'latin_scroll';
-  else if (/\b(semantic_evolution|evolution_path|foolish.*refined|fussy.*precise|foolish|fussy|refined|semantic\s+(?:shift|evolution))\b|anlam\s+evrim/i.test(s)) picked = 'semantic_evolution';
-  else if (/\b(sharp_edge_softening|edge_to_warmth|harsh\s+edge|seventeen[- ]hundreds|1700s|warm\s+and\s+pleasant|soften)\b/i.test(s)) picked = 'sharp_edge_softening';
+  if (/\b(dagger.*smile|smile.*dagger|polite.*insult|insult.*polite)\b/i.test(s)) picked = 'dagger_to_smile';
+  else if (/\b(sharp\s+insult|as\s+an\s+insult|insult|dagger)\b|hakaret|hançer/i.test(s)) picked = 'dagger';
+  else if (/\b(latin_scroll|latin_root|manuscript_scroll|latin\s+\w+|nescius|etymolog|entered\s+english|ignorant)\b|latince|etimoloji/i.test(s)) picked = 'latin_scroll';
+  else if (/\b(semantic_evolution|evolution_path|evolution_timeline|foolish.*refined|fussy.*precise|foolish|fussy|precise|refined|semantic\s+(?:shift|evolution))\b|anlam\s+evrim/i.test(s)) picked = 'semantic_evolution';
+  else if (/\b(seventeen[- ]hundreds|1700s?|1800s?|1600s?)\b/i.test(s)) picked = 'clock_1700s';
+  else if (/\b(sharp_edge_softening|edge_to_warmth|harsh\s+edge|vanished|soften)\b/i.test(s)) picked = 'sharp_edge_softening';
+  else if (/\b(warm\s+and\s+pleasant|pleasant|warm\b|polite\b|smile)\b|sıcak|hoş|kibar/i.test(s)) picked = 'smile_icon';
   else if (/\b(warm_compliment|casual\s+compliment|flip\s+in\s+meaning|thumbs_up|compliment)\b|iltifat/i.test(s)) picked = 'warm_compliment';
   else if (/\b(goldfish_lever|push\s+a\s+lever|experimental\s+lever|underwater.*lever|lever\s+at\s+specific|pushing\s+a\s+lever|trained\s+goldfish)\b|kaldıraç.*balık|balık.*kaldıraç|kaldırac/i.test(s)) picked = 'goldfish_lever';
   else if (/\b(fishbowl_vs_tank|cramped\s+fishbowl|small\s+bowl.*wide\s+tank|wide\s+tank|fishbowl|aquarium|tank)\b|fanus|akvaryum/i.test(s)) picked = 'fishbowl_vs_tank';
@@ -1823,9 +1839,9 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
       const cue = blk.instant_visuals[ci];
       if (!cue) continue;
       const phrase = String(cue.trigger_phrase || blockSpoken);
-      if (cue.visual_subject && isSubjectOffTopicForDomain(cue.visual_subject, phrase, `${blockVisualHint} ${blockSpoken} ${fullContext}`)) {
+      if (cue.visual_subject && isSubjectOffTopicForDomain(cue.visual_subject, `${phrase} ${blockSpoken}`, `${blockVisualHint} ${blockSpoken} ${fullContext}`)) {
         const oldSub = cue.visual_subject;
-        const fixedSub = inferInstantSubject(ci === 0 ? `${blockVisualHint} ${phrase}` : phrase, null, bi * 3 + ci, prevSub, `${blockVisualHint} ${fullContext}`);
+        const fixedSub = inferInstantSubject(ci === 0 ? `${blockVisualHint} ${phrase}` : phrase, null, bi * 3 + ci, prevSub, `${blockVisualHint} ${blockSpoken}`);
         cue.visual_subject = fixedSub;
         repairs.push(`block#${bi + 1}.cue#${ci + 1}: ${oldSub} -> ${fixedSub}`);
       }

@@ -175,19 +175,19 @@ test('Chaos Lab "nice" etymology storyboard preserves Gemini cues/elements (lati
     }
   }
 
-  // 2) Gemini's 1-cue blocks AND elements are preserved verbatim!
+  // 2) Gemini's 1-cue blocks AND chronological progression stages are preserved verbatim without duplicating same visual family!
   const b1Subjects = props.blocks[1].instantVisuals.map((c) => c.visual_subject);
   assert.ok(b1Subjects.includes('latin_root'), `Block 1 preserves Gemini cue "latin_root", got [${b1Subjects.join(', ')}]`);
-  assert.ok(b1Subjects.includes('latin_scroll'), `Block 1 weaves Gemini element "latin_scroll", got [${b1Subjects.join(', ')}]`);
+  assert.ok(b1Subjects.some((s) => /ignorant|latin_scroll/.test(s)), `Block 1 advances to ignorant/scroll stage, got [${b1Subjects.join(', ')}]`);
 
   const b2Subjects = props.blocks[2].instantVisuals.map((c) => c.visual_subject);
   assert.ok(b2Subjects.includes('foolish_icon'), `Block 2 preserves "foolish_icon"`);
   assert.ok(b2Subjects.includes('refined_icon'), `Block 2 preserves "refined_icon"`);
-  assert.ok(b2Subjects.includes('evolution_path'), `Block 2 weaves Gemini element "evolution_path"`);
+  assert.ok(b2Subjects.some((s) => /fussy|precise|evolution_path/.test(s)), `Block 2 fills intermediate semantic evolution stages, got [${b2Subjects.join(', ')}]`);
 
   const b3Subjects = props.blocks[3].instantVisuals.map((c) => c.visual_subject);
   assert.ok(b3Subjects.includes('sharp_edge_softening'), `Block 3 preserves "sharp_edge_softening"`);
-  assert.ok(b3Subjects.includes('edge_to_warmth'), `Block 3 weaves Gemini element "edge_to_warmth"`);
+  assert.ok(b3Subjects.includes('word_speech'), `Block 3 preserves "word_speech"`);
 
   const b4Subjects = props.blocks[4].instantVisuals.map((c) => c.visual_subject);
   assert.ok(b4Subjects.includes('thumbs_up'), `Block 4 preserves 1-cue Gemini subject "thumbs_up", got [${b4Subjects.join(', ')}]`);
@@ -295,4 +295,101 @@ test('Single clean visual focus prevents node pileup/shrinking, opening hook nev
   // Block 1 (speech_bubble) should NOT synthesize duplicate warm_compliment / word_speech bubbles in the same block
   const b1BubbleCount = props.blocks[1].instantVisuals.filter((c) => ['speech_bubble', 'warm_compliment', 'word_speech', 'thumbs_up'].includes(c.visual_subject)).length;
   assert.equal(b1BubbleCount, 1, `Speech/compliment bubble family appears once instead of cloning 3 copies (got ${b1BubbleCount})`);
+});
+
+test('Scene title contrast never renders white-on-white, latin_scroll never leaks into "warm and pleasant", cues stay chronological, and character has zero detached floating icons', () => {
+  const ivJsx = fs.readFileSync(path.join(ROOT, 'remotion', 'InstantVisualScene.jsx'), 'utf8');
+  const vecJsx = fs.readFileSync(path.join(ROOT, 'remotion', 'VectorIllustrations.jsx'), 'utf8');
+
+  // 1) Scene title pill uses guaranteed dark/light contrast pair (never white #F8FAFC text on #FFFFFF card_color)
+  assert.ok(ivJsx.includes("background: isDark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.96)'"), 'Scene title pill enforces dark glass on dark themes');
+  assert.ok(ivJsx.includes("color: isDark ? '#F8FAFC' : '#0F172A'"), 'Scene title pill text enforces high-contrast ink');
+
+  // 2) Opening contrast hook switches from static smile to DaggerToSmileSvg synced with hook_contrast_frame
+  assert.ok(ivJsx.includes('hasPoliteInsultContrast'), 'Opening hook card detects polite-vs-insult contrast even when hook_visual is truncated');
+  assert.ok(ivJsx.includes('contrastFrame={block.hook_contrast_frame || null}'), 'Opening contrast frame forwarded to IllustrationMotif');
+
+  // 3) LongHairGlassesCharacterSvg has zero detached floating icons (no floating gear/bullseye, no floating checkmark, no chest orb, no hair dashed circle)
+  const lhStart = vecJsx.indexOf('export const LongHairGlassesCharacterSvg =');
+  const lhEnd = vecJsx.indexOf('export const IllustrationMotif =');
+  const lhSrc = vecJsx.slice(lhStart, Math.min(lhEnd, lhStart + 14000));
+  assert.equal(lhSrc.includes('r={82 + Math.sin(t * 1.8) * 10}'), false, 'Detached dashed halo ring over character hair removed');
+  assert.equal(lhSrc.includes('fill="#10B981" opacity="0.24"'), false, 'Detached green checkmark icon next to hand removed');
+  assert.equal(lhSrc.includes('r={26 + Math.sin(t * 2.2) * 8}'), false, 'Detached glowing orb over chest removed');
+  assert.equal(lhSrc.includes('cx="362"'), false, 'Detached yellow finger tip dot removed');
+
+  // 4) Block-scoped Latin guard blocks latin_scroll on Block 3 ("warm and pleasant") even when Block 1 mentions Latin
+  assert.equal(
+    visualStoryboard.isSubjectOffTopicForDomain('latin_scroll', 'By the seventeen-hundreds, nice settled into warm and pleasant.', 'The word entered English from Latin nescius.'),
+    true,
+    'latin_scroll is strictly rejected on a block that does not mention Latin/etymology'
+  );
+  assert.equal(
+    visualStoryboard.isSubjectOffTopicForDomain('latin_scroll', 'The word entered English from Latin nescius, meaning ignorant.', 'The word entered English from Latin nescius.'),
+    false,
+    'latin_scroll is allowed on the block that actually speaks about Latin nescius'
+  );
+
+  // 5) Chronological stage ordering on Block 2 (foolish -> fussy -> precise -> refined) and zero latin_scroll leak on Block 3
+  const testSb = {
+    version: '1.0',
+    visual_style: 'v2_instant',
+    topic: 'Calling someone nice today is polite, yet centuries ago it was a sharp insult.',
+    channel: 'chaos',
+    hero_word: 'nice',
+    hook_visual: 'a_split_screen_comparing_a_modern_smile_with_a_s',
+    lang: 'en',
+    source: 'gemini_multipass',
+    blocks: [
+      {
+        index: 0,
+        start_sec: 0,
+        end_sec: 4.8,
+        duration_sec: 4.8,
+        text_layers: { top_text: 'SAHNE 1', spoken_line: 'Calling someone nice today is polite, yet centuries ago it was a sharp insult!' },
+        instant_visuals: [{ trigger_phrase: 'polite', visual_type: 'svg_metaphor', visual_subject: 'thumbs_up', action: 'tap_ripple', enter_ratio: 0, exit_ratio: 1 }],
+        emphasis: { highlight_words: ['polite', 'sharp insult'], highlight_count: 2, style: 'color_pop' },
+        word_timings: [
+          { word: 'Calling', localStart: 0.05 }, { word: 'someone', localStart: 0.3 }, { word: 'nice', localStart: 0.6 },
+          { word: 'today', localStart: 0.9 }, { word: 'is', localStart: 1.2 }, { word: 'polite,', localStart: 1.5 },
+          { word: 'yet', localStart: 2.3 }, { word: 'centuries', localStart: 2.6 }, { word: 'ago', localStart: 3.1 },
+          { word: 'it', localStart: 3.4 }, { word: 'was', localStart: 3.6 }, { word: 'a', localStart: 3.8 },
+          { word: 'sharp', localStart: 4.0 }, { word: 'insult!', localStart: 4.3 }
+        ]
+      },
+      {
+        index: 1,
+        start_sec: 4.8,
+        end_sec: 12.0,
+        duration_sec: 7.2,
+        text_layers: { top_text: 'Chronological Shift', spoken_line: 'Over centuries, foolish shifted to overly fussy, then to finely precise, and finally to refined.' },
+        instant_visuals: [
+          { trigger_phrase: 'foolish', visual_type: 'svg_metaphor', visual_subject: 'foolish_icon', action: 'tap_ripple', enter_ratio: 0.1, exit_ratio: 0.4 },
+          { trigger_phrase: 'refined', visual_type: 'svg_metaphor', visual_subject: 'refined_icon', action: 'write_stroke', enter_ratio: 0.7, exit_ratio: 1.0 }
+        ],
+        emphasis: { highlight_words: ['foolish', 'fussy', 'precise', 'refined'], highlight_count: 4, style: 'color_pop' }
+      },
+      {
+        index: 2,
+        start_sec: 12.0,
+        end_sec: 17.8,
+        duration_sec: 5.8,
+        text_layers: { top_text: 'SAHNE 4', spoken_line: 'By the seventeen-hundreds, its harsh edge vanished and nice settled into warm and pleasant.' },
+        instant_visuals: [
+          { trigger_phrase: 'harsh edge vanished', visual_type: 'svg_metaphor', visual_subject: 'sharp_edge_softening', action: 'tap_ripple', enter_ratio: 0, exit_ratio: 0.5 },
+          { trigger_phrase: 'and pleasant.', visual_type: 'svg_metaphor', visual_subject: 'latin_scroll', action: 'swoosh_enter', enter_ratio: 0.7, exit_ratio: 1.0 }
+        ],
+        emphasis: { highlight_words: ['harsh', 'warm', 'pleasant'], highlight_count: 3, style: 'scale_pulse' }
+      }
+    ]
+  };
+  const props = remotionRenderer.buildRemotionProps(testSb, { channel: 'chaos', lang: 'en', visualVersion: 'v2' });
+  // Opening contrast frame snaps right onto "yet" (~2.3s = 69 frames)
+  assert.ok(props.blocks[0].hook_contrast_frame >= 60 && props.blocks[0].hook_contrast_frame <= 78, `Opening contrast frame (${props.blocks[0].hook_contrast_frame}) locks to "yet" pivot`);
+  // Block 1 (Over centuries) cues stay strictly chronological: foolish -> fussy -> precise -> refined
+  const evoTrigs = props.blocks[1].instantVisuals.map((c) => c.trigger_phrase.toLowerCase());
+  assert.deepEqual(evoTrigs, ['foolish', 'fussy', 'precise', 'refined'], `Chronological stage order preserved: [${evoTrigs.join(' -> ')}]`);
+  // Block 2 ("warm and pleasant") strips leaked latin_scroll completely
+  const warmSubjs = props.blocks[2].instantVisuals.map((c) => c.visual_subject);
+  assert.equal(warmSubjs.includes('latin_scroll'), false, `latin_scroll must be removed from "warm and pleasant" block, got [${warmSubjs.join(', ')}]`);
 });

@@ -306,10 +306,12 @@ const CharacterGuideSightline = ({ charRect, targetRect, age, accent, hlBg }) =>
 
 const resolveVisualFamilyKey = (subject) => {
   const s = String(subject || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
-  if (/(foolish|fussy|precise|refined|evolution path|semantic evolution|semantic shift)/.test(s)) return 'semantic_evolution';
-  if (/(latin scroll|latin root|nescius|etymolog)/.test(s)) return 'latin_etymology';
-  if (/(sharp edge softening|edge to warmth|harsh edge)/.test(s)) return 'edge_softening';
+  if (/(foolish|fussy|precise|refined|evolution path|evolution timeline|semantic evolution|semantic shift|chronological)/.test(s)) return 'semantic_evolution';
+  if (/(latin scroll|latin root|manuscript scroll|nescius|ignorant|etymolog)/.test(s)) return 'latin_etymology';
+  if (/(sharp edge softening|edge to warmth|harsh edge|smooth transition)/.test(s)) return 'edge_softening';
+  if (/(speech bubble|warm compliment|compliment|thumbs up)/.test(s)) return 'closing_compliment';
   if (/(dagger.*smile|smile.*dagger)/.test(s)) return 'dagger_to_smile';
+  if (/(clock|1700s?|1800s?|1600s?)/.test(s)) return 'era_clock';
   return s || 'focus';
 };
 
@@ -476,9 +478,8 @@ export const InstantVisualScene = ({
       extrapolateRight: 'clamp'
     })
     : 1.0;
-  const effectiveCharPose = poseBoostOffset > 0 && tempoPacingOn
-    ? guidePoses[(activeIdx + poseBoostOffset + (block.index || 0)) % guidePoses.length]
-    : charPose;
+  // Karakter pozu aktif kavrama göre sakin ve doğal seçilir (her 0.25s microEvent'te kopuk el zıplaması yapmaz)
+  const effectiveCharPose = charPose;
 
   return (
     <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: blockFontFamily }}>
@@ -536,9 +537,10 @@ export const InstantVisualScene = ({
                 maxWidth: '94%',
                 padding: '9px 24px',
                 borderRadius: 999,
-                background: block.card_color || (isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.96)'),
-                border: `2.5px solid ${accent}66`,
-                color: textColor,
+                // Koyu temada beyaz üzerine beyaz (boş kutu) hatasını kesin engelle: kontrast daima >= 12:1
+                background: isDark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.96)',
+                border: `2.5px solid ${accent}88`,
+                color: isDark ? '#F8FAFC' : '#0F172A',
                 fontSize: fitLineFontPx(sceneTitleText, 740, 36, 22),
                 fontWeight: 900,
                 letterSpacing: '0.04em',
@@ -585,13 +587,13 @@ export const InstantVisualScene = ({
                 : `linear-gradient(160deg, rgba(255, 255, 255, 0.94) 0%, ${accent}1A 100%)`,
               border: `4px solid ${accent}88`,
               boxShadow: `0 28px 66px rgba(2, 6, 23, ${isDark ? 0.54 : 0.16})`,
-              padding: '44px 36px 28px',
+              padding: '38px 36px 28px',
               boxSizing: 'border-box',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 20,
+              justifyContent: 'center',
+              gap: 34,
               transform: `scale(${(slowStagePush * punchScale).toFixed(3)})`,
               zIndex: 9
             }}
@@ -659,27 +661,41 @@ export const InstantVisualScene = ({
                 });
               })()}
             </div>
-            <div style={{ width: '88%', height: 500, position: 'relative', flexShrink: 0 }}>
-              <IllustrationMotif
-                motif={block.hook_visual || (activeCue && activeCue.visual_subject) || 'battery_charge'}
-                frame={frame}
-                fps={fps}
-                accent={accent}
-                secondary={secondary}
-                emotion={charEmotion}
-                pose={effectiveCharPose}
-                characterVariant={charVariant}
-                statNumber={block.spoken_number || null}
-                visualGoal={block.visual_goal || ''}
-                subjectLabel={(activeCue && (activeCue.trigger_phrase || activeCue.callout_text)) || ''}
-                spokenLine={block.spoken_line || block.hook_text || ''}
-                bodyText={block.body_text || ''}
-                highlightWords={block.highlight_words || []}
-                activeStageIndex={activeIdx}
-                totalStages={cues.length}
-                triggerPhrase={(activeCue && activeCue.trigger_phrase) || ''}
-                durationInFrames={block.durationInFrames || 120}
-              />
+            <div style={{ width: '92%', height: 540, position: 'relative', flexShrink: 0 }}>
+              {(() => {
+                // Açılış cümlesinde iki kutuplu karşıtlık (ör. polite vs sharp insult) varsa
+                // kırpılmış hook_visual yüzünden 5 sn tek bir sabit gülen yüze takılı kalma!
+                const rawHookMotif = String(block.hook_visual || '').trim();
+                const hookSpokenLow = `${block.spoken_line || ''} ${block.hook_text || ''} ${block.visual_goal || ''}`.toLowerCase();
+                const hasPoliteInsultContrast = /\b(polite|smile|compliment|warm)\b/.test(hookSpokenLow) && /\b(insult|dagger|sharp|harsh|foolish)\b/.test(hookSpokenLow);
+                const effectiveHookMotif = hasPoliteInsultContrast
+                  ? 'dagger_to_smile'
+                  : (rawHookMotif || (activeCue && activeCue.visual_subject) || 'battery_charge');
+                return (
+                  <IllustrationMotif
+                    motif={effectiveHookMotif}
+                    frame={frame}
+                    fps={fps}
+                    accent={accent}
+                    secondary={secondary}
+                    emotion={charEmotion}
+                    pose={effectiveCharPose}
+                    characterVariant={charVariant}
+                    statNumber={block.spoken_number || null}
+                    visualGoal={block.visual_goal || ''}
+                    subjectLabel={(activeCue && (activeCue.trigger_phrase || activeCue.callout_text)) || ''}
+                    spokenLine={block.spoken_line || block.hook_text || ''}
+                    bodyText={block.body_text || ''}
+                    highlightWords={block.highlight_words || []}
+                    activeStageIndex={activeIdx}
+                    totalStages={cues.length}
+                    triggerPhrase={(activeCue && activeCue.trigger_phrase) || ''}
+                    durationInFrames={block.durationInFrames || 120}
+                    contrastFrame={block.hook_contrast_frame || null}
+                    isLastBlock={Boolean(block.isLast)}
+                  />
+                );
+              })()}
             </div>
           </div>
         ) : isActiveDataVisual ? (
@@ -932,6 +948,8 @@ export const InstantVisualScene = ({
                       totalStages={cues.length}
                       triggerPhrase={node.trigger_phrase || ''}
                       durationInFrames={block.durationInFrames || 120}
+                      contrastFrame={block.hook_contrast_frame || null}
+                      isLastBlock={Boolean(block.isLast)}
                     />
                   </div>
 

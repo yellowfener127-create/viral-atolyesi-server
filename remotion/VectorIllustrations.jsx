@@ -1084,81 +1084,51 @@ export const LongHairGlassesCharacterSvg = ({
           )}
         </g>
 
-        {/* Right / Foreground Arm — 6 Expressive Poses */}
+        {/* Right / Foreground Arm — Doğal, anatomik bağlı ve kopuk/havada uçan süs ikonları OLMAYAN anlatıcı hareketleri */}
         {pose === 'point_side' && (
           <g>
-            <path d={`M 258 196 Q 298 186 326 ${(168 + handWave * 0.6).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="23" strokeLinecap="round" />
-            <circle cx="330" cy={166 + handWave * 0.6} r="14.5" fill="url(#lhSkinGrad)" />
-            <line x1="336" y1={164 + handWave * 0.6} x2="356" y2={156 + handWave * 0.6} stroke="#F6CEB2" strokeWidth="8" strokeLinecap="round" />
-            <circle cx="362" cy={154 + handWave * 0.6} r={5 + Math.sin(t * 6) * 2} fill="#FDE047" />
+            {/* Üstteki görsel sahneye doğru yumuşakça yükselen işaret hareketi (boşluğa uzanan sarı nokta yok) */}
+            <path d={`M 258 196 Q 294 176 312 ${(146 + handWave * 0.45).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <circle cx="315" cy={140 + handWave * 0.45} r="13.5" fill="url(#lhSkinGrad)" />
+            <line x1="316" y1={132 + handWave * 0.45} x2="320" y2={114 + handWave * 0.45} stroke="#F6CEB2" strokeWidth="7" strokeLinecap="round" />
           </g>
         )}
         {pose === 'amazed_raise' && (
           <g>
-            <path d={`M 258 194 Q 306 166 316 ${(112 - handWave * 0.7).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="23" strokeLinecap="round" />
-            <circle cx="316" cy={104 - handWave * 0.7} r="14.5" fill="url(#lhSkinGrad)" />
-            <line x1="324" y1={94 - handWave * 0.7} x2="332" y2={82 - handWave * 0.7} stroke="#F6CEB2" strokeWidth="5.5" strokeLinecap="round" />
-            <line x1="314" y1={90 - handWave * 0.7} x2="316" y2={76 - handWave * 0.7} stroke="#F6CEB2" strokeWidth="5.5" strokeLinecap="round" />
+            <path d={`M 258 194 Q 302 168 310 ${(120 - handWave * 0.55).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <circle cx="310" cy={114 - handWave * 0.55} r="13.5" fill="url(#lhSkinGrad)" />
+            <line x1="316" y1={105 - handWave * 0.55} x2="322" y2={95 - handWave * 0.55} stroke="#F6CEB2" strokeWidth="5.2" strokeLinecap="round" />
+            <line x1="308" y1={102 - handWave * 0.55} x2="310" y2={90 - handWave * 0.55} stroke="#F6CEB2" strokeWidth="5.2" strokeLinecap="round" />
           </g>
         )}
         {pose === 'thinking_chin' && (
           <g>
-            <path d={`M 254 198 Q 280 222 218 ${(152 + Math.sin(t * 2.4) * 3).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
-            <circle cx="212" cy={148 + Math.sin(t * 2.4) * 3} r="13.5" fill="url(#lhSkinGrad)" />
-            <line x1="208" y1={144 + Math.sin(t * 2.4) * 3} x2="196" y2={140 + Math.sin(t * 2.4) * 3} stroke="#F6CEB2" strokeWidth="6.5" strokeLinecap="round" />
+            {/* El ağzı kapatmadan çenenin altında doğal şekilde durur */}
+            <path d={`M 254 198 Q 278 220 222 ${(166 + Math.sin(t * 2.2) * 2.5).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <circle cx="216" cy={164 + Math.sin(t * 2.2) * 2.5} r="13" fill="url(#lhSkinGrad)" />
           </g>
         )}
         {pose === 'calm_chest' && (
           <g>
-            <path d={`M 256 196 Q 272 238 206 ${(212 + Math.sin(t * 2.0) * 4).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
-            <ellipse cx="198" cy={210 + Math.sin(t * 2.0) * 4} rx="16" ry="12.5" fill="url(#lhSkinGrad)" />
-            <circle cx="198" cy="210" r={26 + Math.sin(t * 2.2) * 8} fill="none" stroke="#FDE047" strokeWidth="3" opacity="0.45" />
+            {/* Göğüste havada yüzen sarı halka / kesikli daire YOK — doğal sakin duruş */}
+            <path d={`M 256 196 Q 272 234 214 ${(214 + Math.sin(t * 2.0) * 3).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <ellipse cx="206" cy={213 + Math.sin(t * 2.0) * 3} rx="15" ry="11.5" fill="url(#lhSkinGrad)" />
           </g>
         )}
         {pose === 'explain_open' && (
           <g>
-            <path d={`M 260 198 Q 304 206 322 ${(178 + handWave * 0.8).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="23" strokeLinecap="round" />
-            <ellipse cx="328" cy={174 + handWave * 0.8} rx="16.5" ry="11.5" fill="url(#lhSkinGrad)" transform={`rotate(18 328 ${(174 + handWave * 0.8).toFixed(1)})`} />
+            <path d={`M 260 198 Q 302 204 318 ${(178 + handWave * 0.65).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <ellipse cx="324" cy={174 + handWave * 0.65} rx="15.5" ry="11" fill="url(#lhSkinGrad)" transform={`rotate(16 324 ${(174 + handWave * 0.65).toFixed(1)})`} />
           </g>
         )}
         {pose === 'approve_nod' && (
           <g>
-            <path d={`M 258 196 Q 294 186 314 ${(152 + handWave * 0.5).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
-            <circle cx="318" cy={145 + handWave * 0.5} r="14.5" fill="url(#lhSkinGrad)" />
-            <path d={`M 318 ${(138 + handWave * 0.5).toFixed(1)} L 318 ${(118 + handWave * 0.5).toFixed(1)}`} stroke="#F6CEB2" strokeWidth="8.5" strokeLinecap="round" />
-            <circle cx="336" cy={124 + handWave * 0.5} r="15" fill="#10B981" opacity="0.24" />
-            <polyline points={`329,${(124 + handWave * 0.5).toFixed(1)} 334,${(130 + handWave * 0.5).toFixed(1)} 344,${(118 + handWave * 0.5).toFixed(1)}`} fill="none" stroke="#34D399" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Havada kopuk yeşil tik rozeti YOK — temiz doğal anlatım eli */}
+            <path d={`M 258 196 Q 294 186 312 ${(158 + handWave * 0.45).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <ellipse cx="318" cy={154 + handWave * 0.45} rx="15" ry="11" fill="url(#lhSkinGrad)" transform={`rotate(-14 318 ${(154 + handWave * 0.45).toFixed(1)})`} />
           </g>
         )}
       </g>
-
-      {/* Subtle emotion micro-accent near head */}
-      {(emotion === 'amazed' || pose === 'amazed_raise') && (
-        <g opacity={0.75 + 0.25 * Math.sin(t * 7)}>
-          <line x1="278" y1="50" x2="298" y2="36" stroke="#FDE047" strokeWidth="5.5" strokeLinecap="round" />
-          <line x1="284" y1="72" x2="306" y2="70" stroke={accent} strokeWidth="5" strokeLinecap="round" />
-          <line x1="264" y1="32" x2="276" y2="14" stroke={secondary} strokeWidth="5" strokeLinecap="round" />
-        </g>
-      )}
-      {(pose === 'thinking_chin' || emotion === 'curious') && (
-        <g transform={`translate(280, ${(52 + Math.sin(t * 3.4) * 5).toFixed(1)})`}>
-          <circle cx="0" cy="0" r="20" fill="#FDE047" opacity="0.22" />
-          <circle cx="0" cy="0" r="11" fill="#FDE047" />
-          <circle cx="0" cy="0" r="4.5" fill="#0F172A" />
-        </g>
-      )}
-      {(pose === 'calm_chest' || emotion === 'calm') && (
-        <circle
-          cx="190"
-          cy="102"
-          r={82 + Math.sin(t * 1.8) * 10}
-          fill="none"
-          stroke={accent}
-          strokeWidth="3.5"
-          strokeDasharray="10 10"
-          opacity="0.38"
-        />
-      )}
     </svg>
   );
 };
@@ -3103,10 +3073,12 @@ const CrossedTimerSvg = ({ frame, fps, accent = '#D97706', secondary = '#EF4444'
   );
 };
 
-// Yardımcı: SVG kart içindeki etiketleri asla taşmadan ve kelimeyi ortadan kesmeden 1-3 satıra dengeli böler
+// Yardımcı: SVG kart içindeki etiketleri asla taşmadan, kırpılmadan ve ham virgül/bağlaç parçası basmadan 1-3 satıra dengeli böler
 const wrapSvgLabelLines = (raw, maxCharsPerLine = 15, maxLines = 3) => {
   let clean = String(raw || '')
     .replace(/[_]+/g, ' ')
+    .replace(/[,;:]+/g, ' ')
+    .replace(/^(?:and\s+finally\s+to|then\s+to|and\s+then|yet\s+centuries\s+ago|was\s+used\s+as\s+an?)\s+/i, '')
     .replace(/\s+/g, ' ')
     .trim();
   if (!clean) return ['SCENE'];
@@ -3115,10 +3087,10 @@ const wrapSvgLabelLines = (raw, maxCharsPerLine = 15, maxLines = 3) => {
   if (rawWords.length >= 4 && rawWords[rawWords.length - 1].length <= 2 && !/^(to|vs|in|of|at|on|by|or|is|no|go|up)$/i.test(rawWords[rawWords.length - 1])) {
     rawWords.pop();
   }
-  const filtered = rawWords.length > 4
-    ? rawWords.filter((w, i) => !(i === 0 && /^(a|an|the)$/i.test(w)))
+  const filtered = rawWords.length > 3
+    ? rawWords.filter((w, i) => !(i === 0 && /^(a|an|the|and|then|to|yet|but)$/i.test(w)))
     : rawWords;
-  const words = (filtered.length ? filtered : rawWords).slice(0, 6);
+  const words = (filtered.length ? filtered : rawWords).slice(0, 5);
   const lines = [];
   let cur = '';
   for (const w of words) {
@@ -3144,15 +3116,17 @@ const fitSvgTextPx = (lines, maxWidthPx = 280, maxPx = 30, minPx = 15) => {
   return Math.max(minPx, Math.min(byCount, byWidth));
 };
 
-// 61) Keskin Hançer ↔ Sıcak Gülümseme Karşıtlığı (konuşma sırasıyla senkronize: polite -> insult veya insult -> polite)
-const DaggerToSmileSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B', spokenLine = '', durationInFrames = 120 }) => {
+// 61) Keskin Hançer ↔ Sıcak Gülümseme Karşıtlığı (konuşma sırasıyla ve contrastFrame ile tam senkronize)
+const DaggerToSmileSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B', spokenLine = '', durationInFrames = 120, contrastFrame = null }) => {
   const t = frame / Math.max(1, fps);
   const pop = spring({ frame, fps, config: { damping: 13, stiffness: 150 } });
   const low = String(spokenLine || '').toLowerCase();
   const politeIdx = low.search(/\b(polite|smile|warm|pleasant|compliment)\b/);
   const insultIdx = low.search(/\b(insult|dagger|sharp|harsh)\b/);
   const politeFirst = politeIdx >= 0 && (insultIdx < 0 || politeIdx < insultIdx);
-  const halfPoint = Math.max(24, Math.round((Number(durationInFrames) || 120) * 0.48));
+  const halfPoint = (Number.isFinite(Number(contrastFrame)) && Number(contrastFrame) >= 12)
+    ? Math.round(Number(contrastFrame))
+    : Math.max(24, Math.round((Number(durationInFrames) || 120) * 0.46));
   const secondPhasePop = spring({ frame: Math.max(0, frame - halfPoint), fps, config: { damping: 14, stiffness: 155 } });
   const arrowPop = politeFirst
     ? spring({ frame: Math.max(0, frame - Math.round(halfPoint * 0.72)), fps, config: { damping: 14, stiffness: 165 } })
@@ -3507,31 +3481,61 @@ const SharpEdgeSofteningSvg = ({ frame, fps, accent = '#F97316', secondary = '#F
   );
 };
 
-// 67) Sıcak İltifat & Anlam Tersine Dönüşü (Casual Compliment & Meaning Flip)
-const WarmComplimentSvg = ({ frame, fps, accent = '#F97316', secondary = '#10B981' }) => {
+// 67) Sıcak İltifat & Kapanış Anlam Tersine Dönüşü (oklar yazının ÜSTÜNE BİNMEZ; kapanışta net INSULT ⇄ COMPLIMENT özeti sunar)
+const WarmComplimentSvg = ({ frame, fps, accent = '#F97316', secondary = '#10B981', spokenLine = '', isLastBlock = false }) => {
   const t = frame / Math.max(1, fps);
   const pop = spring({ frame, fps, config: { damping: 13, stiffness: 155 } });
-  const spin = Math.sin(t * 2.2) * 10;
+  const low = String(spokenLine || '').toLowerCase();
+  const isFlipConclusion = isLastBlock || /flip\s+in\s+meaning|centuries[- ]old\s+flip|casual\s+compliment/.test(low);
+
+  if (isFlipConclusion) {
+    const flipPop = spring({ frame: Math.max(0, frame - 8), fps, config: { damping: 14, stiffness: 155 } });
+    return (
+      <svg viewBox="14 10 392 260" width="100%" height="100%">
+        <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+          {/* Üst şerit: Geçmiş (INSULT) */}
+          <rect x="44" y="34" width="332" height="74" rx="22" fill="#FEF2F2" stroke="#EF4444" strokeWidth="4.5" />
+          <text x="116" y="79" textAnchor="middle" fill="#991B1B" fontSize="15" fontWeight="900" letterSpacing="1.8">PAST</text>
+          <line x1="164" y1="50" x2="164" y2="92" stroke="#FCA5A5" strokeWidth="3" />
+          <text x="270" y="80" textAnchor="middle" fill="#DC2626" fontSize="26" fontWeight="900" letterSpacing="1.5">INSULT</text>
+
+          {/* Orta anlam dönüşümü çift yönlü ok rozeti */}
+          <g transform={`translate(210 140) scale(${(0.85 + 0.15 * flipPop).toFixed(3)}) translate(-210 -140)`}>
+            <circle cx="210" cy="140" r="24" fill={accent} stroke="#FFFFFF" strokeWidth="4" />
+            <path d="M 200 134 L 210 124 L 220 134" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M 200 146 L 210 156 L 220 146" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+
+          {/* Alt şerit: Günümüz (COMPLIMENT) */}
+          <g opacity={Math.min(1, flipPop * 1.15)}>
+            <rect x="44" y="172" width="332" height="74" rx="22" fill="#FFF7ED" stroke={accent} strokeWidth="5" />
+            <text x="116" y="217" textAnchor="middle" fill="#9A3412" fontSize="15" fontWeight="900" letterSpacing="1.8">TODAY</text>
+            <line x1="164" y1="188" x2="164" y2="230" stroke="#FDBA74" strokeWidth="3" />
+            <text x="270" y="218" textAnchor="middle" fill="#EA580C" fontSize="22" fontWeight="900" letterSpacing="1.2">COMPLIMENT</text>
+          </g>
+        </g>
+      </svg>
+    );
+  }
 
   return (
     <svg viewBox="16 10 388 260" width="100%" height="100%">
       <g transform={`translate(210 140) scale(${(0.86 + 0.14 * pop).toFixed(3)}) translate(-210 -140)`}>
-        {/* Warm speech bubble */}
+        {/* Geniş, okunaklı, yazıyla çakışmayan konuşma balonu */}
         <path
-          d="M 86 48 H 334 A 34 34 0 0 1 368 82 V 162 A 34 34 0 0 1 334 196 H 212 L 166 232 V 196 H 86 A 34 34 0 0 1 52 162 V 82 A 34 34 0 0 1 86 48 Z"
+          d="M 80 42 H 340 A 34 34 0 0 1 374 76 V 164 A 34 34 0 0 1 340 198 H 212 L 166 234 V 198 H 80 A 34 34 0 0 1 46 164 V 76 A 34 34 0 0 1 80 42 Z"
           fill="#FFFFFF"
           stroke={accent}
           strokeWidth="5.5"
           strokeLinejoin="round"
         />
-        {/* Reversible meaning-flip curved arrows around radiant star/heart */}
-        <g transform={`rotate(${spin.toFixed(1)} 210 122)`}>
-          <path d="M 156 112 A 54 54 0 0 1 258 100" fill="none" stroke={accent} strokeWidth="6" strokeLinecap="round" />
-          <polyline points="248,88 262,102 246,110" fill="none" stroke={accent} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M 264 132 A 54 54 0 0 1 162 144" fill="none" stroke={secondary} strokeWidth="6" strokeLinecap="round" />
-          <polyline points="172,156 158,142 174,134" fill="none" stroke={secondary} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-        <text x="210" y="131" textAnchor="middle" fill="#18181B" fontSize="28" fontWeight="900" letterSpacing="2">“NICE”</text>
+        {/* Üst ve alt oklar metin pill'inden tamamen ayrı (sıfır çakışma) */}
+        <path d="M 148 76 Q 210 56 272 76" fill="none" stroke={accent} strokeWidth="5" strokeLinecap="round" />
+        <polyline points="262,66 274,76 260,82" fill="none" stroke={accent} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="122" y="96" width="176" height="48" rx="24" fill="#FFF7ED" stroke={accent} strokeWidth="3" />
+        <text x="210" y="129" textAnchor="middle" fill="#18181B" fontSize="26" fontWeight="900" letterSpacing="2">“NICE”</text>
+        <path d="M 272 164 Q 210 184 148 164" fill="none" stroke={secondary} strokeWidth="5" strokeLinecap="round" />
+        <polyline points="158,174 146,164 160,158" fill="none" stroke={secondary} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       </g>
     </svg>
   );
@@ -3539,31 +3543,36 @@ const WarmComplimentSvg = ({ frame, fps, accent = '#F97316', secondary = '#10B98
 
 // Dinamik konu görseli: Bilinmeyen/yeni Gemini öğelerinde asla sabit prizma/dişli/pusula çizmez;
 // sahnedeki aktif motif adına göre benzersiz çizim seçer (tüm bloğa aynı diyagramı kopyalamaz).
-const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, triggerPhrase = '', durationInFrames = 120, frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
+const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
   const motifClean = String(motif || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
   const focusHint = `${motifClean} ${subjectLabel || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
   const combined = `${motifClean} ${visualGoal || ''} ${subjectLabel || ''} ${bodyText || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
+  const spokenLow = String(spokenLine || '').toLowerCase();
 
   // 1) Önce aktif öğenin KENDİ adına (motifClean) göre somut çizim seç — aynı bloktaki farklı öğeleri tek diyagrama kopyalama!
   if (/\b(clock|1700s?|1800s?|1600s?|century|centuries)\b/i.test(motifClean)) {
     return <EraClockSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} motif={motif} />;
   }
-  if (/(dagger.*smile|smile.*dagger|insult.*polite|polite.*insult|sharp\s+insult.*smile)/i.test(motifClean)) {
-    return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} durationInFrames={durationInFrames} />;
+  if (/(dagger.*smile|smile.*dagger|insult.*polite|polite.*insult|sharp\s+insult.*smile|split\s+screen\s+comparing)/i.test(motifClean)) {
+    return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} durationInFrames={durationInFrames} contrastFrame={contrastFrame} />;
   }
-  if (/\b(latin\s*scroll|latin\s*root|nescius|etymolog|entered\s+english)\b/i.test(motifClean)) {
-    return <LatinScrollEtymologySvg frame={frame} fps={fps} accent={accent} secondary={secondary} bodyText={bodyText} spokenLine={spokenLine} />;
+  if (/\b(latin\s*scroll|latin\s*root|manuscript\s*scroll|nescius|ignorant|etymolog|entered\s+english)\b/i.test(motifClean)) {
+    // Yalnızca bu sahnede gerçekten Latince / etimoloji / parşömen anlatılıyorsa parşömen çiz (asla "warm and pleasant" sahnesine basma!)
+    if (!spokenLow || /\b(latin|nescius|etymolog|root|scroll|manuscript|ignorant|entered\s+english)\b|latince|etimoloji/i.test(spokenLow)) {
+      return <LatinScrollEtymologySvg frame={frame} fps={fps} accent={accent} secondary={secondary} bodyText={bodyText} spokenLine={spokenLine} />;
+    }
+    return <SmileEmblemSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/\b(semantic\s*evolution|evolution\s*path|foolish|refined|fussy|precise|semantic\s*shift)\b/i.test(motifClean)) {
+  if (/\b(semantic\s*evolution|evolution\s*path|evolution\s*timeline|chronological|foolish|refined|fussy|precise|semantic\s*shift)\b/i.test(motifClean)) {
     return <SemanticEvolutionPathSvg frame={frame} fps={fps} accent={accent} secondary={secondary} highlightWords={highlightWords} spokenLine={spokenLine} activeStageIndex={activeStageIndex} triggerPhrase={triggerPhrase || motifClean} />;
   }
-  if (/\b(sharp\s*edge\s*softening|edge\s*to\s*warmth|harsh\s*edge|soften|warm\s*and\s*pleasant)\b/i.test(motifClean)) {
+  if (/\b(sharp\s*edge\s*softening|edge\s*to\s*warmth|smooth\s*transition|harsh\s*edge|soften|warm\s*and\s*pleasant)\b/i.test(motifClean)) {
     return <SharpEdgeSofteningSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} />;
   }
-  if (/\b(thumbs\s*up|warm\s*compliment|compliment|meaning\s*flip|flip\s*in\s*meaning|speech\s*bubble)\b/i.test(motifClean)) {
-    return <WarmComplimentSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  if (/\b(thumbs\s*up|warm\s*compliment|compliment|meaning\s*flip|flip\s*in\s*meaning|speech\s*bubble|flip)\b/i.test(motifClean)) {
+    return <WarmComplimentSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} isLastBlock={isLastBlock} />;
   }
-  if (/\b(smile|warm\s*smile|polite)\b/i.test(motifClean)) {
+  if (/\b(smile|warm\s*smile|polite|pleasant|warm)\b/i.test(motifClean)) {
     return <SmileEmblemSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
   if (/\b(dagger|sharp\s*insult|insult)\b/i.test(motifClean)) {
@@ -3631,10 +3640,10 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120 }) => {
+export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false }) => {
   switch (motif) {
     case 'dagger_to_smile':
-      return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} durationInFrames={durationInFrames} />;
+      return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} durationInFrames={durationInFrames} contrastFrame={contrastFrame} />;
     case 'smile':
     case 'smile_icon':
       return <SmileEmblemSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
@@ -3643,18 +3652,24 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
       return <DaggerInsultSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'latin_scroll':
     case 'latin_root':
+    case 'manuscript_scroll':
+      if (spokenLine && !/\b(latin|nescius|etymolog|root|scroll|manuscript|ignorant|entered\s+english)\b|latince|etimoloji/i.test(String(spokenLine))) {
+        return <SmileEmblemSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+      }
       return <LatinScrollEtymologySvg frame={frame} fps={fps} accent={accent} secondary={secondary} bodyText={bodyText} spokenLine={spokenLine} />;
     case 'semantic_evolution':
     case 'evolution_path':
+    case 'evolution_timeline':
       return <SemanticEvolutionPathSvg frame={frame} fps={fps} accent={accent} secondary={secondary} highlightWords={highlightWords} spokenLine={spokenLine} activeStageIndex={activeStageIndex} triggerPhrase={triggerPhrase} />;
     case 'clock_1700s':
       return <EraClockSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} motif={motif} />;
     case 'sharp_edge_softening':
     case 'edge_to_warmth':
+    case 'smooth_transition_graphic':
       return <SharpEdgeSofteningSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} />;
     case 'warm_compliment':
     case 'thumbs_up':
-      return <WarmComplimentSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+      return <WarmComplimentSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} isLastBlock={isLastBlock} />;
     case 'goldfish_swim':
       return <GoldfishSwimSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'goldfish_lever':
@@ -3787,6 +3802,8 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
           activeStageIndex={activeStageIndex}
           triggerPhrase={triggerPhrase}
           durationInFrames={durationInFrames}
+          contrastFrame={contrastFrame}
+          isLastBlock={isLastBlock}
           frame={frame}
           fps={fps}
           accent={accent}
