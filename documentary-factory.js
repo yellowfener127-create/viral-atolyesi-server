@@ -1558,9 +1558,13 @@ async function fitNarration(ffmpegPath, ffprobePath, src, words, text, dest, opt
   const spoken = (words && words.length) ? words : evenWordCues(text, rawDur);
   const first = Math.max(0, Number(spoken[0].start) || 0);
   const keepOpeningPause = !!(options && options.keepOpeningPause);
-  const lead = keepOpeningPause ? 0 : Math.max(0, first - 0.015);
+  // İlk hece / sert ünsüz kırpılmasını önlemek için konuşmadan önce 50ms doğal pay koru;
+  // ses 0.00s'de hemen başlıyorsa atempo + MP3 kodlama gecikmesine karşı 35ms temiz giriş tamponu ekle.
+  const lead = keepOpeningPause ? 0 : Math.max(0, first - 0.050);
+  const naturalLeadRoom = Math.max(0, first - lead);
+  const prePadSec = (!keepOpeningPause && naturalLeadRoom < 0.035) ? Math.round((0.035 - naturalLeadRoom) * 1000) / 1000 : 0;
   const lastEnd = Number(spoken[spoken.length - 1].end);
-  const tailPad = (options && Number.isFinite(Number(options.tailPadSec))) ? Number(options.tailPadSec) : 0.06;
+  const tailPad = (options && Number.isFinite(Number(options.tailPadSec))) ? Number(options.tailPadSec) : 0.085;
   const tail = Math.min(rawDur, Math.max(lead + 0.35, (Number.isFinite(lastEnd) ? lastEnd : rawDur) + tailPad));
   const rawBoost = Number(options && options.tempoBoost);
   const boost = (Number.isFinite(rawBoost) && rawBoost > 1.005) ? Math.min(1.25, rawBoost) : 1;
@@ -1568,6 +1572,10 @@ async function fitNarration(ffmpegPath, ffprobePath, src, words, text, dest, opt
     `atrim=start=${lead.toFixed(3)}:end=${tail.toFixed(3)}`,
     'asetpts=PTS-STARTPTS'
   ];
+  if (prePadSec > 0) {
+    const padMs = Math.round(prePadSec * 1000);
+    afParts.push(`adelay=${padMs}|${padMs}`);
+  }
   if (boost > 1) afParts.push(`atempo=${boost.toFixed(3)}`);
   afParts.push('aresample=44100:first_pts=0');
   await runFfmpeg(ffmpegPath, [
@@ -1580,10 +1588,9 @@ async function fitNarration(ffmpegPath, ffprobePath, src, words, text, dest, opt
   if (!(duration > 0.25)) throw new DocumentaryError('Sahne sesi kesilemedi.');
   const shifted = spoken.map((item) => ({
     word: item.word,
-    start: Math.max(0, ((Number(item.start) || 0) - lead) / boost),
-    end: Math.max(0.01, ((Number(item.end) || 0) - lead) / boost)
+    start: Math.max(0, (((Number(item.start) || 0) - lead) + prePadSec) / boost),
+    end: Math.max(0.01, (((Number(item.end) || 0) - lead) + prePadSec) / boost)
   }));
-  if (shifted.length && !keepOpeningPause) shifted[0].start = 0;
   return { duration, words: shifted };
 }
 
@@ -1664,14 +1671,22 @@ async function breatheSentences(ffmpegPath, ffprobePath, src, words, narration, 
   const filters = [`[0:a]asplit=${spans.length}${spans.map((_, i) => `[s${i}]`).join('')}`];
   let from = 0;
   let shift = 0;
+  const srcDur = await probeDurationSec(ffprobePath, src);
   spans.forEach((span, i) => {
     let pause = (Number(span.pause) || 0) * pauseScale;
     if (maxPauseSec != null) pause = Math.min(pause, maxPauseSec);
     pause = Math.round(pause * 1000) / 1000;
-    const begin = i === 0 ? Math.min(from, Number(span.start) || 0) : Math.max(from, Number(span.start) || from);
-    const end = Math.max(begin + 0.05, span.end);
+    const nextSpan = spans[i + 1] || null;
+    // İlk cümlede 0.00s giriş tamponunu koru; sonraki cümlelerde ilk heceyi kesmemek için 40ms ön pay bırak
+    const rawStart = Number(span.start) || from;
+    const begin = i === 0 ? 0 : Math.max(from, rawStart - 0.040);
+    const maxSafeEnd = nextSpan
+      ? Math.max(span.end, (Number(nextSpan.start) || span.end) - 0.035)
+      : (srcDur > 0 ? srcDur : span.end + 0.060);
+    const end = Math.max(begin + 0.05, Math.min(maxSafeEnd, span.end + 0.045));
+    const microFade = i > 0 ? ',afade=t=in:st=0:d=0.006' : '';
     filters.push(
-      `[s${i}]atrim=start=${begin.toFixed(3)}:end=${end.toFixed(3)},asetpts=PTS-STARTPTS,apad=pad_dur=${pause.toFixed(3)}[p${i}]`
+      `[s${i}]atrim=start=${begin.toFixed(3)}:end=${end.toFixed(3)},asetpts=PTS-STARTPTS${microFade},apad=pad_dur=${pause.toFixed(3)}[p${i}]`
     );
     const delta = shift - begin;
     for (let w = span.fromWord; w < span.toWord; w++) {

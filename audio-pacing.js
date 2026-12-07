@@ -91,7 +91,8 @@ function planPauseCompression(words, totalDuration, opts) {
   const before = analyzeAudioPausesAndTail(srcWords, totalDuration);
   const segments = [];
   const nextWords = [];
-  let segStart = Math.max(0, Math.min(Number(srcWords[0].start) || 0, 0.02));
+  // İlk kelimenin önünde en az 50ms doğal giriş payı bırak (ilk hece asla kırpılmasın)
+  let segStart = Math.max(0, (Number(srcWords[0].start) || 0) - 0.05);
   let segWordIndices = [0];
   let outCursor = 0;
   let compressedCount = 0;
@@ -121,12 +122,14 @@ function planPauseCompression(words, totalDuration, opts) {
     const targetGap = sentenceEnd ? targetSent : targetMid;
 
     if (gap > limit) {
-      // Fazla sessizliği kırp: önceki kelimenin sonuna +0.06 sn doğal soluk payı bırak, kalanını targetGap'e ayarla
+      // Fazla sessizliği kırp: önceki kelimenin sonuna +0.06 sn doğal çıkış payı ve
+      // sonraki kelimenin başına -0.045 sn ön pay bırak (ilk hece kırpılmasın!)
       const breathTail = Math.min(0.06, gap * 0.25);
+      const preRoll = Math.min(0.045, Math.max(0.02, gap * 0.22));
       const cutAt = prevEnd + breathTail;
-      const padAfter = Math.max(0.04, targetGap - breathTail);
+      const padAfter = Math.max(0.02, targetGap - breathTail - preRoll);
       flushSegment(cutAt, padAfter);
-      segStart = Math.max(cutAt, curStart - 0.02);
+      segStart = Math.max(cutAt, curStart - preRoll);
       segWordIndices = [i];
       compressedCount++;
     } else {
@@ -188,8 +191,9 @@ async function compressAudioPausesAndTail(ffmpegBin, srcAudio, words, totalDurat
   } else {
     filters.push(`[0:a]asplit=${segs.length}${segs.map((_, i) => `[s${i}]`).join('')}`);
     segs.forEach((s, i) => {
+      const microFade = i > 0 ? ',afade=t=in:st=0:d=0.006' : '';
       filters.push(
-        `[s${i}]atrim=start=${s.start.toFixed(3)}:end=${s.end.toFixed(3)},asetpts=PTS-STARTPTS,apad=pad_dur=${s.padAfter.toFixed(3)}[p${i}]`
+        `[s${i}]atrim=start=${s.start.toFixed(3)}:end=${s.end.toFixed(3)},asetpts=PTS-STARTPTS${microFade},apad=pad_dur=${s.padAfter.toFixed(3)}[p${i}]`
       );
     });
     const fadeStart = Math.max(0, plan.totalDuration - 0.25);

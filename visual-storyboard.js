@@ -89,6 +89,11 @@ const INSTANT_POSITIONS = Object.freeze([
 ]);
 
 const INSTANT_VISUAL_SUBJECTS = Object.freeze([
+  'hand_joint',
+  'synovial_bubbles',
+  'xray_compare',
+  'clinical_study',
+  'calendar_years',
   'octopus_creature',
   'three_hearts',
   'gills_ocean',
@@ -151,6 +156,7 @@ function sanitizeMetaLabel(raw) {
 }
 
 const DOMAIN_SAFE_FALLBACKS = Object.freeze({
+  medical_anatomy: ['hand_joint', 'synovial_bubbles', 'xray_compare', 'clinical_study', 'calendar_years', 'heart_pulse', 'shield_protect', 'comparison_bars'],
   marine_biology: ['octopus_creature', 'three_hearts', 'gills_ocean', 'tentacle_neurons', 'ocean_deep', 'dna_evolution', 'heart_pulse', 'nerve_signal'],
   human_biology: ['brain_signal', 'heart_pulse', 'nerve_signal', 'breath_lungs', 'dna_evolution', 'battery_charge', 'shield_protect', 'scale_balance'],
   nature_science: ['dna_evolution', 'seed_sprout', 'water_molecule', 'ocean_deep', 'shield_protect', 'bee_honey', 'honeycomb', 'eye_perception'],
@@ -178,13 +184,21 @@ const STRICT_LITERAL_SUBJECT_TRIGGERS = Object.freeze({
   octopus_creature: /\b(octopus|octopuses|octopi|cephalopod|squid|tentacle|tentacles|sucker|ink)\b|ahtapot|dokunaç|kafadanbacaklı/i,
   three_hearts: /\b(three\s+hearts?|3\s+hearts?|branchial|systemic\s+heart|octopus|cephalopod)\b|üç\s+kalp|3\s+kalp|ahtapot/i,
   gills_ocean: /\b(gill|gills|underwater|aquatic|marine|fish|octopus|shark|ocean\s+breath)\b|solungaç|deniz\s+altı|ahtapot/i,
-  tentacle_neurons: /\b(tentacle|arms?\s+(?:think|brain|neuron|nerve)|mini[- ]brains?|distributed\s+(?:brain|nerv|neuron)|octopus)\b|dokunaç|kollarındaki\s+sinir|ahtapot/i
+  tentacle_neurons: /\b(tentacle|arms?\s+(?:think|brain|neuron|nerve)|mini[- ]brains?|distributed\s+(?:brain|nerv|neuron)|octopus)\b|dokunaç|kollarındaki\s+sinir|ahtapot/i,
+  hand_joint: /\b(hand|hands|knuckle|knuckles|finger|fingers|joint|joints|arthritis|crack|cracking|cracked|bone|bones)\b|el\b|parmak|eklem|kireçlenme|çıtlat/i,
+  synovial_bubbles: /\b(synovial|joint\s+fluid|gas\s+bubbles?|nitrogen|cavitation|cartilage|fluid|bubbles?|knuckle|joint|pop)\b|sinovyal|eklem\s+sıvı|gaz\s+kabarcı|kabarcık|kıkırdak/i,
+  xray_compare: /\b(x[- ]?ray|radiograph|scan|left\s+hand|right\s+hand|both\s+hands|arthritis|bone|bones|joint|joints|identical|no\s+difference)\b|röntgen|tarama|sol\s+el|sağ\s+el|eklem/i,
+  clinical_study: /\b(doctor|medical|clinical|study|studies|research|experiment|trial|evidence|ig\s+nobel|hospital|patient|scientist)\b|doktor|tıbbi|klinik|araştırma|deney|kanıt/i,
+  calendar_years: /\b(years?|decades?|sixty|60\s+years|lifetime|daily\s+for|calendar|long[- ]term|centur(?:y|ies))\b|yıl|on\s+yıl|altmış|60\s+yıl|takvim/i
 });
 
 function detectTopicDomain(text) {
   const s = String(text || '').toLowerCase();
   if (/\b(octopus|octopuses|cephalopod|squid|tentacle|gill|gills|marine|ocean|deep\s+sea|underwater|whale|shark|coral|jellyfish|sea\s+creature|three\s+hearts)\b|ahtapot|solungaç|dokunaç|okyanus|derin\s+deniz|deniz\s+canlı/i.test(s)) {
     return 'marine_biology';
+  }
+  if (/\b(arthritis|knuckle|knuckles|synovial|joint\s+fluid|x[- ]?ray|radiograph|clinical\s+study|medical\s+fact|cracked\s+only\s+his\s+left\s+hand|grinding\s+bones|cartilage|doctor\s+cracked)\b|kireçlenme|parmak\s+çıtlat|sinovyal|eklem\s+sıvı|röntgen|klinik\s+araştırma/i.test(s)) {
+    return 'medical_anatomy';
   }
   if (/\b(dna|evolution|evolve|species|fossil|bee|honey|plant|tree|photosynthesis|lightning|volcano|earth|nature|animal|insect)\b|evrim|genetik|arı|bal\b|doğa|hayvan|yıldırım|volkan/i.test(s)) {
     return 'nature_science';
@@ -219,8 +233,9 @@ function isSubjectOffTopicForDomain(subject, phrase, fullContext) {
     return true;
   }
   const domain = detectTopicDomain(fullContext || phrase);
-  if (domain === 'marine_biology') {
-    if (['coffee_steam', 'cosmos_space', 'cold_splash', 'megaphone_voice', 'chess_strategy', 'money_growth', 'phone_screen', 'traffic_scene', 'sleep_moon', 'bee_honey', 'honeycomb'].includes(sub)) {
+  if (domain === 'marine_biology' || domain === 'medical_anatomy') {
+    const offList = ['coffee_steam', 'cosmos_space', 'cold_splash', 'megaphone_voice', 'chess_strategy', 'money_growth', 'phone_screen', 'traffic_scene', 'sleep_moon', 'bee_honey', 'honeycomb', 'compass_map', 'mirror_reflection', 'seed_sprout'];
+    if (offList.includes(sub)) {
       return !reqRe || !reqRe.test(combined);
     }
   }
@@ -230,7 +245,7 @@ function isSubjectOffTopicForDomain(subject, phrase, fullContext) {
 function isScientificFactualNoHostTopic(text) {
   const s = String(text || '').toLowerCase();
   if (!s.trim()) return false;
-  return /\b(octopus|octopuses|cephalopod|squid|tentacle|gill|gills|three\s+hearts|deep\s+sea|marine\s+life|evolution|evolved|species|blueprint|anatomy|fossil|dinosaur|volcano|lightning|thunder|ancient\s+tomb|egyptian|roman|medieval|invented|origin\s+of|why\s+do\s+humans|honey\s+never\s+spoils|3,000-year|photosynthesis|black\s+hole|nebula|tectonic)\b|ahtapot|solungaç|üç\s+kalp|derin\s+deniz|evrim|fosil|yıldırım|antik|köken|icat|efsane/i.test(s);
+  return /\b(octopus|octopuses|cephalopod|squid|tentacle|gill|gills|three\s+hearts|deep\s+sea|marine\s+life|evolution|evolved|species|blueprint|anatomy|fossil|dinosaur|volcano|lightning|thunder|ancient\s+tomb|egyptian|roman|medieval|invented|origin\s+of|why\s+do\s+humans|honey\s+never\s+spoils|3,000-year|photosynthesis|black\s+hole|nebula|tectonic|arthritis|knuckle|synovial|x[- ]?ray|clinical\s+study|medical\s+fact)\b|ahtapot|solungaç|üç\s+kalp|derin\s+deniz|evrim|fosil|yıldırım|antik|köken|icat|efsane|kireçlenme|sinovyal|röntgen|parmak\s+çıtlat/i.test(s);
 }
 
 const DEFAULT_PALETTES = Object.freeze({
@@ -539,7 +554,7 @@ function buildBeatMapPrompt(ctx) {
       ? 'STRICT CHARACTER-FREE EVENT ANIMATION MODE: DO NOT include ANY human host, presenter, narrator character, or talking person on screen! Instead, animate the exact concrete physical, scientific, or historical event, mechanism, or cause-and-effect described by EACH spoken sentence directly on stage (e.g., storm clouds charging and striking a tall lightning rod twice, everyday object blueprint transforming into modern item, myth shattering into verified truth).'
       : 'CHARACTER AS MAIN NARRATOR GUIDE: Keep the recurring character actively pointing at, reacting to, and explaining the on-stage visuals — the character is the narrative spine linking ideas together, not a passive decoration.',
     'HOLISTIC CREATIVE FREEDOM (RULE-FLEXING AUTHORITY): You are explicitly empowered to bend or break rigid template patterns (fixed block cadence, symmetric grids, card wrappers, or repetitive formulas) and re-orchestrate the entire video end-to-end whenever the story flows more naturally as one cohesive visual journey. The ONLY hard invariants are crisp non-overlapping subtitles (y=1185..1445) and Reels/Shorts/TikTok safe margins (right >= 120px, bottom >= 470px).',
-    'ZERO OFF-TOPIC VISUALS RULE (MANDATORY ACROSS ALL CHANNELS): Every single visual, icon, diagram, and animation MUST belong strictly to the literal subject of the spoken sentence. NEVER place unrelated filler icons (e.g., coffee_steam, cosmos_space ringed planet, cold_splash snowflake, megaphone_voice, chess_strategy, phone_screen) unless the script literally mentions coffee, space/planets, ice/cold, megaphones, chess, or phones! For marine/octopus/biology/evolution topics use octopus_creature, three_hearts, gills_ocean, tentacle_neurons, ocean_deep, dna_evolution, heart_pulse, nerve_signal.',
+    'ZERO OFF-TOPIC VISUALS RULE (MANDATORY ACROSS ALL CHANNELS): Every single visual, icon, diagram, and animation MUST belong strictly to the literal subject of the spoken sentence. NEVER place unrelated filler icons (e.g., coffee_steam, cosmos_space ringed planet, cold_splash snowflake, megaphone_voice, chess_strategy, phone_screen) unless the script literally mentions coffee, space/planets, ice/cold, megaphones, chess, or phones! For marine/octopus/biology/evolution topics use octopus_creature, three_hearts, gills_ocean, tentacle_neurons, ocean_deep, dna_evolution; for medical/joint/experiment topics use hand_joint, synovial_bubbles, xray_compare, clinical_study, calendar_years.',
     'ZERO META-LABELS & NO WORD-BREAKING RULE: NEVER print artificial labels like "TRIGGER WORD", "KEY WORD", "SENSORY", or "AUTONOMY" on screen. Keep card titles/words crisp so long words never break mid-word across lines.',
     'SECOND-BY-SECOND VISUAL SYNC: Plan exact timed visual beats matching each second of narration so the renderer never has to guess or insert off-topic fallback symbols.',
     'Specify hero_word (the SINGLE core keyword carrying the whole video idea, e.g. "because") and hook_visual (the exact visual subject matching the hook claim — NEVER pick an unrelated decorative motif).',
@@ -589,7 +604,7 @@ function buildBlockDetailPrompt(ctx, visualTheme, block, prevDetail) {
     '5. typography: font_family, title_size (28-46), body_size (22-38), weight (bold|semibold|regular), alignment (left|center), text_color.',
     '6. transition_out: type (cut|fade|dissolve|smoothleft|smoothright|smoothup) and duration_sec (0 to 0.4).',
     isV2
-      ? `7. instant_visuals (CRITICAL FOR VERSION 2 — SECOND-BY-SECOND TOPIC-EXACT BEATS, 3 to 4 connected cues): tie EACH beat to an exact trigger_phrase and exact enter_ratio/exit_ratio (second-by-second timing within ${block.start_sec.toFixed(1)}s-${block.end_sec.toFixed(1)}s). Choose visual_type from (${VISUAL_TYPES.join('|')}) and visual_subject STRICTLY from (${INSTANT_VISUAL_SUBJECTS.join('|')}). ZERO OFF-TOPIC RULE: NEVER pick coffee_steam, cosmos_space, cold_splash, megaphone_voice, chess_strategy, phone_screen, or money_growth unless those literal objects are spoken in the sentence! For octopus/hearts/gills/arms/ocean/evolution use octopus_creature, three_hearts, gills_ocean, tentacle_neurons, ocean_deep, dna_evolution. ALWAYS populate data for data types: every number/percentage/comparison MUST use number_card or compare_bars with real values and <=2-word concrete labels; A/B examples use ab_bubbles; hero_word uses word_card (with sublabel="" — NEVER "TRIGGER WORD" or "KEY WORD" or "SENSORY / AUTONOMY"!). SINGLE-ENTRY PERSISTENCE: set persist_on_stage=true for core concepts; keep micro_events <= 2.5s apart.`
+      ? `7. instant_visuals (CRITICAL FOR VERSION 2 — SECOND-BY-SECOND TOPIC-EXACT BEATS, 3 to 4 connected cues): tie EACH beat to an exact trigger_phrase and exact enter_ratio/exit_ratio (second-by-second timing within ${block.start_sec.toFixed(1)}s-${block.end_sec.toFixed(1)}s). Choose visual_type from (${VISUAL_TYPES.join('|')}) and visual_subject STRICTLY from (${INSTANT_VISUAL_SUBJECTS.join('|')}). ZERO OFF-TOPIC RULE: NEVER pick coffee_steam, cosmos_space, cold_splash, megaphone_voice, chess_strategy, phone_screen, or money_growth unless those literal objects are spoken in the sentence! For octopus/hearts/gills/arms/ocean/evolution use octopus_creature, three_hearts, gills_ocean, tentacle_neurons, ocean_deep, dna_evolution; for hand/knuckle/joint fluid/x-ray/60-year study use hand_joint, synovial_bubbles, xray_compare, clinical_study, calendar_years. ALWAYS populate data for data types: every number/percentage/comparison MUST use number_card (with {value, label, unit}) or compare_bars with real values and <=2-word concrete labels; A/B examples use ab_bubbles; hero_word uses word_card (with sublabel="" — NEVER "TRIGGER WORD" or "KEY WORD" or "SENSORY / AUTONOMY"!). SINGLE-ENTRY PERSISTENCE: set persist_on_stage=true for core concepts; keep micro_events <= 2.5s apart.`
       : `7. instant_visuals (2 to 4 second-by-second topic-exact visual moments): trigger_phrase, visual_type (${VISUAL_TYPES.join('|')}), visual_subject (${INSTANT_VISUAL_SUBJECTS.join('|')}), container_style (${INSTANT_CONTAINER_STYLES.join('|')}), action (${INSTANT_ACTIONS.join('|')}), position (${INSTANT_POSITIONS.slice(0, 7).join('|')}), persist_on_stage, connects_from. ZERO off-topic filler icons and ZERO "TRIGGER WORD" / "KEY WORD" meta labels.`,
     '8. narrative_links: specify carry_from_prev (which prior visual stays on stage), relation_label (brief connector word), character_interaction (how the narrator character points to/explains this visual), and rule_flex_choice (any creative template break used for story cohesion).',
     '9. director_note: one crisp sentence describing the full visual choreography of this time block.',
@@ -1016,6 +1031,11 @@ function inferHookVisual(hookText, explicitHookVisual, topicContext) {
     return exp;
   }
   const s = fullCtx.toLowerCase();
+  if (/\b(x[- ]?ray|radiograph|left\s+and\s+right\s+hand|both\s+hands)\b|röntgen|sol.*sağ\s+el/i.test(s)) return 'xray_compare';
+  if (/\b(synovial|joint\s+fluid|gas\s+bubbles?|cavitation)\b|sinovyal|gaz\s+kabarcı/i.test(s)) return 'synovial_bubbles';
+  if (/\b(knuckle|knuckles|cracked\s+only\s+his\s+left\s+hand|arthritis|left\s+hand|joint\s+crack)\b|parmak\s+çıtlat|eklem\s+kireç/i.test(s)) return 'hand_joint';
+  if (/\b(clinical\s+study|medical\s+research|ig\s+nobel)\b|klinik\s+araştırma/i.test(s)) return 'clinical_study';
+  if (/\b(sixty\s+years|60\s+years|decades?\s+experiment)\b|60\s+yıl|altmış\s+yıl/i.test(s)) return 'calendar_years';
   if (/\b(octopus|octopuses|cephalopod|squid|tentacle)\b|ahtapot|dokunaç/i.test(s)) return 'octopus_creature';
   if (/\b(three\s+hearts?|3\s+hearts?|branchial)\b|üç\s+kalp|3\s+kalp/i.test(s)) return 'three_hearts';
   if (/\b(gill|gills)\b|solungaç/i.test(s)) return 'gills_ocean';
@@ -1132,8 +1152,13 @@ function inferInstantSubject(phrase, fallbackPool, idx, prevSubject, topicContex
   const s = String(phrase || '').toLowerCase();
   const fullCtx = `${phrase || ''} ${topicContext || ''}`;
   let picked = '';
-  // 1) Somut deniz / biyoloji / evrim / anatomi eşleşmeleri (kar tanesi veya kahve fincanı gibi alakasız sembollerden ÖNCE!)
-  if (/\b(three\s+hearts?|3\s+hearts?|branchial|systemic\s+heart)\b|üç\s+kalp|3\s+kalp/i.test(s)) picked = 'three_hearts';
+  // 1) Somut tıbbi / anatomi / deney / deniz / biyoloji / evrim eşleşmeleri (alakasız sembollerden ÖNCE!)
+  if (/\b(x[- ]?ray|radiograph|scan|scans|left\s+and\s+right|both\s+hands|no\s+difference\s+in\s+arthritis|identical\s+joints)\b|röntgen|tarama|sol\s+ve\s+sağ\s+el/i.test(s)) picked = 'xray_compare';
+  else if (/\b(synovial|joint\s+fluid|gas\s+bubbles?|bubbles?\s+form|nitrogen|cavitation|pop\s+comes\s+from|cartilage)\b|sinovyal|eklem\s+sıvı|gaz\s+kabarcı|kabarcık/i.test(s)) picked = 'synovial_bubbles';
+  else if (/\b(knuckle|knuckles|left\s+hand|right\s+hand|cracked|cracking|hand\s+anatomy|arthritis|grinding\s+bones|joint|joints)\b|parmak\s+çıtlat|el\s+eklem|eklem|kireçlenme/i.test(s)) picked = 'hand_joint';
+  else if (/\b(sixty\s+years|60\s+years|every\s+day\s+for|decades?|long[- ]term\s+experiment|years?\s+later|calendar)\b|60\s+yıl|altmış\s+yıl|on\s+yıl|takvim/i.test(s)) picked = 'calendar_years';
+  else if (/\b(clinical|medical\s+fact|research|study|studies|larger\s+studies|doctor|ig\s+nobel|verified|evidence|proved|proves|confirmed)\b|klinik|tıbbi\s+gerçek|araştırma|doktor|kanıt/i.test(s)) picked = 'clinical_study';
+  else if (/\b(three\s+hearts?|3\s+hearts?|branchial|systemic\s+heart)\b|üç\s+kalp|3\s+kalp/i.test(s)) picked = 'three_hearts';
   else if (/\b(gill|gills)\b|solungaç/i.test(s)) picked = 'gills_ocean';
   else if (/\b(tentacle|arms?)\b.*\b(brain|neuron|nerve|think|independent|mini|signal)\b|\b(mini[- ]brains?|distributed\s+(?:brain|nerv|neuron))\b|kollarındaki\s+sinir|dokunaç.*sinir/i.test(s)) picked = 'tentacle_neurons';
   else if (/\b(octopus|octopuses|octopi|cephalopod|squid|tentacle|tentacles|sucker|camouflage)\b|ahtapot|dokunaç|kafadanbacaklı/i.test(s)) picked = 'octopus_creature';
@@ -1191,8 +1216,13 @@ function inferInstantSubject(phrase, fallbackPool, idx, prevSubject, topicContex
   return picked || effectivePool[0];
 }
 
-function actionForSubject(subject, idx) {
+function actionForSubject(subject, idx, prevAction) {
   const map = {
+    hand_joint: 'tap_ripple',
+    synovial_bubbles: 'drop_splash',
+    xray_compare: 'compare_tilt',
+    clinical_study: 'unlock_pop',
+    calendar_years: 'count_surge',
     finger_tap: 'tap_ripple',
     pen_write: 'write_stroke',
     lock_unlock: 'unlock_pop',
@@ -1205,7 +1235,11 @@ function actionForSubject(subject, idx) {
     phone_screen: 'tap_ripple',
     arrow: 'swoosh_enter'
   };
-  return map[subject] || INSTANT_ACTIONS[idx % INSTANT_ACTIONS.length];
+  let picked = map[subject] || INSTANT_ACTIONS[idx % INSTANT_ACTIONS.length];
+  if (prevAction && picked === prevAction) {
+    picked = INSTANT_ACTIONS[(INSTANT_ACTIONS.indexOf(picked) + 1 + (idx % 3)) % INSTANT_ACTIONS.length];
+  }
+  return picked;
 }
 
 function buildLocalInstantVisuals(block, lang, opts) {
@@ -1338,16 +1372,25 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
   if (!Array.isArray(rawList) || !rawList.length) return fb;
   const clean = [];
   let prevSubject = '';
+  let prevAction = '';
+  const blockVisualHints = [
+    block.visual_goal || '',
+    block.director_note || '',
+    Array.isArray(block.elements) ? block.elements.map((e) => (e && e.name) || '').join(' ') : ''
+  ].filter(Boolean).join(' ');
   const list = rawList.slice(0, 5);
   for (let i = 0; i < list.length; i++) {
     const item = list[i] || {};
     const phrase = String(item.trigger_phrase || '').replace(/\s+/g, ' ').trim().slice(0, 60) || (fb[i] && fb[i].trigger_phrase) || '';
-    const fullCtx = `${phrase} ${options.topicContext || block.spoken_segment || ''}`;
+    const fullCtx = `${phrase} ${blockVisualHints} ${options.topicContext || block.spoken_segment || ''}`;
     const rawSubj = String(item.visual_subject || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-    const isValidRaw = INSTANT_VISUAL_SUBJECTS.includes(rawSubj) && !isSubjectOffTopicForDomain(rawSubj, phrase, fullCtx);
-    const subject = isValidRaw
-      ? rawSubj
-      : inferInstantSubject(`${phrase}`, null, i, prevSubject, options.topicContext || block.spoken_segment || '');
+    const inferredConcrete = inferInstantSubject(`${phrase} ${i === 0 ? blockVisualHints : ''}`, null, i, prevSubject, options.topicContext || block.spoken_segment || '');
+    const isGenericFiller = ['prism_light', 'compass_map', 'mirror_reflection', 'seed_sprout', 'spark_gear'].includes(rawSubj);
+    const hasSpecializedConcrete = ['hand_joint', 'synovial_bubbles', 'xray_compare', 'clinical_study', 'calendar_years', 'octopus_creature', 'three_hearts', 'gills_ocean', 'tentacle_neurons', 'dna_evolution', 'ocean_deep'].includes(inferredConcrete);
+    const isValidRaw = INSTANT_VISUAL_SUBJECTS.includes(rawSubj) &&
+      !isSubjectOffTopicForDomain(rawSubj, phrase, fullCtx) &&
+      !(isGenericFiller && hasSpecializedConcrete);
+    const subject = isValidRaw ? rawSubj : inferredConcrete;
     const enterRaw = Number(item.enter_ratio);
     const exitRaw = Number(item.exit_ratio);
     const defEnter = round2(i / list.length);
@@ -1359,11 +1402,19 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
       ? pickAllowed(item.visual_type, VISUAL_TYPES, 'svg_metaphor')
       : 'svg_metaphor';
     let data = (visual_type !== 'svg_metaphor' && item.data && typeof item.data === 'object') ? Object.assign({}, item.data) : null;
+    if (data && visual_type === 'number_card' && !data.label && typeof data.word === 'string' && data.word.trim()) {
+      data.label = data.word.trim();
+    }
     if (data && typeof data.sublabel === 'string') data.sublabel = sanitizeMetaLabel(data.sublabel);
     if (data && typeof data.label === 'string') data.label = sanitizeMetaLabel(data.label) || data.label;
     if (visual_type !== 'svg_metaphor' && validateVisualItemData({ visual_type, data }).length > 0) {
       visual_type = 'svg_metaphor';
       data = null;
+    }
+
+    let action = pickAllowed(item.action, INSTANT_ACTIONS, actionForSubject(subject, i, prevAction));
+    if (prevAction && action === prevAction) {
+      action = actionForSubject(subject, i + 1, prevAction);
     }
 
     clean.push({
@@ -1372,7 +1423,7 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
       visual_subject: subject,
       data,
       container_style: pickAllowed(item.container_style, INSTANT_CONTAINER_STYLES, i % 2 === 0 ? 'free_floating' : 'subtle_halo'),
-      action: pickAllowed(item.action, INSTANT_ACTIONS, actionForSubject(subject, i)),
+      action,
       position: pickAllowed(item.position, INSTANT_POSITIONS, 'center_hero'),
       callout_text: clampMaxTwoWords(sanitizeMetaLabel(String(item.callout_text || '').replace(/\s+/g, ' ').trim().slice(0, 22))),
       persist_on_stage: item.persist_on_stage !== false,
@@ -1382,6 +1433,7 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
       exit_ratio
     });
     prevSubject = subject;
+    prevAction = action;
   }
 
   // Veri görseli zorunlu kuralı: Gemini ham SVG döndürse bile cümlede sayı/yüzde/hero_word varsa fb'deki veri kartını ekle

@@ -852,6 +852,11 @@ function inferCalloutBadge(text, index, total, lang) {
 
 function inferRichMotifFromText(text) {
   const blob = String(text || '').toLowerCase();
+  if (/\b(x[- ]?ray|radiograph|scan|scans|left\s+and\s+right\s+hand|both\s+hands|identical\s+joints)\b|röntgen|tarama|sol.*sağ\s+el/i.test(blob)) return 'xray_compare';
+  if (/\b(synovial|joint\s+fluid|gas\s+bubbles?|nitrogen|cavitation|cartilage)\b|sinovyal|eklem\s+sıvı|gaz\s+kabarcı/i.test(blob)) return 'synovial_bubbles';
+  if (/\b(knuckle|knuckles|left\s+hand|right\s+hand|cracked\s+only|arthritis|grinding\s+bones|joint|joints)\b|parmak\s+çıtlat|el\s+eklem|kireçlenme/i.test(blob)) return 'hand_joint';
+  if (/\b(sixty\s+years|60\s+years|decades?\s+experiment|every\s+day\s+for.*years|calendar)\b|60\s+yıl|altmış\s+yıl/i.test(blob)) return 'calendar_years';
+  if (/\b(clinical\s+study|medical\s+fact|medical\s+research|larger\s+studies|ig\s+nobel|doctor)\b|klinik\s+araştırma|tıbbi\s+gerçek/i.test(blob)) return 'clinical_study';
   if (/\b(three\s+hearts?|3\s+hearts?|branchial|systemic\s+heart)\b|üç\s+kalp|3\s+kalp/i.test(blob)) return 'three_hearts';
   if (/\b(gill|gills)\b|solungaç/i.test(blob)) return 'gills_ocean';
   if (/\b(tentacle|arms?)\b.*\b(brain|neuron|nerve|think|mini|signal)\b|\b(mini[- ]brains?|distributed\s+(?:brain|nerv|neuron))\b|kollarındaki\s+sinir/i.test(blob)) return 'tentacle_neurons';
@@ -1399,7 +1404,7 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang, uniquenessHints) {
     '- 18 zengin tema önayarından konunun ruhuna en uygun ve taze olanı seç (koyu, açık, sıcak, soğuk, minimal, editorial çeşitlendir):',
     `  * ${Object.keys(THEME_PRESETS).join(', ')}`,
     `- character_variant: karakter kullanılacaksa DAİMA modern uzun saçlı ve gözlüklü anlatıcıyı ("long_hair_glasses") seç; eski bereli karakteri ("classic_beanie") KULLANMA.`,
-    `- SIFIR ALAKASIZ GÖRSEL KURALI (TÜM KANALLARDA ZORUNLU): Senaryoda gerçekten geçmeyen kahve fincanı (coffee_steam), gezegen (cosmos_space), kar tanesi (cold_splash), megafon (megaphone_voice), satranç (chess_strategy) gibi alakasız semboller ASLA seçme! Ahtapot/okyanus/biyoloji/evrim konularında octopus_creature, three_hearts, gills_ocean, tentacle_neurons, ocean_deep, dna_evolution kullan.`,
+    `- SIFIR ALAKASIZ GÖRSEL KURALI (TÜM KANALLARDA ZORUNLU): Senaryoda gerçekten geçmeyen kahve fincanı (coffee_steam), gezegen (cosmos_space), kar tanesi (cold_splash), megafon (megaphone_voice), satranç (chess_strategy) gibi alakasız semboller ASLA seçme! Ahtapot/okyanus/biyoloji/evrim konularında octopus_creature, three_hearts, gills_ocean, tentacle_neurons, ocean_deep, dna_evolution; el eklemi/sinovyal sıvı/röntgen/klinik çalışma/60 yıl konularında hand_joint, synovial_bubbles, xray_compare, clinical_study, calendar_years kullan.`,
     `- YAPAY META ETİKET YASAĞI: callout_badge ve action_tags içine ASLA "TRIGGER WORD", "KEY WORD", "SENSORY", "AUTONOMY" gibi kopuk/yapay meta etiketler yazma.`,
     `- layout_archetype: sahne yerleşim ritmini her videoda değiştir (${LAYOUT_ARCHETYPES.join(', ')}).`,
     `- palette.highlight_style: vurgulanan kelimelerin görünüm stilini senaryoya göre çeşitlendir (${HIGHLIGHT_STYLES.join(', ')}). Her videoda aynı vurgu kutusunu tekrarlama!`,

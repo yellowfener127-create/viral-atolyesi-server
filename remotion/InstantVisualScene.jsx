@@ -395,10 +395,17 @@ export const InstantVisualScene = ({
   const safeW = STAGE_CANVAS_BOUNDS.width;
   const isEventDramaMode = Boolean(block.event_animation_mode || block.no_host_character);
   const eventDrama = block.event_drama && typeof block.event_drama === 'object' ? block.event_drama : null;
+  const useDedicatedEventDrama = Boolean(
+    isEventDramaMode &&
+    eventDrama &&
+    eventDrama.useDedicatedDrama === true
+  );
+  const sceneTitleText = String(block.scene_title || '').trim();
+  const blockFontFamily = String(block.font_family || (theme && theme.font_family) || "'Inter', 'Segoe UI', Arial, sans-serif").trim();
   const hookWindowFrames = Math.max(15, Number(block.hook_window_frames) || Math.round(fps * 2.5));
   const inKineticHookWindow = Boolean(
     isFirst &&
-    !isEventDramaMode &&
+    !useDedicatedEventDrama &&
     String(block.hook_mode || 'kinetic_text') === 'kinetic_text' &&
     String(block.hook_text || '').trim().length >= 4 &&
     frame < hookWindowFrames
@@ -439,14 +446,14 @@ export const InstantVisualScene = ({
     : charPose;
 
   return (
-    <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: "'Segoe UI', Arial, sans-serif" }}>
+    <AbsoluteFill style={{ opacity: fadeOpacity, fontFamily: blockFontFamily }}>
       {/* Per-scene atmospheric glow focused around active concept */}
       {Boolean(block.scene_bg_tint) && (
         <div
           style={{
             position: 'absolute',
             inset: 0,
-            background: `radial-gradient(ellipse at ${isEventDramaMode ? 50 : Math.round((activeCx / safeW) * 100)}% ${isEventDramaMode ? 40 : Math.round(((STAGE_CANVAS_BOUNDS.top + activeCy) / 1920) * 100)}%, ${block.scene_bg_tint}${isDark ? '6E' : '2A'} 0%, transparent 72%)`,
+            background: `radial-gradient(ellipse at ${useDedicatedEventDrama ? 50 : Math.round((activeCx / safeW) * 100)}% ${useDedicatedEventDrama ? 40 : Math.round(((STAGE_CANVAS_BOUNDS.top + activeCy) / 1920) * 100)}%, ${block.scene_bg_tint}${isDark ? '6E' : '2A'} 0%, transparent 72%)`,
             pointerEvents: 'none'
           }}
         />
@@ -475,8 +482,46 @@ export const InstantVisualScene = ({
           pointerEvents: 'none'
         }}
       >
-        {isEventDramaMode ? (
-          /* KARAKTERSİZ CÜMLE BAZLI OLAY ANİMASYONU (Epoch / Efsaneler & Gerçekler / Köken) */
+        {/* Gemini storyboard sahne başlığı (gerçek başlıksa taşmadan, kırılmadan üst şeritte göster) */}
+        {Boolean(sceneTitleText && !inKineticHookWindow && !useDedicatedEventDrama) && (
+          <div
+            style={{
+              position: 'absolute',
+              left: 16,
+              right: 16,
+              top: 6,
+              display: 'flex',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+              zIndex: 10
+            }}
+          >
+            <div
+              style={{
+                maxWidth: '94%',
+                padding: '10px 26px',
+                borderRadius: 999,
+                background: block.card_color || (isDark ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.94)'),
+                border: `2.5px solid ${accent}66`,
+                color: textColor,
+                fontSize: fitWordFontPx(sceneTitleText, 780, 44, 28),
+                fontWeight: 900,
+                letterSpacing: '0.05em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap',
+                wordBreak: 'keep-all',
+                overflowWrap: 'normal',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                boxShadow: `0 10px 26px rgba(2, 6, 23, ${isDark ? 0.36 : 0.10})`
+              }}
+            >
+              {sceneTitleText}
+            </div>
+          </div>
+        )}
+        {useDedicatedEventDrama ? (
+          /* ÖZEL FİZİKSEL OLAY ANİMASYONU (yalnızca yıldırım vb. özel sahne veya cue boşsa) */
           <EventDramaScene
             eventType={(eventDrama && eventDrama.type) || 'causal_chain_reaction'}
             focalMotif={(eventDrama && eventDrama.focalMotif) || (activeCue && activeCue.visual_subject) || 'prism_light'}
@@ -602,8 +647,8 @@ export const InstantVisualScene = ({
                 isDark={isDark}
               />
             </div>
-            {/* Reactor karakter: büyük veri kartıyla (ab_bubbles / word_card) çakışıyorsa gizlenir; diğerlerinde köşede kompakt tepki */}
-            {layoutEnhanced && charMode === 'reactor' && activeCue.visual_type !== 'ab_bubbles' && activeCue.visual_type !== 'word_card' && (
+            {/* Reactor karakter: karaktersiz modda ve büyük veri kartlarıyla çakışıyorsa gizlenir */}
+            {!isEventDramaMode && layoutEnhanced && charMode === 'reactor' && activeCue.visual_type !== 'ab_bubbles' && activeCue.visual_type !== 'word_card' && (
               <div
                 style={{
                   position: 'absolute',
@@ -858,35 +903,37 @@ export const InstantVisualScene = ({
               );
             })}
 
-            {/* ANA ANLATICI REHBER KARAKTER — Mobil ekranda iri, net ve ifadeli */}
-            <div
-              style={{
-                position: 'absolute',
-                left: charRect.left,
-                top: charRect.top,
-                width: charRect.width,
-                height: charRect.height,
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'center',
-                filter: `drop-shadow(0 20px 30px rgba(2, 6, 23, ${isDark ? '0.62' : '0.20'}))`,
-                transform: `translateY(${charBounce.toFixed(1)}px) scaleX(${faceFlipX})`,
-                zIndex: 6
-              }}
-            >
-              <div style={{ width: '100%', height: '100%' }}>
-                <IllustrationMotif
-                  motif="character"
-                  frame={frame}
-                  fps={fps}
-                  accent={accent}
-                  secondary={secondary}
-                  emotion={charEmotion}
-                  pose={effectiveCharPose}
-                  characterVariant={charVariant}
-                />
+            {/* ANA ANLATICI REHBER KARAKTER — Karaktersiz bilimsel/efsane/köken modunda EKRANA ÇIKMAZ */}
+            {!isEventDramaMode && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: charRect.left,
+                  top: charRect.top,
+                  width: charRect.width,
+                  height: charRect.height,
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  justifyContent: 'center',
+                  filter: `drop-shadow(0 20px 30px rgba(2, 6, 23, ${isDark ? '0.62' : '0.20'}))`,
+                  transform: `translateY(${charBounce.toFixed(1)}px) scaleX(${faceFlipX})`,
+                  zIndex: 6
+                }}
+              >
+                <div style={{ width: '100%', height: '100%' }}>
+                  <IllustrationMotif
+                    motif="character"
+                    frame={frame}
+                    fps={fps}
+                    accent={accent}
+                    secondary={secondary}
+                    emotion={charEmotion}
+                    pose={effectiveCharPose}
+                    characterVariant={charVariant}
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </>
         )}
       </div>

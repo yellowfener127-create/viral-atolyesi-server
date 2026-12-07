@@ -343,6 +343,11 @@ function buildVisualBeatsForBlock(bodyText, tokens, durationInFrames, fps, prima
 }
 
 const GLOBAL_FRESH_SUBJECT_POOL = Object.freeze([
+  'hand_joint',
+  'synovial_bubbles',
+  'xray_compare',
+  'clinical_study',
+  'calendar_years',
   'octopus_creature',
   'three_hearts',
   'gills_ocean',
@@ -660,6 +665,7 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
 
   let prevSubject = '';
   let prevZone = '';
+  let prevAction = String(options.prevAction || '');
   const blockUsedSubjects = new Set();
 
   const topicContext = String(options.topicContext || options.bodyText || '').trim();
@@ -714,6 +720,14 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       ? cue.data
       : null;
 
+    const actionPool = visualStoryboard.INSTANT_ACTIONS || ['morph_burst', 'tap_ripple', 'write_stroke', 'unlock_pop', 'drop_splash', 'count_surge', 'compare_tilt', 'swoosh_enter'];
+    let cueAction = String(cue.action || 'morph_burst').trim();
+    if (prevAction && cueAction === prevAction) {
+      const curIdx = actionPool.indexOf(cueAction);
+      cueAction = actionPool[(curIdx + 1 + ((options.blockIndex || 0) + idx) % 3) % actionPool.length];
+    }
+    prevAction = cueAction;
+
     return {
       index: idx,
       enterFrame,
@@ -723,7 +737,7 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       visual_subject: subject,
       data: visualData,
       container_style: String(cue.container_style || (idx % 2 === 0 ? 'free_floating' : 'subtle_halo')),
-      action: String(cue.action || 'morph_burst'),
+      action: cueAction,
       position: visualType !== 'svg_metaphor' ? 'center_hero' : position,
       callout_text: visualStoryboard.clampMaxTwoWords(visualStoryboard.sanitizeMetaLabel(String(cue.callout_text || '').trim().slice(0, 22))),
       persist_on_stage: cue.persist_on_stage !== false,
@@ -900,16 +914,75 @@ function buildRemotionProps(storyboard, opts) {
     options.lang || alignedSb.lang
   );
   const basePal = artDirector.ensureReadablePalette(art.palette, art.theme_preset);
+  // Gemini storyboard'un kendi visual_theme (arka plan, kart, vurgu, tipografi) ayarlarını koru;
+  // artDirection yalnızca storyboard'un kendi teması yoksa veya açıkça override istenmişse baskın olsun.
+  const sbThemeRaw = (alignedSb.visual_theme && typeof alignedSb.visual_theme === 'object') ? alignedSb.visual_theme : {};
+  const isHexColor = (c) => /^#[0-9a-fA-F]{6}$/.test(String(c || '').trim());
+  const hexLuma = (hex) => {
+    const h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return 0.5;
+    const r = parseInt(h.slice(0, 2), 16) / 255;
+    const g = parseInt(h.slice(2, 4), 16) / 255;
+    const b = parseInt(h.slice(4, 6), 16) / 255;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const shiftHex = (hex, delta) => {
+    const h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return hex;
+    const clampByte = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    const r = parseInt(h.slice(0, 2), 16) + delta;
+    const g = parseInt(h.slice(2, 4), 16) + delta;
+    const b = parseInt(h.slice(4, 6), 16) + delta;
+    return `#${clampByte(r)}${clampByte(g)}${clampByte(b)}`;
+  };
+  const useStoryboardTheme = Boolean(
+    options.overrideStoryboardTheme !== true &&
+    isHexColor(sbThemeRaw.bg_color) &&
+    (alignedSb.source === 'gemini_multipass' || options.preferStoryboardTheme === true)
+  );
+  let effectiveBasePal = basePal;
+  if (useStoryboardTheme) {
+    const sbBg = sbThemeRaw.bg_color.trim();
+    const sbIsDark = hexLuma(sbBg) < 0.42;
+    const sbBg2 = shiftHex(sbBg, sbIsDark ? 16 : -10);
+    const sbCard = isHexColor(sbThemeRaw.card_color)
+      ? sbThemeRaw.card_color.trim()
+      : (sbIsDark ? 'rgba(15, 23, 42, 0.78)' : '#FFFFFF');
+    const sbAccentRaw = isHexColor(sbThemeRaw.accent_color) ? sbThemeRaw.accent_color.trim() : basePal.accent_primary;
+    const sbAccent = artDirector.contrastRatio(sbAccentRaw, sbBg) >= 2.4
+      ? sbAccentRaw
+      : shiftHex(sbAccentRaw, sbIsDark ? 56 : -56);
+    const sbSecondary = isHexColor(sbThemeRaw.secondary_color) ? sbThemeRaw.secondary_color.trim() : basePal.accent_secondary;
+    const sbTextCandidate = isHexColor(sbThemeRaw.text_color) ? sbThemeRaw.text_color.trim() : (sbIsDark ? '#F8FAFC' : '#1C1917');
+    const sbText = artDirector.contrastRatio(sbTextCandidate, sbBg) >= 4.5
+      ? sbTextCandidate
+      : (sbIsDark ? '#F8FAFC' : '#0F172A');
+    effectiveBasePal = Object.assign({}, basePal, {
+      is_dark: sbIsDark,
+      bg_primary: sbBg,
+      bg_secondary: sbBg2,
+      surface_bg: sbCard,
+      surface_border: sbIsDark ? `${sbAccent}66` : `${sbAccent}44`,
+      accent_primary: sbAccent,
+      accent_secondary: sbSecondary,
+      text_primary: sbText,
+      text_muted: sbIsDark ? '#CBD5E1' : '#475569',
+      highlight_bg: sbAccent,
+      subtitle_scrim: sbIsDark ? 'rgba(2, 6, 23, 0.52)' : 'rgba(255, 255, 255, 0.82)'
+    });
+  }
   const vividHl = artDirector.resolveVividHighlight(
-    basePal.highlight_bg,
-    basePal.bg_primary,
-    basePal.bg_secondary,
-    basePal.is_dark,
+    effectiveBasePal.highlight_bg,
+    effectiveBasePal.bg_primary,
+    effectiveBasePal.bg_secondary,
+    effectiveBasePal.is_dark,
     artDirector.THEME_PRESETS[art.theme_preset]
   );
-  const pal = Object.assign({}, basePal, vividHl);
+  const pal = Object.assign({}, effectiveBasePal, vividHl);
+  const storyboardFontFamily = String(sbThemeRaw.typography_family || '').trim();
   const theme = {
-    preset: art.theme_preset,
+    preset: useStoryboardTheme ? (String(sbThemeRaw.style_name || art.theme_preset || 'storyboard_theme').trim()) : art.theme_preset,
+    theme_source: useStoryboardTheme ? 'storyboard_visual_theme' : 'art_direction',
     is_dark: pal.is_dark,
     bg_color: pal.bg_primary,
     bg_secondary: pal.bg_secondary,
@@ -924,8 +997,19 @@ function buildRemotionProps(storyboard, opts) {
     highlight_bg: pal.highlight_bg,
     highlight_text: pal.highlight_text,
     highlight_style: pal.highlight_style || artDirector.pickHighlightStyleForTheme(art.theme_preset, alignedSb.topic),
-    subtitle_scrim: pal.subtitle_scrim
+    subtitle_scrim: pal.subtitle_scrim,
+    font_family: storyboardFontFamily || "'Inter', 'Segoe UI', Arial, sans-serif"
   };
+
+  const cleanSceneHeaderTitle = (raw) => {
+    const txt = visualStoryboard.sanitizeMetaLabel(String(raw || '').replace(/\s+/g, ' ').trim());
+    if (!txt) return '';
+    // "SAHNE 2", "SCENE 1", "BLOCK 3" gibi jenerik yer tutucuları sahne başlığı olarak basma
+    if (/^(?:sahne|scene|block|blok|part|bölüm)\s*#?\d+$/i.test(txt)) return '';
+    return txt.slice(0, 44);
+  };
+
+  let prevBlockAction = '';
 
   let frameCursor = 0;
   const totalTargetFrames = Math.max(fps, Math.round(sync.totalDuration * fps));
@@ -1092,8 +1176,13 @@ function buildRemotionProps(storyboard, opts) {
 
     const phraseChunks = chunkTokensForKineticFlow(tokens, durationInFrames, fps, { isLastBlock: isLast });
 
-    const rawSceneAccent = artScene.scene_accent || theme.accent_color;
-    const sceneAccent = artDirector.contrastRatio(rawSceneAccent, pal.bg_primary) >= 3.4
+    const blockLayout = (b.layout && typeof b.layout === 'object')
+      ? b.layout
+      : ((origBlock.layout && typeof origBlock.layout === 'object') ? origBlock.layout : {});
+    const rawSceneAccent = (useStoryboardTheme && isHexColor(blockLayout.accent_color))
+      ? blockLayout.accent_color.trim()
+      : (artScene.scene_accent || theme.accent_color);
+    const sceneAccent = artDirector.contrastRatio(rawSceneAccent, pal.bg_primary) >= 2.4
       ? rawSceneAccent
       : theme.accent_color;
     const characterEmotion = artScene.character_emotion || artDirector.inferCharacterEmotion(bodyText, idx, alignedSb.blocks.length);
@@ -1188,11 +1277,14 @@ function buildRemotionProps(storyboard, opts) {
       lang: videoLang,
       globalEnteredSubjects,
       prevBlockAnchor,
+      prevAction: prevBlockAction,
       dataVisuals: dataVisualsOn,
       tempoPacing: tempoPacingOn,
       heroWord,
       hookVisual
     });
+    const lastActionOfBlock = instantVisuals[instantVisuals.length - 1] && instantVisuals[instantVisuals.length - 1].action;
+    if (lastActionOfBlock) prevBlockAction = lastActionOfBlock;
     const rawMicroEvents = Array.isArray(b.micro_events)
       ? b.micro_events
       : (Array.isArray(origBlock.micro_events) ? origBlock.micro_events : []);
@@ -1236,12 +1328,40 @@ function buildRemotionProps(storyboard, opts) {
         videoLang
       );
       prevEventType = inferredDrama.eventType;
+      // Yalnızca yıldırım gibi özel fiziksel olay animasyonu veya görsel cue'su boş bloklarda
+      // hazır EventDramaScene şablonuna geç; diğer tüm sahnelerde Gemini'nin kendi instantVisuals +
+      // DataVisualCards + layout + elements + director_note sahnesini karaktersiz tam tuvalde oynat!
+      const hasRichStoryboardVisuals = Array.isArray(instantVisuals) && instantVisuals.length > 0;
+      const useDedicatedDrama = Boolean(
+        inferredDrama.eventType === 'lightning_strike_drama' ||
+        !hasRichStoryboardVisuals
+      );
       eventDrama = {
         type: inferredDrama.eventType,
         phaseLabels: inferredDrama.phaseLabels,
-        focalMotif: primaryObject
+        focalMotif: primaryObject,
+        useDedicatedDrama
       };
     }
+
+    const blockCardColor = (useStoryboardTheme && isHexColor(blockLayout.card_color))
+      ? blockLayout.card_color.trim()
+      : theme.surface_bg;
+    const blockBgColor = (useStoryboardTheme && isHexColor(blockLayout.bg_color))
+      ? blockLayout.bg_color.trim()
+      : theme.bg_color;
+    const blockFontFamily = String(
+      (b.typography && b.typography.font_family) ||
+      (origBlock.typography && origBlock.typography.font_family) ||
+      theme.font_family ||
+      "'Inter', 'Segoe UI', Arial, sans-serif"
+    ).trim();
+    const blockDirectorNote = String(b.director_note || origBlock.director_note || '').trim().slice(0, 220);
+    const blockVisualGoal = String(b.visual_goal || origBlock.visual_goal || '').trim().slice(0, 180);
+    const blockElements = Array.isArray(b.elements) && b.elements.length
+      ? b.elements
+      : (Array.isArray(origBlock.elements) ? origBlock.elements : []);
+    const sceneTitle = cleanSceneHeaderTitle((b.text_layers && b.text_layers.top_text) || (origBlock.text_layers && origBlock.text_layers.top_text) || '');
 
     return {
       index: idx,
@@ -1258,13 +1378,14 @@ function buildRemotionProps(storyboard, opts) {
       start_sec: b.start_sec,
       end_sec: b.end_sec,
       duration_sec: b.duration_sec,
-      zone: (b.layout && b.layout.zone) || 'center',
+      zone: blockLayout.zone || 'center',
       stage_layout: artScene.stage_layout || 'immersive_hero',
       composition_mode: artScene.composition_mode || 'hero_center_open',
       camera_motion: artScene.camera_motion || 'parallax_depth',
-      card_type: (b.layout && b.layout.card_type) || 'diagram_stage',
+      card_type: blockLayout.card_type || 'diagram_stage',
+      bg_color: blockBgColor,
       accent_color: sceneAccent,
-      scene_bg_tint: artScene.scene_bg_tint || theme.bg_secondary,
+      scene_bg_tint: useStoryboardTheme ? theme.bg_secondary : (artScene.scene_bg_tint || theme.bg_secondary),
       character_emotion: noHostCharacter ? '' : characterEmotion,
       character_pose: noHostCharacter ? '' : characterPose,
       character_guide: characterGuide,
@@ -1275,7 +1396,12 @@ function buildRemotionProps(storyboard, opts) {
       scene_metric: sceneMetric,
       callout_badge: artScene.callout_badge || '',
       action_tags: Array.isArray(artScene.action_tags) ? artScene.action_tags : [],
-      card_color: theme.surface_bg,
+      card_color: blockCardColor,
+      font_family: blockFontFamily,
+      director_note: blockDirectorNote,
+      visual_goal: blockVisualGoal,
+      elements: blockElements,
+      scene_title: sceneTitle,
       top_text: String((b.text_layers && b.text_layers.top_text) || '').trim().slice(0, 44),
       bottom_text: String((b.text_layers && b.text_layers.bottom_text) || '').trim().slice(0, 44),
       highlight_color: theme.highlight_bg,
@@ -1292,7 +1418,7 @@ function buildRemotionProps(storyboard, opts) {
       hook_window_frames: Math.round(fps * 2.5),
       tempo_pacing_enabled: tempoPacingOn,
       data_visuals_enabled: dataVisualsOn,
-      highlight_style: theme.highlight_style || emp.style || 'pill_accent',
+      highlight_style: (useStoryboardTheme && emp.style) ? emp.style : (theme.highlight_style || emp.style || 'pill_accent'),
       tokens,
       phraseChunks,
       visualBeats,

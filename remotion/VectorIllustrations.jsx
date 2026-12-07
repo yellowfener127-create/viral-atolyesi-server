@@ -2590,8 +2590,268 @@ export const OceanDeepSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#22D
   );
 };
 
+// 51) El Eklemi / Parmak Çıtlatma (Hand & Knuckle Joint Anatomy)
+const HandJointSvg = ({ frame, fps, accent = '#D97706', secondary = '#38BDF8' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 12, stiffness: 150 } });
+  const flex = Math.sin(t * 3.4) * 5;
+  const ripple = (t * 1.4) % 1;
+
+  return (
+    <svg viewBox="20 10 380 260" width="100%" height="100%">
+      <ellipse cx="210" cy="144" rx="158" ry="112" fill={accent} opacity="0.10" />
+      <g transform={`translate(210 144) scale(${(0.86 + 0.14 * pop).toFixed(3)}) translate(-210 -144)`}>
+        {/* Anatomical palm & fingers silhouette */}
+        <path
+          d="M 142 238 L 136 160 C 122 146 112 132 114 114 C 116 102 128 100 136 112 L 146 130 L 148 64 C 148 52 166 52 166 64 L 168 118 L 182 42 C 182 30 202 30 202 42 L 202 114 L 218 48 C 218 36 238 36 238 48 L 236 118 L 252 72 C 254 60 272 62 270 74 L 262 152 C 258 196 244 226 230 238 Z"
+          fill="#1E293B"
+          stroke={accent}
+          strokeWidth="5"
+          strokeLinejoin="round"
+        />
+        {/* Internal phalangeal bone lines */}
+        {[
+          { x1: 157, y1: 68, x2: 157, y2: 146 },
+          { x1: 192, y1: 48, x2: 192, y2: 148 },
+          { x1: 228, y1: 54, x2: 226, y2: 150 },
+          { x1: 260, y1: 78, x2: 252, y2: 152 }
+        ].map((bone, i) => (
+          <g key={i}>
+            <line x1={bone.x1} y1={bone.y1} x2={bone.x2} y2={bone.y2} stroke="#E2E8F0" strokeWidth="7" strokeLinecap="round" opacity="0.82" />
+            {/* Knuckle joint highlight */}
+            <circle
+              cx={bone.x1}
+              cy={bone.y1 + 42 + (i === 1 ? flex * 0.4 : 0)}
+              r={i === 1 ? 11 : 8}
+              fill={i === 1 ? accent : secondary}
+              stroke="#FFFFFF"
+              strokeWidth="2.5"
+            />
+          </g>
+        ))}
+        {/* Active knuckle pop acoustic wave */}
+        <circle
+          cx="192"
+          cy="90"
+          r={(16 + ripple * 46).toFixed(1)}
+          fill="none"
+          stroke={accent}
+          strokeWidth="4"
+          opacity={(1 - ripple) * 0.85}
+        />
+        <circle
+          cx="192"
+          cy="90"
+          r={(10 + ((ripple + 0.5) % 1) * 40).toFixed(1)}
+          fill="none"
+          stroke={secondary}
+          strokeWidth="3"
+          opacity={(1 - ((ripple + 0.5) % 1)) * 0.72}
+        />
+        {/* Left-hand label pill */}
+        <rect x="276" y="102" width="96" height="36" rx="18" fill={accent} />
+        <text x="324" y="126" textAnchor="middle" fill="#FFFFFF" fontSize="16" fontWeight="900">LEFT</text>
+      </g>
+    </svg>
+  );
+};
+
+// 52) Sinovyal Sıvı & Gaz Kabarcığı (Microscopic Joint Fluid & Nitrogen Gas Cavitation)
+const SynovialBubblesSvg = ({ frame, fps, accent = '#06B6D4', secondary = '#F59E0B' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 145 } });
+  const pullGap = 10 + Math.sin(t * 3.0) * 9;
+  const burstPhase = (t * 1.2) % 1;
+
+  return (
+    <svg viewBox="20 10 380 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.86 + 0.14 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Translucent joint capsule filled with synovial fluid */}
+        <ellipse cx="210" cy="140" rx="142" ry="102" fill={accent} opacity="0.16" stroke={accent} strokeWidth="4" strokeDasharray="10 8" />
+        {/* Upper bone head (smooth cartilage cap — not grinding!) */}
+        <g transform={`translate(0, ${(-pullGap).toFixed(1)})`}>
+          <path d="M 164 26 L 256 26 L 252 84 C 248 106 172 106 168 84 Z" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="4" />
+          <path d="M 168 84 C 174 108 246 108 252 84" fill="none" stroke={accent} strokeWidth="7" strokeLinecap="round" />
+        </g>
+        {/* Lower bone head */}
+        <g transform={`translate(0, ${pullGap.toFixed(1)})`}>
+          <path d="M 164 254 L 256 254 L 252 196 C 248 174 172 174 168 196 Z" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="4" />
+          <path d="M 168 196 C 174 172 246 172 252 196" fill="none" stroke={accent} strokeWidth="7" strokeLinecap="round" />
+        </g>
+        {/* Synovial fluid pool + expanding & popping gas bubbles */}
+        <ellipse cx="210" cy="140" rx="76" ry="30" fill={accent} opacity="0.34" />
+        {[
+          { cx: 176, cy: 136, r: 9 + Math.sin(t * 5) * 2.5 },
+          { cx: 210, cy: 140, r: 12 + burstPhase * 11 },
+          { cx: 244, cy: 142, r: 8 + Math.cos(t * 4.5) * 2.5 },
+          { cx: 196, cy: 128, r: 5.5 },
+          { cx: 228, cy: 150, r: 6 }
+        ].map((b, i) => (
+          <g key={i}>
+            <circle
+              cx={b.cx}
+              cy={b.cy}
+              r={b.r.toFixed(1)}
+              fill={i === 1 ? secondary : '#E0F2FE'}
+              fillOpacity={i === 1 ? (0.85 - burstPhase * 0.45) : 0.78}
+              stroke="#FFFFFF"
+              strokeWidth="2.5"
+            />
+            <circle cx={b.cx - b.r * 0.3} cy={b.cy - b.r * 0.3} r={Math.max(2, b.r * 0.22)} fill="#FFFFFF" opacity="0.9" />
+          </g>
+        ))}
+        {/* Crisp cavitation pop shockwave */}
+        <circle
+          cx="210"
+          cy="140"
+          r={(16 + burstPhase * 56).toFixed(1)}
+          fill="none"
+          stroke={secondary}
+          strokeWidth="4.5"
+          opacity={(1 - burstPhase) * 0.9}
+        />
+      </g>
+    </svg>
+  );
+};
+
+// 53) Sol vs Sağ El Röntgen Karşılaştırması (Side-by-Side Clinical X-Ray Comparison)
+const XrayCompareSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#10B981' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 140 } });
+  const scanY = 50 + ((t * 95) % 168);
+
+  return (
+    <svg viewBox="16 10 388 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Left X-ray film */}
+        <rect x="28" y="28" width="156" height="218" rx="22" fill="#0B132B" stroke={accent} strokeWidth="4.5" />
+        {/* Right X-ray film */}
+        <rect x="236" y="28" width="156" height="218" rx="22" fill="#0B132B" stroke={secondary} strokeWidth="4.5" />
+        {/* Radiograph hand skeletons inside both films */}
+        {[106, 314].map((cx, idx) => (
+          <g key={idx}>
+            {[-28, -10, 10, 28].map((dx, fIdx) => (
+              <g key={fIdx}>
+                <line x1={cx + dx} y1={74 + Math.abs(dx) * 0.5} x2={cx + dx * 0.78} y2="168" stroke="#E0F2FE" strokeWidth="7" strokeLinecap="round" opacity="0.88" />
+                <circle cx={cx + dx * 0.9} cy={112 + Math.abs(dx) * 0.35} r="5.5" fill={idx === 0 ? accent : secondary} />
+              </g>
+            ))}
+            <rect x={cx - 32} y="166" width="64" height="36" rx="14" fill="rgba(224,242,254,0.22)" stroke="#E0F2FE" strokeWidth="3" />
+            <text x={cx} y="232" textAnchor="middle" fill={idx === 0 ? accent : secondary} fontSize="18" fontWeight="900">
+              {idx === 0 ? 'LEFT' : 'RIGHT'}
+            </text>
+          </g>
+        ))}
+        {/* Live radiograph scan beam across both panels */}
+        <line x1="36" y1={scanY.toFixed(1)} x2="176" y2={scanY.toFixed(1)} stroke={accent} strokeWidth="3.5" opacity="0.85" />
+        <line x1="244" y1={scanY.toFixed(1)} x2="384" y2={scanY.toFixed(1)} stroke={secondary} strokeWidth="3.5" opacity="0.85" />
+        {/* Equal / identical clinical match badge in center */}
+        <circle cx="210" cy="138" r="28" fill={secondary} stroke="#FFFFFF" strokeWidth="4" />
+        <line x1="197" y1="132" x2="223" y2="132" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" />
+        <line x1="197" y1="145" x2="223" y2="145" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+};
+
+// 54) Klinik Araştırma / Tıbbi Kanıt (Clinical Medical Study & Verified Research)
+const ClinicalStudySvg = ({ frame, fps, accent = '#10B981', secondary = '#F59E0B' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 145 } });
+  const checkGrow = spring({ frame: Math.max(0, frame - 8), fps, config: { damping: 12, stiffness: 170 } });
+
+  return (
+    <svg viewBox="20 10 380 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.86 + 0.14 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Clipboard / clinical dossier */}
+        <rect x="92" y="26" width="212" height="228" rx="24" fill="#FFFFFF" stroke={accent} strokeWidth="5" />
+        <rect x="152" y="16" width="92" height="24" rx="12" fill={accent} />
+        {/* Medical cross badge */}
+        <rect x="116" y="56" width="44" height="44" rx="12" fill={accent} opacity="0.18" />
+        <rect x="133" y="64" width="10" height="28" rx="4" fill={accent} />
+        <rect x="124" y="73" width="28" height="10" rx="4" fill={accent} />
+        {/* Clinical chart lines */}
+        <rect x="174" y="62" width="104" height="12" rx="6" fill="#0F172A" opacity="0.82" />
+        <rect x="174" y="84" width="76" height="10" rx="5" fill="#64748B" opacity="0.55" />
+        {/* Animated study result bars */}
+        {[
+          { y: 126, w: 152, c: accent },
+          { y: 156, w: 148, c: accent },
+          { y: 186, w: 150, c: secondary }
+        ].map((bar, i) => (
+          <g key={i}>
+            <rect x="116" y={bar.y} width="164" height="16" rx="8" fill="#E2E8F0" />
+            <rect
+              x="116"
+              y={bar.y}
+              width={(bar.w * Math.min(1, 0.35 + pop * 0.65 + Math.sin(t * 2.5 + i) * 0.03)).toFixed(1)}
+              height="16"
+              rx="8"
+              fill={bar.c}
+            />
+          </g>
+        ))}
+        {/* Verified clinical seal */}
+        <g transform={`translate(298 186) scale(${(0.5 + 0.5 * checkGrow).toFixed(3)}) translate(-298 -186)`}>
+          <circle cx="298" cy="186" r="44" fill={accent} stroke="#FFFFFF" strokeWidth="5" />
+          <path d="M 278 186 L 292 200 L 320 170" fill="none" stroke="#FFFFFF" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      </g>
+    </svg>
+  );
+};
+
+// 55) Uzun Süreli Deney Takvimi (60-Year Experiment Calendar / Decade Timeline)
+const CalendarYearsSvg = ({ frame, fps, accent = '#D97706', secondary = '#0EA5E9' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 145 } });
+  const yearsCount = Math.min(60, Math.max(1, Math.round(pop * 60)));
+  const flipLift = Math.sin(t * 4.5) * 4;
+
+  return (
+    <svg viewBox="20 10 380 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.86 + 0.14 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Calendar stack shadow */}
+        <rect x="108" y="42" width="212" height="196" rx="28" fill={secondary} opacity="0.22" />
+        {/* Main calendar body */}
+        <rect x="96" y="34" width="212" height="196" rx="28" fill="#FFFFFF" stroke={accent} strokeWidth="5" />
+        {/* Top header bar */}
+        <path d="M 96 62 C 96 46 108 34 124 34 L 280 34 C 296 34 308 46 308 62 L 308 86 L 96 86 Z" fill={accent} />
+        {/* Ring binders */}
+        {[142, 202, 262].map((rx) => (
+          <rect key={rx} x={rx - 7} y="18" width="14" height="32" rx="7" fill="#0F172A" stroke="#FFFFFF" strokeWidth="3" />
+        ))}
+        {/* Ticking 60-year counter */}
+        <g transform={`translate(0, ${flipLift.toFixed(1)})`}>
+          <text x="202" y="168" textAnchor="middle" fill="#0F172A" fontSize="82" fontWeight="900" fontFamily="Inter, Arial, sans-serif">
+            {yearsCount}
+          </text>
+          <text x="202" y="206" textAnchor="middle" fill={accent} fontSize="22" fontWeight="900" letterSpacing="4">
+            YEARS
+          </text>
+        </g>
+        {/* Decade progress arc around right corner */}
+        <circle cx="316" cy="112" r="24" fill={secondary} stroke="#FFFFFF" strokeWidth="4" />
+        <line x1="316" y1="112" x2="316" y2="96" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" />
+        <line x1="316" y1="112" x2={(316 + Math.cos(t * 3) * 13).toFixed(1)} y2={(112 + Math.sin(t * 3) * 13).toFixed(1)} stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+};
+
 export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses' }) => {
   switch (motif) {
+    case 'hand_joint':
+      return <HandJointSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'synovial_bubbles':
+      return <SynovialBubblesSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'xray_compare':
+      return <XrayCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'clinical_study':
+      return <ClinicalStudySvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'calendar_years':
+      return <CalendarYearsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'octopus_creature':
       return <OctopusCreatureSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'three_hearts':
