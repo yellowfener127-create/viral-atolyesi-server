@@ -569,6 +569,7 @@ function normalizeSpokenInput(opts) {
 function buildBeatMapPrompt(ctx) {
   const blockTarget = Math.max(4, Math.min(12, Math.round(ctx.totalDuration / 3)));
   const pal = paletteFor(ctx.channel);
+  const runId = String(ctx.runId || ctx.variationSeed || new Date().toISOString()).trim();
   const sceneBlock = (ctx.sceneLines && ctx.sceneLines.length)
     ? `Spoken scenes:\n${ctx.sceneLines.map((l, i) => `${i + 1}. ${l}`).join('\n')}`
     : `Spoken scenes:\n1. ${ctx.narration || ctx.topic || ''}`;
@@ -576,15 +577,21 @@ function buildBeatMapPrompt(ctx) {
     'You are the Lead Visual Director and Visual Story Scriptwriter ("Görsel Hikâye Senaristi") for a 9:16 vertical short-form video.',
     'PASS 1 OF 2 — GLOBAL VISUAL SYSTEM & TIME-SLICE MAP.',
     '',
+    'INDEPENDENCE & UNIQUENESS MANDATE:',
+    '- Build this visual storyboard strictly from THIS specific script\'s spoken lines and topic—completely independent from any previous video\'s scene order, structure, or visual rhythm.',
+    '- Do NOT reuse a fixed template sequence across videos. Every video must invent a fresh, topic-specific visual progression tailored to its own spoken sentences.',
+    '- Keep ONLY recurring_character consistency (where used) and the hard subtitle/safe-margin rules shared across videos; everything else (scene structure, visual beats, layout flow, motion choreography) must be freshly crafted for THIS script.',
+    '',
     'CORE RULES:',
-    '1. CONSISTENT CHARACTER & LITERAL SUBJECT: Keep a consistent recurring_character across scenes where appropriate, while ensuring every visual, diagram, and animation directly depicts what that exact spoken sentence is about. Never invent unrelated metaphors or filler objects.',
-    '2. NO OFF-TOPIC VISUALS: Every visual or diagram must belong strictly to the literal subject of the spoken sentence. Do not place unrelated filler or decorative icons that are not tied to the spoken words.',
+    '1. LITERAL SCRIPT-DRIVEN SCENES: Every visual, diagram, and animation must directly depict what THAT exact spoken sentence is about. Never invent unrelated metaphors or filler objects.',
+    '2. NO OFF-TOPIC VISUALS: Do not place unrelated filler or decorative icons that are not tied to the spoken words of this script.',
     '3. NO META-LABELS & NO BROKEN WORDS: Never print artificial labels like "TRIGGER WORD", "KEY WORD", "SENSORY", or "AUTONOMY". Keep on-screen text and titles concise so words never split mid-word across lines.',
-    '4. CLEAN PROGRESSION & SAFE MARGINS: Do not repeat the exact same visual beat multiple times in a row. Spread visuals cleanly within the visual stage (y=135..1160, right margin >= 120px) and keep the subtitle lane clear (y=1185..1445, bottom clearance >= 475px).',
+    '4. VARIED PROGRESSION & SAFE MARGINS: Vary visual beats and compositions across blocks instead of repeating the same pattern back-to-back. Spread visuals cleanly within the visual stage (y=135..1160, right margin >= 120px) and keep the subtitle lane clear (y=1185..1445, bottom clearance >= 475px).',
     '',
     `Channel: ${ctx.channel}`,
     `Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}`,
     `Topic: ${ctx.topic}`,
+    `Run / Variation ID: ${runId}`,
     `Total target duration: ${ctx.totalDuration.toFixed(1)} seconds (~${blockTarget} visual blocks)`,
     `Palette: bg=${pal.bg_color}, card=${pal.card_color}, accent=${pal.accent_color}, text=${pal.text_color}`,
     `Allowed layout_hint: ${LAYOUT_ZONES.join(', ')}`,
@@ -601,17 +608,20 @@ function buildBeatMapPrompt(ctx) {
  */
 function buildBlockDetailPrompt(ctx, visualTheme, block, _prevDetail) {
   const dur = round2(block.end_sec - block.start_sec);
+  const runId = String(ctx.runId || ctx.variationSeed || new Date().toISOString()).trim();
   return [
     'You are the Lead Visual Director and Visual Story Scriptwriter ("Görsel Hikâye Senaristi").',
     `PASS 2 OF 2 — DEEP VISUAL & ANIMATION DIRECTIVE FOR TIME BLOCK #${block.index + 1} (${block.start_sec.toFixed(1)}s – ${block.end_sec.toFixed(1)}s).`,
     '',
-    'STRICT RULES:',
+    'INDEPENDENCE & STRICT RULES:',
+    `- Craft this block exclusively around "${block.spoken_segment}" and the current topic—completely independent of any prior video's patterns or generic block formulas.`,
     `- Depict ONLY what is literally spoken in "${block.spoken_segment}" and align with the recurring character/visual theme without introducing unrelated filler icons or off-topic motifs.`,
     '- Never use meta-labels ("TRIGGER WORD", "KEY WORD", "SENSORY", "AUTONOMY") or split words mid-word across lines.',
-    `- Keep visual beats focused and synchronized with the spoken words across ${dur}s, avoiding repetitive back-to-back animations.`,
+    `- Keep visual beats distinct, focused, and synchronized with the spoken words across ${dur}s, avoiding repetitive back-to-back animations.`,
     '',
     `Channel: ${ctx.channel}`,
     `Topic: ${ctx.topic}`,
+    `Run / Variation ID: ${runId}`,
     `Global visual_theme: ${JSON.stringify(visualTheme)}`,
     `Current time-slice: ${block.start_sec.toFixed(1)}s to ${block.end_sec.toFixed(1)}s (${dur}s)`,
     `Spoken segment: "${block.spoken_segment}"`,
@@ -1917,13 +1927,15 @@ async function generateVisualStoryboard(opts) {
   const lang = String(options.lang || 'en').trim().toLowerCase() === 'tr' ? 'tr' : 'en';
   const rawStyle = String(options.visualStyle || options.visual_style || '').trim().toLowerCase();
   const visualStyle = (rawStyle === 'v2_instant' || rawStyle === 'v2' || rawStyle === 'remotion_v2') ? 'v2_instant' : 'v1_classic';
+  const runId = String(options.runId || options.variationSeed || options.variation_seed || new Date().toISOString()).trim();
   const ctx = {
     ...spokenInput,
     channel,
     nicheId,
     noHostMode,
     lang,
-    visualStyle
+    visualStyle,
+    runId
   };
   const apiKey = String(options.apiKey || '').trim();
   const askJson = typeof options.askJson === 'function' ? options.askJson : null;

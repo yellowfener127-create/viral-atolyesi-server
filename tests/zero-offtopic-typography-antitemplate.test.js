@@ -269,11 +269,12 @@ test('Rule 3: Anti-Template retires beanie presenter & repeating 64x64 grid fram
       visualStyle: 'v2_instant'
     };
     const p1 = visualStoryboard.buildBeatMapPrompt(promptCtx);
-    assert.match(p1, /CORE RULES:/, `${ch}: Pass 1 uses cleaned CORE RULES format`);
-    assert.match(p1, /1\. CONSISTENT CHARACTER & LITERAL SUBJECT:/, `${ch}: Pass 1 rule 1 matches`);
+    assert.match(p1, /INDEPENDENCE & UNIQUENESS MANDATE:/, `${ch}: Pass 1 includes independence & uniqueness mandate`);
+    assert.match(p1, /1\. LITERAL SCRIPT-DRIVEN SCENES:/, `${ch}: Pass 1 rule 1 matches`);
     assert.match(p1, /2\. NO OFF-TOPIC VISUALS:/, `${ch}: Pass 1 rule 2 matches`);
     assert.match(p1, /3\. NO META-LABELS & NO BROKEN WORDS:/, `${ch}: Pass 1 rule 3 matches`);
-    assert.match(p1, /4\. CLEAN PROGRESSION & SAFE MARGINS:/, `${ch}: Pass 1 rule 4 matches`);
+    assert.match(p1, /4\. VARIED PROGRESSION & SAFE MARGINS:/, `${ch}: Pass 1 rule 4 matches`);
+    assert.match(p1, /Run \/ Variation ID:/, `${ch}: Pass 1 includes Run / Variation ID`);
 
     const p2 = visualStoryboard.buildBlockDetailPrompt(
       promptCtx,
@@ -281,7 +282,8 @@ test('Rule 3: Anti-Template retires beanie presenter & repeating 64x64 grid fram
       { index: 0, start_sec: 0, end_sec: 3, spoken_segment: 'Test sentence.', visual_goal: 'Show subject', layout_hint: 'split_vertical', card_type_hint: 'diagram_stage', transition_out: 'fade' },
       null
     );
-    assert.match(p2, /STRICT RULES:/, `${ch}: Pass 2 uses cleaned STRICT RULES format`);
+    assert.match(p2, /INDEPENDENCE & STRICT RULES:/, `${ch}: Pass 2 uses independence & strict rules format`);
+    assert.match(p2, /Run \/ Variation ID:/, `${ch}: Pass 2 includes Run / Variation ID`);
     assert.match(p2, /Depict ONLY what is literally spoken in "Test sentence\."/, `${ch}: Pass 2 literal spoken rule matches`);
     assert.match(p2, /TRIGGER WORD/, `${ch}: Pass 2 bans TRIGGER WORD meta labels`);
     assert.match(p2, /narrative_links \(including carry_from_prev, relation_label, character_interaction, rule_flex_choice\)/, `${ch}: Pass 2 specifies full JSON fields`);
