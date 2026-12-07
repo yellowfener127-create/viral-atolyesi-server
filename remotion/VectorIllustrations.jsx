@@ -484,23 +484,11 @@ export const CharacterSvg = ({
   secondary = '#A855F7',
   emotion = 'curious',
   pose = 'point_side',
-  variant = 'elderly_scientist'
+  variant = 'long_hair_glasses'
 }) => {
   if (variant === 'long_hair_glasses') {
     return (
       <LongHairGlassesCharacterSvg
-        frame={frame}
-        fps={fps}
-        accent={accent}
-        secondary={secondary}
-        emotion={emotion}
-        pose={pose}
-      />
-    );
-  }
-  if (variant !== 'classic_beanie') {
-    return (
-      <ElderlyScientistCharacterSvg
         frame={frame}
         fps={fps}
         accent={accent}
@@ -1138,368 +1126,6 @@ export const LongHairGlassesCharacterSvg = ({
             {/* Havada kopuk yeşil tik rozeti YOK — temiz doğal anlatım eli */}
             <path d={`M 258 196 Q 294 186 312 ${(158 + handWave * 0.45).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
             <ellipse cx="318" cy={154 + handWave * 0.45} rx="15" ry="11" fill="url(#lhSkinGrad)" transform={`rotate(-14 318 ${(154 + handWave * 0.45).toFixed(1)})`} />
-          </g>
-        )}
-      </g>
-    </svg>
-  );
-};
-
-/**
- * Zorunlu Ana Bilim İnsanı Karakteri:
- * Beyaz doktor/bilim insanı önlüğü (lab coat + yaka + göğüs cebi + kalem),
- * kır/beyaz saç, kalın beyaz kaşlar, bakımlı kır sakal-bıyık, yaşlılık çizgileri
- * ve klasik yuvarlak gözlükle her videoda %100 tutarlı bilim insanı kimliği.
- * 6 doğal poz: işaret etme (point_side), açıklama (explain_open), şaşırma/keşif (amazed_raise),
- * düşünme/gözlem (thinking_chin), not/pano tutma (approve_nod) ve sakin kapanış (calm_chest).
- */
-export const ElderlyScientistCharacterSvg = ({
-  frame,
-  fps,
-  accent = '#38BDF8',
-  secondary = '#34D399',
-  emotion = 'curious',
-  pose = 'explain_open'
-}) => {
-  const t = frame / Math.max(1, fps);
-  const bob = Math.sin(t * 2.2) * 4.4;
-  const torsoLean =
-    pose === 'point_side'
-      ? 2.8
-      : pose === 'thinking_chin'
-        ? -2.4
-        : pose === 'amazed_raise'
-          ? -1.6
-          : pose === 'approve_nod'
-            ? 2.0
-            : pose === 'explain_open'
-              ? Math.sin(t * 1.9) * 2.1
-              : 0;
-  const headTilt =
-    pose === 'thinking_chin'
-      ? -4.8 + Math.sin(t * 1.6) * 2.2
-      : pose === 'approve_nod'
-        ? Math.sin(t * 3.8) * 3.6 + 1.8
-        : emotion === 'curious'
-          ? Math.sin(t * 1.8) * 3.4 + 2.4
-          : emotion === 'amazed'
-            ? Math.sin(t * 2.8) * 2.8 - 2.0
-            : emotion === 'calm'
-              ? Math.sin(t * 1.2) * 1.8
-              : Math.sin(t * 2.0) * 2.4;
-  const blink = (t % 3.6) > 3.46;
-  const talkAmp = Math.abs(Math.sin(t * 6.5)) * 0.65 + Math.abs(Math.sin(t * 10.4)) * 0.35;
-  const pupilShiftX = pose === 'point_side' ? 2.4 + Math.sin(t * 1.4) * 1.0 : Math.sin(t * 1.4) * 1.8;
-  const pupilShiftY = pose === 'thinking_chin' ? -1.5 : emotion === 'amazed' ? -1.2 : Math.cos(t * 1.1) * 0.8;
-  const handWave = Math.sin(t * 3.6) * 7.2;
-
-  const browLeftD =
-    emotion === 'amazed'
-      ? 'M 149 69 Q 165 56 181 67'
-      : emotion === 'focused'
-        ? 'M 150 74 Q 165 71 181 77'
-        : emotion === 'calm'
-          ? 'M 150 74 Q 165 69 180 73'
-          : 'M 150 73 Q 165 66 181 73';
-  const browRightD =
-    emotion === 'amazed'
-      ? 'M 199 67 Q 215 56 231 69'
-      : emotion === 'focused'
-        ? 'M 199 77 Q 215 71 230 74'
-        : emotion === 'calm'
-          ? 'M 200 73 Q 215 69 230 74'
-          : 'M 199 72 Q 215 64 230 72';
-
-  const eyeRadius = emotion === 'amazed' ? 9.8 : 8.6;
-  const mouthOpen = emotion === 'calm' ? 2.6 + talkAmp * 3.8 : 3.6 + talkAmp * 8.2;
-
-  return (
-    <svg viewBox="24 6 346 296" width="100%" height="100%" data-character="elderly_scientist">
-      <defs>
-        <linearGradient id="sciSkinGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#FCE1CC" />
-          <stop offset="100%" stopColor="#E4AE88" />
-        </linearGradient>
-        <linearGradient id="sciCoatGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="68%" stopColor="#F1F5F9" />
-          <stop offset="100%" stopColor="#E2E8F0" />
-        </linearGradient>
-        <linearGradient id="sciHairGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#F8FAFC" />
-          <stop offset="58%" stopColor="#CBD5E1" />
-          <stop offset="100%" stopColor="#94A3B8" />
-        </linearGradient>
-        <linearGradient id="sciBeardGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#F8FAFC" />
-          <stop offset="100%" stopColor="#CBD5E1" />
-        </linearGradient>
-      </defs>
-
-      {/* Subtle studio rim glow behind scientist */}
-      <circle cx="190" cy="148" r={124 + Math.sin(t * 2.0) * 5} fill={accent} opacity="0.12" />
-      <circle cx="190" cy="138" r="94" fill={secondary} opacity="0.09" />
-      <ellipse cx="190" cy="289" rx="108" ry="14" fill="#020617" opacity="0.24" />
-
-      <g transform={`translate(0, ${bob.toFixed(1)}) rotate(${torsoLean.toFixed(2)} 190 245)`}>
-        {/* Left / Back Arm in crisp white lab coat sleeve */}
-        {pose === 'amazed_raise' && (
-          <g>
-            <path d={`M 122 196 Q 76 168 68 ${(124 + handWave * 0.55).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="26" strokeLinecap="round" />
-            <path d={`M 122 196 Q 76 168 68 ${(124 + handWave * 0.55).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="22" strokeLinecap="round" />
-            <ellipse cx="66" cy={116 + handWave * 0.55} rx="14.5" ry="12" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.5" transform={`rotate(-22 66 ${(116 + handWave * 0.55).toFixed(1)})`} />
-            <ellipse cx="77" cy={113 + handWave * 0.55} rx="5.5" ry="3.8" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.2" transform={`rotate(24 77 ${(113 + handWave * 0.55).toFixed(1)})`} />
-          </g>
-        )}
-        {pose === 'explain_open' && (
-          <g>
-            <path d={`M 120 198 Q 76 206 58 ${(180 - handWave * 0.7).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="26" strokeLinecap="round" />
-            <path d={`M 120 198 Q 76 206 58 ${(180 - handWave * 0.7).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="22" strokeLinecap="round" />
-            <ellipse cx="52" cy={176 - handWave * 0.7} rx="15.5" ry="11" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.4" transform={`rotate(-16 52 ${(176 - handWave * 0.7).toFixed(1)})`} />
-          </g>
-        )}
-        {(pose === 'point_side' || pose === 'calm_chest' || pose === 'approve_nod') && (
-          <g>
-            <path d="M 122 200 Q 86 226 98 256" fill="none" stroke="#64748B" strokeWidth="25" strokeLinecap="round" />
-            <path d="M 122 200 Q 86 226 98 256" fill="none" stroke="url(#sciCoatGrad)" strokeWidth="21" strokeLinecap="round" />
-            <circle cx="102" cy="258" r="13" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.4" />
-          </g>
-        )}
-        {pose === 'thinking_chin' && (
-          <g>
-            <path d="M 122 200 Q 94 238 156 232" fill="none" stroke="#64748B" strokeWidth="25" strokeLinecap="round" />
-            <path d="M 122 200 Q 94 238 156 232" fill="none" stroke="url(#sciCoatGrad)" strokeWidth="21" strokeLinecap="round" />
-            <circle cx="160" cy="230" r="12.5" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.4" />
-          </g>
-        )}
-
-        {/* Crisp White Doctor / Scientist Lab Coat */}
-        <path
-          d="M 102 278 L 114 192 C 118 164 140 152 166 150 L 214 150 C 240 152 262 164 266 192 L 278 278 Z"
-          fill="url(#sciCoatGrad)"
-          stroke="#64748B"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        {/* Inner dark navy professor shirt + subtle collared tie */}
-        <path d="M 164 150 L 190 226 L 216 150 Z" fill="#1E293B" />
-        {/* Crisp white shirt collar tips */}
-        <polygon points="168,150 184,166 174,174" fill="#F8FAFC" />
-        <polygon points="212,150 196,166 206,174" fill="#F8FAFC" />
-        {/* Subtle scholarly tie */}
-        <polygon points="186,162 194,162 197,214 190,224 183,214" fill="#0F766E" />
-        <polygon points="184,158 196,158 193,167 187,167" fill="#14B8A6" />
-
-        {/* Folded white lab coat lapels */}
-        <path d="M 152 150 L 185 224 L 160 218 L 136 164 Z" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="2" strokeLinejoin="round" />
-        <path d="M 228 150 L 195 224 L 220 218 L 244 164 Z" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="2" strokeLinejoin="round" />
-        {/* Center lab coat seam & clean buttons */}
-        <line x1="190" y1="224" x2="190" y2="276" stroke="#94A3B8" strokeWidth="2.5" />
-        <circle cx="198" cy="238" r="3.6" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.4" />
-        <circle cx="198" cy="256" r="3.6" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.4" />
-
-        {/* Left chest lab coat pocket + clipped pen + mini scientist ID badge */}
-        <g>
-          <rect x="216" y="210" width="38" height="32" rx="5" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="2" />
-          {/* Clipped pen in lab coat pocket */}
-          <rect x="223" y="196" width="5.5" height="22" rx="2.5" fill="#0F172A" />
-          <rect x="224" y="199" width="2.2" height="10" rx="1" fill="#F59E0B" />
-          {/* Second slim marker */}
-          <rect x="232" y="200" width="4.5" height="16" rx="2" fill="#2563EB" />
-          {/* Pocket seam line */}
-          <line x1="218" y1="217" x2="252" y2="217" stroke="#94A3B8" strokeWidth="1.8" />
-        </g>
-        {/* Lower lab coat pockets */}
-        <rect x="122" y="254" width="40" height="6" rx="3" fill="#CBD5E1" />
-        <rect x="218" y="254" width="40" height="6" rx="3" fill="#CBD5E1" />
-
-        {/* Neck */}
-        <rect x="172" y="132" width="36" height="28" rx="14" fill="#E0A782" />
-
-        {/* Distinguished Elderly Scientist Head */}
-        <g transform={`rotate(${headTilt.toFixed(2)} 190 100)`}>
-          {/* Silver-white back/side professorial hair tufts */}
-          <path
-            d="M 122 92 C 114 48 142 18 190 16 C 238 18 266 48 258 92 C 264 106 254 118 242 114 L 138 114 C 126 118 116 106 122 92 Z"
-            fill="url(#sciHairGrad)"
-            stroke="#64748B"
-            strokeWidth="2.5"
-          />
-          {/* Classic fluffy silver hair tufts at temples */}
-          <circle cx="130" cy="84" r="14" fill="url(#sciHairGrad)" stroke="#64748B" strokeWidth="2" />
-          <circle cx="250" cy="84" r="14" fill="url(#sciHairGrad)" stroke="#64748B" strokeWidth="2" />
-          <circle cx="138" cy="54" r="13" fill="url(#sciHairGrad)" />
-          <circle cx="242" cy="54" r="13" fill="url(#sciHairGrad)" />
-
-          {/* Ears */}
-          <circle cx="136" cy="100" r="11" fill="#E4AE88" stroke="#C48662" strokeWidth="1.4" />
-          <circle cx="244" cy="100" r="11" fill="#E4AE88" stroke="#C48662" strokeWidth="1.4" />
-
-          {/* Face with warm mature tones */}
-          <path
-            d="M 139 84 C 139 46 162 32 190 32 C 218 32 241 46 241 84 C 241 122 219 148 190 148 C 161 148 139 122 139 84 Z"
-            fill="url(#sciSkinGrad)"
-          />
-
-          {/* Top silver-white professor hair crown sweep */}
-          <path
-            d="M 134 78 C 134 36 160 18 192 20 C 224 22 246 40 246 78 C 232 54 212 44 188 46 C 164 48 148 58 134 78 Z"
-            fill="url(#sciHairGrad)"
-            stroke="#64748B"
-            strokeWidth="2"
-          />
-          {/* Silver crown wave highlights */}
-          <path d="M 156 34 Q 188 22 222 34" fill="none" stroke="#FFFFFF" strokeWidth="4.5" strokeLinecap="round" opacity="0.82" />
-          <path d="M 178 18 Q 194 10 208 22" fill="none" stroke="#CBD5E1" strokeWidth="6" strokeLinecap="round" />
-
-          {/* Subtle elderly forehead wisdom lines & eye-corner laugh lines */}
-          <path d="M 166 54 Q 190 50 214 54" fill="none" stroke="#C48662" strokeWidth="1.8" strokeLinecap="round" opacity="0.58" />
-          <path d="M 172 60 Q 190 57 208 60" fill="none" stroke="#C48662" strokeWidth="1.5" strokeLinecap="round" opacity="0.46" />
-          <path d="M 146 94 L 151 96 M 146 99 L 151 99" stroke="#C48662" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
-          <path d="M 234 94 L 229 96 M 234 99 L 229 99" stroke="#C48662" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
-          <ellipse cx="155" cy="111" rx="10" ry="5.5" fill="#FB7185" opacity="0.18" />
-          <ellipse cx="225" cy="111" rx="10" ry="5.5" fill="#FB7185" opacity="0.18" />
-
-          {/* Distinguished Silver-White Neatly Trimmed Beard */}
-          <path
-            d="M 144 114 C 146 142 166 158 190 158 C 214 158 234 142 236 114 C 228 124 214 128 190 128 C 166 128 152 124 144 114 Z"
-            fill="url(#sciBeardGrad)"
-            stroke="#94A3B8"
-            strokeWidth="2"
-          />
-
-          {/* Thick expressive silver-white eyebrows */}
-          <path d={browLeftD} fill="none" stroke="#F8FAFC" strokeWidth="6.4" strokeLinecap="round" />
-          <path d={browLeftD} fill="none" stroke="#94A3B8" strokeWidth="2.0" strokeLinecap="round" />
-          <path d={browRightD} fill="none" stroke="#F8FAFC" strokeWidth="6.4" strokeLinecap="round" />
-          <path d={browRightD} fill="none" stroke="#94A3B8" strokeWidth="2.0" strokeLinecap="round" />
-
-          {/* Expressive eyes clearly visible behind glasses */}
-          {blink ? (
-            <>
-              <path d="M 157 95 Q 168 102 179 95" fill="none" stroke="#1E293B" strokeWidth="3.6" strokeLinecap="round" />
-              <path d="M 201 95 Q 212 102 223 95" fill="none" stroke="#1E293B" strokeWidth="3.6" strokeLinecap="round" />
-            </>
-          ) : (
-            <>
-              <circle cx="168" cy="95" r={eyeRadius} fill="#FFFFFF" />
-              <circle cx="212" cy="95" r={eyeRadius} fill="#FFFFFF" />
-              <circle cx={168 + pupilShiftX} cy={95 + pupilShiftY} r="5.1" fill="#1D4ED8" />
-              <circle cx={212 + pupilShiftX} cy={95 + pupilShiftY} r="5.1" fill="#1D4ED8" />
-              <circle cx={168 + pupilShiftX} cy={95 + pupilShiftY} r="2.8" fill="#0F172A" />
-              <circle cx={212 + pupilShiftX} cy={95 + pupilShiftY} r="2.8" fill="#0F172A" />
-              <circle cx={165.5 + pupilShiftX * 0.5} cy={92 + pupilShiftY * 0.5} r="2.0" fill="#FFFFFF" />
-              <circle cx={209.5 + pupilShiftX * 0.5} cy={92 + pupilShiftY * 0.5} r="2.0" fill="#FFFFFF" />
-              <path d="M 158 89 Q 168 82 178 89" fill="none" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
-              <path d="M 202 89 Q 212 82 222 89" fill="none" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
-            </>
-          )}
-
-          {/* Classic Round Scholarly Scientist Eyeglasses */}
-          <g>
-            <circle cx="168" cy="95" r="19" fill="#E0F2FE" fillOpacity="0.18" stroke="#1E293B" strokeWidth="4.2" />
-            <circle cx="212" cy="95" r="19" fill="#E0F2FE" fillOpacity="0.18" stroke="#1E293B" strokeWidth="4.2" />
-            {/* Gold metallic nose bridge & temple hinges */}
-            <path d="M 187 94 Q 190 89 193 94" fill="none" stroke="#D97706" strokeWidth="3.6" strokeLinecap="round" />
-            <line x1="138" y1="93" x2="149" y2="93" stroke="#1E293B" strokeWidth="3.8" strokeLinecap="round" />
-            <line x1="231" y1="93" x2="242" y2="93" stroke="#1E293B" strokeWidth="3.8" strokeLinecap="round" />
-            {/* Crisp diagonal glass reflections */}
-            <line x1="156" y1="84" x2="163" y2="92" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" opacity="0.68" />
-            <line x1="200" y1="84" x2="207" y2="92" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" opacity="0.68" />
-          </g>
-
-          {/* Nose */}
-          <path d="M 190 98 Q 194 108 187 112" fill="none" stroke="#C48662" strokeWidth="2.8" strokeLinecap="round" />
-
-          {/* Expressive Speaking Mouth beneath silver mustache */}
-          {emotion === 'amazed' ? (
-            <ellipse cx="190" cy="133" rx={8 + talkAmp * 2.4} ry={6.5 + talkAmp * 4.0} fill="#7F1D1D" stroke="#1E293B" strokeWidth="2" />
-          ) : (
-            <g>
-              <path
-                d={`M 176 129 Q 190 ${134 + mouthOpen} 204 129 Q 190 ${129 + mouthOpen * 0.3} 176 129 Z`}
-                fill="#7F1D1D"
-              />
-              <path
-                d={`M 176 129 Q 190 ${132 + mouthOpen * 0.25} 204 129`}
-                fill="none"
-                stroke="#FFFFFF"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                opacity="0.9"
-              />
-              <path
-                d={`M 175 129 Q 190 ${136 + mouthOpen} 205 129`}
-                fill="none"
-                stroke="#1E293B"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-              />
-            </g>
-          )}
-
-          {/* Classic Silver-White Scholarly Mustache */}
-          <path
-            d="M 190 118 C 180 114 166 118 160 126 C 170 128 182 126 190 122 C 198 126 210 128 220 126 C 214 118 200 114 190 118 Z"
-            fill="#F8FAFC"
-            stroke="#94A3B8"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-        </g>
-
-        {/* Right / Foreground Arm in White Lab Coat Sleeve — Natural Scientist Gestures */}
-        {pose === 'point_side' && (
-          <g>
-            <path d={`M 258 196 Q 294 176 312 ${(146 + handWave * 0.45).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="25" strokeLinecap="round" />
-            <path d={`M 258 196 Q 294 176 312 ${(146 + handWave * 0.45).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="21" strokeLinecap="round" />
-            <circle cx="315" cy={140 + handWave * 0.45} r="13" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.4" />
-            <line x1="316" y1={132 + handWave * 0.45} x2="320" y2={114 + handWave * 0.45} stroke="#F4C7A8" strokeWidth="6.5" strokeLinecap="round" />
-          </g>
-        )}
-        {pose === 'amazed_raise' && (
-          <g>
-            <path d={`M 258 194 Q 300 170 308 ${(126 - handWave * 0.5).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="25" strokeLinecap="round" />
-            <path d={`M 258 194 Q 300 170 308 ${(126 - handWave * 0.5).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="21" strokeLinecap="round" />
-            <ellipse cx="310" cy={118 - handWave * 0.5} rx="14.5" ry="12" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.5" transform={`rotate(22 310 ${(118 - handWave * 0.5).toFixed(1)})`} />
-            <ellipse cx="299" cy={115 - handWave * 0.5} rx="5.5" ry="3.8" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.2" transform={`rotate(-24 299 ${(115 - handWave * 0.5).toFixed(1)})`} />
-          </g>
-        )}
-        {pose === 'thinking_chin' && (
-          <g>
-            <path d={`M 254 198 Q 278 220 222 ${(166 + Math.sin(t * 2.1) * 2.2).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="25" strokeLinecap="round" />
-            <path d={`M 254 198 Q 278 220 222 ${(166 + Math.sin(t * 2.1) * 2.2).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="21" strokeLinecap="round" />
-            <circle cx="216" cy={164 + Math.sin(t * 2.1) * 2.2} r="12.5" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.4" />
-          </g>
-        )}
-        {pose === 'calm_chest' && (
-          <g>
-            <path d={`M 256 196 Q 272 234 214 ${(216 + Math.sin(t * 1.9) * 2.6).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="25" strokeLinecap="round" />
-            <path d={`M 256 196 Q 272 234 214 ${(216 + Math.sin(t * 1.9) * 2.6).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="21" strokeLinecap="round" />
-            <ellipse cx="206" cy={215 + Math.sin(t * 1.9) * 2.6} rx="14.5" ry="11" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.4" />
-          </g>
-        )}
-        {pose === 'explain_open' && (
-          <g>
-            <path d={`M 260 198 Q 302 204 318 ${(180 + handWave * 0.6).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="25" strokeLinecap="round" />
-            <path d={`M 260 198 Q 302 204 318 ${(180 + handWave * 0.6).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="21" strokeLinecap="round" />
-            <ellipse cx="324" cy={176 + handWave * 0.6} rx="15" ry="11" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.4" transform={`rotate(16 324 ${(176 + handWave * 0.6).toFixed(1)})`} />
-          </g>
-        )}
-        {pose === 'approve_nod' && (
-          <g>
-            {/* Scientist holding a compact lab clipboard/notebook while taking observations */}
-            <path d={`M 258 196 Q 290 192 308 ${(172 + handWave * 0.4).toFixed(1)}`} fill="none" stroke="#64748B" strokeWidth="25" strokeLinecap="round" />
-            <path d={`M 258 196 Q 290 192 308 ${(172 + handWave * 0.4).toFixed(1)}`} fill="none" stroke="url(#sciCoatGrad)" strokeWidth="21" strokeLinecap="round" />
-            <g transform={`translate(306, ${(142 + handWave * 0.4).toFixed(1)}) rotate(-10)`}>
-              <rect x="-12" y="-14" width="38" height="48" rx="6" fill="#92400E" stroke="#451A03" strokeWidth="2" />
-              <rect x="-7" y="-7" width="28" height="36" rx="3" fill="#FFFBEB" />
-              <rect x="0" y="-18" width="14" height="8" rx="3" fill="#CBD5E1" stroke="#475569" strokeWidth="1.5" />
-              <line x1="-2" y1="3" x2="16" y2="3" stroke="#64748B" strokeWidth="2.2" strokeLinecap="round" />
-              <line x1="-2" y1="11" x2="14" y2="11" stroke="#64748B" strokeWidth="2.2" strokeLinecap="round" />
-              <line x1="-2" y1="19" x2="12" y2="19" stroke={accent} strokeWidth="2.4" strokeLinecap="round" />
-            </g>
-            <circle cx="308" cy={172 + handWave * 0.4} r="12.5" fill="url(#sciSkinGrad)" stroke="#C48662" strokeWidth="1.4" />
           </g>
         )}
       </g>
@@ -2733,57 +2359,52 @@ export const ThreeHeartsSvg = ({ frame, fps, accent = '#FB7185', secondary = '#3
   const pulseMain = pauseSwimCycle ? 1.0 : (1 + Math.pow(Math.max(0, Math.sin(t * 5.2)), 4) * 0.16);
   const pulseSide = 1 + Math.pow(Math.max(0, Math.sin(t * 5.2 + 1.1)), 4) * 0.16;
   const flowDash = -(t * 56) % 36;
-  // Yüksek kontrastlı biyolojik renk ayrımı: sistemik kalp sıcak mercan-kırmızı, solungaç kalpleri parlak camgöbeği
-  const bodyHeartCol = '#FB7185';
-  const gillHeartCol = '#38BDF8';
   const heartPath = 'M 0 18 C -26 -4 -36 -26 -16 -34 C -4 -39 0 -24 0 -24 C 0 -24 4 -39 16 -34 C 36 -26 26 -4 0 18 Z';
   return (
     <svg viewBox="20 14 380 256" width="100%" height="100%">
       {/* Connecting circulatory vessels */}
-      <path d="M 112 162 Q 158 106 210 106 Q 262 106 308 162" fill="none" stroke={gillHeartCol} strokeWidth="7" strokeDasharray="10 8" strokeDashoffset={flowDash} opacity="0.90" />
-      <path d="M 112 168 Q 210 218 308 168" fill="none" stroke={bodyHeartCol} strokeWidth="6" strokeDasharray="10 8" strokeDashoffset={-flowDash} opacity="0.86" />
+      <path d="M 112 162 Q 158 106 210 106 Q 262 106 308 162" fill="none" stroke={secondary} strokeWidth="7" strokeDasharray="10 8" strokeDashoffset={flowDash} opacity="0.88" />
+      <path d="M 112 168 Q 210 218 308 168" fill="none" stroke={accent} strokeWidth="6" strokeDasharray="10 8" strokeDashoffset={-flowDash} opacity="0.82" />
       {/* Center systemic body heart (top center) */}
       {focusBodyHeart && (
-        <circle cx="210" cy="100" r={(54 + Math.sin(t * 4) * 6).toFixed(1)} fill={bodyHeartCol} opacity="0.24" />
+        <circle cx="210" cy="100" r={(54 + Math.sin(t * 4) * 6).toFixed(1)} fill={accent} opacity="0.22" />
       )}
       <g transform={`translate(210, 108) scale(${(pulseMain * (focusBodyHeart ? 1.62 : 1.48)).toFixed(3)})`} opacity={pauseSwimCycle ? 0.65 : 1}>
-        <path d={heartPath} fill={bodyHeartCol} stroke="#FFFFFF" strokeWidth="3.2" />
+        <path d={heartPath} fill={accent} stroke="#FFFFFF" strokeWidth="3.2" />
       </g>
       {/* Left branchial gill heart */}
       <g transform={`translate(110, 178) scale(${(pulseSide * (focusBodyHeart ? 1.08 : 1.24)).toFixed(3)})`}>
-        <path d={heartPath} fill={gillHeartCol} stroke="#FFFFFF" strokeWidth="3.2" />
+        <path d={heartPath} fill={secondary} stroke="#FFFFFF" strokeWidth="3.2" />
       </g>
       {/* Right branchial gill heart */}
       <g transform={`translate(310, 178) scale(${(pulseSide * (focusBodyHeart ? 1.08 : 1.24)).toFixed(3)})`}>
-        <path d={heartPath} fill={gillHeartCol} stroke="#FFFFFF" strokeWidth="3.2" />
+        <path d={heartPath} fill={secondary} stroke="#FFFFFF" strokeWidth="3.2" />
       </g>
       {/* Clean semantic distinction labels (only when gills/body distinction is discussed) */}
       {/\b(gills|third|body)\b/.test(focus) && (
         <>
-          <rect x="150" y="24" width="120" height="26" rx="13" fill="rgba(15,23,42,0.86)" stroke={bodyHeartCol} strokeWidth="2.4" />
+          <rect x="150" y="24" width="120" height="26" rx="13" fill="rgba(15,23,42,0.78)" stroke={accent} strokeWidth="2" />
           <text x="210" y="42" textAnchor="middle" fill="#F8FAFC" fontSize="13" fontWeight="900" letterSpacing="1.2">
             {pauseSwimCycle ? 'PAUSES' : '1 BODY'}
           </text>
-          <rect x="144" y="232" width="132" height="26" rx="13" fill="rgba(15,23,42,0.86)" stroke={gillHeartCol} strokeWidth="2.4" />
+          <rect x="144" y="232" width="132" height="26" rx="13" fill="rgba(15,23,42,0.78)" stroke={secondary} strokeWidth="2" />
           <text x="210" y="250" textAnchor="middle" fill="#F8FAFC" fontSize="13" fontWeight="900" letterSpacing="1.2">2 GILLS</text>
         </>
       )}
       {/* 3 clear numeric count dots */}
       {[110, 210, 310].map((cx, i) => (
-        <circle key={i} cx={cx} cy={i === 1 ? 100 : 172} r="6" fill="#FFFFFF" opacity="0.94" />
+        <circle key={i} cx={cx} cy={i === 1 ? 100 : 172} r="6" fill="#FFFFFF" opacity="0.92" />
       ))}
     </svg>
   );
 };
 
 /**
- * 27) Solungaç & Okyanus Oksijen Akışı (Gills Ocean — yüksek kontrastlı solungaç yayları ve oksijen akışı)
+ * 27) Solungaç & Okyanus Oksijen Akışı (Gills Ocean — kar tanesi YOK!)
  */
 export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB7185' }) => {
   const t = frame / Math.max(1, fps);
   const flowX = (t * 68) % 90;
-  const oceanCol = '#38BDF8';
-  const gillCol = '#FB7185';
   return (
     <svg viewBox="20 18 380 244" width="100%" height="100%">
       {/* Animated ocean current ribbons */}
@@ -2792,13 +2413,13 @@ export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB
           key={y}
           d={`M 36 ${y} Q 130 ${y - 18 + Math.sin(t * 2.5 + idx) * 8} 210 ${y} T 384 ${y}`}
           fill="none"
-          stroke={oceanCol}
-          strokeWidth="6.5"
+          stroke={accent}
+          strokeWidth="6"
           strokeLinecap="round"
-          opacity="0.72"
+          opacity="0.55"
         />
       ))}
-      {/* Layered feathery gill arches with crisp biological coral contrast */}
+      {/* Layered feathery gill arches */}
       {[0, 1, 2, 3].map((g) => {
         const gx = 136 + g * 38;
         const flex = Math.sin(t * 3.8 + g * 0.7) * 5;
@@ -2807,8 +2428,8 @@ export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB
             <path
               d={`M ${gx} 56 Q ${(gx + 22 + flex).toFixed(1)} 140 ${gx} 224`}
               fill="none"
-              stroke={gillCol}
-              strokeWidth="15"
+              stroke={secondary}
+              strokeWidth="14"
               strokeLinecap="round"
             />
             {[82, 114, 146, 178, 204].map((fy) => (
@@ -2816,9 +2437,9 @@ export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB
                 key={fy}
                 x1={gx + 8}
                 y1={fy}
-                x2={gx + 28 + flex}
+                x2={gx + 26 + flex}
                 y2={fy - 4}
-                stroke="#FFE4E6"
+                stroke="#FDA4AF"
                 strokeWidth="4.5"
                 strokeLinecap="round"
               />
@@ -2830,7 +2451,7 @@ export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB
       {[0, 1, 2, 3, 4].map((b) => {
         const bx = 54 + ((b * 72 + flowX) % 312);
         const by = 82 + (b % 3) * 54 + Math.sin(t * 3 + b) * 7;
-        return <circle key={b} cx={bx.toFixed(1)} cy={by.toFixed(1)} r="8.5" fill="#E0F2FE" stroke={oceanCol} strokeWidth="3.2" opacity="0.96" />;
+        return <circle key={b} cx={bx.toFixed(1)} cy={by.toFixed(1)} r="8" fill="#E0F2FE" stroke={accent} strokeWidth="3" opacity="0.92" />;
       })}
     </svg>
   );
@@ -3982,161 +3603,70 @@ const BlueprintCompareSvg = ({ frame, fps, accent = '#34D399', secondary = '#38B
   );
 };
 
-// 69) Sakin Okyanus & Özgün Zihin Kapanışı — Son 4-5 saniyede statik kalmayan 3 fazlı akıcı final animasyonu
-const OceanMindFinaleSvg = ({ frame, fps, durationInFrames = 150, accent = '#34D399', secondary = '#38BDF8' }) => {
+// 69) Sakin Okyanus & Özgün Zihin Kapanışı (Serene Ocean Depth + Luminous Neural Constellation — kutusuz sakin final)
+const OceanMindFinaleSvg = ({ frame, fps, accent = '#34D399', secondary = '#38BDF8' }) => {
   const t = frame / Math.max(1, fps);
-  const totalF = Math.max(45, Number(durationInFrames) || 150);
-  const prog = clamp01(frame / totalF);
   const pop = spring({ frame, fps, config: { damping: 16, stiffness: 120 } });
-  // Faz 1 (0..38%): Okyanus yüzeyinin altına süzülüş; Faz 2 (32..72%): Evrimsel nöral bağlantılar açılır; Faz 3 (64..100%): Dağıtık zihin takımyıldızı canlanır
-  const surfaceY = 76 - prog * 34;
-  const branchProg = clamp01((prog - 0.16) / 0.46);
-  const bloomProg = clamp01((prog - 0.54) / 0.36);
-  const gentleZoom = 0.92 + 0.08 * pop + prog * 0.08;
-  const coreY = 148 - prog * 14;
   const nodes = [
-    { x: 210, y: coreY, r: 17 },
-    { x: 118, y: coreY - 28, r: 11 },
-    { x: 302, y: coreY - 28, r: 11 },
-    { x: 88, y: coreY + 34, r: 10 },
-    { x: 158, y: coreY + 58, r: 12 },
-    { x: 262, y: coreY + 58, r: 12 },
-    { x: 332, y: coreY + 34, r: 10 }
+    { x: 210, y: 124, r: 16 },
+    { x: 128, y: 98, r: 10 },
+    { x: 292, y: 98, r: 10 },
+    { x: 96, y: 162, r: 9 },
+    { x: 162, y: 184, r: 11 },
+    { x: 258, y: 184, r: 11 },
+    { x: 324, y: 162, r: 9 }
   ];
 
   return (
     <svg viewBox="14 10 392 260" width="100%" height="100%">
-      <g transform={`translate(210 140) scale(${gentleZoom.toFixed(3)}) translate(-210 -140)`}>
-        {/* Volumetric underwater light rays sweeping gently beneath the surface */}
-        <polygon
-          points={`${94 + Math.sin(t * 0.9) * 18},${surfaceY} ${152 + Math.sin(t * 0.9) * 18},${surfaceY} ${116 + Math.sin(t * 0.7) * 24},256 ${42 + Math.sin(t * 0.7) * 24},256`}
-          fill={secondary}
-          opacity={(0.12 + 0.05 * Math.sin(t * 1.4)).toFixed(2)}
-        />
-        <polygon
-          points={`${242 - Math.cos(t * 0.8) * 16},${surfaceY} ${306 - Math.cos(t * 0.8) * 16},${surfaceY} ${348 - Math.cos(t * 0.6) * 20},256 ${262 - Math.cos(t * 0.6) * 20},256`}
-          fill={accent}
-          opacity={(0.11 + 0.05 * Math.cos(t * 1.3)).toFixed(2)}
-        />
-
-        {/* Serene deep ocean surface waves gliding upward as viewer dives beneath */}
+      <g transform={`translate(210 140) scale(${(0.90 + 0.10 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Serene deep ocean surface shimmer at top */}
         <path
-          d={`M 20 ${surfaceY.toFixed(1)} Q 115 ${(surfaceY - 16 + Math.sin(t * 2.1) * 9).toFixed(1)} 210 ${surfaceY.toFixed(1)} T 400 ${surfaceY.toFixed(1)}`}
+          d={`M 24 56 Q 116 ${42 + Math.sin(t * 1.6) * 7} 210 56 T 396 56`}
           fill="none"
           stroke={secondary}
-          strokeWidth="5.5"
+          strokeWidth="5"
           strokeLinecap="round"
-          opacity="0.82"
+          opacity="0.72"
         />
         <path
-          d={`M 32 ${(surfaceY + 20).toFixed(1)} Q 128 ${(surfaceY + 8 - Math.cos(t * 1.8) * 8).toFixed(1)} 210 ${(surfaceY + 20).toFixed(1)} T 388 ${(surfaceY + 20).toFixed(1)}`}
+          d={`M 36 78 Q 130 ${68 - Math.cos(t * 1.4) * 6} 210 78 T 384 78`}
           fill="none"
           stroke={accent}
           strokeWidth="3.5"
           strokeLinecap="round"
-          opacity="0.54"
+          opacity="0.46"
         />
-
-        {/* Expanding bioluminescent evolutionary ripples */}
-        {[0, 1].map((ringIdx) => {
-          const rPhase = (t * 0.45 + ringIdx * 0.5) % 1;
-          const rr = 34 + rPhase * 116;
-          return (
-            <ellipse
-              key={`ring-${ringIdx}`}
-              cx="210"
-              cy={coreY.toFixed(1)}
-              rx={rr.toFixed(1)}
-              ry={(rr * 0.64).toFixed(1)}
-              fill="none"
-              stroke={ringIdx === 0 ? accent : secondary}
-              strokeWidth="2.6"
-              opacity={((1 - rPhase) * 0.42 * (0.35 + 0.65 * branchProg)).toFixed(2)}
-            />
-          );
-        })}
-
-        {/* Soft bioluminescent aura growing smoothly through finale */}
-        <ellipse
-          cx="210"
-          cy={coreY.toFixed(1)}
-          rx={(94 + branchProg * 48 + Math.sin(t * 1.9) * 8).toFixed(1)}
-          ry={(64 + branchProg * 28).toFixed(1)}
-          fill={accent}
-          opacity={(0.10 + bloomProg * 0.10).toFixed(2)}
-        />
-
-        {/* Phase 3 outer constellation web linking distributed nodes together */}
-        {bloomProg > 0.05 && [
-          [1, 3], [3, 4], [4, 5], [5, 6], [6, 2], [1, 2]
-        ].map(([a, b], idx) => (
+        {/* Soft bioluminescent aura */}
+        <ellipse cx="210" cy="148" rx={(128 + Math.sin(t * 1.8) * 10).toFixed(1)} ry="82" fill={accent} opacity="0.14" />
+        {/* Luminous distributed mind constellation beneath the quiet surface */}
+        {nodes.slice(1).map((n, i) => (
           <line
-            key={`web-${idx}`}
-            x1={nodes[a].x}
-            y1={nodes[a].y}
-            x2={nodes[b].x}
-            y2={nodes[b].y}
-            stroke={idx % 2 === 0 ? secondary : accent}
-            strokeWidth="2.4"
-            strokeDasharray="6 8"
-            opacity={(bloomProg * 0.52).toFixed(2)}
+            key={`edge-${i}`}
+            x1={nodes[0].x}
+            y1={nodes[0].y}
+            x2={n.x}
+            y2={n.y}
+            stroke={i % 2 === 0 ? accent : secondary}
+            strokeWidth="3.5"
+            strokeDasharray="8 6"
+            opacity="0.72"
           />
         ))}
-
-        {/* Phase 2 luminous neural filaments drawing outward + traveling signal pulses */}
-        {nodes.slice(1).map((n, i) => {
-          const edgeProg = clamp01(branchProg * 1.45 - i * 0.10);
-          const dx = n.x - nodes[0].x;
-          const dy = n.y - nodes[0].y;
-          const ex = nodes[0].x + dx * edgeProg;
-          const ey = nodes[0].y + dy * edgeProg;
-          const pulseU = (t * 0.85 + i * 0.17) % 1;
-          const px = nodes[0].x + dx * pulseU;
-          const py = nodes[0].y + dy * pulseU;
-          return (
-            <g key={`edge-${i}`}>
-              <line
-                x1={nodes[0].x}
-                y1={nodes[0].y}
-                x2={ex.toFixed(1)}
-                y2={ey.toFixed(1)}
-                stroke={i % 2 === 0 ? accent : secondary}
-                strokeWidth="4"
-                strokeLinecap="round"
-                opacity={(0.35 + edgeProg * 0.55).toFixed(2)}
-              />
-              {edgeProg > 0.85 && (
-                <circle
-                  cx={px.toFixed(1)}
-                  cy={py.toFixed(1)}
-                  r="5.2"
-                  fill="#FFFFFF"
-                  opacity={(0.65 + bloomProg * 0.35).toFixed(2)}
-                />
-              )}
-            </g>
-          );
-        })}
-
-        {/* Central core + blooming distributed mind nodes */}
         {nodes.map((n, i) => {
-          const nodeAppear = i === 0 ? 1 : clamp01((branchProg - i * 0.08) / 0.32);
-          const glow = 0.72 + Math.sin(t * 2.8 + i * 0.9) * 0.28;
-          const curR = n.r * (0.2 + 0.8 * nodeAppear) * (1 + (i === 0 ? 0.08 * Math.sin(t * 3.0) : 0.06 * bloomProg * Math.sin(t * 2.5 + i)));
-          if (nodeAppear <= 0.02) return null;
+          const glow = 0.72 + Math.sin(t * 2.4 + i * 0.9) * 0.28;
           return (
-            <g key={`n-${i}`} opacity={nodeAppear.toFixed(2)}>
-              <circle cx={n.x} cy={n.y} r={(curR * 2.0).toFixed(1)} fill={i === 0 ? accent : secondary} opacity={(0.24 * glow).toFixed(2)} />
-              <circle cx={n.x} cy={n.y} r={curR.toFixed(1)} fill={i === 0 ? accent : secondary} stroke="#FFFFFF" strokeWidth="3" />
+            <g key={`n-${i}`}>
+              <circle cx={n.x} cy={n.y} r={(n.r * 1.9).toFixed(1)} fill={i === 0 ? accent : secondary} opacity={(0.22 * glow).toFixed(2)} />
+              <circle cx={n.x} cy={n.y} r={n.r} fill={i === 0 ? accent : secondary} stroke="#FFFFFF" strokeWidth="3" />
             </g>
           );
         })}
-
-        {/* Gentle rising bioluminescent bubbles */}
-        {[0, 1, 2, 3, 4].map((b) => {
-          const bx = 60 + b * 74 + Math.sin(t * 1.8 + b * 1.1) * 10;
-          const by = 248 - ((t * 36 + b * 44) % 175);
-          return <circle key={b} cx={bx.toFixed(1)} cy={by.toFixed(1)} r={3.5 + (b % 2) * 2.5} fill="#E0F2FE" opacity="0.62" />;
+        {/* Gentle rising ocean light bubbles */}
+        {[0, 1, 2, 3].map((b) => {
+          const bx = 74 + b * 90 + Math.sin(t * 1.5 + b) * 8;
+          const by = 236 - ((t * 28 + b * 46) % 156);
+          return <circle key={b} cx={bx.toFixed(1)} cy={by.toFixed(1)} r={4 + (b % 2) * 2.5} fill="#E0F2FE" opacity="0.58" />;
         })}
       </g>
     </svg>
@@ -4158,17 +3688,17 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
   if (/\b(gills?|branchial)\b/i.test(motifClean)) {
     return <GillsOceanSvg frame={frame} fps={fps} accent={secondary} secondary={accent} />;
   }
-  if (/\b(arms?|arm\s+nerves?|tentacle|sprawling\s+neural|neural\s+arm|neural\s+cluster)\b/i.test(motifClean) || (/\b(independently|taste|explore|neurons?)\b/.test(motifClean) && /\b(arms?|tentacles?|octopus)\b/.test(spokenLow))) {
+  if (/\b(arms?|tentacle|sprawling\s+neural|neural\s+arm|neural\s+cluster)\b/i.test(motifClean) || (/\b(independently|taste|explore|neurons?)\b/.test(motifClean) && /\b(arms?|tentacles?|octopus)\b/.test(spokenLow))) {
     return <TentacleNeuronsSvg frame={frame} fps={fps} accent={secondary} secondary={accent} />;
   }
   if (/\b(octopus|cephalopod|squid)\b/i.test(focusHint)) {
     return <OctopusCreatureSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/\b(blueprints?|one\s+blueprint)\b/i.test(focusHint) || (/\b(nature|intelligence|never|limited)\b/.test(motifClean) && /\b(blueprints?|intelligence)\b/.test(spokenLow))) {
+  if (/\b(blueprint|one\s+blueprint)\b/i.test(focusHint) || (/\bnature\b/.test(motifClean) && /\b(blueprint|intelligence)\b/.test(spokenLow))) {
     return <BlueprintCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
   if (isLastBlock && /\b(ocean|mind|surface|evolution|unlike\s+our\s+own|beneath)\b/i.test(`${motifClean} ${spokenLow}`) && /\b(ocean|sea|underwater|mind|evolution)\b/i.test(spokenLow)) {
-    return <OceanMindFinaleSvg frame={frame} fps={fps} durationInFrames={durationInFrames} accent={accent} secondary={secondary} />;
+    return <OceanMindFinaleSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
   if (/\b(ocean|deep\s*sea|sea\s*surface|ocean\s*depth|ocean\s*surface|underwater|marine)\b/i.test(focusHint)) {
     return <OceanDeepSvg frame={frame} fps={fps} accent={secondary} secondary={accent} />;
@@ -4320,7 +3850,7 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
   if (/\b(compare|versus|vs|contrast|split|chart|bar|graph)\b/i.test(focusHint)) {
     return <ComparisonBarsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/\b(timeline|process|sequence|workflow|milestone|step\s+by\s+step)\b/i.test(focusHint)) {
+  if (/\b(timeline|step|stage|process|sequence|path)\b/i.test(focusHint)) {
     return <ProcessTimelineSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
   if (/\b(word|quote|speak|talk|say|dialogue|conversation)\b/i.test(focusHint)) {
@@ -4399,22 +3929,12 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'elderly_scientist', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true }) => {
-  const spokenLow = String(spokenLine || '').toLowerCase();
-  // Kapanış sahnesinde okyanus / zihin / evrim anlatılıyorsa switch'teki tekil dna_evolution/brain_signal
-  // dallarına takılmadan 3 fazlı akıcı okyanus-zihin kapanış animasyonunu oynat!
-  if (motif !== 'character' && isLastBlock && /\b(ocean|sea|underwater|beneath)\b/.test(spokenLow) && /\b(mind|evolution|unlike\s+our\s+own|surface)\b/.test(spokenLow)) {
-    return <OceanMindFinaleSvg frame={frame} fps={fps} durationInFrames={durationInFrames} accent={accent} secondary={secondary} />;
-  }
-  // Ahtapot yüzme / üçüncü kalp duraklama cümlesinde genel X-tik (versus_split) yerine doğrudan somut ahtapot çizimini göster
-  if (motif === 'versus_split' && /\b(octopus|swims?|pauses?\s+while)\b/.test(spokenLow)) {
-    return <OctopusCreatureSvg frame={frame} fps={fps} accent="#FB7185" secondary={secondary} />;
-  }
+export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true }) => {
   switch (motif) {
     case 'blueprint_compare':
       return <BlueprintCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'ocean_mind_finale':
-      return <OceanMindFinaleSvg frame={frame} fps={fps} durationInFrames={durationInFrames} accent={accent} secondary={secondary} />;
+      return <OceanMindFinaleSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'dagger_to_smile':
       return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} durationInFrames={durationInFrames} contrastFrame={contrastFrame} />;
     case 'smile':

@@ -134,27 +134,15 @@ function chunkTokensForKineticFlow(tokens, durationInFrames, fps, opts) {
   const totalF = Math.max(15, Number(durationInFrames) || 60);
   if (!list.length) return [];
 
-  // 3–5 kelimelik okunaklı gruplar oluştur (noktalama sonlarında doğal kırılım; virgül/nokta bitimli kelimeyi tek başına sonraki gruba atma!)
-  const endsClausePunct = (w) => /[.!?;:,…]["'”’)]?$/.test(String(w || '').trim());
-  const endsSentencePunct = (w) => /[.!?]["'”’)]?$/.test(String(w || '').trim());
+  // 3–5 kelimelik okunaklı gruplar oluştur (noktalama sonlarında doğal kırılım)
   const rawChunks = [];
   let cur = [];
   for (let i = 0; i < list.length; i++) {
     const tok = list[i];
     cur.push(tok);
-    const endsClause = endsClausePunct(tok.word);
-    const endsSentence = endsSentencePunct(tok.word);
+    const endsSentence = /[.!?;:,…]$/.test(String(tok.word || ''));
     const remain = list.length - 1 - i;
-    const nextEndsClause = remain >= 1 && endsClausePunct(list[i + 1].word);
-    // 4. kelimede bir sonraki kelime noktalama ile bitiyorsa (ör. "surface,") onu bu gruba çek ki sonraki grubun başında tek başına kalmasın
-    const holdForClosingPunct = cur.length === 4 && !endsClause && nextEndsClause;
-    if (
-      cur.length >= 5 ||
-      (cur.length >= 4 && !holdForClosingPunct) ||
-      (cur.length >= 3 && endsClause) ||
-      (cur.length >= 2 && endsSentence && remain >= 2) ||
-      (cur.length >= 3 && remain === 2 && !nextEndsClause)
-    ) {
+    if (cur.length >= 4 || (cur.length >= 3 && endsSentence) || (cur.length >= 3 && remain === 2)) {
       rawChunks.push(cur);
       cur = [];
     }
@@ -439,12 +427,32 @@ const NO_HOST_EVENT_NICHES = Object.freeze([
 function isNoHostEventNiche(opts) {
   const o = opts && typeof opts === 'object' ? opts : {};
   const sb = o.storyboard && typeof o.storyboard === 'object' ? o.storyboard : {};
-  // Zorunlu Doktor Önlüklü Yaşlı Bilim İnsanı Kuralı:
-  // Yalnızca çağıran açıkça noHostCharacter: true veya eventAnimationMode: true verdiğinde karaktersiz moda geç.
-  // Hiçbir niş veya konu bilim insanı karakterini otomatik olarak gizleyemez.
-  if (o.noHostCharacter === false || o.eventAnimationMode === false) return false;
+  if (o.noHostCharacter === false) return false;
   if (o.noHostCharacter === true || o.eventAnimationMode === true) return true;
   if (sb.no_host_character === true || sb.event_animation_mode === true) return true;
+  const candidates = [
+    o.nicheId,
+    o.niche,
+    sb.niche_id,
+    sb.niche,
+    o.channel,
+    sb.channel,
+    o.artDirection && o.artDirection.channel
+  ]
+    .map((v) => String(v || '').trim().toLowerCase())
+    .filter(Boolean);
+  for (const val of candidates) {
+    if (NO_HOST_EVENT_NICHES.includes(val)) return true;
+    if (/^(epoch|myth|origin|efsane|koken|köken)/i.test(val)) return true;
+  }
+  const textBlob = [
+    o.topic,
+    sb.topic,
+    Array.isArray(sb.blocks) ? sb.blocks.map((b) => (b && (b.narration_excerpt || (b.text_layers && b.text_layers.spoken_line))) || '').join(' ') : ''
+  ].filter(Boolean).join(' ').trim();
+  if (textBlob && visualStoryboard.isScientificFactualNoHostTopic(textBlob)) {
+    return true;
+  }
   return false;
 }
 
@@ -568,11 +576,11 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     : 4;
   let workingCues = [...baseCues];
 
-  // Gemini'nin kendi elements listesindeki gerçek sahne öğelerini (narrator/character/scientist/ui_card hariç) topla
+  // Gemini'nin kendi elements listesindeki gerçek sahne öğelerini (narrator/character/ui_card hariç) topla
   const geminiElementSubjects = (Array.isArray(options.blockElements) ? options.blockElements : [])
     .filter((el) => el && el.kind !== 'character' && el.type !== 'character' && el.kind !== 'ui_card' && el.kind !== 'badge')
     .map((el) => visualStoryboard.sanitizeFreeSubject(el.name || ''))
-    .filter((slug) => slug && !/(?:narrator|character|host|presenter|scientist|doctor|professor|panel|card|background|stage)/i.test(slug));
+    .filter((slug) => slug && !/(?:narrator|character|host|presenter|panel|card|background|stage)/i.test(slug));
 
   const CANNED_FILLER_SUBJECTS = new Set([
     'compass_map', 'scale_balance', 'prism_light', 'hourglass_sand', 'spark_gear',
@@ -583,8 +591,8 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
   const getVisualFamily = (subj) => {
     const s = String(subj || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
     if (/(three.*heart|two.*heart|gills?.*heart|body.*heart|\bhearts?\b)/.test(s)) return 'three_hearts';
-    if (/(tentacle|\barms?\b|arm\s+nerves?|neural arm|neural cluster|sprawling neural)/.test(s)) return 'tentacle_neurons';
-    if (/(blueprints?|one blueprint)/.test(s)) return 'blueprint_compare';
+    if (/(tentacle|\barms?\b|neural arm|neural cluster|sprawling neural)/.test(s)) return 'tentacle_neurons';
+    if (/(blueprint|one blueprint)/.test(s)) return 'blueprint_compare';
     if (/(ocean|deep sea|sea surface|underwater)/.test(s)) return 'ocean_deep';
     if (/(speech bubble|word speech|warm compliment|thumbs up)/.test(s)) return 'speech_compliment';
     if (/(latin scroll|latin root|manuscript scroll|nescius|etymolog)/.test(s)) return 'latin_etymology';
@@ -615,7 +623,7 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     const usedWorking = new Set(workingCues.map((c) => String(c && c.visual_subject || '').trim().toLowerCase()).filter(Boolean));
     const usedFamilies = new Set(workingCues.map((c) => getVisualFamily(c && c.visual_subject)).filter(Boolean));
     const hlList = Array.isArray(options.highlightWords) ? options.highlightWords : [];
-    const isEvolutionBlock = usedFamilies.has('semantic_evolution');
+    const isEvolutionBlock = usedFamilies.has('semantic_evolution') || hlList.length >= 3;
 
     // Eğer blokta ardışık aşamalı vurgu kelimeleri varsa (ör. foolish -> fussy -> precise -> refined),
     // eksik ara aşamaları gerçek konuşma kelimeleriyle (trigger_phrase = "fussy", "precise") ekle!
@@ -999,15 +1007,15 @@ function buildRemotionProps(storyboard, opts) {
       enforceUnique: options.enforceUnique,
       recordUnique: options.recordUnique,
       historyFile: options.historyFile,
-      characterVariant: options.characterVariant || options.character_variant || 'elderly_scientist',
+      characterVariant: options.characterVariant || options.character_variant || 'long_hair_glasses',
       layoutArchetype: options.layoutArchetype || options.layout_archetype,
       formatArchetype: options.formatArchetype || options.format_archetype
     });
-  // Zorunlu tutarlı karakter: beyaz doktor önlüklü, yaşlı ve gözlüklü bilim insanı ("elderly_scientist")
+  // Eski bereli karakter canlı üretimden kaldırıldı: karakter kullanılacaksa modern long_hair_glasses seçilir
   const explicitCharVar = String(options.characterVariant || options.character_variant || '').trim();
   const characterVariant = (explicitCharVar && artDirector.CHARACTER_VARIANTS.includes(explicitCharVar) && explicitCharVar !== 'classic_beanie')
     ? explicitCharVar
-    : 'elderly_scientist';
+    : 'long_hair_glasses';
   const layoutArchetype = artDirector.LAYOUT_ARCHETYPES.includes(String(options.layoutArchetype || art.layout_archetype || '').trim())
     ? String(options.layoutArchetype || art.layout_archetype).trim()
     : 'constellation_diagonal';

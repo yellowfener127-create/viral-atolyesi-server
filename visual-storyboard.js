@@ -615,9 +615,6 @@ function buildBeatMapPrompt(ctx) {
     '2. NO OFF-TOPIC VISUALS: Do not place unrelated filler or decorative icons that are not tied to the spoken words of this script.',
     '3. NO META-LABELS & NO BROKEN WORDS: Never print artificial labels like "TRIGGER WORD", "KEY WORD", "SENSORY", or "AUTONOMY". Keep on-screen text and titles concise so words never split mid-word across lines.',
     '4. VARIED PROGRESSION & SAFE MARGINS: Vary visual beats and compositions across blocks instead of repeating the same pattern back-to-back. Spread visuals cleanly within the visual stage (y=135..1160, right margin >= 120px) and keep the subtitle lane clear (y=1185..1445, bottom clearance >= 475px).',
-    ctx.noHostMode
-      ? '5. NO-HOST MODE: Explicitly requested character-free event animation mode.'
-      : '5. MANDATORY RECURRING SCIENTIST CHARACTER: Keep one consistent elderly bespectacled scientist character wearing a white doctor/scientist lab coat (silver-white hair, clear aging features, eyeglasses) present across the entire video with natural topic-aligned gestures (pointing, amazed, explaining, observing/taking notes).',
     '',
     `Channel: ${ctx.channel}`,
     `Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}`,
@@ -749,7 +746,7 @@ function fallbackBeatMap(ctx) {
       accent_color: pal.accent_color,
       secondary_color: pal.secondary_color,
       text_color: pal.text_color,
-      recurring_character: 'Elderly bespectacled scientist with silver-white hair and beard wearing a crisp white doctor lab coat',
+      recurring_character: 'Friendly consistent minimalist vector narrator with clear expressive face and gestures',
       typography_family: 'Segoe UI',
       pacing_note: '2.5-3.5s crisp visual beats with alternating card layouts and clear word highlights'
     },
@@ -812,7 +809,7 @@ function fallbackBlockDetail(ctx, visualTheme, block, prevDetail) {
       : {
         id: `el_char_${block.index}`,
         kind: 'character',
-        name: visualTheme.recurring_character || 'Elderly bespectacled scientist in a crisp white lab coat',
+        name: visualTheme.recurring_character || 'Consistent vector narrator',
         position: zone === 'split_horizontal' ? 'left' : 'bottom',
         color: visualTheme.accent_color || pal.accent_color,
         state: block.index === 0 ? 'curious_pointing' : 'explaining_open_palm',
@@ -907,7 +904,7 @@ function normalizeTheme(raw, channel) {
     accent_color: cleanHex(src.accent_color, pal.accent_color),
     secondary_color: cleanHex(src.secondary_color, pal.secondary_color),
     text_color: cleanHex(src.text_color, pal.text_color),
-    recurring_character: String(src.recurring_character || 'Elderly bespectacled scientist with silver-white hair and beard wearing a crisp white doctor lab coat').trim().slice(0, 220),
+    recurring_character: String(src.recurring_character || 'Consistent expressive vector narrator').trim().slice(0, 220),
     typography_family: String(src.typography_family || 'Segoe UI').trim().slice(0, 60),
     pacing_note: String(src.pacing_note || 'Short 2.5-3.5s visual time blocks with dynamic element motion').trim().slice(0, 180)
   };
@@ -1050,17 +1047,8 @@ function extractSpokenNumbers(text) {
  * Pass 1 için videonun fikrini taşıyan tek anahtar kelimeyi (hero_word) belirler.
  */
 function inferHeroWord(topic, narration, explicitHero) {
-  // Çok kelimeli ifadeleri asla boşluksuz bitişik tek kelimeye ("THREEHEARTS") dönüştürme!
-  const rawTokens = String(explicitHero || '')
-    .trim()
-    .split(/[\s_/-]+/)
-    .map((w) => w.replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü%'-]/g, '').trim())
-    .filter(Boolean);
-  const weakHeroWords = new Set(['the', 'and', 'for', 'that', 'this', 'with', 'one', 'two', 'three', 'four', 'five', 'every', 'most', 'your']);
-  const exp = rawTokens.length === 1
-    ? rawTokens[0]
-    : (rawTokens.find((w) => w.length >= 4 && !weakHeroWords.has(w.toLowerCase())) || rawTokens[0] || '');
-  if (exp && exp.length >= 2 && exp.length <= 16) return exp.toLowerCase();
+  const exp = String(explicitHero || '').replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü%'-]/g, '').trim();
+  if (exp && exp.length >= 2 && exp.length <= 18) return exp.toLowerCase();
   const blob = `${topic || ''} ${narration || ''}`;
   // Explicit pattern: "word because", "word 'X'", "adding the word X"
   const explicitWordMatch = blob.match(/\b(?:the\s+word|adding\s+(?:the\s+)?word|use\s+a\s+short)\s+["'“”]?([a-zçğıöşü]{3,16})["'“”]?/i);
@@ -1124,8 +1112,7 @@ function buildLiteralPhraseSubject(phrase, fallbackSlug) {
 function inferHookVisual(hookText, explicitHookVisual, topicContext) {
   const fullCtx = `${hookText || ''} ${topicContext || ''}`;
   const exp = sanitizeFreeSubject(explicitHookVisual);
-  const isCharacterOnlySlug = /^(?:elderly_)?(?:scientist|doctor|professor|narrator|host|presenter|character)\b/i.test(exp);
-  if (exp && !isCharacterOnlySlug && !isSubjectOffTopicForDomain(exp, hookText, fullCtx)) {
+  if (exp && !isSubjectOffTopicForDomain(exp, hookText, fullCtx)) {
     return exp;
   }
   const s = fullCtx.toLowerCase();
@@ -1272,13 +1259,11 @@ function inferInstantSubject(phrase, fallbackPool, idx, prevSubject, topicContex
   else if (/\b(knuckle|knuckles|left\s+hand|right\s+hand|cracked|cracking|hand\s+anatomy|arthritis|grinding\s+bones|joint|joints)\b|parmak\s+çıtlat|el\s+eklem|eklem|kireçlenme/i.test(s)) picked = 'hand_joint';
   else if (/\b(sixty\s+years|60\s+years|every\s+day\s+for|decades?|long[- ]term\s+experiment|years?\s+later|calendar)\b|60\s+yıl|altmış\s+yıl|on\s+yıl|takvim/i.test(s)) picked = 'calendar_years';
   else if (/\b(clinical|medical\s+fact|research|study|studies|larger\s+studies|doctor|ig\s+nobel|verified|evidence|proved|proves|confirmed)\b|klinik|tıbbi\s+gerçek|araştırma|doktor|kanıt/i.test(s)) picked = 'clinical_study';
-  else if (/\b(three\s+hearts?|3\s+hearts?|two\s+hearts?|third.*body|body.*heart|branchial|systemic\s+heart)\b|üç\s+kalp|3\s+kalp|iki\s+kalp/i.test(s)) picked = 'three_hearts';
+  else if (/\b(three\s+hearts?|3\s+hearts?|branchial|systemic\s+heart)\b|üç\s+kalp|3\s+kalp/i.test(s)) picked = 'three_hearts';
   else if (/\b(gill|gills)\b|solungaç/i.test(s)) picked = 'gills_ocean';
-  else if (/\b(pauses?\s+while\s+it\s+swims?|swims?|swimming)\b/i.test(s) && /\b(octopus|hearts?|gills?|marine|ocean|tentacle)\b/i.test(fullCtx)) picked = 'octopus_creature';
-  else if (/\b(tentacle|arms?)\b.*\b(brain|neuron|nerve|think|independent|mini|signal|taste|explore|puzzle)\b|\b(mini[- ]brains?|distributed\s+(?:brain|nerv|neuron)|arm_nerves?)\b|kollarındaki\s+sinir|dokunaç.*sinir/i.test(s)) picked = 'tentacle_neurons';
+  else if (/\b(tentacle|arms?)\b.*\b(brain|neuron|nerve|think|independent|mini|signal)\b|\b(mini[- ]brains?|distributed\s+(?:brain|nerv|neuron))\b|kollarındaki\s+sinir|dokunaç.*sinir/i.test(s)) picked = 'tentacle_neurons';
   else if (/\b(octopus|octopuses|octopi|cephalopod|squid|tentacle|tentacles|sucker|camouflage)\b|ahtapot|dokunaç|kafadanbacaklı/i.test(s)) picked = 'octopus_creature';
-  else if (/\b(blueprints?|one\s+blueprint|intelligence\s+blueprints?)\b/i.test(s)) picked = 'blueprint_compare';
-  else if (/\b(dna|evolution|evolve|evolved|genetic|gene|species|ancestor|lineage)\b|evrim|genetik|tür|soyağacı/i.test(s)) picked = 'dna_evolution';
+  else if (/\b(dna|evolution|evolve|evolved|genetic|gene|species|blueprint|ancestor|lineage)\b|evrim|genetik|tür|soyağacı/i.test(s)) picked = 'dna_evolution';
   else if (/\b(ocean|deep\s+sea|marine|underwater|sea|reef|whale|shark|aquatic|coral|depth)\b|okyanus|derin\s+deniz|deniz\s+altı|deniz/i.test(s)) picked = 'ocean_deep';
   else if (/\b(book|read|reading|page|chapter|library|study|story|journal)\b|kitap|sayfa|okuma|kütüphane/i.test(s)) picked = 'book_pages';
   else if (/\b(compass|direction|navigate|journey|map|north|guide|choice)\b|pusula|yön|harita|yolculuk|rota/i.test(s)) picked = 'compass_map';
@@ -1302,7 +1287,7 @@ function inferInstantSubject(phrase, fallbackPool, idx, prevSubject, topicContex
   else if (/\b(breath|lung|oxygen|inhale|exhale|air)\b|nefes|akciğer|oksijen/i.test(s)) picked = 'breath_lungs';
   else if (/\b(brain|mind|memory|thought|focus|attention|think|intelligence|smart)\b|beyin|zihin|hafıza|odak|zeka/i.test(s)) picked = 'brain_signal';
   else if (/\b(gauge|meter|speed|rate|fast|slow|level|percent|count|surge|drop|second)\b|hız|sayaç|seviye|yüzde|saniye/i.test(s)) picked = 'gauge_counter';
-  else if (/\b(versus|vs|compare|opposite|instead|myth|fact|more|less|better|worse)\b|karşı|yerine|efsane|gerçek|fark/i.test(s)) picked = 'versus_split';
+  else if (/\b(versus|vs|compare|opposite|instead|actually|myth|fact|more|less|better|worse)\b|karşı|yerine|aslında|efsane|gerçek|fark/i.test(s)) picked = 'versus_split';
   else if (/\b(protect|shield|guard|safe|defend|immune|save|conserve|survive)\b|koru|kalkan|güven|tasarruf|hayatta/i.test(s)) picked = 'shield_protect';
   else if (/\b(eye|see|look|watch|notice|illusion|pattern|vision)\b|göz|gör|bak|fark|algı/i.test(s)) picked = 'eye_perception';
   else if (/\b(sound|voice|wave|hear|ear|tone|whisper)\b|ses|dalga|duy|kulak/i.test(s)) picked = 'sound_waves';
@@ -1371,7 +1356,7 @@ function buildLocalInstantVisuals(block, lang, opts) {
   const blockVisualHints = [
     block.visual_goal || '',
     block.director_note || '',
-    Array.isArray(block.elements) ? block.elements.filter((e) => e && e.kind !== 'character' && !/(?:scientist|doctor|professor|narrator|presenter)/i.test(String(e.name || ''))).map((e) => e.name || '').join(' ') : ''
+    Array.isArray(block.elements) ? block.elements.map((e) => (e && e.name) || '').join(' ') : ''
   ].filter(Boolean).join(' ');
   const words = spoken.split(/\s+/).filter(Boolean);
   const cueCount = Math.max(3, Math.min(4, Math.ceil(words.length / 4)));
@@ -1455,9 +1440,8 @@ function buildLocalInstantVisuals(block, lang, opts) {
       }
     }
 
-    // 4) Hero word card YALNIZCA ilgili kelime o blokta gerçekten konuşuluyorsa ve kapanış sahnesi değilse üretilir
-    // (Kapanış sahnesini alakasız büyük kelime kartıyla ezme; "THREEHEARTS" gibi bitişik hatalı başlık üretme!)
-    if (visualType === 'svg_metaphor' && !emittedHeroWord && !isLastBlock && mentionsHeroWord && heroWord && heroWord.length <= 14) {
+    // 4) Hero word card on first mention or closing sentence (TRIGGER WORD / KEY WORD yapay meta etiketi BASILMAZ!)
+    if (visualType === 'svg_metaphor' && !emittedHeroWord && (mentionsHeroWord || (isLastBlock && heroWord && i === 0))) {
       emittedHeroWord = true;
       visualType = 'word_card';
       visualData = {
@@ -1501,7 +1485,7 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
   const blockVisualHints = [
     block.visual_goal || '',
     block.director_note || '',
-    Array.isArray(block.elements) ? block.elements.filter((e) => e && e.kind !== 'character' && !/(?:scientist|doctor|professor|narrator|presenter)/i.test(String(e.name || ''))).map((e) => e.name || '').join(' ') : ''
+    Array.isArray(block.elements) ? block.elements.map((e) => (e && e.name) || '').join(' ') : ''
   ].filter(Boolean).join(' ');
   const list = rawList.slice(0, 5);
   for (let i = 0; i < list.length; i++) {
@@ -1848,7 +1832,7 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
     const blockVisualHint = [
       blk.visual_goal || '',
       blk.director_note || '',
-      Array.isArray(blk.elements) ? blk.elements.filter((e) => e && e.kind !== 'character' && !/(?:scientist|doctor|professor|narrator|presenter)/i.test(String(e.name || ''))).map((e) => e.name || '').join(' ') : ''
+      Array.isArray(blk.elements) ? blk.elements.map((e) => (e && e.name) || '').join(' ') : ''
     ].filter(Boolean).join(' ');
     let prevSub = '';
     for (let ci = 0; ci < blk.instant_visuals.length; ci++) {
@@ -2024,11 +2008,13 @@ async function generateVisualStoryboard(opts) {
   const channel = String(options.channel || 'therapy').trim().toLowerCase();
   const nicheId = String(options.nicheId || options.niche || channel).trim().toLowerCase();
   const spokenInput = normalizeSpokenInput(options);
-  // Zorunlu Doktor Önlüklü Yaşlı Bilim İnsanı Kuralı:
-  // Yalnızca çağıran açıkça noHostCharacter: true veya eventAnimationMode: true verirse karaktersiz moda geç.
+  const factualNoHost = options.noHostCharacter !== false && isScientificFactualNoHostTopic(`${spokenInput.topic} ${spokenInput.narration}`);
   const noHostMode = Boolean(
     options.noHostCharacter === true ||
-    options.eventAnimationMode === true
+    options.eventAnimationMode === true ||
+    /^(epoch|umut|myth|origin|efsane|koken|köken)/i.test(nicheId) ||
+    /^(epoch|umut|myth|origin)/i.test(channel) ||
+    factualNoHost
   );
   const lang = String(options.lang || 'en').trim().toLowerCase() === 'tr' ? 'tr' : 'en';
   const rawStyle = String(options.visualStyle || options.visual_style || '').trim().toLowerCase();
