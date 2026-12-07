@@ -473,6 +473,263 @@ async function testFacebookConnection(input, options = {}) {
   };
 }
 
+const YOUTUBE_OAUTH_SCOPES = Object.freeze([
+  'https://www.googleapis.com/auth/youtube.upload',
+  'https://www.googleapis.com/auth/youtube.readonly'
+]);
+
+function getYouTubeOAuthCredentials(options = {}) {
+  const envPath = options.envPath || DEFAULT_ENV_PATH;
+  const useProcessEnv = options.useProcessEnv !== false;
+  const envMap = parseEnvFile(envPath);
+  const clientId = cleanSecret(options.clientId != null ? options.clientId : readEnvVal(envMap, 'YOUTUBE_CLIENT_ID', useProcessEnv));
+  const clientSecret = cleanSecret(options.clientSecret != null ? options.clientSecret : readEnvVal(envMap, 'YOUTUBE_CLIENT_SECRET', useProcessEnv));
+  const redirectUri = cleanText(options.redirectUri != null ? options.redirectUri : readEnvVal(envMap, 'YOUTUBE_REDIRECT_URI', useProcessEnv), 300);
+  return {
+    clientId,
+    clientSecret,
+    redirectUri,
+    configured: Boolean(clientId && clientSecret)
+  };
+}
+
+function createYouTubeOAuthClient({ clientId, clientSecret, redirectUri, oauthClientFactory }) {
+  if (typeof oauthClientFactory === 'function') {
+    return oauthClientFactory({ clientId, clientSecret, redirectUri });
+  }
+  const { OAuth2Client } = require('google-auth-library');
+  return new OAuth2Client(clientId, clientSecret, redirectUri);
+}
+
+function extractOAuthErrorMessage(err) {
+  if (!err) return 'Bilinmeyen OAuth hatası';
+  const data = err.response && err.response.data;
+  if (data && typeof data === 'object') {
+    const code = data.error ? String(data.error) : '';
+    const desc = data.error_description ? String(data.error_description) : '';
+    if (code && desc) return `${code}: ${desc}`;
+    if (code || desc) return code || desc;
+  }
+  return (err && err.message) ? String(err.message) : String(err);
+}
+
+async function fetchYouTubeChannelInfo(accessToken, fetchImpl) {
+  const token = cleanSecret(accessToken);
+  if (!token) return null;
+  const doFetch = fetchImpl || fetch;
+  try {
+    const res = await doFetch(
+      'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true',
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(12000)
+      }
+    );
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json || !Array.isArray(json.items) || !json.items.length) return null;
+    const item = json.items[0] || {};
+    const snippet = item.snippet || {};
+    return {
+      channelId: cleanText(item.id || '', 80),
+      channelTitle: cleanText(snippet.title || '', 80),
+      customUrl: cleanText(snippet.customUrl || '', 80)
+    };
+  } catch {
+    return null;
+  }
+}
+
+function buildYouTubeAuthUrl(input = {}, options = {}) {
+  const storePath = options.storePath || DEFAULT_STORE_PATH;
+  const envPath = options.envPath || DEFAULT_ENV_PATH;
+  const useProcessEnv = options.useProcessEnv !== false;
+  const key = normalizeBrandKey(input && input.key);
+  if (!key) throw new Error('Geçersiz kanal anahtarı.');
+
+  const channels = listAccounts({ storePath, envPath, useProcessEnv }).channels;
+  const existing = channels.find((c) => c.key === key);
+  if (!existing) throw new Error(`Kanal bulunamadı: ${key}`);
+
+  const creds = getYouTubeOAuthCredentials({
+    envPath,
+    useProcessEnv,
+    clientId: options.clientId,
+    clientSecret: options.clientSecret,
+    redirectUri: options.redirectUri
+  });
+  if (!creds.configured) {
+    throw new Error('YOUTUBE_CLIENT_ID veya YOUTUBE_CLIENT_SECRET .env dosyasında tanımlı değil.');
+  }
+
+  const redirectUri = cleanText(
+    (input && input.redirectUri) || creds.redirectUri || 'http://localhost:8787/api/social-accounts/youtube/callback',
+    300
+  );
+  const state = cleanText(input && input.state, 200);
+  if (!state) throw new Error('OAuth state değeri eksik.');
+
+  const client = createYouTubeOAuthClient({
+    clientId: creds.clientId,
+    clientSecret: creds.clientSecret,
+    redirectUri,
+    oauthClientFactory: options.oauthClientFactory
+  });
+
+  const url = client.generateAuthUrl({
+    access_type: 'offline',
+    prompt: 'consent select_account',
+    include_granted_scopes: true,
+    scope: Array.from(YOUTUBE_OAUTH_SCOPES),
+    state
+  });
+
+  return {
+    ok: true,
+    key,
+    channelName: existing.name,
+    url,
+    redirectUri,
+    state
+  };
+}
+
+async function exchangeYouTubeAuthCode(input = {}, options = {}) {
+  const storePath = options.storePath || DEFAULT_STORE_PATH;
+  const envPath = options.envPath || DEFAULT_ENV_PATH;
+  const useProcessEnv = options.useProcessEnv !== false;
+  const doFetch = options.fetchImpl || fetch;
+  const key = normalizeBrandKey(input && input.key);
+  if (!key) throw new Error('Geçersiz kanal anahtarı.');
+
+  const code = cleanSecret(input && input.code);
+  if (!code) throw new Error('Google OAuth yetkilendirme kodu (code) eksik.');
+
+  const creds = getYouTubeOAuthCredentials({
+    envPath,
+    useProcessEnv,
+    clientId: options.clientId,
+    clientSecret: options.clientSecret,
+    redirectUri: options.redirectUri
+  });
+  if (!creds.configured) {
+    throw new Error('YOUTUBE_CLIENT_ID veya YOUTUBE_CLIENT_SECRET .env dosyasında tanımlı değil.');
+  }
+
+  const redirectUri = cleanText(
+    (input && input.redirectUri) || creds.redirectUri || 'http://localhost:8787/api/social-accounts/youtube/callback',
+    300
+  );
+
+  const client = createYouTubeOAuthClient({
+    clientId: creds.clientId,
+    clientSecret: creds.clientSecret,
+    redirectUri,
+    oauthClientFactory: options.oauthClientFactory
+  });
+
+  let tokenResp;
+  try {
+    tokenResp = await client.getToken(code);
+  } catch (err) {
+    throw new Error(`YouTube token alınamadı: ${extractOAuthErrorMessage(err)}`);
+  }
+
+  const tokens = (tokenResp && tokenResp.tokens) ? tokenResp.tokens : (tokenResp || {});
+  const refreshToken = cleanSecret(tokens.refresh_token);
+  const accessToken = cleanSecret(tokens.access_token);
+  if (!refreshToken) {
+    throw new Error('Google yeni bir Refresh Token döndürmedi. Google hesap izinlerinden uygulamayı kaldırıp tekrar dene.');
+  }
+
+  const info = accessToken ? await fetchYouTubeChannelInfo(accessToken, doFetch) : null;
+  const ytPatch = {
+    refreshToken,
+    enabled: true
+  };
+  if (info && info.channelId) ytPatch.channelId = info.channelId;
+  if (info && info.channelTitle) ytPatch.name = info.channelTitle;
+
+  const saved = saveChannel(key, { youtube: ytPatch }, { storePath, envPath, useProcessEnv });
+  return {
+    ok: true,
+    key,
+    channelId: (info && info.channelId) || (saved.channel && saved.channel.youtube && saved.channel.youtube.channelId) || '',
+    channelTitle: (info && info.channelTitle) || (saved.channel && saved.channel.youtube && saved.channel.youtube.name) || '',
+    channel: saved.channel,
+    channels: saved.channels
+  };
+}
+
+async function testYouTubeConnection(input = {}, options = {}) {
+  const storePath = options.storePath || DEFAULT_STORE_PATH;
+  const envPath = options.envPath || DEFAULT_ENV_PATH;
+  const useProcessEnv = options.useProcessEnv !== false;
+  const doFetch = options.fetchImpl || fetch;
+
+  let refreshToken = cleanSecret(input && input.refreshToken);
+  if (!refreshToken && input && input.key) {
+    const found = listAccounts({ storePath, envPath, useProcessEnv }).channels.find((c) => c.key === normalizeBrandKey(input.key));
+    if (found && found.youtube && found.youtube.refreshToken) {
+      refreshToken = found.youtube.refreshToken;
+    }
+  }
+  if (!refreshToken) {
+    return { ok: false, invalidGrant: false, error: 'Önce YouTube OAuth Refresh Token gir veya "YouTube Yeniden Bağla (OAuth)" ile bağla.' };
+  }
+
+  const creds = getYouTubeOAuthCredentials({
+    envPath,
+    useProcessEnv,
+    clientId: options.clientId,
+    clientSecret: options.clientSecret,
+    redirectUri: options.redirectUri
+  });
+  if (!creds.configured) {
+    return { ok: false, invalidGrant: false, error: 'YOUTUBE_CLIENT_ID veya YOUTUBE_CLIENT_SECRET .env dosyasında eksik.' };
+  }
+
+  const client = createYouTubeOAuthClient({
+    clientId: creds.clientId,
+    clientSecret: creds.clientSecret,
+    redirectUri: creds.redirectUri || 'http://localhost:8787/api/social-accounts/youtube/callback',
+    oauthClientFactory: options.oauthClientFactory
+  });
+  if (typeof client.setCredentials === 'function') {
+    client.setCredentials({ refresh_token: refreshToken });
+  }
+
+  let accessToken = '';
+  try {
+    const tokRes = await client.getAccessToken();
+    accessToken = cleanSecret(typeof tokRes === 'string' ? tokRes : (tokRes && tokRes.token));
+  } catch (err) {
+    const detail = extractOAuthErrorMessage(err);
+    const invalidGrant = /invalid_grant/i.test(detail);
+    return {
+      ok: false,
+      invalidGrant,
+      error: invalidGrant
+        ? 'YouTube erişim anahtarı geçersiz veya süresi dolmuş (invalid_grant). "YouTube Yeniden Bağla (OAuth)" ile yenile.'
+        : `YouTube bağlantısı başarısız: ${detail}`
+    };
+  }
+
+  if (!accessToken) {
+    return { ok: false, invalidGrant: false, error: 'YouTube access token alınamadı.' };
+  }
+
+  const info = await fetchYouTubeChannelInfo(accessToken, doFetch);
+  const channelTitle = (info && info.channelTitle) || '';
+  const channelId = (info && info.channelId) || '';
+  const label = channelTitle ? `${channelTitle}${channelId ? ` (${channelId})` : ''}` : 'YouTube OAuth geçerli';
+  return {
+    ok: true,
+    channelId,
+    channelTitle,
+    summary: `Bağlandı: ${label} · Refresh token aktif.`
+  };
+}
+
 function isPlatformDisabled(brandKey, platform, storePath) {
   const target = storePath || process.env.SOCIAL_ACCOUNTS_STORE || DEFAULT_STORE_PATH;
   const key = normalizeBrandKey(brandKey);
@@ -487,6 +744,7 @@ module.exports = {
   DEFAULT_STORE_PATH,
   DEFAULT_ENV_PATH,
   BUILTIN_CHANNELS,
+  YOUTUBE_OAUTH_SCOPES,
   normalizeBrandKey,
   parseEnvFile,
   writeEnvPatch,
@@ -495,5 +753,9 @@ module.exports = {
   saveChannel,
   addChannel,
   deleteChannel,
-  testFacebookConnection
+  testFacebookConnection,
+  getYouTubeOAuthCredentials,
+  buildYouTubeAuthUrl,
+  exchangeYouTubeAuthCode,
+  testYouTubeConnection
 };

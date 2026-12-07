@@ -11847,6 +11847,11 @@ function renderSocialAccounts(channels, meta) {
               "</div>" +
             "</label>" +
           "</div>" +
+          "<div class=\"acc-fb-bar\">" +
+            "<button type=\"button\" class=\"tool-btn mcc-primary\" style=\"width:auto;padding:7px 12px;font-size:12px\" id=\"accYtReconnectBtn-" + k + "\" onclick=\"reconnectSocialYouTube('" + k + "')\">YouTube Yeniden Bağla (OAuth)</button>" +
+            "<button type=\"button\" class=\"tool-btn tf-btn-soft\" style=\"width:auto;padding:7px 12px;font-size:12px\" id=\"accYtTestBtn-" + k + "\" onclick=\"testSocialYouTube('" + k + "')\">Bağlantıyı Test Et</button>" +
+            "<span class=\"acc-test-res\" id=\"accYtTestRes-" + k + "\"></span>" +
+          "</div>" +
         "</div>" +
 
         /* FACEBOOK */
@@ -12011,6 +12016,129 @@ async function testSocialFacebook(key) {
     if (out) {
       out.textContent = data.summary || ("Bağlandı: " + (data.pageName || pageId));
       out.className = "acc-test-res " + (data.warnings && data.warnings.length ? "warn" : "ok");
+    }
+  } catch (e) {
+    if (out) { out.textContent = "Hata: " + ((e && e.message) ? e.message : String(e)); out.className = "acc-test-res err"; }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Bağlantıyı Test Et"; }
+  }
+}
+
+let ytOAuthPollTimer = null;
+let ytOAuthHandledByMsg = false;
+
+function ensureYouTubeOAuthMessageListener() {
+  if (window.__vaYtOAuthListenerBound) return;
+  window.__vaYtOAuthListenerBound = true;
+  window.addEventListener("message", async (ev) => {
+    const data = ev && ev.data;
+    if (!data || data.type !== "va-youtube-oauth-done") return;
+    ytOAuthHandledByMsg = true;
+    if (ytOAuthPollTimer) {
+      clearInterval(ytOAuthPollTimer);
+      ytOAuthPollTimer = null;
+    }
+    const key = String(data.key || "").trim();
+    if (data.ok) {
+      await loadSocialAccounts();
+      const out = document.getElementById("accYtTestRes-" + key);
+      const label = data.channelTitle || key || "YouTube";
+      if (out) {
+        out.textContent = "✓ Bağlandı: " + label + " · Yeni refresh token kaydedildi.";
+        out.className = "acc-test-res ok";
+      }
+      if (key) {
+        setAccCardMsg(key, "✓ YouTube OAuth yenilendi (" + label + ") ve anında aktif edildi.", "ok");
+      }
+    } else {
+      const out = document.getElementById("accYtTestRes-" + key);
+      const errText = "Hata: " + (data.error || "YouTube OAuth başarısız.");
+      if (out) {
+        out.textContent = errText;
+        out.className = "acc-test-res err";
+      }
+      if (key) setAccCardMsg(key, errText, "err");
+    }
+  });
+}
+
+async function reconnectSocialYouTube(key) {
+  ensureYouTubeOAuthMessageListener();
+  const btn = document.getElementById("accYtReconnectBtn-" + key);
+  const out = document.getElementById("accYtTestRes-" + key);
+  if (btn) { btn.disabled = true; btn.textContent = "Bağlantı hazırlanıyor…"; }
+  if (out) { out.textContent = "Google OAuth bağlantısı oluşturuluyor…"; out.className = "acc-test-res"; }
+  try {
+    const res = await fetch(LOCAL_API + "/api/social-accounts/youtube/auth-url?key=" + encodeURIComponent(key), { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok || !data.url) {
+      throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    }
+    const popup = window.open(data.url, "vaYouTubeOAuth_" + key, "width=560,height=740");
+    if (!popup) {
+      if (out) {
+        out.textContent = "Açılır pencere engellendi — tarayıcıdan pop-up izni verip tekrar tıkla.";
+        out.className = "acc-test-res err";
+      }
+      return;
+    }
+    ytOAuthHandledByMsg = false;
+    if (out) {
+      out.textContent = "Google penceresi açıldı (Redirect URI: " + (data.redirectUri || "") + "). Kanalı seçip onayla…";
+      out.className = "acc-test-res";
+    }
+    if (ytOAuthPollTimer) clearInterval(ytOAuthPollTimer);
+    let ticks = 0;
+    ytOAuthPollTimer = setInterval(() => {
+      ticks += 1;
+      if (ticks > 360 || !popup || popup.closed) {
+        clearInterval(ytOAuthPollTimer);
+        ytOAuthPollTimer = null;
+        if (!ytOAuthHandledByMsg) {
+          loadSocialAccounts();
+        }
+      }
+    }, 800);
+  } catch (e) {
+    if (out) {
+      out.textContent = "Hata: " + ((e && e.message) ? e.message : String(e));
+      out.className = "acc-test-res err";
+    }
+  } finally {
+    const freshBtn = document.getElementById("accYtReconnectBtn-" + key);
+    if (freshBtn) { freshBtn.disabled = false; freshBtn.textContent = "YouTube Yeniden Bağla (OAuth)"; }
+  }
+}
+
+async function testSocialYouTube(key) {
+  const btn = document.getElementById("accYtTestBtn-" + key);
+  const out = document.getElementById("accYtTestRes-" + key);
+  const refreshToken = String((document.getElementById("acc-" + key + "-yt-token") || {}).value || "").trim();
+  if (!refreshToken) {
+    if (out) { out.textContent = "Önce Refresh Token gir veya “YouTube Yeniden Bağla (OAuth)” butonuna tıkla."; out.className = "acc-test-res err"; }
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = "Test ediliyor…"; }
+  if (out) { out.textContent = "YouTube OAuth kontrol ediliyor…"; out.className = "acc-test-res"; }
+  try {
+    const res = await fetch(LOCAL_API + "/api/social-accounts/test-youtube", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: key, refreshToken: refreshToken })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    const nameInput = document.getElementById("acc-" + key + "-yt-name");
+    if (nameInput && !String(nameInput.value || "").trim() && data.channelTitle) {
+      nameInput.value = data.channelTitle;
+    }
+    const idInput = document.getElementById("acc-" + key + "-yt-id");
+    if (idInput && !String(idInput.value || "").trim() && data.channelId) {
+      idInput.value = data.channelId;
+    }
+    if (out) {
+      out.textContent = data.summary || ("Bağlandı: " + (data.channelTitle || key));
+      out.className = "acc-test-res ok";
     }
   } catch (e) {
     if (out) { out.textContent = "Hata: " + ((e && e.message) ? e.message : String(e)); out.className = "acc-test-res err"; }

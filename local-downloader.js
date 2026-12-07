@@ -2067,6 +2067,154 @@ app.post('/api/social-accounts/test-facebook', async (req, res) => {
   }
 });
 
+const ytOAuthStates = new Map();
+const YT_OAUTH_STATE_TTL_MS = 15 * 60 * 1000;
+
+function pruneYtOAuthStates() {
+  const now = Date.now();
+  for (const [st, info] of ytOAuthStates.entries()) {
+    if (!info || (now - info.createdAt) > YT_OAUTH_STATE_TTL_MS) {
+      ytOAuthStates.delete(st);
+    }
+  }
+}
+
+function escapeHtmlBasic(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderYouTubeOAuthPopupHtml(payload) {
+  const ok = Boolean(payload && payload.ok);
+  const title = ok ? 'YouTube Bağlandı' : 'YouTube Bağlanamadı';
+  const heading = ok
+    ? `✓ ${payload.channelTitle || payload.key || 'YouTube'} bağlandı`
+    : 'YouTube OAuth tamamlanamadı';
+  const detail = ok
+    ? 'Yeni refresh token kaydedildi ve sunucu yeniden başlatılmadan anında aktif edildi. Bu pencere kapanacak…'
+    : String((payload && payload.error) || 'Bilinmeyen hata');
+  const safeJson = JSON.stringify({
+    type: 'va-youtube-oauth-done',
+    ok,
+    key: String((payload && payload.key) || ''),
+    channelId: String((payload && payload.channelId) || ''),
+    channelTitle: String((payload && payload.channelTitle) || ''),
+    error: ok ? '' : String((payload && payload.error) || '')
+  }).replace(/</g, '\\u003c');
+
+  return `<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtmlBasic(title)}</title>
+  <style>
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0e1118;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px;box-sizing:border-box}
+    .box{max-width:460px;width:100%;background:#171c28;border:1px solid ${ok ? '#22c55e66' : '#ef444466'};border-radius:16px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+    h1{margin:0 0 10px;font-size:19px;color:${ok ? '#4ade80' : '#f87171'}}
+    p{margin:0 0 18px;font-size:14px;line-height:1.5;color:#cbd5e1;word-break:break-word}
+    button{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:600;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>${escapeHtmlBasic(heading)}</h1>
+    <p>${escapeHtmlBasic(detail)}</p>
+    <button type="button" onclick="window.close()">Pencereyi Kapat</button>
+  </div>
+  <script>
+    (function(){
+      var msg = ${safeJson};
+      try { if (window.opener && !window.opener.closed) window.opener.postMessage(msg, '*'); } catch (e) {}
+      if (msg.ok) { setTimeout(function(){ try { window.close(); } catch (e) {} }, 1400); }
+    })();
+  </script>
+</body>
+</html>`;
+}
+
+app.get('/api/social-accounts/youtube/auth-url', (req, res) => {
+  try {
+    pruneYtOAuthStates();
+    const key = String(req.query.key || '').trim();
+    const state = crypto.randomBytes(24).toString('hex');
+    const defaultRedirect = `http://localhost:${PORT}/api/social-accounts/youtube/callback`;
+    const redirectUri = String(process.env.YOUTUBE_REDIRECT_URI || defaultRedirect).trim();
+    const result = socialAccounts.buildYouTubeAuthUrl({ key, redirectUri, state });
+    ytOAuthStates.set(state, { key: result.key, redirectUri: result.redirectUri, createdAt: Date.now() });
+    res.json({
+      ok: true,
+      key: result.key,
+      channelName: result.channelName,
+      url: result.url,
+      redirectUri: result.redirectUri
+    });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
+app.get('/api/social-accounts/youtube/callback', async (req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  try {
+    pruneYtOAuthStates();
+    const state = String(req.query.state || '').trim();
+    const entry = state ? ytOAuthStates.get(state) : null;
+    if (state) ytOAuthStates.delete(state);
+    if (!entry) {
+      return res.status(400).send(renderYouTubeOAuthPopupHtml({
+        ok: false,
+        error: 'OAuth oturumu geçersiz veya süresi doldu. Stüdyodan "YouTube Yeniden Bağla (OAuth)" butonuna tekrar tıkla.'
+      }));
+    }
+    const oauthErr = String(req.query.error || '').trim();
+    if (oauthErr) {
+      const desc = String(req.query.error_description || '').trim();
+      return res.status(400).send(renderYouTubeOAuthPopupHtml({
+        ok: false,
+        key: entry.key,
+        error: desc ? `${oauthErr}: ${desc}` : `Google yetkilendirmesi iptal edildi (${oauthErr}).`
+      }));
+    }
+    const code = String(req.query.code || '').trim();
+    if (!code) {
+      return res.status(400).send(renderYouTubeOAuthPopupHtml({
+        ok: false,
+        key: entry.key,
+        error: 'Google yetkilendirme kodu dönmedi.'
+      }));
+    }
+    const saved = await socialAccounts.exchangeYouTubeAuthCode({
+      key: entry.key,
+      code,
+      redirectUri: entry.redirectUri
+    });
+    return res.status(200).send(renderYouTubeOAuthPopupHtml({
+      ok: true,
+      key: saved.key,
+      channelId: saved.channelId,
+      channelTitle: saved.channelTitle
+    }));
+  } catch (e) {
+    return res.status(500).send(renderYouTubeOAuthPopupHtml({
+      ok: false,
+      error: (e && e.message) ? e.message : String(e)
+    }));
+  }
+});
+
+app.post('/api/social-accounts/test-youtube', async (req, res) => {
+  try {
+    const result = await socialAccounts.testYouTubeConnection(req.body || {});
+    res.json(result);
+  } catch (e) {
+    res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
 app.get('/mix-file', (req, res) => {
   const name = path.basename(String(req.query.name || ''));
   if (!name || !/\.(mp4|mov|webm|mkv|m4v)$/i.test(name)) {
