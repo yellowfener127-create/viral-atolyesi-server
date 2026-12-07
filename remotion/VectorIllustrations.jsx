@@ -3144,47 +3144,78 @@ const fitSvgTextPx = (lines, maxWidthPx = 280, maxPx = 30, minPx = 15) => {
   return Math.max(minPx, Math.min(byCount, byWidth));
 };
 
-// 61) Keskin Hançerden Sıcak Gülümsemeye Dönüşüm (Sharp Insult Dagger -> Warm Polite Smile)
-const DaggerToSmileSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B' }) => {
+// 61) Keskin Hançer ↔ Sıcak Gülümseme Karşıtlığı (konuşma sırasıyla senkronize: polite -> insult veya insult -> polite)
+const DaggerToSmileSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B', spokenLine = '', durationInFrames = 120 }) => {
   const t = frame / Math.max(1, fps);
   const pop = spring({ frame, fps, config: { damping: 13, stiffness: 150 } });
-  const arrowPop = spring({ frame: Math.max(0, frame - 6), fps, config: { damping: 14, stiffness: 165 } });
-  const glow = 0.85 + Math.sin(t * 3.5) * 0.15;
+  const low = String(spokenLine || '').toLowerCase();
+  const politeIdx = low.search(/\b(polite|smile|warm|pleasant|compliment)\b/);
+  const insultIdx = low.search(/\b(insult|dagger|sharp|harsh)\b/);
+  const politeFirst = politeIdx >= 0 && (insultIdx < 0 || politeIdx < insultIdx);
+  const halfPoint = Math.max(24, Math.round((Number(durationInFrames) || 120) * 0.48));
+  const secondPhasePop = spring({ frame: Math.max(0, frame - halfPoint), fps, config: { damping: 14, stiffness: 155 } });
+  const arrowPop = politeFirst
+    ? spring({ frame: Math.max(0, frame - Math.round(halfPoint * 0.72)), fps, config: { damping: 14, stiffness: 165 } })
+    : spring({ frame: Math.max(0, frame - 6), fps, config: { damping: 14, stiffness: 165 } });
+  const glow = 0.90 + Math.sin(t * 3.2) * 0.08;
+
+  const renderDaggerCard = (x, active) => (
+    <g opacity={active ? 1 : 0.72}>
+      <rect x={x} y="34" width="146" height="192" rx="26" fill="#FEF2F2" stroke="#EF4444" strokeWidth={active ? '5.5' : '3.5'} />
+      <g transform={`translate(${x + 73} 116) rotate(${(-24 + Math.sin(t * 2.5) * 3).toFixed(1)}) translate(${-(x + 73)} -116)`}>
+        <polygon points={`${x + 73},52 ${x + 90},124 ${x + 73},136 ${x + 56},124`} fill="#334155" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
+        <line x1={x + 73} y1="58" x2={x + 73} y2="128" stroke="#CBD5E1" strokeWidth="2.5" />
+        <rect x={x + 50} y="128" width="46" height="11" rx="5" fill="#EF4444" stroke="#0F172A" strokeWidth="2.5" />
+        <rect x={x + 67} y="139" width="12" height="24" rx="5" fill="#475569" stroke="#0F172A" strokeWidth="2.5" />
+        <circle cx={x + 73} cy="166" r="7" fill="#EF4444" stroke="#0F172A" strokeWidth="2.5" />
+      </g>
+      <text x={x + 73} y="206" textAnchor="middle" fill="#DC2626" fontSize="18" fontWeight="900" letterSpacing="1.2">INSULT</text>
+    </g>
+  );
+
+  const renderSmileCard = (x, active) => (
+    <g opacity={active ? 1 : 0.78}>
+      <rect x={x} y="34" width="146" height="192" rx="26" fill="#FFF7ED" stroke={accent} strokeWidth={active ? '5.5' : '3.5'} />
+      <g transform={`translate(${x + 73} 116) scale(${(active ? glow : 0.94).toFixed(3)}) translate(${-(x + 73)} -116)`}>
+        <circle cx={x + 73} cy="116" r="46" fill={secondary} stroke={accent} strokeWidth="4.5" />
+        <circle cx={x + 57} cy="105" r="5.5" fill="#18181B" />
+        <circle cx={x + 89} cy="105" r="5.5" fill="#18181B" />
+        <path d={`M ${x + 51} 124 Q ${x + 73} 148 ${x + 95} 124`} fill="none" stroke="#18181B" strokeWidth="6" strokeLinecap="round" />
+        <circle cx={x + 44} cy="120" r="6" fill="#FB7185" opacity="0.45" />
+        <circle cx={x + 102} cy="120" r="6" fill="#FB7185" opacity="0.45" />
+      </g>
+      <text x={x + 73} y="206" textAnchor="middle" fill="#EA580C" fontSize="18" fontWeight="900" letterSpacing="1.2">POLITE</text>
+    </g>
+  );
+
+  const inSecondPhase = frame >= halfPoint - 6;
 
   return (
     <svg viewBox="14 10 392 260" width="100%" height="100%">
       <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
-        {/* Left card: Historical sharp insult / dagger */}
-        <rect x="24" y="34" width="146" height="192" rx="26" fill="#FEF2F2" stroke="#EF4444" strokeWidth="4.5" />
-        <g transform={`translate(97 116) rotate(${(-24 + Math.sin(t * 2.5) * 3).toFixed(1)}) translate(-97 -116)`}>
-          {/* Stylized dagger blade */}
-          <polygon points="97,52 114,124 97,136 80,124" fill="#334155" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
-          <line x1="97" y1="58" x2="97" y2="128" stroke="#CBD5E1" strokeWidth="2.5" />
-          {/* Crossguard & hilt */}
-          <rect x="74" y="128" width="46" height="11" rx="5" fill="#EF4444" stroke="#0F172A" strokeWidth="2.5" />
-          <rect x="91" y="139" width="12" height="24" rx="5" fill="#475569" stroke="#0F172A" strokeWidth="2.5" />
-          <circle cx="97" cy="166" r="7" fill="#EF4444" stroke="#0F172A" strokeWidth="2.5" />
-        </g>
-        <text x="97" y="206" textAnchor="middle" fill="#DC2626" fontSize="18" fontWeight="900" letterSpacing="1.2">INSULT</text>
-
-        {/* Center animated transformation arrow */}
-        <g opacity={Math.min(1, arrowPop * 1.2)}>
-          <circle cx="210" cy="130" r="24" fill={accent} opacity="0.16" />
-          <line x1="184" y1="130" x2={(184 + 48 * arrowPop).toFixed(1)} y2="130" stroke={accent} strokeWidth="7" strokeLinecap="round" />
-          <polyline points="218,116 234,130 218,144" fill="none" stroke={accent} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-
-        {/* Right card: Modern polite warm smile */}
-        <rect x="250" y="34" width="146" height="192" rx="26" fill="#FFF7ED" stroke={accent} strokeWidth="4.5" />
-        <g transform={`translate(323 116) scale(${glow.toFixed(3)}) translate(-323 -116)`}>
-          <circle cx="323" cy="116" r="46" fill={secondary} stroke={accent} strokeWidth="4.5" />
-          <circle cx="307" cy="105" r="5.5" fill="#18181B" />
-          <circle cx="339" cy="105" r="5.5" fill="#18181B" />
-          <path d="M 301 124 Q 323 148 345 124" fill="none" stroke="#18181B" strokeWidth="6" strokeLinecap="round" />
-          <circle cx="294" cy="120" r="6" fill="#FB7185" opacity="0.45" />
-          <circle cx="352" cy="120" r="6" fill="#FB7185" opacity="0.45" />
-        </g>
-        <text x="323" y="206" textAnchor="middle" fill="#EA580C" fontSize="18" fontWeight="900" letterSpacing="1.2">POLITE</text>
+        {politeFirst ? (
+          <>
+            {renderSmileCard(24, !inSecondPhase)}
+            <g opacity={Math.min(1, arrowPop * 1.2)}>
+              <circle cx="210" cy="130" r="24" fill={accent} opacity="0.16" />
+              <line x1="184" y1="130" x2={(184 + 48 * arrowPop).toFixed(1)} y2="130" stroke={accent} strokeWidth="7" strokeLinecap="round" />
+              <polyline points="218,116 234,130 218,144" fill="none" stroke={accent} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+            <g transform={`translate(323 130) scale(${(0.88 + 0.12 * secondPhasePop).toFixed(3)}) translate(-323 -130)`}>
+              {renderDaggerCard(250, inSecondPhase)}
+            </g>
+          </>
+        ) : (
+          <>
+            {renderDaggerCard(24, !inSecondPhase)}
+            <g opacity={Math.min(1, arrowPop * 1.2)}>
+              <circle cx="210" cy="130" r="24" fill={accent} opacity="0.16" />
+              <line x1="184" y1="130" x2={(184 + 48 * arrowPop).toFixed(1)} y2="130" stroke={accent} strokeWidth="7" strokeLinecap="round" />
+              <polyline points="218,116 234,130 218,144" fill="none" stroke={accent} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+            {renderSmileCard(250, inSecondPhase)}
+          </>
+        )}
       </g>
     </svg>
   );
@@ -3300,8 +3331,8 @@ const LatinScrollEtymologySvg = ({ frame, fps, accent = '#F97316', secondary = '
   );
 };
 
-// 65) Anlam Evrimi Zaman Çizelgesi (Semantic Shift Progression: e.g. FOOLISH -> FUSSY -> PRECISE -> REFINED)
-const SemanticEvolutionPathSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B', highlightWords = [], spokenLine = '' }) => {
+// 65) Anlam Evrimi Zaman Çizelgesi (tekil diyagram; aktif vuruşa göre adımları sırayla aydınlatır)
+const SemanticEvolutionPathSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B', highlightWords = [], spokenLine = '', activeStageIndex = null, triggerPhrase = '' }) => {
   const t = frame / Math.max(1, fps);
   const pop = spring({ frame, fps, config: { damping: 14, stiffness: 150 } });
   const rawSteps = (Array.isArray(highlightWords) && highlightWords.length >= 2)
@@ -3317,7 +3348,15 @@ const SemanticEvolutionPathSvg = ({ frame, fps, accent = '#F97316', secondary = 
     }
   }
   const n = steps.length;
-  const activeStep = Math.min(n - 1, Math.floor((t * 1.15) % (n + 0.5)));
+  const normTrig = String(triggerPhrase || '').toLowerCase();
+  const matchedStepIdx = normTrig
+    ? steps.findIndex((st) => normTrig.includes(st.toLowerCase()))
+    : -1;
+  const activeStep = matchedStepIdx >= 0
+    ? matchedStepIdx
+    : (Number.isFinite(Number(activeStageIndex)) && activeStageIndex !== null)
+      ? Math.max(0, Math.min(n - 1, Number(activeStageIndex)))
+      : Math.min(n - 1, Math.floor((t * 0.9) % n));
 
   return (
     <svg viewBox="14 10 392 260" width="100%" height="100%">
@@ -3337,18 +3376,22 @@ const SemanticEvolutionPathSvg = ({ frame, fps, accent = '#F97316', secondary = 
           const cx = 76 + frac * 268;
           const cy = 196 - frac * 124;
           const isLit = idx <= activeStep;
+          const isCurrent = idx === activeStep;
           const boxW = Math.min(116, Math.max(84, lbl.length * 11 + 24));
           const fSize = fitSvgTextPx([lbl], boxW - 14, 17, 12);
           return (
             <g key={idx}>
-              <circle cx={cx.toFixed(1)} cy={cy.toFixed(1)} r={isLit ? 14 : 10} fill={isLit ? accent : '#CBD5E1'} stroke="#FFFFFF" strokeWidth="3.5" />
+              {isCurrent && (
+                <circle cx={cx.toFixed(1)} cy={cy.toFixed(1)} r={(20 + Math.sin(t * 4) * 3).toFixed(1)} fill={accent} opacity="0.22" />
+              )}
+              <circle cx={cx.toFixed(1)} cy={cy.toFixed(1)} r={isCurrent ? 15 : (isLit ? 13 : 10)} fill={isLit ? accent : '#CBD5E1'} stroke="#FFFFFF" strokeWidth="3.5" />
               <rect
                 x={(cx - boxW / 2).toFixed(1)}
                 y={(cy - 48).toFixed(1)}
                 width={boxW}
                 height="30"
                 rx="15"
-                fill={isLit ? (idx === n - 1 ? accent : '#18181B') : '#FFFFFF'}
+                fill={isCurrent ? accent : (isLit ? '#18181B' : '#FFFFFF')}
                 stroke={isLit ? accent : '#94A3B8'}
                 strokeWidth="3"
               />
@@ -3366,6 +3409,50 @@ const SemanticEvolutionPathSvg = ({ frame, fps, accent = '#F97316', secondary = 
             </g>
           );
         })}
+      </g>
+    </svg>
+  );
+};
+
+// 65b) Tarihsel Dönem Saati (1700s / Yüzyıllar — başka diyagramları kopyalamadan temiz dönem göstergesi)
+const EraClockSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B', spokenLine = '', motif = '' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 150 } });
+  const blob = `${motif || ''} ${spokenLine || ''}`.toLowerCase();
+  const eraText = /1700|seventeen[- ]?hundreds/.test(blob)
+    ? '1700s'
+    : /1800|eighteen[- ]?hundreds/.test(blob)
+      ? '1800s'
+      : /1600|sixteen[- ]?hundreds/.test(blob)
+        ? '1600s'
+        : 'CENTURIES';
+  const handAngle = (t * 42) % 360;
+
+  return (
+    <svg viewBox="16 10 388 260" width="100%" height="100%">
+      <g transform={`translate(210 132) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -132)`}>
+        <circle cx="210" cy="116" r="82" fill="#FFFFFF" stroke={accent} strokeWidth="6" />
+        <circle cx="210" cy="116" r="68" fill="none" stroke={secondary} strokeWidth="3.5" strokeDasharray="8 8" opacity="0.65" />
+        {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
+          <line
+            key={deg}
+            x1="210"
+            y1="44"
+            x2="210"
+            y2={deg % 90 === 0 ? '56' : '51'}
+            stroke="#18181B"
+            strokeWidth={deg % 90 === 0 ? '4.5' : '2.5'}
+            strokeLinecap="round"
+            transform={`rotate(${deg} 210 116)`}
+          />
+        ))}
+        <line x1="210" y1="116" x2="210" y2="74" stroke="#18181B" strokeWidth="6" strokeLinecap="round" transform={`rotate(${(handAngle * 0.2).toFixed(1)} 210 116)`} />
+        <line x1="210" y1="116" x2="250" y2="116" stroke={accent} strokeWidth="5" strokeLinecap="round" transform={`rotate(${handAngle.toFixed(1)} 210 116)`} />
+        <circle cx="210" cy="116" r="8" fill={accent} />
+        <rect x="136" y="210" width="148" height="36" rx="18" fill="#18181B" />
+        <text x="210" y="234" textAnchor="middle" fill="#FFFFFF" fontSize="20" fontWeight="900" letterSpacing="2">
+          {eraText}
+        </text>
       </g>
     </svg>
   );
@@ -3451,25 +3538,29 @@ const WarmComplimentSvg = ({ frame, fps, accent = '#F97316', secondary = '#10B98
 };
 
 // Dinamik konu görseli: Bilinmeyen/yeni Gemini öğelerinde asla sabit prizma/dişli/pusula çizmez;
-// sahnenin gerçek öğesini/hedefini/konuşmasını okuyup taşmasız, kırılmasız animasyonlu görsel sahne oluşturur.
-const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
-  const combined = `${motif || ''} ${visualGoal || ''} ${subjectLabel || ''} ${bodyText || ''} ${spokenLine || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
-  const motifClean = String(motif || '').toLowerCase().replace(/[_-]+/g, ' ');
+// sahnedeki aktif motif adına göre benzersiz çizim seçer (tüm bloğa aynı diyagramı kopyalamaz).
+const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, triggerPhrase = '', durationInFrames = 120, frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
+  const motifClean = String(motif || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
+  const focusHint = `${motifClean} ${subjectLabel || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
+  const combined = `${motifClean} ${visualGoal || ''} ${subjectLabel || ''} ${bodyText || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
 
-  // 1) Etimoloji / dil / anlam dönüşümü / hançer-gülümseme somut çizimleri
-  if (/(dagger.*smile|smile.*dagger|insult.*polite|polite.*insult|sharp\s+insult.*smile)/i.test(motifClean) || (/(dagger|insult)/.test(motifClean) && /(smile|polite)/.test(combined))) {
-    return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  // 1) Önce aktif öğenin KENDİ adına (motifClean) göre somut çizim seç — aynı bloktaki farklı öğeleri tek diyagrama kopyalama!
+  if (/\b(clock|1700s?|1800s?|1600s?|century|centuries)\b/i.test(motifClean)) {
+    return <EraClockSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} motif={motif} />;
   }
-  if (/\b(latin\s*scroll|latin\s*root|nescius|etymolog|entered\s+english)\b/i.test(motifClean) || (/latin/.test(combined) && /(scroll|root|nescius|ignorant|etymolog)/.test(combined))) {
+  if (/(dagger.*smile|smile.*dagger|insult.*polite|polite.*insult|sharp\s+insult.*smile)/i.test(motifClean)) {
+    return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} durationInFrames={durationInFrames} />;
+  }
+  if (/\b(latin\s*scroll|latin\s*root|nescius|etymolog|entered\s+english)\b/i.test(motifClean)) {
     return <LatinScrollEtymologySvg frame={frame} fps={fps} accent={accent} secondary={secondary} bodyText={bodyText} spokenLine={spokenLine} />;
   }
-  if (/\b(semantic\s*evolution|evolution\s*path|foolish|refined|fussy|precise|semantic\s*shift)\b/i.test(motifClean) || (/foolish/.test(combined) && /refined/.test(combined))) {
-    return <SemanticEvolutionPathSvg frame={frame} fps={fps} accent={accent} secondary={secondary} highlightWords={highlightWords} spokenLine={spokenLine} />;
+  if (/\b(semantic\s*evolution|evolution\s*path|foolish|refined|fussy|precise|semantic\s*shift)\b/i.test(motifClean)) {
+    return <SemanticEvolutionPathSvg frame={frame} fps={fps} accent={accent} secondary={secondary} highlightWords={highlightWords} spokenLine={spokenLine} activeStageIndex={activeStageIndex} triggerPhrase={triggerPhrase || motifClean} />;
   }
-  if (/\b(sharp\s*edge\s*softening|edge\s*to\s*warmth|harsh\s*edge|soften|warm\s*and\s*pleasant)\b/i.test(motifClean) || (/harsh\s+edge/.test(combined) && /warm/.test(combined))) {
+  if (/\b(sharp\s*edge\s*softening|edge\s*to\s*warmth|harsh\s*edge|soften|warm\s*and\s*pleasant)\b/i.test(motifClean)) {
     return <SharpEdgeSofteningSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} />;
   }
-  if (/\b(thumbs\s*up|warm\s*compliment|compliment|meaning\s*flip|flip\s*in\s*meaning)\b/i.test(motifClean)) {
+  if (/\b(thumbs\s*up|warm\s*compliment|compliment|meaning\s*flip|flip\s*in\s*meaning|speech\s*bubble)\b/i.test(motifClean)) {
     return <WarmComplimentSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
   if (/\b(smile|warm\s*smile|polite)\b/i.test(motifClean)) {
@@ -3479,29 +3570,29 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
     return <DaggerInsultSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
 
-  // 2) Akvaryum / tıbbi / anatomi somut çizimleri
-  if (/(goldfish|fish).*lever|lever.*(goldfish|fish)|underwater.*lever|\blever\b/i.test(combined)) {
+  // 2) Akvaryum / tıbbi / anatomi somut çizimleri (aktif motif veya hedefe göre)
+  if (/(goldfish|fish).*lever|lever.*(goldfish|fish)|underwater.*lever|\blever\b/i.test(focusHint) || (/(goldfish|fish).*lever|underwater.*lever/i.test(combined) && /goldfish|fish|lever/.test(motifClean))) {
     return <GoldfishLeverSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/(fishbowl|small\s+bowl).*(tank|aquarium)|cramped.*bowl|bowl.*wide\s+tank|\bfishbowl\b/i.test(combined)) {
+  if (/(fishbowl|small\s+bowl).*(tank|aquarium)|cramped.*bowl|bowl.*wide\s+tank|\bfishbowl\b/i.test(focusHint)) {
     return <FishbowlVsTankSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/calendar.*(timeline|month)|months?\s+of\s+memory|five\s+months/i.test(combined)) {
+  if (/calendar.*(timeline|month)|months?\s+of\s+memory|five\s+months/i.test(focusHint)) {
     return <CalendarTimelineSvg frame={frame} fps={fps} accent={accent} secondary={secondary} statNumber={statNumber} />;
   }
-  if (/crossed.*timer|3\s*second|three\s*second/i.test(combined)) {
+  if (/crossed.*timer|3\s*second|three\s*second/i.test(focusHint)) {
     return <CrossedTimerSvg frame={frame} fps={fps} accent={accent} secondary={secondary} statNumber={statNumber} />;
   }
-  if (/goldfish|aquarium/i.test(combined)) {
+  if (/goldfish|aquarium/i.test(focusHint)) {
     return <GoldfishSwimSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/x\s*ray|radiograph/i.test(combined)) {
+  if (/x\s*ray|radiograph/i.test(focusHint)) {
     return <XrayCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/synovial|joint\s+fluid|gas\s+bubble/i.test(combined)) {
+  if (/synovial|joint\s+fluid|gas\s+bubble/i.test(focusHint)) {
     return <SynovialBubblesSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
-  if (/hand|knuckle|arthritis/i.test(combined)) {
+  if (/hand|knuckle|arthritis/i.test(focusHint)) {
     return <HandJointSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
 
@@ -3540,10 +3631,10 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [] }) => {
+export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120 }) => {
   switch (motif) {
     case 'dagger_to_smile':
-      return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+      return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} durationInFrames={durationInFrames} />;
     case 'smile':
     case 'smile_icon':
       return <SmileEmblemSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
@@ -3555,7 +3646,9 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
       return <LatinScrollEtymologySvg frame={frame} fps={fps} accent={accent} secondary={secondary} bodyText={bodyText} spokenLine={spokenLine} />;
     case 'semantic_evolution':
     case 'evolution_path':
-      return <SemanticEvolutionPathSvg frame={frame} fps={fps} accent={accent} secondary={secondary} highlightWords={highlightWords} spokenLine={spokenLine} />;
+      return <SemanticEvolutionPathSvg frame={frame} fps={fps} accent={accent} secondary={secondary} highlightWords={highlightWords} spokenLine={spokenLine} activeStageIndex={activeStageIndex} triggerPhrase={triggerPhrase} />;
+    case 'clock_1700s':
+      return <EraClockSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} motif={motif} />;
     case 'sharp_edge_softening':
     case 'edge_to_warmth':
       return <SharpEdgeSofteningSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} />;
@@ -3691,6 +3784,9 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
           spokenLine={spokenLine}
           bodyText={bodyText}
           highlightWords={highlightWords}
+          activeStageIndex={activeStageIndex}
+          triggerPhrase={triggerPhrase}
+          durationInFrames={durationInFrames}
           frame={frame}
           fps={fps}
           accent={accent}

@@ -220,3 +220,79 @@ test('Top header layout guarantees zero collision between CHAOS LAB badge, scene
   const lintRes = visualStoryboard.lintMinCanvasFontSizes(cardsJsx, 44);
   assert.equal(lintRes.ok, true, `DataVisualCards.jsx must keep >=44px font floor, found: ${JSON.stringify(lintRes.violations)}`);
 });
+
+test('Single clean visual focus prevents node pileup/shrinking, opening hook never truncates mid-sentence, and hook_window_frames aligns to sentence end', () => {
+  const ivJsx = fs.readFileSync(path.join(ROOT, 'remotion', 'InstantVisualScene.jsx'), 'utf8');
+  const vecJsx = fs.readFileSync(path.join(ROOT, 'remotion', 'VectorIllustrations.jsx'), 'utf8');
+
+  // 1) Default V2 stage renders a SINGLE clean focal node (activeCue) instead of piling 3 shrunken copies + arrows
+  assert.equal(ivJsx.includes('enteredCues.slice(-3)'), false, 'InstantVisualScene must not pile 3 shrunken nodes simultaneously');
+  assert.ok(ivJsx.includes('(activeCue ? [activeCue] : [])'), 'Default V2 stage keeps one clean focal visual per beat');
+  assert.ok(ivJsx.includes('const resolveVisualFamilyKey ='), 'InstantVisualScene stabilizes key by visual family to update evolving diagrams in place');
+
+  // 2) Opening hook text NEVER slices at 12 words mid-sentence ("...it was a")
+  assert.equal(ivJsx.includes('.slice(0, 12)'), false, 'Opening hook text must never cut off a 14-word sentence at word 12');
+  assert.ok(ivJsx.includes('.slice(0, 24)'), 'Opening hook preserves full opening sentence up to 24 words');
+
+  // 3) EraClockSvg & voice-synced DaggerToSmileSvg / SemanticEvolutionPathSvg prevent diagram cloning
+  assert.ok(vecJsx.includes('const EraClockSvg ='), 'VectorIllustrations defines dedicated EraClockSvg for 1700s/clock cues');
+  assert.ok(vecJsx.includes('politeFirst'), 'DaggerToSmileSvg aligns left/right contrast timing with spoken sentence order');
+  assert.ok(vecJsx.includes('matchedStepIdx'), 'SemanticEvolutionPathSvg highlights the exact active stage in place');
+
+  // 4) Single-sentence opening block (4.99s) holds hook_window_frames to the full sentence end (no abrupt 2.5s mid-sentence cut)
+  const openingSb = {
+    version: '1.0',
+    visual_style: 'v2_instant',
+    topic: 'Calling someone nice today is polite, yet centuries ago it was a sharp insult.',
+    channel: 'chaos',
+    hero_word: 'nice',
+    hook_visual: 'a_sharp_dagger_transforming_into_a_warm_smile_sy',
+    lang: 'en',
+    source: 'gemini_multipass',
+    blocks: [
+      {
+        index: 0,
+        start_sec: 0,
+        end_sec: 4.987,
+        duration_sec: 4.987,
+        text_layers: {
+          top_text: 'ETIOLOGY OF NICE',
+          spoken_line: 'Calling someone nice today is polite, yet centuries ago it was a sharp insult.'
+        },
+        instant_visuals: [
+          { trigger_phrase: 'polite', visual_type: 'svg_metaphor', visual_subject: 'smile', action: 'tap_ripple', enter_ratio: 0, exit_ratio: 0.5 },
+          { trigger_phrase: 'sharp insult', visual_type: 'svg_metaphor', visual_subject: 'dagger', action: 'swoosh_enter', enter_ratio: 0.5, exit_ratio: 1 }
+        ],
+        emphasis: { highlight_words: ['polite', 'sharp insult'], highlight_count: 2, style: 'color_pop' }
+      },
+      {
+        index: 1,
+        start_sec: 4.987,
+        end_sec: 10.5,
+        duration_sec: 5.513,
+        text_layers: {
+          top_text: 'SAHNE 2',
+          spoken_line: 'Every time you give a casual compliment, you may be echoing a centuries-old flip in meaning.'
+        },
+        instant_visuals: [
+          { trigger_phrase: 'compliment', visual_type: 'svg_metaphor', visual_subject: 'speech_bubble', action: 'tap_ripple', enter_ratio: 0, exit_ratio: 1 }
+        ],
+        emphasis: { highlight_words: ['compliment', 'flip'], highlight_count: 2, style: 'bold_glow' }
+      }
+    ]
+  };
+  const props = remotionRenderer.buildRemotionProps(openingSb, { channel: 'chaos', lang: 'en', visualVersion: 'v2' });
+  assert.equal(
+    props.blocks[0].hook_window_frames,
+    props.blocks[0].durationInFrames,
+    'Single-sentence opening block holds hook cleanly to sentence end instead of cutting mid-sentence at 2.5s'
+  );
+  assert.equal(
+    props.blocks[0].hook_text,
+    'Calling someone nice today is polite, yet centuries ago it was a sharp insult.',
+    'Full opening sentence preserved verbatim without mid-sentence cut'
+  );
+  // Block 1 (speech_bubble) should NOT synthesize duplicate warm_compliment / word_speech bubbles in the same block
+  const b1BubbleCount = props.blocks[1].instantVisuals.filter((c) => ['speech_bubble', 'warm_compliment', 'word_speech', 'thumbs_up'].includes(c.visual_subject)).length;
+  assert.equal(b1BubbleCount, 1, `Speech/compliment bubble family appears once instead of cloning 3 copies (got ${b1BubbleCount})`);
+});

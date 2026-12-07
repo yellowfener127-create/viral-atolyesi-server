@@ -304,6 +304,15 @@ const CharacterGuideSightline = ({ charRect, targetRect, age, accent, hlBg }) =>
   );
 };
 
+const resolveVisualFamilyKey = (subject) => {
+  const s = String(subject || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+  if (/(foolish|fussy|precise|refined|evolution path|semantic evolution|semantic shift)/.test(s)) return 'semantic_evolution';
+  if (/(latin scroll|latin root|nescius|etymolog)/.test(s)) return 'latin_etymology';
+  if (/(sharp edge softening|edge to warmth|harsh edge)/.test(s)) return 'edge_softening';
+  if (/(dagger.*smile|smile.*dagger)/.test(s)) return 'dagger_to_smile';
+  return s || 'focus';
+};
+
 export const InstantVisualScene = ({
   block,
   theme,
@@ -347,14 +356,17 @@ export const InstantVisualScene = ({
       secondaryColor: secondary
     }];
 
-  // Aktif en son giren kavram indeksi + sahnede KALICI olarak biriken en fazla 3 bağlantılı düğüm
+  // Aktif kavram indeksi: her an sahnede NET, TEKİL ve sade bir görsel odak tut
+  // (diyagramların/balonların küçülüp çoğalarak üst üste/yan yana binmesini ve ok yığınını engeller)
   let activeIdx = 0;
   for (let i = 0; i < cues.length; i++) {
     if (frame >= (cues[i].enterFrame || 0)) activeIdx = i;
   }
   const enteredCues = cues.filter((c) => frame >= (c.enterFrame || 0));
-  const persistentNodes = enteredCues.slice(-3);
   const activeCue = cues[activeIdx] || cues[0];
+  const persistentNodes = block.multi_node_stage === true
+    ? enteredCues.slice(-2)
+    : (activeCue ? [activeCue] : []);
   const isSoloStage = persistentNodes.length === 1;
   const layoutArchetype = String(block.layout_archetype || 'constellation_diagonal');
   const layoutEnhanced = block.layout_enhanced !== false;
@@ -378,12 +390,12 @@ export const InstantVisualScene = ({
   const baseCharRect = !lowerRightBusy && (leftLowerBusy || (preferRightHost && persistentNodes.length <= 2))
     ? CHARACTER_GUIDE_BOUNDS.rightSide
     : CHARACTER_GUIDE_BOUNDS.leftSide;
-  const enhancedCharW = layoutEnhanced ? Math.min(540, Math.round(baseCharRect.width * Math.min(1.22, charScaleCfg * 0.8))) : baseCharRect.width;
-  const enhancedCharH = layoutEnhanced ? Math.min(680, Math.round(baseCharRect.height * Math.min(1.30, charScaleCfg * 0.86))) : baseCharRect.height;
+  const enhancedCharW = layoutEnhanced ? Math.min(460, Math.round(baseCharRect.width * Math.min(1.04, charScaleCfg * 0.72))) : baseCharRect.width;
+  const enhancedCharH = layoutEnhanced ? Math.min(540, Math.round(baseCharRect.height * Math.min(1.04, charScaleCfg * 0.72))) : baseCharRect.height;
   const charRect = layoutEnhanced
     ? {
       left: baseCharRect === CHARACTER_GUIDE_BOUNDS.rightSide ? (STAGE_CANVAS_BOUNDS.width - enhancedCharW) : 0,
-      top: Math.max(620, STAGE_CANVAS_BOUNDS.height - enhancedCharH - 8),
+      top: Math.max(760, STAGE_CANVAS_BOUNDS.height - enhancedCharH - 8),
       width: enhancedCharW,
       height: enhancedCharH
     }
@@ -431,7 +443,7 @@ export const InstantVisualScene = ({
   const hasVisibleSceneTitle = Boolean(sceneTitleText && !inKineticHookWindow && !useDedicatedEventDrama);
   const contentClearTopLocal = hasVisibleSceneTitle ? (sceneTitleTopLocal + 72) : Math.max(92, sceneTitleTopLocal + 6);
   const safeNodeBottomLocal = !isEventDramaMode && persistentNodes.length === 1
-    ? Math.min(STAGE_CANVAS_BOUNDS.height - 20, Math.max(760, charRect.top + 80))
+    ? Math.min(STAGE_CANVAS_BOUNDS.height - 20, Math.max(660, charRect.top - 12))
     : (STAGE_CANVAS_BOUNDS.height - 16);
   const isActiveDataVisual = Boolean(
     !inKineticHookWindow &&
@@ -596,33 +608,49 @@ export const InstantVisualScene = ({
               }}
             >
               {(() => {
-                const hookWords = String(block.hook_text || '').split(/\s+/).filter(Boolean).slice(0, 12);
-                const hookFontPx = fitWordFontPx(hookWords.join(' '), 790, hookWords.length > 8 ? 78 : 96, 52);
+                // Açılış cümlesini ASLA 12. kelimede ortadan kesme; cümlenin tamamını güvenli alana sığdır
+                // ve seslendirme zaman damgalarıyla (block.tokens) uyumlu canlı kelime vurgusu uygula!
+                const hookWords = String(block.hook_text || '').split(/\s+/).filter(Boolean).slice(0, 24);
+                const hookJoined = hookWords.join(' ');
+                const maxHookPx = hookWords.length <= 6 ? 88
+                  : hookWords.length <= 10 ? 72
+                  : hookWords.length <= 15 ? 58
+                  : 48;
+                const hookFontPx = fitWordFontPx(hookJoined, 770, maxHookPx, 44);
+                const blockTokens = Array.isArray(block.tokens) ? block.tokens : [];
                 return hookWords.map((word, wIdx) => {
-                  const wPop = spring({ frame: Math.max(0, frame - wIdx * 2), fps, config: { damping: 13, stiffness: 220 } });
+                  const matchedTok = blockTokens[wIdx] || null;
+                  const spokenStartF = matchedTok && Number.isFinite(matchedTok.spokenFrame) ? matchedTok.spokenFrame : (wIdx * 3);
+                  const isSpokenNow = frame >= Math.max(0, spokenStartF - 3);
+                  const wPop = spring({ frame: Math.max(0, frame - Math.min(wIdx * 2, 16)), fps, config: { damping: 14, stiffness: 210 } });
                   const cleanW = word.toLowerCase().replace(/[^a-z0-9çğıöşü]/gi, '');
-                  const isHeroOrNum = Boolean(
+                  const hlList = Array.isArray(block.highlight_words)
+                    ? block.highlight_words.flatMap((h) => String(h || '').toLowerCase().split(/\s+/)).map((h) => h.replace(/[^a-z0-9çğıöşü]/gi, '')).filter(Boolean)
+                    : [];
+                  const isHeroOrHighlight = Boolean(
                     /\d/.test(word) ||
                     (block.hero_word && cleanW === String(block.hero_word).toLowerCase()) ||
-                    wIdx === 0 ||
+                    (cleanW && hlList.includes(cleanW)) ||
+                    (matchedTok && matchedTok.isHighlighted) ||
                     /\?$/.test(word)
                   );
+                  const litNow = isHeroOrHighlight && (blockTokens.length ? isSpokenNow : true);
                   return (
                     <span
                       key={wIdx}
                       style={{
                         display: 'inline-block',
                         fontSize: hookFontPx,
-                        lineHeight: 1.06,
+                        lineHeight: 1.12,
                         fontWeight: 900,
-                        letterSpacing: '-0.025em',
+                        letterSpacing: '-0.02em',
                         whiteSpace: 'nowrap',
                         wordBreak: 'keep-all',
                         overflowWrap: 'normal',
-                        color: isHeroOrNum ? hlBg : textColor,
+                        color: litNow ? hlBg : textColor,
                         textShadow: isDark ? '0 8px 28px rgba(0,0,0,0.72)' : 'none',
-                        transform: `translateY(${((1 - wPop) * 18).toFixed(1)}px) scale(${(0.92 + 0.08 * wPop).toFixed(3)})`,
-                        opacity: 1
+                        transform: `translateY(${((1 - wPop) * 14).toFixed(1)}px) scale(${(litNow ? 1.04 : (0.94 + 0.06 * wPop)).toFixed(3)})`,
+                        opacity: blockTokens.length ? (isSpokenNow ? 1 : 0.72) : 1
                       }}
                     >
                       {word}
@@ -631,7 +659,7 @@ export const InstantVisualScene = ({
                 });
               })()}
             </div>
-            <div style={{ width: '82%', height: 470, position: 'relative', flexShrink: 0 }}>
+            <div style={{ width: '88%', height: 500, position: 'relative', flexShrink: 0 }}>
               <IllustrationMotif
                 motif={block.hook_visual || (activeCue && activeCue.visual_subject) || 'battery_charge'}
                 frame={frame}
@@ -647,6 +675,10 @@ export const InstantVisualScene = ({
                 spokenLine={block.spoken_line || block.hook_text || ''}
                 bodyText={block.body_text || ''}
                 highlightWords={block.highlight_words || []}
+                activeStageIndex={activeIdx}
+                totalStages={cues.length}
+                triggerPhrase={(activeCue && activeCue.trigger_phrase) || ''}
+                durationInFrames={block.durationInFrames || 120}
               />
             </div>
           </div>
@@ -810,7 +842,7 @@ export const InstantVisualScene = ({
                   />
                 );
               })}
-              {!isEventDramaMode && (
+              {!isEventDramaMode && !isSoloStage && (
                 <CharacterGuideSightline
                   charRect={charRect}
                   targetRect={clampNodeRectBelowHeader(activeRect, contentClearTopLocal, safeNodeBottomLocal)}
@@ -830,11 +862,14 @@ export const InstantVisualScene = ({
                 : resolveZoneRect(node.position, layoutArchetype, layoutEnhanced);
               const nodeRect = clampNodeRectBelowHeader(rawNodeRect, contentClearTopLocal, safeNodeBottomLocal);
               const localF = Math.max(0, frame - (node.enterFrame || 0));
-              const enterPop = node.alreadyOnStage
+              const nodeFamilyKey = resolveVisualFamilyKey(node.visual_subject);
+              const prevCueInBlock = node.index > 0 ? cues[node.index - 1] : null;
+              const sameFamilyContinuation = Boolean(prevCueInBlock && resolveVisualFamilyKey(prevCueInBlock.visual_subject) === nodeFamilyKey);
+              const enterPop = (node.alreadyOnStage || sameFamilyContinuation)
                 ? 1
                 : spring({ frame: localF, fps, config: { damping: 14, stiffness: 195 } });
-              const tr = computeNodeEntrance(node.action, enterPop, t, node.alreadyOnStage);
-              const soloBoost = isSolo ? 1.06 : (isCurrent ? 1.05 : 0.94);
+              const tr = computeNodeEntrance(node.action, enterPop, t, node.alreadyOnStage || sameFamilyContinuation);
+              const soloBoost = isSolo ? 1.04 : (isCurrent ? 1.04 : 0.94);
               const nodeOpacity = isCurrent ? Math.min(1, 0.55 + enterPop * 0.55) : 0.92;
               const isCleanCard = node.container_style === 'clean_card';
               const showHalo = node.container_style === 'subtle_halo' || node.container_style === 'free_floating';
@@ -844,7 +879,7 @@ export const InstantVisualScene = ({
 
               return (
                 <div
-                  key={`node-${node.index}-${node.visual_subject}`}
+                  key={isSolo ? `focus-${nodeFamilyKey}` : `node-${node.index}-${node.visual_subject}`}
                   style={{
                     position: 'absolute',
                     left: nodeRect.left,
@@ -893,6 +928,10 @@ export const InstantVisualScene = ({
                       spokenLine={block.spoken_line || ''}
                       bodyText={block.body_text || ''}
                       highlightWords={block.highlight_words || []}
+                      activeStageIndex={node.index}
+                      totalStages={cues.length}
+                      triggerPhrase={node.trigger_phrase || ''}
+                      durationInFrames={block.durationInFrames || 120}
                     />
                   </div>
 

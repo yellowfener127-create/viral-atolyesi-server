@@ -588,14 +588,26 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     'mirror_reflection', 'puzzle_connect', 'lock_unlock', 'mountain_peak', 'bee_honey', 'honeycomb'
   ]);
 
+  const getVisualFamily = (subj) => {
+    const s = String(subj || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+    if (/(speech bubble|word speech|warm compliment|thumbs up)/.test(s)) return 'speech_compliment';
+    if (/(latin scroll|latin root|nescius|etymolog)/.test(s)) return 'latin_etymology';
+    if (/(foolish|fussy|precise|refined|evolution path|semantic evolution)/.test(s)) return 'semantic_evolution';
+    if (/(sharp edge softening|edge to warmth|harsh edge)/.test(s)) return 'edge_softening';
+    if (/(clock|1700s?|1800s?|1600s?)/.test(s)) return 'era_clock';
+    return s;
+  };
+
   // Tek bir ikonun 4-5 sn boyunca hareketsiz kalmasını engelle: her ~2.2 sn'de anlamlı görsel geçiş sağla
-  // Gemini senaryosu varsa ASLA sabit pusula/terazi/prizma/kum saati/dişli/göz havuzundan ikon enjekte etme!
+  // Gemini senaryosu varsa ASLA sabit pusula/terazi/prizma/kum saati/dişli/göz havuzundan ikon enjekte etme
+  // ve aynı görsel aileyi (ör. 3 konuşma balonu veya 2 saat) aynı blokta çoğaltma!
   const neededForStaticLimit = tempoPacingOn ? Math.ceil(durSec / 2.2) : 0;
   if (tempoPacingOn && workingCues.length < neededForStaticLimit) {
     const targetCount = Math.min(maxCuesForDur, neededForStaticLimit);
     const extraNeeded = targetCount - workingCues.length;
     const wordsAll = (tokList.map((t) => t.word).join(' ') || options.bodyText || '').split(/\s+/).filter(Boolean);
     const usedWorking = new Set(workingCues.map((c) => String(c && c.visual_subject || '').trim().toLowerCase()).filter(Boolean));
+    const usedFamilies = new Set(workingCues.map((c) => getVisualFamily(c && c.visual_subject)).filter(Boolean));
     for (let e = 0; e < extraNeeded; e++) {
       const idxTotal = workingCues.length;
       const ratio = Number(((idxTotal) / targetCount).toFixed(2));
@@ -610,15 +622,16 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
         if (unusedEl) {
           pickedSubj = unusedEl;
         } else {
-          // 2) Konuşma diliminden somut kavram çıkar; genel sabit dolgu ikonuna düşerse cümlenin kendi kelimelerinden literal konu üret
+          // 2) Konuşma diliminden somut kavram çıkar; sabit dolguya veya aynı blokta zaten bulunan aileye (ör. 2. konuşma balonu) düşerse literal kavram üret
           const inferred = visualStoryboard.inferInstantSubject(phrase, domainSafeEarly, (options.blockIndex || 0) * 5 + idxTotal, prevSubj, topicContextEarly);
-          if (inferred && !CANNED_FILLER_SUBJECTS.has(inferred) && !usedWorking.has(inferred) && inferred !== prevSubj) {
+          const inferredFam = getVisualFamily(inferred);
+          if (inferred && !CANNED_FILLER_SUBJECTS.has(inferred) && !usedWorking.has(inferred) && !usedFamilies.has(inferredFam) && inferred !== prevSubj) {
             pickedSubj = inferred;
           } else {
             const hlList = Array.isArray(options.highlightWords) ? options.highlightWords : [];
             const unusedHl = hlList
               .map((w) => visualStoryboard.sanitizeFreeSubject(w))
-              .find((slug) => slug && slug.length >= 3 && !usedWorking.has(slug) && slug !== prevSubj);
+              .find((slug) => slug && slug.length >= 3 && !usedWorking.has(slug) && !usedFamilies.has(getVisualFamily(slug)) && slug !== prevSubj);
             pickedSubj = unusedHl || visualStoryboard.buildLiteralPhraseSubject(phrase, `${prevSubj || 'scene'}_${idxTotal + 1}`);
           }
         }
@@ -626,6 +639,7 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
         pickedSubj = visualStoryboard.inferInstantSubject(phrase, domainSafeEarly, (options.blockIndex || 0) * 5 + idxTotal, prevSubj, topicContextEarly);
       }
       usedWorking.add(pickedSubj);
+      usedFamilies.add(getVisualFamily(pickedSubj));
       workingCues.push({
         trigger_phrase: phrase,
         visual_type: 'svg_metaphor',
@@ -1378,6 +1392,31 @@ function buildRemotionProps(storyboard, opts) {
     const hookSentence = idx === 0
       ? String(bodyText || '').split(/(?<=[.!?])\s+/)[0].trim()
       : '';
+    // Açılış sahnesi (Blok 0) geçişini cümle ortasında (sabit 2.5s) koparma:
+    // Tek cümlelik açılış bloğuysa (<= 6.0s) tüm cümle sonuna kadar, çok cümleli bloksa 1. cümlenin tam sonuna kadar tut!
+    let hookWindowFrames = Math.round(fps * 2.5);
+    if (idx === 0) {
+      const firstSentEndIdx = tokens.findIndex((tk, ti) => ti >= 2 && /[.!?]["'”’)]?$/.test(String(tk.word || '')));
+      const isSingleOpeningSentence = firstSentEndIdx === -1 || firstSentEndIdx >= tokens.length - 2;
+      if (isSingleOpeningSentence && durationInFrames <= Math.round(fps * 6.0)) {
+        hookWindowFrames = durationInFrames;
+      } else if (firstSentEndIdx >= 2 && firstSentEndIdx < tokens.length - 1) {
+        const nextTok = tokens[firstSentEndIdx + 1];
+        const endTok = tokens[firstSentEndIdx];
+        const boundaryFrame = (nextTok && Number.isFinite(nextTok.spokenFrame))
+          ? Math.max(Math.round(fps * 2.0), nextTok.spokenFrame - 2)
+          : (endTok && Number.isFinite(endTok.spokenFrame) ? endTok.spokenFrame + Math.round(fps * 0.45) : Math.round(fps * 2.5));
+        hookWindowFrames = Math.max(Math.round(fps * 2.0), Math.min(durationInFrames, Math.min(Math.round(fps * 5.8), boundaryFrame)));
+      } else {
+        // > 6s tek uzun cümlede cümle ortasında kelime bölmeden ilk doğal noktalama (virgül/noktalı virgül) durağına hizala
+        const clauseIdx = tokens.findIndex((tk, ti) => ti >= 3 && /[,;:—–]$/.test(String(tk.word || '')) && Number.isFinite(tk.spokenFrame) && tk.spokenFrame >= Math.round(fps * 2.0) && tk.spokenFrame <= Math.round(fps * 4.8));
+        if (clauseIdx >= 0 && tokens[clauseIdx + 1] && Number.isFinite(tokens[clauseIdx + 1].spokenFrame)) {
+          hookWindowFrames = Math.max(Math.round(fps * 2.0), Math.min(durationInFrames, tokens[clauseIdx + 1].spokenFrame - 2));
+        } else {
+          hookWindowFrames = Math.min(durationInFrames, Math.round(fps * 3.0));
+        }
+      }
+    }
     const lastCueOfBlock = instantVisuals[instantVisuals.length - 1] || null;
     prevBlockAnchor = lastCueOfBlock
       ? {
@@ -1505,7 +1544,7 @@ function buildRemotionProps(storyboard, opts) {
       hook_visual: hookVisual,
       hook_mode: hookMode,
       hook_text: hookSentence,
-      hook_window_frames: Math.round(fps * 2.5),
+      hook_window_frames: hookWindowFrames,
       tempo_pacing_enabled: tempoPacingOn,
       data_visuals_enabled: dataVisualsOn,
       highlight_style: (useStoryboardTheme && emp.style) ? emp.style : (theme.highlight_style || emp.style || 'pill_accent'),
