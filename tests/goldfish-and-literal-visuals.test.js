@@ -179,6 +179,19 @@ test('BEAT_MAP_SCHEMA and BLOCK_DETAIL_SCHEMA have zero enum restrictions and pr
   assert.equal(singleCue.length, 1, '1 clean Gemini cue is preserved instead of discarded to local fallback');
   assert.equal(singleCue[0].visual_subject, 'lever', 'free Gemini subject "lever" preserved verbatim');
 
+  // When a 1-cue Gemini block ALSO speaks a concrete number ("three-second"), append number_card as beat #2 without overwriting Gemini's beat #1 ("goldfish")
+  const singleNumCue = visualStoryboard.normalizeInstantVisuals(
+    [{ trigger_phrase: 'goldfish', visual_type: 'svg_metaphor', visual_subject: 'goldfish', action: 'morph_burst', enter_ratio: 0, exit_ratio: 1 }],
+    { index: 0, spoken_segment: 'Everyone repeats the three-second goldfish memory myth.' },
+    'en',
+    { topicContext: 'Goldfish three-second memory myth', dataVisuals: true }
+  );
+  assert.equal(singleNumCue.length, 2, 'appends spoken number_card beat without dropping Gemini goldfish cue');
+  assert.equal(singleNumCue[0].visual_subject, 'goldfish');
+  assert.equal(singleNumCue[1].visual_type, 'number_card');
+  assert.equal(singleNumCue[1].data.value, 3);
+  assert.equal(singleNumCue[1].visual_subject, 'goldfish', 'keeps topic subject instead of injecting gauge_counter');
+
   // End-to-end: Gemini free subjects ("goldfish", "fishbowl", "lever", "x_ray_hands") survive through buildRemotionProps
   const freeSb = {
     topic: 'A doctor X-rayed both hands while goldfish pushed a lever in a fishbowl',

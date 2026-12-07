@@ -1268,7 +1268,8 @@ async function produceRecipe(opts, config, deps) {
     const allSpokenNums = visualStoryboard.extractSpokenNumbers(plan.scenes.map((s) => s.narration).join(' '));
     const allInstantCues = (builtStoryboard.blocks || []).flatMap((b) => Array.isArray(b.instant_visuals) ? b.instant_visuals : []);
     const hasDataCard = allInstantCues.some((c) => c.visual_type === 'number_card' || c.visual_type === 'compare_bars' || c.visual_type === 'ab_bubbles');
-    const numbersMatch = allSpokenNums.length === 0 || hasDataCard;
+    const hasNumericSvg = allInstantCues.some((c) => /(?:calendar|timer|counter|chart|timeline|years|months|clock)/i.test(String(c && c.visual_subject || '')));
+    const numbersMatch = config.data_visuals === false || allSpokenNums.length === 0 || hasDataCard || hasNumericSvg;
     const pal = builtArtDirection && builtArtDirection.palette ? builtArtDirection.palette : null;
     const captionContrastOk = pal
       ? artDirector.contrastRatio(pal.bg_primary, pal.is_dark ? '#FFFFFF' : '#0F172A') >= 4.5

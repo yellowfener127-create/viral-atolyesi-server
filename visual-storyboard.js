@@ -1494,8 +1494,8 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
     prevAction = action;
   }
 
-  // Veri görseli zorunlu kuralı: Gemini ham SVG döndürse bile cümlede sayı/yüzde/hero_word varsa fb'deki veri kartını ekle
-  // (ilk cue'nun Gemini tarafından seçilen visual_subject'ini bozmadan)
+  // Veri görseli zorunlu kuralı: Gemini ham SVG döndürse bile cümlede sayı/yüzde varsa fb'deki veri kartını ekle
+  // (ilk cue'nun Gemini tarafından seçilen visual_subject'ini bozmadan; tek cue varsa ikinci beat olarak ekle!)
   if (dataVisualsOn && clean.length) {
     const fbDataCues = fb.filter((c) => c.visual_type && c.visual_type !== 'svg_metaphor');
     for (const dataCue of fbDataCues) {
@@ -1509,6 +1509,23 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
             data: dataCue.data,
             position: 'center_hero',
             container_style: 'clean_card'
+          });
+        } else if (clean.length === 1 && (dataCue.visual_type === 'number_card' || dataCue.visual_type === 'compare_bars' || dataCue.visual_type === 'ab_bubbles')) {
+          clean[0].exit_ratio = Math.min(clean[0].exit_ratio || 1, 0.56);
+          clean.push({
+            trigger_phrase: dataCue.trigger_phrase || clean[0].trigger_phrase,
+            visual_type: dataCue.visual_type,
+            visual_subject: clean[0].visual_subject,
+            data: dataCue.data,
+            container_style: 'clean_card',
+            action: 'count_surge',
+            position: 'center_hero',
+            callout_text: '',
+            persist_on_stage: true,
+            connects_from: clean[0].visual_subject,
+            relation_label: '',
+            enter_ratio: 0.52,
+            exit_ratio: 1.0
           });
         }
       }
