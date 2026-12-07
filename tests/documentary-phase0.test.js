@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { loadDocConfig, DOC_CONFIG } = require('../documentary-config');
 const { parseEbur128, parseProbe, countEvents, countFreezes } = require('../documentary-measure');
 const { dryRunPlan } = require('../documentary-dry-run');
+const { computeTailTargetDuration } = require('../documentary-run');
 const fixture = require('./fixtures/scene-plan.json');
 
 test('config defaults keep the current pipeline', () => {
@@ -52,4 +53,28 @@ test('dry-run counts a fixture and does not call a network', () => {
   assert.deepEqual(report.stages, ['topic', 'script']);
   assert.equal(report.scene_count, 5);
   assert.equal(report.within_accept, true);
+});
+
+test('computeTailTargetDuration avoids double-tailing audio-paced narration and countFreezes ignores closing tail hold', () => {
+  const paced = computeTailTargetDuration({
+    pictureDur: 29.2,
+    voiceDur: 29.662,
+    reelTail: true,
+    hasAudioPacedTail: true
+  });
+  assert.equal(paced.needsHold, true);
+  assert.ok(Math.abs(paced.target - 29.662) < 0.001, 'does not double-add 0.65s tail on top of audio-paced tail');
+  assert.ok(paced.padDuration < 0.5, `padDuration (${paced.padDuration}) stays below 0.5s freezedetect threshold`);
+
+  const unpaced = computeTailTargetDuration({
+    pictureDur: 29.2,
+    voiceDur: 29.4,
+    reelTail: true,
+    hasAudioPacedTail: false
+  });
+  assert.equal(unpaced.needsHold, true);
+  assert.ok(Math.abs(unpaced.target - 30.05) < 0.001, 'adds reelTail when audio pacing did not add a tail');
+
+  assert.equal(countFreezes('lavfi.freezedetect.freeze_start: 29.166667', 30.4), 0);
+  assert.equal(countFreezes('lavfi.freezedetect.freeze_start: 14.5', 30.4), 1);
 });

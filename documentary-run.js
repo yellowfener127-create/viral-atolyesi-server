@@ -1116,14 +1116,15 @@ async function produceRecipe(opts, config, deps) {
   const voiceDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', narration])).stdout) || 0;
   const pictureDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', picture])).stdout) || 0;
   const reelTail = reelCut && config.reel_tail_fade !== false;
-  let target = Math.max(pictureDur, voiceDur);
-  if (voiceDur > pictureDur + 0.05) {
+  const hasAudioPacedTail = Boolean(pausePacingReport && pausePacingReport.after && pausePacingReport.after.tailOk);
+  const tailPlan = computeTailTargetDuration({ pictureDur, voiceDur, reelTail, hasAudioPacedTail });
+  let target = tailPlan.target;
+  if (tailPlan.needsHold) {
     const source = picture;
-    target = voiceDur + (reelTail ? 0.65 : 0.5);
     picture = path.join(dir, 'picture-held.mp4');
     await ffmpeg(ffmpegBin, [
       '-y', '-i', source,
-      '-vf', `tpad=stop_mode=clone:stop_duration=${(target - pictureDur).toFixed(3)}`,
+      '-vf', `tpad=stop_mode=clone:stop_duration=${tailPlan.padDuration.toFixed(3)}`,
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30', '-an',
       '-movflags', '+faststart', picture
     ]);
@@ -1503,4 +1504,18 @@ async function masterLoudness(ffmpegBin, sourceFile, destFile) {
   return kept;
 }
 
-module.exports = { produceRecipe, JOBS_ROOT, scenesFromBeats, motionFilter, peakHoldFilter, PEAK_CEILINGS, masterLoudness, makeupGainDb, makeupAttempts, shouldAttachGreenScreenIntro };
+function computeTailTargetDuration({ pictureDur, voiceDur, reelTail, hasAudioPacedTail }) {
+  const pic = Number(pictureDur) || 0;
+  const voice = Number(voiceDur) || 0;
+  if (voice <= pic + 0.05) {
+    return { target: Math.max(pic, voice), needsHold: false, padDuration: 0 };
+  }
+  // audioPacing.compressAudioPausesAndTail zaten 0.50-0.80s kuyruk eklediyse ikinci kez +0.65s ekleme
+  // (çift kuyruk >1.1s tpad=clone üretip freezedetect kalite kapısına takılıyordu).
+  const extraTail = hasAudioPacedTail ? 0 : (reelTail ? 0.65 : 0.5);
+  const target = voice + extraTail;
+  const padDuration = Math.max(0.05, target - pic);
+  return { target, needsHold: true, padDuration };
+}
+
+module.exports = { produceRecipe, JOBS_ROOT, scenesFromBeats, motionFilter, peakHoldFilter, PEAK_CEILINGS, masterLoudness, makeupGainDb, makeupAttempts, shouldAttachGreenScreenIntro, computeTailTargetDuration };

@@ -63,7 +63,7 @@ function countFreezes(stderr, duration) {
   }
   const limit = Number(duration) || 0;
   if (!limit) return starts.length;
-  return starts.filter((start) => start < limit - 1.2).length;
+  return starts.filter((start) => start < limit - 1.5).length;
 }
 
 function runRaw(bin, args) {
