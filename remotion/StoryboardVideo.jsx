@@ -445,6 +445,11 @@ const KineticPhraseBlock = ({
     if (localFrame >= rev) activeWordIdx = i;
   }
 
+  // Uzun kelimeler (ör. bilimsel terimler) tek satırda taşmadan sığsın, ortadan bölünmesin
+  const maxTokenLen = chunkTokens.reduce((m, t) => Math.max(m, String(t && t.word || '').length), 0);
+  const longestCapPx = maxTokenLen >= 11 ? Math.floor(860 / (maxTokenLen * 0.66)) : fontSize;
+  const effectiveFontSize = Math.max(40, Math.min(fontSize, longestCapPx));
+
   return (
     <div
       style={{
@@ -455,8 +460,10 @@ const KineticPhraseBlock = ({
         justifyContent: align === 'left' ? 'flex-start' : 'center',
         gap: '10px 16px',
         width: '100%',
-        maxHeight: Math.round(fontSize * 1.24 * 2 + 28),
-        overflow: 'hidden'
+        maxHeight: Math.round(effectiveFontSize * 1.24 * 2 + 28),
+        overflow: 'hidden',
+        wordBreak: 'keep-all',
+        overflowWrap: 'normal'
       }}
     >
       {chunkTokens.map((tok, idx) => {
@@ -521,7 +528,7 @@ const KineticPhraseBlock = ({
           } else if (isColorPop) {
             litStyle = {
               color: hlBg,
-              fontSize: Math.round(fontSize * 1.10),
+              fontSize: Math.round(effectiveFontSize * 1.10),
               padding: '4px 12px',
               borderRadius: 0,
               backgroundColor: 'transparent',
@@ -569,7 +576,10 @@ const KineticPhraseBlock = ({
             key={`${active.index}-${idx}`}
             style={{
               display: 'inline-block',
-              fontSize: isHeroToken ? Math.round(fontSize * 1.24) : (tok.isNumber ? Math.round(fontSize * 1.12) : fontSize),
+              whiteSpace: 'nowrap',
+              wordBreak: 'keep-all',
+              overflowWrap: 'normal',
+              fontSize: isHeroToken ? Math.round(effectiveFontSize * 1.20) : (tok.isNumber ? Math.round(effectiveFontSize * 1.10) : effectiveFontSize),
               lineHeight: 1.15,
               fontWeight: 900,
               letterSpacing: '-0.015em',
@@ -740,7 +750,7 @@ const FlowConnectorArrow = ({ frame, fps, accent, secondary }) => {
  *   yalnızca doğal kavram akışı (ör. Cold Water → Face Contact → Reflex) ve organik dalga çizgisi gösterir.
  * - Yalnızca senaryoda gerçek sayısal veri/karşılaştırma olduğunda veri vurgusunu gösterir.
  */
-const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary, hlBg, hlText, isDark, characterVariant = 'classic_beanie' }) => {
+const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary, hlBg, hlText, isDark, characterVariant = 'long_hair_glasses' }) => {
   const t = frame / fps;
   const enter = spring({ frame: Math.max(0, frame), fps, config: { damping: 16, stiffness: 180 } });
   const m = metric && typeof metric === 'object'
@@ -959,7 +969,9 @@ const FreeformScene = ({ block, theme }) => {
   const secondaryIl = illustrations.find((il, i) => i > 0 && il.motif !== 'badge') || null;
   const emotion = primaryIl.emotion || block.character_emotion || 'curious';
   const pose = primaryIl.pose || block.character_pose || 'point_side';
-  const charVariant = primaryIl.variant || block.character_variant || 'classic_beanie';
+  const charVariant = (primaryIl.variant || block.character_variant || 'long_hair_glasses') === 'classic_beanie'
+    ? 'long_hair_glasses'
+    : (primaryIl.variant || block.character_variant || 'long_hair_glasses');
   const fullWidthMotif = primaryIl.motif === 'traffic_scene' || primaryIl.motif === 'process_timeline';
 
   const safeLeft = FREEFORM_SAFE_BOUNDS.xMin;

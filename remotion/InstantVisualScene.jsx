@@ -2,7 +2,7 @@ import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { IllustrationMotif } from './VectorIllustrations.jsx';
 import { EventDramaScene } from './EventDramaScenes.jsx';
-import { DataVisualCard, clampMaxTwoWords, MIN_CANVAS_LABEL_FONT_PX } from './DataVisualCards.jsx';
+import { DataVisualCard, clampMaxTwoWords, fitWordFontPx, MIN_CANVAS_LABEL_FONT_PX } from './DataVisualCards.jsx';
 
 const DEFAULT_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
@@ -356,9 +356,11 @@ export const InstantVisualScene = ({
   const activeCx = activeRect.left + activeRect.width * 0.5;
   const activeCy = activeRect.top + activeRect.height * 0.5;
 
-  // Anlatıcı Rehber / Reactor Karakter konumu (config: character.scale >= 1.5, boş sağ yarıyı dengeli kullanır;
-  // büyük veri görseliyle çakışıyorsa küçülür veya gizlenir).
-  const charVariant = String(block.character_variant || 'classic_beanie');
+  // Anlatıcı Rehber / Reactor Karakter konumu: eski bereli karakter yerine daima modern uzun saç + gözlük karakteri
+  const rawCharVariant = String(block.character_variant || 'long_hair_glasses');
+  const charVariant = (rawCharVariant === 'classic_beanie' && block.allow_legacy_beanie !== true)
+    ? 'long_hair_glasses'
+    : rawCharVariant;
   const leftLowerBusy = persistentNodes.some((n) => n.position === 'mid_left');
   const lowerRightBusy = persistentNodes.some((n) => n.position === 'lower_center' || n.position === 'lower_stage');
   const preferRightHost = layoutArchetype === 'cascade_right' || layoutArchetype === 'editorial_magazine' || layoutArchetype === 'hero_large';
@@ -525,34 +527,41 @@ export const InstantVisualScene = ({
                 textAlign: 'center'
               }}
             >
-              {String(block.hook_text || '').split(/\s+/).filter(Boolean).slice(0, 12).map((word, wIdx) => {
-                const wPop = spring({ frame: Math.max(0, frame - wIdx * 2), fps, config: { damping: 13, stiffness: 220 } });
-                const cleanW = word.toLowerCase().replace(/[^a-z0-9çğıöşü]/gi, '');
-                const isHeroOrNum = Boolean(
-                  /\d/.test(word) ||
-                  (block.hero_word && cleanW === String(block.hero_word).toLowerCase()) ||
-                  wIdx === 0 ||
-                  /\?$/.test(word)
-                );
-                return (
-                  <span
-                    key={wIdx}
-                    style={{
-                      display: 'inline-block',
-                      fontSize: 98,
-                      lineHeight: 1.06,
-                      fontWeight: 900,
-                      letterSpacing: '-0.025em',
-                      color: isHeroOrNum ? hlBg : textColor,
-                      textShadow: isDark ? '0 8px 28px rgba(0,0,0,0.72)' : 'none',
-                      transform: `translateY(${((1 - wPop) * 18).toFixed(1)}px) scale(${(0.92 + 0.08 * wPop).toFixed(3)})`,
-                      opacity: 1
-                    }}
-                  >
-                    {word}
-                  </span>
-                );
-              })}
+              {(() => {
+                const hookWords = String(block.hook_text || '').split(/\s+/).filter(Boolean).slice(0, 12);
+                const hookFontPx = fitWordFontPx(hookWords.join(' '), 790, hookWords.length > 8 ? 78 : 96, 52);
+                return hookWords.map((word, wIdx) => {
+                  const wPop = spring({ frame: Math.max(0, frame - wIdx * 2), fps, config: { damping: 13, stiffness: 220 } });
+                  const cleanW = word.toLowerCase().replace(/[^a-z0-9çğıöşü]/gi, '');
+                  const isHeroOrNum = Boolean(
+                    /\d/.test(word) ||
+                    (block.hero_word && cleanW === String(block.hero_word).toLowerCase()) ||
+                    wIdx === 0 ||
+                    /\?$/.test(word)
+                  );
+                  return (
+                    <span
+                      key={wIdx}
+                      style={{
+                        display: 'inline-block',
+                        fontSize: hookFontPx,
+                        lineHeight: 1.06,
+                        fontWeight: 900,
+                        letterSpacing: '-0.025em',
+                        whiteSpace: 'nowrap',
+                        wordBreak: 'keep-all',
+                        overflowWrap: 'normal',
+                        color: isHeroOrNum ? hlBg : textColor,
+                        textShadow: isDark ? '0 8px 28px rgba(0,0,0,0.72)' : 'none',
+                        transform: `translateY(${((1 - wPop) * 18).toFixed(1)}px) scale(${(0.92 + 0.08 * wPop).toFixed(3)})`,
+                        opacity: 1
+                      }}
+                    >
+                      {word}
+                    </span>
+                  );
+                });
+              })()}
             </div>
             <div style={{ width: '78%', height: 470, position: 'relative', flexShrink: 0 }}>
               <IllustrationMotif
@@ -625,38 +634,75 @@ export const InstantVisualScene = ({
           </>
         ) : (
           <>
-            {/* Gelişmiş tam-ekran sahne çerçevesi: üst + orta + alt-sağ boşluğu azaltır, görsel ile altyazı mesafesini daraltır */}
-            {layoutEnhanced && (
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 72,
-                  width: safeW,
-                  height: STAGE_CANVAS_BOUNDS.height - 80,
-                  borderRadius: 42,
-                  background: isDark
-                    ? `linear-gradient(155deg, ${accent}22 0%, rgba(15, 23, 42, 0.56) 46%, ${secondary}24 100%)`
-                    : `linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, ${accent}18 55%, ${secondary}1E 100%)`,
-                  border: `3px solid ${accent}48`,
-                  boxShadow: `inset 0 0 80px ${accent}1F`,
-                  overflow: 'hidden',
-                  pointerEvents: 'none',
-                  zIndex: 0
-                }}
-              >
-                <svg viewBox="0 0 904 1240" width="100%" height="100%" style={{ position: 'absolute', inset: 0, opacity: isDark ? 0.34 : 0.24 }}>
-                  <defs>
-                    <pattern id="stageRichMesh" width="64" height="64" patternUnits="userSpaceOnUse">
-                      <path d="M 64 0 L 0 0 0 64" fill="none" stroke={accent} strokeWidth="2" />
-                    </pattern>
-                  </defs>
-                  <rect width="904" height="1240" fill="url(#stageRichMesh)" />
-                  <circle cx="220" cy="340" r="240" fill={accent} opacity="0.22" />
-                  <circle cx="710" cy="960" r="280" fill={secondary} opacity="0.22" />
-                </svg>
-              </div>
-            )}
+            {/* Çeşitlendirilmiş sahne atmosferi: her videoda aynı sabit ızgara kutusu tekrarlanmaz! */}
+            {layoutEnhanced && (() => {
+              const stageTex = String((theme && theme.bg_texture) || '');
+              const stageVariantIdx = ((block.index || 0) + layoutArchetype.length + stageTex.length) % 4;
+              if (stageVariantIdx === 0) {
+                // Çerçevesiz saf atmosferik odak halkaları
+                return (
+                  <div style={{ position: 'absolute', left: 0, top: 68, width: safeW, height: STAGE_CANVAS_BOUNDS.height - 76, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+                    <svg viewBox="0 0 904 1240" width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
+                      <ellipse cx="452" cy="480" rx="410" ry="380" fill={accent} opacity={isDark ? 0.14 : 0.10} />
+                      <ellipse cx="520" cy="880" rx="340" ry="280" fill={secondary} opacity={isDark ? 0.12 : 0.09} />
+                      <circle cx="452" cy="540" r="340" fill="none" stroke={accent} strokeWidth="2.5" strokeDasharray="14 18" opacity="0.22" />
+                    </svg>
+                  </div>
+                );
+              }
+              if (stageVariantIdx === 1) {
+                // Organik akışkan eğri zemin (kutu/ızgara yok)
+                return (
+                  <div style={{ position: 'absolute', left: 0, top: 68, width: safeW, height: STAGE_CANVAS_BOUNDS.height - 76, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+                    <svg viewBox="0 0 904 1240" width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
+                      <path d="M 0 260 Q 320 140 620 300 T 904 220 L 904 940 Q 600 1080 300 920 T 0 980 Z" fill={accent} opacity={isDark ? 0.13 : 0.09} />
+                      <path d="M 0 540 Q 360 440 680 580 T 904 520" fill="none" stroke={secondary} strokeWidth="3.5" opacity="0.26" />
+                    </svg>
+                  </div>
+                );
+              }
+              if (stageVariantIdx === 2) {
+                // Minimal diyagonal editorial vurgu şeridi
+                return (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: 16,
+                      top: 80,
+                      width: safeW - 32,
+                      height: STAGE_CANVAS_BOUNDS.height - 96,
+                      borderRadius: 48,
+                      background: isDark
+                        ? `linear-gradient(135deg, ${accent}1A 0%, transparent 48%, ${secondary}1E 100%)`
+                        : `linear-gradient(135deg, rgba(255,255,255,0.68) 0%, ${accent}14 55%, ${secondary}18 100%)`,
+                      borderTop: `3px solid ${accent}55`,
+                      borderBottom: `3px solid ${secondary}44`,
+                      overflow: 'hidden',
+                      pointerEvents: 'none',
+                      zIndex: 0
+                    }}
+                  />
+                );
+              }
+              // Yumuşak spot ışıklı açık sahne
+              return (
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: 8,
+                    top: 72,
+                    width: safeW - 16,
+                    height: STAGE_CANVAS_BOUNDS.height - 84,
+                    borderRadius: 40,
+                    background: isDark
+                      ? `radial-gradient(ellipse at 50% 38%, ${accent}24 0%, rgba(15, 23, 42, 0.36) 62%, transparent 100%)`
+                      : `radial-gradient(ellipse at 50% 38%, rgba(255,255,255,0.78) 0%, ${accent}16 64%, transparent 100%)`,
+                    pointerEvents: 'none',
+                    zIndex: 0
+                  }}
+                />
+              );
+            })()}
             {/* Yalnızca senaryo aksiyonuna özel kısa efekt */}
             <SemanticActionFx
               action={activeCue.action}

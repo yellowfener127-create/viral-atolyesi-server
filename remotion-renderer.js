@@ -343,6 +343,12 @@ function buildVisualBeatsForBlock(bodyText, tokens, durationInFrames, fps, prima
 }
 
 const GLOBAL_FRESH_SUBJECT_POOL = Object.freeze([
+  'octopus_creature',
+  'three_hearts',
+  'gills_ocean',
+  'tentacle_neurons',
+  'dna_evolution',
+  'ocean_deep',
   'prism_light',
   'compass_map',
   'book_pages',
@@ -411,6 +417,7 @@ const NO_HOST_EVENT_NICHES = Object.freeze([
 function isNoHostEventNiche(opts) {
   const o = opts && typeof opts === 'object' ? opts : {};
   const sb = o.storyboard && typeof o.storyboard === 'object' ? o.storyboard : {};
+  if (o.noHostCharacter === false) return false;
   if (o.noHostCharacter === true || o.eventAnimationMode === true) return true;
   if (sb.no_host_character === true || sb.event_animation_mode === true) return true;
   const candidates = [
@@ -427,6 +434,14 @@ function isNoHostEventNiche(opts) {
   for (const val of candidates) {
     if (NO_HOST_EVENT_NICHES.includes(val)) return true;
     if (/^(epoch|myth|origin|efsane|koken|köken)/i.test(val)) return true;
+  }
+  const textBlob = [
+    o.topic,
+    sb.topic,
+    Array.isArray(sb.blocks) ? sb.blocks.map((b) => (b && (b.narration_excerpt || (b.text_layers && b.text_layers.spoken_line))) || '').join(' ') : ''
+  ].filter(Boolean).join(' ').trim();
+  if (textBlob && visualStoryboard.isScientificFactualNoHostTopic(textBlob)) {
+    return true;
   }
   return false;
 }
@@ -647,17 +662,26 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
   let prevZone = '';
   const blockUsedSubjects = new Set();
 
+  const topicContext = String(options.topicContext || options.bodyText || '').trim();
+  const domainKey = visualStoryboard.detectTopicDomain(topicContext);
+  const domainSafePool = visualStoryboard.DOMAIN_SAFE_FALLBACKS[domainKey] || visualStoryboard.DOMAIN_SAFE_FALLBACKS.general_editorial;
+
   return workingCues.slice(0, count).map((cue, idx) => {
     const enterFrame = starts[idx];
     const exitFrame = idx === count - 1 ? totalF : starts[idx + 1];
+    const cuePhrase = String(cue.trigger_phrase || options.bodyText || '');
     let subject = String(cue.visual_subject || '').trim().toLowerCase();
-    if (!subject || subject === 'smart_emblem' || subject === 'character') {
-      subject = idx === 0 ? (options.primaryMotif || 'spark_gear') : (options.secondaryMotif || 'lightbulb');
+    if (!subject || subject === 'smart_emblem' || subject === 'character' || visualStoryboard.isSubjectOffTopicForDomain(subject, cuePhrase, topicContext)) {
+      const candidatePrimary = (idx === 0 ? options.primaryMotif : options.secondaryMotif) || '';
+      if (candidatePrimary && !visualStoryboard.isSubjectOffTopicForDomain(candidatePrimary, cuePhrase, topicContext)) {
+        subject = candidatePrimary;
+      } else {
+        subject = visualStoryboard.inferInstantSubject(cuePhrase, domainSafePool, (options.blockIndex || 0) * 3 + idx, prevSubject, topicContext);
+      }
     }
 
     // Tek sefer giriş kuralı: Aynı simge önceki blokta zaten girdiyse tekrar girip çıkma!
-    // Yalnızca önceki bloktan doğrudan devralınan ilk sabit düğümde "alreadyOnStage" olarak kalır;
-    // aksi halde video boyunca görülmemiş taze, konuya uygun yeni bir görsel seçilir.
+    // Yalnızca konunun kendi domain havuzundan (ZERO off-topic!) taze görsel seçilir.
     let alreadyOnStage = false;
     if (idx === 0 && prevBlockAnchor && prevBlockAnchor.visual_subject === subject) {
       alreadyOnStage = true;
@@ -665,8 +689,9 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       const freshCandidates = [
         options.primaryMotif,
         options.secondaryMotif,
+        ...domainSafePool,
         ...GLOBAL_FRESH_SUBJECT_POOL
-      ].filter((m) => m && m !== 'smart_emblem' && m !== 'character');
+      ].filter((m) => m && m !== 'smart_emblem' && m !== 'character' && !visualStoryboard.isSubjectOffTopicForDomain(m, cuePhrase, topicContext));
       const unseenGlobal = freshCandidates.find((m) => !globalSeen.has(m) && !blockUsedSubjects.has(m) && m !== prevSubject);
       const unseenBlock = freshCandidates.find((m) => !blockUsedSubjects.has(m) && m !== prevSubject);
       subject = unseenGlobal || unseenBlock || subject;
@@ -700,12 +725,12 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       container_style: String(cue.container_style || (idx % 2 === 0 ? 'free_floating' : 'subtle_halo')),
       action: String(cue.action || 'morph_burst'),
       position: visualType !== 'svg_metaphor' ? 'center_hero' : position,
-      callout_text: visualStoryboard.clampMaxTwoWords(String(cue.callout_text || '').trim().slice(0, 22)),
+      callout_text: visualStoryboard.clampMaxTwoWords(visualStoryboard.sanitizeMetaLabel(String(cue.callout_text || '').trim().slice(0, 22))),
       persist_on_stage: cue.persist_on_stage !== false,
       isFirstAppearance,
       alreadyOnStage,
       connects_from_index: idx > 0 ? idx - 1 : null,
-      relation_label: visualStoryboard.clampMaxTwoWords(String(cue.relation_label || '').trim().slice(0, 14)),
+      relation_label: visualStoryboard.clampMaxTwoWords(visualStoryboard.sanitizeMetaLabel(String(cue.relation_label || '').trim().slice(0, 14))),
       color: idx % 2 === 0 ? accent : secondary,
       secondaryColor: idx % 2 === 0 ? secondary : accent
     };
@@ -814,6 +839,9 @@ function buildRemotionProps(storyboard, opts) {
     targetDuration: options.targetDuration
   });
   const alignedSb = sync.storyboard;
+  const fullNarrationContext = `${alignedSb.topic || ''} ${alignedSb.blocks.map((b) => (b && (b.narration_excerpt || (b.text_layers && b.text_layers.spoken_line))) || '').join(' ')}`.trim();
+  visualStoryboard.enforceTopicVisualCoherence(alignedSb, alignedSb.topic, fullNarrationContext);
+  const preRenderCheck = visualStoryboard.validatePreRenderStoryboard(alignedSb);
   const art = (options.artDirection && options.artDirection.palette)
     ? options.artDirection
     : artDirector.buildLocalArtDirection({
@@ -825,13 +853,15 @@ function buildRemotionProps(storyboard, opts) {
       enforceUnique: options.enforceUnique,
       recordUnique: options.recordUnique,
       historyFile: options.historyFile,
-      characterVariant: options.characterVariant || options.character_variant,
+      characterVariant: options.characterVariant || options.character_variant || 'long_hair_glasses',
       layoutArchetype: options.layoutArchetype || options.layout_archetype,
       formatArchetype: options.formatArchetype || options.format_archetype
     });
-  const characterVariant = artDirector.CHARACTER_VARIANTS.includes(String(options.characterVariant || art.character_variant || '').trim())
-    ? String(options.characterVariant || art.character_variant).trim()
-    : 'classic_beanie';
+  // Eski bereli karakter canlı üretimden kaldırıldı: karakter kullanılacaksa modern long_hair_glasses seçilir
+  const explicitCharVar = String(options.characterVariant || options.character_variant || '').trim();
+  const characterVariant = (explicitCharVar && artDirector.CHARACTER_VARIANTS.includes(explicitCharVar) && explicitCharVar !== 'classic_beanie')
+    ? explicitCharVar
+    : 'long_hair_glasses';
   const layoutArchetype = artDirector.LAYOUT_ARCHETYPES.includes(String(options.layoutArchetype || art.layout_archetype || '').trim())
     ? String(options.layoutArchetype || art.layout_archetype).trim()
     : 'constellation_diagonal';
@@ -899,9 +929,15 @@ function buildRemotionProps(storyboard, opts) {
 
   let frameCursor = 0;
   const totalTargetFrames = Math.max(fps, Math.round(sync.totalDuration * fps));
-  const fallbackPool = artDirector.DIVERSE_FALLBACK_MOTIFS || [
+  const topicDomain = visualStoryboard.detectTopicDomain(fullNarrationContext);
+  const domainSafeFallbackPool = visualStoryboard.DOMAIN_SAFE_FALLBACKS[topicDomain] || visualStoryboard.DOMAIN_SAFE_FALLBACKS.general_editorial;
+  const rawFallbackPool = artDirector.DIVERSE_FALLBACK_MOTIFS || [
     'spark_gear', 'nerve_signal', 'breath_lungs', 'lightbulb', 'clock_anim',
     'eye_perception', 'scale_balance', 'magnet_focus', 'comparison_bars', 'process_timeline'
+  ];
+  const fallbackPool = [
+    ...domainSafeFallbackPool,
+    ...rawFallbackPool.filter((m) => !domainSafeFallbackPool.includes(m) && !visualStoryboard.isSubjectOffTopicForDomain(m, fullNarrationContext, fullNarrationContext))
   ];
   const usedObjectMotifs = new Set();
   const globalEnteredSubjects = new Set();
@@ -915,19 +951,33 @@ function buildRemotionProps(storyboard, opts) {
     return els.some((el) => el && (el.kind === 'character' || el.type === 'character'));
   });
 
-  const pickFreshObjectMotif = (preferredList, idx) => {
+  const pickFreshObjectMotif = (preferredList, idx, sentenceText) => {
+    const phrase = String(sentenceText || fullNarrationContext || '');
     for (const m of preferredList) {
       const clean = String(m || '').trim();
-      if (clean && clean !== 'smart_emblem' && clean !== 'character' && clean !== 'badge' && clean !== prevObjectMotif) {
+      if (
+        clean &&
+        clean !== 'smart_emblem' &&
+        clean !== 'character' &&
+        clean !== 'badge' &&
+        clean !== prevObjectMotif &&
+        !visualStoryboard.isSubjectOffTopicForDomain(clean, phrase, fullNarrationContext)
+      ) {
         return clean;
       }
     }
-    for (let offset = 0; offset < fallbackPool.length; offset++) {
-      const cand = fallbackPool[(idx + offset) % fallbackPool.length];
+    const inferred = visualStoryboard.inferInstantSubject(phrase, domainSafeFallbackPool, idx, prevObjectMotif, fullNarrationContext);
+    if (inferred && inferred !== prevObjectMotif && !visualStoryboard.isSubjectOffTopicForDomain(inferred, phrase, fullNarrationContext)) {
+      return inferred;
+    }
+    const safePool = fallbackPool.filter((cand) => !visualStoryboard.isSubjectOffTopicForDomain(cand, phrase, fullNarrationContext));
+    const effectivePool = safePool.length ? safePool : domainSafeFallbackPool;
+    for (let offset = 0; offset < effectivePool.length; offset++) {
+      const cand = effectivePool[(idx + offset) % effectivePool.length];
       if (cand !== prevObjectMotif && !usedObjectMotifs.has(cand)) return cand;
     }
-    const alt = fallbackPool[idx % fallbackPool.length];
-    return alt === prevObjectMotif ? fallbackPool[(idx + 1) % fallbackPool.length] : alt;
+    const alt = effectivePool[idx % effectivePool.length];
+    return alt === prevObjectMotif ? effectivePool[(idx + 1) % effectivePool.length] : alt;
   };
 
   const blocks = alignedSb.blocks.map((b, idx) => {
@@ -1079,10 +1129,11 @@ function buildRemotionProps(storyboard, opts) {
       .filter((m) => m && m !== 'character' && m !== 'smart_emblem' && m !== 'badge');
 
     // Her sahnede tekrar eden düz elmas (smart_emblem) yerine anlatılan kavrama özel,
-    // ardışık tekrar etmeyen nesne/simge seç; karakter sürekliliğini ise canlı ifadeyle koru.
+    // ardışık tekrar etmeyen ve konuyla %100 uyumlu nesne/simge seç; karakter sürekliliğini ise canlı ifadeyle koru.
     const primaryObject = pickFreshObjectMotif(
       [artScene.hero_motif, ...explicitObjects, artScene.support_motif],
-      idx
+      idx,
+      bodyText
     );
     usedObjectMotifs.add(primaryObject);
     prevObjectMotif = primaryObject;
@@ -1096,7 +1147,8 @@ function buildRemotionProps(storyboard, opts) {
     } else {
       const secondaryObject = pickFreshObjectMotif(
         [artScene.support_motif, ...explicitObjects.filter((m) => m !== primaryObject)],
-        idx + 2
+        idx + 2,
+        bodyText
       );
       illustrations = [
         { motif: primaryObject, position: 'left', color: sceneAccent },
@@ -1128,6 +1180,7 @@ function buildRemotionProps(storyboard, opts) {
       blockIndex: idx,
       isLastBlock: isLast,
       bodyText,
+      topicContext: fullNarrationContext,
       primaryMotif: primaryObject,
       secondaryMotif: (illustrations[1] && illustrations[1].motif) || artScene.support_motif || '',
       accent: sceneAccent,
@@ -1253,6 +1306,7 @@ function buildRemotionProps(storyboard, opts) {
   return {
     fps,
     lang: videoLang,
+    preRenderCheck,
     visualVersion,
     nicheId: resolvedNicheId,
     noHostCharacter,

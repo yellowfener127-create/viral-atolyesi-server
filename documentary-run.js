@@ -554,12 +554,24 @@ async function produceRecipe(opts, config, deps) {
   if (reelCut && config.reel_variable_cuts !== false) reelQuality.applyVariableCuts(clock.shots, spokenDur);
   job.writeJson(dir, 'timeline.json', clock);
   // 4) ElevenLabs seslendirme sonrası Görsel Hikâye Senaryosunu gerçek kelime zamanlarına hizala
+  // ve render öncesi senaryo-görsel uyumu + metin/kutu taşması doğrulamasını çalıştır (TÜM kanallar!)
+  let preRenderVisualCheck = null;
   if (builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length) {
     const synced = storyboardRenderer.alignStoryboardToAudio(builtStoryboard, sceneAudio, { targetDuration: spokenDur });
     builtStoryboard = synced.storyboard;
+    const fullNarForCheck = plan.scenes.map((sc) => sc.narration).join(' ');
+    const coherence = visualStoryboard.enforceTopicVisualCoherence(builtStoryboard, subject, fullNarForCheck);
+    preRenderVisualCheck = visualStoryboard.validatePreRenderStoryboard(builtStoryboard);
+    builtStoryboard.coherence_repairs = coherence.repairs;
+    builtStoryboard.pre_render_check = preRenderVisualCheck;
     job.writeJson(dir, 'visual_storyboard_aligned.json', builtStoryboard);
+    job.writeJson(dir, 'pre_render_check.json', Object.assign({ repairedCount: coherence.repairedCount, repairs: coherence.repairs }, preRenderVisualCheck));
+    if (coherence.repairedCount > 0) {
+      console.log(`[belgesel] render öncesi ${coherence.repairedCount} alakasız görsel/meta etiket senaryoya göre düzeltildi`);
+    }
     if (storyboardSummary) {
       storyboardSummary.audio_sync = builtStoryboard.audio_sync;
+      storyboardSummary.pre_render_check = preRenderVisualCheck;
     }
     console.log(`[belgesel] görsel hikâye ses senkronu tamamlandı (yöntem=${synced.method}, süre=${synced.totalDuration.toFixed(2)}s, vurgulanan=${synced.syncedHighlightsCount})`);
   }
@@ -1264,6 +1276,8 @@ async function produceRecipe(opts, config, deps) {
       bed_present: measure.bed_present !== undefined ? Boolean(measure.bed_present) : true,
       music_bed_check: config.music_bed_check !== false,
       format_archetype_repeat: Boolean(builtArtDirection && builtArtDirection.format_archetype_repeated),
+      visual_alignment_ok: preRenderVisualCheck ? Boolean(preRenderVisualCheck.visual_alignment_ok) : true,
+      text_bounds_ok: preRenderVisualCheck ? Boolean(preRenderVisualCheck.text_bounds_ok) : true,
       claims_check: claimsCriticReport
         ? { pass: claimsCriticReport.pass, action: claimsCriticReport.action, issues: claimsCriticReport.issues }
         : { pass: true, action: 'pass', issues: [] }
@@ -1293,6 +1307,8 @@ async function produceRecipe(opts, config, deps) {
       pause_max_ok: qc.pause_max_ok,
       tail_ok: qc.tail_ok,
       bed_present: qc.bed_present,
+      visual_alignment_ok: visualQcPayload.visual_alignment_ok,
+      text_bounds_ok: visualQcPayload.text_bounds_ok,
       format_archetype_repeat: qc.format_archetype_repeat,
       claims_check: qc.claims_check
     } : {}),

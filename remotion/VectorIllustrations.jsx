@@ -484,7 +484,7 @@ export const CharacterSvg = ({
   secondary = '#A855F7',
   emotion = 'curious',
   pose = 'point_side',
-  variant = 'classic_beanie'
+  variant = 'long_hair_glasses'
 }) => {
   if (variant === 'long_hair_glasses') {
     return (
@@ -2318,8 +2318,292 @@ export const PuzzleConnectSvg = ({ frame, fps, accent = '#A855F7', secondary = '
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'classic_beanie' }) => {
+/**
+ * 25) Ahtapot (Octopus) — kubbe kafa, canlı gözler, 8 dalgalanan dokunaç ve vantuzlar
+ */
+export const OctopusCreatureSvg = ({ frame, fps, accent = '#FB7185', secondary = '#38BDF8' }) => {
+  const t = frame / Math.max(1, fps);
+  const bob = Math.sin(t * 2.4) * 7;
+  const tentacleWave = (phase) => Math.sin(t * 3.1 + phase) * 14;
+  return (
+    <svg viewBox="20 12 380 256" width="100%" height="100%">
+      <defs>
+        <radialGradient id="octoMantleGrad" cx="42%" cy="32%" r="62%">
+          <stop offset="0%" stopColor="#FDA4AF" />
+          <stop offset="55%" stopColor={accent} />
+          <stop offset="100%" stopColor="#9F1239" />
+        </radialGradient>
+      </defs>
+      {/* Rising ocean bubbles */}
+      {[0, 1, 2, 3].map((b) => {
+        const bx = 76 + b * 88 + Math.sin(t * 2 + b) * 8;
+        const by = 228 - ((t * 48 + b * 55) % 190);
+        return <circle key={b} cx={bx} cy={by} r={4 + (b % 3) * 2.5} fill={secondary} opacity="0.55" />;
+      })}
+      <g transform={`translate(0, ${bob.toFixed(1)})`}>
+        {/* 8 curling tentacles with suction cups */}
+        {[-3, -2, -1, 0, 1, 2, 3, 4].map((idx) => {
+          const baseX = 148 + (idx + 3) * 18;
+          const tipX = 62 + (idx + 3) * 42 + tentacleWave(idx * 0.85);
+          const midX = (baseX + tipX) * 0.5 + tentacleWave(idx * 0.85 + 1.2) * 0.7;
+          const tipY = 232 - Math.abs(idx - 0.5) * 7;
+          return (
+            <g key={idx}>
+              <path
+                d={`M ${baseX} 142 Q ${midX.toFixed(1)} 188 ${tipX.toFixed(1)} ${tipY.toFixed(1)}`}
+                fill="none"
+                stroke={accent}
+                strokeWidth="15"
+                strokeLinecap="round"
+              />
+              <circle cx={((baseX + midX) * 0.5).toFixed(1)} cy="170" r="4" fill="#FFE4E6" opacity="0.88" />
+              <circle cx={((midX + tipX) * 0.5).toFixed(1)} cy={(188 + (tipY - 188) * 0.5).toFixed(1)} r="3.5" fill="#FFE4E6" opacity="0.85" />
+            </g>
+          );
+        })}
+        {/* Bulbous mantle head */}
+        <ellipse cx="210" cy="96" rx="74" ry="62" fill="url(#octoMantleGrad)" stroke="#FFFFFF" strokeWidth="4" />
+        {/* Luminous mantle spots */}
+        <circle cx="176" cy="70" r="9" fill="#FFE4E6" opacity="0.32" />
+        <circle cx="242" cy="76" r="11" fill="#FFE4E6" opacity="0.28" />
+        <circle cx="212" cy="54" r="7" fill="#FFE4E6" opacity="0.34" />
+        {/* Expressive eyes with horizontal octopus pupils */}
+        <circle cx="182" cy="116" r="17" fill="#FFFBEB" stroke="#0F172A" strokeWidth="3.5" />
+        <rect x="172" y="112" width="20" height="8" rx="4" fill="#0F172A" />
+        <circle cx="238" cy="116" r="17" fill="#FFFBEB" stroke="#0F172A" strokeWidth="3.5" />
+        <rect x="228" y="112" width="20" height="8" rx="4" fill="#0F172A" />
+      </g>
+    </svg>
+  );
+};
+
+/**
+ * 26) Üç Kalp (Three Hearts) — 2 solungaç kalbi + 1 sistemik kalp + damar akışı
+ */
+export const ThreeHeartsSvg = ({ frame, fps, accent = '#FB7185', secondary = '#38BDF8' }) => {
+  const t = frame / Math.max(1, fps);
+  const pulseMain = 1 + Math.pow(Math.max(0, Math.sin(t * 5.2)), 4) * 0.14;
+  const pulseSide = 1 + Math.pow(Math.max(0, Math.sin(t * 5.2 + 1.1)), 4) * 0.14;
+  const flowDash = -(t * 56) % 36;
+  const heartPath = 'M 0 18 C -26 -4 -36 -26 -16 -34 C -4 -39 0 -24 0 -24 C 0 -24 4 -39 16 -34 C 36 -26 26 -4 0 18 Z';
+  return (
+    <svg viewBox="20 16 380 248" width="100%" height="100%">
+      {/* Connecting circulatory vessels */}
+      <path d="M 112 162 Q 158 106 210 106 Q 262 106 308 162" fill="none" stroke={secondary} strokeWidth="7" strokeDasharray="10 8" strokeDashoffset={flowDash} opacity="0.88" />
+      <path d="M 112 168 Q 210 218 308 168" fill="none" stroke={accent} strokeWidth="6" strokeDasharray="10 8" strokeDashoffset={-flowDash} opacity="0.82" />
+      {/* Center systemic heart (top center) */}
+      <g transform={`translate(210, 108) scale(${(pulseMain * 1.48).toFixed(3)})`}>
+        <path d={heartPath} fill={accent} stroke="#FFFFFF" strokeWidth="3.2" />
+      </g>
+      {/* Left branchial heart */}
+      <g transform={`translate(110, 178) scale(${(pulseSide * 1.16).toFixed(3)})`}>
+        <path d={heartPath} fill={secondary} stroke="#FFFFFF" strokeWidth="3.2" />
+      </g>
+      {/* Right branchial heart */}
+      <g transform={`translate(310, 178) scale(${(pulseSide * 1.16).toFixed(3)})`}>
+        <path d={heartPath} fill={secondary} stroke="#FFFFFF" strokeWidth="3.2" />
+      </g>
+      {/* 3 clear numeric count dots */}
+      {[110, 210, 310].map((cx, i) => (
+        <circle key={i} cx={cx} cy={i === 1 ? 100 : 172} r="6" fill="#FFFFFF" opacity="0.92" />
+      ))}
+    </svg>
+  );
+};
+
+/**
+ * 27) Solungaç & Okyanus Oksijen Akışı (Gills Ocean — kar tanesi YOK!)
+ */
+export const GillsOceanSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FB7185' }) => {
+  const t = frame / Math.max(1, fps);
+  const flowX = (t * 68) % 90;
+  return (
+    <svg viewBox="20 18 380 244" width="100%" height="100%">
+      {/* Animated ocean current ribbons */}
+      {[72, 134, 196].map((y, idx) => (
+        <path
+          key={y}
+          d={`M 36 ${y} Q 130 ${y - 18 + Math.sin(t * 2.5 + idx) * 8} 210 ${y} T 384 ${y}`}
+          fill="none"
+          stroke={accent}
+          strokeWidth="6"
+          strokeLinecap="round"
+          opacity="0.55"
+        />
+      ))}
+      {/* Layered feathery gill arches */}
+      {[0, 1, 2, 3].map((g) => {
+        const gx = 136 + g * 38;
+        const flex = Math.sin(t * 3.8 + g * 0.7) * 5;
+        return (
+          <g key={g}>
+            <path
+              d={`M ${gx} 56 Q ${(gx + 22 + flex).toFixed(1)} 140 ${gx} 224`}
+              fill="none"
+              stroke={secondary}
+              strokeWidth="14"
+              strokeLinecap="round"
+            />
+            {[82, 114, 146, 178, 204].map((fy) => (
+              <line
+                key={fy}
+                x1={gx + 8}
+                y1={fy}
+                x2={gx + 26 + flex}
+                y2={fy - 4}
+                stroke="#FDA4AF"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+              />
+            ))}
+          </g>
+        );
+      })}
+      {/* Oxygen bubbles moving through gills */}
+      {[0, 1, 2, 3, 4].map((b) => {
+        const bx = 54 + ((b * 72 + flowX) % 312);
+        const by = 82 + (b % 3) * 54 + Math.sin(t * 3 + b) * 7;
+        return <circle key={b} cx={bx.toFixed(1)} cy={by.toFixed(1)} r="8" fill="#E0F2FE" stroke={accent} strokeWidth="3" opacity="0.92" />;
+      })}
+    </svg>
+  );
+};
+
+/**
+ * 28) Dokunaç Sinir Ağı (Tentacle Neurons) — kol boyunca parlayan dağıtık sinir düğümleri
+ */
+export const TentacleNeuronsSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#FACC15' }) => {
+  const t = frame / Math.max(1, fps);
+  const pulseIdx = Math.floor(t * 3.4) % 5;
+  const nodes = [
+    { x: 78, y: 176 },
+    { x: 144, y: 132 },
+    { x: 214, y: 152 },
+    { x: 282, y: 108 },
+    { x: 344, y: 122 }
+  ];
+  return (
+    <svg viewBox="20 20 380 240" width="100%" height="100%">
+      {/* Sweeping tentacle silhouette */}
+      <path
+        d="M 48 196 C 102 108 170 198 228 144 C 282 94 328 136 374 114"
+        fill="none"
+        stroke="#FB7185"
+        strokeWidth="52"
+        strokeLinecap="round"
+        opacity="0.38"
+      />
+      {/* Internal axial nerve cord */}
+      <path
+        d="M 62 186 Q 144 132 214 152 T 344 122"
+        fill="none"
+        stroke={accent}
+        strokeWidth="8"
+        strokeLinecap="round"
+      />
+      {/* Distributed mini-brain ganglia nodes along the arm */}
+      {nodes.map((n, i) => {
+        const active = i === pulseIdx;
+        return (
+          <g key={i}>
+            <circle cx={n.x} cy={n.y} r={active ? 26 : 16} fill={secondary} opacity={active ? 0.36 : 0.16} />
+            <circle cx={n.x} cy={n.y} r={active ? 15 : 11} fill={active ? secondary : accent} stroke="#FFFFFF" strokeWidth="3.5" />
+            {/* Radial nerve branches */}
+            {[-28, 28].map((dy) => (
+              <line key={dy} x1={n.x} y1={n.y} x2={n.x + 12} y2={n.y + dy} stroke={active ? secondary : accent} strokeWidth="3.5" strokeLinecap="round" opacity="0.82" />
+            ))}
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+/**
+ * 29) DNA & Evrim Sarmalı (DNA Evolution)
+ */
+export const DnaEvolutionSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#34D399' }) => {
+  const t = frame / Math.max(1, fps);
+  const steps = Array.from({ length: 11 }, (_, i) => i);
+  return (
+    <svg viewBox="20 14 380 252" width="100%" height="100%">
+      {steps.map((i) => {
+        const x = 58 + i * 30;
+        const ph = i * 0.62 + t * 2.6;
+        const y1 = 140 + Math.sin(ph) * 68;
+        const y2 = 140 - Math.sin(ph) * 68;
+        const depth = Math.cos(ph);
+        return (
+          <g key={i}>
+            <line x1={x} y1={y1.toFixed(1)} x2={x} y2={y2.toFixed(1)} stroke="#E2E8F0" strokeWidth="4.5" opacity={0.45 + Math.abs(depth) * 0.45} />
+            <circle cx={x} cy={y1.toFixed(1)} r={(9 + depth * 3).toFixed(1)} fill={accent} stroke="#FFFFFF" strokeWidth="2.5" />
+            <circle cx={x} cy={y2.toFixed(1)} r={(9 - depth * 3).toFixed(1)} fill={secondary} stroke="#FFFFFF" strokeWidth="2.5" />
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+/**
+ * 30) Derin Okyanus (Ocean Deep) — okyanus dalgaları, ışık huzmeleri ve derin deniz parçacıkları
+ */
+export const OceanDeepSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#22D3EE' }) => {
+  const t = frame / Math.max(1, fps);
+  return (
+    <svg viewBox="20 14 380 252" width="100%" height="100%">
+      <defs>
+        <linearGradient id="oceanDepthGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={secondary} stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#0C4A6E" stopOpacity="0.88" />
+        </linearGradient>
+      </defs>
+      <rect x="34" y="34" width="352" height="212" rx="34" fill="url(#oceanDepthGrad)" stroke={accent} strokeWidth="4" />
+      {/* Sunbeams piercing ocean water */}
+      {[108, 196, 286].map((x, idx) => (
+        <polygon
+          key={x}
+          points={`${x - 16},38 ${x + 22},38 ${x + 56 + Math.sin(t * 1.4 + idx) * 10},242 ${x - 42 + Math.sin(t * 1.4 + idx) * 10},242`}
+          fill="#E0F2FE"
+          opacity="0.14"
+        />
+      ))}
+      {/* Rolling underwater currents */}
+      {[96, 148, 198].map((y, idx) => (
+        <path
+          key={y}
+          d={`M 44 ${y} Q 130 ${y - 20 + Math.sin(t * 2.2 + idx) * 10} 210 ${y} T 376 ${y}`}
+          fill="none"
+          stroke={idx % 2 === 0 ? secondary : '#E0F2FE'}
+          strokeWidth="6"
+          strokeLinecap="round"
+          opacity="0.72"
+        />
+      ))}
+      {/* Bioluminescent ocean bubbles */}
+      {[0, 1, 2, 3, 4].map((b) => {
+        const bx = 76 + b * 66;
+        const by = 224 - ((t * 44 + b * 42) % 166);
+        return <circle key={b} cx={bx} cy={by.toFixed(1)} r={5 + (b % 3) * 2.5} fill="#E0F2FE" opacity="0.82" />;
+      })}
+    </svg>
+  );
+};
+
+export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses' }) => {
   switch (motif) {
+    case 'octopus_creature':
+      return <OctopusCreatureSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'three_hearts':
+      return <ThreeHeartsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'gills_ocean':
+      return <GillsOceanSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'tentacle_neurons':
+      return <TentacleNeuronsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'dna_evolution':
+      return <DnaEvolutionSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'ocean_deep':
+      return <OceanDeepSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'book_pages':
       return <BookPagesSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'compass_map':

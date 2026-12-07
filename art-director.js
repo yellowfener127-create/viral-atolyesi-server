@@ -852,6 +852,12 @@ function inferCalloutBadge(text, index, total, lang) {
 
 function inferRichMotifFromText(text) {
   const blob = String(text || '').toLowerCase();
+  if (/\b(three\s+hearts?|3\s+hearts?|branchial|systemic\s+heart)\b|üç\s+kalp|3\s+kalp/i.test(blob)) return 'three_hearts';
+  if (/\b(gill|gills)\b|solungaç/i.test(blob)) return 'gills_ocean';
+  if (/\b(tentacle|arms?)\b.*\b(brain|neuron|nerve|think|mini|signal)\b|\b(mini[- ]brains?|distributed\s+(?:brain|nerv|neuron))\b|kollarındaki\s+sinir/i.test(blob)) return 'tentacle_neurons';
+  if (/\b(octopus|octopuses|cephalopod|squid|tentacle|tentacles|sucker|camouflage)\b|ahtapot|dokunaç/i.test(blob)) return 'octopus_creature';
+  if (/\b(dna|evolution|evolve|evolved|genetic|gene|species|blueprint|ancestor)\b|evrim|genetik/i.test(blob)) return 'dna_evolution';
+  if (/\b(ocean|deep\s+sea|marine|underwater|sea|reef|whale|shark|aquatic|coral)\b|okyanus|derin\s+deniz|deniz\s+altı/i.test(blob)) return 'ocean_deep';
   if (/\b(book|read|reading|page|chapter|library|study|story|novel|journal)\b|kitap|sayfa|okuma|kütüphane|çalışma|hikâye/i.test(blob)) return 'book_pages';
   if (/\b(compass|direction|navigate|journey|path|map|north|lost|guide|choice)\b|pusula|yön|harita|yolculuk|rota|rehber/i.test(blob)) return 'compass_map';
   if (/\b(hourglass|sand|patience|aging|deadline|fleeting|decade|lifespan)\b|kum saati|sabır|ömür|süreç/i.test(blob)) return 'hourglass_sand';
@@ -1376,7 +1382,7 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang, uniquenessHints) {
     avoidLines.push(`- YASAKLI TEKRAR DOKULARI (son videolarda kullanıldı, bunları SEÇME): ${hints.recentTextures.join(', ')}`);
   }
   if (hints.lastCharacterVariant) {
-    avoidLines.push(`- KARAKTER ÇEŞİTLİLİĞİ: Önceki videoda "${hints.lastCharacterVariant}" kullanıldı; bu videoda MÜMKÜNSE diğer karakteri ("${hints.lastCharacterVariant === 'classic_beanie' ? 'long_hair_glasses' : 'classic_beanie'}") seç!`);
+    avoidLines.push('- KARAKTER KURALI: Karakter kullanılacaksa DAİMA modern uzun saçlı ve gözlüklü karakteri ("long_hair_glasses") kullan; eski bereli karakteri ("classic_beanie") KULLANMA!');
   }
   if (hints.recentMotifs && hints.recentMotifs.length) {
     avoidLines.push(`- YASAKLI TEKRAR İKON KALIPLARI (aynı 7-8 ikonu döndürme, yeni hikâyeye özgü motif seç): ${hints.recentMotifs.join(', ')}`);
@@ -1392,7 +1398,9 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang, uniquenessHints) {
     ...avoidLines,
     '- 18 zengin tema önayarından konunun ruhuna en uygun ve taze olanı seç (koyu, açık, sıcak, soğuk, minimal, editorial çeşitlendir):',
     `  * ${Object.keys(THEME_PRESETS).join(', ')}`,
-    `- character_variant: iki özgün ana karakterden birini seç (${CHARACTER_VARIANTS.join(' | ')} — classic_beanie: bereli kapüşonlu anlatıcı, long_hair_glasses: uzun saçlı ve modern gözlüklü ceketli anlatıcı).`,
+    `- character_variant: karakter kullanılacaksa DAİMA modern uzun saçlı ve gözlüklü anlatıcıyı ("long_hair_glasses") seç; eski bereli karakteri ("classic_beanie") KULLANMA.`,
+    `- SIFIR ALAKASIZ GÖRSEL KURALI (TÜM KANALLARDA ZORUNLU): Senaryoda gerçekten geçmeyen kahve fincanı (coffee_steam), gezegen (cosmos_space), kar tanesi (cold_splash), megafon (megaphone_voice), satranç (chess_strategy) gibi alakasız semboller ASLA seçme! Ahtapot/okyanus/biyoloji/evrim konularında octopus_creature, three_hearts, gills_ocean, tentacle_neurons, ocean_deep, dna_evolution kullan.`,
+    `- YAPAY META ETİKET YASAĞI: callout_badge ve action_tags içine ASLA "TRIGGER WORD", "KEY WORD", "SENSORY", "AUTONOMY" gibi kopuk/yapay meta etiketler yazma.`,
     `- layout_archetype: sahne yerleşim ritmini her videoda değiştir (${LAYOUT_ARCHETYPES.join(', ')}).`,
     `- palette.highlight_style: vurgulanan kelimelerin görünüm stilini senaryoya göre çeşitlendir (${HIGHLIGHT_STYLES.join(', ')}). Her videoda aynı vurgu kutusunu tekrarlama!`,
     `- bg_texture seçenekleri: ${BG_TEXTURES.join(', ')} (editorial_waves yalnızca su/dalga/nefes/doğa akışı gerektiğinde seçilsin; tech_grid varsayılan değildir!).`,
@@ -1405,7 +1413,7 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang, uniquenessHints) {
     '- action_tags: sahne aksiyonuna eşlik eden 1-2 kısa etiket ({ text: "max 16 karakter", kind: "status|warning|result|direction" }).',
     '- camera_motion seçenekleri: slow_push_in, gentle_drift_left, gentle_drift_right, parallax_depth, pulse_zoom.',
     '- character_emotion seçenekleri: curious, amazed, focused, calm, confident (sahnenin duygusuna göre değiştir).',
-    '- hero_motif ve support_motif için konuya tam uyan ve ARDIŞIK SAHNELERDE TEKRARLAMAYAN taze motif seç (asla smart_emblem kullanma): book_pages, compass_map, hourglass_sand, mirror_reflection, coffee_steam, seed_sprout, prism_light, chess_strategy, megaphone_voice, battery_charge, mountain_peak, puzzle_connect, finger_tap, pen_write, lock_unlock, phone_screen, gauge_counter, versus_split, cold_splash, nerve_signal, breath_lungs, magnet_focus, scale_balance, spark_gear, heart_pulse, cosmos_space, money_growth, sleep_moon, traffic_scene, bee_honey, honeycomb, shield_protect, comparison_bars, process_timeline, water_molecule, eye_perception, brain_signal, clock_anim, lightbulb, word_speech, sound_waves, character, arrow, badge.',
+    '- hero_motif ve support_motif için konuya tam uyan ve ARDIŞIK SAHNELERDE TEKRARLAMAYAN taze motif seç (asla smart_emblem kullanma): octopus_creature, three_hearts, gills_ocean, tentacle_neurons, dna_evolution, ocean_deep, book_pages, compass_map, hourglass_sand, mirror_reflection, coffee_steam, seed_sprout, prism_light, chess_strategy, megaphone_voice, battery_charge, mountain_peak, puzzle_connect, finger_tap, pen_write, lock_unlock, phone_screen, gauge_counter, versus_split, cold_splash, nerve_signal, breath_lungs, magnet_focus, scale_balance, spark_gear, heart_pulse, cosmos_space, money_growth, sleep_moon, traffic_scene, bee_honey, honeycomb, shield_protect, comparison_bars, process_timeline, water_molecule, eye_perception, brain_signal, clock_anim, lightbulb, word_speech, sound_waves, character, arrow, badge.',
     `- callout_badge en fazla 2-3 kelimelik (max 16 karakter) vurucu görsel rozet olsun (${isTr ? 'ör. "RİTİM SENKRONU", "%99 ETKİ", "SOĞUK REFLEKS"' : 'e.g. "COLD REFLEX", "NERVE SIGNAL", "HEART SYNC"'}).`,
     '',
     'SAHNELER:',
@@ -1670,6 +1678,7 @@ module.exports = {
   inferRichMotifFromText,
   inferActionTags,
   buildLocalArtDirection,
+  buildArtDirectorPrompt,
   directVisualArt,
   saveArtDirection
 };

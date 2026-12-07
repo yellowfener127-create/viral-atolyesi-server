@@ -4,10 +4,38 @@ import { interpolate, spring } from 'remotion';
 export const MIN_CANVAS_LABEL_FONT_PX = 44;
 export const HERO_WORD_MIN_FONT_PX = 160;
 
+const BANNED_META_RE = /^(?:trigger\s+word|key\s+word|keyword|sensory|autonomy|sensory\s*\/\s*autonomy|meta\s+tag|placeholder)$/i;
+
+export const sanitizeCanvasLabel = (raw) => {
+  const txt = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!txt || BANNED_META_RE.test(txt) || /\b(trigger\s+word|key\s+word)\b/i.test(txt)) return '';
+  return txt;
+};
+
 export const clampMaxTwoWords = (raw) => {
-  const words = String(raw || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const clean = sanitizeCanvasLabel(raw);
+  const words = clean.split(' ').filter(Boolean);
   return words.slice(0, 2).join(' ');
 };
+
+/**
+ * Uzun kelimelerin satır ortasından bölünmesini ("BLUEPRI / NT" gibi) kesin olarak engeller:
+ * kutu genişliğine göre en uzun kelimenin sığacağı maksimum font boyutunu dinamik hesaplar.
+ */
+export const fitWordFontPx = (text, maxWidthPx, maxPx, minPx = MIN_CANVAS_LABEL_FONT_PX) => {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return maxPx;
+  const words = clean.split(' ').filter(Boolean);
+  const longest = words.reduce((a, b) => (b.length > a.length ? b : a), '');
+  const singleLineFit = Math.floor(maxWidthPx / Math.max(1, longest.length * 0.64));
+  return Math.max(minPx, Math.min(maxPx, singleLineFit));
+};
+
+const NO_BREAK_STYLE = Object.freeze({
+  wordBreak: 'keep-all',
+  overflowWrap: 'normal',
+  hyphens: 'none'
+});
 
 const safeLabelSize = (size) => Math.max(MIN_CANVAS_LABEL_FONT_PX, Number(size) || MIN_CANVAS_LABEL_FONT_PX);
 
@@ -85,13 +113,15 @@ export const NumberCardVisual = ({ data = {}, frame, fps, accent, secondary, hlB
       {Boolean(label) && (
         <div
           style={{
-            fontSize: safeLabelSize(54),
+            fontSize: fitWordFontPx(label, 780, safeLabelSize(54), MIN_CANVAS_LABEL_FONT_PX),
             fontWeight: 900,
-            letterSpacing: '0.04em',
+            letterSpacing: '0.03em',
             textTransform: 'uppercase',
             color: fg,
             textAlign: 'center',
-            lineHeight: 1.12
+            lineHeight: 1.12,
+            maxWidth: '100%',
+            ...NO_BREAK_STYLE
           }}
         >
           {label}
@@ -104,10 +134,12 @@ export const NumberCardVisual = ({ data = {}, frame, fps, accent, secondary, hlB
             borderRadius: 999,
             backgroundColor: accent,
             color: '#0F172A',
-            fontSize: safeLabelSize(44),
+            fontSize: fitWordFontPx(subLabel, 700, safeLabelSize(44), MIN_CANVAS_LABEL_FONT_PX),
             fontWeight: 900,
-            letterSpacing: '0.04em',
-            textTransform: 'uppercase'
+            letterSpacing: '0.03em',
+            textTransform: 'uppercase',
+            maxWidth: '100%',
+            ...NO_BREAK_STYLE
           }}
         >
           {subLabel}
@@ -225,12 +257,14 @@ export const CompareBarsVisual = ({ data = {}, frame, fps, accent, secondary, hl
 
               <div
                 style={{
-                  fontSize: safeLabelSize(46),
+                  fontSize: fitWordFontPx(clampMaxTwoWords(bar.label || (idx === 0 ? 'A' : 'B')), 360, safeLabelSize(46), MIN_CANVAS_LABEL_FONT_PX),
                   fontWeight: 900,
                   color: fg,
                   textTransform: 'uppercase',
                   textAlign: 'center',
-                  lineHeight: 1.1
+                  lineHeight: 1.1,
+                  maxWidth: '100%',
+                  ...NO_BREAK_STYLE
                 }}
               >
                 {clampMaxTwoWords(bar.label || (idx === 0 ? 'A' : 'B'))}
@@ -244,13 +278,15 @@ export const CompareBarsVisual = ({ data = {}, frame, fps, accent, secondary, hl
 };
 
 /**
- * 3) WORD CARD — Hero word dev tipografi (>= 160px!)
+ * 3) WORD CARD — Hero word dev tipografi (dinamik genişlik uyumlu; kelime asla ortadan bölünmez, yapay meta etiket basılmaz)
  */
 export const WordCardVisual = ({ data = {}, frame, fps, accent, hlBg, hlText, isDark }) => {
   const pop = spring({ frame: Math.max(0, frame), fps, config: { damping: 12, stiffness: 200 } });
   const rawWord = String(data.word || data.label || 'BECAUSE').trim();
   const wordUpper = rawWord.toUpperCase();
-  const wordSize = Math.max(HERO_WORD_MIN_FONT_PX, wordUpper.length <= 7 ? 176 : 160);
+  const quoted = `“${wordUpper}”`;
+  // 836px kart iç genişliğine (padding 24px -> 788px) dinamik sığdır: "BECAUSE" dev 160px+, "BLUEPRINT" kırılmadan tek satır!
+  const wordSize = fitWordFontPx(quoted, 770, wordUpper.length <= 7 ? 176 : 148, 64);
   const sub = clampMaxTwoWords(data.sublabel || '');
   const fg = isDark ? '#F8FAFC' : '#0F172A';
   const cardBg = isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.96)';
@@ -271,6 +307,7 @@ export const WordCardVisual = ({ data = {}, frame, fps, accent, hlBg, hlText, is
         padding: '32px 24px',
         boxSizing: 'border-box',
         gap: 24,
+        overflow: 'hidden',
         transform: `scale(${(0.84 + 0.16 * pop).toFixed(3)})`
       }}
     >
@@ -279,14 +316,16 @@ export const WordCardVisual = ({ data = {}, frame, fps, accent, hlBg, hlText, is
           fontSize: wordSize,
           fontWeight: 900,
           letterSpacing: '-0.03em',
-          lineHeight: 1.0,
+          lineHeight: 1.04,
           color: hlBg || accent,
           textAlign: 'center',
           textShadow: isDark ? `0 14px 44px ${(hlBg || accent)}66` : 'none',
-          wordBreak: 'break-word'
+          whiteSpace: wordUpper.includes(' ') ? 'normal' : 'nowrap',
+          maxWidth: '100%',
+          ...NO_BREAK_STYLE
         }}
       >
-        “{wordUpper}”
+        {quoted}
       </div>
       {Boolean(sub) && (
         <div
@@ -295,10 +334,13 @@ export const WordCardVisual = ({ data = {}, frame, fps, accent, hlBg, hlText, is
             borderRadius: 999,
             backgroundColor: hlBg || accent,
             color: hlText || '#0F172A',
-            fontSize: safeLabelSize(46),
+            fontSize: fitWordFontPx(sub, 700, safeLabelSize(46), MIN_CANVAS_LABEL_FONT_PX),
             fontWeight: 900,
-            letterSpacing: '0.05em',
-            textTransform: 'uppercase'
+            letterSpacing: '0.04em',
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+            maxWidth: '100%',
+            ...NO_BREAK_STYLE
           }}
         >
           {sub}
@@ -500,7 +542,7 @@ export const BeforeAfterVisual = ({ data = {}, frame, fps, accent, secondary, hl
         <div style={{ fontSize: safeLabelSize(44), fontWeight: 900, color: accent, textTransform: 'uppercase' }}>
           {clampMaxTwoWords(before.label || 'BEFORE')}
         </div>
-        <div style={{ fontSize: safeLabelSize(64), fontWeight: 900, color: fg, textAlign: 'center', lineHeight: 1.08 }}>
+        <div style={{ fontSize: fitWordFontPx(clampMaxTwoWords(before.value || 'OLD WAY'), 350, safeLabelSize(64), MIN_CANVAS_LABEL_FONT_PX), fontWeight: 900, color: fg, textAlign: 'center', lineHeight: 1.08, maxWidth: '100%', ...NO_BREAK_STYLE }}>
           {clampMaxTwoWords(before.value || 'OLD WAY')}
         </div>
       </div>
@@ -520,10 +562,10 @@ export const BeforeAfterVisual = ({ data = {}, frame, fps, accent, secondary, hl
           gap: 18
         }}
       >
-        <div style={{ fontSize: safeLabelSize(44), fontWeight: 900, color: hlBg || secondary, textTransform: 'uppercase' }}>
+        <div style={{ fontSize: safeLabelSize(44), fontWeight: 900, color: hlBg || secondary, textTransform: 'uppercase', ...NO_BREAK_STYLE }}>
           {clampMaxTwoWords(after.label || 'AFTER')}
         </div>
-        <div style={{ fontSize: safeLabelSize(64), fontWeight: 900, color: hlBg || secondary, textAlign: 'center', lineHeight: 1.08 }}>
+        <div style={{ fontSize: fitWordFontPx(clampMaxTwoWords(after.value || 'NEW WAY'), 350, safeLabelSize(64), MIN_CANVAS_LABEL_FONT_PX), fontWeight: 900, color: hlBg || secondary, textAlign: 'center', lineHeight: 1.08, maxWidth: '100%', ...NO_BREAK_STYLE }}>
           {clampMaxTwoWords(after.value || 'NEW WAY')}
         </div>
       </div>
