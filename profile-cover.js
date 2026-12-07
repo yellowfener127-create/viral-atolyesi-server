@@ -364,11 +364,67 @@ async function generateProfileCover(opts) {
   return meta;
 }
 
+function inferChannelFromPath(videoPath) {
+  const full = String(videoPath || '');
+  if (/epoch/i.test(full)) return 'epoch';
+  if (/chaos|kaos/i.test(full)) return 'chaos';
+  if (/therapy|terapi/i.test(full)) return 'therapy';
+  return 'therapy';
+}
+
+function findExistingCoverForVideo(videoPath) {
+  const video = String(videoPath || '').trim();
+  if (!video) return '';
+  const candidates = [
+    deriveCoverPathForVideo(video),
+    `${video}.cover.jpg`,
+    video.replace(/\.mp4$/i, '.jpg')
+  ].filter(Boolean);
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p) && fs.statSync(p).isFile() && fs.statSync(p).size >= 500) {
+        return p;
+      }
+    } catch {}
+  }
+  return '';
+}
+
+async function ensureVideoCover(videoPath, opts = {}) {
+  const video = String(videoPath || '').trim();
+  if (!video) return { coverPath: '', generated: false };
+  const existing = findExistingCoverForVideo(video);
+  if (existing) {
+    return { coverPath: existing, generated: false };
+  }
+  const dest = deriveCoverPathForVideo(video);
+  if (!dest) return { coverPath: '', generated: false };
+  const stem = path.basename(video, path.extname(video));
+  const topic = String(opts.topic || opts.caption || stem).replace(/#\S+/g, ' ').replace(/\s+/g, ' ').trim() || stem;
+  const channel = String(opts.channel || inferChannelFromPath(video)).trim().toLowerCase();
+  const meta = await generateProfileCover({
+    topic,
+    scenes: Array.isArray(opts.scenes) ? opts.scenes : [{ narration: topic }],
+    channel,
+    lang: opts.lang || undefined,
+    artDirection: opts.artDirection || undefined,
+    dest,
+    apiKey: opts.apiKey || '',
+    askJson: opts.askJson,
+    ffmpegPath: opts.ffmpegPath || 'ffmpeg',
+    renderCoverFn: opts.renderCoverFn,
+    browserExecutable: opts.browserExecutable
+  });
+  return { coverPath: dest, generated: true, meta };
+}
+
 module.exports = {
   GRID_SAFE_SQUARE,
   COVER_CONCEPT_SCHEMA,
   buildLocalCoverConcept,
   generateCoverConcept,
   deriveCoverPathForVideo,
+  findExistingCoverForVideo,
+  ensureVideoCover,
   generateProfileCover
 };

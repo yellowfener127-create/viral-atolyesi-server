@@ -43,6 +43,7 @@ const { JOBS_ROOT } = require('./documentary-run');
 const { fileNameFor } = require('./documentary-meta');
 const { stampDay } = require('./documentary-job');
 const publishQueue = require('./publish-queue');
+const profileCover = require('./profile-cover');
 const socialAccounts = require('./social-accounts');
 const wikiPages = require('./wikipedia-page');
 const historyPages = require('./history-page');
@@ -3212,12 +3213,24 @@ async function frameReelToBrand(inFile, brand, _hookText, captionText, coverSour
   let coverAbsPath = '';
   let coverFile = '';
   const srcCover = String(coverSourcePath || '').trim();
+  const destCover = `${framed.replace(/\.mp4$/i, '')}.cover.jpg`;
   if (srcCover && fs.existsSync(srcCover)) {
-    const destCover = `${framed.replace(/\.mp4$/i, '')}.cover.jpg`;
     try {
       await fs.promises.copyFile(srcCover, destCover);
       coverAbsPath = destCover;
       coverFile = path.basename(destCover);
+    } catch {}
+  }
+  if (!coverAbsPath) {
+    try {
+      const ensured = await profileCover.ensureVideoCover(framed, {
+        caption: fullCaption || stem,
+        channel: brand
+      });
+      if (ensured && ensured.coverPath && fs.existsSync(ensured.coverPath)) {
+        coverAbsPath = ensured.coverPath;
+        coverFile = path.basename(ensured.coverPath);
+      }
     } catch {}
   }
   return {

@@ -207,6 +207,12 @@ function nextMp4(dir, nowMs) {
   return files[0] || null;
 }
 
+function coverSidecarPath(file) {
+  const p = String(file || '').trim();
+  if (!p) return '';
+  return /\.mp4$/i.test(p) ? p.replace(/\.mp4$/i, '.cover.jpg') : `${p}.cover.jpg`;
+}
+
 function moveToPublished(file) {
   const destDir = path.join(path.dirname(file), PUBLISHED);
   fs.mkdirSync(destDir, { recursive: true });
@@ -218,6 +224,10 @@ function moveToPublished(file) {
   try {
     const side = captionSidecarPath(file);
     if (fs.existsSync(side)) fs.renameSync(side, captionSidecarPath(dest));
+  } catch {}
+  try {
+    const coverSide = coverSidecarPath(file);
+    if (coverSide && fs.existsSync(coverSide)) fs.renameSync(coverSide, coverSidecarPath(dest));
   } catch {}
   return dest;
 }

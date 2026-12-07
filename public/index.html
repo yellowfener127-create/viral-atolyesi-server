@@ -11748,8 +11748,31 @@ function onSocialToggleChange(key, plat, checkbox) {
   if (label) label.textContent = on ? "Aktif" : "Pasif";
 }
 
+let socialAccountsMetaCache = {};
+
+function copyYouTubeRedirectUri(btn) {
+  const uri = (socialAccountsMetaCache && socialAccountsMetaCache.youtubeRedirectUri)
+    || "http://localhost:8787/api/social-accounts/youtube/callback";
+  const done = () => {
+    if (!btn) return;
+    const prev = btn.textContent;
+    btn.textContent = "✓ Kopyalandı";
+    setTimeout(() => { btn.textContent = prev; }, 1600);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(uri).then(done).catch(() => {
+      window.prompt("Redirect URI:", uri);
+    });
+  } else {
+    window.prompt("Redirect URI:", uri);
+  }
+}
+
 function renderSocialAccounts(channels, meta) {
   socialAccountsCache = Array.isArray(channels) ? channels : [];
+  if (meta && typeof meta === "object") socialAccountsMetaCache = meta;
+  const ytRedirectUri = (socialAccountsMetaCache && socialAccountsMetaCache.youtubeRedirectUri)
+    || "http://localhost:8787/api/social-accounts/youtube/callback";
   const summary = document.getElementById("accSummary");
   const ytNote = document.getElementById("accYtNote");
   const list = document.getElementById("accList");
@@ -11848,9 +11871,13 @@ function renderSocialAccounts(channels, meta) {
             "</label>" +
           "</div>" +
           "<div class=\"acc-fb-bar\">" +
-            "<button type=\"button\" class=\"tool-btn mcc-primary\" style=\"width:auto;padding:7px 12px;font-size:12px\" id=\"accYtReconnectBtn-" + k + "\" onclick=\"reconnectSocialYouTube('" + k + "')\">YouTube Yeniden Bağla (OAuth)</button>" +
+            "<button type=\"button\" class=\"tool-btn\" style=\"width:auto;padding:7px 14px;font-size:12px\" id=\"accYtReconnectBtn-" + k + "\" onclick=\"reconnectSocialYouTube('" + k + "')\">YouTube Yeniden Bağla (OAuth)</button>" +
             "<button type=\"button\" class=\"tool-btn tf-btn-soft\" style=\"width:auto;padding:7px 12px;font-size:12px\" id=\"accYtTestBtn-" + k + "\" onclick=\"testSocialYouTube('" + k + "')\">Bağlantıyı Test Et</button>" +
             "<span class=\"acc-test-res\" id=\"accYtTestRes-" + k + "\"></span>" +
+          "</div>" +
+          "<div class=\"acc-card-meta\" style=\"margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap\">" +
+            "<span>Google Cloud Redirect URI: <code>" + accEsc(ytRedirectUri) + "</code></span>" +
+            "<button type=\"button\" class=\"acc-eye-btn\" style=\"padding:4px 8px;font-size:11px\" onclick=\"copyYouTubeRedirectUri(this)\">URI Kopyala</button>" +
           "</div>" +
         "</div>" +
 

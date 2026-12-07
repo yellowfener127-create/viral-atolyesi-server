@@ -3,6 +3,7 @@ const cors = require('cors');
 const { exec, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const http = require('http');
 const https = require('https');
 const os = require('os');
@@ -1227,6 +1228,60 @@ app.get('/status', (req, res) => {
       instagramPathTemplateSet: !!process.env.RAPIDAPI_INSTAGRAM_PATH_TEMPLATE
     }
   });
+});
+
+const PUBLIC_COVER_TTL_MS = 45 * 60 * 1000;
+const PUBLIC_COVER_MAX_ITEMS = 40;
+const publicCoverStore = new Map();
+
+function prunePublicCovers() {
+  const now = Date.now();
+  for (const [id, entry] of publicCoverStore.entries()) {
+    if (!entry || entry.expiresAt <= now) publicCoverStore.delete(id);
+  }
+  while (publicCoverStore.size >= PUBLIC_COVER_MAX_ITEMS) {
+    const oldestKey = publicCoverStore.keys().next().value;
+    if (!oldestKey) break;
+    publicCoverStore.delete(oldestKey);
+  }
+}
+
+app.post(
+  '/api/public-cover',
+  express.raw({ type: ['image/jpeg', 'image/jpg', 'application/octet-stream'], limit: '8mb' }),
+  (req, res) => {
+    try {
+      const buf = Buffer.isBuffer(req.body) ? req.body : null;
+      if (!buf || buf.length < 16) {
+        return res.status(400).json({ ok: false, error: 'Geçerli JPEG kapak verisi gerekli.' });
+      }
+      const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+      if (!isJpeg) {
+        return res.status(400).json({ ok: false, error: 'Kapak dosyası JPEG formatında olmalı.' });
+      }
+      prunePublicCovers();
+      const id = crypto.randomBytes(16).toString('hex');
+      const expiresAt = Date.now() + PUBLIC_COVER_TTL_MS;
+      publicCoverStore.set(id, { buf, contentType: 'image/jpeg', expiresAt });
+      const proto = String(req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+      const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+      const url = host ? `${proto}://${host}/public-cover/${id}.jpg` : `/public-cover/${id}.jpg`;
+      return res.json({ ok: true, id, url, expiresInSec: Math.round(PUBLIC_COVER_TTL_MS / 1000) });
+    } catch (e) {
+      return res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+    }
+  }
+);
+
+app.get('/public-cover/:id.jpg', (req, res) => {
+  prunePublicCovers();
+  const id = String(req.params.id || '').replace(/[^a-f0-9]/gi, '');
+  const entry = id ? publicCoverStore.get(id) : null;
+  if (!entry || !entry.buf) return res.status(404).end();
+  res.setHeader('Content-Type', entry.contentType || 'image/jpeg');
+  res.setHeader('Content-Length', String(entry.buf.length));
+  res.setHeader('Cache-Control', 'public, max-age=1800');
+  return res.status(200).send(entry.buf);
 });
 
 app.get('*', (req, res) => {

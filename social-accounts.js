@@ -221,12 +221,17 @@ function listAccounts(options = {}) {
     readEnvVal(envMap, 'YOUTUBE_CLIENT_ID', useProcessEnv) &&
     readEnvVal(envMap, 'YOUTUBE_CLIENT_SECRET', useProcessEnv)
   );
+  const ytPort = readEnvVal(envMap, 'LOCAL_DOWNLOADER_PORT', useProcessEnv) || '8787';
+  const youtubeRedirectUri =
+    readEnvVal(envMap, 'YOUTUBE_REDIRECT_URI', useProcessEnv) ||
+    `http://localhost:${ytPort}/api/social-accounts/youtube/callback`;
   const graphVersion = readEnvVal(envMap, 'META_GRAPH_VERSION', useProcessEnv) || 'v21.0';
 
   return {
     ok: true,
     graphVersion,
     youtubeClientReady,
+    youtubeRedirectUri,
     channels
   };
 }
