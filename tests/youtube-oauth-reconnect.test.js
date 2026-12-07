@@ -244,4 +244,127 @@ test('local-downloader routes and synced Studio UI expose YouTube OAuth reconnec
     assert.doesNotThrow(() => new vm.Script(match[1]), `Inline script #${count} must compile cleanly`);
   }
   assert.ok(count > 0);
+  assert.match(serverSrc, /\/api\/social-accounts\/youtube\/oauth-app/);
+  assert.match(idx, /id="accYtGlobalClientId"/);
+  assert.match(idx, /id="accYtGlobalClientSecret"/);
+  assert.match(idx, /function saveYouTubeOAuthApp\(/);
+  assert.match(idx, /-yt-client-secret/);
+});
+
+test('fresh .env client secret overrides stale process.env and empty inputs never clobber saved secrets', async () => {
+  const { dir, storePath, envPath } = makeTempEnv();
+  const prevSecret = process.env.YOUTUBE_CLIENT_SECRET;
+  const prevId = process.env.YOUTUBE_CLIENT_ID;
+  try {
+    // Simulate stale boot-time process.env vs freshly updated .env on disk
+    process.env.YOUTUBE_CLIENT_ID = 'stale-boot-client-id';
+    process.env.YOUTUBE_CLIENT_SECRET = 'GOCSPX-stale-boot-secret';
+    fs.writeFileSync(
+      envPath,
+      'YOUTUBE_CLIENT_ID=fresh-env-client-id.apps.googleusercontent.com\nYOUTUBE_CLIENT_SECRET="GOCSPX-fresh-env-secret"\n',
+      'utf8'
+    );
+
+    const seenClients = [];
+    const resFresh = await socialAccounts.testYouTubeConnection(
+      { key: 'CHAOS', refreshToken: '1//09-tok', clientId: '', clientSecret: '' },
+      {
+        storePath,
+        envPath,
+        useProcessEnv: true,
+        oauthClientFactory: (cfg) => {
+          seenClients.push(cfg);
+          return {
+            setCredentials() {},
+            async getAccessToken() { return { token: 'ya29.ok' }; }
+          };
+        },
+        fetchImpl: async () => ({ ok: true, status: 200, async json() { return { items: [] }; } })
+      }
+    );
+    assert.equal(resFresh.ok, true);
+    assert.equal(seenClients[0].clientId, 'fresh-env-client-id.apps.googleusercontent.com');
+    assert.equal(seenClients[0].clientSecret, 'GOCSPX-fresh-env-secret');
+
+    // Explicit UI input overrides saved .env immediately on test
+    const resInput = await socialAccounts.testYouTubeConnection(
+      { key: 'CHAOS', refreshToken: '1//09-tok', clientId: 'ui-cid', clientSecret: 'GOCSPX-ui-secret' },
+      {
+        storePath,
+        envPath,
+        useProcessEnv: true,
+        oauthClientFactory: (cfg) => {
+          seenClients.push(cfg);
+          return {
+            setCredentials() {},
+            async getAccessToken() { return { token: 'ya29.ok2' }; }
+          };
+        },
+        fetchImpl: async () => ({ ok: true, status: 200, async json() { return { items: [] }; } })
+      }
+    );
+    assert.equal(resInput.ok, true);
+    assert.equal(resInput.credentialSource, 'input');
+    assert.equal(seenClients[1].clientId, 'ui-cid');
+    assert.equal(seenClients[1].clientSecret, 'GOCSPX-ui-secret');
+  } finally {
+    if (prevId === undefined) delete process.env.YOUTUBE_CLIENT_ID; else process.env.YOUTUBE_CLIENT_ID = prevId;
+    if (prevSecret === undefined) delete process.env.YOUTUBE_CLIENT_SECRET; else process.env.YOUTUBE_CLIENT_SECRET = prevSecret;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('saveYouTubeOAuthApp and per-channel clientSecret persist cleanly and invalid_client is flagged', async () => {
+  const { dir, storePath, envPath } = makeTempEnv();
+  try {
+    const savedApp = socialAccounts.saveYouTubeOAuthApp(
+      { clientId: '  global-cid.apps.googleusercontent.com  ', clientSecret: ' "GOCSPX-global-new-secret" ' },
+      { storePath, envPath, useProcessEnv: false }
+    );
+    assert.equal(savedApp.ok, true);
+    assert.equal(savedApp.youtubeClientId, 'global-cid.apps.googleusercontent.com');
+    assert.equal(savedApp.youtubeClientSecretSet, true);
+
+    const envMap1 = socialAccounts.parseEnvFile(envPath);
+    assert.equal(envMap1.YOUTUBE_CLIENT_ID, 'global-cid.apps.googleusercontent.com');
+    assert.equal(envMap1.YOUTUBE_CLIENT_SECRET, 'GOCSPX-global-new-secret');
+
+    // Per-channel override takes precedence for that channel only
+    socialAccounts.saveChannel(
+      'CHAOS',
+      { youtube: { refreshToken: '1//09-chaos', clientId: 'chaos-cid', clientSecret: 'GOCSPX-chaos-secret', enabled: true } },
+      { storePath, envPath, useProcessEnv: false }
+    );
+    const chaosCreds = socialAccounts.getYouTubeOAuthCredentials({ key: 'CHAOS', storePath, envPath, useProcessEnv: false });
+    const therapyCreds = socialAccounts.getYouTubeOAuthCredentials({ key: 'THERAPY', storePath, envPath, useProcessEnv: false });
+    assert.equal(chaosCreds.clientId, 'chaos-cid');
+    assert.equal(chaosCreds.clientSecret, 'GOCSPX-chaos-secret');
+    assert.equal(chaosCreds.source, 'channel');
+    assert.equal(therapyCreds.clientId, 'global-cid.apps.googleusercontent.com');
+    assert.equal(therapyCreds.clientSecret, 'GOCSPX-global-new-secret');
+
+    // invalid_client detection
+    const invalidRes = await socialAccounts.testYouTubeConnection(
+      { key: 'THERAPY', refreshToken: '1//09-any' },
+      {
+        storePath,
+        envPath,
+        useProcessEnv: false,
+        oauthClientFactory: () => ({
+          setCredentials() {},
+          async getAccessToken() {
+            const err = new Error('invalid_client');
+            err.response = { data: { error: 'invalid_client', error_description: 'The provided client secret is invalid.' } };
+            throw err;
+          }
+        })
+      }
+    );
+    assert.equal(invalidRes.ok, false);
+    assert.equal(invalidRes.invalidClient, true);
+    assert.equal(invalidRes.invalidGrant, false);
+    assert.match(invalidRes.error, /invalid_client/i);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

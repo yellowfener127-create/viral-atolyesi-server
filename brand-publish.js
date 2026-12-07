@@ -29,6 +29,8 @@ function scrub(text) {
   return String(text || '')
     .replace(/access_token=[^&\s"']+/gi, 'access_token=***')
     .replace(/refresh_token=[^&\s"']+/gi, 'refresh_token=***')
+    .replace(/client_secret=[^&\s"']+/gi, 'client_secret=***')
+    .replace(/GOCSPX-[A-Za-z0-9\-_]+/g, 'GOCSPX-***')
     .replace(/Bearer\s+[A-Za-z0-9\-._~+/=]+/gi, 'Bearer ***')
     .replace(/ya29\.[A-Za-z0-9\-._]+/g, 'ya29.***')
     .slice(0, 500);
@@ -107,13 +109,15 @@ function youtubeFor(key) {
   const shared = readCredential('YOUTUBE_REFRESH_TOKEN');
   const refreshToken = own || shared;
   if (!refreshToken) return { ready: false, via: 'missing', refreshToken: '', id: '', clientId: '', clientSecret: '' };
+  const ownClientId = readCredential(`YOUTUBE_${key}_CLIENT_ID`);
+  const ownClientSecret = readCredential(`YOUTUBE_${key}_CLIENT_SECRET`);
   return {
     ready: platformOn('youtube'),
     via: own ? 'brand' : 'fallback',
     refreshToken,
     id: tokenKey(refreshToken),
-    clientId: readCredential('YOUTUBE_CLIENT_ID'),
-    clientSecret: readCredential('YOUTUBE_CLIENT_SECRET')
+    clientId: ownClientId || readCredential('YOUTUBE_CLIENT_ID'),
+    clientSecret: ownClientSecret || readCredential('YOUTUBE_CLIENT_SECRET')
   };
 }
 

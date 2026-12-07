@@ -1519,6 +1519,27 @@
     </div>
   </div>
   <div class="acc-card-msg" id="accGlobalMsg" style="margin-bottom:10px"></div>
+  <section class="acc-card" id="accYtAppCard" style="margin-bottom:14px">
+    <div class="acc-card-head">
+      <div>
+        <div class="acc-card-title" style="font-size:15px">YouTube OAuth Uygulama Ayarları (Ortak)</div>
+        <div class="acc-card-meta"><span>Google Cloud Console → Credentials → OAuth 2.0 Client ID / Secret · Kaydedince tüm kanallar anında bu değerleri kullanır.</span></div>
+      </div>
+      <button type="button" class="tool-btn" style="width:auto;padding:8px 14px;font-size:12px" id="accYtAppSaveBtn" onclick="saveYouTubeOAuthApp()">OAuth Ayarlarını Kaydet</button>
+    </div>
+    <div class="acc-fields" style="grid-template-columns:1fr 1fr">
+      <label class="acc-field">YouTube Client ID
+        <input class="tool-input" id="accYtGlobalClientId" placeholder="….apps.googleusercontent.com" autocomplete="off" spellcheck="false" />
+      </label>
+      <label class="acc-field">YouTube Client Secret
+        <div class="acc-secret-wrap">
+          <input class="tool-input" type="password" id="accYtGlobalClientSecret" placeholder="GOCSPX-…" autocomplete="off" spellcheck="false" />
+          <button type="button" class="acc-eye-btn" onclick="toggleSocialSecret('accYtGlobalClientSecret', this)">👁 Göster</button>
+        </div>
+      </label>
+    </div>
+    <div class="acc-card-msg" id="accYtAppMsg"></div>
+  </section>
   <div class="acc-list" id="accList"></div>
 </div>
 </div>
@@ -11819,6 +11840,12 @@ function renderSocialAccounts(channels, meta) {
     ytNote.textContent = meta.youtubeClientReady ? "YouTube OAuth istemcisi hazır" : "YouTube OAuth Client ID/Secret (.env) eksik";
     ytNote.style.color = meta.youtubeClientReady ? "#34d399" : "#fbbf24";
   }
+  if (meta && typeof meta === "object") {
+    const cidEl = document.getElementById("accYtGlobalClientId");
+    const csecEl = document.getElementById("accYtGlobalClientSecret");
+    if (cidEl && typeof meta.youtubeClientId === "string") cidEl.value = meta.youtubeClientId;
+    if (csecEl && typeof meta.youtubeClientSecret === "string") csecEl.value = meta.youtubeClientSecret;
+  }
   if (!list) return;
   if (!socialAccountsCache.length) {
     list.innerHTML = "<div class=\"tool-desc\">Henüz kayıtlı kanal yok.</div>";
@@ -11898,6 +11925,17 @@ function renderSocialAccounts(channels, meta) {
               "</div>" +
             "</label>" +
           "</div>" +
+          "<div class=\"acc-fields\" style=\"grid-template-columns:1fr 1fr;margin-top:8px\">" +
+            "<label class=\"acc-field\">Kanal Özel Client ID (opsiyonel — boşsa ortak kullanılır)" +
+              "<input class=\"tool-input\" id=\"acc-" + k + "-yt-client-id\" value=\"" + accEsc(yt.clientId || "") + "\" placeholder=\"Boş bırak = ortak Client ID\" autocomplete=\"off\" spellcheck=\"false\" />" +
+            "</label>" +
+            "<label class=\"acc-field\">Kanal Özel Client Secret (opsiyonel — boşsa ortak kullanılır)" +
+              "<div class=\"acc-secret-wrap\">" +
+                "<input class=\"tool-input\" type=\"password\" id=\"acc-" + k + "-yt-client-secret\" value=\"" + accEsc(yt.clientSecret || "") + "\" placeholder=\"Boş bırak = ortak Client Secret\" autocomplete=\"off\" spellcheck=\"false\" />" +
+                "<button type=\"button\" class=\"acc-eye-btn\" onclick=\"toggleSocialSecret('acc-" + k + "-yt-client-secret', this)\">👁 Göster</button>" +
+              "</div>" +
+            "</label>" +
+          "</div>" +
           "<div class=\"acc-fb-bar\">" +
             "<button type=\"button\" class=\"tool-btn\" style=\"width:auto;padding:7px 14px;font-size:12px\" id=\"accYtReconnectBtn-" + k + "\" onclick=\"reconnectSocialYouTube('" + k + "')\">YouTube Yeniden Bağla (OAuth)</button>" +
             "<button type=\"button\" class=\"tool-btn tf-btn-soft\" style=\"width:auto;padding:7px 12px;font-size:12px\" id=\"accYtTestBtn-" + k + "\" onclick=\"testSocialYouTube('" + k + "')\">Bağlantıyı Test Et</button>" +
@@ -11969,6 +12007,8 @@ async function saveSocialAccount(key) {
       name: val("acc-" + key + "-yt-name"),
       channelId: val("acc-" + key + "-yt-id"),
       refreshToken: val("acc-" + key + "-yt-token"),
+      clientId: val("acc-" + key + "-yt-client-id"),
+      clientSecret: val("acc-" + key + "-yt-client-secret"),
       enabled: chk("acc-" + key + "-yt-enabled")
     },
     facebook: {
@@ -12117,6 +12157,48 @@ function ensureYouTubeOAuthMessageListener() {
   });
 }
 
+async function saveYouTubeOAuthApp(silent) {
+  const btn = document.getElementById("accYtAppSaveBtn");
+  const msg = document.getElementById("accYtAppMsg");
+  const clientId = String((document.getElementById("accYtGlobalClientId") || {}).value || "").trim();
+  const clientSecret = String((document.getElementById("accYtGlobalClientSecret") || {}).value || "").trim();
+  if (!clientId || !clientSecret) {
+    if (msg) { msg.textContent = "YouTube Client ID ve Client Secret birlikte dolu olmalı."; msg.className = "acc-card-msg err"; }
+    return false;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = "Kaydediliyor…"; }
+  if (msg && !silent) { msg.textContent = "YouTube OAuth ayarları kaydediliyor…"; msg.className = "acc-card-msg"; }
+  try {
+    const res = await fetch(LOCAL_API + "/api/social-accounts/youtube/oauth-app", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientId: clientId, clientSecret: clientSecret })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    socialAccountsMetaCache = Object.assign({}, socialAccountsMetaCache, {
+      youtubeClientReady: data.youtubeClientReady,
+      youtubeClientId: data.youtubeClientId,
+      youtubeClientSecret: clientSecret,
+      youtubeClientSecretSet: data.youtubeClientSecretSet,
+      youtubeRedirectUri: data.youtubeRedirectUri || socialAccountsMetaCache.youtubeRedirectUri
+    });
+    if (msg) {
+      msg.textContent = "✓ YouTube OAuth Client ID & Secret kaydedildi ve anında aktif edildi.";
+      msg.className = "acc-card-msg ok";
+    }
+    return true;
+  } catch (e) {
+    if (msg) {
+      msg.textContent = "Hata: " + ((e && e.message) ? e.message : String(e));
+      msg.className = "acc-card-msg err";
+    }
+    return false;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "OAuth Ayarlarını Kaydet"; }
+  }
+}
+
 async function reconnectSocialYouTube(key) {
   ensureYouTubeOAuthMessageListener();
   const btn = document.getElementById("accYtReconnectBtn-" + key);
@@ -12124,6 +12206,11 @@ async function reconnectSocialYouTube(key) {
   if (btn) { btn.disabled = true; btn.textContent = "Bağlantı hazırlanıyor…"; }
   if (out) { out.textContent = "Google OAuth bağlantısı oluşturuluyor…"; out.className = "acc-test-res"; }
   try {
+    const gCid = String((document.getElementById("accYtGlobalClientId") || {}).value || "").trim();
+    const gSec = String((document.getElementById("accYtGlobalClientSecret") || {}).value || "").trim();
+    if (gCid && gSec && (gCid !== String(socialAccountsMetaCache.youtubeClientId || "") || gSec !== String(socialAccountsMetaCache.youtubeClientSecret || ""))) {
+      await saveYouTubeOAuthApp(true);
+    }
     const res = await fetch(LOCAL_API + "/api/social-accounts/youtube/auth-url?key=" + encodeURIComponent(key), { cache: "no-store" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok || !data.url) {
@@ -12169,6 +12256,12 @@ async function testSocialYouTube(key) {
   const btn = document.getElementById("accYtTestBtn-" + key);
   const out = document.getElementById("accYtTestRes-" + key);
   const refreshToken = String((document.getElementById("acc-" + key + "-yt-token") || {}).value || "").trim();
+  const chClientId = String((document.getElementById("acc-" + key + "-yt-client-id") || {}).value || "").trim();
+  const chClientSecret = String((document.getElementById("acc-" + key + "-yt-client-secret") || {}).value || "").trim();
+  const globalClientId = String((document.getElementById("accYtGlobalClientId") || {}).value || "").trim();
+  const globalClientSecret = String((document.getElementById("accYtGlobalClientSecret") || {}).value || "").trim();
+  const clientId = chClientId || globalClientId;
+  const clientSecret = chClientSecret || globalClientSecret;
   if (!refreshToken) {
     if (out) { out.textContent = "Önce Refresh Token gir veya “YouTube Yeniden Bağla (OAuth)” butonuna tıkla."; out.className = "acc-test-res err"; }
     return;
@@ -12176,10 +12269,13 @@ async function testSocialYouTube(key) {
   if (btn) { btn.disabled = true; btn.textContent = "Test ediliyor…"; }
   if (out) { out.textContent = "YouTube OAuth kontrol ediliyor…"; out.className = "acc-test-res"; }
   try {
+    const body = { key: key, refreshToken: refreshToken };
+    if (clientId) body.clientId = clientId;
+    if (clientSecret) body.clientSecret = clientSecret;
     const res = await fetch(LOCAL_API + "/api/social-accounts/test-youtube", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: key, refreshToken: refreshToken })
+      body: JSON.stringify(body)
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));

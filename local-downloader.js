@@ -2137,6 +2137,15 @@ function renderYouTubeOAuthPopupHtml(payload) {
 </html>`;
 }
 
+app.put('/api/social-accounts/youtube/oauth-app', (req, res) => {
+  try {
+    const result = socialAccounts.saveYouTubeOAuthApp(req.body || {});
+    res.json(result);
+  } catch (e) {
+    res.status(400).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
 app.get('/api/social-accounts/youtube/auth-url', (req, res) => {
   try {
     pruneYtOAuthStates();

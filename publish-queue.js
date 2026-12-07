@@ -62,6 +62,8 @@ function scrub(text) {
   return String(text || '')
     .replace(/access_token=[^&\s"']+/gi, 'access_token=***')
     .replace(/refresh_token=[^&\s"']+/gi, 'refresh_token=***')
+    .replace(/client_secret=[^&\s"']+/gi, 'client_secret=***')
+    .replace(/GOCSPX-[A-Za-z0-9\-_]+/g, 'GOCSPX-***')
     .replace(/Bearer\s+[A-Za-z0-9\-._~+/=]+/gi, 'Bearer ***')
     .slice(0, 500);
 }
@@ -697,10 +699,18 @@ function youtubeCopy(caption) {
   return { title, description, privacyStatus: youtubePrivacy() };
 }
 
+function stripSecretQuotes(raw) {
+  let s = String(raw || '').replace(/[\r\n]/g, '').trim();
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    s = s.slice(1, -1).trim();
+  }
+  return s;
+}
+
 async function youtubeAccessToken(item) {
-  const clientId = String((item && item.clientId) || process.env.YOUTUBE_CLIENT_ID || '').trim();
-  const clientSecret = String((item && item.clientSecret) || process.env.YOUTUBE_CLIENT_SECRET || '').trim();
-  const refreshToken = String((item && item.refreshToken) || process.env.YOUTUBE_REFRESH_TOKEN || '').trim();
+  const clientId = stripSecretQuotes((item && item.clientId) || process.env.YOUTUBE_CLIENT_ID || '');
+  const clientSecret = stripSecretQuotes((item && item.clientSecret) || process.env.YOUTUBE_CLIENT_SECRET || '');
+  const refreshToken = stripSecretQuotes((item && item.refreshToken) || process.env.YOUTUBE_REFRESH_TOKEN || '');
   if (!refreshToken) {
     throw new PublishError('YouTube refresh token boş. Bu marka atlandı.', { skip: true });
   }
@@ -714,8 +724,11 @@ async function youtubeAccessToken(item) {
   try {
     access = await client.getAccessToken();
   } catch (err) {
-    const message = err && err.message ? err.message : String(err);
-    throw new PublishError(`YouTube erişim anahtarı alınamadı: ${message}`);
+    const data = err && err.response && err.response.data;
+    const detail = (data && typeof data === 'object' && (data.error || data.error_description))
+      ? [data.error, data.error_description].filter(Boolean).join(': ')
+      : (err && err.message ? err.message : String(err));
+    throw new PublishError(`YouTube erişim anahtarı alınamadı: ${scrub(detail)}`);
   }
   const token = typeof access === 'string' ? access : (access && access.token);
   if (!token) throw new PublishError('YouTube erişim anahtarı alınamadı.');

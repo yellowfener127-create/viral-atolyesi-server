@@ -125,6 +125,16 @@ function readEnvVal(envMap, name, useProcessEnv) {
   return String((envMap && envMap[name]) || '').trim();
 }
 
+function readFreshEnvVal(envMap, name, useProcessEnv) {
+  const fromFile = String((envMap && envMap[name]) || '').trim();
+  if (fromFile) return fromFile;
+  if (useProcessEnv && Object.prototype.hasOwnProperty.call(process.env, name)) {
+    const v = String(process.env[name] || '').trim();
+    if (v) return v;
+  }
+  return '';
+}
+
 function hydrateChannel(meta, stored, envMap, useProcessEnv) {
   const key = meta.key;
   const saved = stored && typeof stored === 'object' ? stored : {};
@@ -138,6 +148,8 @@ function hydrateChannel(meta, stored, envMap, useProcessEnv) {
   const envIgId = readEnvVal(envMap, `INSTAGRAM_${key}_ACCOUNT_ID`, useProcessEnv);
   const envIgTok = readEnvVal(envMap, `INSTAGRAM_${key}_ACCESS_TOKEN`, useProcessEnv);
   const envYtTok = readEnvVal(envMap, `YOUTUBE_${key}_REFRESH_TOKEN`, useProcessEnv);
+  const envYtClientId = readFreshEnvVal(envMap, `YOUTUBE_${key}_CLIENT_ID`, useProcessEnv);
+  const envYtClientSecret = readFreshEnvVal(envMap, `YOUTUBE_${key}_CLIENT_SECRET`, useProcessEnv);
 
   const fbEnabled = typeof fbSaved.enabled === 'boolean' ? fbSaved.enabled : Boolean(envFbId && envFbTok);
   const igEnabled = typeof igSaved.enabled === 'boolean' ? igSaved.enabled : Boolean(envIgId && envIgTok);
@@ -160,6 +172,8 @@ function hydrateChannel(meta, stored, envMap, useProcessEnv) {
       name: cleanText(ytSaved.name || '', 80),
       channelId: cleanText(ytSaved.channelId || '', 80),
       refreshToken: cleanSecret(ytEnabled ? (envYtTok || ytSaved.refreshToken || '') : (ytSaved.refreshToken || envYtTok || '')),
+      clientId: cleanSecret(ytSaved.clientId || envYtClientId || ''),
+      clientSecret: cleanSecret(ytSaved.clientSecret || envYtClientSecret || ''),
       enabled: ytEnabled
     },
     facebook: {
@@ -217,13 +231,12 @@ function listAccounts(options = {}) {
     added.add(key);
   });
 
-  const youtubeClientReady = Boolean(
-    readEnvVal(envMap, 'YOUTUBE_CLIENT_ID', useProcessEnv) &&
-    readEnvVal(envMap, 'YOUTUBE_CLIENT_SECRET', useProcessEnv)
-  );
-  const ytPort = readEnvVal(envMap, 'LOCAL_DOWNLOADER_PORT', useProcessEnv) || '8787';
+  const youtubeClientId = readFreshEnvVal(envMap, 'YOUTUBE_CLIENT_ID', useProcessEnv);
+  const youtubeClientSecret = readFreshEnvVal(envMap, 'YOUTUBE_CLIENT_SECRET', useProcessEnv);
+  const youtubeClientReady = Boolean(youtubeClientId && youtubeClientSecret);
+  const ytPort = readFreshEnvVal(envMap, 'LOCAL_DOWNLOADER_PORT', useProcessEnv) || '8787';
   const youtubeRedirectUri =
-    readEnvVal(envMap, 'YOUTUBE_REDIRECT_URI', useProcessEnv) ||
+    readFreshEnvVal(envMap, 'YOUTUBE_REDIRECT_URI', useProcessEnv) ||
     `http://localhost:${ytPort}/api/social-accounts/youtube/callback`;
   const graphVersion = readEnvVal(envMap, 'META_GRAPH_VERSION', useProcessEnv) || 'v21.0';
 
@@ -231,6 +244,9 @@ function listAccounts(options = {}) {
     ok: true,
     graphVersion,
     youtubeClientReady,
+    youtubeClientId,
+    youtubeClientSecret,
+    youtubeClientSecretSet: Boolean(youtubeClientSecret),
     youtubeRedirectUri,
     channels
   };
@@ -261,6 +277,12 @@ function syncChannelsToEnv(channels, envPath, applyToProcess = true) {
     updates[`INSTAGRAM_${key}_ACCESS_TOKEN`] = igActive ? ch.instagram.token : '';
 
     updates[`YOUTUBE_${key}_REFRESH_TOKEN`] = ytActive ? ch.youtube.refreshToken : '';
+    if (ch.youtube && (ch.youtube.clientId || Object.prototype.hasOwnProperty.call(envMap, `YOUTUBE_${key}_CLIENT_ID`))) {
+      updates[`YOUTUBE_${key}_CLIENT_ID`] = ytActive && ch.youtube.clientId ? ch.youtube.clientId : '';
+    }
+    if (ch.youtube && (ch.youtube.clientSecret || Object.prototype.hasOwnProperty.call(envMap, `YOUTUBE_${key}_CLIENT_SECRET`))) {
+      updates[`YOUTUBE_${key}_CLIENT_SECRET`] = ytActive && ch.youtube.clientSecret ? ch.youtube.clientSecret : '';
+    }
   });
 
   const hasCustom = channels.some((ch) => !ch.builtin);
@@ -303,6 +325,8 @@ function saveChannel(rawKey, patch, options = {}) {
       name: cleanText(patch && patch.youtube && patch.youtube.name != null ? patch.youtube.name : existing.youtube.name, 80),
       channelId: cleanText(patch && patch.youtube && patch.youtube.channelId != null ? patch.youtube.channelId : existing.youtube.channelId, 80),
       refreshToken: cleanSecret(patch && patch.youtube && patch.youtube.refreshToken != null ? patch.youtube.refreshToken : existing.youtube.refreshToken),
+      clientId: cleanSecret(patch && patch.youtube && patch.youtube.clientId != null ? patch.youtube.clientId : (existing.youtube.clientId || '')),
+      clientSecret: cleanSecret(patch && patch.youtube && patch.youtube.clientSecret != null ? patch.youtube.clientSecret : (existing.youtube.clientSecret || '')),
       enabled: patch && patch.youtube && typeof patch.youtube.enabled === 'boolean' ? patch.youtube.enabled : existing.youtube.enabled
     },
     facebook: {
@@ -381,7 +405,9 @@ function deleteChannel(rawKey, options = {}) {
     [`FACEBOOK_${key}_ACCESS_TOKEN`]: '',
     [`INSTAGRAM_${key}_ACCOUNT_ID`]: '',
     [`INSTAGRAM_${key}_ACCESS_TOKEN`]: '',
-    [`YOUTUBE_${key}_REFRESH_TOKEN`]: ''
+    [`YOUTUBE_${key}_REFRESH_TOKEN`]: '',
+    [`YOUTUBE_${key}_CLIENT_ID`]: '',
+    [`YOUTUBE_${key}_CLIENT_SECRET`]: ''
   }, useProcessEnv);
 
   const nextList = listAccounts({ storePath, envPath, useProcessEnv }).channels;
@@ -483,18 +509,90 @@ const YOUTUBE_OAUTH_SCOPES = Object.freeze([
   'https://www.googleapis.com/auth/youtube.readonly'
 ]);
 
+function cleanOAuthCredential(raw) {
+  let val = cleanSecret(raw);
+  if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+    val = val.slice(1, -1).trim();
+  }
+  return val;
+}
+
 function getYouTubeOAuthCredentials(options = {}) {
+  const storePath = options.storePath || DEFAULT_STORE_PATH;
   const envPath = options.envPath || DEFAULT_ENV_PATH;
   const useProcessEnv = options.useProcessEnv !== false;
+  const key = normalizeBrandKey(options.key || '');
   const envMap = parseEnvFile(envPath);
-  const clientId = cleanSecret(options.clientId != null ? options.clientId : readEnvVal(envMap, 'YOUTUBE_CLIENT_ID', useProcessEnv));
-  const clientSecret = cleanSecret(options.clientSecret != null ? options.clientSecret : readEnvVal(envMap, 'YOUTUBE_CLIENT_SECRET', useProcessEnv));
-  const redirectUri = cleanText(options.redirectUri != null ? options.redirectUri : readEnvVal(envMap, 'YOUTUBE_REDIRECT_URI', useProcessEnv), 300);
+  const store = key ? readRawStore(storePath) : null;
+  const chYt = (key && store && store.channels && store.channels[key] && store.channels[key].youtube) || null;
+
+  const optClientId = cleanOAuthCredential(options.clientId);
+  const optClientSecret = cleanOAuthCredential(options.clientSecret);
+  const chClientId = key
+    ? (cleanOAuthCredential(chYt && chYt.clientId) || cleanOAuthCredential(readFreshEnvVal(envMap, `YOUTUBE_${key}_CLIENT_ID`, useProcessEnv)))
+    : '';
+  const chClientSecret = key
+    ? (cleanOAuthCredential(chYt && chYt.clientSecret) || cleanOAuthCredential(readFreshEnvVal(envMap, `YOUTUBE_${key}_CLIENT_SECRET`, useProcessEnv)))
+    : '';
+  const envClientId = cleanOAuthCredential(readFreshEnvVal(envMap, 'YOUTUBE_CLIENT_ID', useProcessEnv));
+  const envClientSecret = cleanOAuthCredential(readFreshEnvVal(envMap, 'YOUTUBE_CLIENT_SECRET', useProcessEnv));
+
+  const clientId = optClientId || chClientId || envClientId;
+  const clientSecret = optClientSecret || chClientSecret || envClientSecret;
+  const source = (optClientId || optClientSecret)
+    ? 'input'
+    : (chClientId || chClientSecret)
+      ? 'channel'
+      : (envMap && (envMap.YOUTUBE_CLIENT_ID || envMap.YOUTUBE_CLIENT_SECRET))
+        ? 'env_file'
+        : 'process_env';
+
+  // .env dosyasında güncellenmiş ortak değer varsa process.env'yi de canlı senkronla (yalnızca varsayılan .env için)
+  if (useProcessEnv && envPath === DEFAULT_ENV_PATH) {
+    if (envMap.YOUTUBE_CLIENT_ID) process.env.YOUTUBE_CLIENT_ID = cleanOAuthCredential(envMap.YOUTUBE_CLIENT_ID);
+    if (envMap.YOUTUBE_CLIENT_SECRET) process.env.YOUTUBE_CLIENT_SECRET = cleanOAuthCredential(envMap.YOUTUBE_CLIENT_SECRET);
+  }
+
+  const optRedirect = cleanText(options.redirectUri || '', 300);
+  const redirectUri = optRedirect || cleanText(readFreshEnvVal(envMap, 'YOUTUBE_REDIRECT_URI', useProcessEnv), 300);
   return {
     clientId,
     clientSecret,
     redirectUri,
+    source,
     configured: Boolean(clientId && clientSecret)
+  };
+}
+
+function saveYouTubeOAuthApp(input = {}, options = {}) {
+  const storePath = options.storePath || DEFAULT_STORE_PATH;
+  const envPath = options.envPath || DEFAULT_ENV_PATH;
+  const useProcessEnv = options.useProcessEnv !== false;
+  const envMap = parseEnvFile(envPath);
+
+  const nextClientId = input.clientId != null
+    ? cleanOAuthCredential(input.clientId)
+    : cleanOAuthCredential(readFreshEnvVal(envMap, 'YOUTUBE_CLIENT_ID', useProcessEnv));
+  const nextClientSecret = input.clientSecret != null
+    ? cleanOAuthCredential(input.clientSecret)
+    : cleanOAuthCredential(readFreshEnvVal(envMap, 'YOUTUBE_CLIENT_SECRET', useProcessEnv));
+  const updates = {};
+  if (input.clientId != null) updates.YOUTUBE_CLIENT_ID = nextClientId;
+  if (input.clientSecret != null) updates.YOUTUBE_CLIENT_SECRET = nextClientSecret;
+  if (input.redirectUri != null) updates.YOUTUBE_REDIRECT_URI = cleanText(input.redirectUri, 300);
+
+  if (!nextClientId || !nextClientSecret) {
+    throw new Error('YouTube Client ID ve Client Secret birlikte dolu olmalı.');
+  }
+  writeEnvPatch(envPath, updates, useProcessEnv);
+  const fresh = listAccounts({ storePath, envPath, useProcessEnv });
+  return {
+    ok: true,
+    youtubeClientReady: fresh.youtubeClientReady,
+    youtubeClientId: fresh.youtubeClientId,
+    youtubeClientSecretSet: fresh.youtubeClientSecretSet,
+    youtubeRedirectUri: fresh.youtubeRedirectUri,
+    channels: fresh.channels
   };
 }
 
@@ -556,10 +654,12 @@ function buildYouTubeAuthUrl(input = {}, options = {}) {
   if (!existing) throw new Error(`Kanal bulunamadı: ${key}`);
 
   const creds = getYouTubeOAuthCredentials({
+    key,
+    storePath,
     envPath,
     useProcessEnv,
-    clientId: options.clientId,
-    clientSecret: options.clientSecret,
+    clientId: cleanOAuthCredential(input && input.clientId) || cleanOAuthCredential(options.clientId),
+    clientSecret: cleanOAuthCredential(input && input.clientSecret) || cleanOAuthCredential(options.clientSecret),
     redirectUri: options.redirectUri
   });
   if (!creds.configured) {
@@ -610,10 +710,12 @@ async function exchangeYouTubeAuthCode(input = {}, options = {}) {
   if (!code) throw new Error('Google OAuth yetkilendirme kodu (code) eksik.');
 
   const creds = getYouTubeOAuthCredentials({
+    key,
+    storePath,
     envPath,
     useProcessEnv,
-    clientId: options.clientId,
-    clientSecret: options.clientSecret,
+    clientId: cleanOAuthCredential(input && input.clientId) || cleanOAuthCredential(options.clientId),
+    clientSecret: cleanOAuthCredential(input && input.clientSecret) || cleanOAuthCredential(options.clientSecret),
     redirectUri: options.redirectUri
   });
   if (!creds.configured) {
@@ -670,27 +772,30 @@ async function testYouTubeConnection(input = {}, options = {}) {
   const envPath = options.envPath || DEFAULT_ENV_PATH;
   const useProcessEnv = options.useProcessEnv !== false;
   const doFetch = options.fetchImpl || fetch;
+  const key = normalizeBrandKey(input && input.key);
 
-  let refreshToken = cleanSecret(input && input.refreshToken);
-  if (!refreshToken && input && input.key) {
-    const found = listAccounts({ storePath, envPath, useProcessEnv }).channels.find((c) => c.key === normalizeBrandKey(input.key));
+  let refreshToken = cleanOAuthCredential(input && input.refreshToken);
+  if (!refreshToken && key) {
+    const found = listAccounts({ storePath, envPath, useProcessEnv }).channels.find((c) => c.key === key);
     if (found && found.youtube && found.youtube.refreshToken) {
-      refreshToken = found.youtube.refreshToken;
+      refreshToken = cleanOAuthCredential(found.youtube.refreshToken);
     }
   }
   if (!refreshToken) {
-    return { ok: false, invalidGrant: false, error: 'Önce YouTube OAuth Refresh Token gir veya "YouTube Yeniden Bağla (OAuth)" ile bağla.' };
+    return { ok: false, invalidGrant: false, invalidClient: false, error: 'Önce YouTube OAuth Refresh Token gir veya "YouTube Yeniden Bağla (OAuth)" ile bağla.' };
   }
 
   const creds = getYouTubeOAuthCredentials({
+    key,
+    storePath,
     envPath,
     useProcessEnv,
-    clientId: options.clientId,
-    clientSecret: options.clientSecret,
+    clientId: cleanOAuthCredential(input && input.clientId) || cleanOAuthCredential(options.clientId),
+    clientSecret: cleanOAuthCredential(input && input.clientSecret) || cleanOAuthCredential(options.clientSecret),
     redirectUri: options.redirectUri
   });
   if (!creds.configured) {
-    return { ok: false, invalidGrant: false, error: 'YOUTUBE_CLIENT_ID veya YOUTUBE_CLIENT_SECRET .env dosyasında eksik.' };
+    return { ok: false, invalidGrant: false, invalidClient: false, error: 'YOUTUBE_CLIENT_ID veya YOUTUBE_CLIENT_SECRET eksik. Yukarıdaki YouTube OAuth Uygulama Ayarları bölümünden girip kaydet.' };
   }
 
   const client = createYouTubeOAuthClient({
@@ -710,17 +815,22 @@ async function testYouTubeConnection(input = {}, options = {}) {
   } catch (err) {
     const detail = extractOAuthErrorMessage(err);
     const invalidGrant = /invalid_grant/i.test(detail);
+    const invalidClient = /invalid_client/i.test(detail);
     return {
       ok: false,
       invalidGrant,
-      error: invalidGrant
-        ? 'YouTube erişim anahtarı geçersiz veya süresi dolmuş (invalid_grant). "YouTube Yeniden Bağla (OAuth)" ile yenile.'
-        : `YouTube bağlantısı başarısız: ${detail}`
+      invalidClient,
+      credentialSource: creds.source,
+      error: invalidClient
+        ? 'YouTube OAuth Client ID veya Client Secret geçersiz (invalid_client). Google Cloud Console → Credentials ekranındaki güncel Client ID ve Client Secret değerini kaydedip tekrar dene.'
+        : invalidGrant
+          ? 'YouTube erişim anahtarı geçersiz veya süresi dolmuş (invalid_grant). "YouTube Yeniden Bağla (OAuth)" ile yenile.'
+          : `YouTube bağlantısı başarısız: ${detail}`
     };
   }
 
   if (!accessToken) {
-    return { ok: false, invalidGrant: false, error: 'YouTube access token alınamadı.' };
+    return { ok: false, invalidGrant: false, invalidClient: false, error: 'YouTube access token alınamadı.' };
   }
 
   const info = await fetchYouTubeChannelInfo(accessToken, doFetch);
@@ -731,6 +841,7 @@ async function testYouTubeConnection(input = {}, options = {}) {
     ok: true,
     channelId,
     channelTitle,
+    credentialSource: creds.source,
     summary: `Bağlandı: ${label} · Refresh token aktif.`
   };
 }
@@ -760,6 +871,7 @@ module.exports = {
   deleteChannel,
   testFacebookConnection,
   getYouTubeOAuthCredentials,
+  saveYouTubeOAuthApp,
   buildYouTubeAuthUrl,
   exchangeYouTubeAuthCode,
   testYouTubeConnection
