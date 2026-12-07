@@ -2,7 +2,7 @@ import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { IllustrationMotif } from './VectorIllustrations.jsx';
 import { EventDramaScene } from './EventDramaScenes.jsx';
-import { DataVisualCard, clampMaxTwoWords, fitWordFontPx, MIN_CANVAS_LABEL_FONT_PX } from './DataVisualCards.jsx';
+import { DataVisualCard, clampMaxTwoWords, fitWordFontPx, sanitizeCanvasLabel, MIN_CANVAS_LABEL_FONT_PX } from './DataVisualCards.jsx';
 
 const DEFAULT_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
@@ -775,19 +775,21 @@ export const InstantVisualScene = ({
                     t={t}
                     accent={node.color || accent}
                     hlBg={hlBg}
-                    relationLabel={node.relation_label || ''}
+                    relationLabel={sanitizeCanvasLabel(node.relation_label || '')}
                     isDark={isDark}
                     legacyFonts={block.data_visuals_enabled === false}
                   />
                 );
               })}
-              <CharacterGuideSightline
-                charRect={charRect}
-                targetRect={activeRect}
-                age={activeLocalF}
-                accent={accent}
-                hlBg={hlBg}
-              />
+              {!isEventDramaMode && (
+                <CharacterGuideSightline
+                  charRect={charRect}
+                  targetRect={activeRect}
+                  age={activeLocalF}
+                  accent={accent}
+                  hlBg={hlBg}
+                />
+              )}
             </svg>
 
             {/* Kalıcı olarak sahnede kalan ve birbirine bağlanarak büyüyen mobil ölçekli görsel düğümler */}
@@ -855,6 +857,7 @@ export const InstantVisualScene = ({
                       emotion={charEmotion}
                       pose={charPose}
                       characterVariant={charVariant}
+                      statNumber={node.stat_number || block.spoken_number || null}
                     />
                   </div>
 

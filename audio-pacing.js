@@ -212,6 +212,63 @@ async function compressAudioPausesAndTail(ffmpegBin, srcAudio, words, totalDurat
   return plan;
 }
 
+/**
+ * Sıkıştırılmış global words[] dizisini ve toplam ses süresini kullanarak
+ * sceneAudio[] içindeki her sahnenin süre ve yerel kelime zamanlamalarını yeniden hizalar.
+ * Böylece Remotion blok başlangıç/bitişleri, altyazılar ve toplam video süresi
+ * narration-paced.mp3 ile 0.00s kayma ile birebir örtüşür.
+ */
+function remapSceneAudioFromPacedWords(sceneAudio, pacedWords, totalDuration) {
+  const list = Array.isArray(sceneAudio) ? sceneAudio : [];
+  const words = Array.isArray(pacedWords) ? pacedWords : [];
+  if (!list.length) return [];
+  const grouped = list.map(() => []);
+  let fallbackCursor = 0;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    let scIdx = Number.isInteger(w && w.sceneIndex) ? w.sceneIndex : -1;
+    if (scIdx < 0 || scIdx >= list.length) {
+      while (fallbackCursor < list.length - 1 && grouped[fallbackCursor].length >= ((list[fallbackCursor].words && list[fallbackCursor].words.length) || 0)) {
+        fallbackCursor++;
+      }
+      scIdx = fallbackCursor;
+    }
+    grouped[scIdx].push(w);
+  }
+
+  const lastGlobalEnd = words.length ? (Number(words[words.length - 1].end) || 0) : 0;
+  const finalTotal = Math.max(lastGlobalEnd + 0.05, Number(totalDuration) || lastGlobalEnd);
+
+  const starts = new Array(list.length).fill(0);
+  for (let i = 1; i < list.length; i++) {
+    const prevWords = grouped[i - 1];
+    const curWords = grouped[i];
+    const prevEnd = prevWords.length ? (Number(prevWords[prevWords.length - 1].end) || starts[i - 1] + 0.25) : (starts[i - 1] + 0.25);
+    const curStart = curWords.length ? (Number(curWords[0].start) || prevEnd) : prevEnd;
+    // Görsel geçişi yeni cümlenin ilk kelimesinden hemen önce (en fazla 35ms önce) olsun:
+    // ne geç kalsın ne de önceki cümlenin son kelimesini ortadan kessin!
+    const mid = curStart > prevEnd
+      ? Math.max(prevEnd, curStart - Math.min(0.035, (curStart - prevEnd) * 0.5))
+      : curStart;
+    starts[i] = round3(Math.max(starts[i - 1] + 0.15, Math.min(finalTotal - 0.15 * (list.length - i), mid)));
+  }
+
+  return list.map((sc, i) => {
+    const segStart = starts[i];
+    const segEnd = i === list.length - 1 ? round3(finalTotal) : starts[i + 1];
+    const dur = round3(Math.max(0.2, segEnd - segStart));
+    const localWords = grouped[i].map((w) => {
+      const s = round3(Math.max(0, (Number(w.start) || segStart) - segStart));
+      const e = round3(Math.max(s + 0.01, (Number(w.end) || (segStart + s + 0.05)) - segStart));
+      return { word: w.word, start: s, end: e };
+    });
+    return Object.assign({}, sc, {
+      duration: dur,
+      words: localWords
+    });
+  });
+}
+
 module.exports = {
   MAX_MID_SENTENCE_GAP_SEC,
   TARGET_MID_SENTENCE_GAP_SEC,
@@ -224,5 +281,6 @@ module.exports = {
   isSentenceEndingWord,
   analyzeAudioPausesAndTail,
   planPauseCompression,
-  compressAudioPausesAndTail
+  compressAudioPausesAndTail,
+  remapSceneAudioFromPacedWords
 };

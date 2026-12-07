@@ -7,7 +7,7 @@ export const HERO_WORD_MIN_FONT_PX = 160;
 const BANNED_META_RE = /^(?:trigger\s+word|key\s+word|keyword|sensory|autonomy|sensory\s*\/\s*autonomy|meta\s+tag|placeholder)$/i;
 
 export const sanitizeCanvasLabel = (raw) => {
-  const txt = String(raw || '').replace(/\s+/g, ' ').trim();
+  const txt = String(raw || '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!txt || BANNED_META_RE.test(txt) || /\b(trigger\s+word|key\s+word)\b/i.test(txt)) return '';
   return txt;
 };
@@ -46,13 +46,13 @@ export const NumberCardVisual = ({ data = {}, frame, fps, accent, secondary, hlB
   const pop = spring({ frame: Math.max(0, frame), fps, config: { damping: 14, stiffness: 185 } });
   const targetNum = Number(data.value);
   const hasNum = Number.isFinite(targetNum);
-  const countProg = interpolate(frame, [0, Math.round(fps * 0.55)], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp'
-  });
+  // Yanıltıcı ara sayılar ("60 years" yerine "21 YEARS" gibi) ASLA ekrana basılmasın:
+  // konuşulan kesin rakam doğrudan gösterilir, canlı hareketi spring ölçek + nabız efekti sağlar.
   const displayVal = hasNum
-    ? (Number.isInteger(targetNum) ? Math.round(targetNum * countProg) : (targetNum * countProg).toFixed(1))
+    ? (Number.isInteger(targetNum) ? String(targetNum) : targetNum.toFixed(1))
     : String(data.display || data.value || '20');
+  const t = frame / Math.max(1, fps);
+  const breathScale = 1 + Math.sin(t * 3.2) * 0.025;
   const unit = String(data.unit || '').trim();
   const label = clampMaxTwoWords(data.label || '');
   const subLabel = clampMaxTwoWords(data.sublabel || '');
@@ -75,7 +75,7 @@ export const NumberCardVisual = ({ data = {}, frame, fps, accent, secondary, hlB
         padding: '36px 28px',
         boxSizing: 'border-box',
         gap: 18,
-        transform: `scale(${(0.86 + 0.14 * pop).toFixed(3)})`
+        transform: `scale(${((0.86 + 0.14 * pop) * breathScale).toFixed(3)})`
       }}
     >
       <div

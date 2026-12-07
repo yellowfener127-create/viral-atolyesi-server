@@ -148,11 +148,12 @@ const INSTANT_VISUAL_SUBJECTS = Object.freeze([
 const BANNED_META_LABELS_RE = /^(?:trigger\s+word|key\s+word|keyword|sensory|autonomy|sensory\s*\/\s*autonomy|meta\s+tag|label|subtitle|caption|placeholder)$/i;
 
 function sanitizeMetaLabel(raw) {
-  const cleaned = String(raw || '').replace(/\s+/g, ' ').trim();
-  if (!cleaned) return '';
-  if (BANNED_META_LABELS_RE.test(cleaned)) return '';
-  if (/\b(trigger\s+word|key\s+word)\b/i.test(cleaned)) return '';
-  return cleaned;
+  // "MEDICAL_PROOF", "TIME_ELAPSED" gibi alt çizgili ham sistem etiketlerini temiz başlığa çevir
+  const humanized = String(raw || '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!humanized) return '';
+  if (BANNED_META_LABELS_RE.test(humanized)) return '';
+  if (/\b(trigger\s+word|key\s+word)\b/i.test(humanized)) return '';
+  return humanized;
 }
 
 const DOMAIN_SAFE_FALLBACKS = Object.freeze({
@@ -234,7 +235,7 @@ function isSubjectOffTopicForDomain(subject, phrase, fullContext) {
   }
   const domain = detectTopicDomain(fullContext || phrase);
   if (domain === 'marine_biology' || domain === 'medical_anatomy') {
-    const offList = ['coffee_steam', 'cosmos_space', 'cold_splash', 'megaphone_voice', 'chess_strategy', 'money_growth', 'phone_screen', 'traffic_scene', 'sleep_moon', 'bee_honey', 'honeycomb', 'compass_map', 'mirror_reflection', 'seed_sprout'];
+    const offList = ['coffee_steam', 'cosmos_space', 'cold_splash', 'megaphone_voice', 'chess_strategy', 'money_growth', 'phone_screen', 'traffic_scene', 'sleep_moon', 'bee_honey', 'honeycomb', 'compass_map', 'mirror_reflection', 'seed_sprout', 'spark_gear'];
     if (offList.includes(sub)) {
       return !reqRe || !reqRe.test(combined);
     }
@@ -1682,9 +1683,12 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
     repairs.push(`hook_visual: ${prev} -> ${fixed}`);
   }
 
+  const seenWordCards = new Set();
   for (let bi = 0; bi < storyboard.blocks.length; bi++) {
     const blk = storyboard.blocks[bi];
     if (!blk || !Array.isArray(blk.instant_visuals)) continue;
+    const isLastBlock = bi === storyboard.blocks.length - 1;
+    const isTr = String(storyboard.lang || 'en').toLowerCase() === 'tr';
     const blockSpoken = String(blk.narration_excerpt || (blk.text_layers && blk.text_layers.spoken_line) || '');
     let prevSub = '';
     for (let ci = 0; ci < blk.instant_visuals.length; ci++) {
@@ -1696,6 +1700,34 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
         const fixedSub = inferInstantSubject(phrase, null, bi * 3 + ci, prevSub, fullContext);
         cue.visual_subject = fixedSub;
         repairs.push(`block#${bi + 1}.cue#${ci + 1}: ${oldSub} -> ${fixedSub}`);
+      }
+      // Önceki sahnede zaten gösterilen word_card'ın (özellikle kapanış sahnesinde) birebir tekrarlanmasını önle!
+      if (cue.visual_type === 'word_card' && cue.data && cue.data.word) {
+        const wordKey = String(cue.data.word).trim().toLowerCase();
+        if (wordKey && seenWordCards.has(wordKey)) {
+          if (isLastBlock) {
+            const isMythCtx = /\b(myth|false|fact|proved|confirmed|clinical|evidence|zero\s+difference|no\s+difference)\b|efsane|gerçek|kanıt/i.test(`${blockSpoken} ${fullContext}`);
+            if (isMythCtx) {
+              cue.visual_type = 'before_after';
+              cue.data = {
+                before: isTr ? 'Efsane' : 'Old Myth',
+                after: isTr ? 'Bilimsel Gerçek' : 'Proven Fact'
+              };
+            } else {
+              cue.visual_type = 'svg_metaphor';
+              cue.data = null;
+              cue.visual_subject = inferInstantSubject(blockSpoken, null, bi * 3 + ci + 1, prevSub, fullContext);
+            }
+            repairs.push(`block#${bi + 1}.cue#${ci + 1}: replaced duplicate closing word_card "${wordKey}" with conclusion visual`);
+          } else {
+            cue.visual_type = 'svg_metaphor';
+            cue.data = null;
+            cue.visual_subject = inferInstantSubject(phrase, null, bi * 3 + ci, prevSub, fullContext);
+            repairs.push(`block#${bi + 1}.cue#${ci + 1}: deduplicated repeated word_card "${wordKey}"`);
+          }
+        } else if (wordKey) {
+          seenWordCards.add(wordKey);
+        }
       }
       if (cue.callout_text) {
         const cleanCallout = sanitizeMetaLabel(cue.callout_text);
@@ -1719,9 +1751,12 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
             cue.data.sublabel = cleanSub;
           }
         }
-        if (typeof cue.data.label === 'string' && BANNED_META_LABELS_RE.test(cue.data.label.trim())) {
-          repairs.push(`block#${bi + 1}.cue#${ci + 1}.data.label stripped "${cue.data.label}"`);
-          cue.data.label = '';
+        if (typeof cue.data.label === 'string') {
+          const cleanLbl = sanitizeMetaLabel(cue.data.label);
+          if (cleanLbl !== cue.data.label) {
+            repairs.push(`block#${bi + 1}.cue#${ci + 1}.data.label cleaned "${cue.data.label}" -> "${cleanLbl}"`);
+            cue.data.label = cleanLbl;
+          }
         }
       }
       prevSub = cue.visual_subject || prevSub;
@@ -1784,8 +1819,9 @@ function validatePreRenderStoryboard(storyboard) {
         cue.data && cue.data.label
       ].filter(Boolean);
       for (const lbl of labelsToCheck) {
-        if (BANNED_META_LABELS_RE.test(String(lbl).trim()) || /\b(trigger\s+word|key\s+word)\b/i.test(String(lbl))) {
-          metaLabelIssues.push(`block#${bi + 1}.cue#${ci + 1} banned meta label "${lbl}"`);
+        const sLbl = String(lbl).trim();
+        if (BANNED_META_LABELS_RE.test(sLbl) || /\b(trigger\s+word|key\s+word)\b/i.test(sLbl) || /[a-zA-Z]_[a-zA-Z]/.test(sLbl)) {
+          metaLabelIssues.push(`block#${bi + 1}.cue#${ci + 1} banned/raw meta label "${lbl}"`);
         }
       }
       if (cue.visual_type === 'word_card' && cue.data && cue.data.word) {

@@ -556,27 +556,35 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       isLastBlock: Boolean(options.isLastBlock)
     });
 
+  const topicContextEarly = String(options.topicContext || options.bodyText || '').trim();
+  const domainKeyEarly = visualStoryboard.detectTopicDomain(topicContextEarly);
+  const domainSafeEarly = visualStoryboard.DOMAIN_SAFE_FALLBACKS[domainKeyEarly] || visualStoryboard.DOMAIN_SAFE_FALLBACKS.general_editorial;
+
   const tempoPacingOn = options.tempoPacing !== undefined
     ? Boolean(options.tempoPacing)
     : docConfig.loadDocConfig().tempo_pacing;
+  const durSec = totalF / Math.max(1, fps);
   const maxCuesForDur = tempoPacingOn
-    ? Math.max(4, Math.min(8, Math.ceil((totalF / Math.max(1, fps)) / 2.7)))
+    ? Math.max(4, Math.min(8, Math.ceil(durSec / 2.2)))
     : 4;
   let workingCues = [...baseCues];
-  // Uzun bloklarda (örn. 12 sn) aynı nesne 3 sn'den uzun statik kalmasın diye taze vuruşlarla doldur
-  const neededForStaticLimit = tempoPacingOn ? Math.ceil((totalF / Math.max(1, fps)) / 2.8) : 0;
+  // Tek bir ikonun 4-5 sn boyunca hareketsiz kalmasını engelle: her ~2.2 sn'de anlamlı görsel geçiş sağla
+  const neededForStaticLimit = tempoPacingOn ? Math.ceil(durSec / 2.2) : 0;
   if (tempoPacingOn && workingCues.length < neededForStaticLimit) {
-    const extraNeeded = Math.min(maxCuesForDur, neededForStaticLimit) - workingCues.length;
+    const targetCount = Math.min(maxCuesForDur, neededForStaticLimit);
+    const extraNeeded = targetCount - workingCues.length;
     const wordsAll = (tokList.map((t) => t.word).join(' ') || options.bodyText || '').split(/\s+/).filter(Boolean);
     for (let e = 0; e < extraNeeded; e++) {
       const idxTotal = workingCues.length;
-      const ratio = Number(((idxTotal) / maxCuesForDur).toFixed(2));
-      const sliceStart = Math.floor((wordsAll.length * idxTotal) / maxCuesForDur);
+      const ratio = Number(((idxTotal) / targetCount).toFixed(2));
+      const sliceStart = Math.floor((wordsAll.length * idxTotal) / targetCount);
       const phrase = wordsAll.slice(sliceStart, sliceStart + 4).join(' ') || `beat ${idxTotal + 1}`;
+      const prevSubj = workingCues[workingCues.length - 1] && workingCues[workingCues.length - 1].visual_subject || '';
+      const inferredSubj = visualStoryboard.inferInstantSubject(phrase, domainSafeEarly, (options.blockIndex || 0) * 5 + idxTotal, prevSubj, topicContextEarly);
       workingCues.push({
         trigger_phrase: phrase,
         visual_type: 'svg_metaphor',
-        visual_subject: GLOBAL_FRESH_SUBJECT_POOL[((options.blockIndex || 0) * 5 + idxTotal) % GLOBAL_FRESH_SUBJECT_POOL.length],
+        visual_subject: inferredSubj,
         data: null,
         container_style: idxTotal % 2 === 0 ? 'free_floating' : 'subtle_halo',
         action: idxTotal % 2 === 0 ? 'swoosh_enter' : 'morph_burst',
@@ -586,6 +594,16 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
         enter_ratio: ratio,
         exit_ratio: 1.0
       });
+    }
+    // Yeni ara vuruşlar eklendikten sonra enter_ratio değerlerini bloğa dengeli dağıt
+    if (workingCues.length >= 3) {
+      for (let wi = 0; wi < workingCues.length; wi++) {
+        if (!Number.isFinite(Number(workingCues[wi].enter_ratio)) || (wi > 0 && Number(workingCues[wi].enter_ratio) <= Number(workingCues[wi - 1].enter_ratio))) {
+          workingCues[wi] = Object.assign({}, workingCues[wi], {
+            enter_ratio: Number((wi / workingCues.length).toFixed(2))
+          });
+        }
+      }
     }
   }
   const count = Math.max(2, Math.min(maxCuesForDur, workingCues.length));
@@ -1344,6 +1362,8 @@ function buildRemotionProps(storyboard, opts) {
       };
     }
 
+    const spokenNumsInBlock = visualStoryboard.extractSpokenNumbers(bodyText);
+    const blockSpokenNumber = spokenNumsInBlock.length ? Number(spokenNumsInBlock[0].value) : null;
     const blockCardColor = (useStoryboardTheme && isHexColor(blockLayout.card_color))
       ? blockLayout.card_color.trim()
       : theme.surface_bg;
@@ -1402,6 +1422,7 @@ function buildRemotionProps(storyboard, opts) {
       visual_goal: blockVisualGoal,
       elements: blockElements,
       scene_title: sceneTitle,
+      spoken_number: Number.isFinite(blockSpokenNumber) ? blockSpokenNumber : null,
       top_text: String((b.text_layers && b.text_layers.top_text) || '').trim().slice(0, 44),
       bottom_text: String((b.text_layers && b.text_layers.bottom_text) || '').trim().slice(0, 44),
       highlight_color: theme.highlight_bg,

@@ -228,3 +228,102 @@ test('Audio transition guards protect initial syllables from clipping during pau
   assert.ok(factorySrc.includes('adelay='), 'fitNarration prepends silent lead cushion when speech starts at 0.00s');
   assert.ok(factorySrc.includes('rawStart - 0.040'), 'breatheSentences keeps 40ms pre-roll before sentence starts');
 });
+
+test('Audio-visual sync: pause compression runs BEFORE Remotion render and remaps sceneAudio durations/words to 0.00s drift', () => {
+  // 1) Verify documentary-run.js executes compressAudioPausesAndTail BEFORE alignStoryboardToAudio and renderRemotionStoryboard
+  const runSrc = fs.readFileSync(path.join(ROOT, 'documentary-run.js'), 'utf8');
+  const compressIdx = runSrc.indexOf('audioPacing.compressAudioPausesAndTail');
+  const alignIdx = runSrc.indexOf('storyboardRenderer.alignStoryboardToAudio');
+  const remotionIdx = runSrc.indexOf('remotionRenderer.renderRemotionStoryboard');
+  assert.ok(compressIdx > 0 && alignIdx > 0 && remotionIdx > 0);
+  assert.ok(compressIdx < alignIdx, 'audio pause compression must run BEFORE storyboard audio alignment');
+  assert.ok(alignIdx < remotionIdx, 'storyboard alignment must run BEFORE Remotion render');
+
+  // 2) Verify remapSceneAudioFromPacedWords matches exact paced totalDuration and aligns scene starts to compressed words
+  const origScenes = [
+    { file: 'scene_0.mp3', duration: 6.2, words: [{ word: 'Doctor', start: 0.04, end: 0.45 }, { word: 'sixty', start: 1.5, end: 1.9 }, { word: 'years.', start: 2.0, end: 2.5 }] },
+    { file: 'scene_1.mp3', duration: 5.8, words: [{ word: 'Medical', start: 0.04, end: 0.5 }, { word: 'fact.', start: 0.55, end: 1.0 }] }
+  ];
+  const pacedWords = [
+    { word: 'Doctor', start: 0.04, end: 0.45, sceneIndex: 0 },
+    { word: 'sixty', start: 0.55, end: 0.95, sceneIndex: 0 },
+    { word: 'years.', start: 1.05, end: 1.55, sceneIndex: 0 },
+    { word: 'Medical', start: 1.67, end: 2.13, sceneIndex: 1 },
+    { word: 'fact.', start: 2.18, end: 2.63, sceneIndex: 1 }
+  ];
+  const remapped = audioPacing.remapSceneAudioFromPacedWords(origScenes, pacedWords, 3.15);
+  assert.equal(remapped.length, 2);
+  const sumDur = Number((remapped[0].duration + remapped[1].duration).toFixed(3));
+  assert.equal(sumDur, 3.15, 'remapped sceneAudio sum must equal exact narration-paced.mp3 duration');
+  // Scene 1's first word ("Medical") starts near 0.00-0.05s local time (zero 1-2s drift!)
+  assert.ok(remapped[1].words[0].start >= 0 && remapped[1].words[0].start <= 0.05, `scene 1 starts synced to speech (got ${remapped[1].words[0].start}s)`);
+});
+
+test('Exact numbers (no 21 YEARS), humanized labels (no MEDICAL_PROOF), >=3 cues on 5.5s blocks, and non-duplicate closing card', () => {
+  // 1) NumberCardVisual & CalendarYearsSvg do NOT animate through misleading intermediate counts like 21 YEARS
+  const cardsSrc = fs.readFileSync(path.join(ROOT, 'remotion', 'DataVisualCards.jsx'), 'utf8');
+  const vecSrc = fs.readFileSync(path.join(ROOT, 'remotion', 'VectorIllustrations.jsx'), 'utf8');
+  assert.equal(cardsSrc.includes('targetNum * countProg'), false, 'NumberCardVisual must display exact spoken number immediately');
+  assert.equal(vecSrc.includes('Math.round(pop * 60)'), false, 'CalendarYearsSvg must not count 1..21..60 through wrong numbers');
+
+  // 2) sanitizeMetaLabel humanizes raw snake_case tags like MEDICAL_PROOF and TIME_ELAPSED
+  assert.equal(visualStoryboard.sanitizeMetaLabel('MEDICAL_PROOF'), 'MEDICAL PROOF');
+  assert.equal(visualStoryboard.sanitizeMetaLabel('time_elapsed'), 'time elapsed');
+
+  // 3) enforceTopicVisualCoherence fixes raw snake_case labels, removes spark_gear on medical topics, and prevents duplicate closing ARTHRITIS card
+  const sb = {
+    topic: 'A doctor cracked only his left hand for sixty years to test the arthritis myth.',
+    channel: 'epoch',
+    lang: 'en',
+    blocks: [
+      {
+        index: 0,
+        start_sec: 0,
+        end_sec: 5.6,
+        duration_sec: 5.6,
+        narration_excerpt: 'Six decades later left and right hand X-ray scans showed zero arthritis difference.',
+        text_layers: { top_text: 'X-RAY RESULTS', spoken_line: 'Six decades later left and right hand X-ray scans showed zero arthritis difference.' },
+        instant_visuals: [
+          { trigger_phrase: 'Six decades later', visual_type: 'svg_metaphor', visual_subject: 'spark_gear', relation_label: 'TIME_ELAPSED', enter_ratio: 0, exit_ratio: 0.4 },
+          { trigger_phrase: 'arthritis', visual_type: 'word_card', visual_subject: 'xray_compare', relation_label: 'MEDICAL_PROOF', data: { word: 'ARTHRITIS', sublabel: '' }, enter_ratio: 0.4, exit_ratio: 1 }
+        ]
+      },
+      {
+        index: 1,
+        start_sec: 5.6,
+        end_sec: 11.2,
+        duration_sec: 5.6,
+        narration_excerpt: 'Large clinical studies confirmed the exact same evidence and debunked the arthritis myth.',
+        text_layers: { top_text: 'CLINICAL STUDY', spoken_line: 'Large clinical studies confirmed the exact same evidence and debunked the arthritis myth.' },
+        instant_visuals: [
+          { trigger_phrase: 'Large clinical studies', visual_type: 'svg_metaphor', visual_subject: 'clinical_study', enter_ratio: 0, exit_ratio: 0.5 },
+          { trigger_phrase: 'arthritis', visual_type: 'word_card', visual_subject: 'shield_protect', data: { word: 'ARTHRITIS', sublabel: '' }, enter_ratio: 0.5, exit_ratio: 1 }
+        ]
+      }
+    ]
+  };
+
+  const coh = visualStoryboard.enforceTopicVisualCoherence(sb, sb.topic);
+  assert.ok(coh.repairedCount >= 4, `expected >=4 repairs, got ${coh.repairedCount}`);
+  assert.notEqual(sb.blocks[0].instant_visuals[0].visual_subject, 'spark_gear', 'spark_gear replaced on medical topic');
+  assert.equal(sb.blocks[0].instant_visuals[0].relation_label, 'TIME ELAPSED');
+  assert.equal(sb.blocks[0].instant_visuals[1].relation_label, 'MEDICAL PROOF');
+  // Final closing block replaced duplicate ARTHRITIS word_card with clean Myth -> Fact conclusion visual
+  assert.equal(sb.blocks[1].instant_visuals[1].visual_type, 'before_after');
+  assert.equal(sb.blocks[1].instant_visuals[1].data.before, 'Old Myth');
+  assert.equal(sb.blocks[1].instant_visuals[1].data.after, 'Proven Fact');
+
+  const check = visualStoryboard.validatePreRenderStoryboard(sb);
+  assert.equal(check.ok, true, `repaired storyboard passes preRender check: ${JSON.stringify(check)}`);
+
+  // 4) buildRemotionProps subdivides 5.6s blocks to >= 3 cues (no single icon static for 4-5s!) and exposes exact spoken_number
+  const props = remotionRenderer.buildRemotionProps(sb, { channel: 'epoch', lang: 'en', visualVersion: 'v2' });
+  assert.ok(props.blocks[0].instantVisuals.length >= 3, `5.6s block must have >=3 cues, got ${props.blocks[0].instantVisuals.length}`);
+  assert.ok(props.blocks[1].instantVisuals.length >= 3, `5.6s closing block must have >=3 cues, got ${props.blocks[1].instantVisuals.length}`);
+  for (const blk of props.blocks) {
+    for (const iv of blk.instantVisuals) {
+      assert.notEqual(iv.visual_subject, 'spark_gear', 'no gears on medical anatomy video');
+      assert.equal(/[a-zA-Z]_[a-zA-Z]/.test(iv.relation_label || ''), false, 'zero snake_case in relation_label');
+    }
+  }
+});

@@ -512,6 +512,73 @@ async function produceRecipe(opts, config, deps) {
     }
   }
 
+  // Birleşik ses + duraksama sıkıştırmayı (narration-paced.mp3) Remotion/timeline hizalamasından ÖNCE çalıştır!
+  // Böylece ses kesildikten sonra sahneler 1-2 sn geride kalmaz; görsel, altyazı ve toplam süre sese %100 kilitlenir.
+  const audioList = path.join(dir, 'audio', 'list.txt');
+  fs.writeFileSync(audioList, sceneAudio.map((audio) => `file '${String(audio.file).replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
+  let narration = path.join(dir, 'audio', 'narration.mp3');
+  await ffmpeg(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', audioList, '-c:a', 'libmp3lame', '-b:a', '192k', narration]);
+  let pausePacingReport = null;
+  if (config.audio_pause_compress !== false) {
+    try {
+      const flatWords = [];
+      let wCur = 0;
+      sceneAudio.forEach((audio, scIdx) => {
+        (audio.words || []).forEach((w) => {
+          flatWords.push({ word: w.word, start: wCur + (Number(w.start) || 0), end: wCur + (Number(w.end) || 0), sceneIndex: scIdx });
+        });
+        wCur += Number(audio.duration) || 0;
+      });
+      const rawNarDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', narration])).stdout) || wCur;
+      const compressedNar = path.join(dir, 'audio', 'narration-paced.mp3');
+      const pacingOpts = energeticVoice
+        ? {
+          maxMidGapSec: 0.16,
+          targetMidGapSec: 0.07,
+          maxSentenceGapSec: 0.20,
+          targetSentenceGapSec: 0.09,
+          targetTailSec: 0.52
+        }
+        : { targetTailSec: 0.65 };
+      const pacingPlan = await audioPacing.compressAudioPausesAndTail(
+        ffmpegBin,
+        narration,
+        flatWords,
+        rawNarDur,
+        compressedNar,
+        pacingOpts
+      );
+      if (fs.existsSync(compressedNar) && pacingPlan.words.length === flatWords.length) {
+        narration = compressedNar;
+        const exactPacedDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', compressedNar])).stdout) || pacingPlan.totalDuration;
+        const remapped = audioPacing.remapSceneAudioFromPacedWords(sceneAudio, pacingPlan.words, exactPacedDur);
+        if (remapped.length === sceneAudio.length) {
+          for (let ri = 0; ri < remapped.length; ri++) {
+            sceneAudio[ri] = remapped[ri];
+          }
+        }
+        // coverage.json doğrulamasını yeniden kontrol et (kelime sayısı %100 korunmalı)
+        const postCov = story.coverageReport(
+          plan.scenes.map((scene) => scene.narration).join(' '),
+          pacingPlan.words
+        );
+        postCov.audio_duration = exactPacedDur;
+        if (postCov.match) {
+          job.writeJson(dir, 'coverage.json', postCov);
+        }
+        pausePacingReport = {
+          compressed_gaps: pacingPlan.compressedCount,
+          before: pacingPlan.before,
+          after: pacingPlan.after
+        };
+        job.writeJson(dir, 'audio_pacing.json', pausePacingReport);
+        console.log(`[belgesel] ses duraksama hizalama tamamlandı (sıkıştırılan=${pacingPlan.compressedCount}, kesin süre=${exactPacedDur.toFixed(2)}s)`);
+      }
+    } catch (err) {
+      console.warn(`[belgesel] ses duraksama sıkıştırma atlandı: ${String(err && err.message || '').slice(0, 140)}`);
+    }
+  }
+
   let momentCount = 0;
   const spokenDur = sceneAudio.reduce((sum, audio) => sum + (Number(audio.duration) || 0), 0);
   const momentTarget = reelCut && config.reel_variable_cuts !== false ? reelQuality.shotCountFor(spokenDur) : 9;
@@ -993,63 +1060,7 @@ async function produceRecipe(opts, config, deps) {
     }
   }
   }
-  const audioList = path.join(dir, 'audio', 'list.txt');
-  fs.writeFileSync(audioList, sceneAudio.map((audio) => `file '${String(audio.file).replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
-  let narration = path.join(dir, 'audio', 'narration.mp3');
-  await ffmpeg(ffmpegBin, ['-y', '-f', 'concat', '-safe', '0', '-i', audioList, '-c:a', 'libmp3lame', '-b:a', '192k', narration]);
-  // Duraksama sıkıştırma + tutarlı kuyruk (0.5-0.8 sn) + words[] yeniden hesabı (config: AUDIO_PAUSE_COMPRESS)
-  let pausePacingReport = null;
-  if (config.audio_pause_compress !== false) {
-    try {
-      const flatWords = [];
-      let wCur = 0;
-      sceneAudio.forEach((audio, scIdx) => {
-        (audio.words || []).forEach((w) => {
-          flatWords.push({ word: w.word, start: wCur + (Number(w.start) || 0), end: wCur + (Number(w.end) || 0), sceneIndex: scIdx });
-        });
-        wCur += Number(audio.duration) || 0;
-      });
-      const rawNarDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', narration])).stdout) || wCur;
-      const compressedNar = path.join(dir, 'audio', 'narration-paced.mp3');
-      const pacingOpts = energeticVoice
-        ? {
-          maxMidGapSec: 0.16,
-          targetMidGapSec: 0.07,
-          maxSentenceGapSec: 0.20,
-          targetSentenceGapSec: 0.09,
-          targetTailSec: 0.52
-        }
-        : { targetTailSec: 0.65 };
-      const pacingPlan = await audioPacing.compressAudioPausesAndTail(
-        ffmpegBin,
-        narration,
-        flatWords,
-        rawNarDur,
-        compressedNar,
-        pacingOpts
-      );
-      if (fs.existsSync(compressedNar) && pacingPlan.words.length === flatWords.length) {
-        narration = compressedNar;
-        // coverage.json doğrulamasını yeniden kontrol et (kelime sayısı %100 korunmalı)
-        const postCov = story.coverageReport(
-          plan.scenes.map((scene) => scene.narration).join(' '),
-          pacingPlan.words
-        );
-        postCov.audio_duration = pacingPlan.totalDuration;
-        if (postCov.match) {
-          job.writeJson(dir, 'coverage.json', postCov);
-        }
-        pausePacingReport = {
-          compressed_gaps: pacingPlan.compressedCount,
-          before: pacingPlan.before,
-          after: pacingPlan.after
-        };
-        job.writeJson(dir, 'audio_pacing.json', pausePacingReport);
-      }
-    } catch (err) {
-      console.warn(`[belgesel] ses duraksama sıkıştırma atlandı: ${String(err && err.message || '').slice(0, 140)}`);
-    }
-  }
+  // Birleşik ses (narration / narration-paced.mp3) zaten render öncesinde hazırlanıp sceneAudio ile hizalandı.
   let picture = joined;
   let cueShift = 0;
   // Yeşil ekranlı intro havuzu (therapy-intro, chaos-intro, epoch-intro) devre dışı;

@@ -2802,12 +2802,14 @@ const ClinicalStudySvg = ({ frame, fps, accent = '#10B981', secondary = '#F59E0B
   );
 };
 
-// 55) Uzun Süreli Deney Takvimi (60-Year Experiment Calendar / Decade Timeline)
-const CalendarYearsSvg = ({ frame, fps, accent = '#D97706', secondary = '#0EA5E9' }) => {
+// 55) Uzun Süreli Deney Takvimi (Multi-Year Experiment Calendar / Decade Timeline)
+const CalendarYearsSvg = ({ frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
   const t = frame / Math.max(1, fps);
   const pop = spring({ frame, fps, config: { damping: 13, stiffness: 145 } });
-  const yearsCount = Math.min(60, Math.max(1, Math.round(pop * 60)));
-  const flipLift = Math.sin(t * 4.5) * 4;
+  const explicitNum = Number(statNumber);
+  const hasExplicitNum = Number.isFinite(explicitNum) && explicitNum > 0;
+  const flipLift = Math.sin(t * 4.0) * 4;
+  const pulseDot = 0.72 + Math.sin(t * 5) * 0.28;
 
   return (
     <svg viewBox="20 10 380 260" width="100%" height="100%">
@@ -2822,16 +2824,42 @@ const CalendarYearsSvg = ({ frame, fps, accent = '#D97706', secondary = '#0EA5E9
         {[142, 202, 262].map((rx) => (
           <rect key={rx} x={rx - 7} y="18" width="14" height="32" rx="7" fill="#0F172A" stroke="#FFFFFF" strokeWidth="3" />
         ))}
-        {/* Ticking 60-year counter */}
+        {/* Kesin konuşulan yıl sayısı varsa doğrudan doğru sayıyı göster (21 gibi yanlış ara sayı ASLA gösterme);
+            yoksa animasyonlu takvim kareleri + onay işareti göster */}
         <g transform={`translate(0, ${flipLift.toFixed(1)})`}>
-          <text x="202" y="168" textAnchor="middle" fill="#0F172A" fontSize="82" fontWeight="900" fontFamily="Inter, Arial, sans-serif">
-            {yearsCount}
-          </text>
-          <text x="202" y="206" textAnchor="middle" fill={accent} fontSize="22" fontWeight="900" letterSpacing="4">
-            YEARS
-          </text>
+          {hasExplicitNum ? (
+            <>
+              <text x="202" y="168" textAnchor="middle" fill="#0F172A" fontSize="82" fontWeight="900" fontFamily="Inter, Arial, sans-serif">
+                {Math.round(explicitNum)}
+              </text>
+              <text x="202" y="206" textAnchor="middle" fill={accent} fontSize="22" fontWeight="900" letterSpacing="4">
+                YEARS
+              </text>
+            </>
+          ) : (
+            <>
+              {[0, 1, 2].map((row) => (
+                [0, 1, 2, 3].map((col) => {
+                  const idx = row * 4 + col;
+                  const active = idx <= Math.floor(((t * 4) % 12));
+                  return (
+                    <rect
+                      key={`${row}-${col}`}
+                      x={122 + col * 42}
+                      y={104 + row * 36}
+                      width="30"
+                      height="24"
+                      rx="7"
+                      fill={active ? accent : '#E2E8F0'}
+                      opacity={active ? pulseDot : 0.85}
+                    />
+                  );
+                })
+              ))}
+            </>
+          )}
         </g>
-        {/* Decade progress arc around right corner */}
+        {/* Decade progress clock around right corner */}
         <circle cx="316" cy="112" r="24" fill={secondary} stroke="#FFFFFF" strokeWidth="4" />
         <line x1="316" y1="112" x2="316" y2="96" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" />
         <line x1="316" y1="112" x2={(316 + Math.cos(t * 3) * 13).toFixed(1)} y2={(112 + Math.sin(t * 3) * 13).toFixed(1)} stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" />
@@ -2840,7 +2868,7 @@ const CalendarYearsSvg = ({ frame, fps, accent = '#D97706', secondary = '#0EA5E9
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses' }) => {
+export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null }) => {
   switch (motif) {
     case 'hand_joint':
       return <HandJointSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
@@ -2851,7 +2879,7 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
     case 'clinical_study':
       return <ClinicalStudySvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'calendar_years':
-      return <CalendarYearsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+      return <CalendarYearsSvg frame={frame} fps={fps} accent={accent} secondary={secondary} statNumber={statNumber} />;
     case 'octopus_creature':
       return <OctopusCreatureSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'three_hearts':
