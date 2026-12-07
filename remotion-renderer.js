@@ -343,6 +343,11 @@ function buildVisualBeatsForBlock(bodyText, tokens, durationInFrames, fps, prima
 }
 
 const GLOBAL_FRESH_SUBJECT_POOL = Object.freeze([
+  'goldfish_swim',
+  'goldfish_lever',
+  'fishbowl_vs_tank',
+  'calendar_timeline',
+  'crossed_timer',
   'hand_joint',
   'synovial_bubbles',
   'xray_compare',
@@ -704,18 +709,20 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       }
     }
 
-    // Tek sefer giriş kuralı: Aynı simge önceki blokta zaten girdiyse tekrar girip çıkma!
-    // Yalnızca konunun kendi domain havuzundan (ZERO off-topic!) taze görsel seçilir.
+    // Tek sefer giriş kuralı: Aynı simge aynı blokta veya hemen ardışık olarak tekrar etmesin.
+    // Uzmanlaşmış konularda (akvaryum/balık, tıbbi/eklem, deniz biyolojisi) ASLA GLOBAL_FRESH_SUBJECT_POOL'dan
+    // alakasız prizma/ampul/pusula/kitap/dişli çekme — yalnızca konunun kendi domain havuzunda kal!
     let alreadyOnStage = false;
+    const isSpecializedDomain = domainKey === 'aquatic_animal' || domainKey === 'medical_anatomy' || domainKey === 'marine_biology';
+    const isConcreteDomainMotif = isSpecializedDomain && domainSafePool.includes(subject);
     if (idx === 0 && prevBlockAnchor && prevBlockAnchor.visual_subject === subject) {
       alreadyOnStage = true;
-    } else if (globalSeen.has(subject) || blockUsedSubjects.has(subject) || subject === prevSubject) {
-      const freshCandidates = [
-        options.primaryMotif,
-        options.secondaryMotif,
-        ...domainSafePool,
-        ...GLOBAL_FRESH_SUBJECT_POOL
-      ].filter((m) => m && m !== 'smart_emblem' && m !== 'character' && !visualStoryboard.isSubjectOffTopicForDomain(m, cuePhrase, topicContext));
+    } else if (blockUsedSubjects.has(subject) || subject === prevSubject || (globalSeen.has(subject) && !isConcreteDomainMotif)) {
+      const candidatePool = isSpecializedDomain
+        ? [options.primaryMotif, options.secondaryMotif, ...domainSafePool]
+        : [options.primaryMotif, options.secondaryMotif, ...domainSafePool, ...GLOBAL_FRESH_SUBJECT_POOL];
+      const freshCandidates = candidatePool
+        .filter((m) => m && m !== 'smart_emblem' && m !== 'character' && !visualStoryboard.isSubjectOffTopicForDomain(m, cuePhrase, topicContext));
       const unseenGlobal = freshCandidates.find((m) => !globalSeen.has(m) && !blockUsedSubjects.has(m) && m !== prevSubject);
       const unseenBlock = freshCandidates.find((m) => !blockUsedSubjects.has(m) && m !== prevSubject);
       subject = unseenGlobal || unseenBlock || subject;
@@ -1283,11 +1290,16 @@ function buildRemotionProps(storyboard, opts) {
     const hookVisual = String(options.hookVisual || alignedSb.hook_visual || storyboard.hook_visual || '').trim();
     const cfg = options.docConfig || docConfig.loadDocConfig();
     const dataVisualsOn = options.dataVisuals !== undefined ? Boolean(options.dataVisuals) : cfg.data_visuals;
+    const blockVisualHintForTimeline = [
+      b.visual_goal || origBlock.visual_goal || '',
+      b.director_note || origBlock.director_note || '',
+      Array.isArray(b.elements) ? b.elements.map((e) => (e && e.name) || '').join(' ') : ''
+    ].filter(Boolean).join(' ');
     const instantVisuals = buildInstantVisualTimeline(rawInstantCues, tokens, durationInFrames, fps, {
       blockIndex: idx,
       isLastBlock: isLast,
       bodyText,
-      topicContext: fullNarrationContext,
+      topicContext: `${blockVisualHintForTimeline} ${fullNarrationContext}`.trim(),
       primaryMotif: primaryObject,
       secondaryMotif: (illustrations[1] && illustrations[1].motif) || artScene.support_motif || '',
       accent: sceneAccent,

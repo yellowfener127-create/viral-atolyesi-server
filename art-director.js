@@ -852,6 +852,11 @@ function inferCalloutBadge(text, index, total, lang) {
 
 function inferRichMotifFromText(text) {
   const blob = String(text || '').toLowerCase();
+  if (/\b(goldfish_lever|goldfish.*lever|underwater.*lever|push\s+a\s+lever)\b|balık.*kaldıraç/i.test(blob)) return 'goldfish_lever';
+  if (/\b(fishbowl_vs_tank|cramped\s+fishbowl|small\s+bowl.*wide\s+tank|fishbowl|aquarium)\b|fanus|akvaryum/i.test(blob)) return 'fishbowl_vs_tank';
+  if (/\b(calendar_timeline|calendar\s+timeline|months?\s+of\s+memory|five\s+months)\b|beş\s+ay|aylarca/i.test(blob)) return 'calendar_timeline';
+  if (/\b(crossed_timer|three[- ]?second|3[- ]?second)\b|üç\s+saniye/i.test(blob)) return 'crossed_timer';
+  if (/\b(goldfish)\b|japon\s+balı/i.test(blob)) return 'goldfish_swim';
   if (/\b(x[- ]?ray|radiograph|scan|scans|left\s+and\s+right\s+hand|both\s+hands|identical\s+joints)\b|röntgen|tarama|sol.*sağ\s+el/i.test(blob)) return 'xray_compare';
   if (/\b(synovial|joint\s+fluid|gas\s+bubbles?|nitrogen|cavitation|cartilage)\b|sinovyal|eklem\s+sıvı|gaz\s+kabarcı/i.test(blob)) return 'synovial_bubbles';
   if (/\b(knuckle|knuckles|left\s+hand|right\s+hand|cracked\s+only|arthritis|grinding\s+bones|joint|joints)\b|parmak\s+çıtlat|el\s+eklem|kireçlenme/i.test(blob)) return 'hand_joint';

@@ -518,8 +518,12 @@ export const StepsVisual = ({ data = {}, frame, fps, accent, secondary, hlBg, is
  */
 export const BeforeAfterVisual = ({ data = {}, frame, fps, accent, secondary, hlBg, isDark }) => {
   const pop = spring({ frame: Math.max(0, frame), fps, config: { damping: 15, stiffness: 170 } });
-  const before = data.before || { label: 'BEFORE', value: 'DRAINED' };
-  const after = data.after || { label: 'AFTER', value: 'RESET' };
+  const before = typeof data.before === 'string'
+    ? { label: 'MYTH', value: data.before }
+    : (data.before || { label: 'BEFORE', value: 'CLAIM' });
+  const after = typeof data.after === 'string'
+    ? { label: 'FACT', value: data.after }
+    : (data.after || { label: 'AFTER', value: 'TRUTH' });
   const fg = isDark ? '#F8FAFC' : '#0F172A';
   const boxBg = isDark ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.94)';
 
@@ -542,8 +546,8 @@ export const BeforeAfterVisual = ({ data = {}, frame, fps, accent, secondary, hl
         <div style={{ fontSize: safeLabelSize(44), fontWeight: 900, color: accent, textTransform: 'uppercase' }}>
           {clampMaxTwoWords(before.label || 'BEFORE')}
         </div>
-        <div style={{ fontSize: fitWordFontPx(clampMaxTwoWords(before.value || 'OLD WAY'), 350, safeLabelSize(64), MIN_CANVAS_LABEL_FONT_PX), fontWeight: 900, color: fg, textAlign: 'center', lineHeight: 1.08, maxWidth: '100%', ...NO_BREAK_STYLE }}>
-          {clampMaxTwoWords(before.value || 'OLD WAY')}
+        <div style={{ fontSize: fitWordFontPx(clampMaxTwoWords(before.value || ''), 350, safeLabelSize(64), MIN_CANVAS_LABEL_FONT_PX), fontWeight: 900, color: fg, textAlign: 'center', lineHeight: 1.08, maxWidth: '100%', ...NO_BREAK_STYLE }}>
+          {clampMaxTwoWords(before.value || '')}
         </div>
       </div>
 
@@ -565,8 +569,8 @@ export const BeforeAfterVisual = ({ data = {}, frame, fps, accent, secondary, hl
         <div style={{ fontSize: safeLabelSize(44), fontWeight: 900, color: hlBg || secondary, textTransform: 'uppercase', ...NO_BREAK_STYLE }}>
           {clampMaxTwoWords(after.label || 'AFTER')}
         </div>
-        <div style={{ fontSize: fitWordFontPx(clampMaxTwoWords(after.value || 'NEW WAY'), 350, safeLabelSize(64), MIN_CANVAS_LABEL_FONT_PX), fontWeight: 900, color: hlBg || secondary, textAlign: 'center', lineHeight: 1.08, maxWidth: '100%', ...NO_BREAK_STYLE }}>
-          {clampMaxTwoWords(after.value || 'NEW WAY')}
+        <div style={{ fontSize: fitWordFontPx(clampMaxTwoWords(after.value || ''), 350, safeLabelSize(64), MIN_CANVAS_LABEL_FONT_PX), fontWeight: 900, color: hlBg || secondary, textAlign: 'center', lineHeight: 1.08, maxWidth: '100%', ...NO_BREAK_STYLE }}>
+          {clampMaxTwoWords(after.value || '')}
         </div>
       </div>
     </div>

@@ -2868,8 +2868,308 @@ const CalendarYearsSvg = ({ frame, fps, accent = '#D97706', secondary = '#0EA5E9
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null }) => {
+// 56) Yüzen Japon Balığı (Goldfish Swimming in Water with Rising Bubbles)
+const GoldfishSwimSvg = ({ frame, fps, accent = '#F97316', secondary = '#0EA5E9' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 150 } });
+  const swimX = Math.sin(t * 2.2) * 14;
+  const swimY = Math.cos(t * 2.8) * 9;
+  const tailWag = Math.sin(t * 7.5) * 14;
+
+  return (
+    <svg viewBox="16 10 388 260" width="100%" height="100%">
+      {/* Clean water halo */}
+      <ellipse cx="210" cy="144" rx="168" ry="104" fill={secondary} opacity="0.16" />
+      <path d={`M 36 ${212 + Math.sin(t * 2.5) * 5} Q 124 196 210 212 T 384 ${212 - Math.sin(t * 2.5) * 5}`} fill="none" stroke={secondary} strokeWidth="4" opacity="0.45" />
+      {/* Animated goldfish */}
+      <g transform={`translate(${(210 + swimX).toFixed(1)} ${(140 + swimY).toFixed(1)}) scale(${(0.86 + 0.14 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Flowing fan tail */}
+        <g transform={`rotate(${tailWag.toFixed(1)} 136 142)`}>
+          <path d="M 136 142 C 98 106 72 86 64 114 C 76 130 82 140 82 142 C 82 144 76 156 64 172 C 74 198 100 178 136 142 Z" fill="#FB923C" stroke="#EA580C" strokeWidth="4" strokeLinejoin="round" />
+        </g>
+        {/* Dorsal fin */}
+        <path d="M 176 96 C 194 64 236 66 250 96 Z" fill="#FDBA74" stroke="#EA580C" strokeWidth="3.5" strokeLinejoin="round" />
+        {/* Lower fin */}
+        <path d="M 192 178 C 204 202 228 202 238 178 Z" fill="#FDBA74" stroke="#EA580C" strokeWidth="3.5" strokeLinejoin="round" />
+        {/* Plump goldfish body */}
+        <ellipse cx="222" cy="140" rx="92" ry="52" fill="#F97316" stroke="#C2410C" strokeWidth="5" />
+        {/* Belly shimmer */}
+        <path d="M 164 156 Q 222 184 282 156" fill="none" stroke="#FEF3C7" strokeWidth="8" strokeLinecap="round" opacity="0.72" />
+        {/* Gill curve */}
+        <path d="M 262 114 Q 248 140 262 164" fill="none" stroke="#C2410C" strokeWidth="4.5" strokeLinecap="round" />
+        {/* Expressive eye */}
+        <circle cx="282" cy="128" r="13" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3" />
+        <circle cx="285" cy="128" r="6.5" fill="#0F172A" />
+        <circle cx="288" cy="125" r="2.5" fill="#FFFFFF" />
+      </g>
+      {/* Rising air bubbles */}
+      {[0, 1, 2, 3].map((b) => {
+        const bx = 326 + (b % 2) * 20;
+        const by = 148 - ((t * 52 + b * 34) % 120);
+        return <circle key={b} cx={bx} cy={by.toFixed(1)} r={5 + (b % 3) * 2.5} fill="#E0F2FE" stroke={secondary} strokeWidth="2.5" opacity="0.88" />;
+      })}
+    </svg>
+  );
+};
+
+// 57) Japon Balığı & Kaldıraç Deneyi (Goldfish Pushing Underwater Experimental Lever + Sound Cue)
+const GoldfishLeverSvg = ({ frame, fps, accent = '#D97706', secondary = '#0EA5E9' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 150 } });
+  const pushCycle = Math.max(0, Math.sin(t * 3.0));
+  const fishPushX = pushCycle * 22;
+  const leverTilt = -18 + pushCycle * 34;
+  const waveProg = (t * 1.4) % 1;
+
+  return (
+    <svg viewBox="16 10 388 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Laboratory aquarium frame */}
+        <rect x="28" y="30" width="364" height="218" rx="26" fill="#E0F2FE" fillOpacity="0.45" stroke={secondary} strokeWidth="5" />
+        {/* Water surface wave */}
+        <path d={`M 32 68 Q 120 ${58 + Math.sin(t * 3) * 5} 210 68 T 388 68`} fill="none" stroke={secondary} strokeWidth="4" opacity="0.7" />
+
+        {/* Sound-wave cue speaker top-right */}
+        <rect x="316" y="42" width="52" height="36" rx="10" fill="#0F172A" stroke={accent} strokeWidth="3.5" />
+        {[0, 1, 2].map((w) => (
+          <path
+            key={w}
+            d={`M ${308 - w * 14} ${50 - w * 4} Q ${296 - w * 14} 60 ${308 - w * 14} ${70 + w * 4}`}
+            fill="none"
+            stroke={accent}
+            strokeWidth="4"
+            strokeLinecap="round"
+            opacity={Math.max(0.2, 1 - ((waveProg + w * 0.25) % 1))}
+          />
+        ))}
+
+        {/* Underwater lever mechanism mounted on right wall */}
+        <rect x="292" y="138" width="84" height="26" rx="12" fill="#334155" stroke="#0F172A" strokeWidth="3.5" />
+        <g transform={`rotate(${leverTilt.toFixed(1)} 304 151)`}>
+          <line x1="304" y1="151" x2="246" y2="118" stroke="#475569" strokeWidth="10" strokeLinecap="round" />
+          <circle cx="244" cy="116" r="15" fill={pushCycle > 0.45 ? '#10B981' : accent} stroke="#FFFFFF" strokeWidth="3.5" />
+        </g>
+        {/* Food reward pellet dropping when lever pressed */}
+        {pushCycle > 0.35 && (
+          <circle cx="260" cy={(84 + pushCycle * 34).toFixed(1)} r="8" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="2.5" />
+        )}
+
+        {/* Goldfish swimming right to press the lever */}
+        <g transform={`translate(${fishPushX.toFixed(1)} 0)`}>
+          <path d="M 104 148 C 74 120 56 108 52 130 C 62 142 66 148 66 148 C 66 148 62 156 52 168 C 58 190 76 176 104 148 Z" fill="#FB923C" stroke="#C2410C" strokeWidth="3.5" />
+          <ellipse cx="164" cy="148" rx="64" ry="38" fill="#F97316" stroke="#C2410C" strokeWidth="4.5" />
+          <path d="M 134 114 C 148 92 178 92 188 114 Z" fill="#FDBA74" stroke="#C2410C" strokeWidth="3" />
+          <circle cx="204" cy="140" r="9.5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.5" />
+          <circle cx="206" cy="140" r="4.8" fill="#0F172A" />
+        </g>
+
+        {/* Crisp label at bottom */}
+        <rect x="116" y="206" width="188" height="32" rx="16" fill="#0F172A" />
+        <text x="210" y="228" textAnchor="middle" fill="#FFFFFF" fontSize="16" fontWeight="900" letterSpacing="1.5">LEVER + SOUND</text>
+      </g>
+    </svg>
+  );
+};
+
+// 58) Küçük Fanus vs. Geniş Akvaryum (Cramped Small Fishbowl vs. Spacious Aquarium Tank)
+const FishbowlVsTankSvg = ({ frame, fps, accent = '#D97706', secondary = '#0EA5E9' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 145 } });
+  const swim = Math.sin(t * 2.6) * 26;
+
+  return (
+    <svg viewBox="16 10 388 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Left: Cramped small fishbowl */}
+        <g>
+          <circle cx="98" cy="148" r="62" fill="#E0F2FE" fillOpacity="0.6" stroke="#EF4444" strokeWidth="5" />
+          <ellipse cx="98" cy="92" rx="34" ry="9" fill="#FFFFFF" stroke="#EF4444" strokeWidth="4" />
+          <path d="M 46 150 Q 98 142 150 150 A 60 60 0 0 1 46 150 Z" fill={secondary} opacity="0.28" />
+          {/* Cramped tiny fish */}
+          <ellipse cx="102" cy="154" rx="22" ry="13" fill="#F97316" stroke="#C2410C" strokeWidth="3" />
+          <polygon points="78,154 64,144 64,164" fill="#FB923C" />
+          <circle cx="114" cy="151" r="3.5" fill="#0F172A" />
+          {/* Red X badge */}
+          <circle cx="144" cy="96" r="18" fill="#EF4444" stroke="#FFFFFF" strokeWidth="3.5" />
+          <line x1="136" y1="88" x2="152" y2="104" stroke="#FFFFFF" strokeWidth="4.5" strokeLinecap="round" />
+          <line x1="152" y1="88" x2="136" y2="104" stroke="#FFFFFF" strokeWidth="4.5" strokeLinecap="round" />
+          <text x="98" y="236" textAnchor="middle" fill="#EF4444" fontSize="18" fontWeight="900">BOWL</text>
+        </g>
+
+        {/* Right: Wide spacious aquarium tank */}
+        <g>
+          <rect x="190" y="76" width="200" height="134" rx="20" fill="#E0F2FE" fillOpacity="0.65" stroke="#10B981" strokeWidth="5" />
+          {/* Aquatic plants */}
+          <path d="M 218 206 Q 210 172 224 148" fill="none" stroke="#10B981" strokeWidth="7" strokeLinecap="round" />
+          <path d="M 232 206 Q 242 178 234 158" fill="none" stroke="#059669" strokeWidth="6" strokeLinecap="round" />
+          <path d="M 358 206 Q 366 174 352 150" fill="none" stroke="#10B981" strokeWidth="7" strokeLinecap="round" />
+          {/* Freely swimming happy goldfish */}
+          <g transform={`translate(${swim.toFixed(1)} ${(Math.cos(t * 3) * 6).toFixed(1)})`}>
+            <polygon points="262,138 242,124 242,152" fill="#FB923C" />
+            <ellipse cx="290" cy="138" rx="30" ry="18" fill="#F97316" stroke="#C2410C" strokeWidth="3.5" />
+            <circle cx="308" cy="134" r="4.5" fill="#FFFFFF" />
+            <circle cx="309" cy="134" r="2.3" fill="#0F172A" />
+          </g>
+          {/* Green checkmark badge */}
+          <circle cx="378" cy="84" r="18" fill="#10B981" stroke="#FFFFFF" strokeWidth="3.5" />
+          <path d="M 369 84 L 376 91 L 388 77" fill="none" stroke="#FFFFFF" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+          <text x="290" y="236" textAnchor="middle" fill="#10B981" fontSize="18" fontWeight="900">WIDE TANK</text>
+        </g>
+      </g>
+    </svg>
+  );
+};
+
+// 59) Aylık Takvim Zaman Çizelgesi (Multi-Month Calendar Timeline — e.g. 5 Months of Memory)
+const CalendarTimelineSvg = ({ frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 145 } });
+  const months = [1, 2, 3, 4, 5];
+  const progress = Math.min(1, pop * 0.92 + Math.sin(t * 2) * 0.04);
+  const explicitNum = Number(statNumber);
+  const badgeText = (Number.isFinite(explicitNum) && explicitNum >= 2 && explicitNum <= 24)
+    ? `${Math.round(explicitNum)} MONTHS`
+    : 'MONTHS';
+
+  return (
+    <svg viewBox="16 10 388 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Timeline track */}
+        <rect x="40" y="132" width="340" height="14" rx="7" fill="#E2E8F0" />
+        <rect x="40" y="132" width={(340 * progress).toFixed(1)} height="14" rx="7" fill={accent} />
+        {/* 5 Calendar page nodes along the timeline */}
+        {months.map((m, idx) => {
+          const cx = 62 + idx * 74;
+          const active = progress >= idx / 4.5;
+          return (
+            <g key={m} transform={`translate(0, ${(active ? -6 : 0).toFixed(1)})`}>
+              <rect x={cx - 26} y="66" width="52" height="56" rx="12" fill="#FFFFFF" stroke={active ? accent : '#94A3B8'} strokeWidth="4" />
+              <rect x={cx - 26} y="66" width="52" height="18" rx="8" fill={active ? accent : '#94A3B8'} />
+              <text x={cx} y="109" textAnchor="middle" fill="#0F172A" fontSize="24" fontWeight="900">{`M${m}`}</text>
+              <circle cx={cx} cy="139" r="10" fill={active ? secondary : '#CBD5E1'} stroke="#FFFFFF" strokeWidth="3" />
+            </g>
+          );
+        })}
+        {/* Clean bottom summary pill */}
+        <rect x="112" y="176" width="196" height="46" rx="23" fill={accent} />
+        <text x="210" y="206" textAnchor="middle" fill="#FFFFFF" fontSize="22" fontWeight="900" letterSpacing="2">{badgeText}</text>
+      </g>
+    </svg>
+  );
+};
+
+// 60) Üzeri Çizili 3 Saniye Sayacı (Crossed-Out 3-Second Myth Timer)
+const CrossedTimerSvg = ({ frame, fps, accent = '#D97706', secondary = '#EF4444', statNumber = null }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 155 } });
+  const slashProg = spring({ frame: Math.max(0, frame - 8), fps, config: { damping: 14, stiffness: 175 } });
+  const secVal = (Number.isFinite(Number(statNumber)) && Number(statNumber) > 0 && Number(statNumber) <= 30)
+    ? Math.round(Number(statNumber))
+    : 3;
+
+  return (
+    <svg viewBox="16 10 388 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.86 + 0.14 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Stopwatch crown */}
+        <rect x="188" y="18" width="44" height="18" rx="8" fill="#0F172A" />
+        <rect x="203" y="34" width="14" height="14" fill="#475569" />
+        {/* Stopwatch dial */}
+        <circle cx="210" cy="144" r="96" fill="#FFFFFF" stroke="#0F172A" strokeWidth="7" />
+        <circle cx="210" cy="144" r="80" fill="none" stroke={accent} strokeWidth="5" strokeDasharray="12 10" transform={`rotate(${(t * 28).toFixed(1)} 210 144)`} />
+        {/* Exact seconds text (e.g. 3 SEC) */}
+        <text x="210" y="156" textAnchor="middle" fill="#0F172A" fontSize="66" fontWeight="900">{secVal}</text>
+        <text x="210" y="190" textAnchor="middle" fill="#64748B" fontSize="22" fontWeight="900" letterSpacing="3">SEC</text>
+        {/* Bold animated red cross-out slash debunking the timer */}
+        <line
+          x1="120"
+          y1="62"
+          x2={(120 + 180 * slashProg).toFixed(1)}
+          y2={(62 + 166 * slashProg).toFixed(1)}
+          stroke="#EF4444"
+          strokeWidth="14"
+          strokeLinecap="round"
+        />
+        <line
+          x1="300"
+          y1="62"
+          x2={(300 - 180 * slashProg).toFixed(1)}
+          y2={(62 + 166 * slashProg).toFixed(1)}
+          stroke="#EF4444"
+          strokeWidth="14"
+          strokeLinecap="round"
+        />
+      </g>
+    </svg>
+  );
+};
+
+// Dinamik konu görseli: Bilinmeyen/yeni Gemini öğelerinde asla sabit prizma/dişli/pusula çizmez;
+// sahnenin gerçek öğesini/hedefini okuyup temiz animasyonlu görsel sahne oluşturur.
+const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
+  const combined = `${motif || ''} ${visualGoal || ''} ${subjectLabel || ''}`.toLowerCase();
+  // Önce yeni veya birleşik Gemini isimlerini somut çizimlere yönlendir (örn. "goldfish_lever", "small_bowl_vs_tank")
+  if (/(goldfish|fish).*lever|lever.*(goldfish|fish)|underwater.*lever/i.test(combined)) {
+    return <GoldfishLeverSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/(fishbowl|small\s+bowl).*(tank|aquarium)|cramped.*bowl|bowl.*wide\s+tank/i.test(combined)) {
+    return <FishbowlVsTankSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/calendar.*(timeline|month)|months?\s+of\s+memory|five\s+months/i.test(combined)) {
+    return <CalendarTimelineSvg frame={frame} fps={fps} accent={accent} secondary={secondary} statNumber={statNumber} />;
+  }
+  if (/crossed.*timer|3[- ]?second|three[- ]?second/i.test(combined)) {
+    return <CrossedTimerSvg frame={frame} fps={fps} accent={accent} secondary={secondary} statNumber={statNumber} />;
+  }
+  if (/goldfish|fishbowl|aquarium/i.test(combined)) {
+    return <GoldfishSwimSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/x[- ]?ray|radiograph/i.test(combined)) {
+    return <XrayCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/synovial|joint\s+fluid|gas\s+bubble/i.test(combined)) {
+    return <SynovialBubblesSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/hand|knuckle|arthritis/i.test(combined)) {
+    return <HandJointSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 165 } });
+  const rawLabel = String(subjectLabel || motif || 'SCENE')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 26)
+    .toUpperCase();
+  const fontSize = Math.max(20, Math.min(34, Math.floor(290 / Math.max(6, rawLabel.length * 0.62))));
+
+  return (
+    <svg viewBox="20 10 380 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        <rect x="44" y="42" width="332" height="196" rx="34" fill="#FFFFFF" stroke={accent} strokeWidth="5" />
+        <circle cx="210" cy="112" r={(34 + Math.sin(t * 3) * 4).toFixed(1)} fill={accent} opacity="0.16" />
+        <circle cx="210" cy="112" r="20" fill={accent} />
+        <circle cx="210" cy="112" r="8" fill="#FFFFFF" />
+        <text x="210" y="186" textAnchor="middle" fill="#0F172A" fontSize={fontSize} fontWeight="900" letterSpacing="1.5">
+          {rawLabel}
+        </text>
+      </g>
+    </svg>
+  );
+};
+
+export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '' }) => {
   switch (motif) {
+    case 'goldfish_swim':
+      return <GoldfishSwimSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'goldfish_lever':
+      return <GoldfishLeverSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'fishbowl_vs_tank':
+      return <FishbowlVsTankSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'calendar_timeline':
+      return <CalendarTimelineSvg frame={frame} fps={fps} accent={accent} secondary={secondary} statNumber={statNumber} />;
+    case 'crossed_timer':
+      return <CrossedTimerSvg frame={frame} fps={fps} accent={accent} secondary={secondary} statNumber={statNumber} />;
     case 'hand_joint':
       return <HandJointSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'synovial_bubbles':
@@ -2981,6 +3281,17 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
     case 'badge':
       return <BadgeSvg frame={frame} fps={fps} accent={accent} />;
     default:
-      return <PrismLightSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+      return (
+        <DynamicTopicVisualSvg
+          motif={motif}
+          visualGoal={visualGoal}
+          subjectLabel={subjectLabel}
+          frame={frame}
+          fps={fps}
+          accent={accent}
+          secondary={secondary}
+          statNumber={statNumber}
+        />
+      );
   }
 };

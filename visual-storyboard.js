@@ -89,6 +89,11 @@ const INSTANT_POSITIONS = Object.freeze([
 ]);
 
 const INSTANT_VISUAL_SUBJECTS = Object.freeze([
+  'goldfish_swim',
+  'goldfish_lever',
+  'fishbowl_vs_tank',
+  'calendar_timeline',
+  'crossed_timer',
   'hand_joint',
   'synovial_bubbles',
   'xray_compare',
@@ -157,10 +162,11 @@ function sanitizeMetaLabel(raw) {
 }
 
 const DOMAIN_SAFE_FALLBACKS = Object.freeze({
+  aquatic_animal: ['goldfish_swim', 'goldfish_lever', 'fishbowl_vs_tank', 'calendar_timeline', 'crossed_timer', 'sound_waves', 'clinical_study'],
   medical_anatomy: ['hand_joint', 'synovial_bubbles', 'xray_compare', 'clinical_study', 'calendar_years', 'heart_pulse', 'shield_protect', 'comparison_bars'],
   marine_biology: ['octopus_creature', 'three_hearts', 'gills_ocean', 'tentacle_neurons', 'ocean_deep', 'dna_evolution', 'heart_pulse', 'nerve_signal'],
   human_biology: ['brain_signal', 'heart_pulse', 'nerve_signal', 'breath_lungs', 'dna_evolution', 'battery_charge', 'shield_protect', 'scale_balance'],
-  nature_science: ['dna_evolution', 'seed_sprout', 'water_molecule', 'ocean_deep', 'shield_protect', 'bee_honey', 'honeycomb', 'eye_perception'],
+  nature_science: ['dna_evolution', 'seed_sprout', 'water_molecule', 'ocean_deep', 'clinical_study', 'process_timeline', 'eye_perception', 'comparison_bars'],
   psychology_mind: ['brain_signal', 'nerve_signal', 'eye_perception', 'battery_charge', 'mirror_reflection', 'scale_balance', 'magnet_focus', 'puzzle_connect'],
   communication_social: ['word_speech', 'sound_waves', 'eye_perception', 'puzzle_connect', 'scale_balance', 'versus_split', 'lightbulb', 'arrow'],
   space_physics: ['cosmos_space', 'prism_light', 'nerve_signal', 'clock_anim', 'compass_map', 'scale_balance', 'gauge_counter', 'arrow'],
@@ -186,15 +192,23 @@ const STRICT_LITERAL_SUBJECT_TRIGGERS = Object.freeze({
   three_hearts: /\b(three\s+hearts?|3\s+hearts?|branchial|systemic\s+heart|octopus|cephalopod)\b|üç\s+kalp|3\s+kalp|ahtapot/i,
   gills_ocean: /\b(gill|gills|underwater|aquatic|marine|fish|octopus|shark|ocean\s+breath)\b|solungaç|deniz\s+altı|ahtapot/i,
   tentacle_neurons: /\b(tentacle|arms?\s+(?:think|brain|neuron|nerve)|mini[- ]brains?|distributed\s+(?:brain|nerv|neuron)|octopus)\b|dokunaç|kollarındaki\s+sinir|ahtapot/i,
+  goldfish_swim: /\b(goldfish|fish|fishbowl|aquarium|tank|pet\s+fish|swim|swimming)\b|japon\s+balı|balık|fanus|akvaryum/i,
+  goldfish_lever: /\b(goldfish|fish|lever|push|press|train|trained|sound\s+cue|experiment|reward)\b|japon\s+balı|balık|kaldıraç|deney/i,
+  fishbowl_vs_tank: /\b(fishbowl|bowl|tank|aquarium|cramped|tiny\s+bowl|wide\s+tank|goldfish)\b|fanus|akvaryum|dar\s+fanus/i,
+  calendar_timeline: /\b(calendar|timeline|months?|five\s+months|weeks?|memory|remember|recall|recalling|recalled|decades?|years?)\b|takvim|aylar|beş\s+ay|zaman\s+çizelge/i,
+  crossed_timer: /\b(three[- ]?second|3[- ]?second|seconds?|timer|stopwatch|myth|false)\b|üç\s+saniye|3\s+saniye|sayaç/i,
   hand_joint: /\b(hand|hands|knuckle|knuckles|finger|fingers|joint|joints|arthritis|crack|cracking|cracked|bone|bones)\b|el\b|parmak|eklem|kireçlenme|çıtlat/i,
   synovial_bubbles: /\b(synovial|joint\s+fluid|gas\s+bubbles?|nitrogen|cavitation|cartilage|fluid|bubbles?|knuckle|joint|pop)\b|sinovyal|eklem\s+sıvı|gaz\s+kabarcı|kabarcık|kıkırdak/i,
-  xray_compare: /\b(x[- ]?ray|radiograph|scan|left\s+hand|right\s+hand|both\s+hands|arthritis|bone|bones|joint|joints|identical|no\s+difference)\b|röntgen|tarama|sol\s+el|sağ\s+el|eklem/i,
-  clinical_study: /\b(doctor|medical|clinical|study|studies|research|experiment|trial|evidence|ig\s+nobel|hospital|patient|scientist)\b|doktor|tıbbi|klinik|araştırma|deney|kanıt/i,
+  xray_compare: /\b(x[- ]?ray|radiograph|scan|scans|left\s+hand|right\s+hand|both\s+hands|arthritis|bone|bones|joint|joints|identical|no\s+difference)\b|röntgen|tarama|sol\s+el|sağ\s+el|eklem/i,
+  clinical_study: /\b(doctor|medical|clinical|study|studies|research|experiment|experiments|scientists?|science|trial|evidence|ig\s+nobel|hospital|patient)\b|doktor|tıbbi|klinik|araştırma|deney|bilim|kanıt/i,
   calendar_years: /\b(years?|decades?|sixty|60\s+years|lifetime|daily\s+for|calendar|long[- ]term|centur(?:y|ies))\b|yıl|on\s+yıl|altmış|60\s+yıl|takvim/i
 });
 
 function detectTopicDomain(text) {
   const s = String(text || '').toLowerCase();
+  if (/\b(goldfish|fishbowl|aquarium|fish\s+tank|cramped\s+fishbowl|goldfish\s+memory|three[- ]?second\s+memory)\b|japon\s+balı|fanus|akvaryum/i.test(s)) {
+    return 'aquatic_animal';
+  }
   if (/\b(octopus|octopuses|cephalopod|squid|tentacle|gill|gills|marine|ocean|deep\s+sea|underwater|whale|shark|coral|jellyfish|sea\s+creature|three\s+hearts)\b|ahtapot|solungaç|dokunaç|okyanus|derin\s+deniz|deniz\s+canlı/i.test(s)) {
     return 'marine_biology';
   }
@@ -234,6 +248,17 @@ function isSubjectOffTopicForDomain(subject, phrase, fullContext) {
     return true;
   }
   const domain = detectTopicDomain(fullContext || phrase);
+  if (domain === 'aquatic_animal') {
+    const offAquatic = [
+      'coffee_steam', 'cosmos_space', 'cold_splash', 'megaphone_voice', 'chess_strategy', 'money_growth',
+      'phone_screen', 'traffic_scene', 'sleep_moon', 'bee_honey', 'honeycomb', 'compass_map', 'mirror_reflection',
+      'seed_sprout', 'spark_gear', 'dna_evolution', 'shield_protect', 'prism_light', 'book_pages', 'lightbulb',
+      'brain_signal', 'eye_perception', 'ocean_deep', 'water_molecule', 'versus_split'
+    ];
+    if (offAquatic.includes(sub)) {
+      return !reqRe || !reqRe.test(combined);
+    }
+  }
   if (domain === 'marine_biology' || domain === 'medical_anatomy') {
     const offList = ['coffee_steam', 'cosmos_space', 'cold_splash', 'megaphone_voice', 'chess_strategy', 'money_growth', 'phone_screen', 'traffic_scene', 'sleep_moon', 'bee_honey', 'honeycomb', 'compass_map', 'mirror_reflection', 'seed_sprout', 'spark_gear'];
     if (offList.includes(sub)) {
@@ -1016,6 +1041,9 @@ function inferHookVisual(hookText, explicitHookVisual, topicContext) {
     return exp;
   }
   const s = fullCtx.toLowerCase();
+  if (/\b(goldfish_lever|goldfish.*lever|underwater.*lever)\b|kaldıraç.*balık|balık.*kaldıraç/i.test(s)) return 'goldfish_lever';
+  if (/\b(fishbowl_vs_tank|cramped\s+fishbowl|small\s+bowl.*wide\s+tank|bowl.*aquarium)\b|küçük\s+fanus.*akvaryum/i.test(s)) return 'fishbowl_vs_tank';
+  if (/\b(goldfish|fishbowl|aquarium)\b|japon\s+balı|fanus/i.test(s)) return 'goldfish_swim';
   if (/\b(x[- ]?ray|radiograph|left\s+and\s+right\s+hand|both\s+hands)\b|röntgen|sol.*sağ\s+el/i.test(s)) return 'xray_compare';
   if (/\b(synovial|joint\s+fluid|gas\s+bubbles?|cavitation)\b|sinovyal|gaz\s+kabarcı/i.test(s)) return 'synovial_bubbles';
   if (/\b(knuckle|knuckles|cracked\s+only\s+his\s+left\s+hand|arthritis|left\s+hand|joint\s+crack)\b|parmak\s+çıtlat|eklem\s+kireç/i.test(s)) return 'hand_joint';
@@ -1137,8 +1165,13 @@ function inferInstantSubject(phrase, fallbackPool, idx, prevSubject, topicContex
   const s = String(phrase || '').toLowerCase();
   const fullCtx = `${phrase || ''} ${topicContext || ''}`;
   let picked = '';
-  // 1) Somut tıbbi / anatomi / deney / deniz / biyoloji / evrim eşleşmeleri (alakasız sembollerden ÖNCE!)
-  if (/\b(x[- ]?ray|radiograph|scan|scans|left\s+and\s+right|both\s+hands|no\s+difference\s+in\s+arthritis|identical\s+joints)\b|röntgen|tarama|sol\s+ve\s+sağ\s+el/i.test(s)) picked = 'xray_compare';
+  // 1) Somut akvaryum/balık, tıbbi/anatomi, deney, deniz/biyoloji/evrim eşleşmeleri (alakasız sembollerden ÖNCE!)
+  if (/\b(goldfish_lever|push\s+a\s+lever|experimental\s+lever|underwater.*lever|lever\s+at\s+specific|pushing\s+a\s+lever|trained\s+goldfish)\b|kaldıraç.*balık|balık.*kaldıraç|kaldırac/i.test(s)) picked = 'goldfish_lever';
+  else if (/\b(fishbowl_vs_tank|cramped\s+fishbowl|small\s+bowl.*wide\s+tank|wide\s+tank|fishbowl|aquarium|tank)\b|fanus|akvaryum/i.test(s)) picked = 'fishbowl_vs_tank';
+  else if (/\b(calendar_timeline|calendar\s+timeline|five\s+months|for\s+months|months\s+later|months\s+of\s+memory|months)\b|beş\s+ay|aylarca|takvim/i.test(s)) picked = 'calendar_timeline';
+  else if (/\b(crossed_timer|crossed[- ]out.*timer|three[- ]?second|3[- ]?second)\b|üç\s+saniye|3\s+saniye/i.test(s)) picked = 'crossed_timer';
+  else if (/\b(goldfish|happy\s+goldfish|goldfish\s+swimming|pet\s+fish)\b|japon\s+balı/i.test(s)) picked = 'goldfish_swim';
+  else if (/\b(x[- ]?ray|radiograph|scan|scans|left\s+and\s+right|both\s+hands|no\s+difference\s+in\s+arthritis|identical\s+joints)\b|röntgen|tarama|sol\s+ve\s+sağ\s+el/i.test(s)) picked = 'xray_compare';
   else if (/\b(synovial|joint\s+fluid|gas\s+bubbles?|bubbles?\s+form|nitrogen|cavitation|pop\s+comes\s+from|cartilage)\b|sinovyal|eklem\s+sıvı|gaz\s+kabarcı|kabarcık/i.test(s)) picked = 'synovial_bubbles';
   else if (/\b(knuckle|knuckles|left\s+hand|right\s+hand|cracked|cracking|hand\s+anatomy|arthritis|grinding\s+bones|joint|joints)\b|parmak\s+çıtlat|el\s+eklem|eklem|kireçlenme/i.test(s)) picked = 'hand_joint';
   else if (/\b(sixty\s+years|60\s+years|every\s+day\s+for|decades?|long[- ]term\s+experiment|years?\s+later|calendar)\b|60\s+yıl|altmış\s+yıl|on\s+yıl|takvim/i.test(s)) picked = 'calendar_years';
@@ -1189,11 +1222,13 @@ function inferInstantSubject(phrase, fallbackPool, idx, prevSubject, topicContex
 
   if (picked && picked !== prevSubject && !isSubjectOffTopicForDomain(picked, phrase, fullCtx)) return picked;
   const domain = detectTopicDomain(fullCtx);
-  const domainPool = DOMAIN_SAFE_FALLBACKS[domain] || DOMAIN_SAFE_FALLBACKS.general_editorial;
+  const rawDomainPool = DOMAIN_SAFE_FALLBACKS[domain] || DOMAIN_SAFE_FALLBACKS.general_editorial;
+  const domainPool = rawDomainPool.filter((cand) => !isSubjectOffTopicForDomain(cand, phrase, fullCtx));
+  const safeDomainPool = domainPool.length ? domainPool : rawDomainPool;
   const pool = (fallbackPool && fallbackPool.length)
     ? fallbackPool.filter((cand) => !isSubjectOffTopicForDomain(cand, phrase, fullCtx))
-    : domainPool;
-  const effectivePool = pool.length ? pool : domainPool;
+    : safeDomainPool;
+  const effectivePool = pool.length ? pool : safeDomainPool;
   for (let offset = 0; offset < effectivePool.length; offset++) {
     const cand = effectivePool[(idx + offset) % effectivePool.length];
     if (cand && cand !== prevSubject) return cand;
@@ -1235,6 +1270,11 @@ function buildLocalInstantVisuals(block, lang, opts) {
   const isFirstBlock = Number(block.index) === 0;
   const isLastBlock = Boolean(options.isLastBlock);
   const spoken = String(block.spoken_segment || (block.text_layers && block.text_layers.spoken_line) || '').replace(/\s+/g, ' ').trim();
+  const blockVisualHints = [
+    block.visual_goal || '',
+    block.director_note || '',
+    Array.isArray(block.elements) ? block.elements.map((e) => (e && e.name) || '').join(' ') : ''
+  ].filter(Boolean).join(' ');
   const words = spoken.split(/\s+/).filter(Boolean);
   const cueCount = Math.max(3, Math.min(4, Math.ceil(words.length / 4)));
   const perCue = Math.max(1, Math.ceil(words.length / cueCount));
@@ -1263,9 +1303,9 @@ function buildLocalInstantVisuals(block, lang, opts) {
     let visualType = 'svg_metaphor';
     let visualData = null;
     let triggerPhrase = phrase.slice(0, 48);
-    let subject = (isFirstBlock && i === 0 && hookVisual && !isSubjectOffTopicForDomain(hookVisual, phrase, options.topicContext || spoken))
+    let subject = (isFirstBlock && i === 0 && hookVisual && !isSubjectOffTopicForDomain(hookVisual, `${phrase} ${blockVisualHints}`, options.topicContext || spoken))
       ? hookVisual
-      : inferInstantSubject(phrase, null, (Number(block.index) || 0) * 3 + i, prevSubject, options.topicContext || spoken);
+      : inferInstantSubject(i === 0 ? `${blockVisualHints} ${phrase}` : phrase, null, (Number(block.index) || 0) * 3 + i, prevSubject, `${blockVisualHints} ${options.topicContext || spoken}`);
 
     // 1) A/B experiment / two-version request bubbles
     if (hasAbStudy && !emittedAb && (i === 1 || (i === 0 && spokenNums.length < 2))) {
@@ -1369,13 +1409,22 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
     const phrase = String(item.trigger_phrase || '').replace(/\s+/g, ' ').trim().slice(0, 60) || (fb[i] && fb[i].trigger_phrase) || '';
     const fullCtx = `${phrase} ${blockVisualHints} ${options.topicContext || block.spoken_segment || ''}`;
     const rawSubj = String(item.visual_subject || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-    const inferredConcrete = inferInstantSubject(`${phrase} ${i === 0 ? blockVisualHints : ''}`, null, i, prevSubject, options.topicContext || block.spoken_segment || '');
-    const isGenericFiller = ['prism_light', 'compass_map', 'mirror_reflection', 'seed_sprout', 'spark_gear'].includes(rawSubj);
-    const hasSpecializedConcrete = ['hand_joint', 'synovial_bubbles', 'xray_compare', 'clinical_study', 'calendar_years', 'octopus_creature', 'three_hearts', 'gills_ocean', 'tentacle_neurons', 'dna_evolution', 'ocean_deep'].includes(inferredConcrete);
-    const isValidRaw = INSTANT_VISUAL_SUBJECTS.includes(rawSubj) &&
+    const inferredConcrete = inferInstantSubject(`${phrase} ${i === 0 ? blockVisualHints : ''}`, null, i, prevSubject, `${blockVisualHints} ${options.topicContext || block.spoken_segment || ''}`);
+    const isGenericFiller = ['prism_light', 'compass_map', 'mirror_reflection', 'seed_sprout', 'spark_gear', 'bee_honey', 'honeycomb', 'shield_protect', 'dna_evolution', 'ocean_deep'].includes(rawSubj);
+    const hasSpecializedConcrete = [
+      'goldfish_swim', 'goldfish_lever', 'fishbowl_vs_tank', 'calendar_timeline', 'crossed_timer',
+      'hand_joint', 'synovial_bubbles', 'xray_compare', 'clinical_study', 'calendar_years',
+      'octopus_creature', 'three_hearts', 'gills_ocean', 'tentacle_neurons', 'dna_evolution', 'ocean_deep'
+    ].includes(inferredConcrete);
+    const isKnownValid = INSTANT_VISUAL_SUBJECTS.includes(rawSubj) &&
       !isSubjectOffTopicForDomain(rawSubj, phrase, fullCtx) &&
       !(isGenericFiller && hasSpecializedConcrete);
-    const subject = isValidRaw ? rawSubj : inferredConcrete;
+    // Gemini bilinen listede olmayan ama somut bir öğe adı döndürdüyse (örn. "goldfish_lever", "calendar_timeline")
+    // onu körlemesine silme — önce eşleşen somut bileşene çevir, yoksa kendi özelleştirilmiş adı olarak koru!
+    const isCustomConcreteRaw = Boolean(rawSubj && !INSTANT_VISUAL_SUBJECTS.includes(rawSubj) && /^[a-z][a-z0-9_]{2,36}$/.test(rawSubj));
+    const subject = isKnownValid
+      ? rawSubj
+      : (hasSpecializedConcrete ? inferredConcrete : (isCustomConcreteRaw ? rawSubj : inferredConcrete));
     const enterRaw = Number(item.enter_ratio);
     const exitRaw = Number(item.exit_ratio);
     const defEnter = round2(i / list.length);
@@ -1520,7 +1569,11 @@ function normalizeBlockDetail(raw, ctx, theme, block, prevDetail) {
     duration_sec: Number.isFinite(trDur) ? round2(Math.max(0, Math.min(0.6, trDur))) : 0.25
   };
 
-  const instant_visuals = normalizeInstantVisuals(src.instant_visuals, block, ctx.lang, {
+  const enrichedBlockForCues = Object.assign({}, block, {
+    elements,
+    director_note: String(src.director_note || block.director_note || '').replace(/\s+/g, ' ').trim().slice(0, 260)
+  });
+  const instant_visuals = normalizeInstantVisuals(src.instant_visuals, enrichedBlockForCues, ctx.lang, {
     dataVisuals: ctx.dataVisuals !== false,
     heroWord: ctx.heroWord || '',
     hookVisual: ctx.hookVisual || '',
@@ -1674,23 +1727,34 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
     const isLastBlock = bi === storyboard.blocks.length - 1;
     const isTr = String(storyboard.lang || 'en').toLowerCase() === 'tr';
     const blockSpoken = String(blk.narration_excerpt || (blk.text_layers && blk.text_layers.spoken_line) || '');
+    const blockVisualHint = [
+      blk.visual_goal || '',
+      blk.director_note || '',
+      Array.isArray(blk.elements) ? blk.elements.map((e) => (e && e.name) || '').join(' ') : ''
+    ].filter(Boolean).join(' ');
     let prevSub = '';
     for (let ci = 0; ci < blk.instant_visuals.length; ci++) {
       const cue = blk.instant_visuals[ci];
       if (!cue) continue;
       const phrase = String(cue.trigger_phrase || blockSpoken);
-      if (cue.visual_subject && isSubjectOffTopicForDomain(cue.visual_subject, phrase, `${blockSpoken} ${fullContext}`)) {
+      if (cue.visual_subject && isSubjectOffTopicForDomain(cue.visual_subject, phrase, `${blockVisualHint} ${blockSpoken} ${fullContext}`)) {
         const oldSub = cue.visual_subject;
-        const fixedSub = inferInstantSubject(phrase, null, bi * 3 + ci, prevSub, fullContext);
+        const fixedSub = inferInstantSubject(ci === 0 ? `${blockVisualHint} ${phrase}` : phrase, null, bi * 3 + ci, prevSub, `${blockVisualHint} ${fullContext}`);
         cue.visual_subject = fixedSub;
         repairs.push(`block#${bi + 1}.cue#${ci + 1}: ${oldSub} -> ${fixedSub}`);
       }
       // Önceki sahnede zaten gösterilen word_card'ın (özellikle kapanış sahnesinde) birebir tekrarlanmasını önle!
+      // Kapanışta sabit "Old Myth / Proven Fact" şablonunu dayatmak yerine sahnenin kendi visual_goal/elements konusunu çiz.
       if (cue.visual_type === 'word_card' && cue.data && cue.data.word) {
         const wordKey = String(cue.data.word).trim().toLowerCase();
         if (wordKey && seenWordCards.has(wordKey)) {
           if (isLastBlock) {
-            const isMythCtx = /\b(myth|false|fact|proved|confirmed|clinical|evidence|zero\s+difference|no\s+difference)\b|efsane|gerçek|kanıt/i.test(`${blockSpoken} ${fullContext}`);
+            const concreteEndSubj = inferInstantSubject(`${blockVisualHint} ${blockSpoken}`, null, bi * 3 + ci + 1, prevSub, `${blockVisualHint} ${fullContext}`);
+            const hasConcreteTopicGoal = Boolean(
+              blockVisualHint &&
+              ['goldfish_swim', 'goldfish_lever', 'fishbowl_vs_tank', 'calendar_timeline', 'crossed_timer', 'hand_joint', 'synovial_bubbles', 'xray_compare', 'clinical_study', 'octopus_creature', 'three_hearts', 'gills_ocean', 'tentacle_neurons', 'ocean_deep'].includes(concreteEndSubj)
+            );
+            const isMythCtx = !hasConcreteTopicGoal && /\b(myth|false|fact|proved|confirmed|clinical|evidence|zero\s+difference|no\s+difference)\b|efsane|gerçek|kanıt/i.test(`${blockSpoken} ${fullContext}`);
             if (isMythCtx) {
               cue.visual_type = 'before_after';
               cue.data = {
@@ -1700,13 +1764,13 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
             } else {
               cue.visual_type = 'svg_metaphor';
               cue.data = null;
-              cue.visual_subject = inferInstantSubject(blockSpoken, null, bi * 3 + ci + 1, prevSub, fullContext);
+              cue.visual_subject = concreteEndSubj;
             }
             repairs.push(`block#${bi + 1}.cue#${ci + 1}: replaced duplicate closing word_card "${wordKey}" with conclusion visual`);
           } else {
             cue.visual_type = 'svg_metaphor';
             cue.data = null;
-            cue.visual_subject = inferInstantSubject(phrase, null, bi * 3 + ci, prevSub, fullContext);
+            cue.visual_subject = inferInstantSubject(`${blockVisualHint} ${phrase}`, null, bi * 3 + ci, prevSub, `${blockVisualHint} ${fullContext}`);
             repairs.push(`block#${bi + 1}.cue#${ci + 1}: deduplicated repeated word_card "${wordKey}"`);
           }
         } else if (wordKey) {

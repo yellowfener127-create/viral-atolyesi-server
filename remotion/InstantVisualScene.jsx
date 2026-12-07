@@ -858,6 +858,8 @@ export const InstantVisualScene = ({
                       pose={charPose}
                       characterVariant={charVariant}
                       statNumber={node.stat_number || block.spoken_number || null}
+                      visualGoal={block.visual_goal || ''}
+                      subjectLabel={node.trigger_phrase || node.callout_text || ''}
                     />
                   </div>
 
