@@ -2767,6 +2767,7 @@ app.post('/api/refine-script', async (req, res) => {
     const result = await scriptRefine.refineScript({
       brand: req.body?.brand,
       draftText: req.body?.draftText || req.body?.draft || '',
+      openingLine: req.body?.openingLine || req.body?.opening_line || '',
       name: req.body?.name || '',
       date: req.body?.date || '',
       place: req.body?.place || '',
@@ -2820,11 +2821,20 @@ app.post('/api/voice-script', async (req, res) => {
       modelId: req.body?.modelId || req.body?.model_id || 'eleven_v3'
     });
     const explicit = docKeys.resolveElevenKey(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey);
+    const isV3Preview = String(plan.modelId || '').toLowerCase().includes('v3');
+    const previewVoiceSettings = Object.assign({}, plan.voiceSettings, {
+      speed: Math.min(1.20, Math.max(1.16, Number(plan.voiceSettings && plan.voiceSettings.speed) || 1.16)),
+      style: Math.max(0.76, Number(plan.voiceSettings && plan.voiceSettings.style) || 0.78),
+      stability: isV3Preview ? 0.0 : Math.min(0.28, Number(plan.voiceSettings && plan.voiceSettings.stability) || 0.26)
+    });
+    const previewText = (isV3Preview && !/^\[[a-z ]+\]/i.test(String(plan.text || '').trim()))
+      ? `[excited] ${plan.text}`
+      : plan.text;
     const spoken = await synthesizeSpeechAligned({
-      text: plan.text,
+      text: previewText,
       voiceId: plan.voiceId,
       modelId: plan.modelId,
-      voiceSettings: plan.voiceSettings,
+      voiceSettings: previewVoiceSettings,
       apiKey: explicit || undefined,
       outDir: path.join(__dirname, 'output', 'brand-speech'),
       fileName: `${plan.brand}_${Date.now()}.mp3`

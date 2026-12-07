@@ -1280,13 +1280,12 @@
       <div class="tool-result" id="reelWriteMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
       <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
         <div class="tool-title" style="font-size:14px">5 sahne, marka sesi</div>
-        <div class="tool-desc">Taslağın ruhu kalır. İngilizce düzelir ve 5 sahneye bölünür. Seslendir düğmesi videoyu üretmez.</div>
+        <div class="tool-desc">İlk cümle doğrudan 1. sahne (giriş kancası) olarak korunur; Sahne 2–5 devamı olarak düzenlenir. Seslendir düğmesi videoyu üretmez.</div>
         <button class="tool-btn" type="button" id="reelRefineBtn" onclick="refineReelScenes()" style="margin-top:8px">Gemini ile 5 Sahneye Böl ve Düzenle</button>
-        <label style="font-size:12px;color:var(--muted);display:block;margin-top:12px">İlk cümle
-          <textarea class="tool-input" id="reelOpening" rows="2" maxlength="500" placeholder="İlgili kanalın intro klasöründe yeşil ekranlı video varsa bu cümle introda okunur; yoksa ilk sahnenin başında okunur." style="margin-top:4px"></textarea>
+        <label style="font-size:12px;color:var(--muted);display:block;margin-top:12px"><span id="reelOpeningLabel">İlk cümle · Giriş Kancası</span>
+          <textarea class="tool-input" id="reelOpening" rows="2" maxlength="500" placeholder="Vurucu ilk cümlen (Sahne 1 / Giriş Kancası olarak doğrudan videonun başında okunur)." style="margin-top:4px"></textarea>
         </label>
         <div id="reelSceneBoxes" style="display:grid;gap:8px;margin-top:10px">
-          <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel1">Sahne 1 · Giriş</span><textarea class="tool-input" id="reelScene1" rows="2" style="margin-top:4px"></textarea></label>
           <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel2">Sahne 2 · Gelişme</span><textarea class="tool-input" id="reelScene2" rows="2" style="margin-top:4px"></textarea></label>
           <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel3">Sahne 3 · Kırılma</span><textarea class="tool-input" id="reelScene3" rows="2" style="margin-top:4px"></textarea></label>
           <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel4">Sahne 4 · Gelişme</span><textarea class="tool-input" id="reelScene4" rows="2" style="margin-top:4px"></textarea></label>
@@ -5741,10 +5740,16 @@ async function writeReelScript() {
   }
 }
 
+function getReelSceneBox(index) {
+  return index === 0
+    ? document.getElementById("reelOpening")
+    : document.getElementById("reelScene" + (index + 1));
+}
+
 function reelSceneLines() {
   const scenes = [];
-  for (let i = 1; i <= 5; i++) {
-    const box = document.getElementById("reelScene" + i);
+  for (let i = 0; i < 5; i++) {
+    const box = getReelSceneBox(i);
     scenes.push(String((box && box.value) || "").replace(/\s+/g, " ").trim());
   }
   return scenes;
@@ -5761,6 +5766,7 @@ async function refineReelScenes() {
   const btn = document.getElementById("reelRefineBtn");
   const brand = String((document.getElementById("reelChannel") || {}).value || "epoch");
   const draftText = String((document.getElementById("reelStory") || {}).value || "").trim();
+  const existingOpening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim();
   if (draftText.length < 8) {
     alert("Ham taslağı birkaç kelimeyle yaz.");
     return;
@@ -5771,7 +5777,9 @@ async function refineReelScenes() {
     return;
   }
   if (btn) { btn.disabled = true; btn.textContent = "5 sahne yazılıyor…"; }
-  showReelSceneMsg("Gemini taslağı bu markanın anlatıcısına göre 5 sahneye bölüyor.");
+  showReelSceneMsg(existingOpening
+    ? "İlk cümle korunuyor; Gemini Sahne 2–5 devamını yazıyor."
+    : "Gemini taslağı bu markanın anlatıcısına göre ilk cümle + Sahne 2–5 olarak bölüyor.");
   try {
     let res;
     let data = {};
@@ -5779,7 +5787,12 @@ async function refineReelScenes() {
       res = await fetch(LOCAL_API + "/api/refine-script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brand: brand, draftText: draftText, gemini_api_key: keys[i] })
+        body: JSON.stringify({
+          brand: brand,
+          draftText: draftText,
+          openingLine: existingOpening,
+          gemini_api_key: keys[i]
+        })
       });
       data = await res.json().catch(() => ({}));
       const errText = (data && data.error) ? data.error : "";
@@ -5789,11 +5802,14 @@ async function refineReelScenes() {
     if (!res || !res.ok || !data.ok || !Array.isArray(data.scenes) || data.scenes.length !== 5) {
       throw new Error((data && data.error) ? data.error : "5 sahne gelmedi.");
     }
-    data.scenes.forEach((line, index) => {
-      const box = document.getElementById("reelScene" + (index + 1));
-      if (box) box.value = line;
-    });
-    showReelSceneMsg("5 sahne hazır. Kutularda düzeltebilir, sonra seslendirebilirsin.");
+    const openingBox = document.getElementById("reelOpening");
+    if (openingBox && !existingOpening) openingBox.value = data.scenes[0] || "";
+    for (let idx = 1; idx < 5; idx++) {
+      const box = getReelSceneBox(idx);
+      if (box) box.value = data.scenes[idx] || "";
+    }
+    if (typeof syncTherapyDailyScenesIntoPlan === "function") syncTherapyDailyScenesIntoPlan();
+    showReelSceneMsg("İlk cümle + Sahne 2–5 hazır. Kutularda düzeltebilir, sonra seslendirebilirsin.");
   } catch (e) {
     showReelSceneMsg("Hata: " + ((e && e.message) ? e.message : String(e)));
   } finally {
@@ -5805,10 +5821,10 @@ async function voiceReelScenes() {
   const btn = document.getElementById("reelSpeakBtn");
   const scenes = reelSceneLines();
   if (scenes.some((line) => !line)) {
-    showReelSceneMsg("Beş sahne de dolu olmalı.");
+    showReelSceneMsg("İlk cümle ve Sahne 2–5 kutularının tamamı dolu olmalı.");
     return;
   }
-  const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim();
+  const opening = scenes[0];
   const brand = String((document.getElementById("reelChannel") || {}).value || "epoch");
   const modelId = DEFAULT_ELEVENLABS_TTS_MODEL;
   if (btn) { btn.disabled = true; btn.textContent = "Seslendiriliyor (v3)…"; }
@@ -5817,11 +5833,11 @@ async function voiceReelScenes() {
     ? reelVoicePlanState.data
     : null;
   const v3PlannedText = (matchedVoicePlan && matchedVoicePlan.combined_v3_script)
-    ? ((opening ? (opening + " ") : "") + String(matchedVoicePlan.combined_v3_script)).replace(/\s+/g, " ").trim()
+    ? String(matchedVoicePlan.combined_v3_script).replace(/\s+/g, " ").trim()
     : "";
   const combinedText = (v3PlannedText && v3PlannedText.length <= 900)
     ? v3PlannedText
-    : (opening ? (opening + " " + scenes.join(" ")) : "");
+    : "";
   const useCombined = Boolean(combinedText && combinedText.length <= 900);
   showReelSceneMsg(useCombined
     ? "ElevenLabs v3 ile seslendiriliyor" + (matchedVoicePlan ? " (tonlama & tempo planı aktif)." : ".")
@@ -6062,10 +6078,11 @@ async function runReel() {
       const curSig = channel + "|" + curOpening + "|" + spokenScenes.map((s) => String((s && s.narration) || "").trim()).join("||");
       const matchedSb = (reelStoryboardState && reelStoryboardState.data && reelStoryboardState.sig === curSig) ? reelStoryboardState.data : undefined;
       const matchedVp = (reelVoicePlanState && reelVoicePlanState.data && reelVoicePlanState.sig === curSig) ? reelVoicePlanState.data : undefined;
+      const firstLine = String((spokenScenes[0] && spokenScenes[0].narration) || "").replace(/\s+/g, " ").trim();
       const docPayload = {
-        topic: String(spokenScenes[0].narration || story).slice(0, 90),
+        topic: String(firstLine || story).slice(0, 90),
         story_text: story,
-        opening_text: curOpening,
+        opening_text: (curOpening && curOpening !== firstLine) ? curOpening : "",
         tts_model: DEFAULT_ELEVENLABS_TTS_MODEL,
         script_scenes: spokenScenes,
         music_mood: reelPlan.music_mood || "",
@@ -6214,9 +6231,8 @@ async function sendReelGemini() {
     return;
   }
   const note = String((document.getElementById("reelGeminiInput") || {}).value || "").trim();
-  const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim();
   const script = spoken.map((scene, index) => (index + 1) + ". " + scene.narration).join("\n");
-  const ask = (opening ? "Opening line:\n" + opening + "\n\n" : "") + "The spoken script:\n" + script + (note ? "\n\nNote:\n" + note : "") + "\nWrite the HOOK, the CAPTION sentences, and exactly 5 hashtags. Do not add any words after the caption emoji.";
+  const ask = "The spoken script:\n" + script + (note ? "\n\nNote:\n" + note : "") + "\nWrite the HOOK, the CAPTION sentences, and exactly 5 hashtags. Do not add any words after the caption emoji.";
   if (btn) btn.disabled = true;
   if (msg) { msg.style.display = "block"; msg.textContent = "Hook yazılıyor…"; }
   reelGeminiLine(note || "Senaryodan hook yaz.");
@@ -7095,7 +7111,12 @@ function setReelSceneLabels(dailyMode) {
         : dailyMode
           ? THERAPY_SCENE_LABELS_DAILY
           : THERAPY_SCENE_LABELS_DEFAULT;
-  for (let i = 0; i < 5; i++) {
+  const openLabel = document.getElementById("reelOpeningLabel");
+  if (openLabel) {
+    const suffix = String(labels[0] || "Giriş Kancası").replace(/^Sahne\s*1\s*·\s*/i, "").trim();
+    openLabel.textContent = "İlk cümle · " + (suffix || "Giriş Kancası");
+  }
+  for (let i = 1; i < 5; i++) {
     const span = document.getElementById("reelSceneLabel" + (i + 1));
     if (span) span.textContent = labels[i];
   }
@@ -7163,7 +7184,7 @@ function onTherapyLangChange() {
     const targetScenes = lang === "tr" ? reelPlan.scenes_tr : reelPlan.scenes_en_base;
     if (Array.isArray(targetScenes) && targetScenes.length === 5) {
       for (let i = 0; i < 5; i++) {
-        const box = document.getElementById("reelScene" + (i + 1));
+        const box = getReelSceneBox(i);
         if (box) box.value = targetScenes[i].narration || "";
       }
       reelPlan.dailyFactLang = lang;
@@ -7485,23 +7506,25 @@ function applyTherapyFiveScenes(bundle, sourceItem) {
   if (storyBox) storyBox.value = storyText;
 
   const openingBox = document.getElementById("reelOpening");
-  if (openingBox) openingBox.value = String(bundle.opening || bundle.scenes_en[0] || "").trim().slice(0, 500);
-
   const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
   const scenesTrObj = bundle.scenes_tr.slice(0, 5).map((line, i) => ({
     narration: String(line || "").trim(),
     image_prompt: String(prompts[i] || "").trim(),
-    voice_tone: "calm, curious, clear"
+    voice_tone: "excited, curious, fast, energetic"
   }));
   const scenesEnObj = bundle.scenes_en.slice(0, 5).map((line, i) => ({
     narration: String(line || "").trim(),
     image_prompt: String(prompts[i] || "").trim(),
-    voice_tone: "calm, curious, clear"
+    voice_tone: "excited, curious, fast, energetic"
   }));
+  if (bundle.opening && scenesEnObj[0]) {
+    scenesEnObj[0].narration = String(bundle.opening).trim().slice(0, 500);
+  }
   const activeSpoken = (lang === "tr" ? scenesTrObj : scenesEnObj).map((s) => Object.assign({}, s));
+  if (openingBox) openingBox.value = activeSpoken[0] ? activeSpoken[0].narration : "";
 
-  for (let i = 0; i < 5; i++) {
-    const box = document.getElementById("reelScene" + (i + 1));
+  for (let i = 1; i < 5; i++) {
+    const box = getReelSceneBox(i);
     if (box) box.value = activeSpoken[i] ? activeSpoken[i].narration : "";
   }
 
@@ -8471,7 +8494,7 @@ function onChaosLangChange() {
     const targetScenes = lang === "tr" ? reelPlan.scenes_tr : reelPlan.scenes_en_base;
     if (Array.isArray(targetScenes) && targetScenes.length === 5) {
       for (let i = 0; i < 5; i++) {
-        const box = document.getElementById("reelScene" + (i + 1));
+        const box = getReelSceneBox(i);
         if (box) box.value = targetScenes[i].narration || "";
       }
       reelPlan.dailyFactLang = lang;
@@ -8780,23 +8803,25 @@ function applyChaosFiveScenes(bundle, sourceItem) {
   if (storyBox) storyBox.value = storyText;
 
   const openingBox = document.getElementById("reelOpening");
-  if (openingBox) openingBox.value = String(bundle.opening || bundle.scenes_en[0] || "").trim().slice(0, 500);
-
   const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
   const scenesTrObj = bundle.scenes_tr.slice(0, 5).map((line, i) => ({
     narration: String(line || "").trim(),
     image_prompt: String(prompts[i] || "").trim(),
-    voice_tone: "curious, crisp, lively, clear"
+    voice_tone: "excited, curious, crisp, lively, fast"
   }));
   const scenesEnObj = bundle.scenes_en.slice(0, 5).map((line, i) => ({
     narration: String(line || "").trim(),
     image_prompt: String(prompts[i] || "").trim(),
-    voice_tone: "curious, crisp, lively, clear"
+    voice_tone: "excited, curious, crisp, lively, fast"
   }));
+  if (bundle.opening && scenesEnObj[0]) {
+    scenesEnObj[0].narration = String(bundle.opening).trim().slice(0, 500);
+  }
   const activeSpoken = (lang === "tr" ? scenesTrObj : scenesEnObj).map((s) => Object.assign({}, s));
+  if (openingBox) openingBox.value = activeSpoken[0] ? activeSpoken[0].narration : "";
 
-  for (let i = 0; i < 5; i++) {
-    const box = document.getElementById("reelScene" + (i + 1));
+  for (let i = 1; i < 5; i++) {
+    const box = getReelSceneBox(i);
     if (box) box.value = activeSpoken[i] ? activeSpoken[i].narration : "";
   }
 
@@ -10261,7 +10286,7 @@ function makeDailyNicheController(cfg) {
       const targetScenes = lang === "tr" ? reelPlan.scenes_tr : reelPlan.scenes_en_base;
       if (Array.isArray(targetScenes) && targetScenes.length === 5) {
         for (let i = 0; i < 5; i++) {
-          const box = document.getElementById("reelScene" + (i + 1));
+          const box = getReelSceneBox(i);
           if (box) box.value = targetScenes[i].narration || "";
         }
         reelPlan.dailyFactLang = lang;
@@ -10519,23 +10544,25 @@ function makeDailyNicheController(cfg) {
     if (storyBox) storyBox.value = storyText;
 
     const openingBox = document.getElementById("reelOpening");
-    if (openingBox) openingBox.value = String(bundle.opening || bundle.scenes_en[0] || "").trim().slice(0, 500);
-
     const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
     const scenesTrObj = bundle.scenes_tr.slice(0, 5).map((line, i) => ({
       narration: String(line || "").trim(),
       image_prompt: String(prompts[i] || "").trim(),
-      voice_tone: "calm, curious, clear"
+      voice_tone: "excited, curious, fast, energetic"
     }));
     const scenesEnObj = bundle.scenes_en.slice(0, 5).map((line, i) => ({
       narration: String(line || "").trim(),
       image_prompt: String(prompts[i] || "").trim(),
-      voice_tone: "calm, curious, clear"
+      voice_tone: "excited, curious, fast, energetic"
     }));
+    if (bundle.opening && scenesEnObj[0]) {
+      scenesEnObj[0].narration = String(bundle.opening).trim().slice(0, 500);
+    }
     const activeSpoken = (lang === "tr" ? scenesTrObj : scenesEnObj).map((s) => Object.assign({}, s));
+    if (openingBox) openingBox.value = activeSpoken[0] ? activeSpoken[0].narration : "";
 
-    for (let i = 0; i < 5; i++) {
-      const box = document.getElementById("reelScene" + (i + 1));
+    for (let i = 1; i < 5; i++) {
+      const box = getReelSceneBox(i);
       if (box) box.value = activeSpoken[i] ? activeSpoken[i].narration : "";
     }
 
@@ -11084,7 +11111,8 @@ function enqueueReelScenes() {
     sig: sig,
     title: title,
     channel: channel,
-    opening: opening,
+    // İlk cümle zaten scenes[0] olduğu için opening ayrıca tekrar okunmaz
+    opening: "",
     story: storyRaw || lines.join(" "),
     scenes: scenes,
     model: model,
@@ -11662,8 +11690,8 @@ function formatVariationLine(data) {
 }
 
 function initTherapyDailyFactUi() {
-  for (let i = 1; i <= 5; i++) {
-    const box = document.getElementById("reelScene" + i);
+  for (let i = 0; i < 5; i++) {
+    const box = getReelSceneBox(i);
     if (box && !box.dataset.tfWired) {
       box.dataset.tfWired = "1";
       box.addEventListener("input", () => {

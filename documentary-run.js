@@ -427,7 +427,20 @@ async function produceRecipe(opts, config, deps) {
     }
   }
 
-  // 3) ElevenLabs v3 seslendirme (tonlama ve tempo planı otomatik uygulanır)
+  // 3) ElevenLabs v3 seslendirme (hiperaktif, heyecanlı, hızlı ve minimum beklemeli akış)
+  const energeticVoice = config.energetic_fast_voice !== false;
+  const tempoBoost = energeticVoice ? (Number(config.voice_tempo_boost) || 1.08) : 1;
+  const breatheOpts = energeticVoice ? { maxPauseSec: 0.06, pauseScale: 0.14 } : undefined;
+  const fitOpts = energeticVoice ? { keepOpeningPause: false, tempoBoost, tailPadSec: 0.025 } : { keepOpeningPause: false };
+  const effectiveVoiceBase = energeticVoice
+    ? {
+      ...voiceBase,
+      speed: Math.min(1.20, Math.max(1.16, Number(voiceBase && voiceBase.speed) || 1.16)),
+      style: Math.max(0.76, Number(voiceBase && voiceBase.style) || 0.78),
+      stability: String(activeTtsModel || '').toLowerCase().includes('v3') ? 0.0 : Math.min(0.28, Number(voiceBase && voiceBase.stability) || 0.26)
+    }
+    : voiceBase;
+
   const sceneAudio = [];
   for (let i = 0; i < plan.scenes.length; i++) {
     const audioJson = path.join(dir, 'audio', `scene_${i}.json`);
@@ -436,17 +449,20 @@ async function produceRecipe(opts, config, deps) {
       sceneAudio.push(JSON.parse(fs.readFileSync(audioJson, 'utf8')));
       continue;
     }
-    const spoken = deps.shapeNarration(plan.scenes[i].narration, i === 0 ? 'urgent hard' : plan.scenes[i].voice_tone);
-    const pacedBase = reelCut && config.reel_true_event !== false
-      ? { ...voiceBase, speed: reelQuality.voiceSpeed(plan.scenes[i], voiceBase.speed) }
-      : voiceBase;
+    const spoken = energeticVoice
+      ? String(plan.scenes[i].narration || '').replace(/\s+/g, ' ').trim()
+      : deps.shapeNarration(plan.scenes[i].narration, i === 0 ? 'urgent hard' : plan.scenes[i].voice_tone);
+    const pacedBase = (!energeticVoice && reelCut && config.reel_true_event !== false)
+      ? { ...effectiveVoiceBase, speed: reelQuality.voiceSpeed(plan.scenes[i], effectiveVoiceBase.speed) }
+      : effectiveVoiceBase;
     const delivery = voiceTempoPlan.resolveSceneTtsDelivery(preTtsVoicePlan, i, pacedBase, {
       modelId: activeTtsModel,
-      fallbackText: spoken
+      fallbackText: spoken,
+      energetic: energeticVoice
     });
     const speech = await narrate(delivery.text || spoken, `raw_${i}.mp3`, delivery.voiceSettings);
-    const fitted = await deps.fitNarration(ffmpegBin, ffprobe, speech.filePath, speech.words, plan.scenes[i].narration, path.join(dir, 'audio', `fit_${i}.mp3`), { keepOpeningPause: false });
-    const breathed = await deps.breatheSentences(ffmpegBin, ffprobe, path.join(dir, 'audio', `fit_${i}.mp3`), fitted.words, plan.scenes[i].narration, audioFile);
+    const fitted = await deps.fitNarration(ffmpegBin, ffprobe, speech.filePath, speech.words, plan.scenes[i].narration, path.join(dir, 'audio', `fit_${i}.mp3`), fitOpts);
+    const breathed = await deps.breatheSentences(ffmpegBin, ffprobe, path.join(dir, 'audio', `fit_${i}.mp3`), fitted.words, plan.scenes[i].narration, audioFile, breatheOpts);
     const row = { file: audioFile, words: breathed.words, duration: breathed.duration };
     fs.writeFileSync(audioJson, JSON.stringify(row));
     sceneAudio.push(row);
@@ -468,14 +484,16 @@ async function produceRecipe(opts, config, deps) {
   let openingSpeech = null;
   if (therapyOpening) {
     const openingFile = path.join(dir, 'audio', 'opening.mp3');
-    const spokenOpening = deps.shapeNarration(therapyOpening, 'quiet');
-    const openingRawSpeech = await narrate(spokenOpening, 'opening_raw.mp3', voiceBase);
-    const openingFit = await deps.fitNarration(ffmpegBin, ffprobe, openingRawSpeech.filePath, openingRawSpeech.words, therapyOpening, path.join(dir, 'audio', 'opening_fit.mp3'), { keepOpeningPause: false });
-    const openingBreath = await deps.breatheSentences(ffmpegBin, ffprobe, path.join(dir, 'audio', 'opening_fit.mp3'), openingFit.words, therapyOpening, openingFile);
+    const spokenOpening = energeticVoice
+      ? `[excited] ${String(therapyOpening || '').replace(/\s+/g, ' ').trim()}`
+      : deps.shapeNarration(therapyOpening, 'quiet');
+    const openingRawSpeech = await narrate(spokenOpening, 'opening_raw.mp3', effectiveVoiceBase);
+    const openingFit = await deps.fitNarration(ffmpegBin, ffprobe, openingRawSpeech.filePath, openingRawSpeech.words, therapyOpening, path.join(dir, 'audio', 'opening_fit.mp3'), fitOpts);
+    const openingBreath = await deps.breatheSentences(ffmpegBin, ffprobe, path.join(dir, 'audio', 'opening_fit.mp3'), openingFit.words, therapyOpening, openingFile, breatheOpts);
     openingSpeech = { file: openingFile, words: openingBreath.words, duration: openingBreath.duration };
   }
 
-  if (reelCut && config.reel_true_event !== false) {
+  if (!energeticVoice && reelCut && config.reel_true_event !== false) {
     for (let i = 1; i < sceneAudio.length; i++) {
       if (!reelQuality.isReveal(plan.scenes[i] && plan.scenes[i].narration)) continue;
       const silence = path.join(dir, 'audio', `pause_${i}.mp3`);
@@ -981,13 +999,22 @@ async function produceRecipe(opts, config, deps) {
       });
       const rawNarDur = Number((await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', narration])).stdout) || wCur;
       const compressedNar = path.join(dir, 'audio', 'narration-paced.mp3');
+      const pacingOpts = energeticVoice
+        ? {
+          maxMidGapSec: 0.16,
+          targetMidGapSec: 0.07,
+          maxSentenceGapSec: 0.20,
+          targetSentenceGapSec: 0.09,
+          targetTailSec: 0.52
+        }
+        : { targetTailSec: 0.65 };
       const pacingPlan = await audioPacing.compressAudioPausesAndTail(
         ffmpegBin,
         narration,
         flatWords,
         rawNarDur,
         compressedNar,
-        { targetTailSec: 0.65 }
+        pacingOpts
       );
       if (fs.existsSync(compressedNar) && pacingPlan.words.length === flatWords.length) {
         narration = compressedNar;

@@ -70,7 +70,9 @@ const DOC_CONFIG = Object.freeze({
   palettes_per_channel: 4,
   format_archetype_lock: true,
   claims_critic: true,
-  visual_qc: true
+  visual_qc: true,
+  energetic_fast_voice: true,
+  voice_tempo_boost: 1.08
 });
 
 function pick(env, name, fallback, allowed) {
@@ -127,7 +129,9 @@ function loadDocConfig(env) {
     palettes_per_channel: numberOr(source.PALETTES_PER_CHANNEL, DOC_CONFIG.palettes_per_channel, 2, 18),
     format_archetype_lock: source.FORMAT_ARCHETYPE_LOCK === '0' ? false : DOC_CONFIG.format_archetype_lock,
     claims_critic: source.CLAIMS_CRITIC === '0' ? false : DOC_CONFIG.claims_critic,
-    visual_qc: source.V2_VISUAL_QC === '0' ? false : DOC_CONFIG.visual_qc
+    visual_qc: source.V2_VISUAL_QC === '0' ? false : DOC_CONFIG.visual_qc,
+    energetic_fast_voice: source.ENERGETIC_FAST_VOICE === '0' ? false : DOC_CONFIG.energetic_fast_voice,
+    voice_tempo_boost: floatOr(source.VOICE_TEMPO_BOOST, DOC_CONFIG.voice_tempo_boost, 1.0, 1.25)
   });
 }
 

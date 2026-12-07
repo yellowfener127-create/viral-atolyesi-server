@@ -60,8 +60,9 @@ function knownFacts(input) {
   };
 }
 
-function buildPrompt(profile, draft, facts) {
+function buildPrompt(profile, draft, facts, openingLine) {
   const known = facts || { name: '', date: '', place: '' };
+  const lockedOpening = String(openingLine || '').replace(/\s+/g, ' ').trim();
   return [
     profile.geminiInstruction,
     `Marka: ${profile.name}`,
@@ -70,6 +71,12 @@ function buildPrompt(profile, draft, facts) {
     `Zaman: ${known.date || 'yok'}`,
     `Yer: ${known.place || 'yok'}`,
     known.note ? `Konu notu. Cümlelerini kopyalama, yalnızca ne hakkında olduğunu hatırla: ${known.note}` : '',
+    lockedOpening
+      ? [
+        `SABİT İLK CÜMLE (Sahne 1): "${lockedOpening}"`,
+        'İlk cümle zaten hazır ve çok vurucu. Sahne 1 (scenes[0]) olarak bu cümleyi AYNEN koru; Sahne 2, 3, 4 ve 5\'i bu ilk cümleyi tekrar etmeden doğrudan devamı (açıklama, detay/örnek, neden önemli, kapanış) olarak yaz.'
+      ].join('\n')
+      : '',
     'Ham taslak:',
     draft
   ].filter(Boolean).join('\n\n');
@@ -86,6 +93,7 @@ async function refineScript(input, deps) {
   const draft = String((input && (input.draftText || input.draft)) || '').replace(/\r/g, '').trim();
   if (draft.length < 8) fail('Taslak en az bir cümle olsun.', 400);
   if (draft.length > 4000) fail('Taslak 4.000 karakterden kısa olsun.', 400);
+  const openingLine = String((input && (input.openingLine || input.opening_line)) || '').replace(/\s+/g, ' ').trim().slice(0, 280);
   const ask = (deps && deps.ask) || askGeminiJson;
   const key = String(
     (input && (input.apiKey || input.gemini_api_key || input.geminiApiKey))
@@ -93,8 +101,12 @@ async function refineScript(input, deps) {
     || process.env.GOOGLE_API_KEY
     || ''
   ).trim();
-  const parsed = await ask(key, buildPrompt(profile, draft, knownFacts(input)), SCENE_SCHEMA);
+  const parsed = await ask(key, buildPrompt(profile, draft, knownFacts(input), openingLine), SCENE_SCHEMA);
   const packed = normalizeScenes(parsed);
+  if (openingLine) {
+    packed.scenes[0] = openingLine;
+    packed.text = packed.scenes.join(' ');
+  }
   return {
     ok: true,
     brand: profile.id,

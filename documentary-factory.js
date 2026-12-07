@@ -1558,21 +1558,30 @@ async function fitNarration(ffmpegPath, ffprobePath, src, words, text, dest, opt
   const spoken = (words && words.length) ? words : evenWordCues(text, rawDur);
   const first = Math.max(0, Number(spoken[0].start) || 0);
   const keepOpeningPause = !!(options && options.keepOpeningPause);
-  const lead = keepOpeningPause ? 0 : Math.max(0, first - 0.02);
+  const lead = keepOpeningPause ? 0 : Math.max(0, first - 0.015);
   const lastEnd = Number(spoken[spoken.length - 1].end);
-  const tail = Math.min(rawDur, Math.max(lead + 0.4, (Number.isFinite(lastEnd) ? lastEnd : rawDur) + 0.06));
+  const tailPad = (options && Number.isFinite(Number(options.tailPadSec))) ? Number(options.tailPadSec) : 0.06;
+  const tail = Math.min(rawDur, Math.max(lead + 0.35, (Number.isFinite(lastEnd) ? lastEnd : rawDur) + tailPad));
+  const rawBoost = Number(options && options.tempoBoost);
+  const boost = (Number.isFinite(rawBoost) && rawBoost > 1.005) ? Math.min(1.25, rawBoost) : 1;
+  const afParts = [
+    `atrim=start=${lead.toFixed(3)}:end=${tail.toFixed(3)}`,
+    'asetpts=PTS-STARTPTS'
+  ];
+  if (boost > 1) afParts.push(`atempo=${boost.toFixed(3)}`);
+  afParts.push('aresample=44100:first_pts=0');
   await runFfmpeg(ffmpegPath, [
     '-y', '-i', src,
-    '-af', `atrim=start=${lead.toFixed(3)}:end=${tail.toFixed(3)},asetpts=PTS-STARTPTS,aresample=44100:first_pts=0`,
+    '-af', afParts.join(','),
     '-c:a', 'libmp3lame', '-b:a', '192k',
     dest
   ]);
   const duration = await probeDurationSec(ffprobePath, dest);
-  if (!(duration > 0.3)) throw new DocumentaryError('Sahne sesi kesilemedi.');
+  if (!(duration > 0.25)) throw new DocumentaryError('Sahne sesi kesilemedi.');
   const shifted = spoken.map((item) => ({
     word: item.word,
-    start: Math.max(0, (Number(item.start) || 0) - lead),
-    end: Math.max(0, (Number(item.end) || 0) - lead)
+    start: Math.max(0, ((Number(item.start) || 0) - lead) / boost),
+    end: Math.max(0.01, ((Number(item.end) || 0) - lead) / boost)
   }));
   if (shifted.length && !keepOpeningPause) shifted[0].start = 0;
   return { duration, words: shifted };
@@ -1636,7 +1645,7 @@ function sentenceSpans(words, narration) {
   return spans;
 }
 
-async function breatheSentences(ffmpegPath, ffprobePath, src, words, narration, dest) {
+async function breatheSentences(ffmpegPath, ffprobePath, src, words, narration, dest, options) {
   const spoken = (words && words.length) ? words : [];
   if (spoken.length < 2) {
     await fs.promises.copyFile(src, dest);
@@ -1649,12 +1658,16 @@ async function breatheSentences(ffmpegPath, ffprobePath, src, words, narration, 
     const duration = await probeDurationSec(ffprobePath, dest);
     return { duration, words: spoken };
   }
+  const pauseScale = (options && Number.isFinite(Number(options.pauseScale))) ? Math.max(0, Number(options.pauseScale)) : 1;
+  const maxPauseSec = (options && Number.isFinite(Number(options.maxPauseSec))) ? Math.max(0, Number(options.maxPauseSec)) : null;
   const nextWords = spoken.map((item) => ({ word: item.word, start: item.start, end: item.end }));
   const filters = [`[0:a]asplit=${spans.length}${spans.map((_, i) => `[s${i}]`).join('')}`];
   let from = 0;
   let shift = 0;
   spans.forEach((span, i) => {
-    const pause = Number(span.pause) || 0;
+    let pause = (Number(span.pause) || 0) * pauseScale;
+    if (maxPauseSec != null) pause = Math.min(pause, maxPauseSec);
+    pause = Math.round(pause * 1000) / 1000;
     const begin = i === 0 ? Math.min(from, Number(span.start) || 0) : Math.max(from, Number(span.start) || from);
     const end = Math.max(begin + 0.05, span.end);
     filters.push(

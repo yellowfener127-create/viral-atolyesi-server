@@ -59,35 +59,35 @@ const EMOTION_TONES = Object.freeze({
 });
 
 const PACING_MODES = Object.freeze({
-  fast_hook: { label: 'Hızlı Kanca Girişi', speed: 1.09, pauseBefore: 0.0, pauseAfter: 0.14 },
-  accelerating_curiosity: { label: 'Merakla Hızlanan Tempo', speed: 1.11, pauseBefore: 0.06, pauseAfter: 0.12 },
-  steady_clear: { label: 'Dengeli ve Akıcı Açıklama', speed: 1.0, pauseBefore: 0.1, pauseAfter: 0.16 },
-  slow_emphasis: { label: 'Kritik Vurguda Yavaşlatma', speed: 0.9, pauseBefore: 0.16, pauseAfter: 0.24 },
-  dramatic_pause_reveal: { label: 'Dramatik Duraklama ve Açılım', speed: 0.88, pauseBefore: 0.22, pauseAfter: 0.28 },
-  crisp_closer: { label: 'Net ve Etkili Kapanış', speed: 0.95, pauseBefore: 0.14, pauseAfter: 0.1 }
+  fast_hook: { label: 'Hiperaktif Kanca Girişi', speed: 1.19, pauseBefore: 0.0, pauseAfter: 0.03 },
+  accelerating_curiosity: { label: 'Heyecanla Hızlanan Tempo', speed: 1.20, pauseBefore: 0.0, pauseAfter: 0.03 },
+  steady_clear: { label: 'Canlı ve Hızlı Anlatım', speed: 1.15, pauseBefore: 0.0, pauseAfter: 0.04 },
+  slow_emphasis: { label: 'Dinamik ve Vurgulu Tempo', speed: 1.12, pauseBefore: 0.02, pauseAfter: 0.05 },
+  dramatic_pause_reveal: { label: 'Şaşırtıcı ve Heyecanlı Açılım', speed: 1.14, pauseBefore: 0.02, pauseAfter: 0.05 },
+  crisp_closer: { label: 'Enerjik ve Keskin Kapanış', speed: 1.17, pauseBefore: 0.02, pauseAfter: 0.03 }
 });
 
 const CHANNEL_BASELINES = Object.freeze({
   therapy: {
-    style_note: 'Net, güven veren, merak uyandıran öğretici sunum; şaşırtıcı bilgi anında canlanır, kritik açıklamada nefes açar.',
-    base_speed: 1.0,
-    base_stability: 0.5,
-    base_similarity: 0.82,
-    base_style: 0.45
+    style_note: 'Konu ne olursa olsun çok heyecanlı, canlı, hiperaktif ve hızlı akışlı anlatım; sıfır karamsarlık, minimum duraklama, yüksek merak enerjisi.',
+    base_speed: 1.16,
+    base_stability: 0.0,
+    base_similarity: 0.80,
+    base_style: 0.78
   },
   chaos: {
-    style_note: 'Dinamik, canlı, izleyiciyle doğrudan konuşan iletişim/ikna temposu; hızlı kanca, keskin vurgu ve kontrastlı duraklamalar.',
-    base_speed: 1.06,
+    style_note: 'Çok enerjik, hiperaktif, tempolu ve coşkulu yayıncı akışı; hızlı kanca, keskin vurgu ve minimum bekleme.',
+    base_speed: 1.18,
     base_stability: 0.0,
     base_similarity: 0.78,
-    base_style: 0.68
+    base_style: 0.85
   },
   epoch: {
-    style_note: 'Sinematik, derin ve gerilimli hikâye anlatımı; merak anında hafif hızlanma, dönüm noktasında ağır ve dramatik duraklama.',
-    base_speed: 0.94,
-    base_stability: 0.5,
-    base_similarity: 0.82,
-    base_style: 0.42
+    style_note: 'Konu ne olursa olsun hüzünlü/ağır değil; çok heyecanlı, sürükleyici, merak patlatan, hızlı ve hiperaktif hikâye anlatımı.',
+    base_speed: 1.15,
+    base_stability: 0.0,
+    base_similarity: 0.80,
+    base_style: 0.78
   }
 });
 
@@ -258,18 +258,9 @@ function enforceSafeV3Text(candidateTagged, cleanSource, tags, pacingMode) {
     }
   }
 
-  // Orijinal konuşma kelimelerini 1:1 koruyarak v3 etiketleri ve doğal nefes duraklamaları uygula
-  const leadTag = safeTags[0] ? `[${safeTags[0]}] ` : '';
-  let decorated = sourceClean;
-  if ((pacingMode === 'dramatic_pause_reveal' || pacingMode === 'slow_emphasis') && !/\[pauses\]/i.test(decorated)) {
-    const commaIdx = decorated.indexOf(',');
-    if (commaIdx > 6 && commaIdx < decorated.length - 6) {
-      decorated = `${decorated.slice(0, commaIdx + 1)} [short pause] ${decorated.slice(commaIdx + 1).trim()}`;
-    } else if (safeTags.includes('pauses')) {
-      decorated = `${decorated} [pauses]`;
-    }
-  }
-  return `${leadTag}${decorated}`.replace(/\s+/g, ' ').trim();
+  // Orijinal konuşma kelimelerini 1:1 koruyarak canlı v3 etiketleri uygula (yapay yavaşlatma/duraklama etiketi ekleme)
+  const leadTag = safeTags[0] ? `[${safeTags[0]}] ` : '[excited] ';
+  return `${leadTag}${sourceClean}`.replace(/\s+/g, ' ').trim();
 }
 
 function pickKeyWords(text, preferredWords) {
@@ -392,64 +383,64 @@ function buildRuleBasedSegment(seg, index, total, channel) {
   const hasCaution = /\b(but|however|wait|warning|stop|danger|because|ama|ancak|fakat|bekle|dikkat|çünkü|nedeni|sebebi)\b/i.test(text);
 
   let dramaticRole = 'explanation';
-  let emotionTone = 'calm_explanatory';
+  let emotionTone = 'energetic';
   let pacingMode = 'steady_clear';
-  let tags = ['calm'];
-  let note = 'Net ve akıcı bilgilendirici tempo; izleyiciyi yormadan kavramı yerleştirir.';
+  let tags = ['excited', 'curious'];
+  let note = 'Konu ne olursa olsun yüksek enerjili, heyecanlı ve hızlı akışlı anlatım.';
 
   if (index === 0) {
     dramaticRole = 'hook_curiosity';
     emotionTone = hasQuestion ? 'curious' : (hasSurprise ? 'amazed' : 'energetic');
     pacingMode = 'fast_hook';
-    tags = hasQuestion ? ['curious', 'intrigued'] : ['excited', 'curious'];
-    note = 'İlk 2 saniyede dikkat yakalamak için canlı, merak uyandıran ve hafif hızlandırılmış kanca temposu.';
+    tags = hasQuestion ? ['excited', 'curious'] : ['excited', 'amazed'];
+    note = 'İlk saniyeden izleyiciyi yakalayan hiperaktif, çok heyecanlı ve yüksek tempolu kanca girişi.';
   } else if (index === total - 1) {
     dramaticRole = 'memorable_closer';
-    emotionTone = hasQuestion ? 'warm_reflective' : 'punchy_closer';
+    emotionTone = 'punchy_closer';
     pacingMode = 'crisp_closer';
-    tags = hasQuestion ? ['thoughtful', 'warm'] : ['confident', 'short pause'];
-    note = 'Kapanış cümlesi akılda kalıcı olacak şekilde hafif yavaşlatılır ve kısa nefes boşluğu bırakılır.';
+    tags = ['excited', 'confident'];
+    note = 'Kapanış cümlesi düşmeden, enerjik ve akılda kalıcı yüksek hızla bitirilir.';
   } else if (hasSurprise || hasExclaim) {
     dramaticRole = 'surprise_twist';
     emotionTone = 'amazed';
     pacingMode = 'accelerating_curiosity';
     tags = ['amazed', 'excited'];
-    note = 'Şaşırtıcı dönüm noktasında enerji yükselir ve merak temposu hızlanır.';
+    note = 'Şaşırtıcı dönüm noktasında coşku zirveye çıkar ve tempo en yüksek hıza ulaşır.';
   } else if (hasEllipsis || (hasCaution && index >= Math.floor(total / 2))) {
     dramaticRole = 'dramatic_reveal';
-    emotionTone = channel === 'epoch' ? 'suspenseful' : 'dramatic_serious';
+    emotionTone = 'amazed';
     pacingMode = 'dramatic_pause_reveal';
-    tags = ['serious', 'pauses'];
-    note = 'Kritik açıklama/kırılma anı öncesi kısa duraklama ve ağırlıklı yavaşlatılmış vurgu uygulanır.';
+    tags = ['urgent', 'excited'];
+    note = 'Kritik açılım anı karamsarlaşmadan, hızlı ve heyecanlı bir vurguyla patlatılır.';
   } else if (hasNumber || hasCaution) {
     dramaticRole = 'critical_insight';
-    emotionTone = 'calm_explanatory';
+    emotionTone = 'energetic';
     pacingMode = 'slow_emphasis';
-    tags = ['emphatic', 'short pause'];
-    note = 'Sayısal veri ve temel mekanizma net anlaşılsın diye kritik kelimelerde tempo hafifçe düşürülür.';
+    tags = ['emphatic', 'excited'];
+    note = 'Sayısal veri ve temel mekanizma yüksek enerjiyle ve net, dinamik vurguyla hızlıca aktarılır.';
   } else if (hasQuestion) {
     dramaticRole = 'tension_build';
     emotionTone = 'curious';
     pacingMode = 'accelerating_curiosity';
-    tags = ['curious'];
-    note = 'Soru vurgusuyla merak canlı tutulur, yükselen tonlamayla sonraki sahneye köprü kurulur.';
+    tags = ['curious', 'excited'];
+    note = 'Soru vurgusuyla merak hızlanarak canlı tutulur, beklemeden sonraki cümleye geçilir.';
   } else {
     dramaticRole = index % 2 === 1 ? 'curiosity_escalation' : 'clear_explanation';
-    emotionTone = index % 2 === 1 ? 'curious' : 'calm_explanatory';
+    emotionTone = index % 2 === 1 ? 'curious' : 'energetic';
     pacingMode = index % 2 === 1 ? 'accelerating_curiosity' : 'steady_clear';
-    tags = index % 2 === 1 ? ['intrigued'] : ['calm'];
+    tags = index % 2 === 1 ? ['intrigued', 'excited'] : ['playful', 'excited'];
     note = index % 2 === 1
-      ? 'Anlatım tekdüzeleşmesin diye ara sahnede meraklı ve akıcı hız artışı uygulanır.'
-      : 'Bilgiyi sindirmek için dengeli ve berrak anlatım temposuna geçilir.';
+      ? 'Ara sahnede merak ve heyecan hızlanarak tempo canlı tutulur.'
+      : 'Bilgi hiç yavaşlamadan, coşkulu ve akıcı bir enerjiyle aktarılır.';
   }
 
   const paceSpec = PACING_MODES[pacingMode] || PACING_MODES.steady_clear;
-  const speed = round2(clamp((paceSpec.speed + (base.base_speed - 1.0) * 0.55), 0.84, 1.16, 1.0));
-  const v3Stability = (emotionTone === 'amazed' || emotionTone === 'energetic' || channel === 'chaos') ? 0.0 : 0.5;
+  const speed = round2(clamp((paceSpec.speed + (base.base_speed - 1.15) * 0.45), 1.10, 1.20, 1.16));
+  const v3Stability = 0.0;
   const styleVal = round2(clamp(
-    base.base_style + (emotionTone === 'amazed' || emotionTone === 'dramatic_serious' ? 0.12 : 0),
-    0.25,
-    0.78,
+    base.base_style + (emotionTone === 'amazed' || emotionTone === 'energetic' ? 0.08 : 0),
+    0.68,
+    0.90,
     base.base_style
   ));
   const emphasisWords = pickKeyWords(text, seg.highlight_words);
@@ -484,16 +475,15 @@ function buildRuleBasedSegment(seg, index, total, channel) {
 
 function ensureDynamicVariety(segments) {
   if (!Array.isArray(segments) || segments.length < 3) return segments;
-  const speeds = segments.map((s) => Number(s.speed) || 1.0);
+  const speeds = segments.map((s) => Number(s.speed) || 1.15);
   const spread = Math.max(...speeds) - Math.min(...speeds);
-  // Tüm parçalar neredeyse aynı hızda kaldıysa (monotonluk) doğal kontrast enjekte et
-  if (spread < 0.08) {
-    segments[0].speed = round2(clamp(segments[0].speed + 0.07, 0.84, 1.16, 1.07));
+  // Tüm parçalar neredeyse aynı hızda kaldıysa yüksek tempoyu bozmadan canlı kontrast ekle (1.11 - 1.20)
+  if (spread < 0.06) {
+    segments[0].speed = round2(clamp(segments[0].speed + 0.04, 1.11, 1.20, 1.19));
     segments[0].elevenlabs_v3.speed = segments[0].speed;
     const mid = Math.floor(segments.length / 2);
-    segments[mid].speed = round2(clamp(segments[mid].speed - 0.07, 0.84, 1.16, 0.91));
+    segments[mid].speed = round2(clamp(segments[mid].speed - 0.04, 1.10, 1.18, 1.12));
     segments[mid].elevenlabs_v3.speed = segments[mid].speed;
-    segments[mid].pause_before_sec = Math.max(segments[mid].pause_before_sec, 0.16);
   }
   return segments;
 }
@@ -549,10 +539,11 @@ function buildPass1Prompt(topic, rawSegments, channel, lang) {
     `Kanal: ${channel} (${base.style_note})`,
     `Dil: ${lang === 'tr' ? 'Türkçe' : 'İngilizce'} (Yönetmen açıklamaları Türkçe olabilir, konuşma metni orijinal dilinde kalır).`,
     `Konu: ${topic || '(senaryodan çıkar)'}`,
-    'GÖREV (Pass 1 — Genel Ses Yayı ve Tempo Haritası):',
-    '- Metni ASLA tekdüze/monoton okutma; her sahneyi gerilime, meraka, şaşkınlığa, açıklamaya veya kapanışa göre çeşitlendir.',
-    '- Şaşırtıcı veya merak uyandıran yerde hızı hafifçe artır (1.06 - 1.15); kritik bilgi, dramatik an veya dönüm noktasında yavaşlat (0.85 - 0.94).',
-    '- emotion_tone değeri şu listeden biri olmalı: curious, suspenseful, amazed, energetic, calm_explanatory, dramatic_serious, warm_reflective, punchy_closer.',
+    'GÖREV (Pass 1 — Hiperaktif, Çok Heyecanlı ve Hızlı Ses Yayı):',
+    '- Konu ne olursa olsun (bilim, tarih, psikoloji, gizem) ses ASLA yavaş, karamsar, hüzünlü veya kötü bir olay anlatır gibi OLMASIN.',
+    '- Her sahneyi çok heyecanlı, enerjik, hiperaktif ve sürükleyici bir hızda kurgula; sahneler arası canlı kontrastı yüksek hız bandında tut (1.12 - 1.20).',
+    '- Sakin, ağır veya üzücü yavaşlatmalar (0.85 - 1.00) KESİNLİKLE kullanma; en düşük hız bile enerjik olsun (>= 1.12).',
+    '- emotion_tone değeri şu listeden canlı/heyecanlı olanlardan seçilmeli: energetic, curious, amazed, punchy_closer.',
     '- pacing_mode değeri şu listeden biri olmalı: fast_hook, accelerating_curiosity, steady_clear, slow_emphasis, dramatic_pause_reveal, crisp_closer.',
     '',
     'SAHNELER:',
@@ -575,12 +566,16 @@ function buildPass2Prompt(seg, arcRow, arcSummary, channel, total) {
     arcRow ? `Pass 1 Planı: rol=${arcRow.dramatic_role}, ton=${arcRow.emotion_tone}, tempo=${arcRow.pacing_mode}, hedef_hız=${arcRow.target_speed}` : '',
     '',
     'KURALLAR:',
-    `- İzinli ElevenLabs v3 ses etiketleri: ${ALLOWED_V3_TAGS.map((t) => `[${t}]`).join(', ')}.`,
-    '- v3_tagged_text içine en fazla 2-3 doğal v3 etiketi yerleştir; konuşma kelimelerini eksiltme veya uydurma (altyazı ve Remotion zamanlamasıyla birebir uyumlu kalmalı).',
-    '- speed değeri 0.84 ile 1.16 arasında olsun.',
-    '- v3_stability değeri 0.0 (Creative), 0.5 (Natural) veya 1.0 (Robust) olsun.',
-    '- emphasis_words içinde metinden 2-4 kilit kelime ve nasıl okunacağını (slow_and_heavy, bright_punch, rising_inflection, whisper_contrast, clear_stress) belirt.',
-    '- director_note alanında Türkçe olarak bu sahnede neden hızlanıldığını/yavaşlandığını ve ton değişimini net açıkla.',
+    '- Konu ne olursa olsun anlatıcı ÇOK HEYECANLI, HİPERAKTİF ve HIZLI konuşsun; asla yavaş, üzgün, karamsar veya ağır tona düşmesin.',
+    '- İzinli yüksek enerjili ElevenLabs v3 ses etiketleri: [excited], [amazed], [curious], [urgent], [playful], [intrigued], [confident], [emphatic].',
+    '- [slowly], [sighs], [whispers], [quietly], [calm], [serious], [dramatic], [pauses], [short pause], [long pause] etiketlerini KULLANMA.',
+    '- v3_tagged_text içine en fazla 1-2 canlı v3 etiketi yerleştir; konuşma kelimelerini eksiltme veya uydurma (altyazı ve Remotion zamanlamasıyla birebir uyumlu kalmalı).',
+    '- speed değeri 1.12 ile 1.20 arasında (çok hızlı ve dinamik) olsun.',
+    '- pause_before_sec 0.0, pause_after_sec 0.02 ile 0.06 arasında (en kısa bekleme) olsun.',
+    '- v3_stability değeri 0.0 (Creative — maksimum heyecan ve ifade gücü) olsun.',
+    '- style değeri 0.72 ile 0.90 arasında olsun.',
+    '- emphasis_words içinde metinden 2-4 kilit kelime ve nasıl okunacağını (bright_punch, rising_inflection, clear_stress) belirt.',
+    '- director_note alanında Türkçe olarak bu sahnedeki yüksek heyecan ve hızlı akışı kısaca açıkla.',
     'Sadece geçerli JSON döndür.'
   ].filter(Boolean).join('\n');
 }
@@ -813,42 +808,52 @@ function resolveSceneTtsDelivery(vtPlan, sceneIndex, baseSettings, opts) {
   }
 
   const v3 = seg.elevenlabs_v3 || {};
-  const tone = String(seg.emotion_tone || 'calm_explanatory');
-  const isHighEnergy = tone === 'curious' || tone === 'amazed' || tone === 'energetic' || tone === 'punchy_closer';
-  const isDramatic = tone === 'suspenseful' || tone === 'dramatic_serious';
+  const tone = String(seg.emotion_tone || 'energetic');
+  const energeticMode = options.energetic !== false;
+  const isHighEnergy = energeticMode || tone === 'curious' || tone === 'amazed' || tone === 'energetic' || tone === 'punchy_closer';
+  const isDramatic = !energeticMode && (tone === 'suspenseful' || tone === 'dramatic_serious');
 
-  // ElevenLabs v2 modellerde düşük stability + yüksek style sesin monoton çıkmasını önler,
-  // canlı vurgu ve ritim kazandırır; v3 modelde ise resmi v3 kademesi (0.0 / 0.5) kullanılır.
+  // Hiperaktif / yüksek enerjili anlatım: v3'te Creative (0.0) + yüksek style + hızlı speed (1.12-1.20)
   const livelyStability = isV3
-    ? snapV3Stability(v3.stability != null ? v3.stability : (isHighEnergy ? 0.0 : 0.5))
+    ? (energeticMode ? 0.0 : snapV3Stability(v3.stability != null ? v3.stability : (isHighEnergy ? 0.0 : 0.5)))
     : round2(clamp(
-      isHighEnergy ? 0.30 : (isDramatic ? 0.36 : 0.42),
-      0.26,
-      0.52,
+      energeticMode ? 0.26 : (isHighEnergy ? 0.30 : (isDramatic ? 0.36 : 0.42)),
+      0.22,
+      0.48,
       base.stability
     ));
   const livelyStyle = round2(clamp(
-    v3.style != null ? Math.max(0.46, Number(v3.style)) : (isHighEnergy ? 0.68 : (isDramatic ? 0.58 : 0.48)),
-    0.42,
-    0.78,
-    0.52
+    v3.style != null ? Math.max(energeticMode ? 0.72 : 0.46, Number(v3.style)) : (energeticMode ? 0.80 : 0.62),
+    energeticMode ? 0.70 : 0.42,
+    0.92,
+    0.78
   ));
-  const baseSpeed = Number(base.speed) || 1.05;
-  const targetSpeed = Number(seg.speed || v3.speed) || 1.0;
-  // Base hızla harmanla ama sahneler arası belirgin tempo kontrastını koru (0.92–1.18)
-  const livelySpeed = round2(clamp(baseSpeed * 0.35 + targetSpeed * 0.65, 0.92, 1.18, baseSpeed));
-  const similarity = round2(clamp(v3.similarity_boost != null ? v3.similarity_boost : base.similarity_boost, 0.65, 0.95, 0.8));
+  const baseSpeed = Math.max(energeticMode ? 1.14 : 0.92, Number(base.speed) || 1.15);
+  const targetSpeed = Math.max(energeticMode ? 1.10 : 0.84, Number(seg.speed || v3.speed) || 1.16);
+  const livelySpeed = round2(clamp(
+    baseSpeed * 0.30 + targetSpeed * 0.70,
+    energeticMode ? 1.12 : 0.92,
+    1.20,
+    baseSpeed
+  ));
+  const similarity = round2(clamp(v3.similarity_boost != null ? v3.similarity_boost : base.similarity_boost, 0.68, 0.92, 0.8));
 
   // v3 modelde izinli [tag] ifadelerini kullan — ancak konuşma kelimeleri fallbackText ile %100
-  // birebir eşleşmiyorsa (ör. Gemini tek bir kelimeyi düşürdüyse) asıl senaryo metnini v3 etiketiyle koru.
+  // birebir eşleşmiyorsa asıl senaryo metnini canlı v3 etiketiyle koru; yavaşlatıcı/karamsar etiketleri ayıkla.
+  const SLOW_GLOOMY_TAGS_RE = /\[(slowly|sighs|whispers|quietly|calm|serious|dramatic|reflective|thoughtful|pauses|short pause|long pause)\]/gi;
   let text;
   if (isV3 && seg.v3_tagged_text) {
-    const candTagged = String(seg.v3_tagged_text).trim();
+    let candTagged = String(seg.v3_tagged_text).trim();
+    if (energeticMode) {
+      candTagged = candTagged.replace(SLOW_GLOOMY_TAGS_RE, '[excited]').replace(/(\[excited\]\s*){2,}/gi, '[excited] ').trim();
+      if (!/^\[[a-z ]+\]/i.test(candTagged)) candTagged = `[excited] ${candTagged}`;
+    }
     const cleanFallback = stripV3AudioTags(fallbackText);
     if (!cleanFallback || spokenTokensMatchExactly(cleanFallback, stripV3AudioTags(candTagged))) {
       text = candTagged;
     } else {
-      text = enforceSafeV3Text('', cleanFallback, v3.audio_tags || [], seg.pacing_mode);
+      const rawTags = Array.isArray(seg.v3_audio_tags) && seg.v3_audio_tags.length ? seg.v3_audio_tags : (v3.audio_tags || ['excited']);
+      text = enforceSafeV3Text('', cleanFallback, rawTags, seg.pacing_mode);
     }
   } else {
     text = fallbackText || stripV3AudioTags(seg.v3_tagged_text || seg.clean_subtitle_text || '');
