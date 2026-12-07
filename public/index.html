@@ -1357,18 +1357,6 @@
               <option value="legacy">Klasik</option>
             </select>
           </label>
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)">
-            <span>Format arketipi</span>
-            <select class="tool-input" id="v2FormatArchetypeSelect" style="width:auto;padding:5px 8px;font-size:12px">
-              <option value="auto" selected>Otomatik</option>
-              <option value="myth_vs_fact">Efsane vs. Gerçek</option>
-              <option value="ab_experiment">A/B Deney</option>
-              <option value="number_shock">Sayı Şoku</option>
-              <option value="three_steps">3 Adım</option>
-              <option value="question_answer">Soru → Cevap</option>
-              <option value="before_after">Önce / Sonra</option>
-            </select>
-          </label>
           <button type="button" class="tool-btn tf-btn-soft" id="v2ClaimsCheckBtn" onclick="runStudioClaimsCheck()" style="width:auto;padding:6px 12px;font-size:12px">Doğruluk uyarıları</button>
         </div>
         <div class="tool-result" id="v2ClaimsWarnBox" style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);font-size:12px;color:#fde68a;white-space:pre-wrap"></div>
@@ -4259,7 +4247,6 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           voice_tempo_plan: true,
           data_visuals: getV2VisualOptions().data_visuals,
           hook_mode: getV2VisualOptions().hook_mode,
-          format_archetype: getV2VisualOptions().format_archetype,
           storyboard: item.storyboard || undefined,
           gemini_api_key: keys[i],
           elevenlabs_api_key: docElevenKeySaved(),
@@ -10827,12 +10814,9 @@ function resolveEventDramaNicheMeta(channel, dailyFactChannel) {
 function getV2VisualOptions() {
   const dataEl = document.getElementById("v2DataVisualsToggle");
   const hookEl = document.getElementById("v2HookModeSelect");
-  const fmtEl = document.getElementById("v2FormatArchetypeSelect");
-  const fmtVal = fmtEl ? String(fmtEl.value || "auto") : "auto";
   return {
     data_visuals: dataEl ? Boolean(dataEl.checked) : true,
-    hook_mode: hookEl ? String(hookEl.value || "kinetic_text") : "kinetic_text",
-    format_archetype: fmtVal === "auto" ? "" : fmtVal
+    hook_mode: hookEl ? String(hookEl.value || "kinetic_text") : "kinetic_text"
   };
 }
 
@@ -11293,7 +11277,6 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           voice_tempo_plan: true,
           data_visuals: getV2VisualOptions().data_visuals,
           hook_mode: getV2VisualOptions().hook_mode,
-          format_archetype: getV2VisualOptions().format_archetype,
           storyboard: item.storyboard || undefined,
           voice_tempo_plan_data: item.voiceTempoPlan || undefined,
           gemini_api_key: keys[i],
@@ -11524,8 +11507,7 @@ async function renderCurrentReelStoryboard() {
         render_mode: curMode,
         visual_version: curMode === "remotion_v2" ? "v2" : "v1",
         data_visuals: getV2VisualOptions().data_visuals,
-        hook_mode: getV2VisualOptions().hook_mode,
-        format_archetype: getV2VisualOptions().format_archetype
+        hook_mode: getV2VisualOptions().hook_mode
       })
     });
     const data = await res.json().catch(() => ({}));

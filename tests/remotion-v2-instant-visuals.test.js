@@ -91,8 +91,8 @@ test('Gemini Visual Storyboard supports v2_instant box-free instant_visuals plan
   });
 
   assert.equal(sb.visual_style, 'v2_instant');
-  assert.ok(seenPrompts.some((p) => p.includes('BOX-FREE INSTANT VISUAL FLOW')), 'Pass 1 prompt instructs box-free V2 style');
-  assert.ok(seenPrompts.some((p) => p.includes('instant_visuals (CRITICAL FOR VERSION 2')), 'Pass 2 prompt requests rapid instant_visuals cues');
+  assert.ok(seenPrompts.some((p) => p.includes('CORE RULES:') && p.includes('NO OFF-TOPIC VISUALS')), 'Pass 1 prompt uses cleaned core rules');
+  assert.ok(seenPrompts.some((p) => p.includes('instant_visuals') && p.includes('STRICT RULES:')), 'Pass 2 prompt requests focused synchronized instant_visuals');
   assert.equal(sb.blocks[0].instant_visuals.length, 3);
   assert.equal(sb.blocks[0].instant_visuals[0].visual_subject, 'finger_tap');
   assert.equal(sb.blocks[0].instant_visuals[0].container_style, 'free_floating');

@@ -544,35 +544,29 @@ function normalizeSpokenInput(opts) {
 function buildBeatMapPrompt(ctx) {
   const blockTarget = Math.max(4, Math.min(12, Math.round(ctx.totalDuration / 3)));
   const pal = paletteFor(ctx.channel);
-  const isV2 = ctx.visualStyle === 'v2_instant';
+  const sceneBlock = (ctx.sceneLines && ctx.sceneLines.length)
+    ? `Spoken scenes:\n${ctx.sceneLines.map((l, i) => `${i + 1}. ${l}`).join('\n')}`
+    : `Spoken scenes:\n1. ${ctx.narration || ctx.topic || ''}`;
   return [
     'You are the Lead Visual Director and Visual Story Scriptwriter ("Görsel Hikâye Senaristi") for a 9:16 vertical short-form video.',
     'PASS 1 OF 2 — GLOBAL VISUAL SYSTEM & TIME-SLICE MAP.',
-    isV2
-      ? 'MODE: VERSION 2 — BOX-FREE INSTANT VISUAL FLOW & CONNECTED STORYTELLING. Do NOT trap every visual in rigid cards, and NEVER spawn the same icon/concept 3-5 times popping in and out! Introduce each meaningful visual ONCE (`persist_on_stage: true`) so it stays anchored on stage while new concepts enter complementary zones and link to it via arrows/relationships.'
-      : 'Do NOT write a shallow summary. Divide the entire video into crisp, connected visual time blocks covering from 0.0s to the full duration with zero gaps or overlaps.',
-    ctx.noHostMode
-      ? 'STRICT CHARACTER-FREE EVENT ANIMATION MODE: DO NOT include ANY human host, presenter, narrator character, or talking person on screen! Instead, animate the exact concrete physical, scientific, or historical event, mechanism, or cause-and-effect described by EACH spoken sentence directly on stage (e.g., storm clouds charging and striking a tall lightning rod twice, everyday object blueprint transforming into modern item, myth shattering into verified truth).'
-      : 'CHARACTER AS MAIN NARRATOR GUIDE: Keep the recurring character actively pointing at, reacting to, and explaining the on-stage visuals — the character is the narrative spine linking ideas together, not a passive decoration.',
-    'HOLISTIC CREATIVE FREEDOM (RULE-FLEXING AUTHORITY): You are explicitly empowered to bend or break rigid template patterns (fixed block cadence, symmetric grids, card wrappers, or repetitive formulas) and re-orchestrate the entire video end-to-end whenever the story flows more naturally as one cohesive visual journey. The ONLY hard invariants are crisp non-overlapping subtitles (y=1185..1445) and Reels/Shorts/TikTok safe margins (right >= 120px, bottom >= 470px).',
-    'ZERO OFF-TOPIC VISUALS RULE (MANDATORY ACROSS ALL CHANNELS): Every single visual, icon, diagram, and animation MUST belong strictly to the literal subject of the spoken sentence. NEVER place unrelated filler icons (e.g., coffee_steam, cosmos_space ringed planet, cold_splash snowflake, megaphone_voice, chess_strategy, phone_screen) unless the script literally mentions coffee, space/planets, ice/cold, megaphones, chess, or phones! For marine/octopus/biology/evolution topics use octopus_creature, three_hearts, gills_ocean, tentacle_neurons, ocean_deep, dna_evolution; for medical/joint/experiment topics use hand_joint, synovial_bubbles, xray_compare, clinical_study, calendar_years.',
-    'ZERO META-LABELS & NO WORD-BREAKING RULE: NEVER print artificial labels like "TRIGGER WORD", "KEY WORD", "SENSORY", or "AUTONOMY" on screen. Keep card titles/words crisp so long words never break mid-word across lines.',
-    'SECOND-BY-SECOND VISUAL SYNC: Plan exact timed visual beats matching each second of narration so the renderer never has to guess or insert off-topic fallback symbols.',
-    'Specify hero_word (the SINGLE core keyword carrying the whole video idea, e.g. "because") and hook_visual (the exact visual subject matching the hook claim — NEVER pick an unrelated decorative motif).',
-    'Fill creative_direction with holistic_arc, persistent_entities (key visuals that stay across scenes instead of repeating), character_guide_role, and rule_flex_notes.',
-    `Channel: ${ctx.channel}. Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}.`,
+    '',
+    'CORE RULES:',
+    '1. CONSISTENT CHARACTER & LITERAL SUBJECT: Keep a consistent recurring_character across scenes where appropriate, while ensuring every visual, diagram, and animation directly depicts what that exact spoken sentence is about. Never invent unrelated metaphors or filler objects.',
+    '2. NO OFF-TOPIC VISUALS: Every visual or diagram must belong strictly to the literal subject of the spoken sentence. Do not place unrelated filler or decorative icons that are not tied to the spoken words.',
+    '3. NO META-LABELS & NO BROKEN WORDS: Never print artificial labels like "TRIGGER WORD", "KEY WORD", "SENSORY", or "AUTONOMY". Keep on-screen text and titles concise so words never split mid-word across lines.',
+    '4. CLEAN PROGRESSION & SAFE MARGINS: Do not repeat the exact same visual beat multiple times in a row. Spread visuals cleanly within the visual stage (y=135..1160, right margin >= 120px) and keep the subtitle lane clear (y=1185..1445, bottom clearance >= 475px).',
+    '',
+    `Channel: ${ctx.channel}`,
+    `Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}`,
     `Topic: ${ctx.topic}`,
-    `Total target duration: ${ctx.totalDuration.toFixed(1)} seconds (~${blockTarget} visual blocks).`,
-    `Recommended clean palette baseline: bg=${pal.bg_color}, card=${pal.card_color}, accent=${pal.accent_color}, text=${pal.text_color}.`,
-    isV2
-      ? 'Keep the 9:16 safe area strictly respected: FULL open visual storytelling stage y=135..1160 (right clearance >= 120px) — spread visuals dynamically across upper, middle, lower-mid, left, right, and diagonal flow instead of stacking everything at the top; lower fixed cumulative subtitle lane y=1185..1445 (ZERO overlap, bottom platform UI clearance >= 475px).'
-      : 'Keep the vertical 9:16 safe area in mind: top header y=120..220, main visual/card stage y=220..1150 (right clearance >= 120px), lower subtitle lane y=1185..1445.',
-    'Specify a consistent visual_theme (including a recurring_character description so characters never morph randomly across scenes) and an ordered blocks array.',
-    `Allowed layout_hint values: ${LAYOUT_ZONES.join(', ')}.`,
-    `Allowed card_type_hint values: ${CARD_TYPES.join(', ')}.`,
-    ctx.sceneLines.length
-      ? `Spoken scenes:\n${ctx.sceneLines.map((l, i) => `${i + 1}. ${l}`).join('\n')}`
-      : `Full narration:\n${ctx.narration}`,
+    `Total target duration: ${ctx.totalDuration.toFixed(1)} seconds (~${blockTarget} visual blocks)`,
+    `Palette: bg=${pal.bg_color}, card=${pal.card_color}, accent=${pal.accent_color}, text=${pal.text_color}`,
+    `Allowed layout_hint: ${LAYOUT_ZONES.join(', ')}`,
+    `Allowed card_type_hint: ${CARD_TYPES.join(', ')}`,
+    '',
+    sceneBlock,
+    '',
     'Return valid JSON only matching the schema.'
   ].join('\n');
 }
@@ -580,36 +574,26 @@ function buildBeatMapPrompt(ctx) {
 /**
  * Pass 2 prompt: Tek bir zaman dilimi bloğu için derinleştirilmiş Görsel Hikâye Senaryosu.
  */
-function buildBlockDetailPrompt(ctx, visualTheme, block, prevDetail) {
-  const isV2 = ctx.visualStyle === 'v2_instant';
+function buildBlockDetailPrompt(ctx, visualTheme, block, _prevDetail) {
+  const dur = round2(block.end_sec - block.start_sec);
   return [
     'You are the Lead Visual Director and Visual Story Scriptwriter ("Görsel Hikâye Senaristi").',
     `PASS 2 OF 2 — DEEP VISUAL & ANIMATION DIRECTIVE FOR TIME BLOCK #${block.index + 1} (${block.start_sec.toFixed(1)}s – ${block.end_sec.toFixed(1)}s).`,
-    'Design this exact time-slice in concrete, machine-executable detail so a renderer/animator can draw and animate every element without guessing.',
-    `Channel: ${ctx.channel}. Topic: ${ctx.topic}.`,
+    '',
+    'STRICT RULES:',
+    `- Depict ONLY what is literally spoken in "${block.spoken_segment}" and align with the recurring character/visual theme without introducing unrelated filler icons or off-topic motifs.`,
+    '- Never use meta-labels ("TRIGGER WORD", "KEY WORD", "SENSORY", "AUTONOMY") or split words mid-word across lines.',
+    `- Keep visual beats focused and synchronized with the spoken words across ${dur}s, avoiding repetitive back-to-back animations.`,
+    '',
+    `Channel: ${ctx.channel}`,
+    `Topic: ${ctx.topic}`,
     `Global visual_theme: ${JSON.stringify(visualTheme)}`,
-    `Current time-slice: ${block.start_sec.toFixed(1)}s to ${block.end_sec.toFixed(1)}s (${round2(block.end_sec - block.start_sec)}s).`,
-    `Spoken segment during this block: "${block.spoken_segment}"`,
+    `Current time-slice: ${block.start_sec.toFixed(1)}s to ${block.end_sec.toFixed(1)}s (${dur}s)`,
+    `Spoken segment: "${block.spoken_segment}"`,
     `Visual goal from Pass 1: ${block.visual_goal}`,
     `Suggested layout_hint: ${block.layout_hint || 'center'} | card_type_hint: ${block.card_type_hint || 'insight_card'}`,
-    prevDetail
-      ? `Previous block used layout=${prevDetail.layout.zone}/${prevDetail.layout.card_type} and primary motion="${(prevDetail.elements[0] && prevDetail.elements[0].motion && prevDetail.elements[0].motion.action) || 'none'}". Vary the visual composition and motion so consecutive blocks stay dynamic.`
-      : 'This is the opening hook block (0s start): create an immediate visual hook in the first 1.2 seconds.',
-    'REQUIRED DETAILS:',
-    `1. layout: zone (${LAYOUT_ZONES.join('|')}), card_type (${CARD_TYPES.join('|')}), bg_color, card_color, accent_color (hex).`,
-    ctx.noHostMode
-      ? `2. elements (2 to 5 concrete on-screen event objects — ZERO human characters/presenters!): animate the literal event/process in spoken_segment using objects, icons, arrows, or badges (${ELEMENT_KINDS.filter((k) => k !== 'character').join('|')}) with exact step-by-step physical motion.`
-      : `2. elements (2 to 5 concrete on-screen items): characters, scene objects, icons, arrows, badges, or UI cards. For EACH item define kind (${ELEMENT_KINDS.join('|')}), name, position, color, state, and exact motion (action such as "cars lining up in traffic", "headlights blinking", "speech bubble popping in", "arrow sweeping right", direction, easing, timing_sec, loop).`,
-    '3. text_layers: concise top_text (short header/tag), body_text (on-card visual text), bottom_text (optional micro-cue), and spoken_line.',
-    `4. emphasis: pick 1 to 3 exact key words from body_text/spoken_line in highlight_words, set highlight_count to match highlight_words.length, choose style (${EMPHASIS_STYLES.join('|')}), and highlight_color.`,
-    '5. typography: font_family, title_size (28-46), body_size (22-38), weight (bold|semibold|regular), alignment (left|center), text_color.',
-    '6. transition_out: type (cut|fade|dissolve|smoothleft|smoothright|smoothup) and duration_sec (0 to 0.4).',
-    isV2
-      ? `7. instant_visuals (CRITICAL FOR VERSION 2 — SECOND-BY-SECOND TOPIC-EXACT BEATS, 3 to 4 connected cues): tie EACH beat to an exact trigger_phrase and exact enter_ratio/exit_ratio (second-by-second timing within ${block.start_sec.toFixed(1)}s-${block.end_sec.toFixed(1)}s). Choose visual_type from (${VISUAL_TYPES.join('|')}) and visual_subject STRICTLY from (${INSTANT_VISUAL_SUBJECTS.join('|')}). ZERO OFF-TOPIC RULE: NEVER pick coffee_steam, cosmos_space, cold_splash, megaphone_voice, chess_strategy, phone_screen, or money_growth unless those literal objects are spoken in the sentence! For octopus/hearts/gills/arms/ocean/evolution use octopus_creature, three_hearts, gills_ocean, tentacle_neurons, ocean_deep, dna_evolution; for hand/knuckle/joint fluid/x-ray/60-year study use hand_joint, synovial_bubbles, xray_compare, clinical_study, calendar_years. ALWAYS populate data for data types: every number/percentage/comparison MUST use number_card (with {value, label, unit}) or compare_bars with real values and <=2-word concrete labels; A/B examples use ab_bubbles; hero_word uses word_card (with sublabel="" — NEVER "TRIGGER WORD" or "KEY WORD" or "SENSORY / AUTONOMY"!). SINGLE-ENTRY PERSISTENCE: set persist_on_stage=true for core concepts; keep micro_events <= 2.5s apart.`
-      : `7. instant_visuals (2 to 4 second-by-second topic-exact visual moments): trigger_phrase, visual_type (${VISUAL_TYPES.join('|')}), visual_subject (${INSTANT_VISUAL_SUBJECTS.join('|')}), container_style (${INSTANT_CONTAINER_STYLES.join('|')}), action (${INSTANT_ACTIONS.join('|')}), position (${INSTANT_POSITIONS.slice(0, 7).join('|')}), persist_on_stage, connects_from. ZERO off-topic filler icons and ZERO "TRIGGER WORD" / "KEY WORD" meta labels.`,
-    '8. narrative_links: specify carry_from_prev (which prior visual stays on stage), relation_label (brief connector word), character_interaction (how the narrator character points to/explains this visual), and rule_flex_choice (any creative template break used for story cohesion).',
-    '9. director_note: one crisp sentence describing the full visual choreography of this time block.',
-    'Return valid JSON only.'
+    '',
+    'Return valid JSON matching the schema with: layout, elements, text_layers, emphasis, typography, transition_out, instant_visuals, narrative_links (including carry_from_prev, relation_label, character_interaction, rule_flex_choice), director_note. Return valid JSON only.'
   ].join('\n');
 }
 

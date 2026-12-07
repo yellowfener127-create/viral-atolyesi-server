@@ -257,7 +257,7 @@ test('Rule 3: Anti-Template retires beanie presenter & repeating 64x64 grid fram
   assert.equal(props.characterVariant, 'long_hair_glasses', 'buildRemotionProps must retire classic_beanie to long_hair_glasses');
   assert.equal(props.noHostCharacter, false, 'non-scientific Therapy reflection keeps long_hair_glasses character');
 
-  // Gemini prompts across ALL channels include second-by-second visual sync & zero off-topic rule
+  // Gemini Pass 1 & Pass 2 prompts across ALL channels use the exact cleaned rules (no off-topic, no meta-labels, literal subject, synchronized beats)
   for (const ch of ['epoch', 'therapy', 'chaos']) {
     const promptCtx = {
       topic: 'Test topic',
@@ -269,9 +269,11 @@ test('Rule 3: Anti-Template retires beanie presenter & repeating 64x64 grid fram
       visualStyle: 'v2_instant'
     };
     const p1 = visualStoryboard.buildBeatMapPrompt(promptCtx);
-    assert.match(p1, /ZERO OFF-TOPIC VISUALS/i, `${ch}: Pass 1 prompt enforces zero off-topic visuals`);
-    assert.match(p1, /SECOND-BY-SECOND/i, `${ch}: Pass 1 prompt enforces second-by-second sync`);
-    assert.match(p1, /octopus_creature/, `${ch}: Pass 1 prompt lists new marine motifs`);
+    assert.match(p1, /CORE RULES:/, `${ch}: Pass 1 uses cleaned CORE RULES format`);
+    assert.match(p1, /1\. CONSISTENT CHARACTER & LITERAL SUBJECT:/, `${ch}: Pass 1 rule 1 matches`);
+    assert.match(p1, /2\. NO OFF-TOPIC VISUALS:/, `${ch}: Pass 1 rule 2 matches`);
+    assert.match(p1, /3\. NO META-LABELS & NO BROKEN WORDS:/, `${ch}: Pass 1 rule 3 matches`);
+    assert.match(p1, /4\. CLEAN PROGRESSION & SAFE MARGINS:/, `${ch}: Pass 1 rule 4 matches`);
 
     const p2 = visualStoryboard.buildBlockDetailPrompt(
       promptCtx,
@@ -279,8 +281,10 @@ test('Rule 3: Anti-Template retires beanie presenter & repeating 64x64 grid fram
       { index: 0, start_sec: 0, end_sec: 3, spoken_segment: 'Test sentence.', visual_goal: 'Show subject', layout_hint: 'split_vertical', card_type_hint: 'diagram_stage', transition_out: 'fade' },
       null
     );
-    assert.match(p2, /ZERO OFF-TOPIC/i, `${ch}: Pass 2 prompt enforces zero off-topic visuals`);
-    assert.match(p2, /TRIGGER WORD/, `${ch}: Pass 2 prompt bans TRIGGER WORD meta labels`);
+    assert.match(p2, /STRICT RULES:/, `${ch}: Pass 2 uses cleaned STRICT RULES format`);
+    assert.match(p2, /Depict ONLY what is literally spoken in "Test sentence\."/, `${ch}: Pass 2 literal spoken rule matches`);
+    assert.match(p2, /TRIGGER WORD/, `${ch}: Pass 2 bans TRIGGER WORD meta labels`);
+    assert.match(p2, /narrative_links \(including carry_from_prev, relation_label, character_interaction, rule_flex_choice\)/, `${ch}: Pass 2 specifies full JSON fields`);
 
     const artPrompt = artDirector.buildArtDirectorPrompt(
       'Test topic',

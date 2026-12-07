@@ -102,8 +102,8 @@ test('multi-pass visual director runs Pass 1 beat map plus separate Pass 2 call 
     assert.equal(calls[i].schema, sb.BLOCK_DETAIL_SCHEMA);
     assert.match(calls[i].prompt, /PASS 2 OF 2/);
   }
-  // Pass 2 block #2 must receive previous block context so consecutive scenes diversify
-  assert.match(calls[2].prompt, /Previous block used layout=/);
+  // Pass 2 block #2 explicitly instructs avoiding repetitive back-to-back animations
+  assert.match(calls[2].prompt, /avoiding repetitive back-to-back animations/);
 
   assert.equal(plan.source, 'gemini_multipass');
   assert.equal(plan.pass_stats.pass1_gemini, true);

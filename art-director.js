@@ -1064,24 +1064,27 @@ function pickUniqueVisualIdentity({
     }
   }
 
-  // 4) Format archetype: aynı kanalda art arda aynı arketip kullanılamaz!
+  // 4) Format arketipi varsayılan olarak kapalıdır: video tipi her halükarda Gemini'nin yazdığı storyboard'a göre ilerler.
+  // Yalnızca açıkça formatArchetypeLock=true verilirse ardışık tekrar engelleyici format arketipi devreye girer.
   const lastChannelFmt = lastFormatArchetypeForChannel(channel, historyFile);
-  let formatArchetype = FORMAT_ARCHETYPE_IDS.includes(String(explicitFormatArchetype || '').trim())
-    ? String(explicitFormatArchetype).trim()
-    : inferFormatArchetypeFromTopic(combinedText, channel);
+  let formatArchetype = lockFormat
+    ? (FORMAT_ARCHETYPE_IDS.includes(String(explicitFormatArchetype || '').trim())
+      ? String(explicitFormatArchetype).trim()
+      : inferFormatArchetypeFromTopic(combinedText, channel))
+    : 'gemini_storyboard';
   if (lockFormat && !explicitFormatArchetype && lastChannelFmt && formatArchetype === lastChannelFmt) {
     const freshFmts = FORMAT_ARCHETYPE_IDS.filter((f) => f !== lastChannelFmt);
     formatArchetype = freshFmts[(h >>> 4) % freshFmts.length] || formatArchetype;
   }
-  const formatSpec = FORMAT_ARCHETYPES[formatArchetype] || FORMAT_ARCHETYPES.question_answer;
+  const formatSpec = lockFormat ? (FORMAT_ARCHETYPES[formatArchetype] || FORMAT_ARCHETYPES.question_answer) : null;
 
-  // 5) Layout archetype: format arketipinin önerdiği yerleşimle uyumlu + ardışık tekrar yasağı
+  // 5) Layout archetype: format arketipi zorlaması olmadan özgün yerleşim ritmi
   let layoutArchetype = LAYOUT_ARCHETYPES.includes(String(explicitLayout || '').trim())
     ? String(explicitLayout).trim()
     : '';
   if (!layoutArchetype) {
-    const preferredLayout = formatSpec.layout;
-    if (LAYOUT_ARCHETYPES.includes(preferredLayout) && (!enforceUnique || !recentArchetypes.has(preferredLayout))) {
+    const preferredLayout = formatSpec ? formatSpec.layout : '';
+    if (preferredLayout && LAYOUT_ARCHETYPES.includes(preferredLayout) && (!enforceUnique || !recentArchetypes.has(preferredLayout))) {
       layoutArchetype = preferredLayout;
     } else {
       const freshArch = enforceUnique ? LAYOUT_ARCHETYPES.filter((a) => !recentArchetypes.has(a)) : LAYOUT_ARCHETYPES;
@@ -1098,7 +1101,7 @@ function pickUniqueVisualIdentity({
     layoutArchetype,
     formatArchetype,
     formatSpec,
-    formatArchetypeRepeated: Boolean(lastChannelFmt && lastChannelFmt === formatArchetype),
+    formatArchetypeRepeated: Boolean(lockFormat && lastChannelFmt && lastChannelFmt === formatArchetype),
     recentPresets: [...recentPresets],
     recentTextures: [...recentTextures],
     recentMotifs: [...recentMotifs],

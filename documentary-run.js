@@ -1287,7 +1287,7 @@ async function produceRecipe(opts, config, deps) {
       tail_ok: Boolean(tailDurOk && tailRmsOk),
       bed_present: measure.bed_present !== undefined ? Boolean(measure.bed_present) : true,
       music_bed_check: config.music_bed_check !== false,
-      format_archetype_repeat: Boolean(builtArtDirection && builtArtDirection.format_archetype_repeated),
+      format_archetype_repeat: config.format_archetype_lock === true ? Boolean(builtArtDirection && builtArtDirection.format_archetype_repeated) : false,
       visual_alignment_ok: preRenderVisualCheck ? Boolean(preRenderVisualCheck.visual_alignment_ok) : true,
       text_bounds_ok: preRenderVisualCheck ? Boolean(preRenderVisualCheck.text_bounds_ok) : true,
       claims_check: claimsCriticReport

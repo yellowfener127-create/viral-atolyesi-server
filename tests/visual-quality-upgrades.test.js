@@ -187,6 +187,7 @@ test('Task E: 6 format archetypes prevent consecutive repeats per channel and PA
       recordUnique: true,
       historyFile: histFile,
       palettesPerChannel: 4,
+      formatArchetypeLock: true,
       variationSeed: 'seed-1'
     });
     const a2 = artDirector.buildLocalArtDirection({
@@ -197,9 +198,19 @@ test('Task E: 6 format archetypes prevent consecutive repeats per channel and PA
       recordUnique: true,
       historyFile: histFile,
       palettesPerChannel: 4,
+      formatArchetypeLock: true,
       variationSeed: 'seed-2'
     });
-    assert.notEqual(a1.format_archetype, a2.format_archetype, 'same channel must not repeat format_archetype consecutively');
+    assert.notEqual(a1.format_archetype, a2.format_archetype, 'same channel must not repeat format_archetype consecutively when lock is enabled');
+    // Default mode leaves video type strictly to Gemini storyboard (format_archetype_lock = false)
+    const defaultArt = artDirector.buildLocalArtDirection({
+      topic: 'Brain uses 20 percent of energy',
+      scenes: [{ narration: 'Brain uses 20 percent of energy.' }],
+      channel: 'therapy',
+      palettesPerChannel: 4
+    });
+    assert.equal(defaultArt.format_archetype, 'gemini_storyboard');
+    assert.equal(defaultArt.format_archetype_repeated, false);
     const pool = artDirector.channelPalettePool('therapy', 4);
     assert.equal(pool.length, 4);
     assert.ok(pool.includes(a1.theme_preset), 'therapy palette stays inside 4-palette brand family');
@@ -312,13 +323,15 @@ test('Task G & H: judgeQc enforces all 11 visual/audio/claims fields and Studio 
   assert.equal(legCfg.hook_mode, 'legacy');
   assert.equal(legCfg.audio_pause_compress, false);
 
-  // Synced UI controls in index.html & public/index.html
+  // Synced UI controls in index.html & public/index.html (Format arketipi removed so Gemini storyboard drives video type)
   const rootHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const pubHtml = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
   assert.equal(rootHtml, pubHtml, 'index.html and public/index.html must stay byte-for-byte synced');
-  for (const id of ['v2VisualControlsBar', 'v2DataVisualsToggle', 'v2HookModeSelect', 'v2FormatArchetypeSelect', 'v2ClaimsCheckBtn', 'v2ClaimsWarnBox']) {
+  for (const id of ['v2VisualControlsBar', 'v2DataVisualsToggle', 'v2HookModeSelect', 'v2ClaimsCheckBtn', 'v2ClaimsWarnBox']) {
     assert.ok(rootHtml.includes(`id="${id}"`), `UI includes #${id}`);
   }
+  assert.equal(rootHtml.includes('id="v2FormatArchetypeSelect"'), false, 'Format arketipi selector removed from Studio UI');
+  assert.equal(rootHtml.includes('Format arketipi'), false, 'Format arketipi label removed from Studio UI');
   for (const m of rootHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
     new vm.Script(m[1]);
   }

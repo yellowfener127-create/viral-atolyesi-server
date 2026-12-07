@@ -124,8 +124,8 @@ test('Gemini storyboard and art director grant holistic rule-flexing authority w
     }
   });
 
-  assert.ok(prompts.some((p) => p.includes('HOLISTIC CREATIVE FREEDOM (RULE-FLEXING AUTHORITY)')), 'Pass 1 grants Gemini holistic rule-flexing authority');
-  assert.ok(prompts.some((p) => p.includes('SINGLE-ENTRY PERSISTENCE')), 'Pass 2 enforces single-entry persistence');
+  assert.ok(prompts.some((p) => p.includes('CLEAN PROGRESSION & SAFE MARGINS')), 'Pass 1 includes clean progression and safe margins');
+  assert.ok(prompts.some((p) => p.includes('narrative_links (including carry_from_prev, relation_label, character_interaction, rule_flex_choice)')), 'Pass 2 requests full narrative_links fields');
   assert.ok(sb.creative_direction && sb.creative_direction.rule_flex_notes.includes('Broke rigid'), 'creative_direction preserved on storyboard');
   assert.equal(sb.blocks[0].instant_visuals[1].relation_label, 'BURNS');
   assert.ok(sb.blocks[0].narrative_links.character_interaction.includes('Character points'), 'narrative_links preserved on block');
