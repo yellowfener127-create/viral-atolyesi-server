@@ -3103,11 +3103,383 @@ const CrossedTimerSvg = ({ frame, fps, accent = '#D97706', secondary = '#EF4444'
   );
 };
 
+// Yardımcı: SVG kart içindeki etiketleri asla taşmadan ve kelimeyi ortadan kesmeden 1-3 satıra dengeli böler
+const wrapSvgLabelLines = (raw, maxCharsPerLine = 15, maxLines = 3) => {
+  let clean = String(raw || '')
+    .replace(/[_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return ['SCENE'];
+  // Uzun 48 karakterlik slug sonundaki yarım kalmış 1-2 harflik kuyruğu ("... smile sy") temizle
+  const rawWords = clean.split(' ').filter(Boolean);
+  if (rawWords.length >= 4 && rawWords[rawWords.length - 1].length <= 2 && !/^(to|vs|in|of|at|on|by|or|is|no|go|up)$/i.test(rawWords[rawWords.length - 1])) {
+    rawWords.pop();
+  }
+  const filtered = rawWords.length > 4
+    ? rawWords.filter((w, i) => !(i === 0 && /^(a|an|the)$/i.test(w)))
+    : rawWords;
+  const words = (filtered.length ? filtered : rawWords).slice(0, 6);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const up = w.toUpperCase();
+    if (!cur) {
+      cur = up;
+    } else if ((cur.length + 1 + up.length) <= maxCharsPerLine) {
+      cur = `${cur} ${up}`;
+    } else {
+      lines.push(cur);
+      cur = up;
+      if (lines.length >= maxLines - 1) break;
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur);
+  return lines.length ? lines : ['SCENE'];
+};
+
+const fitSvgTextPx = (lines, maxWidthPx = 280, maxPx = 30, minPx = 15) => {
+  const longest = (Array.isArray(lines) ? lines : [String(lines || '')]).reduce((m, s) => Math.max(m, String(s || '').length), 1);
+  const byWidth = Math.floor(maxWidthPx / Math.max(4, longest * 0.68));
+  const byCount = Array.isArray(lines) && lines.length >= 3 ? Math.min(maxPx, 22) : maxPx;
+  return Math.max(minPx, Math.min(byCount, byWidth));
+};
+
+// 61) Keskin Hançerden Sıcak Gülümsemeye Dönüşüm (Sharp Insult Dagger -> Warm Polite Smile)
+const DaggerToSmileSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 150 } });
+  const arrowPop = spring({ frame: Math.max(0, frame - 6), fps, config: { damping: 14, stiffness: 165 } });
+  const glow = 0.85 + Math.sin(t * 3.5) * 0.15;
+
+  return (
+    <svg viewBox="14 10 392 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Left card: Historical sharp insult / dagger */}
+        <rect x="24" y="34" width="146" height="192" rx="26" fill="#FEF2F2" stroke="#EF4444" strokeWidth="4.5" />
+        <g transform={`translate(97 116) rotate(${(-24 + Math.sin(t * 2.5) * 3).toFixed(1)}) translate(-97 -116)`}>
+          {/* Stylized dagger blade */}
+          <polygon points="97,52 114,124 97,136 80,124" fill="#334155" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
+          <line x1="97" y1="58" x2="97" y2="128" stroke="#CBD5E1" strokeWidth="2.5" />
+          {/* Crossguard & hilt */}
+          <rect x="74" y="128" width="46" height="11" rx="5" fill="#EF4444" stroke="#0F172A" strokeWidth="2.5" />
+          <rect x="91" y="139" width="12" height="24" rx="5" fill="#475569" stroke="#0F172A" strokeWidth="2.5" />
+          <circle cx="97" cy="166" r="7" fill="#EF4444" stroke="#0F172A" strokeWidth="2.5" />
+        </g>
+        <text x="97" y="206" textAnchor="middle" fill="#DC2626" fontSize="18" fontWeight="900" letterSpacing="1.2">INSULT</text>
+
+        {/* Center animated transformation arrow */}
+        <g opacity={Math.min(1, arrowPop * 1.2)}>
+          <circle cx="210" cy="130" r="24" fill={accent} opacity="0.16" />
+          <line x1="184" y1="130" x2={(184 + 48 * arrowPop).toFixed(1)} y2="130" stroke={accent} strokeWidth="7" strokeLinecap="round" />
+          <polyline points="218,116 234,130 218,144" fill="none" stroke={accent} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+
+        {/* Right card: Modern polite warm smile */}
+        <rect x="250" y="34" width="146" height="192" rx="26" fill="#FFF7ED" stroke={accent} strokeWidth="4.5" />
+        <g transform={`translate(323 116) scale(${glow.toFixed(3)}) translate(-323 -116)`}>
+          <circle cx="323" cy="116" r="46" fill={secondary} stroke={accent} strokeWidth="4.5" />
+          <circle cx="307" cy="105" r="5.5" fill="#18181B" />
+          <circle cx="339" cy="105" r="5.5" fill="#18181B" />
+          <path d="M 301 124 Q 323 148 345 124" fill="none" stroke="#18181B" strokeWidth="6" strokeLinecap="round" />
+          <circle cx="294" cy="120" r="6" fill="#FB7185" opacity="0.45" />
+          <circle cx="352" cy="120" r="6" fill="#FB7185" opacity="0.45" />
+        </g>
+        <text x="323" y="206" textAnchor="middle" fill="#EA580C" fontSize="18" fontWeight="900" letterSpacing="1.2">POLITE</text>
+      </g>
+    </svg>
+  );
+};
+
+// 62) Sıcak Gülümseme İkonu (Modern Polite Smile)
+const SmileEmblemSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 155 } });
+  const bob = Math.sin(t * 2.8) * 4;
+  return (
+    <svg viewBox="20 10 380 260" width="100%" height="100%">
+      <g transform={`translate(210 ${(140 + bob).toFixed(1)}) scale(${(0.86 + 0.14 * pop).toFixed(3)}) translate(-210 -140)`}>
+        <circle cx="210" cy="140" r="102" fill={accent} opacity="0.14" />
+        <circle cx="210" cy="140" r="78" fill="#FEF3C7" stroke={accent} strokeWidth="6" />
+        <circle cx="182" cy="124" r="9" fill="#18181B" />
+        <circle cx="238" cy="124" r="9" fill="#18181B" />
+        <path d="M 172 152 Q 210 192 248 152" fill="none" stroke="#18181B" strokeWidth="8.5" strokeLinecap="round" />
+        <circle cx="160" cy="146" r="10" fill="#FB7185" opacity="0.42" />
+        <circle cx="260" cy="146" r="10" fill="#FB7185" opacity="0.42" />
+      </g>
+    </svg>
+  );
+};
+
+// 63) Keskin Hakaret / Hançer Simgesi (Sharp Historical Insult Dagger)
+const DaggerInsultSvg = ({ frame, fps, accent = '#EF4444', secondary = '#334155' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 160 } });
+  const tilt = -20 + Math.sin(t * 3.0) * 4;
+  return (
+    <svg viewBox="20 10 380 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.86 + 0.14 * pop).toFixed(3)}) rotate(${tilt.toFixed(1)}) translate(-210 -140)`}>
+        <circle cx="210" cy="140" r="98" fill="#EF4444" opacity="0.13" />
+        <polygon points="210,32 238,154 210,172 182,154" fill={secondary} stroke="#0F172A" strokeWidth="5" strokeLinejoin="round" />
+        <line x1="210" y1="42" x2="210" y2="162" stroke="#E2E8F0" strokeWidth="4" />
+        <rect x="166" y="160" width="88" height="18" rx="9" fill={accent} stroke="#0F172A" strokeWidth="4" />
+        <rect x="198" y="178" width="24" height="44" rx="8" fill="#475569" stroke="#0F172A" strokeWidth="4" />
+        <circle cx="210" cy="226" r="12" fill={accent} stroke="#0F172A" strokeWidth="4" />
+      </g>
+    </svg>
+  );
+};
+
+// 64) Latince Parşömen & Etimoloji Kökü (Latin Scroll Etymology: e.g. nescius -> ignorant)
+const LatinScrollEtymologySvg = ({ frame, fps, accent = '#F97316', secondary = '#D97706', bodyText = '', spokenLine = '' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 145 } });
+  const unroll = spring({ frame: Math.max(0, frame - 4), fps, config: { damping: 15, stiffness: 130 } });
+
+  const combined = `${bodyText || ''} ${spokenLine || ''}`;
+  let rootWord = 'LATIN ROOT';
+  let meaningWord = 'ORIGIN';
+  const arrowMatch = combined.match(/([A-Za-zÀ-ÿ-]{3,16})\s*(?:->|→)\s*([A-Za-zÀ-ÿ-]{3,16})/);
+  const latinMeaningMatch = combined.match(/latin\s+([a-z]{3,16})[,\s]+meaning\s+([a-z]{3,16})/i);
+  if (arrowMatch) {
+    rootWord = arrowMatch[1].toUpperCase();
+    meaningWord = arrowMatch[2].toUpperCase();
+  } else if (latinMeaningMatch) {
+    rootWord = latinMeaningMatch[1].toUpperCase();
+    meaningWord = latinMeaningMatch[2].toUpperCase();
+  }
+  const rootSize = fitSvgTextPx([rootWord], 220, 32, 18);
+  const meanSize = fitSvgTextPx([meaningWord], 220, 28, 17);
+
+  return (
+    <svg viewBox="16 10 388 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Parchment body */}
+        <rect
+          x="68"
+          y="46"
+          width="284"
+          height={(168 * Math.max(0.35, unroll)).toFixed(1)}
+          rx="16"
+          fill="#FEF3C7"
+          stroke={secondary}
+          strokeWidth="5"
+        />
+        {/* Top wooden scroll roller */}
+        <rect x="46" y="34" width="328" height="24" rx="12" fill={secondary} stroke="#78350F" strokeWidth="3.5" />
+        <circle cx="48" cy="46" r="10" fill="#B45309" stroke="#78350F" strokeWidth="3" />
+        <circle cx="372" cy="46" r="10" fill="#B45309" stroke="#78350F" strokeWidth="3" />
+        {/* Bottom wooden scroll roller */}
+        <g transform={`translate(0, ${((1 - unroll) * -90).toFixed(1)})`}>
+          <rect x="46" y="202" width="328" height="24" rx="12" fill={secondary} stroke="#78350F" strokeWidth="3.5" />
+          <circle cx="48" cy="214" r="10" fill="#B45309" stroke="#78350F" strokeWidth="3" />
+          <circle cx="372" cy="214" r="10" fill="#B45309" stroke="#78350F" strokeWidth="3" />
+        </g>
+
+        {/* Etymology text strictly fitted inside parchment */}
+        <g opacity={Math.min(1, unroll * 1.15)}>
+          <text x="210" y="90" textAnchor="middle" fill="#92400E" fontSize="15" fontWeight="900" letterSpacing="3">LATIN</text>
+          <text x="210" y="126" textAnchor="middle" fill="#18181B" fontSize={rootSize} fontWeight="900" letterSpacing="1.5">
+            {rootWord}
+          </text>
+          {/* Downward meaning arrow */}
+          <line x1="210" y1="136" x2="210" y2="156" stroke={accent} strokeWidth="5" strokeLinecap="round" />
+          <polyline points="200,148 210,159 220,148" fill="none" stroke={accent} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="106" y="164" width="208" height="32" rx="16" fill={accent} />
+          <text x="210" y="186" textAnchor="middle" fill="#FFFFFF" fontSize={meanSize - 6} fontWeight="900" letterSpacing="1.4">
+            {meaningWord}
+          </text>
+        </g>
+        {/* Subtle quill shimmer on right */}
+        <path
+          d={`M 332 ${86 + Math.sin(t * 2.4) * 3} Q 354 58 370 46 Q 360 82 336 102 Z`}
+          fill={accent}
+          opacity="0.85"
+        />
+      </g>
+    </svg>
+  );
+};
+
+// 65) Anlam Evrimi Zaman Çizelgesi (Semantic Shift Progression: e.g. FOOLISH -> FUSSY -> PRECISE -> REFINED)
+const SemanticEvolutionPathSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B', highlightWords = [], spokenLine = '' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 150 } });
+  const rawSteps = (Array.isArray(highlightWords) && highlightWords.length >= 2)
+    ? highlightWords.slice(0, 4).map((w) => String(w || '').replace(/[^A-Za-zÀ-ÿ0-9 -]/g, '').trim().toUpperCase()).filter(Boolean)
+    : [];
+  let steps = rawSteps.length >= 2 ? rawSteps : [];
+  if (steps.length < 2) {
+    const low = String(spokenLine || '').toLowerCase();
+    if (/foolish/.test(low) && /refined/.test(low)) {
+      steps = ['FOOLISH', 'FUSSY', 'PRECISE', 'REFINED'];
+    } else {
+      steps = ['ORIGIN', 'SHIFT', 'TODAY'];
+    }
+  }
+  const n = steps.length;
+  const activeStep = Math.min(n - 1, Math.floor((t * 1.15) % (n + 0.5)));
+
+  return (
+    <svg viewBox="14 10 392 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Rising semantic evolution curve */}
+        <path
+          d="M 48 206 C 126 196, 174 148, 224 126 C 274 104, 316 82, 372 62"
+          fill="none"
+          stroke={accent}
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray="12 10"
+          opacity="0.55"
+        />
+        {steps.map((lbl, idx) => {
+          const frac = n === 1 ? 0.5 : idx / (n - 1);
+          const cx = 76 + frac * 268;
+          const cy = 196 - frac * 124;
+          const isLit = idx <= activeStep;
+          const boxW = Math.min(116, Math.max(84, lbl.length * 11 + 24));
+          const fSize = fitSvgTextPx([lbl], boxW - 14, 17, 12);
+          return (
+            <g key={idx}>
+              <circle cx={cx.toFixed(1)} cy={cy.toFixed(1)} r={isLit ? 14 : 10} fill={isLit ? accent : '#CBD5E1'} stroke="#FFFFFF" strokeWidth="3.5" />
+              <rect
+                x={(cx - boxW / 2).toFixed(1)}
+                y={(cy - 48).toFixed(1)}
+                width={boxW}
+                height="30"
+                rx="15"
+                fill={isLit ? (idx === n - 1 ? accent : '#18181B') : '#FFFFFF'}
+                stroke={isLit ? accent : '#94A3B8'}
+                strokeWidth="3"
+              />
+              <text
+                x={cx.toFixed(1)}
+                y={(cy - 28).toFixed(1)}
+                textAnchor="middle"
+                fill={isLit ? '#FFFFFF' : '#334155'}
+                fontSize={fSize}
+                fontWeight="900"
+                letterSpacing="0.8"
+              >
+                {lbl}
+              </text>
+            </g>
+          );
+        })}
+      </g>
+    </svg>
+  );
+};
+
+// 66) Keskin Kenarın Yumuşayıp Isınması (Sharp Edge Softening -> Warm & Pleasant, e.g. 1700s)
+const SharpEdgeSofteningSvg = ({ frame, fps, accent = '#F97316', secondary = '#F59E0B', spokenLine = '' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 150 } });
+  const has1700s = /seventeen[- ]?hundreds|1700/i.test(String(spokenLine || ''));
+
+  return (
+    <svg viewBox="14 10 392 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Left jagged sharp edge */}
+        <polyline
+          points="36,162 66,86 96,158 126,88 156,156"
+          fill="none"
+          stroke="#EF4444"
+          strokeWidth="9"
+          strokeLinecap="round"
+          strokeLinejoin="miter"
+          opacity={0.78 - Math.sin(t * 2.2) * 0.14}
+        />
+        {/* Center morph arrow */}
+        <line x1="176" y1="126" x2="224" y2="126" stroke={accent} strokeWidth="6" strokeLinecap="round" />
+        <polyline points="212,114 226,126 212,138" fill="none" stroke={accent} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+        {/* Right smooth warm glowing wave + sun halo */}
+        <circle cx="316" cy="126" r={(54 + Math.sin(t * 3) * 5).toFixed(1)} fill={secondary} opacity="0.22" />
+        <path
+          d={`M 248 134 Q 282 ${94 + Math.sin(t * 2.8) * 6} 316 126 T 384 118`}
+          fill="none"
+          stroke={accent}
+          strokeWidth="10"
+          strokeLinecap="round"
+        />
+        <path
+          d={`M 254 156 Q 288 ${124 + Math.cos(t * 2.6) * 5} 322 148 T 380 142`}
+          fill="none"
+          stroke={secondary}
+          strokeWidth="6"
+          strokeLinecap="round"
+          opacity="0.78"
+        />
+        {/* Era / transition pill */}
+        <rect x="132" y="196" width="156" height="36" rx="18" fill="#18181B" />
+        <text x="210" y="220" textAnchor="middle" fill="#FFFFFF" fontSize="18" fontWeight="900" letterSpacing="2">
+          {has1700s ? '1700s SHIFT' : 'WARM SHIFT'}
+        </text>
+      </g>
+    </svg>
+  );
+};
+
+// 67) Sıcak İltifat & Anlam Tersine Dönüşü (Casual Compliment & Meaning Flip)
+const WarmComplimentSvg = ({ frame, fps, accent = '#F97316', secondary = '#10B981' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 13, stiffness: 155 } });
+  const spin = Math.sin(t * 2.2) * 10;
+
+  return (
+    <svg viewBox="16 10 388 260" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.86 + 0.14 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Warm speech bubble */}
+        <path
+          d="M 86 48 H 334 A 34 34 0 0 1 368 82 V 162 A 34 34 0 0 1 334 196 H 212 L 166 232 V 196 H 86 A 34 34 0 0 1 52 162 V 82 A 34 34 0 0 1 86 48 Z"
+          fill="#FFFFFF"
+          stroke={accent}
+          strokeWidth="5.5"
+          strokeLinejoin="round"
+        />
+        {/* Reversible meaning-flip curved arrows around radiant star/heart */}
+        <g transform={`rotate(${spin.toFixed(1)} 210 122)`}>
+          <path d="M 156 112 A 54 54 0 0 1 258 100" fill="none" stroke={accent} strokeWidth="6" strokeLinecap="round" />
+          <polyline points="248,88 262,102 246,110" fill="none" stroke={accent} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M 264 132 A 54 54 0 0 1 162 144" fill="none" stroke={secondary} strokeWidth="6" strokeLinecap="round" />
+          <polyline points="172,156 158,142 174,134" fill="none" stroke={secondary} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <text x="210" y="131" textAnchor="middle" fill="#18181B" fontSize="28" fontWeight="900" letterSpacing="2">“NICE”</text>
+      </g>
+    </svg>
+  );
+};
+
 // Dinamik konu görseli: Bilinmeyen/yeni Gemini öğelerinde asla sabit prizma/dişli/pusula çizmez;
-// sahnenin gerçek öğesini/hedefini okuyup temiz animasyonlu görsel sahne oluşturur.
-const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
-  const combined = `${motif || ''} ${visualGoal || ''} ${subjectLabel || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
-  // Önce serbest Gemini isimlerini (goldfish, fishbowl, lever, x_ray_hands vb.) somut çizimlere yönlendir
+// sahnenin gerçek öğesini/hedefini/konuşmasını okuyup taşmasız, kırılmasız animasyonlu görsel sahne oluşturur.
+const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
+  const combined = `${motif || ''} ${visualGoal || ''} ${subjectLabel || ''} ${bodyText || ''} ${spokenLine || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
+  const motifClean = String(motif || '').toLowerCase().replace(/[_-]+/g, ' ');
+
+  // 1) Etimoloji / dil / anlam dönüşümü / hançer-gülümseme somut çizimleri
+  if (/(dagger.*smile|smile.*dagger|insult.*polite|polite.*insult|sharp\s+insult.*smile)/i.test(motifClean) || (/(dagger|insult)/.test(motifClean) && /(smile|polite)/.test(combined))) {
+    return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(latin\s*scroll|latin\s*root|nescius|etymolog|entered\s+english)\b/i.test(motifClean) || (/latin/.test(combined) && /(scroll|root|nescius|ignorant|etymolog)/.test(combined))) {
+    return <LatinScrollEtymologySvg frame={frame} fps={fps} accent={accent} secondary={secondary} bodyText={bodyText} spokenLine={spokenLine} />;
+  }
+  if (/\b(semantic\s*evolution|evolution\s*path|foolish|refined|fussy|precise|semantic\s*shift)\b/i.test(motifClean) || (/foolish/.test(combined) && /refined/.test(combined))) {
+    return <SemanticEvolutionPathSvg frame={frame} fps={fps} accent={accent} secondary={secondary} highlightWords={highlightWords} spokenLine={spokenLine} />;
+  }
+  if (/\b(sharp\s*edge\s*softening|edge\s*to\s*warmth|harsh\s*edge|soften|warm\s*and\s*pleasant)\b/i.test(motifClean) || (/harsh\s+edge/.test(combined) && /warm/.test(combined))) {
+    return <SharpEdgeSofteningSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} />;
+  }
+  if (/\b(thumbs\s*up|warm\s*compliment|compliment|meaning\s*flip|flip\s*in\s*meaning)\b/i.test(motifClean)) {
+    return <WarmComplimentSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(smile|warm\s*smile|polite)\b/i.test(motifClean)) {
+    return <SmileEmblemSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(dagger|sharp\s*insult|insult)\b/i.test(motifClean)) {
+    return <DaggerInsultSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+
+  // 2) Akvaryum / tıbbi / anatomi somut çizimleri
   if (/(goldfish|fish).*lever|lever.*(goldfish|fish)|underwater.*lever|\blever\b/i.test(combined)) {
     return <GoldfishLeverSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
@@ -3133,33 +3505,63 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', fram
     return <HandJointSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
   }
 
+  // 3) Herhangi bir yeni/özel Gemini konusu için taşmasız, çok satırlı, kırılmasız dinamik konsept kartı
   const t = frame / Math.max(1, fps);
   const pop = spring({ frame, fps, config: { damping: 14, stiffness: 165 } });
-  const rawLabel = String(subjectLabel || motif || 'SCENE')
-    .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 26)
-    .toUpperCase();
-  const fontSize = Math.max(20, Math.min(34, Math.floor(290 / Math.max(6, rawLabel.length * 0.62))));
+  const preferredText = (subjectLabel && subjectLabel.trim().length >= 2) ? subjectLabel : (motif || 'SCENE');
+  const lines = wrapSvgLabelLines(preferredText, 14, 3);
+  const fontSize = fitSvgTextPx(lines, 276, 30, 15);
+  const lineHeight = Math.round(fontSize * 1.24);
+  const textBlockStartY = lines.length === 1 ? 188 : (lines.length === 2 ? 172 : 160);
 
   return (
     <svg viewBox="20 10 380 260" width="100%" height="100%">
       <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
-        <rect x="44" y="42" width="332" height="196" rx="34" fill="#FFFFFF" stroke={accent} strokeWidth="5" />
-        <circle cx="210" cy="112" r={(34 + Math.sin(t * 3) * 4).toFixed(1)} fill={accent} opacity="0.16" />
-        <circle cx="210" cy="112" r="20" fill={accent} />
-        <circle cx="210" cy="112" r="8" fill="#FFFFFF" />
-        <text x="210" y="186" textAnchor="middle" fill="#0F172A" fontSize={fontSize} fontWeight="900" letterSpacing="1.5">
-          {rawLabel}
-        </text>
+        <rect x="40" y="34" width="340" height="212" rx="34" fill="#FFFFFF" stroke={accent} strokeWidth="5" />
+        <circle cx="210" cy="96" r={(34 + Math.sin(t * 3) * 4).toFixed(1)} fill={accent} opacity="0.16" />
+        <circle cx="210" cy="96" r="20" fill={accent} />
+        <circle cx="210" cy="96" r="8" fill="#FFFFFF" />
+        {lines.map((line, lIdx) => (
+          <text
+            key={lIdx}
+            x="210"
+            y={textBlockStartY + lIdx * lineHeight}
+            textAnchor="middle"
+            fill="#0F172A"
+            fontSize={fontSize}
+            fontWeight="900"
+            letterSpacing="0.8"
+          >
+            {line}
+          </text>
+        ))}
       </g>
     </svg>
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '' }) => {
+export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [] }) => {
   switch (motif) {
+    case 'dagger_to_smile':
+      return <DaggerToSmileSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'smile':
+    case 'smile_icon':
+      return <SmileEmblemSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'dagger':
+    case 'dagger_icon':
+      return <DaggerInsultSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'latin_scroll':
+    case 'latin_root':
+      return <LatinScrollEtymologySvg frame={frame} fps={fps} accent={accent} secondary={secondary} bodyText={bodyText} spokenLine={spokenLine} />;
+    case 'semantic_evolution':
+    case 'evolution_path':
+      return <SemanticEvolutionPathSvg frame={frame} fps={fps} accent={accent} secondary={secondary} highlightWords={highlightWords} spokenLine={spokenLine} />;
+    case 'sharp_edge_softening':
+    case 'edge_to_warmth':
+      return <SharpEdgeSofteningSvg frame={frame} fps={fps} accent={accent} secondary={secondary} spokenLine={spokenLine} />;
+    case 'warm_compliment':
+    case 'thumbs_up':
+      return <WarmComplimentSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'goldfish_swim':
       return <GoldfishSwimSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'goldfish_lever':
@@ -3286,6 +3688,9 @@ export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotio
           motif={motif}
           visualGoal={visualGoal}
           subjectLabel={subjectLabel}
+          spokenLine={spokenLine}
+          bodyText={bodyText}
+          highlightWords={highlightWords}
           frame={frame}
           fps={fps}
           accent={accent}

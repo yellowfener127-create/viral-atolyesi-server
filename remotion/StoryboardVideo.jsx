@@ -1542,6 +1542,7 @@ export const StoryboardVideo = (props) => {
             <InstantVisualScene
               block={block}
               theme={theme}
+              channelBadge={props && props.channelBadge}
               SubtitleRenderer={KineticPhraseBlock}
               safeBounds={FREEFORM_SAFE_BOUNDS}
               subtitleAnchor={FIXED_SUBTITLE_ANCHOR}

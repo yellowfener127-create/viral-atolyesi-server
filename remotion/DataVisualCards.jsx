@@ -31,6 +31,17 @@ export const fitWordFontPx = (text, maxWidthPx, maxPx, minPx = MIN_CANVAS_LABEL_
   return Math.max(minPx, Math.min(maxPx, singleLineFit));
 };
 
+/**
+ * Tek satırda (whiteSpace: 'nowrap') gösterilecek çok kelimeli başlık/rozetlerin
+ * sağ kenardan kesilmesini veya taşmasını önler (tüm dize genişliğini ölçer).
+ */
+export const fitLineFontPx = (text, maxWidthPx, maxPx, minPx = MIN_CANVAS_LABEL_FONT_PX) => {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return maxPx;
+  const fullLineFit = Math.floor(maxWidthPx / Math.max(1, clean.length * 0.68));
+  return Math.max(minPx, Math.min(maxPx, fullLineFit));
+};
+
 const NO_BREAK_STYLE = Object.freeze({
   wordBreak: 'keep-all',
   overflowWrap: 'normal',
@@ -185,12 +196,16 @@ export const CompareBarsVisual = ({ data = {}, frame, fps, accent, secondary, hl
       {Boolean(heading) && (
         <div
           style={{
-            fontSize: safeLabelSize(48),
+            fontSize: fitLineFontPx(heading, 760, safeLabelSize(48), MIN_CANVAS_LABEL_FONT_PX),
             fontWeight: 900,
             textTransform: 'uppercase',
-            letterSpacing: '0.05em',
+            letterSpacing: '0.04em',
             color: fg,
-            textAlign: 'center'
+            textAlign: 'center',
+            maxWidth: '100%',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            ...NO_BREAK_STYLE
           }}
         >
           {heading}
@@ -334,12 +349,14 @@ export const WordCardVisual = ({ data = {}, frame, fps, accent, hlBg, hlText, is
             borderRadius: 999,
             backgroundColor: hlBg || accent,
             color: hlText || '#0F172A',
-            fontSize: fitWordFontPx(sub, 700, safeLabelSize(46), MIN_CANVAS_LABEL_FONT_PX),
+            fontSize: fitLineFontPx(sub, 700, safeLabelSize(46), MIN_CANVAS_LABEL_FONT_PX),
             fontWeight: 900,
             letterSpacing: '0.04em',
             textTransform: 'uppercase',
             whiteSpace: 'nowrap',
             maxWidth: '100%',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
             ...NO_BREAK_STYLE
           }}
         >

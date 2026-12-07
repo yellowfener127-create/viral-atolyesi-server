@@ -162,6 +162,7 @@ function sanitizeMetaLabel(raw) {
 }
 
 const DOMAIN_SAFE_FALLBACKS = Object.freeze({
+  language_etymology: ['latin_scroll', 'dagger_to_smile', 'semantic_evolution', 'sharp_edge_softening', 'warm_compliment', 'word_speech'],
   aquatic_animal: ['goldfish_swim', 'goldfish_lever', 'fishbowl_vs_tank', 'calendar_timeline', 'crossed_timer', 'sound_waves', 'clinical_study'],
   medical_anatomy: ['hand_joint', 'synovial_bubbles', 'xray_compare', 'clinical_study', 'calendar_years', 'heart_pulse', 'shield_protect', 'comparison_bars'],
   marine_biology: ['octopus_creature', 'three_hearts', 'gills_ocean', 'tentacle_neurons', 'ocean_deep', 'dna_evolution', 'heart_pulse', 'nerve_signal'],
@@ -206,6 +207,9 @@ const STRICT_LITERAL_SUBJECT_TRIGGERS = Object.freeze({
 
 function detectTopicDomain(text) {
   const s = String(text || '').toLowerCase();
+  if (/\b(etymolog|latin\s+\w+|nescius|word\s+entered\s+english|semantic\s+(?:shift|reversal|evolution)|meaning\s+(?:flip|shift|evolved|changed)|flip\s+in\s+meaning|dictionary\s+origin|insult\b.*\bcompliment|compliment\b.*\binsult|polite\b.*\binsult|sharp\s+insult)\b|etimoloji|latince|anlam\s+değiş|kelimenin\s+köken/i.test(s)) {
+    return 'language_etymology';
+  }
   if (/\b(goldfish|fishbowl|aquarium|fish\s+tank|cramped\s+fishbowl|goldfish\s+memory|three[- ]?second\s+memory)\b|japon\s+balı|fanus|akvaryum/i.test(s)) {
     return 'aquatic_animal';
   }
@@ -248,6 +252,17 @@ function isSubjectOffTopicForDomain(subject, phrase, fullContext) {
     return true;
   }
   const domain = detectTopicDomain(fullContext || phrase);
+  if (domain === 'language_etymology') {
+    const offEtymology = [
+      'coffee_steam', 'cosmos_space', 'cold_splash', 'megaphone_voice', 'chess_strategy', 'money_growth',
+      'phone_screen', 'traffic_scene', 'sleep_moon', 'bee_honey', 'honeycomb', 'compass_map', 'mirror_reflection',
+      'seed_sprout', 'spark_gear', 'dna_evolution', 'shield_protect', 'prism_light', 'hourglass_sand',
+      'scale_balance', 'eye_perception', 'brain_signal', 'ocean_deep', 'water_molecule', 'mountain_peak', 'puzzle_connect'
+    ];
+    if (offEtymology.includes(sub)) {
+      return !reqRe || !reqRe.test(combined);
+    }
+  }
   if (domain === 'aquatic_animal') {
     const offAquatic = [
       'coffee_steam', 'cosmos_space', 'cold_splash', 'megaphone_voice', 'chess_strategy', 'money_growth',
@@ -1054,6 +1069,29 @@ function sanitizeFreeSubject(raw) {
   return clean;
 }
 
+function buildLiteralPhraseSubject(phrase, fallbackSlug) {
+  const stop = new Set([
+    'the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'into', 'when', 'what', 'then',
+    'was', 'were', 'are', 'been', 'have', 'has', 'had', 'yet', 'but', 'not', 'its', 'you', 'may',
+    'they', 'them', 'over', 'some', 'someone', 'today', 'very', 'just', 'like', 'more', 'most',
+    'used', 'calling', 'every', 'time', 'give', 'about', 'there', 'their', 'here', 'finally', 'really',
+    'bir', 've', 'ile', 'ama', 'için', 'gibi', 'daha', 'çok', 'olan', 'olarak', 'bu', 'şu'
+  ]);
+  const words = String(phrase || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9çğıöşü\s-]+/gi, ' ')
+    .split(/[\s-]+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 3 && !stop.has(w));
+  const picked = [];
+  for (const w of words) {
+    if (!picked.includes(w)) picked.push(w);
+    if (picked.length >= 2) break;
+  }
+  if (picked.length) return sanitizeFreeSubject(picked.join('_')) || sanitizeFreeSubject(fallbackSlug) || 'topic_beat';
+  return sanitizeFreeSubject(fallbackSlug) || 'topic_beat';
+}
+
 /**
  * Pass 1 için hook'un iddiasıyla doğrudan uyumlu görseli seçer.
  * Sabit whitelist kısıtı olmadan Gemini'nin ürettiği serbest konu adlarını (goldfish, fishbowl, lever, x_ray_hands vb.) korur.
@@ -1189,8 +1227,13 @@ function inferInstantSubject(phrase, fallbackPool, idx, prevSubject, topicContex
   const s = String(phrase || '').toLowerCase();
   const fullCtx = `${phrase || ''} ${topicContext || ''}`;
   let picked = '';
-  // 1) Somut akvaryum/balık, tıbbi/anatomi, deney, deniz/biyoloji/evrim eşleşmeleri (alakasız sembollerden ÖNCE!)
-  if (/\b(goldfish_lever|push\s+a\s+lever|experimental\s+lever|underwater.*lever|lever\s+at\s+specific|pushing\s+a\s+lever|trained\s+goldfish)\b|kaldıraç.*balık|balık.*kaldıraç|kaldırac/i.test(s)) picked = 'goldfish_lever';
+  // 1) Somut etimoloji, akvaryum/balık, tıbbi/anatomi, deney, deniz/biyoloji/evrim eşleşmeleri (alakasız sembollerden ÖNCE!)
+  if (/\b(dagger.*smile|smile.*dagger|polite.*insult|insult.*polite|sharp\s+insult)\b/i.test(s)) picked = 'dagger_to_smile';
+  else if (/\b(latin_scroll|latin_root|latin\s+\w+|nescius|etymolog|entered\s+english|ignorant)\b|latince|etimoloji/i.test(s)) picked = 'latin_scroll';
+  else if (/\b(semantic_evolution|evolution_path|foolish.*refined|fussy.*precise|foolish|fussy|refined|semantic\s+(?:shift|evolution))\b|anlam\s+evrim/i.test(s)) picked = 'semantic_evolution';
+  else if (/\b(sharp_edge_softening|edge_to_warmth|harsh\s+edge|seventeen[- ]hundreds|1700s|warm\s+and\s+pleasant|soften)\b/i.test(s)) picked = 'sharp_edge_softening';
+  else if (/\b(warm_compliment|casual\s+compliment|flip\s+in\s+meaning|thumbs_up|compliment)\b|iltifat/i.test(s)) picked = 'warm_compliment';
+  else if (/\b(goldfish_lever|push\s+a\s+lever|experimental\s+lever|underwater.*lever|lever\s+at\s+specific|pushing\s+a\s+lever|trained\s+goldfish)\b|kaldıraç.*balık|balık.*kaldıraç|kaldırac/i.test(s)) picked = 'goldfish_lever';
   else if (/\b(fishbowl_vs_tank|cramped\s+fishbowl|small\s+bowl.*wide\s+tank|wide\s+tank|fishbowl|aquarium|tank)\b|fanus|akvaryum/i.test(s)) picked = 'fishbowl_vs_tank';
   else if (/\b(calendar_timeline|calendar\s+timeline|five\s+months|for\s+months|months\s+later|months\s+of\s+memory|months)\b|beş\s+ay|aylarca|takvim/i.test(s)) picked = 'calendar_timeline';
   else if (/\b(crossed_timer|crossed[- ]out.*timer|three[- ]?second|3[- ]?second)\b|üç\s+saniye|3\s+saniye/i.test(s)) picked = 'crossed_timer';
@@ -1435,8 +1478,9 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
     const fullCtx = `${phrase} ${blockVisualHints} ${options.topicContext || block.spoken_segment || ''}`;
     const rawSubj = sanitizeFreeSubject(item.visual_subject);
     const inferredConcrete = inferInstantSubject(`${phrase} ${i === 0 ? blockVisualHints : ''}`, null, i, prevSubject, `${blockVisualHints} ${options.topicContext || block.spoken_segment || ''}`);
-    const isOldGenericFiller = ['prism_light', 'compass_map', 'mirror_reflection', 'seed_sprout', 'spark_gear', 'bee_honey', 'honeycomb', 'shield_protect', 'gauge_counter', 'versus_split'].includes(rawSubj);
+    const isOldGenericFiller = ['prism_light', 'compass_map', 'hourglass_sand', 'scale_balance', 'eye_perception', 'book_pages', 'mirror_reflection', 'seed_sprout', 'spark_gear', 'bee_honey', 'honeycomb', 'shield_protect', 'gauge_counter', 'versus_split'].includes(rawSubj);
     const hasSpecializedConcrete = [
+      'latin_scroll', 'dagger_to_smile', 'semantic_evolution', 'sharp_edge_softening', 'warm_compliment',
       'goldfish_swim', 'goldfish_lever', 'fishbowl_vs_tank', 'calendar_timeline', 'crossed_timer',
       'hand_joint', 'synovial_bubbles', 'xray_compare', 'clinical_study', 'calendar_years',
       'octopus_creature', 'three_hearts', 'gills_ocean', 'tentacle_neurons', 'dna_evolution', 'ocean_deep'
@@ -2087,6 +2131,7 @@ module.exports = {
   clampMaxTwoWords,
   sanitizeMetaLabel,
   sanitizeFreeSubject,
+  buildLiteralPhraseSubject,
   detectTopicDomain,
   isSubjectOffTopicForDomain,
   isScientificFactualNoHostTopic,

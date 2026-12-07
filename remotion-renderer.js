@@ -549,7 +549,9 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     ? Boolean(options.dataVisuals)
     : docConfig.loadDocConfig().data_visuals;
   const heroWord = String(options.heroWord || '').trim().toLowerCase();
-  const baseCues = (Array.isArray(rawInstantVisuals) && rawInstantVisuals.length >= 2)
+  const hasInputCues = Boolean(Array.isArray(rawInstantVisuals) && rawInstantVisuals.length >= 1);
+  const isGeminiDirected = Boolean(options.isGeminiDirected);
+  const baseCues = hasInputCues
     ? rawInstantVisuals
     : visualStoryboard.buildLocalInstantVisuals({
       index: options.blockIndex || 0,
@@ -573,23 +575,61 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     ? Math.max(4, Math.min(8, Math.ceil(durSec / 2.2)))
     : 4;
   let workingCues = [...baseCues];
+
+  // Gemini'nin kendi elements listesindeki gerçek sahne öğelerini (narrator/character/ui_card hariç) topla
+  const geminiElementSubjects = (Array.isArray(options.blockElements) ? options.blockElements : [])
+    .filter((el) => el && el.kind !== 'character' && el.type !== 'character' && el.kind !== 'ui_card' && el.kind !== 'badge')
+    .map((el) => visualStoryboard.sanitizeFreeSubject(el.name || ''))
+    .filter((slug) => slug && !/(?:narrator|character|host|presenter|panel|card|background|stage)/i.test(slug));
+
+  const CANNED_FILLER_SUBJECTS = new Set([
+    'compass_map', 'scale_balance', 'prism_light', 'hourglass_sand', 'spark_gear',
+    'eye_perception', 'book_pages', 'shield_protect', 'seed_sprout', 'lightbulb',
+    'mirror_reflection', 'puzzle_connect', 'lock_unlock', 'mountain_peak', 'bee_honey', 'honeycomb'
+  ]);
+
   // Tek bir ikonun 4-5 sn boyunca hareketsiz kalmasını engelle: her ~2.2 sn'de anlamlı görsel geçiş sağla
+  // Gemini senaryosu varsa ASLA sabit pusula/terazi/prizma/kum saati/dişli/göz havuzundan ikon enjekte etme!
   const neededForStaticLimit = tempoPacingOn ? Math.ceil(durSec / 2.2) : 0;
   if (tempoPacingOn && workingCues.length < neededForStaticLimit) {
     const targetCount = Math.min(maxCuesForDur, neededForStaticLimit);
     const extraNeeded = targetCount - workingCues.length;
     const wordsAll = (tokList.map((t) => t.word).join(' ') || options.bodyText || '').split(/\s+/).filter(Boolean);
+    const usedWorking = new Set(workingCues.map((c) => String(c && c.visual_subject || '').trim().toLowerCase()).filter(Boolean));
     for (let e = 0; e < extraNeeded; e++) {
       const idxTotal = workingCues.length;
       const ratio = Number(((idxTotal) / targetCount).toFixed(2));
       const sliceStart = Math.floor((wordsAll.length * idxTotal) / targetCount);
       const phrase = wordsAll.slice(sliceStart, sliceStart + 4).join(' ') || `beat ${idxTotal + 1}`;
       const prevSubj = workingCues[workingCues.length - 1] && workingCues[workingCues.length - 1].visual_subject || '';
-      const inferredSubj = visualStoryboard.inferInstantSubject(phrase, domainSafeEarly, (options.blockIndex || 0) * 5 + idxTotal, prevSubj, topicContextEarly);
+
+      let pickedSubj = '';
+      if (isGeminiDirected) {
+        // 1) Önce Gemini'nin bu blok için yazdığı kullanılmamış elements öğelerini kullan (ör. latin_scroll, evolution_path, edge_to_warmth)
+        const unusedEl = geminiElementSubjects.find((slug) => !usedWorking.has(slug) && slug !== prevSubj);
+        if (unusedEl) {
+          pickedSubj = unusedEl;
+        } else {
+          // 2) Konuşma diliminden somut kavram çıkar; genel sabit dolgu ikonuna düşerse cümlenin kendi kelimelerinden literal konu üret
+          const inferred = visualStoryboard.inferInstantSubject(phrase, domainSafeEarly, (options.blockIndex || 0) * 5 + idxTotal, prevSubj, topicContextEarly);
+          if (inferred && !CANNED_FILLER_SUBJECTS.has(inferred) && !usedWorking.has(inferred) && inferred !== prevSubj) {
+            pickedSubj = inferred;
+          } else {
+            const hlList = Array.isArray(options.highlightWords) ? options.highlightWords : [];
+            const unusedHl = hlList
+              .map((w) => visualStoryboard.sanitizeFreeSubject(w))
+              .find((slug) => slug && slug.length >= 3 && !usedWorking.has(slug) && slug !== prevSubj);
+            pickedSubj = unusedHl || visualStoryboard.buildLiteralPhraseSubject(phrase, `${prevSubj || 'scene'}_${idxTotal + 1}`);
+          }
+        }
+      } else {
+        pickedSubj = visualStoryboard.inferInstantSubject(phrase, domainSafeEarly, (options.blockIndex || 0) * 5 + idxTotal, prevSubj, topicContextEarly);
+      }
+      usedWorking.add(pickedSubj);
       workingCues.push({
         trigger_phrase: phrase,
         visual_type: 'svg_metaphor',
-        visual_subject: inferredSubj,
+        visual_subject: pickedSubj,
         data: null,
         container_style: idxTotal % 2 === 0 ? 'free_floating' : 'subtle_halo',
         action: idxTotal % 2 === 0 ? 'swoosh_enter' : 'morph_burst',
@@ -611,7 +651,7 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       }
     }
   }
-  const count = Math.max(2, Math.min(maxCuesForDur, workingCues.length));
+  const count = Math.max(1, Math.min(maxCuesForDur, workingCues.length));
   const minSpan = Math.min(18, Math.max(10, Math.floor(totalF / Math.max(2, count))));
   const starts = [];
   let tokenCursor = 0;
@@ -710,23 +750,30 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     }
 
     // Tek sefer giriş kuralı: Aynı simge aynı blokta veya hemen ardışık olarak tekrar etmesin.
-    // Uzmanlaşmış konularda (akvaryum/balık, tıbbi/eklem, deniz biyolojisi) ASLA GLOBAL_FRESH_SUBJECT_POOL'dan
-    // alakasız prizma/ampul/pusula/kitap/dişli çekme — yalnızca konunun kendi domain havuzunda kal!
+    // Gemini senaryolarında ve uzmanlaşmış konularda (etimoloji, akvaryum/balık, tıbbi/eklem, deniz biyolojisi)
+    // ASLA GLOBAL_FRESH_SUBJECT_POOL'dan alakasız prizma/terazi/pusula/kum saati/dişli/göz çekme!
     let alreadyOnStage = false;
-    const isSpecializedDomain = domainKey === 'aquatic_animal' || domainKey === 'medical_anatomy' || domainKey === 'marine_biology';
+    const isSpecializedDomain = domainKey === 'language_etymology' || domainKey === 'aquatic_animal' || domainKey === 'medical_anatomy' || domainKey === 'marine_biology';
     const isCustomGeminiSubject = Boolean(subject && !GLOBAL_FRESH_SUBJECT_POOL.includes(subject) && subject !== 'smart_emblem' && subject !== 'character');
-    const isConcreteDomainMotif = isCustomGeminiSubject || (isSpecializedDomain && domainSafePool.includes(subject));
+    const isConcreteDomainMotif = isGeminiDirected || isCustomGeminiSubject || (isSpecializedDomain && domainSafePool.includes(subject));
     if (idx === 0 && prevBlockAnchor && prevBlockAnchor.visual_subject === subject) {
       alreadyOnStage = true;
     } else if (blockUsedSubjects.has(subject) || subject === prevSubject || (globalSeen.has(subject) && !isConcreteDomainMotif)) {
-      const candidatePool = isSpecializedDomain
-        ? [options.primaryMotif, options.secondaryMotif, ...domainSafePool]
-        : [options.primaryMotif, options.secondaryMotif, ...domainSafePool, ...GLOBAL_FRESH_SUBJECT_POOL];
-      const freshCandidates = candidatePool
-        .filter((m) => m && m !== 'smart_emblem' && m !== 'character' && !visualStoryboard.isSubjectOffTopicForDomain(m, cuePhrase, topicContext));
-      const unseenGlobal = freshCandidates.find((m) => !globalSeen.has(m) && !blockUsedSubjects.has(m) && m !== prevSubject);
-      const unseenBlock = freshCandidates.find((m) => !blockUsedSubjects.has(m) && m !== prevSubject);
-      subject = unseenGlobal || unseenBlock || subject;
+      if (isGeminiDirected) {
+        // Gemini bloğunda tekrar oluşursa sabit ikon havuzuna düşmek yerine kullanılmamış Gemini öğesini veya cümle kavramını kullan
+        const unusedGeminiEl = geminiElementSubjects.find((slug) => !blockUsedSubjects.has(slug) && slug !== prevSubject);
+        const literalBeat = visualStoryboard.buildLiteralPhraseSubject(cuePhrase, `${subject || 'beat'}_${idx + 1}`);
+        subject = unusedGeminiEl || (!blockUsedSubjects.has(literalBeat) && literalBeat !== prevSubject ? literalBeat : subject);
+      } else {
+        const candidatePool = isSpecializedDomain
+          ? [options.primaryMotif, options.secondaryMotif, ...domainSafePool]
+          : [options.primaryMotif, options.secondaryMotif, ...domainSafePool, ...GLOBAL_FRESH_SUBJECT_POOL];
+        const freshCandidates = candidatePool
+          .filter((m) => m && m !== 'smart_emblem' && m !== 'character' && !visualStoryboard.isSubjectOffTopicForDomain(m, cuePhrase, topicContext));
+        const unseenGlobal = freshCandidates.find((m) => !globalSeen.has(m) && !blockUsedSubjects.has(m) && m !== prevSubject);
+        const unseenBlock = freshCandidates.find((m) => !blockUsedSubjects.has(m) && m !== prevSubject);
+        subject = unseenGlobal || unseenBlock || subject;
+      }
     }
 
     const isFirstAppearance = !globalSeen.has(subject);
@@ -1296,9 +1343,15 @@ function buildRemotionProps(storyboard, opts) {
       b.director_note || origBlock.director_note || '',
       Array.isArray(b.elements) ? b.elements.map((e) => (e && e.name) || '').join(' ') : ''
     ].filter(Boolean).join(' ');
+    const blockElementsForTimeline = Array.isArray(b.elements) && b.elements.length
+      ? b.elements
+      : (Array.isArray(origBlock.elements) ? origBlock.elements : []);
     const instantVisuals = buildInstantVisualTimeline(rawInstantCues, tokens, durationInFrames, fps, {
       blockIndex: idx,
       isLastBlock: isLast,
+      isGeminiDirected: alignedSb.source === 'gemini_multipass',
+      blockElements: blockElementsForTimeline,
+      highlightWords: Array.isArray(emp.highlight_words) ? emp.highlight_words : [],
       bodyText,
       topicContext: `${blockVisualHintForTimeline} ${fullNarrationContext}`.trim(),
       primaryMotif: primaryObject,
@@ -1433,6 +1486,9 @@ function buildRemotionProps(storyboard, opts) {
       font_family: blockFontFamily,
       director_note: blockDirectorNote,
       visual_goal: blockVisualGoal,
+      spoken_line: bodyText,
+      body_text: String((b.text_layers && b.text_layers.body_text) || bodyText).trim().slice(0, 180),
+      highlight_words: Array.isArray(emp.highlight_words) ? emp.highlight_words : [],
       elements: blockElements,
       scene_title: sceneTitle,
       spoken_number: Number.isFinite(blockSpokenNumber) ? blockSpokenNumber : null,

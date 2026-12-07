@@ -2,7 +2,7 @@ import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { IllustrationMotif } from './VectorIllustrations.jsx';
 import { EventDramaScene } from './EventDramaScenes.jsx';
-import { DataVisualCard, clampMaxTwoWords, fitWordFontPx, sanitizeCanvasLabel, MIN_CANVAS_LABEL_FONT_PX } from './DataVisualCards.jsx';
+import { DataVisualCard, clampMaxTwoWords, fitWordFontPx, fitLineFontPx, sanitizeCanvasLabel, MIN_CANVAS_LABEL_FONT_PX } from './DataVisualCards.jsx';
 
 const DEFAULT_SAFE_BOUNDS = Object.freeze({
   xMin: 64,
@@ -42,21 +42,31 @@ export const CHARACTER_GUIDE_BOUNDS = Object.freeze({
 });
 
 export const SPATIAL_ZONE_RECTS = Object.freeze({
-  upper_left: Object.freeze({ left: 8, top: 8, width: 438, height: 465 }),
-  upper_right: Object.freeze({ left: 454, top: 82, width: 438, height: 465 }),
+  upper_left: Object.freeze({ left: 8, top: 94, width: 438, height: 455 }),
+  upper_right: Object.freeze({ left: 454, top: 112, width: 438, height: 455 }),
   mid_left: Object.freeze({ left: 8, top: 315, width: 438, height: 450 }),
   mid_right: Object.freeze({ left: 454, top: 315, width: 438, height: 450 }),
-  center_hero: Object.freeze({ left: 26, top: 38, width: 852, height: 720 }),
+  center_hero: Object.freeze({ left: 26, top: 80, width: 852, height: 700 }),
   lower_center: Object.freeze({ left: 448, top: 760, width: 436, height: 530 }),
-  full_span: Object.freeze({ left: 22, top: 32, width: 856, height: 725 })
+  full_span: Object.freeze({ left: 22, top: 80, width: 856, height: 700 })
 });
 
 export const ENHANCED_ARCHETYPE_RECTS = Object.freeze({
-  hero_large: Object.freeze({ left: 10, top: 72, width: 884, height: 1010 }),
-  split_compare: Object.freeze({ left: 10, top: 76, width: 884, height: 1120 }),
-  center_number: Object.freeze({ left: 16, top: 90, width: 872, height: 1090 }),
-  bubble_duel: Object.freeze({ left: 10, top: 74, width: 884, height: 1150 })
+  hero_large: Object.freeze({ left: 10, top: 100, width: 884, height: 980 }),
+  split_compare: Object.freeze({ left: 10, top: 104, width: 884, height: 1080 }),
+  center_number: Object.freeze({ left: 16, top: 108, width: 872, height: 1060 }),
+  bubble_duel: Object.freeze({ left: 10, top: 104, width: 884, height: 1110 })
 });
+
+const clampNodeRectBelowHeader = (rect, minTop, maxBottom) => {
+  if (!rect) return rect;
+  const safeMinTop = Math.max(0, Number(minTop) || 0);
+  const safeMaxBottom = Math.max(safeMinTop + 260, Number(maxBottom) || STAGE_CANVAS_BOUNDS.height - 16);
+  const top = Math.max(rect.top, safeMinTop);
+  const availH = Math.max(260, safeMaxBottom - top);
+  const height = Math.min(rect.height, availH);
+  return { left: rect.left, top, width: rect.width, height };
+};
 
 const resolveZoneRect = (position, layoutArchetype, layoutEnhanced) => {
   const key = String(position || '').trim().toLowerCase();
@@ -297,6 +307,7 @@ const CharacterGuideSightline = ({ charRect, targetRect, age, accent, hlBg }) =>
 export const InstantVisualScene = ({
   block,
   theme,
+  channelBadge = null,
   SubtitleRenderer,
   safeBounds = DEFAULT_SAFE_BOUNDS,
   subtitleAnchor = DEFAULT_SUBTITLE_ANCHOR
@@ -410,6 +421,18 @@ export const InstantVisualScene = ({
     String(block.hook_text || '').trim().length >= 4 &&
     frame < hookWindowFrames
   );
+  // Üst sol kanal rozeti ("CHAOS LAB" / "EPOCH LAB" / "THERAPY LAB") ile sahne başlığı
+  // ve görsel öğeler arasında matematiksel olarak kesin dikey güvenli boşluk bırak (çakışma = 0).
+  const badgeFontPx = layoutEnhanced ? Math.max(36, Number(channelBadge && channelBadge.fontSize) || 38) : 22;
+  const badgeTopAbs = layoutEnhanced ? Math.max(96, Number(channelBadge && channelBadge.topOffset) || 108) : 44;
+  const badgeHeightPx = layoutEnhanced ? (badgeFontPx + 26) : (badgeFontPx + 20);
+  const badgeBottomAbs = badgeTopAbs + badgeHeightPx;
+  const sceneTitleTopLocal = Math.max(86, badgeBottomAbs - STAGE_CANVAS_BOUNDS.top + 14);
+  const hasVisibleSceneTitle = Boolean(sceneTitleText && !inKineticHookWindow && !useDedicatedEventDrama);
+  const contentClearTopLocal = hasVisibleSceneTitle ? (sceneTitleTopLocal + 72) : Math.max(92, sceneTitleTopLocal + 6);
+  const safeNodeBottomLocal = !isEventDramaMode && persistentNodes.length === 1
+    ? Math.min(STAGE_CANVAS_BOUNDS.height - 20, Math.max(760, charRect.top + 80))
+    : (STAGE_CANVAS_BOUNDS.height - 16);
   const isActiveDataVisual = Boolean(
     !inKineticHookWindow &&
     block.data_visuals_enabled !== false &&
@@ -482,14 +505,14 @@ export const InstantVisualScene = ({
           pointerEvents: 'none'
         }}
       >
-        {/* Gemini storyboard sahne başlığı (gerçek başlıksa taşmadan, kırılmadan üst şeritte göster) */}
-        {Boolean(sceneTitleText && !inKineticHookWindow && !useDedicatedEventDrama) && (
+        {/* Gemini storyboard sahne başlığı — kanal rozetinin (CHAOS LAB vb.) KESİN ALTINDA, tek satırda taşmadan oturur */}
+        {hasVisibleSceneTitle && (
           <div
             style={{
               position: 'absolute',
               left: 16,
               right: 16,
-              top: 6,
+              top: sceneTitleTopLocal,
               display: 'flex',
               justifyContent: 'center',
               pointerEvents: 'none',
@@ -499,14 +522,14 @@ export const InstantVisualScene = ({
             <div
               style={{
                 maxWidth: '94%',
-                padding: '10px 26px',
+                padding: '9px 24px',
                 borderRadius: 999,
-                background: block.card_color || (isDark ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.94)'),
+                background: block.card_color || (isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.96)'),
                 border: `2.5px solid ${accent}66`,
                 color: textColor,
-                fontSize: fitWordFontPx(sceneTitleText, 780, 44, 28),
+                fontSize: fitLineFontPx(sceneTitleText, 740, 36, 22),
                 fontWeight: 900,
-                letterSpacing: '0.05em',
+                letterSpacing: '0.04em',
                 textTransform: 'uppercase',
                 whiteSpace: 'nowrap',
                 wordBreak: 'keep-all',
@@ -541,9 +564,9 @@ export const InstantVisualScene = ({
             style={{
               position: 'absolute',
               left: 8,
-              top: 84,
+              top: Math.max(90, sceneTitleTopLocal + 4),
               width: safeW - 16,
-              height: STAGE_CANVAS_BOUNDS.height - 96,
+              height: STAGE_CANVAS_BOUNDS.height - Math.max(90, sceneTitleTopLocal + 4) - 12,
               borderRadius: 42,
               background: isDark
                 ? `linear-gradient(160deg, rgba(15, 23, 42, 0.86) 0%, ${accent}24 100%)`
@@ -608,7 +631,7 @@ export const InstantVisualScene = ({
                 });
               })()}
             </div>
-            <div style={{ width: '78%', height: 470, position: 'relative', flexShrink: 0 }}>
+            <div style={{ width: '82%', height: 470, position: 'relative', flexShrink: 0 }}>
               <IllustrationMotif
                 motif={block.hook_visual || (activeCue && activeCue.visual_subject) || 'battery_charge'}
                 frame={frame}
@@ -618,19 +641,25 @@ export const InstantVisualScene = ({
                 emotion={charEmotion}
                 pose={effectiveCharPose}
                 characterVariant={charVariant}
+                statNumber={block.spoken_number || null}
+                visualGoal={block.visual_goal || ''}
+                subjectLabel={(activeCue && (activeCue.trigger_phrase || activeCue.callout_text)) || ''}
+                spokenLine={block.spoken_line || block.hook_text || ''}
+                bodyText={block.body_text || ''}
+                highlightWords={block.highlight_words || []}
               />
             </div>
           </div>
         ) : isActiveDataVisual ? (
-          /* VERİ & ANAHTAR KELİME GÖRSEL KARTI — Tam ekran (y: 170..1360) sıfır boş sağ yarı + opsiyonel çakışmasız reactor */
+          /* VERİ & ANAHTAR KELİME GÖRSEL KARTI — Tam ekran, kanal rozeti & sahne başlığının altında, sıfır çakışma */
           <>
             <div
               style={{
                 position: 'absolute',
                 left: 8,
-                top: 76,
+                top: contentClearTopLocal,
                 width: safeW - 16,
-                height: layoutEnhanced ? 1140 : 920,
+                height: layoutEnhanced ? Math.min(1120, STAGE_CANVAS_BOUNDS.height - contentClearTopLocal - 20) : 920,
                 transform: `scale(${(slowStagePush * punchScale).toFixed(3)})`,
                 zIndex: 6
               }}
@@ -769,8 +798,8 @@ export const InstantVisualScene = ({
                 return (
                   <PersistentCausalArrow
                     key={`link-${prevNode.index}-${node.index}`}
-                    fromRect={resolveZoneRect(prevNode.position)}
-                    toRect={resolveZoneRect(node.position)}
+                    fromRect={clampNodeRectBelowHeader(resolveZoneRect(prevNode.position), contentClearTopLocal, safeNodeBottomLocal)}
+                    toRect={clampNodeRectBelowHeader(resolveZoneRect(node.position), contentClearTopLocal, safeNodeBottomLocal)}
                     drawPop={drawPop}
                     t={t}
                     accent={node.color || accent}
@@ -784,7 +813,7 @@ export const InstantVisualScene = ({
               {!isEventDramaMode && (
                 <CharacterGuideSightline
                   charRect={charRect}
-                  targetRect={activeRect}
+                  targetRect={clampNodeRectBelowHeader(activeRect, contentClearTopLocal, safeNodeBottomLocal)}
                   age={activeLocalF}
                   accent={accent}
                   hlBg={hlBg}
@@ -796,9 +825,10 @@ export const InstantVisualScene = ({
             {persistentNodes.map((node) => {
               const isCurrent = node.index === activeCue.index;
               const isSolo = persistentNodes.length === 1;
-              const nodeRect = isSolo
+              const rawNodeRect = isSolo
                 ? (layoutEnhanced ? ENHANCED_ARCHETYPE_RECTS.hero_large : SPATIAL_ZONE_RECTS.center_hero)
                 : resolveZoneRect(node.position, layoutArchetype, layoutEnhanced);
+              const nodeRect = clampNodeRectBelowHeader(rawNodeRect, contentClearTopLocal, safeNodeBottomLocal);
               const localF = Math.max(0, frame - (node.enterFrame || 0));
               const enterPop = node.alreadyOnStage
                 ? 1
@@ -860,6 +890,9 @@ export const InstantVisualScene = ({
                       statNumber={node.stat_number || block.spoken_number || null}
                       visualGoal={block.visual_goal || ''}
                       subjectLabel={node.trigger_phrase || node.callout_text || ''}
+                      spokenLine={block.spoken_line || ''}
+                      bodyText={block.body_text || ''}
+                      highlightWords={block.highlight_words || []}
                     />
                   </div>
 
@@ -867,36 +900,44 @@ export const InstantVisualScene = ({
                     <div
                       style={block.data_visuals_enabled === false ? {
                         position: 'absolute',
-                        top: -4,
-                        right: 8,
-                        padding: '9px 20px',
+                        bottom: 10,
+                        left: '50%',
+                        maxWidth: '92%',
+                        padding: '8px 18px',
                         borderRadius: 999,
                         backgroundColor: isCurrent ? hlBg : (isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)'),
                         color: isCurrent ? hlText : textColor,
                         border: isCurrent ? 'none' : `2px solid ${nodeAccent}77`,
                         fontSize: 22,
                         fontWeight: 900,
-                        letterSpacing: '0.05em',
+                        letterSpacing: '0.04em',
                         textTransform: 'uppercase',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
                         boxShadow: isCurrent ? `0 10px 24px ${hlBg}55` : 'none',
-                        transform: `scale(${(0.90 + 0.10 * calloutPop).toFixed(3)})`,
+                        transform: `translateX(-50%) scale(${(0.90 + 0.10 * calloutPop).toFixed(3)})`,
                         opacity: Math.min(1, calloutPop * 1.2),
                         zIndex: 6
                       } : {
                         position: 'absolute',
-                        top: -8,
-                        right: 6,
-                        padding: '10px 26px',
+                        bottom: 10,
+                        left: '50%',
+                        maxWidth: '92%',
+                        padding: '8px 22px',
                         borderRadius: 999,
                         backgroundColor: isCurrent ? hlBg : (isDark ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.96)'),
                         color: isCurrent ? hlText : textColor,
                         border: isCurrent ? 'none' : `3px solid ${nodeAccent}88`,
-                        fontSize: MIN_CANVAS_LABEL_FONT_PX,
+                        fontSize: fitLineFontPx(clampMaxTwoWords(node.callout_text), Math.max(220, nodeRect.width - 56), MIN_CANVAS_LABEL_FONT_PX, 26),
                         fontWeight: 900,
                         letterSpacing: '0.04em',
                         textTransform: 'uppercase',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
                         boxShadow: isCurrent ? `0 12px 28px ${hlBg}55` : 'none',
-                        transform: `scale(${(0.92 + 0.08 * calloutPop).toFixed(3)})`,
+                        transform: `translateX(-50%) scale(${(0.92 + 0.08 * calloutPop).toFixed(3)})`,
                         opacity: Math.min(1, calloutPop * 1.2),
                         zIndex: 6
                       }}
