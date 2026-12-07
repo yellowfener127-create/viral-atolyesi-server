@@ -615,6 +615,9 @@ function buildBeatMapPrompt(ctx) {
     '2. NO OFF-TOPIC VISUALS: Do not place unrelated filler or decorative icons that are not tied to the spoken words of this script.',
     '3. NO META-LABELS & NO BROKEN WORDS: Never print artificial labels like "TRIGGER WORD", "KEY WORD", "SENSORY", or "AUTONOMY". Keep on-screen text and titles concise so words never split mid-word across lines.',
     '4. VARIED PROGRESSION & SAFE MARGINS: Vary visual beats and compositions across blocks instead of repeating the same pattern back-to-back. Spread visuals cleanly within the visual stage (y=135..1160, right margin >= 120px) and keep the subtitle lane clear (y=1185..1445, bottom clearance >= 475px).',
+    ctx.noHostMode
+      ? '5. NO-HOST MODE: Explicitly requested character-free event animation mode.'
+      : '5. MANDATORY RECURRING SCIENTIST CHARACTER: Keep one consistent elderly bespectacled scientist character wearing a white doctor/scientist lab coat (silver-white hair, clear aging features, eyeglasses) present across the entire video with natural topic-aligned gestures (pointing, amazed, explaining, observing/taking notes).',
     '',
     `Channel: ${ctx.channel}`,
     `Language: ${ctx.lang === 'tr' ? 'Turkish' : 'English'}`,
@@ -746,7 +749,7 @@ function fallbackBeatMap(ctx) {
       accent_color: pal.accent_color,
       secondary_color: pal.secondary_color,
       text_color: pal.text_color,
-      recurring_character: 'Friendly consistent minimalist vector narrator with clear expressive face and gestures',
+      recurring_character: 'Elderly bespectacled scientist with silver-white hair and beard wearing a crisp white doctor lab coat',
       typography_family: 'Segoe UI',
       pacing_note: '2.5-3.5s crisp visual beats with alternating card layouts and clear word highlights'
     },
@@ -809,7 +812,7 @@ function fallbackBlockDetail(ctx, visualTheme, block, prevDetail) {
       : {
         id: `el_char_${block.index}`,
         kind: 'character',
-        name: visualTheme.recurring_character || 'Consistent vector narrator',
+        name: visualTheme.recurring_character || 'Elderly bespectacled scientist in a crisp white lab coat',
         position: zone === 'split_horizontal' ? 'left' : 'bottom',
         color: visualTheme.accent_color || pal.accent_color,
         state: block.index === 0 ? 'curious_pointing' : 'explaining_open_palm',
@@ -904,7 +907,7 @@ function normalizeTheme(raw, channel) {
     accent_color: cleanHex(src.accent_color, pal.accent_color),
     secondary_color: cleanHex(src.secondary_color, pal.secondary_color),
     text_color: cleanHex(src.text_color, pal.text_color),
-    recurring_character: String(src.recurring_character || 'Consistent expressive vector narrator').trim().slice(0, 220),
+    recurring_character: String(src.recurring_character || 'Elderly bespectacled scientist with silver-white hair and beard wearing a crisp white doctor lab coat').trim().slice(0, 220),
     typography_family: String(src.typography_family || 'Segoe UI').trim().slice(0, 60),
     pacing_note: String(src.pacing_note || 'Short 2.5-3.5s visual time blocks with dynamic element motion').trim().slice(0, 180)
   };
@@ -1356,7 +1359,7 @@ function buildLocalInstantVisuals(block, lang, opts) {
   const blockVisualHints = [
     block.visual_goal || '',
     block.director_note || '',
-    Array.isArray(block.elements) ? block.elements.map((e) => (e && e.name) || '').join(' ') : ''
+    Array.isArray(block.elements) ? block.elements.filter((e) => e && e.kind !== 'character').map((e) => e.name || '').join(' ') : ''
   ].filter(Boolean).join(' ');
   const words = spoken.split(/\s+/).filter(Boolean);
   const cueCount = Math.max(3, Math.min(4, Math.ceil(words.length / 4)));
@@ -1485,7 +1488,7 @@ function normalizeInstantVisuals(rawList, block, lang, opts) {
   const blockVisualHints = [
     block.visual_goal || '',
     block.director_note || '',
-    Array.isArray(block.elements) ? block.elements.map((e) => (e && e.name) || '').join(' ') : ''
+    Array.isArray(block.elements) ? block.elements.filter((e) => e && e.kind !== 'character').map((e) => e.name || '').join(' ') : ''
   ].filter(Boolean).join(' ');
   const list = rawList.slice(0, 5);
   for (let i = 0; i < list.length; i++) {
@@ -1832,7 +1835,7 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
     const blockVisualHint = [
       blk.visual_goal || '',
       blk.director_note || '',
-      Array.isArray(blk.elements) ? blk.elements.map((e) => (e && e.name) || '').join(' ') : ''
+      Array.isArray(blk.elements) ? blk.elements.filter((e) => e && e.kind !== 'character').map((e) => e.name || '').join(' ') : ''
     ].filter(Boolean).join(' ');
     let prevSub = '';
     for (let ci = 0; ci < blk.instant_visuals.length; ci++) {
@@ -2008,13 +2011,11 @@ async function generateVisualStoryboard(opts) {
   const channel = String(options.channel || 'therapy').trim().toLowerCase();
   const nicheId = String(options.nicheId || options.niche || channel).trim().toLowerCase();
   const spokenInput = normalizeSpokenInput(options);
-  const factualNoHost = options.noHostCharacter !== false && isScientificFactualNoHostTopic(`${spokenInput.topic} ${spokenInput.narration}`);
+  // Zorunlu Doktor Önlüklü Yaşlı Bilim İnsanı Kuralı:
+  // Yalnızca çağıran açıkça noHostCharacter: true veya eventAnimationMode: true verirse karaktersiz moda geç.
   const noHostMode = Boolean(
     options.noHostCharacter === true ||
-    options.eventAnimationMode === true ||
-    /^(epoch|umut|myth|origin|efsane|koken|köken)/i.test(nicheId) ||
-    /^(epoch|umut|myth|origin)/i.test(channel) ||
-    factualNoHost
+    options.eventAnimationMode === true
   );
   const lang = String(options.lang || 'en').trim().toLowerCase() === 'tr' ? 'tr' : 'en';
   const rawStyle = String(options.visualStyle || options.visual_style || '').trim().toLowerCase();

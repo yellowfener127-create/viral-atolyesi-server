@@ -81,6 +81,7 @@ const CREATIVE_DIRECTOR_PRINCIPLES = Object.freeze({
 });
 
 const CHARACTER_VARIANTS = Object.freeze([
+  'elderly_scientist',
   'classic_beanie',
   'long_hair_glasses'
 ]);
@@ -1395,7 +1396,7 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang, uniquenessHints) {
     avoidLines.push(`- YASAKLI TEKRAR DOKULARI (son videolarda kullanıldı, bunları SEÇME): ${hints.recentTextures.join(', ')}`);
   }
   if (hints.lastCharacterVariant) {
-    avoidLines.push('- KARAKTER KURALI: Karakter kullanılacaksa DAİMA modern uzun saçlı ve gözlüklü karakteri ("long_hair_glasses") kullan; eski bereli karakteri ("classic_beanie") KULLANMA!');
+    avoidLines.push('- KARAKTER KURALI: Her videoda tutarlı biçimde beyaz doktor/bilim insanı önlüğü giyen, yaşlı (kır/beyaz saçlı ve sakallı) ve gözlüklü bilim insanı karakterini ("elderly_scientist") kullan; eski bereli karakteri ("classic_beanie") KULLANMA!');
   }
   if (hints.recentMotifs && hints.recentMotifs.length) {
     avoidLines.push(`- YASAKLI TEKRAR İKON KALIPLARI (aynı 7-8 ikonu döndürme, yeni hikâyeye özgü motif seç): ${hints.recentMotifs.join(', ')}`);
@@ -1411,7 +1412,7 @@ function buildArtDirectorPrompt(topic, blocks, channel, lang, uniquenessHints) {
     ...avoidLines,
     '- 18 zengin tema önayarından konunun ruhuna en uygun ve taze olanı seç (koyu, açık, sıcak, soğuk, minimal, editorial çeşitlendir):',
     `  * ${Object.keys(THEME_PRESETS).join(', ')}`,
-    `- character_variant: karakter kullanılacaksa DAİMA modern uzun saçlı ve gözlüklü anlatıcıyı ("long_hair_glasses") seç; eski bereli karakteri ("classic_beanie") KULLANMA.`,
+    `- character_variant: her videoda tutarlı biçimde beyaz doktor/bilim insanı önlüklü, yaşlı ve gözlüklü bilim insanı karakterini ("elderly_scientist") seç; eski bereli karakteri ("classic_beanie") KULLANMA.`,
     `- SIFIR ALAKASIZ GÖRSEL KURALI (TÜM KANALLARDA ZORUNLU): Senaryoda gerçekten geçmeyen kahve fincanı (coffee_steam), gezegen (cosmos_space), kar tanesi (cold_splash), megafon (megaphone_voice), satranç (chess_strategy) gibi alakasız semboller ASLA seçme! Ahtapot/okyanus/biyoloji/evrim konularında octopus_creature, three_hearts, gills_ocean, tentacle_neurons, ocean_deep, dna_evolution; el eklemi/sinovyal sıvı/röntgen/klinik çalışma/60 yıl konularında hand_joint, synovial_bubbles, xray_compare, clinical_study, calendar_years kullan.`,
     `- YAPAY META ETİKET YASAĞI: callout_badge ve action_tags içine ASLA "TRIGGER WORD", "KEY WORD", "SENSORY", "AUTONOMY" gibi kopuk/yapay meta etiketler yazma.`,
     `- layout_archetype: sahne yerleşim ritmini her videoda değiştir (${LAYOUT_ARCHETYPES.join(', ')}).`,

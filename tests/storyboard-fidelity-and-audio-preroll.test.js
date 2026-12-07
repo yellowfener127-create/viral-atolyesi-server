@@ -146,8 +146,9 @@ test('Gemini storyboard theme, layout, elements, director_note, and medical visu
   assert.equal(props.theme.is_dark, false, 'light editorial storyboard stays light');
   assert.equal(props.theme.font_family, 'Inter, sans-serif', 'storyboard typography_family preserved');
 
-  // 2) Storyboard block fields wired into Remotion props + canned EventDramaScene NOT forced
-  assert.equal(props.noHostCharacter, true);
+  // 2) Storyboard block fields wired into Remotion props + mandatory elderly_scientist enabled + canned EventDramaScene NOT forced
+  assert.equal(props.noHostCharacter, false);
+  assert.equal(props.characterVariant, 'elderly_scientist');
   assert.equal(props.blocks[0].scene_title, 'THE 60-YEAR EXPERIMENT');
   assert.equal(props.blocks[1].scene_title, '', 'generic SAHNE 2 placeholder stripped from scene_title');
   assert.match(props.blocks[0].director_note, /sixty-year counter/i);
@@ -164,7 +165,7 @@ test('Gemini storyboard theme, layout, elements, director_note, and medical visu
   const emittedSubjects = new Set();
   for (let i = 0; i < props.blocks.length; i++) {
     const blk = props.blocks[i];
-    assert.equal(blk.event_drama.useDedicatedDrama, false, `block ${i} must render Gemini storyboard visuals, NOT canned cracking box/dominos`);
+    assert.equal(Boolean(blk.event_drama && blk.event_drama.useDedicatedDrama), false, `block ${i} must render Gemini storyboard visuals, NOT canned cracking box/dominos`);
     for (const iv of blk.instantVisuals) {
       emittedSubjects.add(iv.visual_subject);
       assert.equal(FORBIDDEN_OFFTOPIC_MEDICAL.has(iv.visual_subject), false, `block ${i}: off-topic "${iv.visual_subject}" forbidden`);
@@ -193,7 +194,7 @@ test('InstantVisualScene & VectorIllustrations wire medical motifs, hide host in
     assert.ok(vecSrc.includes(`const ${sym} =`), `VectorIllustrations defines ${sym}`);
   }
   assert.ok(v2Src.includes('useDedicatedEventDrama'), 'InstantVisualScene only switches to EventDramaScene when useDedicatedDrama is true');
-  assert.ok(v2Src.includes('!isEventDramaMode && layoutEnhanced && charMode'), 'corner reactor character hidden in character-free mode');
+  assert.ok(v2Src.includes('!isEventDramaMode && layoutEnhanced'), 'corner scientist character hidden when explicit character-free mode is active');
   assert.ok(v2Src.includes('sceneTitleText'), 'InstantVisualScene renders clean Gemini scene header title');
   assert.ok(v2Src.includes('blockFontFamily'), 'InstantVisualScene respects storyboard typography font_family');
 });

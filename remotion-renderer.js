@@ -134,15 +134,27 @@ function chunkTokensForKineticFlow(tokens, durationInFrames, fps, opts) {
   const totalF = Math.max(15, Number(durationInFrames) || 60);
   if (!list.length) return [];
 
-  // 3–5 kelimelik okunaklı gruplar oluştur (noktalama sonlarında doğal kırılım)
+  // 3–5 kelimelik okunaklı gruplar oluştur (noktalama sonlarında doğal kırılım; virgül/nokta bitimli kelimeyi tek başına sonraki gruba atma!)
+  const endsClausePunct = (w) => /[.!?;:,…]["'”’)]?$/.test(String(w || '').trim());
+  const endsSentencePunct = (w) => /[.!?]["'”’)]?$/.test(String(w || '').trim());
   const rawChunks = [];
   let cur = [];
   for (let i = 0; i < list.length; i++) {
     const tok = list[i];
     cur.push(tok);
-    const endsSentence = /[.!?;:,…]$/.test(String(tok.word || ''));
+    const endsClause = endsClausePunct(tok.word);
+    const endsSentence = endsSentencePunct(tok.word);
     const remain = list.length - 1 - i;
-    if (cur.length >= 4 || (cur.length >= 3 && endsSentence) || (cur.length >= 3 && remain === 2)) {
+    const nextEndsClause = remain >= 1 && endsClausePunct(list[i + 1].word);
+    // 4. kelimede bir sonraki kelime noktalama ile bitiyorsa (ör. "surface,") onu bu gruba çek ki sonraki grubun başında tek başına kalmasın
+    const holdForClosingPunct = cur.length === 4 && !endsClause && nextEndsClause;
+    if (
+      cur.length >= 5 ||
+      (cur.length >= 4 && !holdForClosingPunct) ||
+      (cur.length >= 3 && endsClause) ||
+      (cur.length >= 2 && endsSentence && remain >= 2) ||
+      (cur.length >= 3 && remain === 2 && !nextEndsClause)
+    ) {
       rawChunks.push(cur);
       cur = [];
     }
@@ -427,32 +439,12 @@ const NO_HOST_EVENT_NICHES = Object.freeze([
 function isNoHostEventNiche(opts) {
   const o = opts && typeof opts === 'object' ? opts : {};
   const sb = o.storyboard && typeof o.storyboard === 'object' ? o.storyboard : {};
-  if (o.noHostCharacter === false) return false;
+  // Zorunlu Doktor Önlüklü Yaşlı Bilim İnsanı Kuralı:
+  // Yalnızca çağıran açıkça noHostCharacter: true veya eventAnimationMode: true verdiğinde karaktersiz moda geç.
+  // Hiçbir niş veya konu bilim insanı karakterini otomatik olarak gizleyemez.
+  if (o.noHostCharacter === false || o.eventAnimationMode === false) return false;
   if (o.noHostCharacter === true || o.eventAnimationMode === true) return true;
   if (sb.no_host_character === true || sb.event_animation_mode === true) return true;
-  const candidates = [
-    o.nicheId,
-    o.niche,
-    sb.niche_id,
-    sb.niche,
-    o.channel,
-    sb.channel,
-    o.artDirection && o.artDirection.channel
-  ]
-    .map((v) => String(v || '').trim().toLowerCase())
-    .filter(Boolean);
-  for (const val of candidates) {
-    if (NO_HOST_EVENT_NICHES.includes(val)) return true;
-    if (/^(epoch|myth|origin|efsane|koken|köken)/i.test(val)) return true;
-  }
-  const textBlob = [
-    o.topic,
-    sb.topic,
-    Array.isArray(sb.blocks) ? sb.blocks.map((b) => (b && (b.narration_excerpt || (b.text_layers && b.text_layers.spoken_line))) || '').join(' ') : ''
-  ].filter(Boolean).join(' ').trim();
-  if (textBlob && visualStoryboard.isScientificFactualNoHostTopic(textBlob)) {
-    return true;
-  }
   return false;
 }
 
@@ -1007,15 +999,15 @@ function buildRemotionProps(storyboard, opts) {
       enforceUnique: options.enforceUnique,
       recordUnique: options.recordUnique,
       historyFile: options.historyFile,
-      characterVariant: options.characterVariant || options.character_variant || 'long_hair_glasses',
+      characterVariant: options.characterVariant || options.character_variant || 'elderly_scientist',
       layoutArchetype: options.layoutArchetype || options.layout_archetype,
       formatArchetype: options.formatArchetype || options.format_archetype
     });
-  // Eski bereli karakter canlı üretimden kaldırıldı: karakter kullanılacaksa modern long_hair_glasses seçilir
+  // Zorunlu tutarlı karakter: beyaz doktor önlüklü, yaşlı ve gözlüklü bilim insanı ("elderly_scientist")
   const explicitCharVar = String(options.characterVariant || options.character_variant || '').trim();
   const characterVariant = (explicitCharVar && artDirector.CHARACTER_VARIANTS.includes(explicitCharVar) && explicitCharVar !== 'classic_beanie')
     ? explicitCharVar
-    : 'long_hair_glasses';
+    : 'elderly_scientist';
   const layoutArchetype = artDirector.LAYOUT_ARCHETYPES.includes(String(options.layoutArchetype || art.layout_archetype || '').trim())
     ? String(options.layoutArchetype || art.layout_archetype).trim()
     : 'constellation_diagonal';

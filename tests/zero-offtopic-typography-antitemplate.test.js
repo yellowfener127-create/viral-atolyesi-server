@@ -39,8 +39,8 @@ test('Rule 1: Octopus / Marine Biology scenario produces ZERO off-topic visuals 
       visualStyle: 'v2_instant'
     });
 
-    assert.equal(sb.no_host_character, true, `${channel}: scientific marine topic must disable human host`);
-    assert.equal(sb.event_animation_mode, true, `${channel}: scientific marine topic must use event/concept animation`);
+    assert.equal(sb.no_host_character, false, `${channel}: mandatory elderly scientist stays active on marine topic`);
+    assert.equal(sb.event_animation_mode, false, `${channel}: mandatory elderly scientist mode stays active`);
     assert.ok(sb.pre_render_check && sb.pre_render_check.ok, `${channel}: pre_render_check must pass (${JSON.stringify(sb.pre_render_check)})`);
     assert.equal(sb.pre_render_check.visual_alignment_ok, true);
     assert.equal(sb.pre_render_check.text_bounds_ok, true);
@@ -51,7 +51,8 @@ test('Rule 1: Octopus / Marine Biology scenario produces ZERO off-topic visuals 
       visualVersion: 'v2'
     });
 
-    assert.equal(props.noHostCharacter, true, `${channel}: Remotion props disable host presenter`);
+    assert.equal(props.noHostCharacter, false, `${channel}: Remotion props keep mandatory elderly scientist`);
+    assert.equal(props.characterVariant, 'elderly_scientist', `${channel}: Remotion props select elderly_scientist`);
     assert.ok(props.preRenderCheck && props.preRenderCheck.ok, `${channel}: props.preRenderCheck must pass`);
 
     const emittedSubjects = new Set();
@@ -233,13 +234,13 @@ test('Rule 3: Anti-Template retires beanie presenter & repeating 64x64 grid fram
   assert.equal(instantSceneSrc.includes('stageRichMesh'), false, 'hardcoded repeating 64x64 stageRichMesh grid must be removed');
   assert.ok(instantSceneSrc.includes("rawCharVariant === 'classic_beanie'"), 'beanie presenter is retired in live InstantVisualScene rendering');
 
-  // VectorIllustrations includes all 6 concrete marine/biology SVG components and defaults to long_hair_glasses
+  // VectorIllustrations includes all 6 concrete marine/biology SVG components and defaults to elderly_scientist
   for (const sym of ['OctopusCreatureSvg', 'ThreeHeartsSvg', 'GillsOceanSvg', 'TentacleNeuronsSvg', 'DnaEvolutionSvg', 'OceanDeepSvg']) {
     assert.ok(vecSrc.includes(`const ${sym} =`), `VectorIllustrations defines ${sym}`);
   }
-  assert.ok(vecSrc.includes("variant = 'long_hair_glasses'"), 'VectorIllustrations defaults character variant to long_hair_glasses');
+  assert.ok(vecSrc.includes("variant = 'elderly_scientist'"), 'VectorIllustrations defaults character variant to elderly_scientist');
 
-  // Remotion props map classic_beanie to long_hair_glasses even on Therapy/Chaos host videos
+  // Remotion props map classic_beanie to elderly_scientist even on Therapy/Chaos host videos
   const therapySb = await visualStoryboard.generateVisualStoryboard({
     topic: 'How taking a quiet walk clears mental clutter',
     scenes: [
@@ -254,8 +255,8 @@ test('Rule 3: Anti-Template retires beanie presenter & repeating 64x64 grid fram
     artDirection: { character_variant: 'classic_beanie' },
     visualVersion: 'v2'
   });
-  assert.equal(props.characterVariant, 'long_hair_glasses', 'buildRemotionProps must retire classic_beanie to long_hair_glasses');
-  assert.equal(props.noHostCharacter, false, 'non-scientific Therapy reflection keeps long_hair_glasses character');
+  assert.equal(props.characterVariant, 'elderly_scientist', 'buildRemotionProps must retire classic_beanie to elderly_scientist');
+  assert.equal(props.noHostCharacter, false, 'Therapy reflection keeps mandatory elderly_scientist character');
 
   // Gemini Pass 1 & Pass 2 prompts across ALL channels use the exact cleaned rules (no off-topic, no meta-labels, literal subject, synchronized beats)
   for (const ch of ['epoch', 'therapy', 'chaos']) {
@@ -296,6 +297,6 @@ test('Rule 3: Anti-Template retires beanie presenter & repeating 64x64 grid fram
       {}
     );
     assert.match(artPrompt, /SIFIR ALAKASIZ GÖRSEL/i, `${ch}: Art Director prompt enforces zero off-topic visuals`);
-    assert.match(artPrompt, /long_hair_glasses/, `${ch}: Art Director prompt directs long_hair_glasses character`);
+    assert.match(artPrompt, /elderly_scientist/, `${ch}: Art Director prompt directs elderly_scientist character`);
   }
 });

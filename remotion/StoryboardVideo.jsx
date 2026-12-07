@@ -458,9 +458,9 @@ const KineticPhraseBlock = ({
         alignContent: 'center',
         alignItems: 'center',
         justifyContent: align === 'left' ? 'flex-start' : 'center',
-        gap: '10px 16px',
+        gap: '12px 24px',
         width: '100%',
-        maxHeight: Math.round(effectiveFontSize * 1.24 * 2 + 28),
+        maxHeight: Math.round(effectiveFontSize * 1.32 * 2 + 34),
         overflow: 'hidden',
         wordBreak: 'keep-all',
         overflowWrap: 'normal'
@@ -495,9 +495,11 @@ const KineticPhraseBlock = ({
         const isScalePulse = hStyle === 'scale_pulse';
         const isOutline = hStyle === 'outline_frame';
         const tilt = lit && isPill && tok.isNumber ? '-2deg' : (lit && isPill ? (idx % 2 === 0 ? '-1.2deg' : '1.1deg') : '0deg');
+        // Layout-safe CSS transform scale (<= 1.05): fontSize büyümesi flex kutusunu doğal genişletir,
+        // aşırı CSS scale yüzünden komşu kelimelerin birbirine yapışmasını ("neverlimited") kesin engeller.
         const scale = lit
-          ? (isScalePulse ? (1.02 + 0.16 * hlPop) : (isColorPop ? (0.94 + 0.11 * hlPop) : (0.88 + 0.14 * hlPop)))
-          : (isCurrentWord ? (0.96 + 0.06 * wordPop) : 1.0);
+          ? (isScalePulse ? (1.0 + 0.05 * hlPop) : (isColorPop ? (0.98 + 0.05 * hlPop) : (0.94 + 0.08 * hlPop)))
+          : (isCurrentWord ? (0.97 + 0.04 * wordPop) : 1.0);
 
         const baseShadow = isDark
           ? '0 6px 24px rgba(0,0,0,0.92), 0 2px 6px rgba(0,0,0,0.96)'
@@ -531,6 +533,7 @@ const KineticPhraseBlock = ({
               color: hlBg,
               fontSize: Math.round(effectiveFontSize * 1.10),
               padding: '4px 12px',
+              margin: '0 4px',
               borderRadius: 0,
               backgroundColor: 'transparent',
               boxShadow: 'none',
@@ -541,8 +544,9 @@ const KineticPhraseBlock = ({
           } else if (isScalePulse) {
             litStyle = {
               color: hlBg,
-              fontSize: Math.round(effectiveFontSize * 1.16),
-              padding: '4px 14px',
+              fontSize: Math.round(effectiveFontSize * 1.12),
+              padding: '5px 16px',
+              margin: '0 5px',
               borderRadius: 14,
               backgroundColor: `${hlBg}1E`,
               borderBottom: `4px solid ${hlBg}`,
@@ -762,7 +766,7 @@ const FlowConnectorArrow = ({ frame, fps, accent, secondary }) => {
  *   yalnızca doğal kavram akışı (ör. Cold Water → Face Contact → Reflex) ve organik dalga çizgisi gösterir.
  * - Yalnızca senaryoda gerçek sayısal veri/karşılaştırma olduğunda veri vurgusunu gösterir.
  */
-const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary, hlBg, hlText, isDark, characterVariant = 'long_hair_glasses' }) => {
+const LiveMetricDock = ({ metric, liveStep, cameo, frame, fps, accent, secondary, hlBg, hlText, isDark, characterVariant = 'elderly_scientist' }) => {
   const t = frame / fps;
   const enter = spring({ frame: Math.max(0, frame), fps, config: { damping: 16, stiffness: 180 } });
   const m = metric && typeof metric === 'object'
@@ -981,9 +985,9 @@ const FreeformScene = ({ block, theme }) => {
   const secondaryIl = illustrations.find((il, i) => i > 0 && il.motif !== 'badge') || null;
   const emotion = primaryIl.emotion || block.character_emotion || 'curious';
   const pose = primaryIl.pose || block.character_pose || 'point_side';
-  const charVariant = (primaryIl.variant || block.character_variant || 'long_hair_glasses') === 'classic_beanie'
-    ? 'long_hair_glasses'
-    : (primaryIl.variant || block.character_variant || 'long_hair_glasses');
+  const charVariant = (primaryIl.variant || block.character_variant || 'elderly_scientist') === 'classic_beanie'
+    ? 'elderly_scientist'
+    : (primaryIl.variant || block.character_variant || 'elderly_scientist');
   const fullWidthMotif = primaryIl.motif === 'traffic_scene' || primaryIl.motif === 'process_timeline';
 
   const safeLeft = FREEFORM_SAFE_BOUNDS.xMin;

@@ -534,10 +534,10 @@ export const InstantVisualScene = ({
   const activeCx = activeRect.left + activeRect.width * 0.5;
   const activeCy = activeRect.top + activeRect.height * 0.5;
 
-  // Anlatıcı Rehber / Reactor Karakter konumu: eski bereli karakter yerine daima modern uzun saç + gözlük karakteri
-  const rawCharVariant = String(block.character_variant || 'long_hair_glasses');
+  // Zorunlu Ana Bilim İnsanı Karakteri: beyaz doktor önlüklü, yaşlı ve gözlüklü bilim insanı ("elderly_scientist")
+  const rawCharVariant = String(block.character_variant || 'elderly_scientist');
   const charVariant = (rawCharVariant === 'classic_beanie' && block.allow_legacy_beanie !== true)
-    ? 'long_hair_glasses'
+    ? 'elderly_scientist'
     : rawCharVariant;
   const leftLowerBusy = persistentNodes.some((n) => n.position === 'mid_left');
   const lowerRightBusy = persistentNodes.some((n) => n.position === 'lower_center' || n.position === 'lower_stage');
@@ -559,14 +559,16 @@ export const InstantVisualScene = ({
   const faceFlipX = activeCx < charCenterX ? -1 : 1;
 
   // Karakter pozu ve duygusu aktif kavrama, karakter varyantına ve yerleşim ritmine göre canlı değişir
-  const guidePoses = charVariant === 'long_hair_glasses'
-    ? ['explain_open', 'approve_nod', 'point_side', 'thinking_chin', 'amazed_raise', 'calm_chest']
+  const guidePoses = (charVariant === 'elderly_scientist' || charVariant === 'long_hair_glasses')
+    ? ['point_side', 'explain_open', 'approve_nod', 'thinking_chin', 'amazed_raise', 'calm_chest']
     : ['point_side', 'explain_open', 'amazed_raise', 'thinking_chin', 'approve_nod', 'calm_chest'];
   const guide = block.character_guide || {};
-  const charEmotion = guide.emotion || block.character_emotion || 'curious';
-  const charPose = activeIdx === 0
-    ? (guide.pose || block.character_pose || guidePoses[0])
-    : guidePoses[(activeIdx + (block.index || 0)) % guidePoses.length];
+  const charEmotion = block.isLast ? 'calm' : (guide.emotion || block.character_emotion || 'curious');
+  const charPose = block.isLast
+    ? 'calm_chest'
+    : (activeIdx === 0
+      ? (guide.pose || block.character_pose || guidePoses[(block.index || 0) % guidePoses.length])
+      : guidePoses[(activeIdx + (block.index || 0)) % guidePoses.length]);
   const charBounce = Math.sin(t * 2.4) * 5;
 
   const safeLeft = STAGE_CANVAS_BOUNDS.left;
@@ -814,7 +816,7 @@ export const InstantVisualScene = ({
                 });
               })()}
             </div>
-            <div style={{ width: '92%', height: 540, position: 'relative', flexShrink: 0 }}>
+            <div style={{ width: '92%', height: isEventDramaMode ? 540 : 470, position: 'relative', flexShrink: 0 }}>
               {(() => {
                 // Açılış cümlesinde iki kutuplu karşıtlık (ör. polite vs sharp insult) varsa
                 // kırpılmış hook_visual yüzünden 5 sn tek bir sabit gülen yüze takılı kalma!
@@ -856,6 +858,35 @@ export const InstantVisualScene = ({
                 );
               })()}
             </div>
+            {/* Açılış sahnesinden itibaren beyaz önlüklü, yaşlı ve gözlüklü bilim insanı karakteri tutarlı biçimde sahnede */}
+            {!isEventDramaMode && (
+              <div
+                style={{
+                  position: 'absolute',
+                  right: 22,
+                  bottom: 16,
+                  width: 226,
+                  height: 226,
+                  borderRadius: '50%',
+                  border: `4px solid ${accent}`,
+                  background: isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.96)',
+                  overflow: 'hidden',
+                  boxShadow: `0 16px 36px rgba(2, 6, 23, ${isDark ? 0.50 : 0.18})`,
+                  zIndex: 11
+                }}
+              >
+                <IllustrationMotif
+                  motif="character"
+                  frame={frame}
+                  fps={fps}
+                  accent={accent}
+                  secondary={secondary}
+                  emotion={charEmotion}
+                  pose="point_side"
+                  characterVariant={charVariant}
+                />
+              </div>
+            )}
           </div>
         ) : isActiveDataVisual ? (
           /* VERİ & ANAHTAR KELİME GÖRSEL KARTI — Tam ekran, kanal rozeti & sahne başlığının altında, sıfır çakışma */
@@ -883,18 +914,18 @@ export const InstantVisualScene = ({
                 isDark={isDark}
               />
             </div>
-            {/* Reactor karakter: karaktersiz modda ve büyük veri kartlarıyla çakışıyorsa gizlenir */}
-            {!isEventDramaMode && layoutEnhanced && charMode === 'reactor' && activeCue.visual_type !== 'ab_bubbles' && activeCue.visual_type !== 'word_card' && (
+            {/* Zorunlu bilim insanı karakteri: veri kartı sahnelerinde de tutarlı alt köşe rozetiyle görünür */}
+            {!isEventDramaMode && layoutEnhanced && (
               <div
                 style={{
                   position: 'absolute',
-                  right: 12,
+                  right: 14,
                   bottom: 12,
-                  width: 196,
-                  height: 196,
+                  width: 204,
+                  height: 204,
                   borderRadius: '50%',
                   border: `4px solid ${accent}`,
-                  background: isDark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.95)',
+                  background: isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.96)',
                   overflow: 'hidden',
                   boxShadow: `0 14px 34px rgba(2, 6, 23, 0.45)`,
                   zIndex: 8
@@ -907,7 +938,7 @@ export const InstantVisualScene = ({
                   accent={accent}
                   secondary={secondary}
                   emotion={charEmotion}
-                  pose={charPose}
+                  pose={effectiveCharPose}
                   characterVariant={charVariant}
                 />
               </div>
@@ -918,13 +949,15 @@ export const InstantVisualScene = ({
             {/* Çeşitlendirilmiş sahne atmosferi: kapanışta sakin ufuk ışığı, ara sahnelerde zone/card_type ile değişen zemin */}
             {layoutEnhanced && (() => {
               if (block.isLast) {
-                // Kapanış sahnesinde kutusuz, dingin ve ferah final ışığı
+                // Kapanış sahnesinde kutusuz, dingin ve son 4-5 saniyede akıcı nefes alan final ışığı
+                const finaleProg = Math.min(1, frame / Math.max(45, Number(block.durationInFrames) || 150));
+                const waveLift = finaleProg * 42;
                 return (
                   <div style={{ position: 'absolute', left: 0, top: 64, width: safeW, height: STAGE_CANVAS_BOUNDS.height - 72, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
                     <svg viewBox="0 0 904 1240" width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
-                      <ellipse cx="452" cy="520" rx="440" ry="380" fill={secondary} opacity={isDark ? 0.16 : 0.11} />
-                      <ellipse cx="452" cy="600" rx="320" ry="260" fill={accent} opacity={isDark ? 0.14 : 0.09} />
-                      <path d={`M 0 880 Q 260 ${840 + Math.sin(t * 1.4) * 14} 520 880 T 904 860`} fill="none" stroke={secondary} strokeWidth="3" opacity="0.34" />
+                      <ellipse cx={(452 + Math.sin(t * 0.8) * 28).toFixed(1)} cy={(520 - waveLift).toFixed(1)} rx={(400 + finaleProg * 70).toFixed(1)} ry={(340 + finaleProg * 60).toFixed(1)} fill={secondary} opacity={isDark ? 0.18 : 0.12} />
+                      <ellipse cx={(452 - Math.cos(t * 0.7) * 24).toFixed(1)} cy={(600 - waveLift * 0.6).toFixed(1)} rx={(290 + finaleProg * 65).toFixed(1)} ry={(240 + finaleProg * 50).toFixed(1)} fill={accent} opacity={isDark ? 0.16 : 0.10} />
+                      <path d={`M 0 ${(880 - waveLift).toFixed(1)} Q 260 ${(836 - waveLift + Math.sin(t * 1.6) * 18).toFixed(1)} 520 ${(880 - waveLift).toFixed(1)} T 904 ${(858 - waveLift).toFixed(1)}`} fill="none" stroke={secondary} strokeWidth="3.5" opacity="0.38" />
                     </svg>
                   </div>
                 );
@@ -967,21 +1000,18 @@ export const InstantVisualScene = ({
                 );
               }
               if (stageVariantIdx === 2) {
-                // Minimal diyagonal editorial vurgu şeridi
+                // Çerçevesiz diyagonal ışık atmosferi (kart içinde çift kutu / iç içe kenarlık YOK)
                 return (
                   <div
                     style={{
                       position: 'absolute',
-                      left: 16,
-                      top: 80,
-                      width: safeW - 32,
-                      height: STAGE_CANVAS_BOUNDS.height - 96,
-                      borderRadius: 48,
+                      left: 0,
+                      top: 68,
+                      width: safeW,
+                      height: STAGE_CANVAS_BOUNDS.height - 76,
                       background: isDark
-                        ? `linear-gradient(135deg, ${accent}1A 0%, transparent 48%, ${secondary}1E 100%)`
-                        : `linear-gradient(135deg, rgba(255,255,255,0.68) 0%, ${accent}14 55%, ${secondary}18 100%)`,
-                      borderTop: `3px solid ${accent}55`,
-                      borderBottom: `3px solid ${secondary}44`,
+                        ? `linear-gradient(135deg, ${accent}16 0%, transparent 48%, ${secondary}18 100%)`
+                        : `linear-gradient(135deg, ${accent}12 0%, transparent 52%, ${secondary}14 100%)`,
                       overflow: 'hidden',
                       pointerEvents: 'none',
                       zIndex: 0
@@ -1072,14 +1102,19 @@ export const InstantVisualScene = ({
               const variedActions = ['tap_ripple', 'swoosh_enter', 'unlock_pop', 'write_stroke', 'compare_tilt', 'drop_splash'];
               const effectiveAction = node.action || variedActions[((block.index || 0) + node.index) % variedActions.length];
               const tr = computeNodeEntrance(effectiveAction, enterPop, t, node.alreadyOnStage || sameFamilyContinuation);
-              const soloBoost = isSolo ? 1.03 : (isCurrent ? 1.04 : 0.94);
-              const nodeOpacity = isCurrent ? Math.min(1, 0.55 + enterPop * 0.55) : 0.92;
+              const soloBoost = isSolo ? 1.02 : (isCurrent ? 1.03 : 0.94);
+              const cueFadeIn = (node.alreadyOnStage || sameFamilyContinuation)
+                ? 1
+                : interpolate(localF, [0, 5], [0.22, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+              const nodeOpacity = isCurrent ? cueFadeIn : 0.92;
               const isCleanCard = node.container_style === 'clean_card';
               const showHalo = !block.isLast && (node.container_style === 'subtle_halo' || node.container_style === 'free_floating');
               const nodeAccent = node.color || accent;
               const nodeSecondary = node.secondaryColor || secondary;
               const cardFrameStyle = resolveCardFrameStyle(block.card_type, isCleanCard, isDark, nodeAccent, nodeSecondary, Boolean(block.isLast));
               const calloutPop = spring({ frame: Math.max(0, localF - 2), fps, config: { damping: 14, stiffness: 210 } });
+              const hasCalloutPill = Boolean(node.callout_text);
+              const finaleDriftY = block.isLast ? Math.sin(t * 1.5) * 8 : 0;
 
               return (
                 <div
@@ -1096,7 +1131,7 @@ export const InstantVisualScene = ({
                     justifyContent: 'center',
                     ...cardFrameStyle,
                     filter: cardFrameStyle.border === 'none' ? `drop-shadow(0 18px 28px rgba(2, 6, 23, ${isDark ? '0.52' : '0.14'}))` : 'none',
-                    transform: `translate3d(${tr.tx.toFixed(1)}px, ${tr.ty.toFixed(1)}px, 0) scale(${(tr.scale * soloBoost * slowStagePush * (isCurrent ? punchScale : 1)).toFixed(3)}) rotate(${tr.rot.toFixed(2)}deg)`,
+                    transform: `translate3d(${tr.tx.toFixed(1)}px, ${(tr.ty + finaleDriftY).toFixed(1)}px, 0) scale(${(tr.scale * soloBoost * slowStagePush * (isCurrent ? punchScale : 1)).toFixed(3)}) rotate(${tr.rot.toFixed(2)}deg)`,
                     opacity: nodeOpacity,
                     zIndex: isCurrent ? 5 : 4
                   }}
@@ -1112,7 +1147,7 @@ export const InstantVisualScene = ({
                       }}
                     />
                   )}
-                  <div style={{ width: '99%', height: '98%', position: 'relative', zIndex: 2 }}>
+                  <div style={{ width: '98%', height: '98%', paddingBottom: hasCalloutPill ? 68 : 0, boxSizing: 'border-box', position: 'relative', zIndex: 2 }}>
                     <IllustrationMotif
                       motif={node.visual_subject}
                       frame={frame}
