@@ -163,3 +163,42 @@ test('generateStickersForStoryboard attaches transparent data URIs and flows cle
   const vecJsx = fs.readFileSync(path.join(ROOT, 'remotion', 'VectorIllustrations.jsx'), 'utf8');
   assert.ok(vecJsx.includes('export const AnimatedStickerArt'), 'AnimatedStickerArt exists in VectorIllustrations.jsx');
 });
+
+test('fetchGeminiStickerImage cascades cleanly from Gemini 404/429 -> Imagen -> Pollinations and caches sticky provider', async () => {
+  const samplePng = Buffer.concat([makeSyntheticMagentaStickerPng(96), Buffer.alloc(2400)]);
+  const calledUrls = [];
+  const stickyProvider = { value: null };
+
+  const mockFetch = async (url) => {
+    calledUrls.push(String(url));
+    if (String(url).includes('pollinations.ai')) {
+      return {
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => samplePng
+      };
+    }
+    return {
+      ok: false,
+      status: 429,
+      json: async () => ({ error: { message: 'quota limit 0' } })
+    };
+  };
+
+  const first = await aiSticker.fetchGeminiStickerImage('test blue whale', {
+    apiKey: 'fake-key',
+    fetchImpl: mockFetch,
+    stickyProvider
+  });
+  assert.equal(first.model, 'pollinations-flux');
+  assert.equal(stickyProvider.value, 'pollinations', 'caches working provider as sticky');
+
+  const prevCalls = calledUrls.length;
+  const second = await aiSticker.fetchGeminiStickerImage('test ocean trench', {
+    apiKey: 'fake-key',
+    fetchImpl: mockFetch,
+    stickyProvider
+  });
+  assert.equal(second.model, 'pollinations-flux');
+  assert.equal(calledUrls.length - prevCalls, 1, 'second sticker hits sticky working provider in 1 call instead of retrying 429 models');
+});

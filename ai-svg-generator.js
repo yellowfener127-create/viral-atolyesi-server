@@ -467,29 +467,37 @@ async function generateCustomSvgsForStoryboard(storyboard, opts) {
     return { generated: 0, requested: requests.length, source: 'no_api_key' };
   }
 
-  let rawResult = null;
-  try {
-    const prompt = buildCustomSvgPrompt(storyboard, requests);
-    rawResult = await askJson(apiKey, prompt, SVG_BATCH_SCHEMA);
-  } catch (err) {
-    console.warn(`[ai-svg] batched SVG generation failed: ${String(err && err.message || err).slice(0, 140)}`);
-    rawResult = null;
+  // Split requests into compact chunks of <= 4 items in parallel so maxOutputTokens (8192) NEVER truncates!
+  const chunkSize = 4;
+  const chunks = [];
+  for (let i = 0; i < requests.length; i += chunkSize) {
+    chunks.push(requests.slice(i, i + chunkSize));
   }
 
-  const rawList = rawResult && Array.isArray(rawResult.illustrations) ? rawResult.illustrations : [];
   const byKey = new Map();
-  for (const item of rawList) {
-    if (!item || typeof item !== 'object') continue;
-    const key = String(item.cue_key || '').trim();
-    const spec = sanitizeSvgSpec(item);
-    if (key && spec) {
-      byKey.set(key, spec);
+  let totalRawItems = 0;
+  await Promise.all(chunks.map(async (chunk, cIdx) => {
+    try {
+      const prompt = buildCustomSvgPrompt(storyboard, chunk);
+      const chunkRes = await askJson(apiKey, prompt, SVG_BATCH_SCHEMA);
+      const list = chunkRes && Array.isArray(chunkRes.illustrations) ? chunkRes.illustrations : [];
+      totalRawItems += list.length;
+      for (const item of list) {
+        if (!item || typeof item !== 'object') continue;
+        const key = String(item.cue_key || '').trim();
+        const spec = sanitizeSvgSpec(item);
+        if (key && spec) {
+          byKey.set(key, spec);
+        }
+      }
+    } catch (err) {
+      console.warn(`[ai-svg] chunk#${cIdx + 1} SVG generation failed: ${String(err && err.message || err).slice(0, 140)}`);
     }
-  }
+  }));
 
-  // If batched call missed more than half (e.g. truncated token limit), run a compact recovery call for remaining items
+  // Recovery pass if any items were missed despite chunking
   const missing = requests.filter((r) => !byKey.has(r.cue_key));
-  if (missing.length > 0 && missing.length <= 6 && rawList.length > 0) {
+  if (missing.length > 0 && missing.length <= 4 && totalRawItems > 0) {
     try {
       const recoveryPrompt = buildCustomSvgPrompt(storyboard, missing);
       const recRes = await askJson(apiKey, recoveryPrompt, SVG_BATCH_SCHEMA);

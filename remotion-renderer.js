@@ -1204,7 +1204,16 @@ function buildRemotionProps(storyboard, opts) {
     if (!txt) return '';
     // "SAHNE 2", "SCENE 1", "BLOCK 3" gibi jenerik yer tutucuları sahne başlığı olarak basma
     if (/^(?:sahne|scene|block|blok|part|bölüm)\s*#?\d+$/i.test(txt)) return '';
-    return txt.slice(0, 44);
+    if (txt.length <= 30) return txt;
+    // Kelime ortasından veya "..." ile kesilmesini önle: en fazla 28 karakter içinde tam kelimede bitir
+    const words = txt.split(/\s+/);
+    let out = '';
+    for (const w of words) {
+      const next = out ? `${out} ${w}` : w;
+      if (next.length > 28 && out) break;
+      out = next;
+    }
+    return out.replace(/[:;&,\-–—]+$/, '').trim().slice(0, 30);
   };
 
   let prevBlockAction = '';

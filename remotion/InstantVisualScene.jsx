@@ -1199,7 +1199,7 @@ export const InstantVisualScene = ({
               const sameFamilyContinuation = Boolean(prevCueInBlock && resolveVisualFamilyKey(prevCueInBlock.visual_subject) === nodeFamilyKey);
               const enterPop = (node.alreadyOnStage || sameFamilyContinuation || isDockedAnchor)
                 ? 1
-                : spring({ frame: localF, fps, config: { damping: 14, stiffness: 195 } });
+                : spring({ frame: node.index === 0 ? (localF + 3) : localF, fps, config: { damping: 14, stiffness: 195 } });
               const variedActions = ['tap_ripple', 'swoosh_enter', 'unlock_pop', 'write_stroke', 'compare_tilt', 'drop_splash'];
               const effectiveAction = node.action || variedActions[((block.index || 0) + node.index) % variedActions.length];
               const tr = computeNodeEntrance(effectiveAction, enterPop, t, node.alreadyOnStage || sameFamilyContinuation || isDockedAnchor);

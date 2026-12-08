@@ -21,7 +21,18 @@ const { spawnSync } = require('child_process');
 const therapyIntro = require('./therapy-intro');
 const aiSvgGenerator = require('./ai-svg-generator');
 
-const IMAGE_MODELS = ['gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
+const GEMINI_IMAGE_MODELS = [
+  { id: 'gemini-2.5-flash-image', useImageConfig: true, modalities: ['IMAGE'] },
+  { id: 'gemini-2.5-flash-image-preview', useImageConfig: true, modalities: ['IMAGE'] },
+  { id: 'gemini-3.1-flash-image-preview', useImageConfig: true, modalities: ['IMAGE'] },
+  { id: 'gemini-3.1-flash-image', useImageConfig: true, modalities: ['IMAGE'] },
+  { id: 'gemini-2.0-flash-exp-image-generation', useImageConfig: false, modalities: ['TEXT', 'IMAGE'] }
+];
+const IMAGEN_MODELS = [
+  'imagen-3.0-generate-002',
+  'imagen-4.0-fast-generate-001'
+];
+const IMAGE_MODELS = GEMINI_IMAGE_MODELS.map((m) => m.id);
 const WORK_SIZE = 512;
 
 function resolveFfmpegBin() {
@@ -308,46 +319,139 @@ function buildStickerPrompt(req, storyboard) {
   ].filter(Boolean).join(' ');
 }
 
+async function fetchPollinationsStickerImage(prompt, opts) {
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const fetchImpl = options.fetchImpl || fetch;
+  const seed = Number.isFinite(Number(options.seed)) ? Math.abs(Math.floor(Number(options.seed))) : Math.floor(Math.random() * 999999);
+  const encoded = encodeURIComponent(String(prompt || '').slice(0, 900));
+  const provider = String(process.env.IMAGE_PROVIDER || 'classic').trim().toLowerCase();
+  const pollKey = String(options.pollinationsKey || process.env.POLLINATIONS_API_KEY || '').trim();
+  const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36' };
+  let url;
+  if (provider === 'enter' && pollKey) {
+    url = `https://gen.pollinations.ai/image/${encoded}?model=flux&width=512&height=512&seed=${seed}`;
+    headers.Authorization = `Bearer ${pollKey}`;
+  } else {
+    url = `https://image.pollinations.ai/prompt/${encoded}?model=flux&width=512&height=512&nologo=true&seed=${seed}`;
+  }
+  const res = await fetchImpl(url, {
+    method: 'GET',
+    headers,
+    signal: AbortSignal.timeout(options.timeoutMs || 55000)
+  });
+  if (!res.ok) {
+    throw new Error(`Pollinations HTTP ${res.status}`);
+  }
+  const ab = await res.arrayBuffer();
+  const bytes = Buffer.from(ab);
+  if (bytes.length < 2048) {
+    throw new Error('Pollinations boş görsel döndü');
+  }
+  return { bytes, model: 'pollinations-flux' };
+}
+
 async function fetchGeminiStickerImage(prompt, opts) {
   const options = opts && typeof opts === 'object' ? opts : {};
   const key = String(options.apiKey || '').trim();
-  if (!key) throw new Error('Gemini API anahtarı yok.');
   const fetchImpl = options.fetchImpl || fetch;
-  const models = Array.isArray(options.models) && options.models.length ? options.models : IMAGE_MODELS;
-  let lastErr = 'Gemini görsel üretemedi.';
+  const preferredProvider = options.stickyProvider && options.stickyProvider.value ? options.stickyProvider.value : null;
+  const errors = [];
 
-  for (const model of models) {
-    try {
-      const res = await fetchImpl(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseModalities: ['IMAGE'],
-              imageConfig: { aspectRatio: '1:1' }
-            }
-          }),
-          signal: AbortSignal.timeout(options.timeoutMs || 65000)
-        }
-      );
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        lastErr = `Gemini image ${model} HTTP ${res.status}`;
-        continue;
+  const tryGeminiModel = async (cfg) => {
+    const model = typeof cfg === 'string'
+      ? { id: cfg, useImageConfig: !/2\.0-flash-exp/.test(cfg), modalities: /2\.0-flash-exp/.test(cfg) ? ['TEXT', 'IMAGE'] : ['IMAGE'] }
+      : cfg;
+    const generationConfig = { responseModalities: model.modalities };
+    if (model.useImageConfig) {
+      generationConfig.imageConfig = { aspectRatio: '1:1' };
+    }
+    const res = await fetchImpl(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.id)}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig
+        }),
+        signal: AbortSignal.timeout(options.timeoutMs || 55000)
       }
-      const bytes = therapyIntro.imageBytes(data);
-      if (bytes && bytes.length >= 2048) {
-        return { bytes, model };
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = (data && data.error && data.error.message) ? String(data.error.message).slice(0, 90) : '';
+      throw new Error(`${model.id} HTTP ${res.status}${msg ? ` (${msg})` : ''}`);
+    }
+    const bytes = therapyIntro.imageBytes(data);
+    if (!bytes || bytes.length < 2048) {
+      throw new Error(`${model.id} boş görsel döndü`);
+    }
+    return { bytes, model: model.id, provider: `gemini:${model.id}` };
+  };
+
+  const tryImagenModel = async (modelId) => {
+    const res = await fetchImpl(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:predict`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          instances: [{ prompt }],
+          parameters: { sampleCount: 1, aspectRatio: '1:1' }
+        }),
+        signal: AbortSignal.timeout(options.timeoutMs || 55000)
       }
-      lastErr = `Gemini image ${model} boş döndü`;
-    } catch (err) {
-      lastErr = String(err && err.message || err).slice(0, 120);
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = (data && data.error && data.error.message) ? String(data.error.message).slice(0, 90) : '';
+      throw new Error(`${modelId} HTTP ${res.status}${msg ? ` (${msg})` : ''}`);
+    }
+    const b64 = data && Array.isArray(data.predictions) && data.predictions[0] && data.predictions[0].bytesBase64Encoded;
+    const bytes = b64 ? Buffer.from(b64, 'base64') : null;
+    if (!bytes || bytes.length < 2048) {
+      throw new Error(`${modelId} boş görsel döndü`);
+    }
+    return { bytes, model: modelId, provider: `imagen:${modelId}` };
+  };
+
+  // Build ordered attempt list — put sticky working provider first to avoid repeating 404/429 probes!
+  const attempts = [];
+  if (preferredProvider === 'pollinations' && options.allowPollinations !== false) {
+    attempts.push({ id: 'pollinations', fn: () => fetchPollinationsStickerImage(prompt, options) });
+  }
+  if (key) {
+    const geminiList = Array.isArray(options.models) && options.models.length ? options.models : GEMINI_IMAGE_MODELS;
+    for (const m of geminiList) {
+      const mid = typeof m === 'string' ? m : m.id;
+      const entry = { id: `gemini:${mid}`, fn: () => tryGeminiModel(m) };
+      if (preferredProvider === entry.id) attempts.unshift(entry);
+      else attempts.push(entry);
+    }
+    if (options.enableImagen !== false) {
+      for (const im of IMAGEN_MODELS) {
+        const entry = { id: `imagen:${im}`, fn: () => tryImagenModel(im) };
+        if (preferredProvider === entry.id) attempts.unshift(entry);
+        else attempts.push(entry);
+      }
     }
   }
-  throw new Error(lastErr);
+  if (preferredProvider !== 'pollinations' && options.allowPollinations !== false) {
+    attempts.push({ id: 'pollinations', fn: () => fetchPollinationsStickerImage(prompt, options) });
+  }
+
+  for (const att of attempts) {
+    try {
+      const result = await att.fn();
+      if (result && result.bytes && result.bytes.length >= 2048) {
+        if (options.stickyProvider) options.stickyProvider.value = att.id;
+        return result;
+      }
+    } catch (err) {
+      errors.push(String(err && err.message || err).slice(0, 110));
+    }
+  }
+  throw new Error(errors.slice(0, 4).join(' | ') || 'Görsel üretici erişilemedi.');
 }
 
 /**
@@ -408,12 +512,15 @@ async function generateStickersForStoryboard(storyboard, opts) {
   }
 
   const concurrency = Math.max(1, Math.min(4, Number(options.concurrency) || 3));
+  const stickyProvider = { value: null };
   let cursor = 0;
   let generated = 0;
+  let usedModel = '';
 
   const worker = async () => {
     while (cursor < requests.length) {
-      const req = requests[cursor++];
+      const idx = cursor++;
+      const req = requests[idx];
       const prompt = buildStickerPrompt(req, storyboard);
       try {
         const fetched = customImageFetcher
@@ -421,10 +528,15 @@ async function generateStickersForStoryboard(storyboard, opts) {
           : await fetchGeminiStickerImage(prompt, {
             apiKey,
             fetchImpl: options.fetchImpl,
-            timeoutMs: options.timeoutMs || 65000
+            timeoutMs: options.timeoutMs || 55000,
+            allowPollinations: options.allowPollinations !== false,
+            enableImagen: options.enableImagen !== false,
+            stickyProvider,
+            seed: (idx + 1) * 7919
           });
         const rawBytes = Buffer.isBuffer(fetched) ? fetched : (fetched && fetched.bytes);
         if (!rawBytes || rawBytes.length < 1024) continue;
+        if (fetched && fetched.model) usedModel = fetched.model;
 
         const cutout = removeBackgroundToTransparentPng(rawBytes, {
           ffmpegPath: options.ffmpegPath,
@@ -480,18 +592,22 @@ async function generateStickersForStoryboard(storyboard, opts) {
   storyboard.ai_sticker_stats = {
     requested: requests.length,
     generated,
-    source: generated > 0 ? 'gemini_flash_image_sticker' : 'fallback'
+    model: usedModel || (stickyProvider.value || ''),
+    source: generated > 0 ? 'ai_transparent_sticker' : 'fallback'
   };
 
   return storyboard.ai_sticker_stats;
 }
 
 module.exports = {
+  GEMINI_IMAGE_MODELS,
+  IMAGEN_MODELS,
   IMAGE_MODELS,
   WORK_SIZE,
   colorDist,
   removeBackgroundToTransparentPng,
   buildStickerPrompt,
+  fetchPollinationsStickerImage,
   fetchGeminiStickerImage,
   generateStickersForStoryboard
 };
