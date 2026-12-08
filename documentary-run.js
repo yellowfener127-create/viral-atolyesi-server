@@ -17,6 +17,7 @@ const vectorCardAnimator = require('./vector-card-animator');
 const visualStoryboard = require('./visual-storyboard');
 const aiSvgGenerator = require('./ai-svg-generator');
 const aiStickerGenerator = require('./ai-sticker-generator');
+const autonomousStoryCoder = require('./autonomous-story-coder');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
@@ -921,6 +922,62 @@ async function produceRecipe(opts, config, deps) {
   let renderedFullStoryboard = false;
   if (isRemotionRender) {
     try {
+      const effectiveNiche = String((opts && (opts.nicheId || opts.niche)) || (builtStoryboard && builtStoryboard.niche_id) || selected || '').trim().toLowerCase();
+      const isAutonomous2DStoryNiche = Boolean(
+        opts.autonomous2d !== false &&
+        (
+          effectiveNiche === 'epoch' ||
+          effectiveNiche.startsWith('myth') ||
+          effectiveNiche.startsWith('origin') ||
+          remotionRenderer.isNoHostEventNiche(effectiveNiche, selected)
+        ) &&
+        (autonomousStoryCoder.findVertexServiceAccountPath() || opts.geminiKey)
+      );
+
+      if (isAutonomous2DStoryNiche && Array.isArray(plan && plan.scenes) && plan.scenes.length) {
+        try {
+          console.log(`[belgesel] Otonom 2D Çizgi Film Motoru (Gemini 3.1 Pro + Vision QA) başlatılıyor (niş=${effectiveNiche})...`);
+          const autoScenes = plan.scenes.map((sc, idx) => {
+            const aud = Array.isArray(sceneAudio) && sceneAudio[idx] ? sceneAudio[idx] : null;
+            return {
+              text: String((sc && sc.narration) || '').trim(),
+              durationSec: aud && Number(aud.duration) > 0.5 ? Number(aud.duration) : undefined,
+              words: aud && Array.isArray(aud.words) && aud.words.length ? aud.words : undefined
+            };
+          });
+          const channelLabel = remotionRenderer.resolveChannelRecLabel(selected, effectiveNiche) || 'EPOCH LAB';
+          const autoRes = await autonomousStoryCoder.generateAndRenderAutonomous2DStory({
+            topic: subject || (plan && plan.title) || '',
+            fact: String((plan && plan.fact) || (opts && opts.fact) || '').trim(),
+            scenes: autoScenes,
+            channelLabel,
+            lang: lang || 'en',
+            fps: remotionRenderer.FPS || 30,
+            jobDir: path.join(dir, 'autonomous_2d'),
+            outputVideoPath: joined,
+            maxQaRounds: 2,
+            apiKey: opts.geminiKey || ''
+          });
+          if (fs.existsSync(joined)) {
+            renderedFullStoryboard = true;
+            appliedVariation.remotion_used = true;
+            appliedVariation.render_mode = 'autonomous_2d_story';
+            appliedVariation.autonomous_2d_qa = {
+              passed: autoRes.qaPassed,
+              bestScore: autoRes.bestScore,
+              rounds: autoRes.qaRoundsRun
+            };
+            appliedVariation.animated_rendered = autoScenes.length;
+            appliedVariation.animated_fallbacks = 0;
+            job.writeJson(dir, 'variation.json', appliedVariation);
+            console.log(`[belgesel] Otonom 2D Çizgi Film tamamlandı (Vision QA=${autoRes.bestScore}/10, tur=${autoRes.qaRoundsRun}, süre=${autoRes.durationSec}s)`);
+          }
+        } catch (autoErr) {
+          console.warn(`[belgesel] Otonom 2D motoru hata verdi, çok-ögeli sticker Remotion V2 yedeğine geçiliyor: ${String(autoErr && autoErr.message || autoErr).slice(0, 180)}`);
+        }
+      }
+
+      if (!renderedFullStoryboard) {
       // 1. Öncelik: Kalite odaklı sabırlı AI şeffaf vektör çıkartma (sticker) motoru —
       // her sahneyi 2-3 somut ögeye genişletip hız sınırı beklemesi ve 6x tekrar denemesiyle TÜM sahneleri %100 dolu çıkarır!
       if (builtStoryboard && isRemotionV2 && !(builtStoryboard.ai_sticker_stats && builtStoryboard.ai_sticker_stats.generated >= 8)) {
@@ -974,6 +1031,7 @@ async function produceRecipe(opts, config, deps) {
         `[belgesel] Remotion render tamamlandı` +
         ` (blok=${remRes.blocks}, kare=${remRes.totalFrames}, süre=${remRes.totalDuration.toFixed(2)}s)`
       );
+      }
     } catch (err) {
       const msg = String(err && err.message || 'remotion render hatası').slice(0, 180);
       appliedVariation.remotion_used = false;

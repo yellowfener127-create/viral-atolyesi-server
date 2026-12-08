@@ -3172,6 +3172,48 @@ app.post('/api/render-remotion', async (req, res) => {
   }
 });
 
+app.post('/api/render-autonomous-2d', async (req, res) => {
+  res.setTimeout(30 * 60 * 1000);
+  try {
+    const autonomousStoryCoder = require('./autonomous-story-coder');
+    const body = req.body || {};
+    const topic = String(body.topic || '').trim();
+    const scenes = Array.isArray(body.scenes) ? body.scenes : [];
+    if (!topic || !scenes.length) {
+      return res.status(400).json({ error: 'Geçerli topic ve scenes[] listesi gerekli.' });
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const channel = String(body.channel || 'epoch').replace(/[^a-z0-9_-]/gi, '') || 'epoch';
+    const outDir = getMixDir();
+    fs.mkdirSync(outDir, { recursive: true });
+    const fileName = `autonomous2d_${stamp}_${channel}.mp4`;
+    const dest = path.join(outDir, fileName);
+    const jobDir = path.join(JOBS_ROOT, 'autonomous_2d', `${stamp}_${channel}`);
+    const result = await autonomousStoryCoder.generateAndRenderAutonomous2DStory({
+      topic,
+      fact: String(body.fact || '').trim(),
+      scenes,
+      channelLabel: String(body.channelLabel || 'EPOCH LAB'),
+      lang: String(body.lang || 'tr').toLowerCase() === 'en' ? 'en' : 'tr',
+      fps: 30,
+      jobDir,
+      outputVideoPath: dest,
+      maxQaRounds: Number(body.maxQaRounds) || 2,
+      apiKey: String(body.gemini_api_key || body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim()
+    });
+    return res.json({
+      ok: true,
+      engine: 'autonomous_2d_story',
+      file: fileName,
+      url: '/mix-file?name=' + encodeURIComponent(fileName),
+      absPath: dest,
+      ...result
+    });
+  } catch (e) {
+    return res.status(500).json({ error: (e && e.message) ? e.message : 'Otonom 2D animasyon üretilemedi.' });
+  }
+});
+
 app.post('/story-reel-script', async (req, res) => {
   const source = String(req.body?.story || '').trim();
   if (source.length < 40) return res.status(400).json({ error: 'Hikâye en az birkaç cümle olsun.' });
