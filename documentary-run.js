@@ -922,13 +922,14 @@ async function produceRecipe(opts, config, deps) {
   if (isRemotionRender) {
     try {
       // 1. Öncelik: Kalite odaklı sabırlı AI şeffaf vektör çıkartma (sticker) motoru —
-      // hız sınırı beklemesi ve 6x tekrar denemesiyle TÜM sahnelerin (sadece 1. sahnenin değil!) %100 dolu çıkmasını sağlar!
-      if (builtStoryboard && isRemotionV2 && !(builtStoryboard.ai_sticker_stats && builtStoryboard.ai_sticker_stats.generated >= 6)) {
+      // her sahneyi 2-3 somut ögeye genişletip hız sınırı beklemesi ve 6x tekrar denemesiyle TÜM sahneleri %100 dolu çıkarır!
+      if (builtStoryboard && isRemotionV2 && !(builtStoryboard.ai_sticker_stats && builtStoryboard.ai_sticker_stats.generated >= 8)) {
         const stickerStats = await aiStickerGenerator.generateStickersForStoryboard(builtStoryboard, {
           apiKey: opts.geminiKey || '',
+          askJson: deps.askGeminiJson,
           stickersDir: path.join(dir, 'stickers'),
           ffmpegPath: ffmpegBin,
-          maxItems: 9,
+          maxItems: 13,
           patientMode: true
         });
         if (stickerStats && stickerStats.generated > 0) {

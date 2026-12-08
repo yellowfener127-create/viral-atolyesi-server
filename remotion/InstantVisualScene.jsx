@@ -165,6 +165,8 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
 
   const isHorizontalAdjacent = Math.abs(dy) < 90 && Math.abs(dx) > 200;
   const isVerticalStacked = Math.abs(dx) < 140 && dy > 220;
+  const isDiagonalDownRight = dx > 180 && dy > 240;
+  const isDiagonalDownLeft = dx < -120 && dy > 240;
 
   let sx;
   let sy;
@@ -178,15 +180,35 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
   if (isHorizontalAdjacent) {
     // Üst sol -> üst sağ geçişini iki görselin hemen altındaki açık koridordan zarif köprü ile geçir (görsel çakışması = 0)
     const dir = dx >= 0 ? 1 : -1;
-    const bridgeY = Math.max(fromRect.top + fromRect.height, toRect.top + toRect.height) + 14;
+    const bridgeY = Math.max(fromRect.top + fromRect.height, toRect.top + toRect.height) + 12;
     sx = dir > 0 ? (fromRect.left + fromRect.width * 0.64) : (fromRect.left + fromRect.width * 0.36);
     ex = dir > 0 ? (toRect.left + toRect.width * 0.36) : (toRect.left + toRect.width * 0.64);
     sy = bridgeY;
     ey = bridgeY;
     mx = (sx + ex) * 0.5;
-    my = bridgeY + 28;
+    my = bridgeY + 22;
     pillX = mx;
-    pillY = bridgeY + 52;
+    pillY = bridgeY + 34;
+  } else if (isDiagonalDownRight) {
+    // Üst sol -> alt sağ (2 ögeli diyagonal yerleşim): sağ üst açık boşluktan zarif kavisle aşağı in (sıfır çakışma)
+    sx = fromRect.left + fromRect.width + 12;
+    sy = fromRect.top + fromRect.height * 0.50;
+    ex = toRect.left + toRect.width * 0.50;
+    ey = toRect.top - 14;
+    mx = ex + 18;
+    my = sy + 24;
+    pillX = Math.min(760, (sx + ex) * 0.5 + 88);
+    pillY = (sy + ey) * 0.5 - 44;
+  } else if (isDiagonalDownLeft) {
+    // Üst sağ -> alt orta (3 ögeli üçgen yerleşim): üst sağın altından alt orta kahramanın sağ üst kenarına temiz kavis
+    sx = fromRect.left + fromRect.width * 0.58;
+    sy = fromRect.top + fromRect.height + 10;
+    ex = toRect.left + toRect.width * 0.84;
+    ey = toRect.top - 10;
+    mx = Math.min(868, sx + 44);
+    my = (sy + ey) * 0.5 + 14;
+    pillX = Math.min(796, mx + 24);
+    pillY = (sy + ey) * 0.5 + 6;
   } else if (isVerticalStacked) {
     // Üst sağ -> alt sağ geçişini üst kartın altından başlatıp alt kartın üstünde bitir (etiket/görsel kesilmesi = 0)
     const laneX = toRect.left + toRect.width * 0.54;
@@ -261,10 +283,14 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
       )}
       {Boolean(relationLabel) && drawPop > 0.65 && (() => {
         const cleanLabel = clampMaxTwoWords(relationLabel).toUpperCase().slice(0, 14);
-        const compactW = Math.max(156, Math.min(284, Math.round(cleanLabel.length * 14.5 + 42)));
+        const useCompactPill = Boolean(legacyFonts || isHorizontalAdjacent || isVerticalStacked || isDiagonalDownRight || isDiagonalDownLeft);
+        const compactW = Math.max(150, Math.min(264, Math.round(cleanLabel.length * 14.5 + 40)));
         const largeW = Math.max(336, Math.min(460, Math.round(cleanLabel.length * 26 + 56)));
-        return (legacyFonts || isHorizontalAdjacent || isVerticalStacked) ? (
-          <g transform={`translate(${pillX.toFixed(1)}, ${pillY.toFixed(1)})`}>
+        const activeW = useCompactPill ? compactW : largeW;
+        const clampedPillX = Math.max(activeW / 2 + 12, Math.min(904 - activeW / 2 - 12, pillX));
+        const clampedPillY = Math.max(26, Math.min(1290, pillY));
+        return useCompactPill ? (
+          <g transform={`translate(${clampedPillX.toFixed(1)}, ${clampedPillY.toFixed(1)})`}>
             <rect
               x={(-compactW / 2).toFixed(1)}
               y="-20"
@@ -288,7 +314,7 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
             </text>
           </g>
         ) : (
-          <g transform={`translate(${pillX.toFixed(1)}, ${pillY.toFixed(1)})`}>
+          <g transform={`translate(${clampedPillX.toFixed(1)}, ${clampedPillY.toFixed(1)})`}>
             <rect
               x={(-largeW / 2).toFixed(1)}
               y="-36"
@@ -684,7 +710,9 @@ export const InstantVisualScene = ({
     activeCue &&
     activeCue.visual_type &&
     activeCue.visual_type !== 'svg_metaphor' &&
-    activeCue.data
+    activeCue.data &&
+    !activeCue.sticker_data_uri &&
+    !activeCue.svg_spec
   );
 
   // Tempo & micro_events: kilit kelimede 0.25 sn kısa punch-in (1.00 -> 1.12) + persist_on_stage yavaş itme (1.00 -> 1.06)
@@ -892,13 +920,205 @@ export const InstantVisualScene = ({
                 });
               })()}
             </div>
-            <div style={{ width: '92%', height: 540, position: 'relative', flexShrink: 0 }}>
+            <div style={{ width: '96%', height: 555, position: 'relative', flexShrink: 0 }}>
               {(() => {
-                // Açılış cümlesinde iki kutuplu karşıtlık (ör. polite vs sharp insult) varsa
-                // kırpılmış hook_visual yüzünden 5 sn tek bir sabit gülen yüze takılı kalma!
+                // Açılış kancasında 2 ayrı öge varsa (ör. 0.0s'de 1. görsel merkezde, 2.2s'de 1. görsel sola kayıp 2. görsel sağdan girer)
+                // izleyiciyi ilk 5 saniyede dinamik ilerleyen çok ögeli görsel kurguyla kilitle!
                 const rawHookMotif = String(block.hook_visual || '').trim();
                 const hookSpokenLow = `${block.spoken_line || ''} ${block.hook_text || ''} ${block.visual_goal || ''}`.toLowerCase();
                 const hasPoliteInsultContrast = /\b(polite|smile|compliment|warm)\b/.test(hookSpokenLow) && /\b(insult|dagger|sharp|harsh|foolish)\b/.test(hookSpokenLow);
+                const firstCue = cues[0] || activeCue;
+                const secondCue = cues.length >= 2 ? cues[1] : null;
+                const hookHasDualProps = Boolean(
+                  !hasPoliteInsultContrast &&
+                  firstCue &&
+                  secondCue &&
+                  (firstCue.sticker_data_uri || firstCue.svg_spec || secondCue.sticker_data_uri || secondCue.svg_spec) &&
+                  resolveVisualFamilyKey(firstCue.visual_subject) !== resolveVisualFamilyKey(secondCue.visual_subject)
+                );
+
+                if (hookHasDualProps) {
+                  const splitStart = Math.max(12, secondCue.enterFrame || 45);
+                  const splitProg = frame >= splitStart
+                    ? spring({ frame: frame - splitStart, fps, config: { damping: 14, stiffness: 175 } })
+                    : 0;
+                  const firstLeftPct = 13 * (1 - splitProg);
+                  const firstWidthPct = 74 - 29 * splitProg;
+                  const secondPop = frame >= splitStart
+                    ? spring({ frame: frame - splitStart, fps, config: { damping: 13, stiffness: 195 } })
+                    : 0;
+                  const firstCallout = clampMaxTwoWords(firstCue.callout_text || '');
+                  const secondCallout = clampMaxTwoWords(secondCue.callout_text || '');
+                  const relText = clampMaxTwoWords(secondCue.relation_label || '').toUpperCase();
+                  return (
+                    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: `${firstLeftPct.toFixed(2)}%`,
+                          top: 4,
+                          width: `${firstWidthPct.toFixed(2)}%`,
+                          height: '92%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          paddingBottom: firstCallout ? 54 : 0,
+                          boxSizing: 'border-box'
+                        }}
+                      >
+                        <IllustrationMotif
+                          motif={firstCue.visual_subject || rawHookMotif || 'spark_gear'}
+                          stickerDataUri={firstCue.sticker_data_uri || block.hook_sticker_data_uri || null}
+                          svgSpec={firstCue.svg_spec || block.hook_svg_spec || null}
+                          action={firstCue.action || 'drop_splash'}
+                          frame={frame}
+                          fps={fps}
+                          accent={firstCue.color || accent}
+                          secondary={secondary}
+                          emotion={charEmotion}
+                          pose={effectiveCharPose}
+                          characterVariant={charVariant}
+                          statNumber={firstCue.stat_number || block.spoken_number || null}
+                          visualGoal={block.visual_goal || ''}
+                          subjectLabel={firstCue.trigger_phrase || firstCallout}
+                          spokenLine={block.spoken_line || block.hook_text || ''}
+                          bodyText={block.body_text || ''}
+                          highlightWords={block.highlight_words || []}
+                          activeStageIndex={0}
+                          totalStages={cues.length}
+                          triggerPhrase={firstCue.trigger_phrase || ''}
+                          durationInFrames={block.durationInFrames || 120}
+                          contrastFrame={block.hook_contrast_frame || null}
+                          isLastBlock={false}
+                          cardType={block.card_type || 'diagram_stage'}
+                          blockIndex={block.index || 0}
+                          isDark={isDark}
+                        />
+                        {Boolean(firstCallout) && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              bottom: 4,
+                              left: '50%',
+                              transform: 'translateX(-50%)',
+                              padding: '7px 18px',
+                              borderRadius: 999,
+                              backgroundColor: splitProg < 0.5 ? hlBg : (isDark ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.96)'),
+                              color: splitProg < 0.5 ? hlText : textColor,
+                              border: splitProg < 0.5 ? 'none' : `2.5px solid ${accent}88`,
+                              fontSize: 22,
+                              fontWeight: 900,
+                              letterSpacing: '0.04em',
+                              textTransform: 'uppercase',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {firstCallout}
+                          </div>
+                        )}
+                      </div>
+
+                      {splitProg > 0.15 && (
+                        <svg
+                          viewBox="0 0 120 120"
+                          width={96}
+                          height={96}
+                          style={{
+                            position: 'absolute',
+                            left: '50%',
+                            top: '44%',
+                            transform: `translate(-50%, -50%) scale(${(0.75 + 0.25 * splitProg).toFixed(3)})`,
+                            opacity: Math.min(1, splitProg * 1.25),
+                            pointerEvents: 'none',
+                            zIndex: 6
+                          }}
+                        >
+                          <path d="M 16 60 Q 60 40 96 60" fill="none" stroke={accent} strokeWidth="8" strokeLinecap="round" />
+                          <polyline points="78,44 100,60 78,76" fill="none" stroke={hlBg} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+                          {Boolean(relText) && (
+                            <g transform="translate(60, 96)">
+                              <rect x="-56" y="-17" width="112" height="34" rx="17" fill={isDark ? 'rgba(15,23,42,0.94)' : 'rgba(255,255,255,0.96)'} stroke={accent} strokeWidth="2.5" />
+                              <text x="0" y="6" textAnchor="middle" fill={isDark ? '#F8FAFC' : '#0F172A'} fontSize="15" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
+                                {relText.slice(0, 10)}
+                              </text>
+                            </g>
+                          )}
+                        </svg>
+                      )}
+
+                      {frame >= splitStart && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            right: '0%',
+                            top: 4,
+                            width: '45%',
+                            height: '92%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingBottom: secondCallout ? 54 : 0,
+                            boxSizing: 'border-box',
+                            transform: `translate3d(${((1 - secondPop) * 62).toFixed(1)}px, 0, 0) scale(${(0.74 + 0.26 * secondPop).toFixed(3)})`,
+                            opacity: Math.min(1, secondPop * 1.25)
+                          }}
+                        >
+                          <IllustrationMotif
+                            motif={secondCue.visual_subject || 'spark_gear'}
+                            stickerDataUri={secondCue.sticker_data_uri || null}
+                            svgSpec={secondCue.svg_spec || null}
+                            action={secondCue.action || 'unlock_pop'}
+                            frame={frame}
+                            fps={fps}
+                            accent={secondCue.color || accent}
+                            secondary={secondary}
+                            emotion={charEmotion}
+                            pose={effectiveCharPose}
+                            characterVariant={charVariant}
+                            statNumber={secondCue.stat_number || null}
+                            visualGoal={block.visual_goal || ''}
+                            subjectLabel={secondCue.trigger_phrase || secondCallout}
+                            spokenLine={block.spoken_line || block.hook_text || ''}
+                            bodyText={block.body_text || ''}
+                            highlightWords={block.highlight_words || []}
+                            activeStageIndex={1}
+                            totalStages={cues.length}
+                            triggerPhrase={secondCue.trigger_phrase || ''}
+                            durationInFrames={block.durationInFrames || 120}
+                            contrastFrame={block.hook_contrast_frame || null}
+                            isLastBlock={false}
+                            cardType={block.card_type || 'diagram_stage'}
+                            blockIndex={block.index || 0}
+                            isDark={isDark}
+                          />
+                          {Boolean(secondCallout) && (
+                            <div
+                              style={{
+                                position: 'absolute',
+                                bottom: 4,
+                                left: '50%',
+                                transform: 'translateX(-50%)',
+                                padding: '7px 18px',
+                                borderRadius: 999,
+                                backgroundColor: hlBg,
+                                color: hlText,
+                                fontSize: 22,
+                                fontWeight: 900,
+                                letterSpacing: '0.04em',
+                                textTransform: 'uppercase',
+                                whiteSpace: 'nowrap',
+                                boxShadow: `0 10px 24px ${hlBg}55`
+                              }}
+                            >
+                              {secondCallout}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
                 const activeCueMotif = activeCue && activeCue.visual_subject ? String(activeCue.visual_subject).trim() : '';
                 const effectiveHookMotif = hasPoliteInsultContrast
                   ? 'dagger_to_smile'
@@ -910,6 +1130,7 @@ export const InstantVisualScene = ({
                     motif={effectiveHookMotif}
                     stickerDataUri={(activeCue && activeCue.sticker_data_uri) || block.hook_sticker_data_uri || null}
                     svgSpec={(activeCue && activeCue.svg_spec) || block.hook_svg_spec || null}
+                    action={(activeCue && activeCue.action) || 'drop_splash'}
                     frame={frame}
                     fps={fps}
                     accent={accent}
@@ -1097,22 +1318,37 @@ export const InstantVisualScene = ({
             />
 
             {/* Sahnedeki kalıcı düğümler arasındaki canlı sebep-sonuç okları & karakter işaret ışığı */}
+            {(() => {
+              const lowerTop = Math.max(contentClearTopLocal + 515, 748);
+              const lowerH = Math.min(540, STAGE_CANVAS_BOUNDS.height - lowerTop - 16);
+              const isCharFreeTwo = isEventDramaMode && persistentNodes.length === 2;
+              const isCharFreeThree = isEventDramaMode && persistentNodes.length >= 3;
+              const multiSlotRects = isCharFreeTwo
+                ? [
+                  clampNodeRectBelowHeader({ left: 14, top: contentClearTopLocal, width: 458, height: 505 }, contentClearTopLocal, safeNodeBottomLocal),
+                  { left: 430, top: Math.max(contentClearTopLocal + 492, 732), width: 458, height: Math.min(545, STAGE_CANVAS_BOUNDS.height - Math.max(contentClearTopLocal + 492, 732) - 16) },
+                  { left: 430, top: Math.max(contentClearTopLocal + 492, 732), width: 458, height: Math.min(545, STAGE_CANVAS_BOUNDS.height - Math.max(contentClearTopLocal + 492, 732) - 16) }
+                ]
+                : (isCharFreeThree
+                  ? [
+                    clampNodeRectBelowHeader({ left: 8, top: contentClearTopLocal, width: 438, height: 455 }, contentClearTopLocal, safeNodeBottomLocal),
+                    clampNodeRectBelowHeader({ left: 458, top: contentClearTopLocal, width: 438, height: 455 }, contentClearTopLocal, safeNodeBottomLocal),
+                    { left: 158, top: lowerTop, width: 588, height: lowerH }
+                  ]
+                  : [
+                    clampNodeRectBelowHeader({ left: 8, top: contentClearTopLocal, width: 438, height: 455 }, contentClearTopLocal, safeNodeBottomLocal),
+                    clampNodeRectBelowHeader({ left: 458, top: contentClearTopLocal, width: 438, height: 455 }, contentClearTopLocal, safeNodeBottomLocal),
+                    { left: 454, top: lowerTop, width: 440, height: lowerH }
+                  ]);
+
+              return (
+                <>
             <svg viewBox="0 0 904 1320" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 7 }}>
               {persistentNodes.map((node, nIdx) => {
                 if (nIdx === 0) return null;
                 const prevNode = persistentNodes[nIdx - 1];
                 const nodeAge = Math.max(0, frame - (node.enterFrame || 0));
                 const drawPop = spring({ frame: nodeAge, fps, config: { damping: 16, stiffness: 150 } });
-                const multiSlotRects = [
-                  clampNodeRectBelowHeader({ left: 8, top: contentClearTopLocal, width: 438, height: 475 }, contentClearTopLocal, safeNodeBottomLocal),
-                  clampNodeRectBelowHeader({ left: 458, top: contentClearTopLocal, width: 438, height: 475 }, contentClearTopLocal, safeNodeBottomLocal),
-                  {
-                    left: 454,
-                    top: Math.max(contentClearTopLocal + 500, 748),
-                    width: 440,
-                    height: Math.min(540, STAGE_CANVAS_BOUNDS.height - Math.max(contentClearTopLocal + 500, 748) - 16)
-                  }
-                ];
                 const arrowFromRect = multiActive
                   ? multiSlotRects[Math.min(nIdx - 1, 2)]
                   : clampNodeRectBelowHeader(resolveZoneRect(prevNode.position), contentClearTopLocal, safeNodeBottomLocal);
@@ -1164,11 +1400,7 @@ export const InstantVisualScene = ({
                 nodeRect = soloStartRect;
               } else if (isDockedAnchor) {
                 // Mevcut grafiği ekrandan silmek yerine merkezden sol üst tarafa (upper_left) yumuşakça kaydır
-                const leftDockRect = clampNodeRectBelowHeader(
-                  { left: 8, top: contentClearTopLocal, width: 438, height: 475 },
-                  contentClearTopLocal,
-                  safeNodeBottomLocal
-                );
+                const leftDockRect = multiSlotRects[0];
                 nodeRect = {
                   left: Math.round(soloStartRect.left + (leftDockRect.left - soloStartRect.left) * dockSlideProgress),
                   top: Math.round(soloStartRect.top + (leftDockRect.top - soloStartRect.top) * dockSlideProgress),
@@ -1176,20 +1408,9 @@ export const InstantVisualScene = ({
                   height: Math.round(soloStartRect.height + (leftDockRect.height - soloStartRect.height) * dockSlideProgress)
                 };
               } else if (isDockedSecond) {
-                // 2. bağlam ögesini sağ üst tarafa (upper_right) yerleştir
-                nodeRect = clampNodeRectBelowHeader(
-                  { left: 458, top: contentClearTopLocal, width: 438, height: 475 },
-                  contentClearTopLocal,
-                  safeNodeBottomLocal
-                );
+                nodeRect = multiSlotRects[1];
               } else if (isDockedThird) {
-                // 3. bağlam ögesini sağ alt alana (lower_center) — anlatıcı karakterin tam karşısına, sıfır çakışmayla yerleştir
-                nodeRect = {
-                  left: 454,
-                  top: Math.max(contentClearTopLocal + 500, 748),
-                  width: 440,
-                  height: Math.min(540, STAGE_CANVAS_BOUNDS.height - Math.max(contentClearTopLocal + 500, 748) - 16)
-                };
+                nodeRect = multiSlotRects[2];
               } else {
                 nodeRect = clampNodeRectBelowHeader(resolveZoneRect(node.position, layoutArchetype, layoutEnhanced), contentClearTopLocal, safeNodeBottomLocal);
               }
@@ -1248,6 +1469,7 @@ export const InstantVisualScene = ({
                       motif={node.visual_subject}
                       stickerDataUri={node.sticker_data_uri || null}
                       svgSpec={node.svg_spec || null}
+                      action={effectiveAction}
                       frame={frame}
                       fps={fps}
                       accent={nodeAccent}
@@ -1325,6 +1547,9 @@ export const InstantVisualScene = ({
                 </div>
               );
             })}
+                </>
+              );
+            })()}
 
             {/* ANA ANLATICI REHBER KARAKTER — Karaktersiz bilimsel/efsane/köken modunda EKRANA ÇIKMAZ */}
             {!isEventDramaMode && (

@@ -3101,11 +3101,12 @@ app.post('/api/render-remotion', async (req, res) => {
       const rawVer = String(body.visual_version || body.visualVersion || body.render_mode || body.renderMode || storyboard.visual_style || 'v1').trim().toLowerCase();
       const visualVersion = (rawVer === 'v2' || rawVer === 'remotion_v2' || rawVer === 'v2_instant') ? 'v2' : 'v1';
       const renderGemKey = String(body.gemini_api_key || body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
-      if (visualVersion === 'v2' && !(storyboard.ai_sticker_stats && storyboard.ai_sticker_stats.generated >= 6)) {
+      if (visualVersion === 'v2' && !(storyboard.ai_sticker_stats && storyboard.ai_sticker_stats.generated >= 8)) {
         await aiStickerGenerator.generateStickersForStoryboard(storyboard, {
           apiKey: renderGemKey,
+          askJson: documentaryFactory.askGeminiJson,
           stickersDir: path.join(JOBS_ROOT, 'storyboards', `${stamp}_${channel}_stickers`),
-          maxItems: 9,
+          maxItems: 13,
           patientMode: true
         });
       }

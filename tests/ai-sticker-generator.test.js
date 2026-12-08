@@ -151,13 +151,13 @@ test('generateStickersForStoryboard attaches transparent data URIs and flows cle
     workSize: 128,
     concurrency: 2
   });
-  assert.equal(stats.generated, 4);
+  assert.equal(stats.generated, 5);
   assert.ok(sb.hook_sticker_data_uri && sb.hook_sticker_data_uri.startsWith('data:image/png;base64,'));
 
   const props = remotionRenderer.buildRemotionProps(sb, { channel: 'therapy', visualVersion: 'v2', fps: 30 });
   assert.ok(props.blocks[0].hook_sticker_data_uri.startsWith('data:image/png;base64,'));
   assert.equal(props.blocks[1].multi_node_stage, true);
-  assert.equal(props.blocks[1].instantVisuals.length, 2, 'does NOT inject random 3rd stock filler icon on 6s bespoke sticker block');
+  assert.equal(props.blocks[1].instantVisuals.length, 3, 'expands 6s block to 3 bespoke progressive stickers with zero stock fillers');
   assert.ok(props.blocks[1].instantVisuals.every((c) => c.sticker_data_uri && c.sticker_data_uri.startsWith('data:image/png;base64,')));
 
   const vecJsx = fs.readFileSync(path.join(ROOT, 'remotion', 'VectorIllustrations.jsx'), 'utf8');
@@ -263,4 +263,89 @@ test('removeBackgroundToTransparentPng cropBottomPx removes bottom-right corner 
 
   const res = aiSticker.removeBackgroundToTransparentPng(enc.stdout, { workSize: 200, cropBottomPx: 34 });
   assert.ok(res.height < 120, `bottom watermark was cropped out so auto-trim tightly frames only the upper subject (got height=${res.height})`);
+});
+
+test('ensureMultiElementStoryboardCues expands static 1-cue blocks into 2-3 progressive cues', () => {
+  const sb = {
+    topic: 'Real Viking warriors never wore horned helmets into battle.',
+    blocks: [
+      {
+        index: 0,
+        duration_sec: 5.0,
+        text_layers: { spoken_line: 'Real Viking warriors never wore horned helmets into battle.' },
+        instant_visuals: [{ visual_subject: 'viking_helmet', enter_ratio: 0, exit_ratio: 1 }]
+      },
+      {
+        index: 2,
+        duration_sec: 6.5,
+        text_layers: { spoken_line: 'Real Viking helmets were smooth rounded iron caps while horns would get grabbed in combat.' },
+        instant_visuals: [{ visual_subject: 'smooth_iron_cap', enter_ratio: 0, exit_ratio: 1 }]
+      }
+    ]
+  };
+  aiSticker.ensureMultiElementStoryboardCues(sb);
+  assert.equal(sb.blocks[0].instant_visuals.length, 2, 'opening 5s block expanded to 2 cues');
+  assert.equal(sb.blocks[1].instant_visuals.length, 3, '6.5s mid block expanded to 3 cues');
+  assert.ok(sb.blocks[1].instant_visuals[1].enter_ratio > 0.25, 'second cue staggered cleanly');
+  assert.ok(sb.blocks[1].instant_visuals[2].enter_ratio > 0.58, 'third cue staggered cleanly');
+  assert.notEqual(sb.blocks[1].instant_visuals[0].visual_subject, sb.blocks[1].instant_visuals[1].visual_subject);
+});
+
+test('planMultiElementVisualBeats upgrades storyboard cues with Gemini concrete visual_prompts', async () => {
+  const sb = {
+    topic: 'Real Viking warriors never wore horned helmets into battle.',
+    blocks: [
+      {
+        index: 0,
+        duration_sec: 5.0,
+        text_layers: { spoken_line: 'Real Viking warriors never wore horned helmets into battle.' },
+        instant_visuals: [{ visual_subject: 'viking_helmet' }]
+      },
+      {
+        index: 1,
+        duration_sec: 5.8,
+        text_layers: { spoken_line: 'The archaeological fact: not one horned Viking battle helmet has ever been discovered.' },
+        instant_visuals: [{ visual_subject: 'ground_dig' }]
+      }
+    ]
+  };
+  const mockAskJson = async () => ({
+    blocks: [
+      {
+        index: 0,
+        cues: [
+          { visual_subject: 'horned_opera_helmet', visual_prompt: 'polished silver Viking helmet with curved bull horns', trigger_phrase: 'horned helmets', callout_text: 'THE MYTH', relation_label: '', action: 'drop_splash' },
+          { visual_subject: 'smooth_gjermundbu_iron_cap', visual_prompt: 'historically accurate smooth rounded iron Viking battle helmet with spectacle eye guard and no horns', trigger_phrase: 'into battle', callout_text: 'REAL HELMET', relation_label: 'VS REALITY', action: 'unlock_pop' }
+        ]
+      },
+      {
+        index: 1,
+        cues: [
+          { visual_subject: 'archaeologist_trowel_excavation', visual_prompt: 'archaeologist steel trowel and wooden brush dusting dark soil', trigger_phrase: 'archaeological fact', callout_text: 'EXCAVATION', relation_label: '', action: 'swoosh_enter' },
+          { visual_subject: 'museum_glass_case_zero', visual_prompt: 'illuminated museum glass display pedestal showing an iron dome helmet', trigger_phrase: 'not one', callout_text: 'ZERO HORNS', relation_label: 'EVIDENCE', action: 'tap_ripple' },
+          { visual_subject: 'magnifying_glass_relic', visual_prompt: 'brass magnifying glass inspecting an ancient riveted iron helmet fragment', trigger_phrase: 'discovered', callout_text: 'PURE IRON', relation_label: 'PROVES', action: 'compare_tilt' }
+        ]
+      }
+    ]
+  });
+
+  const planned = await aiSticker.planMultiElementVisualBeats(sb, { apiKey: 'test-key', askJson: mockAskJson });
+  assert.equal(planned, true);
+  assert.equal(sb.blocks[0].instant_visuals.length, 2);
+  assert.equal(sb.blocks[1].instant_visuals.length, 3);
+  assert.equal(sb.blocks[1].instant_visuals[2].relation_label, 'PROVES');
+  assert.ok(sb.blocks[1].instant_visuals[0].visual_prompt.includes('trowel'));
+  const pollPrompt = aiSticker.buildPollinationsStickerPrompt({
+    visual_subject: sb.blocks[1].instant_visuals[0].visual_subject,
+    visual_prompt: sb.blocks[1].instant_visuals[0].visual_prompt
+  });
+  assert.ok(pollPrompt.includes('archaeologist steel trowel'), 'Pollinations prompt uses concrete visual_prompt');
+});
+
+test('clampMaxTwoWords strips dangling trailing connectors like SMOOTH & and POD TO', () => {
+  const visualStoryboard = require('../visual-storyboard');
+  assert.equal(visualStoryboard.clampMaxTwoWords('SMOOTH &'), 'SMOOTH');
+  assert.equal(visualStoryboard.clampMaxTwoWords('POD TO'), 'POD');
+  assert.equal(visualStoryboard.clampMaxTwoWords('IRON CAPS'), 'IRON CAPS');
+  assert.equal(visualStoryboard.clampMaxTwoWords('REAL VIKING HELMETS'), 'REAL VIKING');
 });

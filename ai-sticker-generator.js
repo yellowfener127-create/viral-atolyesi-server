@@ -315,19 +315,20 @@ function buildStickerPrompt(req, storyboard) {
   const theme = (storyboard && storyboard.visual_theme) || {};
   const accent = theme.accent_color || '#10B981';
   const secondary = theme.secondary_color || '#38BDF8';
+  const concreteDesc = String(req.visual_prompt || '').trim();
   const subjectClean = String(req.visual_subject || '').replace(/[_-]+/g, ' ').trim();
   const phrase = String(req.trigger_phrase || '').trim();
   const goal = String(req.visual_goal || '').trim();
   const spoken = String(req.spoken_line || '').trim();
 
   return [
-    `Create ONE single isolated flat editorial cartoon vector sticker illustration depicting: "${subjectClean || phrase}".`,
-    phrase ? `Exact story moment: "${phrase}".` : '',
-    goal ? `Visual scene intent: ${goal}.` : '',
-    spoken ? `Narration context: "${spoken}".` : '',
+    `Create ONE single isolated flat editorial cartoon vector sticker illustration depicting: "${concreteDesc || subjectClean || phrase}".`,
+    !concreteDesc && phrase ? `Exact story moment: "${phrase}".` : '',
+    !concreteDesc && goal ? `Visual scene intent: ${goal}.` : '',
+    !concreteDesc && spoken ? `Narration context: "${spoken}".` : '',
     `ART STYLE: Crisp, unmistakable Kurzgesagt / modern infographic flat cartoon vector illustration.`,
     `Bold clean dark ink outlines (#1E293B), smooth flat cel-shading with subtle highlights, vivid harmonious palette accented with ${accent}, ${secondary}, warm amber (#F59E0B), and crisp white highlights.`,
-    `COMPOSITION: One iconic centered object/scene filling ~75% of the square frame with clean margin on all 4 sides.`,
+    `COMPOSITION: One iconic centered object filling ~74% of the square frame with clean margin on all 4 sides.`,
     `CRITICAL BACKGROUND RULE: Placed on a 100% FLAT PURE SOLID UNIFORM HOT MAGENTA CHROMA-KEY BACKGROUND (#FF00FF) — completely uniform #FF00FF everywhere outside the sticker.`,
     `STRICTLY FORBIDDEN: ZERO text, ZERO letters, ZERO numbers, ZERO words, ZERO watermarks, ZERO borders, ZERO rectangular frames, ZERO background gradients, ZERO ground shadow on the magenta background.`
   ].filter(Boolean).join(' ');
@@ -337,17 +338,228 @@ function buildPollinationsStickerPrompt(req, storyboard) {
   const theme = (storyboard && storyboard.visual_theme) || {};
   const accent = theme.accent_color || '#10B981';
   const secondary = theme.secondary_color || '#38BDF8';
+  const concreteDesc = String(req.visual_prompt || '').trim();
   const subjectClean = String(req.visual_subject || '').replace(/[_-]+/g, ' ').trim();
   const phrase = String(req.trigger_phrase || '').trim();
   const goal = String(req.visual_goal || '').trim();
 
   return [
-    `Single isolated vibrant flat editorial cartoon vector sticker illustration of ${subjectClean || phrase}.`,
-    goal ? `Visual scene concept: ${goal}.` : '',
-    `Kurzgesagt and modern graphic infographic vector art style, bold crisp dark navy ink outlines, clean cel-shading, vivid colors accented with ${accent} and ${secondary}.`,
-    `Centered cleanly in the middle of the upper 80% of the canvas with wide empty pure solid flat white background (#FFFFFF) on all four sides.`,
-    `No text, no letters, no numbers, no words, no border, no frame, no cast shadow on background, pure white background.`
+    `Single isolated physical object die-cut vinyl sticker illustration of ${concreteDesc || subjectClean || phrase}.`,
+    !concreteDesc && goal ? `Scene object: ${goal}.` : '',
+    `Vibrant flat editorial Kurzgesagt vector art style, clean crisp solid silhouette, bold dark navy ink outlines, rich warm cel-shading accented with ${accent} and ${secondary}.`,
+    `Centered cleanly in the upper 78% of the canvas with wide empty pure solid flat #FFFFFF white background on all four sides.`,
+    `Zero text, zero letters, zero numbers, zero square paper card, zero rectangular border, zero frame, zero grey backdrop, zero vignette, zero cast shadow, pure flat #FFFFFF white background.`
   ].filter(Boolean).join(' ');
+}
+
+const MULTI_BEAT_PROP_SCHEMA = {
+  type: 'object',
+  properties: {
+    blocks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          block_index: { type: 'number' },
+          cues: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                visual_subject: { type: 'string' },
+                visual_prompt: { type: 'string' },
+                trigger_phrase: { type: 'string' },
+                callout_text: { type: 'string' },
+                relation_label: { type: 'string' }
+              },
+              required: ['visual_subject', 'visual_prompt', 'trigger_phrase']
+            }
+          }
+        },
+        required: ['block_index', 'cues']
+      }
+    }
+  },
+  required: ['blocks']
+};
+
+function cleanTwoWordLabel(raw) {
+  const words = String(raw || '')
+    .replace(/[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2);
+  const dangling = new Set(['&', 'and', 'of', 'to', 'in', 'for', 'the', 'a', 'an', 'with', 'at', 'by', 'on', 'from', 've', 'ile']);
+  while (words.length > 1 && dangling.has(words[words.length - 1].toLowerCase())) {
+    words.pop();
+  }
+  return words.join(' ').trim().toUpperCase().slice(0, 18);
+}
+
+/**
+ * Ensures every block >= 3.8s has at least 2 distinct cues (or 3 cues on blocks >= 5.6s)
+ * so the viewer sees a fresh visual element entering every ~1.8-2.3 seconds (zero static screens!).
+ */
+function ensureMultiElementStoryboardCues(storyboard) {
+  const blocks = Array.isArray(storyboard && storyboard.blocks) ? storyboard.blocks : [];
+  const actions = ['tap_ripple', 'swoosh_enter', 'unlock_pop', 'drop_splash', 'compare_tilt', 'write_stroke'];
+  for (let bi = 0; bi < blocks.length; bi++) {
+    const blk = blocks[bi];
+    if (!blk) continue;
+    const dur = Math.max(1.5, Number(blk.duration_sec) || (Number(blk.end_sec || 0) - Number(blk.start_sec || 0)) || 5.0);
+    const desiredCount = bi === 0 ? 2 : (dur >= 5.6 ? 3 : (dur >= 3.6 ? 2 : 1));
+    const existing = Array.isArray(blk.instant_visuals) ? blk.instant_visuals.filter(Boolean) : [];
+    if (existing.length >= desiredCount) continue;
+
+    const spoken = String((blk.text_layers && blk.text_layers.spoken_line) || blk.narration_excerpt || '').trim();
+    const words = spoken.split(/\s+/).filter(Boolean);
+    const rebuilt = [];
+    for (let k = 0; k < desiredCount; k++) {
+      const startW = Math.floor((words.length * k) / desiredCount);
+      const endW = k === desiredCount - 1 ? words.length : Math.max(startW + 2, Math.floor((words.length * (k + 1)) / desiredCount));
+      const clause = words.slice(startW, endW).join(' ').trim() || spoken;
+      const baseCue = existing[k] ? Object.assign({}, existing[k]) : null;
+      const slugBase = clause
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 4 && !['that', 'this', 'with', 'from', 'they', 'them', 'were', 'have', 'into', 'never', 'actually', 'their', 'about', 'what', 'when', 'just'].includes(w))
+        .slice(0, 3)
+        .join('_') || `scene_${bi + 1}_prop_${k + 1}`;
+      const enterRatio = Number((k / desiredCount).toFixed(2));
+      const exitRatio = k === desiredCount - 1 ? 1.0 : Number(((k + 1) / desiredCount).toFixed(2));
+      rebuilt.push({
+        trigger_phrase: (baseCue && baseCue.trigger_phrase) || clause.slice(0, 56),
+        visual_type: 'svg_metaphor',
+        visual_subject: (baseCue && baseCue.visual_subject) || slugBase,
+        visual_prompt: (baseCue && baseCue.visual_prompt) || `iconic physical object illustrating "${clause}"`,
+        sticker_data_uri: (baseCue && baseCue.sticker_data_uri) || undefined,
+        data: null,
+        container_style: k % 2 === 0 ? 'free_floating' : 'subtle_halo',
+        action: (baseCue && baseCue.action) || actions[(bi * 3 + k) % actions.length],
+        position: bi === 0 ? 'center_hero' : (k === 0 ? 'upper_left' : (k === 1 ? 'upper_right' : 'lower_center')),
+        callout_text: cleanTwoWordLabel((baseCue && baseCue.callout_text) || ''),
+        persist_on_stage: true,
+        dock_on_context: bi > 0 && k === 0,
+        dock_anchor_index: bi > 0 && k === 1 ? 0 : undefined,
+        connects_from: k > 0 ? (rebuilt[k - 1] && rebuilt[k - 1].visual_subject) || '' : '',
+        relation_label: cleanTwoWordLabel((baseCue && baseCue.relation_label) || ''),
+        enter_ratio: enterRatio,
+        exit_ratio: exitRatio
+      });
+    }
+    blk.instant_visuals = rebuilt;
+    if (bi > 0 && rebuilt.length >= 2) blk.multi_node_stage = true;
+  }
+}
+
+/**
+ * Uses Gemini (1 fast JSON call) to plan 10-13 ultra-concrete physical sticker props across all blocks
+ * (2 props for opening hook, 2-3 progressive connected props for every body/closing scene).
+ */
+async function planMultiElementVisualBeats(storyboard, opts) {
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const apiKey = String(options.apiKey || '').trim();
+  const askJson = typeof options.askJson === 'function' ? options.askJson : null;
+  const blocks = Array.isArray(storyboard && storyboard.blocks) ? storyboard.blocks : [];
+  if (!blocks.length) return false;
+
+  // Always guarantee multi-element structure locally first
+  ensureMultiElementStoryboardCues(storyboard);
+
+  if (!apiKey || !askJson || options.skipPropPlanner === true) {
+    return false;
+  }
+
+  const blockBriefs = blocks.map((blk, bi) => {
+    const dur = Math.max(1.5, Number(blk.duration_sec) || (Number(blk.end_sec || 0) - Number(blk.start_sec || 0)) || 5.0);
+    const targetCues = bi === 0 ? 2 : (dur >= 5.6 ? 3 : 2);
+    const spoken = String((blk.text_layers && blk.text_layers.spoken_line) || blk.narration_excerpt || '').trim();
+    return `Block ${bi} (${dur.toFixed(1)}s, MUST output exactly ${targetCues} distinct visual props): "${spoken}"`;
+  }).join('\n');
+
+  const lang = String(storyboard.lang || 'en').toLowerCase() === 'tr' ? 'Turkish' : 'English';
+  const prompt = [
+    `You are a Viral Short-Form Visual Prop Director designing high-retention explainer animations (like Kurzgesagt / Vox / Johnny Harris).`,
+    `TOPIC: "${String(storyboard.topic || '').trim()}"`,
+    `LABEL LANGUAGE: ${lang}`,
+    ``,
+    `GOAL: Keep viewers glued to the screen by introducing a NEW, unmistakable, concrete physical object every ~1.8 to 2.2 seconds!`,
+    `For every block below, design the exact requested number of COMPLETELY DIFFERENT, CONCRETE physical objects that build a visual story together (1 -> 2 -> 3):`,
+    blockBriefs,
+    ``,
+    `STRICT PROP DESIGN RULES:`,
+    `1. EVERY visual_prompt MUST describe ONE unmistakable real-world physical object or clean iconic scene in vivid English (12-24 words) so an image generator draws it cleanly on a pure white sticker background — NEVER abstract concepts like "archaeological fact" or "1876 view"!`,
+    `   GOOD examples:`,
+    `   - "a battle-worn Viking round iron helmet with riveted metal nasal guard, side 3/4 view, metallic sheen"`,
+    `   - "an archaeologist wooden brush and steel trowel uncovering ancient iron artifacts in dark soil"`,
+    `   - "a gleaming medieval steel sword glancing harmlessly off a smooth curved iron helmet dome with sparks"`,
+    `   - "a dramatic red velvet 1876 opera theater curtain parting under a golden spotlight revealing a horned stage helmet"`,
+    `2. ZERO REPEATED OBJECTS across the entire video! Every single prop across all blocks must be visually distinct.`,
+    `3. trigger_phrase MUST be an exact 2-6 word phrase copied straight from that block's spoken sentence in chronological order.`,
+    `4. callout_text: 1-2 crisp uppercase words in ${lang} (e.g. "IRON HELMET", "ZERO HORNS", "1876 OPERA"). NEVER end with "&", "to", "of", "the". Leave empty "" on Block 0.`,
+    `5. relation_label: 1-2 crisp words explaining the causal link from the previous prop in the same block (e.g. "PROVED", "DEFLECTED", "INSPIRED"). Leave empty "" on cue 0 of each block.`,
+    ``,
+    `Return strict JSON matching the schema.`
+  ].join('\n');
+
+  try {
+    const plan = await askJson(apiKey, prompt, MULTI_BEAT_PROP_SCHEMA);
+    const plannedBlocks = plan && Array.isArray(plan.blocks) ? plan.blocks : [];
+    const actions = ['drop_splash', 'swoosh_enter', 'unlock_pop', 'tap_ripple', 'compare_tilt', 'write_stroke'];
+    let applied = 0;
+
+    for (const pb of plannedBlocks) {
+      const bi = Number(pb && (pb.block_index != null ? pb.block_index : pb.index));
+      if (!Number.isInteger(bi) || bi < 0 || bi >= blocks.length) continue;
+      const rawCues = Array.isArray(pb.cues) ? pb.cues.filter((c) => c && c.visual_prompt && String(c.visual_prompt).trim().length >= 8) : [];
+      if (rawCues.length < 2) continue;
+
+      const blk = blocks[bi];
+      const maxForBlock = bi === 0 ? 2 : 3;
+      const picked = rawCues.slice(0, maxForBlock);
+      const nextCues = picked.map((c, ci) => {
+        const slug = String(c.visual_subject || `prop_${bi}_${ci}`)
+          .toLowerCase()
+          .replace(/[^a-z0-9_]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .slice(0, 42) || `prop_${bi}_${ci}`;
+        const prevSlug = ci > 0
+          ? String(picked[ci - 1].visual_subject || `prop_${bi}_${ci - 1}`).toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 42)
+          : '';
+        return {
+          trigger_phrase: String(c.trigger_phrase || '').trim().slice(0, 64),
+          visual_type: 'svg_metaphor',
+          visual_subject: slug,
+          visual_prompt: String(c.visual_prompt || '').replace(/\s+/g, ' ').trim().slice(0, 220),
+          data: null,
+          container_style: ci % 2 === 0 ? 'free_floating' : 'subtle_halo',
+          action: actions[(bi * 3 + ci) % actions.length],
+          position: bi === 0 ? 'center_hero' : (ci === 0 ? 'upper_left' : (ci === 1 ? 'upper_right' : 'lower_center')),
+          callout_text: cleanTwoWordLabel(c.callout_text || ''),
+          persist_on_stage: true,
+          dock_on_context: bi > 0 && ci === 0,
+          dock_anchor_index: bi > 0 && ci === 1 ? 0 : undefined,
+          connects_from: prevSlug,
+          relation_label: ci > 0 ? cleanTwoWordLabel(c.relation_label || '') : '',
+          enter_ratio: Number((ci / picked.length).toFixed(2)),
+          exit_ratio: ci === picked.length - 1 ? 1.0 : Number(((ci + 1) / picked.length).toFixed(2))
+        };
+      });
+      blk.instant_visuals = nextCues;
+      if (bi > 0 && nextCues.length >= 2) blk.multi_node_stage = true;
+      applied++;
+    }
+    if (applied > 0) {
+      console.log(`[ai-sticker] Çok-ögeli prop planı oluşturuldu (${applied}/${blocks.length} sahne -> 2-3 bağlantılı öge/sahne)`);
+      return true;
+    }
+  } catch (err) {
+    console.warn(`[ai-sticker] Prop planlayıcı yerel bölücüye düştü: ${String(err && err.message || err).slice(0, 120)}`);
+  }
+  return false;
 }
 
 function sleepMs(ms) {
@@ -552,17 +764,26 @@ async function generateStickersForStoryboard(storyboard, opts) {
     return { requested: 0, generated: 0, source: 'no_api_key' };
   }
 
-  // Collect up to 9 distinct visual requests across blocks (1-2 per block)
+  // Her sahneyi yüksek tutma (retention) için 2-3 somut bağlantılı görsel ögeye genişlet!
+  if (options.expandMultiElement !== false) {
+    await planMultiElementVisualBeats(storyboard, {
+      apiKey,
+      askJson: options.askJson,
+      skipPropPlanner: options.skipPropPlanner === true
+    });
+  }
+
+  // Collect up to 13 distinct visual requests across blocks (2 on opening hook, 2-3 per body/closing block)
   const blocks = storyboard.blocks;
   const requests = [];
-  const limit = Math.max(4, Math.min(10, Number(options.maxItems) || 9));
+  const limit = Math.max(4, Math.min(15, Number(options.maxItems) || 13));
   for (let bi = 0; bi < blocks.length; bi++) {
     const blk = blocks[bi];
     if (!blk) continue;
     const spoken = String((blk.text_layers && blk.text_layers.spoken_line) || blk.narration_excerpt || '').trim();
     const goal = String(blk.visual_goal || '').trim();
     const cues = Array.isArray(blk.instant_visuals) ? blk.instant_visuals : [];
-    const perBlock = 2;
+    const perBlock = bi === 0 ? 2 : 3;
     let picked = 0;
     for (let ci = 0; ci < cues.length && picked < perBlock && requests.length < limit; ci++) {
       const cue = cues[ci];
@@ -577,6 +798,7 @@ async function generateStickersForStoryboard(storyboard, opts) {
         cueIndex: ci,
         trigger_phrase: String(cue.trigger_phrase || '').trim(),
         visual_subject: String(cue.visual_subject || '').trim(),
+        visual_prompt: String(cue.visual_prompt || '').trim(),
         spoken_line: spoken,
         visual_goal: goal
       });
@@ -726,6 +948,9 @@ module.exports = {
   removeBackgroundToTransparentPng,
   buildStickerPrompt,
   buildPollinationsStickerPrompt,
+  cleanTwoWordLabel,
+  ensureMultiElementStoryboardCues,
+  planMultiElementVisualBeats,
   computePollinationsRetryWaitMs,
   fetchPollinationsStickerImage,
   fetchGeminiStickerImage,

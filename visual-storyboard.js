@@ -928,13 +928,17 @@ function normalizeTheme(raw, channel) {
 }
 
 function clampMaxTwoWords(raw) {
-  return String(raw || '')
+  const words = String(raw || '')
     .replace(/\s+/g, ' ')
     .trim()
     .split(' ')
     .filter(Boolean)
-    .slice(0, 2)
-    .join(' ');
+    .slice(0, 2);
+  const dangling = new Set(['&', 'and', 'of', 'to', 'in', 'for', 'the', 'a', 'an', 'with', 'at', 'by', 'on', 'from', 've', 'ile']);
+  while (words.length > 1 && dangling.has(words[words.length - 1].toLowerCase())) {
+    words.pop();
+  }
+  return words.join(' ');
 }
 
 const WRITTEN_NUMBERS = Object.freeze({

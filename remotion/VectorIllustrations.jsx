@@ -4516,17 +4516,20 @@ export const AnimatedStickerArt = ({
   const t = f / safeFps;
   const pop = spring({ frame: f, fps: safeFps, config: { damping: 13, stiffness: 175 } });
 
-  // Canlı, organik, 30fps hareket: asla donuk statik resim gibi durmaz!
-  const bobY = Math.sin(t * 2.2) * 7.5;
-  const swayX = Math.cos(t * 1.45) * 4.0;
+  // Canlı, aksiyona göre değişen 30fps hareket: her sahne ögesi kendine özgü ritimle nefes alır!
+  const bobAmp = action === 'drop_splash' ? 9.5 : (action === 'unlock_pop' ? 8.5 : 7.0);
+  const bobY = Math.sin(t * 2.35) * bobAmp;
+  const swayX = action === 'swoosh_enter' ? Math.sin(t * 1.8) * 6.5 : Math.cos(t * 1.55) * 4.2;
   const tiltDeg = action === 'compare_tilt'
-    ? Math.sin(t * 2.4) * 4.2
-    : Math.sin(t * 1.8) * 2.2;
-  const breathe = 1 + Math.sin(t * 2.8) * 0.024;
-  const entryScale = 0.72 + 0.28 * pop;
-  const entryY = (1 - pop) * 24;
-  const ringR = 110 + ((t * 52) % 68);
-  const ringOp = Math.max(0, 0.32 * (1 - (((t * 52) % 68) / 68)));
+    ? Math.sin(t * 2.5) * 4.8
+    : (action === 'swoosh_enter' ? Math.sin(t * 2.0) * 3.0 : Math.sin(t * 1.8) * 2.2);
+  const breathe = 1 + Math.sin(t * 3.0) * 0.032;
+  const entryScale = 0.70 + 0.30 * pop;
+  const entryY = action === 'drop_splash' ? -(1 - pop) * 32 : (1 - pop) * 26;
+  const entryX = action === 'swoosh_enter' ? (1 - pop) * 42 : 0;
+  const ringR = 104 + ((t * 58) % 72);
+  const ringOp = Math.max(0, 0.36 * (1 - (((t * 58) % 72) / 72)));
+  const orbitRot = (t * 24) % 360;
 
   return (
     <div
@@ -4540,7 +4543,7 @@ export const AnimatedStickerArt = ({
         overflow: 'visible'
       }}
     >
-      {/* Arkada zarif canlı halka ve mikro parıltı hareketi */}
+      {/* Arkada zarif canlı halka, dönen kesikli yörünge ve mikro parıltı hareketi */}
       <svg
         viewBox="0 0 380 280"
         width="100%"
@@ -4550,32 +4553,43 @@ export const AnimatedStickerArt = ({
         <circle
           cx="190"
           cy="140"
+          r="116"
+          fill="none"
+          stroke={secondary}
+          strokeWidth="2.5"
+          strokeDasharray="10 16"
+          opacity="0.28"
+          transform={`rotate(${orbitRot.toFixed(1)} 190 140)`}
+        />
+        <circle
+          cx="190"
+          cy="140"
           r={ringR.toFixed(1)}
           fill="none"
           stroke={accent}
-          strokeWidth="3"
+          strokeWidth="3.2"
           opacity={ringOp.toFixed(3)}
         />
         <circle
-          cx={(74 + Math.sin(t * 2.1) * 8).toFixed(1)}
-          cy={(62 + Math.cos(t * 2.3) * 8).toFixed(1)}
+          cx={(74 + Math.sin(t * 2.1) * 9).toFixed(1)}
+          cy={(62 + Math.cos(t * 2.3) * 9).toFixed(1)}
           r="5.5"
           fill={accent}
-          opacity={(0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * 4.0))).toFixed(3)}
+          opacity={(0.38 + 0.48 * (0.5 + 0.5 * Math.sin(t * 4.2))).toFixed(3)}
         />
         <circle
-          cx={(312 + Math.cos(t * 1.9) * 8).toFixed(1)}
-          cy={(78 + Math.sin(t * 2.4) * 8).toFixed(1)}
+          cx={(312 + Math.cos(t * 1.9) * 9).toFixed(1)}
+          cy={(78 + Math.sin(t * 2.4) * 9).toFixed(1)}
           r="4.5"
           fill={secondary}
-          opacity={(0.35 + 0.45 * (0.5 + 0.5 * Math.cos(t * 3.6))).toFixed(3)}
+          opacity={(0.38 + 0.48 * (0.5 + 0.5 * Math.cos(t * 3.8))).toFixed(3)}
         />
         <circle
-          cx={(300 + Math.sin(t * 2.5) * 6).toFixed(1)}
-          cy={(226 + Math.cos(t * 2.0) * 6).toFixed(1)}
+          cx={(300 + Math.sin(t * 2.5) * 7).toFixed(1)}
+          cy={(226 + Math.cos(t * 2.0) * 7).toFixed(1)}
           r="5"
           fill="#F59E0B"
-          opacity={(0.30 + 0.45 * (0.5 + 0.5 * Math.sin(t * 4.4 + 1.2))).toFixed(3)}
+          opacity={(0.34 + 0.46 * (0.5 + 0.5 * Math.sin(t * 4.4 + 1.2))).toFixed(3)}
         />
       </svg>
 
@@ -4592,7 +4606,7 @@ export const AnimatedStickerArt = ({
           filter: isDark
             ? 'drop-shadow(0 18px 26px rgba(2, 6, 23, 0.58))'
             : 'drop-shadow(0 14px 20px rgba(15, 23, 42, 0.22))',
-          transform: `translate3d(${swayX.toFixed(2)}px, ${(bobY + entryY).toFixed(2)}px, 0) scale(${(entryScale * breathe).toFixed(4)}) rotate(${tiltDeg.toFixed(2)}deg)`,
+          transform: `translate3d(${(swayX + entryX).toFixed(2)}px, ${(bobY + entryY).toFixed(2)}px, 0) scale(${(entryScale * breathe).toFixed(4)}) rotate(${tiltDeg.toFixed(2)}deg)`,
           opacity: Math.min(1, pop * 1.3)
         }}
       />
@@ -4600,9 +4614,9 @@ export const AnimatedStickerArt = ({
   );
 };
 
-export const IllustrationMotif = ({ motif, stickerDataUri = null, svgSpec = null, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true }) => {
+export const IllustrationMotif = ({ motif, stickerDataUri = null, svgSpec = null, action = 'tap_ripple', frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true }) => {
   if (stickerDataUri && motif !== 'character') {
-    return <AnimatedStickerArt src={stickerDataUri} frame={frame} fps={fps} accent={accent} secondary={secondary} isDark={isDark} />;
+    return <AnimatedStickerArt src={stickerDataUri} action={action} frame={frame} fps={fps} accent={accent} secondary={secondary} isDark={isDark} />;
   }
   if (svgSpec && Array.isArray(svgSpec.layers) && svgSpec.layers.length > 0 && motif !== 'character') {
     return <CustomAnimatedSvg spec={svgSpec} frame={frame} fps={fps} accent={accent} secondary={secondary} isDark={isDark} />;
