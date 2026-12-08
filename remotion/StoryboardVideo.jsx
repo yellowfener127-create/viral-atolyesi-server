@@ -458,9 +458,9 @@ const KineticPhraseBlock = ({
         alignContent: 'center',
         alignItems: 'center',
         justifyContent: align === 'left' ? 'flex-start' : 'center',
-        gap: '10px 16px',
+        gap: '12px 22px',
         width: '100%',
-        maxHeight: Math.round(effectiveFontSize * 1.24 * 2 + 28),
+        maxHeight: Math.round(effectiveFontSize * 1.32 * 2 + 34),
         overflow: 'hidden',
         wordBreak: 'keep-all',
         overflowWrap: 'normal'

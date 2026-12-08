@@ -163,22 +163,59 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
   const dist = Math.hypot(dx, dy);
   if (dist < 110) return null;
 
-  // Düğümlerin kenarından başlayıp kenarına varan temiz uç noktaları
-  const padStart = Math.min(125, dist * 0.28);
-  const padEnd = Math.min(132, dist * 0.30);
-  const ux = dx / dist;
-  const uy = dy / dist;
-  const sx = x1 + ux * padStart;
-  const sy = y1 + uy * padStart;
-  const ex = x2 - ux * padEnd;
-  const ey = y2 - uy * padEnd;
+  const isHorizontalAdjacent = Math.abs(dy) < 90 && Math.abs(dx) > 200;
+  const isVerticalStacked = Math.abs(dx) < 140 && dy > 220;
 
-  // Hafif zarif kavis
-  const nx = -uy;
-  const ny = ux;
-  const curve = Math.min(54, dist * 0.14);
-  const mx = (sx + ex) * 0.5 + nx * curve;
-  const my = (sy + ey) * 0.5 + ny * curve;
+  let sx;
+  let sy;
+  let ex;
+  let ey;
+  let mx;
+  let my;
+  let pillX;
+  let pillY;
+
+  if (isHorizontalAdjacent) {
+    // Üst sol -> üst sağ geçişini iki görselin hemen altındaki açık koridordan zarif köprü ile geçir (görsel çakışması = 0)
+    const dir = dx >= 0 ? 1 : -1;
+    const bridgeY = Math.max(fromRect.top + fromRect.height, toRect.top + toRect.height) + 14;
+    sx = dir > 0 ? (fromRect.left + fromRect.width * 0.64) : (fromRect.left + fromRect.width * 0.36);
+    ex = dir > 0 ? (toRect.left + toRect.width * 0.36) : (toRect.left + toRect.width * 0.64);
+    sy = bridgeY;
+    ey = bridgeY;
+    mx = (sx + ex) * 0.5;
+    my = bridgeY + 28;
+    pillX = mx;
+    pillY = bridgeY + 52;
+  } else if (isVerticalStacked) {
+    // Üst sağ -> alt sağ geçişini üst kartın altından başlatıp alt kartın üstünde bitir (etiket/görsel kesilmesi = 0)
+    const laneX = toRect.left + toRect.width * 0.54;
+    sx = laneX;
+    sy = fromRect.top + fromRect.height + 10;
+    ex = laneX;
+    ey = Math.max(sy + 48, toRect.top - 10);
+    mx = laneX + 14;
+    my = (sy + ey) * 0.5;
+    pillX = laneX - 96;
+    pillY = my;
+  } else {
+    // Düğümlerin kenarından başlayıp kenarına varan temiz uç noktaları
+    const padStart = Math.min(125, dist * 0.28);
+    const padEnd = Math.min(132, dist * 0.30);
+    const ux = dx / dist;
+    const uy = dy / dist;
+    sx = x1 + ux * padStart;
+    sy = y1 + uy * padStart;
+    ex = x2 - ux * padEnd;
+    ey = y2 - uy * padEnd;
+    const nx = -uy;
+    const ny = ux;
+    const curve = Math.min(54, dist * 0.14);
+    mx = (sx + ex) * 0.5 + nx * curve;
+    my = (sy + ey) * 0.5 + ny * curve;
+    pillX = mx;
+    pillY = my - (legacyFonts ? 18 : 28);
+  }
 
   // Ok ucu açısı (kavis son teğeti: ex - mx, ey - my) — telefonda net okunabilir kalınlık
   const ang = Math.atan2(ey - my, ex - mx);
@@ -193,7 +230,8 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
   const px = (1 - u) * (1 - u) * sx + 2 * (1 - u) * u * mx + u * u * ex;
   const py = (1 - u) * (1 - u) * sy + 2 * (1 - u) * u * my + u * u * ey;
 
-  const pathLen = Math.max(80, Math.round(dist * 1.1));
+  const segDist = Math.hypot(ex - sx, ey - sy);
+  const pathLen = Math.max(80, Math.round(segDist * 1.25));
   const dashOff = Math.max(0, pathLen * (1 - Math.min(1, drawPop)));
 
   return (
@@ -206,7 +244,7 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
         strokeLinecap="round"
         strokeDasharray={`${pathLen}`}
         strokeDashoffset={dashOff}
-        opacity="0.86"
+        opacity="0.88"
       />
       {drawPop > 0.72 && (
         <>
@@ -222,15 +260,15 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
         </>
       )}
       {Boolean(relationLabel) && drawPop > 0.65 && (
-        legacyFonts ? (
-          <g transform={`translate(${mx.toFixed(1)}, ${(my - 18).toFixed(1)})`}>
+        (legacyFonts || isHorizontalAdjacent || isVerticalStacked) ? (
+          <g transform={`translate(${pillX.toFixed(1)}, ${pillY.toFixed(1)})`}>
             <rect
               x="-78"
               y="-20"
               width="156"
               height="40"
               rx="20"
-              fill={isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)'}
+              fill={isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)'}
               stroke={accent}
               strokeWidth="3"
             />
@@ -243,11 +281,11 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
               fontWeight="900"
               fontFamily="'Segoe UI', Arial, sans-serif"
             >
-              {relationLabel.toUpperCase()}
+              {clampMaxTwoWords(relationLabel).toUpperCase()}
             </text>
           </g>
         ) : (
-          <g transform={`translate(${mx.toFixed(1)}, ${(my - 28).toFixed(1)})`}>
+          <g transform={`translate(${pillX.toFixed(1)}, ${pillY.toFixed(1)})`}>
             <rect
               x="-168"
               y="-36"
@@ -519,28 +557,45 @@ export const InstantVisualScene = ({
   }
   const enteredCues = cues.filter((c) => frame >= (c.enterFrame || 0));
   const activeCue = cues[activeIdx] || cues[0];
-  // Tek sefer giriş + kenara kaydırarak bağlam kurma (Dock-and-Link):
-  // Eğer aktif öge bu bloktaki mevcut bir grafiğe bağlanıyorsa (dock_anchor_index veya multi_node_stage),
-  // mevcut grafiği silip yeniden getirmek yerine ekranın bir tarafına (sola) kaydır, yeni ögeyi karşı tarafa (sağa) bağlam okuyla al!
+  // Tek sefer giriş + kenara kaydırarak çok ögeli bağlam kurma (2 veya 3 benzersiz öge · 4 bölgeli dengeli yerleşim):
+  // Mevcut grafiği silip yeniden getirmek yerine sola (upper_left) kaydır, yeni gelen 2. ve 3. ögeleri
+  // upper_right ve lower_center bölgelerine canlı bağlam oklarıyla yerleştir (ekran boşluğu ve üst üste binme = 0).
   const explicitAnchorIdx = (activeCue && Number.isInteger(activeCue.dock_anchor_index) && activeCue.dock_anchor_index >= 0 && activeCue.dock_anchor_index < cues.length)
     ? activeCue.dock_anchor_index
     : null;
+  const dedupedEntered = [];
+  const seenFamilies = new Set();
+  for (const c of enteredCues) {
+    const fk = resolveVisualFamilyKey(c.visual_subject);
+    if (!seenFamilies.has(fk)) {
+      seenFamilies.add(fk);
+      dedupedEntered.push(c);
+    }
+  }
   const dockAnchorCue = explicitAnchorIdx != null
     ? cues[explicitAnchorIdx]
-    : (block.multi_node_stage === true && enteredCues.length >= 2 ? enteredCues[enteredCues.length - 2] : null);
+    : (block.multi_node_stage === true && dedupedEntered.length >= 2 ? dedupedEntered[0] : null);
+  const hasDistinctMultiStage = Boolean(
+    block.multi_node_stage === true &&
+    dedupedEntered.length >= 2
+  );
   const hasDistinctDockPair = Boolean(
+    !hasDistinctMultiStage &&
     dockAnchorCue &&
     activeCue &&
     dockAnchorCue.index !== activeCue.index &&
     frame >= (activeCue.enterFrame || 0) &&
     resolveVisualFamilyKey(dockAnchorCue.visual_subject) !== resolveVisualFamilyKey(activeCue.visual_subject)
   );
-  const persistentNodes = hasDistinctDockPair
-    ? [dockAnchorCue, activeCue]
-    : (activeCue ? [activeCue] : []);
+  const persistentNodes = hasDistinctMultiStage
+    ? dedupedEntered.slice(0, 3)
+    : (hasDistinctDockPair
+      ? [dockAnchorCue, activeCue]
+      : (activeCue ? [activeCue] : []));
   const isSoloStage = persistentNodes.length === 1;
-  const dockPairEnterFrame = hasDistinctDockPair ? (activeCue.enterFrame || 0) : 0;
-  const dockSlideProgress = hasDistinctDockPair
+  const multiActive = hasDistinctMultiStage || hasDistinctDockPair;
+  const dockPairEnterFrame = multiActive && persistentNodes[1] ? (persistentNodes[1].enterFrame || 0) : 0;
+  const dockSlideProgress = multiActive
     ? spring({ frame: Math.max(0, frame - dockPairEnterFrame), fps, config: { damping: 16, stiffness: 165 } })
     : 0;
   const layoutArchetype = String(block.layout_archetype || 'constellation_diagonal');
@@ -560,8 +615,8 @@ export const InstantVisualScene = ({
     ? 'long_hair_glasses'
     : rawCharVariant;
   const leftLowerBusy = persistentNodes.some((n) => n.position === 'mid_left');
-  const lowerRightBusy = persistentNodes.some((n) => n.position === 'lower_center' || n.position === 'lower_stage');
-  const preferRightHost = layoutArchetype === 'cascade_right' || layoutArchetype === 'editorial_magazine' || layoutArchetype === 'hero_large';
+  const lowerRightBusy = persistentNodes.length >= 3 || persistentNodes.some((n) => n.position === 'lower_center' || n.position === 'lower_stage');
+  const preferRightHost = !hasDistinctMultiStage && (layoutArchetype === 'cascade_right' || layoutArchetype === 'editorial_magazine' || layoutArchetype === 'hero_large');
   const baseCharRect = !lowerRightBusy && (leftLowerBusy || (preferRightHost && persistentNodes.length <= 2))
     ? CHARACTER_GUIDE_BOUNDS.rightSide
     : CHARACTER_GUIDE_BOUNDS.leftSide;
@@ -987,21 +1042,18 @@ export const InstantVisualScene = ({
                 );
               }
               if (stageVariantIdx === 2) {
-                // Minimal diyagonal editorial vurgu şeridi
+                // Çerçevesiz diyagonal ışık atmosferi (kart içinde çift kutu / iç içe kenarlık YOK)
                 return (
                   <div
                     style={{
                       position: 'absolute',
-                      left: 16,
-                      top: 80,
-                      width: safeW - 32,
-                      height: STAGE_CANVAS_BOUNDS.height - 96,
-                      borderRadius: 48,
+                      left: 0,
+                      top: 68,
+                      width: safeW,
+                      height: STAGE_CANVAS_BOUNDS.height - 76,
                       background: isDark
-                        ? `linear-gradient(135deg, ${accent}1A 0%, transparent 48%, ${secondary}1E 100%)`
-                        : `linear-gradient(135deg, rgba(255,255,255,0.68) 0%, ${accent}14 55%, ${secondary}18 100%)`,
-                      borderTop: `3px solid ${accent}55`,
-                      borderBottom: `3px solid ${secondary}44`,
+                        ? `linear-gradient(135deg, ${accent}16 0%, transparent 48%, ${secondary}18 100%)`
+                        : `linear-gradient(135deg, ${accent}12 0%, transparent 52%, ${secondary}14 100%)`,
                       overflow: 'hidden',
                       pointerEvents: 'none',
                       zIndex: 0
@@ -1046,13 +1098,27 @@ export const InstantVisualScene = ({
                 const prevNode = persistentNodes[nIdx - 1];
                 const nodeAge = Math.max(0, frame - (node.enterFrame || 0));
                 const drawPop = spring({ frame: nodeAge, fps, config: { damping: 16, stiffness: 150 } });
-                const fromZone = hasDistinctDockPair ? 'upper_left' : prevNode.position;
-                const toZone = hasDistinctDockPair ? 'upper_right' : node.position;
+                const multiSlotRects = [
+                  clampNodeRectBelowHeader({ left: 8, top: contentClearTopLocal, width: 438, height: 475 }, contentClearTopLocal, safeNodeBottomLocal),
+                  clampNodeRectBelowHeader({ left: 458, top: contentClearTopLocal, width: 438, height: 475 }, contentClearTopLocal, safeNodeBottomLocal),
+                  {
+                    left: 454,
+                    top: Math.max(contentClearTopLocal + 500, 748),
+                    width: 440,
+                    height: Math.min(540, STAGE_CANVAS_BOUNDS.height - Math.max(contentClearTopLocal + 500, 748) - 16)
+                  }
+                ];
+                const arrowFromRect = multiActive
+                  ? multiSlotRects[Math.min(nIdx - 1, 2)]
+                  : clampNodeRectBelowHeader(resolveZoneRect(prevNode.position), contentClearTopLocal, safeNodeBottomLocal);
+                const arrowToRect = multiActive
+                  ? multiSlotRects[Math.min(nIdx, 2)]
+                  : clampNodeRectBelowHeader(resolveZoneRect(node.position), contentClearTopLocal, STAGE_CANVAS_BOUNDS.height - 16);
                 return (
                   <PersistentCausalArrow
                     key={`link-${prevNode.index}-${node.index}`}
-                    fromRect={clampNodeRectBelowHeader(resolveZoneRect(fromZone), contentClearTopLocal, safeNodeBottomLocal)}
-                    toRect={clampNodeRectBelowHeader(resolveZoneRect(toZone), contentClearTopLocal, safeNodeBottomLocal)}
+                    fromRect={arrowFromRect}
+                    toRect={arrowToRect}
                     drawPop={drawPop}
                     t={t}
                     accent={node.color || accent}
@@ -1078,8 +1144,9 @@ export const InstantVisualScene = ({
             {persistentNodes.map((node, pIdx) => {
               const isCurrent = node.index === activeCue.index;
               const isSolo = persistentNodes.length === 1;
-              const isDockedAnchor = hasDistinctDockPair && pIdx === 0;
-              const isDockedLinked = hasDistinctDockPair && pIdx === 1;
+              const isDockedAnchor = multiActive && pIdx === 0;
+              const isDockedSecond = multiActive && pIdx === 1;
+              const isDockedThird = multiActive && pIdx === 2;
               const soloStartRect = clampNodeRectBelowHeader(
                 layoutEnhanced
                   ? resolveStoryboardBlockRect(block.zone, block.card_type, contentClearTopLocal, safeNodeBottomLocal, isEventDramaMode, Boolean(block.isLast))
@@ -1091,17 +1158,33 @@ export const InstantVisualScene = ({
               if (isSolo) {
                 nodeRect = soloStartRect;
               } else if (isDockedAnchor) {
-                // Mevcut grafiği ekrandan silmek yerine merkezden sol tarafa yumuşakça kaydır
-                const leftDockRect = clampNodeRectBelowHeader(SPATIAL_ZONE_RECTS.upper_left, contentClearTopLocal, safeNodeBottomLocal);
+                // Mevcut grafiği ekrandan silmek yerine merkezden sol üst tarafa (upper_left) yumuşakça kaydır
+                const leftDockRect = clampNodeRectBelowHeader(
+                  { left: 8, top: contentClearTopLocal, width: 438, height: 475 },
+                  contentClearTopLocal,
+                  safeNodeBottomLocal
+                );
                 nodeRect = {
                   left: Math.round(soloStartRect.left + (leftDockRect.left - soloStartRect.left) * dockSlideProgress),
                   top: Math.round(soloStartRect.top + (leftDockRect.top - soloStartRect.top) * dockSlideProgress),
                   width: Math.round(soloStartRect.width + (leftDockRect.width - soloStartRect.width) * dockSlideProgress),
                   height: Math.round(soloStartRect.height + (leftDockRect.height - soloStartRect.height) * dockSlideProgress)
                 };
-              } else if (isDockedLinked) {
-                // Yeni bağlam ögesini karşı tarafa (sağa) yerleştir
-                nodeRect = clampNodeRectBelowHeader(SPATIAL_ZONE_RECTS.upper_right, contentClearTopLocal, safeNodeBottomLocal);
+              } else if (isDockedSecond) {
+                // 2. bağlam ögesini sağ üst tarafa (upper_right) yerleştir
+                nodeRect = clampNodeRectBelowHeader(
+                  { left: 458, top: contentClearTopLocal, width: 438, height: 475 },
+                  contentClearTopLocal,
+                  safeNodeBottomLocal
+                );
+              } else if (isDockedThird) {
+                // 3. bağlam ögesini sağ alt alana (lower_center) — anlatıcı karakterin tam karşısına, sıfır çakışmayla yerleştir
+                nodeRect = {
+                  left: 454,
+                  top: Math.max(contentClearTopLocal + 500, 748),
+                  width: 440,
+                  height: Math.min(540, STAGE_CANVAS_BOUNDS.height - Math.max(contentClearTopLocal + 500, 748) - 16)
+                };
               } else {
                 nodeRect = clampNodeRectBelowHeader(resolveZoneRect(node.position, layoutArchetype, layoutEnhanced), contentClearTopLocal, safeNodeBottomLocal);
               }
@@ -1155,7 +1238,7 @@ export const InstantVisualScene = ({
                       }}
                     />
                   )}
-                  <div style={{ width: '99%', height: '98%', position: 'relative', zIndex: 2 }}>
+                  <div style={{ width: '98%', height: '98%', paddingBottom: node.callout_text ? 62 : 0, boxSizing: 'border-box', position: 'relative', zIndex: 2 }}>
                     <IllustrationMotif
                       motif={node.visual_subject}
                       frame={frame}

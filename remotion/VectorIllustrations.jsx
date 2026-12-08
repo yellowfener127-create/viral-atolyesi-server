@@ -914,10 +914,8 @@ export const LongHairGlassesCharacterSvg = ({
         {/* Left / Back Arm variations */}
         {pose === 'amazed_raise' && (
           <g>
-            <path d={`M 122 196 Q 74 166 64 ${(112 + handWave * 0.7).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="23" strokeLinecap="round" />
-            <circle cx="64" cy={104 + handWave * 0.7} r="14.5" fill="url(#lhSkinGrad)" />
-            <line x1="56" y1={94 + handWave * 0.7} x2="48" y2={82 + handWave * 0.7} stroke="#F6CEB2" strokeWidth="5.5" strokeLinecap="round" />
-            <line x1="66" y1={90 + handWave * 0.7} x2="64" y2={76 + handWave * 0.7} stroke="#F6CEB2" strokeWidth="5.5" strokeLinecap="round" />
+            <path d={`M 122 196 Q 74 166 64 ${(114 + handWave * 0.65).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="23" strokeLinecap="round" />
+            <ellipse cx="62" cy={106 + handWave * 0.65} rx="15.5" ry="11.5" fill="url(#lhSkinGrad)" transform={`rotate(-24 62 ${(106 + handWave * 0.65).toFixed(1)})`} />
           </g>
         )}
         {pose === 'explain_open' && (
@@ -1095,10 +1093,8 @@ export const LongHairGlassesCharacterSvg = ({
         )}
         {pose === 'amazed_raise' && (
           <g>
-            <path d={`M 258 194 Q 302 168 310 ${(120 - handWave * 0.55).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
-            <circle cx="310" cy={114 - handWave * 0.55} r="13.5" fill="url(#lhSkinGrad)" />
-            <line x1="316" y1={105 - handWave * 0.55} x2="322" y2={95 - handWave * 0.55} stroke="#F6CEB2" strokeWidth="5.2" strokeLinecap="round" />
-            <line x1="308" y1={102 - handWave * 0.55} x2="310" y2={90 - handWave * 0.55} stroke="#F6CEB2" strokeWidth="5.2" strokeLinecap="round" />
+            <path d={`M 258 194 Q 302 168 310 ${(122 - handWave * 0.55).toFixed(1)}`} fill="none" stroke="url(#lhBlazerGrad)" strokeWidth="22" strokeLinecap="round" />
+            <ellipse cx="312" cy={114 - handWave * 0.55} rx="15.5" ry="11.5" fill="url(#lhSkinGrad)" transform={`rotate(24 312 ${(114 - handWave * 0.55).toFixed(1)})`} />
           </g>
         )}
         {pose === 'thinking_chin' && (
@@ -3673,6 +3669,344 @@ const OceanMindFinaleSvg = ({ frame, fps, accent = '#34D399', secondary = '#38BD
   );
 };
 
+// 70) Koku Molekülleri ve Yükselen Aroma Dalgaları (Scent Wave Aroma)
+const ScentWaveAromaSvg = ({ frame, fps, accent = '#F59E0B', secondary = '#A78BFA' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 150 } });
+  const sway = (phase) => Math.sin(t * 2.8 + phase) * 16;
+  return (
+    <svg viewBox="16 12 388 256" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        <ellipse cx="210" cy="144" rx={(132 + Math.sin(t * 2.2) * 10).toFixed(1)} ry="94" fill={accent} opacity="0.16" />
+        {/* Warm aroma source vessel / botanical bowl */}
+        <path d="M 142 198 Q 210 242 278 198 L 262 184 L 158 184 Z" fill="#1E293B" stroke={accent} strokeWidth="4" strokeLinejoin="round" />
+        <ellipse cx="210" cy="184" rx="54" ry="12" fill={accent} opacity="0.88" />
+        {/* 3 flowing aromatic scent ribbons rising upward */}
+        {[-44, 0, 44].map((ox, i) => (
+          <path
+            key={i}
+            d={`M ${210 + ox} 178 C ${186 + ox + sway(i * 1.3)} 144, ${234 + ox - sway(i * 1.3)} 104, ${210 + ox + sway(i * 1.3 + 0.8) * 0.7} 42`}
+            fill="none"
+            stroke={i === 1 ? '#FDE047' : (i === 0 ? accent : secondary)}
+            strokeWidth={i === 1 ? 9 : 7}
+            strokeLinecap="round"
+            opacity="0.92"
+          />
+        ))}
+        {/* Floating glowing scent molecules */}
+        {[0, 1, 2, 3, 4, 5].map((m) => {
+          const mx = 104 + m * 42 + Math.sin(t * 2.4 + m * 1.1) * 14;
+          const my = 172 - ((t * 48 + m * 28) % 136);
+          const col = m % 2 === 0 ? '#FDE047' : secondary;
+          return (
+            <g key={m}>
+              <circle cx={mx.toFixed(1)} cy={my.toFixed(1)} r="11" fill={col} opacity="0.24" />
+              <circle cx={mx.toFixed(1)} cy={my.toFixed(1)} r="5.5" fill={col} stroke="#FFFFFF" strokeWidth="1.8" />
+            </g>
+          );
+        })}
+        <rect x="134" y="226" width="152" height="30" rx="15" fill="rgba(15,23,42,0.88)" stroke={accent} strokeWidth="2.5" />
+        <text x="210" y="246" textAnchor="middle" fill="#FEF3C7" fontSize="14" fontWeight="900" letterSpacing="1.6">SCENT WAVE</text>
+      </g>
+    </svg>
+  );
+};
+
+// 71) 10 Yıllık Anıyı 0.5 Saniyede Geri Çağırma (Ten-Year Memory Flash)
+const TenYearMemoryFlashSvg = ({ frame, fps, accent = '#F59E0B', secondary = '#38BDF8' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 165 } });
+  const spin = -(t * 140) % 360;
+  const flash = 0.72 + 0.28 * Math.sin(t * 6.5);
+  return (
+    <svg viewBox="16 12 388 256" width="100%" height="100%">
+      <g transform={`translate(210 134) scale(${(0.86 + 0.14 * pop).toFixed(3)}) translate(-210 -134)`}>
+        {/* Rewinding 10-year time portal rings */}
+        <circle cx="210" cy="126" r="88" fill={secondary} opacity="0.14" />
+        <circle cx="210" cy="126" r="76" fill="none" stroke={secondary} strokeWidth="5" strokeDasharray="18 12" transform={`rotate(${spin.toFixed(1)} 210 126)`} opacity="0.88" />
+        <circle cx="210" cy="126" r="56" fill="rgba(15,23,42,0.88)" stroke={accent} strokeWidth="4.5" />
+        {/* Rewind arrow arc */}
+        <path d="M 142 84 A 82 82 0 0 1 280 86" fill="none" stroke="#FDE047" strokeWidth="6" strokeLinecap="round" />
+        <polygon points="134,94 134,68 156,82" fill="#FDE047" />
+        {/* Center 10 YRS + 0.5s badge */}
+        <text x="210" y="122" textAnchor="middle" fill="#FEF08A" fontSize="30" fontWeight="900" letterSpacing="1">10 YRS</text>
+        <text x="210" y="146" textAnchor="middle" fill={secondary} fontSize="15" fontWeight="900" letterSpacing="1.4">IN 0.5 SEC</text>
+        {/* Synaptic spark rays */}
+        {[0, 60, 120, 180, 240, 300].map((deg) => (
+          <line
+            key={deg}
+            x1="210"
+            y1="26"
+            x2="210"
+            y2="38"
+            stroke="#FDE047"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            opacity={flash.toFixed(2)}
+            transform={`rotate(${deg} 210 126)`}
+          />
+        ))}
+        <rect x="128" y="220" width="164" height="30" rx="15" fill="rgba(15,23,42,0.9)" stroke="#FDE047" strokeWidth="2.5" />
+        <text x="210" y="240" textAnchor="middle" fill="#FEF08A" fontSize="14" fontWeight="900" letterSpacing="1.4">INSTANT RECALL</text>
+      </g>
+    </svg>
+  );
+};
+
+// 72) Koku -> Duygu & Hafıza Merkezine Doğrudan Sinir Hattı (Direct Olfactory Wire)
+const DirectOlfactoryWireSvg = ({ frame, fps, accent = '#F59E0B', secondary = '#34D399' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 155 } });
+  const u1 = (t * 0.95) % 1;
+  const u2 = (t * 0.95 + 0.5) % 1;
+  const pulse = 1 + 0.06 * Math.sin(t * 4.5);
+  return (
+    <svg viewBox="16 12 388 256" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Left olfactory receptor node */}
+        <circle cx="76" cy="134" r="42" fill={accent} opacity="0.20" />
+        <circle cx="76" cy="134" r="28" fill="rgba(15,23,42,0.9)" stroke={accent} strokeWidth="4.5" />
+        <path d="M 66 142 Q 76 120 86 142" fill="none" stroke="#FDE047" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="76" cy="124" r="5" fill="#FDE047" />
+        <text x="76" y="196" textAnchor="middle" fill="#FEF3C7" fontSize="13" fontWeight="900" letterSpacing="1.2">SMELL</text>
+
+        {/* Direct glowing express neural cables to Emotion & Memory hubs */}
+        <path d="M 104 130 Q 190 78 276 88" fill="none" stroke={accent} strokeWidth="6" strokeLinecap="round" />
+        <path d="M 104 138 Q 190 190 276 180" fill="none" stroke={secondary} strokeWidth="6" strokeLinecap="round" />
+        {/* Live traveling light pulses */}
+        <circle cx={(104 + 172 * u1).toFixed(1)} cy={(130 - Math.sin(u1 * Math.PI) * 34 - 42 * u1).toFixed(1)} r="8" fill="#FFFFFF" stroke={accent} strokeWidth="3" />
+        <circle cx={(104 + 172 * u2).toFixed(1)} cy={(138 + Math.sin(u2 * Math.PI) * 34 + 42 * u2).toFixed(1)} r="8" fill="#FFFFFF" stroke={secondary} strokeWidth="3" />
+
+        {/* Right limbic hubs: EMOTION (top) + MEMORY (bottom) */}
+        <g transform={`translate(314 88) scale(${pulse.toFixed(3)}) translate(-314 -88)`}>
+          <circle cx="314" cy="88" r="44" fill="#FB7185" opacity="0.22" />
+          <circle cx="314" cy="88" r="32" fill="rgba(15,23,42,0.92)" stroke="#FB7185" strokeWidth="4" />
+          <text x="314" y="93" textAnchor="middle" fill="#FFE4E6" fontSize="12" fontWeight="900">EMOTION</text>
+        </g>
+        <g transform={`translate(314 180) scale(${(2 - pulse).toFixed(3)}) translate(-314 -180)`}>
+          <circle cx="314" cy="180" r="44" fill={secondary} opacity="0.22" />
+          <circle cx="314" cy="180" r="32" fill="rgba(15,23,42,0.92)" stroke={secondary} strokeWidth="4" />
+          <text x="314" y="185" textAnchor="middle" fill="#D1FAE5" fontSize="12" fontWeight="900">MEMORY</text>
+        </g>
+        <rect x="132" y="226" width="156" height="28" rx="14" fill="rgba(15,23,42,0.9)" stroke={accent} strokeWidth="2.5" />
+        <text x="210" y="245" textAnchor="middle" fill="#FEF08A" fontSize="13" fontWeight="900" letterSpacing="1.3">DIRECT WIRED</text>
+      </g>
+    </svg>
+  );
+};
+
+// 73) Dolambaçsız Direkt Ekspres Yol (No Detour Express)
+const NoDetourExpressSvg = ({ frame, fps, accent = '#34D399', secondary = '#F59E0B' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 160 } });
+  const orbX = 76 + ((t * 210) % 268);
+  return (
+    <svg viewBox="16 12 388 256" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Top crossed-out winding detour */}
+        <path d="M 64 96 C 122 34, 178 134, 236 52 C 276 26, 316 106, 356 84" fill="none" stroke="#EF4444" strokeWidth="6" strokeDasharray="10 8" opacity="0.65" />
+        <circle cx="210" cy="76" r="22" fill="rgba(127,29,29,0.88)" stroke="#F87171" strokeWidth="3.5" />
+        <line x1="200" y1="66" x2="220" y2="86" stroke="#FFFFFF" strokeWidth="4.5" strokeLinecap="round" />
+        <line x1="220" y1="66" x2="200" y2="86" stroke="#FFFFFF" strokeWidth="4.5" strokeLinecap="round" />
+        <text x="210" y="42" textAnchor="middle" fill="#FCA5A5" fontSize="13" fontWeight="900" letterSpacing="1.4">NO DETOUR</text>
+
+        {/* Bottom glowing straight express route */}
+        <line x1="62" y1="176" x2="344" y2="176" stroke={accent} strokeWidth="10" strokeLinecap="round" opacity="0.28" />
+        <line x1="62" y1="176" x2="344" y2="176" stroke={accent} strokeWidth="5.5" strokeLinecap="round" />
+        <polygon points="366,176 336,158 336,194" fill={accent} />
+        <circle cx={orbX.toFixed(1)} cy="176" r="10" fill="#FEF08A" stroke="#FFFFFF" strokeWidth="3" />
+        <rect x="128" y="214" width="164" height="30" rx="15" fill="rgba(15,23,42,0.9)" stroke={accent} strokeWidth="2.5" />
+        <text x="210" y="234" textAnchor="middle" fill="#A7F3D0" fontSize="14" fontWeight="900" letterSpacing="1.4">EXPRESS ROUTE</text>
+      </g>
+    </svg>
+  );
+};
+
+// 74) Görme & İşitme -> Aktarma İstasyonu (Relay Station Gate)
+const RelayStationGateSvg = ({ frame, fps, accent = '#38BDF8', secondary = '#A78BFA' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 155 } });
+  const spin = (t * 48) % 360;
+  return (
+    <svg viewBox="16 12 388 256" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Left inputs: Eye (Sight) + Sound waves */}
+        <g transform="translate(74 88)">
+          <ellipse cx="0" cy="0" rx="34" ry="20" fill="rgba(15,23,42,0.9)" stroke={accent} strokeWidth="3.5" />
+          <circle cx="0" cy="0" r="10" fill={accent} />
+          <circle cx="0" cy="0" r="4.5" fill="#0F172A" />
+          <text x="0" y="36" textAnchor="middle" fill="#BAE6FD" fontSize="12" fontWeight="900">SIGHT</text>
+        </g>
+        <g transform="translate(74 182)">
+          {[-14, 0, 14].map((dx, i) => (
+            <rect key={i} x={dx - 4} y={-14 - Math.abs(Math.sin(t * 5 + i)) * 12} width="8" height={28 + Math.abs(Math.sin(t * 5 + i)) * 24} rx="4" fill={secondary} />
+          ))}
+          <text x="0" y="42" textAnchor="middle" fill="#DDD6FE" fontSize="12" fontWeight="900">SOUND</text>
+        </g>
+        {/* Arrows into relay hub */}
+        <path d="M 114 96 L 178 124" fill="none" stroke={accent} strokeWidth="4.5" strokeDasharray="7 6" />
+        <path d="M 114 176 L 178 148" fill="none" stroke={secondary} strokeWidth="4.5" strokeDasharray="7 6" />
+
+        {/* Spinning Relay Station (Thalamus Checkpoint) */}
+        <g transform={`translate(254 134)`}>
+          <circle cx="0" cy="0" r="62" fill={accent} opacity="0.14" />
+          <circle cx="0" cy="0" r="52" fill="rgba(15,23,42,0.92)" stroke="#FACC15" strokeWidth="4.5" strokeDasharray="16 10" transform={`rotate(${spin.toFixed(1)})`} />
+          <circle cx="0" cy="0" r="34" fill="#1E293B" stroke={accent} strokeWidth="3" />
+          <text x="0" y="-4" textAnchor="middle" fill="#FEF08A" fontSize="13" fontWeight="900">RELAY</text>
+          <text x="0" y="13" textAnchor="middle" fill="#E2E8F0" fontSize="11" fontWeight="900">STATION</text>
+        </g>
+        <rect x="136" y="224" width="148" height="28" rx="14" fill="rgba(15,23,42,0.9)" stroke="#FACC15" strokeWidth="2.5" />
+        <text x="210" y="243" textAnchor="middle" fill="#FEF08A" fontSize="13" fontWeight="900" letterSpacing="1.2">EXTRA STOP</text>
+      </g>
+    </svg>
+  );
+};
+
+// 75) Doğrudan Hipokampus Hafıza Merkezi (Hippocampus Direct)
+const HippocampusDirectSvg = ({ frame, fps, accent = '#F59E0B', secondary = '#34D399' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 155 } });
+  const glow = 0.72 + 0.28 * Math.sin(t * 3.8);
+  const u = (t * 0.9) % 1;
+  return (
+    <svg viewBox="16 12 388 256" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        <ellipse cx="242" cy="128" rx="108" ry="82" fill={secondary} opacity={(0.14 * glow).toFixed(2)} />
+        {/* Incoming golden scent beam */}
+        <path d="M 38 134 Q 108 112 164 128" fill="none" stroke={accent} strokeWidth="7" strokeLinecap="round" />
+        <circle cx={(38 + 126 * u).toFixed(1)} cy={(134 - Math.sin(u * Math.PI) * 14).toFixed(1)} r="8.5" fill="#FEF08A" stroke="#FFFFFF" strokeWidth="2.8" />
+        {/* Stylized glowing seahorse-curve Hippocampus */}
+        <path
+          d="M 176 132 C 176 74, 246 54, 286 90 C 316 118, 304 176, 258 186 C 222 194, 200 166, 214 140 C 224 122, 252 122, 256 140"
+          fill="none"
+          stroke={secondary}
+          strokeWidth="22"
+          strokeLinecap="round"
+          opacity="0.34"
+        />
+        <path
+          d="M 176 132 C 176 74, 246 54, 286 90 C 316 118, 304 176, 258 186 C 222 194, 200 166, 214 140 C 224 122, 252 122, 256 140"
+          fill="none"
+          stroke={secondary}
+          strokeWidth="12"
+          strokeLinecap="round"
+        />
+        {/* Illuminated memory spark nodes along hippocampus */}
+        {[[194, 92], [254, 76], [296, 128], [262, 180], [220, 146]].map(([nx, ny], i) => (
+          <circle key={i} cx={nx} cy={ny} r={(6 + Math.sin(t * 4 + i) * 2).toFixed(1)} fill="#FEF08A" stroke="#FFFFFF" strokeWidth="2" />
+        ))}
+        <rect x="122" y="220" width="176" height="30" rx="15" fill="rgba(15,23,42,0.9)" stroke={secondary} strokeWidth="2.5" />
+        <text x="210" y="240" textAnchor="middle" fill="#A7F3D0" fontSize="14" fontWeight="900" letterSpacing="1.4">HIPPOCAMPUS</text>
+      </g>
+    </svg>
+  );
+};
+
+// 76) Soluk Fotoğraf vs Sıcak Canlı Koku Anısı (Scent Memory vs Photograph)
+const ScentVsPhotographSvg = ({ frame, fps, accent = '#F59E0B', secondary = '#FB7185' }) => {
+  const t = frame / Math.max(1, fps);
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 155 } });
+  const warmPulse = 1 + 0.04 * Math.sin(t * 3.4);
+  return (
+    <svg viewBox="16 12 388 256" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${(0.88 + 0.12 * pop).toFixed(3)}) translate(-210 -140)`}>
+        {/* Left: Flat muted monochrome Polaroid photograph */}
+        <g transform="rotate(-4 106 134)">
+          <rect x="34" y="42" width="144" height="174" rx="14" fill="#CBD5E1" stroke="#64748B" strokeWidth="3" opacity="0.82" />
+          <rect x="46" y="54" width="120" height="114" rx="8" fill="#475569" />
+          <polygon points="54,162 94,104 134,162" fill="#64748B" />
+          <polygon points="104,162 134,120 160,162" fill="#94A3B8" opacity="0.7" />
+          <circle cx="136" cy="82" r="12" fill="#94A3B8" />
+          <text x="106" y="198" textAnchor="middle" fill="#334155" fontSize="13" fontWeight="900" letterSpacing="1.2">PHOTO</text>
+        </g>
+
+        {/* Center > comparison badge */}
+        <circle cx="210" cy="132" r="18" fill="#0F172A" stroke={accent} strokeWidth="3.5" />
+        <text x="210" y="138" textAnchor="middle" fill="#FEF08A" fontSize="17" fontWeight="900">&lt;</text>
+
+        {/* Right: Radiant warm multi-layered vivid scent memory */}
+        <g transform={`translate(310 130) scale(${warmPulse.toFixed(3)}) rotate(3) translate(-310 -130)`}>
+          <rect x="234" y="36" width="152" height="184" rx="18" fill="rgba(15,23,42,0.92)" stroke={accent} strokeWidth="4.5" />
+          <rect x="246" y="48" width="128" height="122" rx="12" fill="#7C2D12" />
+          <ellipse cx="310" cy="88" rx="46" ry="34" fill="#FDE047" opacity="0.45" />
+          <circle cx="336" cy="78" r="17" fill="#FDE047" />
+          <polygon points="252,166 296,100 342,166" fill={accent} />
+          <polygon points="304,166 340,116 370,166" fill={secondary} />
+          {/* Rising golden scent shimmer lines */}
+          <path d={`M 274 148 Q 290 ${122 + Math.sin(t * 3) * 8} 278 88`} fill="none" stroke="#FEF08A" strokeWidth="3.5" strokeLinecap="round" opacity="0.88" />
+          <path d={`M 326 148 Q 342 ${120 - Math.sin(t * 3) * 8} 330 82`} fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" opacity="0.85" />
+          <text x="310" y="202" textAnchor="middle" fill="#FEF08A" fontSize="13" fontWeight="900" letterSpacing="1.2">VIVID SCENT</text>
+        </g>
+      </g>
+    </svg>
+  );
+};
+
+// 77) Sakinleştirici Aroma & 100 Düşünceyi Dinginleştirme (Calm Aroma Grounding — 3 fazlı final)
+const CalmAromaGroundingSvg = ({ frame, fps, durationInFrames = 150, accent = '#34D399', secondary = '#F59E0B' }) => {
+  const t = frame / Math.max(1, fps);
+  const totalF = Math.max(45, Number(durationInFrames) || 150);
+  const prog = clamp01(frame / totalF);
+  const pop = spring({ frame, fps, config: { damping: 16, stiffness: 120 } });
+  // Faz 1->3: 100 dağınık düşünce halkası çözülüp sakinleşir, sıcak aroma ışığı ve dingin zihin merkezi açılır
+  const chaosFade = Math.max(0.18, 1 - prog * 0.78);
+  const calmBloom = clamp01((prog - 0.15) / 0.65);
+  const gentleZoom = 0.92 + 0.08 * pop + prog * 0.06;
+  return (
+    <svg viewBox="16 12 388 256" width="100%" height="100%">
+      <g transform={`translate(210 140) scale(${gentleZoom.toFixed(3)}) translate(-210 -140)`}>
+        {/* Expanding serene calming aura */}
+        <ellipse cx="210" cy="134" rx={(88 + calmBloom * 68 + Math.sin(t * 1.8) * 8).toFixed(1)} ry={(66 + calmBloom * 36).toFixed(1)} fill={accent} opacity={(0.12 + calmBloom * 0.12).toFixed(2)} />
+        {/* Dissolving noisy thought rings ("100 THOUGHTS" fading out) */}
+        {[0, 1, 2, 3, 4, 5].map((i) => {
+          const ang = (i * 60 + t * (44 * chaosFade)) * (Math.PI / 180);
+          const rad = 76 + prog * 36 + (i % 2) * 14;
+          const tx = 210 + Math.cos(ang) * rad;
+          const ty = 128 + Math.sin(ang) * (rad * 0.62);
+          return (
+            <circle
+              key={i}
+              cx={tx.toFixed(1)}
+              cy={ty.toFixed(1)}
+              r={(11 - prog * 4).toFixed(1)}
+              fill="none"
+              stroke="#94A3B8"
+              strokeWidth="3"
+              opacity={chaosFade.toFixed(2)}
+            />
+          );
+        })}
+        {/* Warm glowing aroma candle & rising lavender/cedar wisps */}
+        <rect x="188" y="148" width="44" height="58" rx="10" fill="#FEF3C7" stroke={secondary} strokeWidth="3.5" />
+        <path
+          d={`M 210 112 C 196 130, 198 146, 210 146 C 222 146, 224 130, 210 112 Z`}
+          fill="#FDE047"
+          stroke={secondary}
+          strokeWidth="2.5"
+          transform={`scale(1 ${(0.94 + 0.08 * Math.sin(t * 6)).toFixed(3)})`}
+          style={{ transformOrigin: '210px 146px' }}
+        />
+        {/* Rising calm aroma ribbons */}
+        {[-30, 0, 30].map((ox, i) => (
+          <path
+            key={i}
+            d={`M ${210 + ox} 118 Q ${196 + ox + Math.sin(t * 2 + i) * 12} 84 ${210 + ox + Math.cos(t * 1.8 + i) * 10} 44`}
+            fill="none"
+            stroke={i === 1 ? '#FDE047' : accent}
+            strokeWidth="5"
+            strokeLinecap="round"
+            opacity={(0.45 + calmBloom * 0.45).toFixed(2)}
+          />
+        ))}
+        {/* Serene harmony rings */}
+        <circle cx="210" cy="136" r={(54 + calmBloom * 24).toFixed(1)} fill="none" stroke={accent} strokeWidth="3" strokeDasharray="10 10" opacity={(0.25 + calmBloom * 0.55).toFixed(2)} />
+        <rect x="122" y="220" width="176" height="30" rx="15" fill="rgba(15,23,42,0.9)" stroke={accent} strokeWidth="2.5" />
+        <text x="210" y="240" textAnchor="middle" fill="#A7F3D0" fontSize="14" fontWeight="900" letterSpacing="1.4">GROUNDED MIND</text>
+      </g>
+    </svg>
+  );
+};
+
 // Dinamik konu görseli: Gemini'nin serbest konu/nesne adlarını 60+ somut animasyonlu SVG bileşenine yönlendirir;
 // tek tip beyaz kutu + halka-nokta şablonunu TAMAMEN kaldırır ve card_type / layout / kapanışa göre çeşitlendirir.
 const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true, frame, fps, accent = '#D97706', secondary = '#0EA5E9', statNumber = null }) => {
@@ -3680,6 +4014,32 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
   const focusHint = `${motifClean} ${subjectLabel || ''} ${triggerPhrase || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
   const combined = `${motifClean} ${visualGoal || ''} ${subjectLabel || ''} ${bodyText || ''}`.toLowerCase().replace(/[_-]+/g, ' ');
   const spokenLow = String(spokenLine || '').toLowerCase();
+
+  // 0) Koku, olfaktör yol, hipokampus, hafıza ve sakinleştirici aroma sahneleri
+  if (/\b(scent_wave|aroma_wave|familiar_scent|scent\s+wave|aroma|fragrance|perfume|smell\s+molecule|scent)\b/i.test(motifClean) && !/\b(photo|photograph|vivid|warmer|calm|ground)\b/i.test(motifClean)) {
+    return <ScentWaveAromaSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(ten_year_memory|memory_flash|half_second|instant_recall|ten\s+year|half\s+a\s+second|decade)\b/i.test(focusHint)) {
+    return <TenYearMemoryFlashSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(direct_olfactory|olfactory_wire|emotion_memory|wired_directly|limbic|smell_wired)\b/i.test(focusHint)) {
+    return <DirectOlfactoryWireSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(no_detour|detour_bypass|express_route|shortcut_bypass|without\s+a\s+detour|detour)\b/i.test(focusHint)) {
+    return <NoDetourExpressSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(relay_station|thalamus|sights_and_sounds|sensory_relay|relay)\b/i.test(focusHint)) {
+    return <RelayStationGateSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(hippocampus|straight_to_hippocampus|hippocampal)\b/i.test(focusHint)) {
+    return <HippocampusDirectSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(scent_vs_photo|photograph|vivid_memory|warmer_sharper|photos?)\b/i.test(focusHint)) {
+    return <ScentVsPhotographSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+  }
+  if (/\b(calm_aroma|ground_mind|hundred_thoughts|grounded_mind|aroma_grounding)\b/i.test(focusHint)) {
+    return <CalmAromaGroundingSvg frame={frame} fps={fps} durationInFrames={durationInFrames} accent={accent} secondary={secondary} />;
+  }
 
   // 1) Deniz biyolojisi / ahtapot / üç kalp / kollar / okyanus / zeka mimarisi
   if (/(three.*heart|two.*heart|gills?.*heart|heart.*gills?|body.*heart|hearts?\s+and\s+a\s+brain)/i.test(focusHint) || (/\bhearts?\b/.test(motifClean) && /\b(three|two|gills?|third|octopus|pauses)\b/.test(spokenLow))) {
@@ -3931,6 +4291,22 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
 
 export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true }) => {
   switch (motif) {
+    case 'scent_wave_aroma':
+      return <ScentWaveAromaSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'ten_year_memory_flash':
+      return <TenYearMemoryFlashSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'direct_olfactory_wire':
+      return <DirectOlfactoryWireSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'no_detour_express':
+      return <NoDetourExpressSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'relay_station_gate':
+      return <RelayStationGateSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'hippocampus_direct':
+      return <HippocampusDirectSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'scent_vs_photograph':
+      return <ScentVsPhotographSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
+    case 'calm_aroma_grounding':
+      return <CalmAromaGroundingSvg frame={frame} fps={fps} durationInFrames={durationInFrames} accent={accent} secondary={secondary} />;
     case 'blueprint_compare':
       return <BlueprintCompareSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;
     case 'ocean_mind_finale':

@@ -1693,7 +1693,7 @@ function buildRemotionProps(storyboard, opts) {
       hook_contrast_frame: contrastFrame,
       tempo_pacing_enabled: tempoPacingOn,
       data_visuals_enabled: dataVisualsOn,
-      multi_node_stage: instantVisuals.some((iv) => iv && (iv.dock_on_context === true || iv.dock_anchor_index != null)),
+      multi_node_stage: Boolean(b.multi_node_stage === true || origBlock.multi_node_stage === true || instantVisuals.some((iv) => iv && (iv.dock_on_context === true || iv.dock_anchor_index != null))),
       highlight_style: (useStoryboardTheme && emp.style) ? emp.style : (theme.highlight_style || emp.style || 'pill_accent'),
       tokens,
       phraseChunks,
