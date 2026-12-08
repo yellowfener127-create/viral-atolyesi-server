@@ -200,5 +200,67 @@ test('fetchGeminiStickerImage cascades cleanly from Gemini 404/429 -> Imagen -> 
     stickyProvider
   });
   assert.equal(second.model, 'pollinations-flux');
+  assert.equal(second.cropBottomPx, 64, 'Pollinations stickers enable automatic bottom watermark crop');
   assert.equal(calledUrls.length - prevCalls, 1, 'second sticker hits sticky working provider in 1 call instead of retrying 429 models');
+});
+
+test('fetchPollinationsStickerImage patiently retries HTTP 429 FREE_LIMIT and succeeds instead of dropping remaining scenes', async () => {
+  const samplePng = Buffer.concat([makeSyntheticMagentaStickerPng(128), Buffer.alloc(2400)]);
+  let attemptCount = 0;
+  const sleptMs = [];
+
+  const mockFetch = async () => {
+    attemptCount++;
+    if (attemptCount <= 2) {
+      return {
+        ok: false,
+        status: 429,
+        headers: { get: () => '32' },
+        text: async () => 'FREE_LIMIT: retry after 35s'
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => samplePng
+    };
+  };
+
+  const res = await aiSticker.fetchPollinationsStickerImage('viking iron helmet vector', {
+    fetchImpl: mockFetch,
+    sleepFn: async (ms) => { sleptMs.push(ms); },
+    maxRetries: 5
+  });
+  assert.equal(attemptCount, 3, 'retried twice on 429 and succeeded on 3rd attempt');
+  assert.equal(sleptMs.length, 2, 'slept between 429 retries');
+  assert.ok(sleptMs[0] >= 35000, `honored retry-after wait (${sleptMs[0]}ms)`);
+  assert.equal(res.cropBottomPx, 64);
+});
+
+test('removeBackgroundToTransparentPng cropBottomPx removes bottom-right corner watermark completely', () => {
+  const size = 200;
+  const buf = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const off = (y * size + x) * 4;
+      let r = 255; let g = 255; let b = 255; // pure white bg
+      // Subject centered in upper 70% (y: 35..125)
+      if (Math.hypot(x - 100, y - 80) <= 38) {
+        r = 16; g = 185; b = 129;
+      }
+      // Simulated dark watermark band at bottom-right (y: 174..196, x: 110..196)
+      if (y >= 174 && y <= 196 && x >= 110 && x <= 196) {
+        r = 15; g = 23; b = 42;
+      }
+      buf[off] = r; buf[off + 1] = g; buf[off + 2] = b; buf[off + 3] = 255;
+    }
+  }
+  const enc = spawnSync('ffmpeg', [
+    '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${size}x${size}`,
+    '-i', 'pipe:0', '-frames:v', '1', '-c:v', 'png', '-f', 'image2pipe', 'pipe:1'
+  ], { input: buf, windowsHide: true });
+  assert.equal(enc.status, 0);
+
+  const res = aiSticker.removeBackgroundToTransparentPng(enc.stdout, { workSize: 200, cropBottomPx: 34 });
+  assert.ok(res.height < 120, `bottom watermark was cropped out so auto-trim tightly frames only the upper subject (got height=${res.height})`);
 });

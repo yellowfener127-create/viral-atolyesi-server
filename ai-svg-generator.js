@@ -377,8 +377,8 @@ function collectIllustrationRequests(storyboard, maxItems) {
     for (let ci = 0; ci < cues.length && pickedInBlock < perBlockLimit; ci++) {
       const cue = cues[ci];
       if (!cue) continue;
-      // If it already has a valid custom svg_spec, skip re-generating
-      if (cue.svg_spec && sanitizeSvgSpec(cue.svg_spec)) {
+      // If it already has a bespoke sticker or valid custom svg_spec, skip re-generating
+      if (cue.sticker_data_uri || (cue.svg_spec && sanitizeSvgSpec(cue.svg_spec))) {
         pickedInBlock++;
         continue;
       }

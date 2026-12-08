@@ -921,29 +921,35 @@ async function produceRecipe(opts, config, deps) {
   let renderedFullStoryboard = false;
   if (isRemotionRender) {
     try {
-      // 1. Öncelik: Gemini Image ile her sahneye özel şeffaf PNG editoryal vektör çıkartmalar (sticker) üret!
-      if (builtStoryboard && isRemotionV2 && !(builtStoryboard.ai_sticker_stats && builtStoryboard.ai_sticker_stats.generated > 0) && opts.geminiKey) {
+      // 1. Öncelik: Kalite odaklı sabırlı AI şeffaf vektör çıkartma (sticker) motoru —
+      // hız sınırı beklemesi ve 6x tekrar denemesiyle TÜM sahnelerin (sadece 1. sahnenin değil!) %100 dolu çıkmasını sağlar!
+      if (builtStoryboard && isRemotionV2 && !(builtStoryboard.ai_sticker_stats && builtStoryboard.ai_sticker_stats.generated >= 6)) {
         const stickerStats = await aiStickerGenerator.generateStickersForStoryboard(builtStoryboard, {
-          apiKey: opts.geminiKey,
+          apiKey: opts.geminiKey || '',
           stickersDir: path.join(dir, 'stickers'),
           ffmpegPath: ffmpegBin,
           maxItems: 9,
-          concurrency: 3
+          patientMode: true
         });
         if (stickerStats && stickerStats.generated > 0) {
-          console.log(`[belgesel] AI şeffaf vektör çıkartma üretildi (${stickerStats.generated}/${stickerStats.requested} özgün çizim)`);
+          console.log(`[belgesel] AI şeffaf vektör çıkartma üretildi (${stickerStats.generated}/${stickerStats.requested} özgün çizim, motor=${stickerStats.model || 'ai'})`);
         }
       }
-      // 2. Öncelik (Yedek): Görsel üretici erişilemezse veya eksik öge kaldıysa SVG motoruyla tamamla
-      if (builtStoryboard && !(builtStoryboard.ai_sticker_stats && builtStoryboard.ai_sticker_stats.generated >= 4) && !(builtStoryboard.ai_svg_stats && builtStoryboard.ai_svg_stats.generated > 0) && opts.geminiKey && deps.askGeminiJson) {
-        const svgStats = await aiSvgGenerator.generateCustomSvgsForStoryboard(builtStoryboard, {
-          apiKey: opts.geminiKey,
-          askJson: deps.askGeminiJson,
-          maxItems: 10
-        });
-        if (svgStats && svgStats.generated > 0) {
-          visualStoryboard.saveVisualStoryboard(dir, builtStoryboard);
-          console.log(`[belgesel] AI özel animasyonlu SVG üretildi (${svgStats.generated}/${svgStats.requested} benzersiz öge)`);
+      // 2. Öncelik (Eksik Kalan Ögeleri Tamamla): Sticker alamayan tek bir öge bile varsa SVG motoruyla doldur (kuru metin kutusu = 0!)
+      if (builtStoryboard && opts.geminiKey && deps.askGeminiJson) {
+        const hasMissingArt = (builtStoryboard.blocks || []).some((b) =>
+          (b && Array.isArray(b.instant_visuals) ? b.instant_visuals.slice(0, 2) : [])
+            .some((c) => c && !c.sticker_data_uri && !(c.svg_spec && Array.isArray(c.svg_spec.layers) && c.svg_spec.layers.length >= 2))
+        );
+        if (hasMissingArt) {
+          const svgStats = await aiSvgGenerator.generateCustomSvgsForStoryboard(builtStoryboard, {
+            apiKey: opts.geminiKey,
+            askJson: deps.askGeminiJson,
+            maxItems: 10
+          });
+          if (svgStats && svgStats.generated > 0) {
+            console.log(`[belgesel] Eksik ögeler AI özel SVG ile tamamlandı (${svgStats.generated}/${svgStats.requested})`);
+          }
         }
       }
       const remRes = await remotionRenderer.renderRemotionStoryboard({

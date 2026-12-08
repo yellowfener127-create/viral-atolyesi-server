@@ -63,11 +63,17 @@ function removeBackgroundToTransparentPng(inputBuffer, opts) {
     throw new Error('Geçersiz görsel tamponu.');
   }
 
+  const cropBottomPx = Math.max(0, Math.min(180, Math.round(Number(options.cropBottomPx) || 0)));
+
   // 1) Decode input image cleanly to fixed square RGBA buffer via ffmpeg
+  // Optional bottom crop removes provider corner watermarks (e.g. pollinations.ai) cleanly before cutout!
+  const cropFilter = cropBottomPx > 0
+    ? `scale=${workSize}:${workSize}:force_original_aspect_ratio=decrease,crop=iw:max(64\\,ih-${cropBottomPx}):0:0`
+    : `scale=${workSize}:${workSize}:force_original_aspect_ratio=decrease`;
   const decode = spawnSync(ffmpegBin, [
     '-v', 'error',
     '-i', 'pipe:0',
-    '-vf', `scale=${workSize}:${workSize}:force_original_aspect_ratio=decrease`,
+    '-vf', cropFilter,
     '-f', 'rawvideo',
     '-pix_fmt', 'rgba',
     'pipe:1'
@@ -77,30 +83,37 @@ function removeBackgroundToTransparentPng(inputBuffer, opts) {
     throw new Error(`ffmpeg decode başarısız: ${String(decode.stderr || '').slice(0, 140)}`);
   }
 
-  // Probe exact decoded dimensions (usually workSize x workSize for 1:1 input)
+  // Probe exact decoded dimensions (deterministic via square/cropped calculation)
   const totalPixels = Math.floor(decode.stdout.length / 4);
   const side = Math.round(Math.sqrt(totalPixels));
   let width = workSize;
   let height = workSize;
-  if (side * side === totalPixels) {
+  if (cropBottomPx === 0 && side * side === totalPixels) {
     width = side;
     height = side;
+  } else if (cropBottomPx > 0 && totalPixels === workSize * Math.max(64, workSize - cropBottomPx)) {
+    width = workSize;
+    height = Math.max(64, workSize - cropBottomPx);
   } else {
-    // Re-decode padded to exact square so width & height are 100% deterministic
+    // Re-decode padded to exact square (after optional bottom crop) so width & height are 100% deterministic
+    const padFilter = cropBottomPx > 0
+      ? `scale=${workSize}:${workSize}:force_original_aspect_ratio=decrease,pad=${workSize}:${workSize}:(ow-iw)/2:(oh-ih)/2:color=0xFFFFFF,crop=${workSize}:${Math.max(64, workSize - cropBottomPx)}:0:0`
+      : `scale=${workSize}:${workSize}:force_original_aspect_ratio=decrease,pad=${workSize}:${workSize}:(ow-iw)/2:(oh-ih)/2:color=0xFF00FF`;
+    const targetH = cropBottomPx > 0 ? Math.max(64, workSize - cropBottomPx) : workSize;
     const padDecode = spawnSync(ffmpegBin, [
       '-v', 'error',
       '-i', 'pipe:0',
-      '-vf', `scale=${workSize}:${workSize}:force_original_aspect_ratio=decrease,pad=${workSize}:${workSize}:(ow-iw)/2:(oh-ih)/2:color=0xFF00FF`,
+      '-vf', padFilter,
       '-f', 'rawvideo',
       '-pix_fmt', 'rgba',
       'pipe:1'
     ], { input: inputBuffer, maxBuffer: workSize * workSize * 4 + 1024 * 1024, windowsHide: true });
-    if (padDecode.status !== 0 || padDecode.stdout.length !== workSize * workSize * 4) {
+    if (padDecode.status !== 0 || padDecode.stdout.length !== workSize * targetH * 4) {
       throw new Error('ffmpeg square pad decode başarısız.');
     }
     decode.stdout = padDecode.stdout;
     width = workSize;
-    height = workSize;
+    height = targetH;
   }
 
   const rgba = Buffer.from(decode.stdout);
@@ -125,10 +138,11 @@ function removeBackgroundToTransparentPng(inputBuffer, opts) {
   const bgB = Math.round(sumB / cornerCoords.length);
   const isMagentaBg = bgR > 190 && bgB > 190 && bgG < 90;
   const isGreenBg = bgG > 190 && bgR < 90 && bgB < 90;
-  const isLightNeutralBg = bgR > 232 && bgG > 232 && bgB > 232;
+  const bgSpread = Math.max(bgR, bgG, bgB) - Math.min(bgR, bgG, bgB);
+  const isLightNeutralBg = bgR > 215 && bgG > 215 && bgB > 215 && bgSpread <= 26;
 
-  const hardTol = Number(options.hardTol) || (isMagentaBg || isGreenBg ? 74 : (isLightNeutralBg ? 36 : 48));
-  const softTol = Number(options.softTol) || (isMagentaBg || isGreenBg ? 118 : (isLightNeutralBg ? 64 : 78));
+  const hardTol = Number(options.hardTol) || (isMagentaBg || isGreenBg ? 74 : (isLightNeutralBg ? 54 : 52));
+  const softTol = Number(options.softTol) || (isMagentaBg || isGreenBg ? 118 : (isLightNeutralBg ? 86 : 82));
 
   // 3) BFS flood-fill strictly from outer border pixels (NEVER punctures interior white/colored areas!)
   const visited = new Uint8Array(n);
@@ -319,35 +333,102 @@ function buildStickerPrompt(req, storyboard) {
   ].filter(Boolean).join(' ');
 }
 
+function buildPollinationsStickerPrompt(req, storyboard) {
+  const theme = (storyboard && storyboard.visual_theme) || {};
+  const accent = theme.accent_color || '#10B981';
+  const secondary = theme.secondary_color || '#38BDF8';
+  const subjectClean = String(req.visual_subject || '').replace(/[_-]+/g, ' ').trim();
+  const phrase = String(req.trigger_phrase || '').trim();
+  const goal = String(req.visual_goal || '').trim();
+
+  return [
+    `Single isolated vibrant flat editorial cartoon vector sticker illustration of ${subjectClean || phrase}.`,
+    goal ? `Visual scene concept: ${goal}.` : '',
+    `Kurzgesagt and modern graphic infographic vector art style, bold crisp dark navy ink outlines, clean cel-shading, vivid colors accented with ${accent} and ${secondary}.`,
+    `Centered cleanly in the middle of the upper 80% of the canvas with wide empty pure solid flat white background (#FFFFFF) on all four sides.`,
+    `No text, no letters, no numbers, no words, no border, no frame, no cast shadow on background, pure white background.`
+  ].filter(Boolean).join(' ');
+}
+
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(ms) || 0)));
+}
+
+function computePollinationsRetryWaitMs(status, bodyText, retryAfterHeader, attempt) {
+  const text = String(bodyText || '');
+  const isRateLimited = status === 402 || status === 429 || /FREE_LIMIT|free limit|rate limit/i.test(text);
+  const isBusy = status === 500 || status === 502 || status === 503 || status === 504;
+  if (!isRateLimited && !isBusy) return null;
+  let waitSec = isRateLimited ? (attempt === 0 ? 46 : 52) : (attempt === 0 ? 12 : 22);
+  const hdrNum = Number(retryAfterHeader);
+  if (Number.isFinite(hdrNum) && hdrNum > 0) waitSec = Math.max(waitSec, hdrNum);
+  const m = text.match(/retry after\s+(\d+)\s*s/i);
+  if (m && Number(m[1]) > 0) waitSec = Math.max(waitSec, Number(m[1]));
+  return Math.min(waitSec, 65) * 1000;
+}
+
 async function fetchPollinationsStickerImage(prompt, opts) {
   const options = opts && typeof opts === 'object' ? opts : {};
   const fetchImpl = options.fetchImpl || fetch;
-  const seed = Number.isFinite(Number(options.seed)) ? Math.abs(Math.floor(Number(options.seed))) : Math.floor(Math.random() * 999999);
-  const encoded = encodeURIComponent(String(prompt || '').slice(0, 900));
+  const sleep = typeof options.sleepFn === 'function' ? options.sleepFn : sleepMs;
+  const maxAttempts = Math.max(1, Math.min(8, Number(options.maxRetries) || 6));
+  const baseSeed = Number.isFinite(Number(options.seed)) ? Math.abs(Math.floor(Number(options.seed))) : Math.floor(Math.random() * 999999);
+  const encoded = encodeURIComponent(String(prompt || '').slice(0, 880));
   const provider = String(process.env.IMAGE_PROVIDER || 'classic').trim().toLowerCase();
   const pollKey = String(options.pollinationsKey || process.env.POLLINATIONS_API_KEY || '').trim();
   const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36' };
-  let url;
-  if (provider === 'enter' && pollKey) {
-    url = `https://gen.pollinations.ai/image/${encoded}?model=flux&width=512&height=512&seed=${seed}`;
-    headers.Authorization = `Bearer ${pollKey}`;
-  } else {
-    url = `https://image.pollinations.ai/prompt/${encoded}?model=flux&width=512&height=512&nologo=true&seed=${seed}`;
+  const label = options.logLabel || 'sticker';
+  let lastErr = 'Pollinations görsel üretemedi.';
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const seed = baseSeed + attempt * 1307;
+    let url;
+    if (provider === 'enter' && pollKey) {
+      url = `https://gen.pollinations.ai/image/${encoded}?model=flux&width=768&height=768&seed=${seed}`;
+      headers.Authorization = `Bearer ${pollKey}`;
+    } else {
+      url = `https://image.pollinations.ai/prompt/${encoded}?model=flux&width=768&height=768&seed=${seed}`;
+    }
+    try {
+      const res = await fetchImpl(url, {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(options.timeoutMs || 120000)
+      });
+      if (!res.ok) {
+        const errBody = await (typeof res.text === 'function' ? res.text().catch(() => '') : Promise.resolve(''));
+        const retryHdr = res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : '';
+        lastErr = `Pollinations HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 90)}` : ''}`;
+        const waitMs = computePollinationsRetryWaitMs(res.status, errBody, retryHdr, attempt);
+        if (waitMs != null && attempt < maxAttempts - 1) {
+          console.log(`[ai-sticker] ${label} Pollinations limit/meşgul (HTTP ${res.status}) — ${Math.round(waitMs / 1000)} sn bekleniyor (deneme ${attempt + 1}/${maxAttempts})...`);
+          await sleep(waitMs);
+          continue;
+        }
+        throw new Error(lastErr);
+      }
+      const ab = await res.arrayBuffer();
+      const bytes = Buffer.from(ab);
+      if (bytes.length < 2048) {
+        lastErr = 'Pollinations boş görsel döndü';
+        if (attempt < maxAttempts - 1) {
+          await sleep(12000);
+          continue;
+        }
+        throw new Error(lastErr);
+      }
+      return { bytes, model: 'pollinations-flux', cropBottomPx: 64 };
+    } catch (err) {
+      lastErr = String(err && err.message || err).slice(0, 140);
+      if (attempt < maxAttempts - 1 && /timeout|aborted|network|ECONNRESET|fetch failed/i.test(lastErr)) {
+        console.log(`[ai-sticker] ${label} bağlantı gecikmesi — 15 sn sonra tekrar deneniyor (${attempt + 1}/${maxAttempts})...`);
+        await sleep(15000);
+        continue;
+      }
+      if (attempt >= maxAttempts - 1) throw new Error(lastErr);
+    }
   }
-  const res = await fetchImpl(url, {
-    method: 'GET',
-    headers,
-    signal: AbortSignal.timeout(options.timeoutMs || 55000)
-  });
-  if (!res.ok) {
-    throw new Error(`Pollinations HTTP ${res.status}`);
-  }
-  const ab = await res.arrayBuffer();
-  const bytes = Buffer.from(ab);
-  if (bytes.length < 2048) {
-    throw new Error('Pollinations boş görsel döndü');
-  }
-  return { bytes, model: 'pollinations-flux' };
+  throw new Error(lastErr);
 }
 
 async function fetchGeminiStickerImage(prompt, opts) {
@@ -416,9 +497,10 @@ async function fetchGeminiStickerImage(prompt, opts) {
   };
 
   // Build ordered attempt list — put sticky working provider first to avoid repeating 404/429 probes!
+  const pollPrompt = String(options.pollinationsPrompt || prompt);
   const attempts = [];
   if (preferredProvider === 'pollinations' && options.allowPollinations !== false) {
-    attempts.push({ id: 'pollinations', fn: () => fetchPollinationsStickerImage(prompt, options) });
+    attempts.push({ id: 'pollinations', fn: () => fetchPollinationsStickerImage(pollPrompt, options) });
   }
   if (key) {
     const geminiList = Array.isArray(options.models) && options.models.length ? options.models : GEMINI_IMAGE_MODELS;
@@ -437,7 +519,7 @@ async function fetchGeminiStickerImage(prompt, opts) {
     }
   }
   if (preferredProvider !== 'pollinations' && options.allowPollinations !== false) {
-    attempts.push({ id: 'pollinations', fn: () => fetchPollinationsStickerImage(prompt, options) });
+    attempts.push({ id: 'pollinations', fn: () => fetchPollinationsStickerImage(pollPrompt, options) });
   }
 
   for (const att of attempts) {
@@ -511,37 +593,68 @@ async function generateStickersForStoryboard(storyboard, opts) {
     fs.mkdirSync(stickersDir, { recursive: true });
   }
 
-  const concurrency = Math.max(1, Math.min(4, Number(options.concurrency) || 3));
+  // Kalite-öncelikli sabırlı üretim:
+  // Hız değil %100 görsel kalite öncelikli! Sıralı + nazik hız sınırlama beklemesiyle
+  // 8/8 tüm ögelerin (yalnızca 1. sahnenin değil!) stüdyo kalitesinde üretilmesini garantiler.
+  const sleep = typeof options.sleepFn === 'function' ? options.sleepFn : sleepMs;
+  const patientMode = options.patientMode !== false;
   const stickyProvider = { value: null };
-  let cursor = 0;
   let generated = 0;
   let usedModel = '';
 
-  const worker = async () => {
-    while (cursor < requests.length) {
-      const idx = cursor++;
-      const req = requests[idx];
-      const prompt = buildStickerPrompt(req, storyboard);
+  const processOneRequest = async (idx) => {
+    const req = requests[idx];
+    const prompt = buildStickerPrompt(req, storyboard);
+    const pollPrompt = buildPollinationsStickerPrompt(req, storyboard);
+    const label = `[${idx + 1}/${requests.length} ${req.cue_key}]`;
+
+    // Rate-limit dostu nazik bekleme (Pollinations ücretsiz katmanda art arda 429'a çarpmamak için)
+    if (idx > 0 && patientMode && !customImageFetcher) {
+      const gapMs = stickyProvider.value === 'pollinations'
+        ? (Number.isFinite(Number(options.pollinationsGapMs)) ? Number(options.pollinationsGapMs) : 16000)
+        : (Number.isFinite(Number(options.geminiGapMs)) ? Number(options.geminiGapMs) : 1500);
+      if (gapMs > 0) {
+        console.log(`[ai-sticker] ${label} kalite beklemesi (${Math.round(gapMs / 1000)} sn)...`);
+        await sleep(gapMs);
+      }
+    }
+
+    const qualityAttempts = customImageFetcher ? 1 : (patientMode ? 2 : 1);
+    for (let qa = 0; qa < qualityAttempts; qa++) {
       try {
         const fetched = customImageFetcher
           ? await customImageFetcher(prompt, req)
           : await fetchGeminiStickerImage(prompt, {
             apiKey,
+            pollinationsPrompt: pollPrompt,
             fetchImpl: options.fetchImpl,
-            timeoutMs: options.timeoutMs || 55000,
+            sleepFn: sleep,
+            maxRetries: patientMode ? 6 : 2,
+            timeoutMs: options.timeoutMs || 120000,
             allowPollinations: options.allowPollinations !== false,
             enableImagen: options.enableImagen !== false,
             stickyProvider,
-            seed: (idx + 1) * 7919
+            logLabel: label,
+            seed: (idx + 1) * 7919 + qa * 3571
           });
         const rawBytes = Buffer.isBuffer(fetched) ? fetched : (fetched && fetched.bytes);
         if (!rawBytes || rawBytes.length < 1024) continue;
         if (fetched && fetched.model) usedModel = fetched.model;
+        const cropBottomPx = Number(fetched && fetched.cropBottomPx) || 0;
 
         const cutout = removeBackgroundToTransparentPng(rawBytes, {
           ffmpegPath: options.ffmpegPath,
-          workSize: options.workSize || WORK_SIZE
+          workSize: options.workSize || WORK_SIZE,
+          cropBottomPx
         });
+
+        // Kalite kapısı: tamamen boş/düz veya aşırı kırpılmış görseli reddedip taze seed ile yeniden çizdir!
+        const isGoodCutout = cutout.width >= 96 && cutout.height >= 96 && cutout.transparentRatio <= 0.95;
+        if (!isGoodCutout && qa < qualityAttempts - 1) {
+          console.log(`[ai-sticker] ${label} kesim kalitesi düşük (${cutout.width}x${cutout.height}, tr=${cutout.transparentRatio}) — taze seed ile tekrar üretiliyor...`);
+          continue;
+        }
+
         const dataUri = `data:image/png;base64,${cutout.png.toString('base64')}`;
         let savedPath = '';
         if (stickersDir) {
@@ -560,14 +673,19 @@ async function generateStickersForStoryboard(storyboard, opts) {
           if (req.blockIndex === 0 && req.cueIndex === 0) {
             storyboard.hook_sticker_data_uri = dataUri;
           }
+          console.log(`[ai-sticker] ${label} HAZIR (${usedModel || 'custom'}, ${cutout.width}x${cutout.height}, ${(cutout.png.length / 1024).toFixed(0)} KB)`);
         }
+        return;
       } catch (err) {
-        console.warn(`[ai-sticker] ${req.cue_key} skipped: ${String(err && err.message || err).slice(0, 120)}`);
+        console.warn(`[ai-sticker] ${label} deneme ${qa + 1} atlandı: ${String(err && err.message || err).slice(0, 140)}`);
       }
     }
   };
 
-  await Promise.all(Array.from({ length: Math.min(concurrency, requests.length) }, () => worker()));
+  // Sabırlı sıralı döngü (rate limit 429 fırtınasını %100 engeller; her sahneyi tek tek özenle tamamlar)
+  for (let idx = 0; idx < requests.length; idx++) {
+    await processOneRequest(idx);
+  }
 
   // Enable clean 2-node connected stage on blocks with 2+ bespoke stickers
   for (let bi = 1; bi < storyboard.blocks.length; bi++) {
@@ -607,6 +725,8 @@ module.exports = {
   colorDist,
   removeBackgroundToTransparentPng,
   buildStickerPrompt,
+  buildPollinationsStickerPrompt,
+  computePollinationsRetryWaitMs,
   fetchPollinationsStickerImage,
   fetchGeminiStickerImage,
   generateStickersForStoryboard

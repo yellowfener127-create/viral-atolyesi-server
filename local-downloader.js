@@ -3064,6 +3064,7 @@ app.post('/api/art-direction', async (req, res) => {
 });
 
 app.post('/api/render-remotion', async (req, res) => {
+  res.setTimeout(45 * 60 * 1000);
   try {
     const body = req.body || {};
     const storyboard = body.storyboard;
@@ -3100,20 +3101,26 @@ app.post('/api/render-remotion', async (req, res) => {
       const rawVer = String(body.visual_version || body.visualVersion || body.render_mode || body.renderMode || storyboard.visual_style || 'v1').trim().toLowerCase();
       const visualVersion = (rawVer === 'v2' || rawVer === 'remotion_v2' || rawVer === 'v2_instant') ? 'v2' : 'v1';
       const renderGemKey = String(body.gemini_api_key || body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
-      if (visualVersion === 'v2' && !(storyboard.ai_sticker_stats && storyboard.ai_sticker_stats.generated > 0) && renderGemKey) {
+      if (visualVersion === 'v2' && !(storyboard.ai_sticker_stats && storyboard.ai_sticker_stats.generated >= 6)) {
         await aiStickerGenerator.generateStickersForStoryboard(storyboard, {
           apiKey: renderGemKey,
           stickersDir: path.join(JOBS_ROOT, 'storyboards', `${stamp}_${channel}_stickers`),
           maxItems: 9,
-          concurrency: 3
+          patientMode: true
         });
       }
-      if (visualVersion === 'v2' && !(storyboard.ai_sticker_stats && storyboard.ai_sticker_stats.generated >= 4) && !(storyboard.ai_svg_stats && storyboard.ai_svg_stats.generated > 0) && renderGemKey) {
-        await aiSvgGenerator.generateCustomSvgsForStoryboard(storyboard, {
-          apiKey: renderGemKey,
-          askJson: documentaryFactory.askGeminiJson,
-          maxItems: 10
-        });
+      if (visualVersion === 'v2' && renderGemKey) {
+        const hasMissingArt = (storyboard.blocks || []).some((b) =>
+          (b && Array.isArray(b.instant_visuals) ? b.instant_visuals.slice(0, 2) : [])
+            .some((c) => c && !c.sticker_data_uri && !(c.svg_spec && Array.isArray(c.svg_spec.layers) && c.svg_spec.layers.length >= 2))
+        );
+        if (hasMissingArt) {
+          await aiSvgGenerator.generateCustomSvgsForStoryboard(storyboard, {
+            apiKey: renderGemKey,
+            askJson: documentaryFactory.askGeminiJson,
+            maxItems: 10
+          });
+        }
       }
       renderRes = await remotionRenderer.renderRemotionStoryboard({
         storyboard,
