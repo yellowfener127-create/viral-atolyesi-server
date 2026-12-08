@@ -15,6 +15,8 @@ const variationLib = require('./documentary-variation');
 const sceneAnimator = require('./local-scene-animator');
 const vectorCardAnimator = require('./vector-card-animator');
 const visualStoryboard = require('./visual-storyboard');
+const aiSvgGenerator = require('./ai-svg-generator');
+const aiStickerGenerator = require('./ai-sticker-generator');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
@@ -919,6 +921,31 @@ async function produceRecipe(opts, config, deps) {
   let renderedFullStoryboard = false;
   if (isRemotionRender) {
     try {
+      // 1. Öncelik: Gemini Image ile her sahneye özel şeffaf PNG editoryal vektör çıkartmalar (sticker) üret!
+      if (builtStoryboard && isRemotionV2 && !(builtStoryboard.ai_sticker_stats && builtStoryboard.ai_sticker_stats.generated > 0) && opts.geminiKey) {
+        const stickerStats = await aiStickerGenerator.generateStickersForStoryboard(builtStoryboard, {
+          apiKey: opts.geminiKey,
+          stickersDir: path.join(dir, 'stickers'),
+          ffmpegPath: ffmpegBin,
+          maxItems: 9,
+          concurrency: 3
+        });
+        if (stickerStats && stickerStats.generated > 0) {
+          console.log(`[belgesel] AI şeffaf vektör çıkartma üretildi (${stickerStats.generated}/${stickerStats.requested} özgün çizim)`);
+        }
+      }
+      // 2. Öncelik (Yedek): Görsel üretici erişilemezse veya eksik öge kaldıysa SVG motoruyla tamamla
+      if (builtStoryboard && !(builtStoryboard.ai_sticker_stats && builtStoryboard.ai_sticker_stats.generated >= 4) && !(builtStoryboard.ai_svg_stats && builtStoryboard.ai_svg_stats.generated > 0) && opts.geminiKey && deps.askGeminiJson) {
+        const svgStats = await aiSvgGenerator.generateCustomSvgsForStoryboard(builtStoryboard, {
+          apiKey: opts.geminiKey,
+          askJson: deps.askGeminiJson,
+          maxItems: 10
+        });
+        if (svgStats && svgStats.generated > 0) {
+          visualStoryboard.saveVisualStoryboard(dir, builtStoryboard);
+          console.log(`[belgesel] AI özel animasyonlu SVG üretildi (${svgStats.generated}/${svgStats.requested} benzersiz öge)`);
+        }
+      }
       const remRes = await remotionRenderer.renderRemotionStoryboard({
         storyboard: builtStoryboard,
         sceneAudio,

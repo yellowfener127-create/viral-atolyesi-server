@@ -259,13 +259,16 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
           <circle cx={px} cy={py} r="9.5" fill={hlBg} opacity="0.96" />
         </>
       )}
-      {Boolean(relationLabel) && drawPop > 0.65 && (
-        (legacyFonts || isHorizontalAdjacent || isVerticalStacked) ? (
+      {Boolean(relationLabel) && drawPop > 0.65 && (() => {
+        const cleanLabel = clampMaxTwoWords(relationLabel).toUpperCase().slice(0, 14);
+        const compactW = Math.max(156, Math.min(284, Math.round(cleanLabel.length * 14.5 + 42)));
+        const largeW = Math.max(336, Math.min(460, Math.round(cleanLabel.length * 26 + 56)));
+        return (legacyFonts || isHorizontalAdjacent || isVerticalStacked) ? (
           <g transform={`translate(${pillX.toFixed(1)}, ${pillY.toFixed(1)})`}>
             <rect
-              x="-78"
+              x={(-compactW / 2).toFixed(1)}
               y="-20"
-              width="156"
+              width={compactW}
               height="40"
               rx="20"
               fill={isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)'}
@@ -281,15 +284,15 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
               fontWeight="900"
               fontFamily="'Segoe UI', Arial, sans-serif"
             >
-              {clampMaxTwoWords(relationLabel).toUpperCase()}
+              {cleanLabel}
             </text>
           </g>
         ) : (
           <g transform={`translate(${pillX.toFixed(1)}, ${pillY.toFixed(1)})`}>
             <rect
-              x="-168"
+              x={(-largeW / 2).toFixed(1)}
               y="-36"
-              width="336"
+              width={largeW}
               height="72"
               rx="36"
               fill={isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)'}
@@ -305,11 +308,11 @@ const PersistentCausalArrow = ({ fromRect, toRect, drawPop, t, accent, hlBg, rel
               fontWeight="900"
               fontFamily="'Segoe UI', Arial, sans-serif"
             >
-              {clampMaxTwoWords(relationLabel).toUpperCase()}
+              {cleanLabel}
             </text>
           </g>
-        )
-      )}
+        );
+      })()}
     </g>
   );
 };
@@ -905,6 +908,8 @@ export const InstantVisualScene = ({
                 return (
                   <IllustrationMotif
                     motif={effectiveHookMotif}
+                    stickerDataUri={(activeCue && activeCue.sticker_data_uri) || block.hook_sticker_data_uri || null}
+                    svgSpec={(activeCue && activeCue.svg_spec) || block.hook_svg_spec || null}
                     frame={frame}
                     fps={fps}
                     accent={accent}
@@ -1241,6 +1246,8 @@ export const InstantVisualScene = ({
                   <div style={{ width: '98%', height: '98%', paddingBottom: node.callout_text ? 62 : 0, boxSizing: 'border-box', position: 'relative', zIndex: 2 }}>
                     <IllustrationMotif
                       motif={node.visual_subject}
+                      stickerDataUri={node.sticker_data_uri || null}
+                      svgSpec={node.svg_spec || null}
                       frame={frame}
                       fps={fps}
                       accent={nodeAccent}
@@ -1299,7 +1306,7 @@ export const InstantVisualScene = ({
                         backgroundColor: isCurrent ? hlBg : (isDark ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.96)'),
                         color: isCurrent ? hlText : textColor,
                         border: isCurrent ? 'none' : `3px solid ${nodeAccent}88`,
-                        fontSize: fitLineFontPx(clampMaxTwoWords(node.callout_text), Math.max(220, nodeRect.width - 56), MIN_CANVAS_LABEL_FONT_PX, 26),
+                        fontSize: fitLineFontPx(clampMaxTwoWords(node.callout_text), Math.max(190, nodeRect.width - 84), 32, 22),
                         fontWeight: 900,
                         letterSpacing: '0.04em',
                         textTransform: 'uppercase',

@@ -32,6 +32,8 @@ const compilationMixer = require('./compilation-mixer');
 const voiceInjector = require('./voice-injector');
 const documentaryFactory = require('./documentary-factory');
 const visualStoryboard = require('./visual-storyboard');
+const aiSvgGenerator = require('./ai-svg-generator');
+const aiStickerGenerator = require('./ai-sticker-generator');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
@@ -3097,6 +3099,22 @@ app.post('/api/render-remotion', async (req, res) => {
     try {
       const rawVer = String(body.visual_version || body.visualVersion || body.render_mode || body.renderMode || storyboard.visual_style || 'v1').trim().toLowerCase();
       const visualVersion = (rawVer === 'v2' || rawVer === 'remotion_v2' || rawVer === 'v2_instant') ? 'v2' : 'v1';
+      const renderGemKey = String(body.gemini_api_key || body.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
+      if (visualVersion === 'v2' && !(storyboard.ai_sticker_stats && storyboard.ai_sticker_stats.generated > 0) && renderGemKey) {
+        await aiStickerGenerator.generateStickersForStoryboard(storyboard, {
+          apiKey: renderGemKey,
+          stickersDir: path.join(JOBS_ROOT, 'storyboards', `${stamp}_${channel}_stickers`),
+          maxItems: 9,
+          concurrency: 3
+        });
+      }
+      if (visualVersion === 'v2' && !(storyboard.ai_sticker_stats && storyboard.ai_sticker_stats.generated >= 4) && !(storyboard.ai_svg_stats && storyboard.ai_svg_stats.generated > 0) && renderGemKey) {
+        await aiSvgGenerator.generateCustomSvgsForStoryboard(storyboard, {
+          apiKey: renderGemKey,
+          askJson: documentaryFactory.askGeminiJson,
+          maxItems: 10
+        });
+      }
       renderRes = await remotionRenderer.renderRemotionStoryboard({
         storyboard,
         sceneAudio,

@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const artDirector = require('./art-director');
+const aiSvgGenerator = require('./ai-svg-generator');
 
 const VISUAL_COOLDOWN_VIDEOS = artDirector.VISUAL_COOLDOWN_VIDEOS || 15;
 
@@ -883,7 +884,7 @@ function fallbackBlockDetail(ctx, visualTheme, block, prevDetail) {
     },
     elements,
     text_layers: {
-      top_text: `SAHNE ${block.index + 1}`,
+      top_text: ctx.lang === 'tr' ? `SAHNE ${block.index + 1}` : `SCENE ${block.index + 1}`,
       body_text: shortBody,
       bottom_text: hlWords.join(' · '),
       spoken_line: block.spoken_segment
@@ -1955,6 +1956,12 @@ function enforceTopicVisualCoherence(storyboard, topicOverride, narrationOverrid
     for (let ci = 0; ci < blk.instant_visuals.length; ci++) {
       const cue = blk.instant_visuals[ci];
       if (!cue) continue;
+      // Gemini'nin doğrudan çizdiği özgün sticker veya animasyonlu SVG sahnesi varsa ASLA eski sabit ikonlarla ezme!
+      if (cue.sticker_data_uri || (cue.svg_spec && Array.isArray(cue.svg_spec.layers) && cue.svg_spec.layers.length >= 2)) {
+        if (usedInVideo && cue.visual_subject) usedInVideo.add(sanitizeFreeSubject(cue.visual_subject));
+        prevSub = cue.visual_subject || prevSub;
+        continue;
+      }
       const phrase = String(cue.trigger_phrase || blockSpoken);
       const isOffTopic = Boolean(cue.visual_subject && isSubjectOffTopicForDomain(cue.visual_subject, `${phrase} ${blockSpoken}`, `${blockVisualHint} ${blockSpoken} ${fullContext}`));
       const isCooldownBanned = Boolean(bannedSet && cue.visual_subject && bannedSet.has(sanitizeFreeSubject(cue.visual_subject)));
@@ -2271,6 +2278,20 @@ async function generateVisualStoryboard(opts) {
     bannedVisualSet,
     usedInVideoSet
   });
+  // Pass 3 (Özgün Animasyonlu Vektör Çizeri):
+  // Gemini API anahtarı varsa, sabit ikon kütüphanesine düşmeden bu videonun her sahnesi için
+  // 7-10 adet tamamen özgün, çok katmanlı, 30fps animasyonlu vektör sahnesi (svg_spec) üret!
+  if (apiKey && askJson && options.generateCustomSvgs !== false) {
+    try {
+      await aiSvgGenerator.generateCustomSvgsForStoryboard(storyboard, {
+        apiKey,
+        askJson,
+        maxItems: 10
+      });
+    } catch (svgErr) {
+      console.warn(`[visual-storyboard] AI SVG pass skipped: ${String(svgErr && svgErr.message || svgErr).slice(0, 120)}`);
+    }
+  }
   const preRenderCheck = validatePreRenderStoryboard(storyboard);
   storyboard.coherence_repairs = coherence.repairs;
   storyboard.pre_render_check = preRenderCheck;

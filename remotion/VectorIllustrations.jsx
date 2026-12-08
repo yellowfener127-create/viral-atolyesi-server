@@ -4289,7 +4289,324 @@ const DynamicTopicVisualSvg = ({ motif, visualGoal = '', subjectLabel = '', spok
   );
 };
 
-export const IllustrationMotif = ({ motif, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true }) => {
+/**
+ * AI Custom Animated SVG Renderer (Sınırsız Özgün 30fps Vektör Sahne Motoru).
+ * Gemini'nin sahneye özel ürettiği yapılandırılmış `svg_spec` katmanlarını
+ * Remotion spring() ve akıcı 30fps döngü animasyonlarıyla canlı çizer.
+ */
+export const CustomAnimatedSvg = ({ spec, frame, fps, accent = '#10B981', secondary = '#38BDF8', isDark = true }) => {
+  if (!spec || !Array.isArray(spec.layers) || !spec.layers.length) return null;
+  const safeFps = Math.max(24, Number(fps) || 30);
+  const t = Math.max(0, Number(frame) || 0) / safeFps;
+  const viewBox = typeof spec.viewBox === 'string' && spec.viewBox.trim() ? spec.viewBox.trim() : '0 0 380 280';
+
+  const renderShape = (sh, idx, isDrawAnim, drawProgress) => {
+    if (!sh || typeof sh !== 'object') return null;
+    const tag = String(sh.tag || '').toLowerCase();
+    const common = {
+      key: idx,
+      fill: sh.fill !== undefined ? sh.fill : (tag === 'line' || tag === 'polyline' ? 'none' : '#FFFFFF'),
+      stroke: sh.stroke !== undefined ? sh.stroke : (tag === 'text' ? 'none' : '#1E293B'),
+      strokeWidth: Number.isFinite(Number(sh.strokeWidth)) ? Number(sh.strokeWidth) : (tag === 'text' ? 0 : 3.5),
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+      opacity: Number.isFinite(Number(sh.opacity)) ? Number(sh.opacity) : 1
+    };
+    if (sh.strokeDasharray) common.strokeDasharray = String(sh.strokeDasharray);
+    if (isDrawAnim && (tag === 'path' || tag === 'line' || tag === 'polyline' || tag === 'circle' || tag === 'rect')) {
+      const dashLen = 680;
+      common.strokeDasharray = `${dashLen}`;
+      common.strokeDashoffset = Math.max(0, dashLen * (1 - Math.min(1, drawProgress)));
+    }
+    if (Number.isFinite(Number(sh.rotate)) && Number(sh.rotate) !== 0) {
+      const rx = Number.isFinite(Number(sh.cx)) ? Number(sh.cx) : (Number.isFinite(Number(sh.x)) ? Number(sh.x) + (Number(sh.width) || 0) * 0.5 : 190);
+      const ry = Number.isFinite(Number(sh.cy)) ? Number(sh.cy) : (Number.isFinite(Number(sh.y)) ? Number(sh.y) + (Number(sh.height) || 0) * 0.5 : 140);
+      common.transform = `rotate(${Number(sh.rotate).toFixed(2)} ${rx.toFixed(1)} ${ry.toFixed(1)})`;
+    }
+
+    if (tag === 'rect') {
+      return (
+        <rect
+          {...common}
+          x={Number(sh.x) || 0}
+          y={Number(sh.y) || 0}
+          width={Math.max(1, Number(sh.width) || 20)}
+          height={Math.max(1, Number(sh.height) || 20)}
+          rx={Number(sh.rx) || 0}
+        />
+      );
+    }
+    if (tag === 'circle') {
+      return (
+        <circle
+          {...common}
+          cx={Number(sh.cx) || 190}
+          cy={Number(sh.cy) || 140}
+          r={Math.max(1, Number(sh.r) || 16)}
+        />
+      );
+    }
+    if (tag === 'ellipse') {
+      return (
+        <ellipse
+          {...common}
+          cx={Number(sh.cx) || 190}
+          cy={Number(sh.cy) || 140}
+          rx={Math.max(1, Number(sh.rx) || 24)}
+          ry={Math.max(1, Number(sh.ry) || 16)}
+        />
+      );
+    }
+    if (tag === 'line') {
+      return (
+        <line
+          {...common}
+          fill="none"
+          x1={Number(sh.x1) || 0}
+          y1={Number(sh.y1) || 0}
+          x2={Number(sh.x2) || 100}
+          y2={Number(sh.y2) || 100}
+        />
+      );
+    }
+    if (tag === 'path' && sh.d) {
+      return <path {...common} d={String(sh.d)} />;
+    }
+    if (tag === 'polygon' && sh.points) {
+      return <polygon {...common} points={String(sh.points)} />;
+    }
+    if (tag === 'polyline' && sh.points) {
+      return <polyline {...common} fill="none" points={String(sh.points)} />;
+    }
+    if (tag === 'text' && sh.text) {
+      return (
+        <text
+          key={idx}
+          x={Number(sh.x) || 190}
+          y={Number(sh.y) || 145}
+          textAnchor={sh.anchor || 'middle'}
+          fill={sh.fill || (isDark ? '#F8FAFC' : '#1E293B')}
+          fontSize={Number(sh.fontSize) || 18}
+          fontWeight={Number(sh.fontWeight) || 900}
+          fontFamily="'Inter', 'Segoe UI', Arial, sans-serif"
+          opacity={common.opacity}
+          transform={common.transform}
+        >
+          {String(sh.text)}
+        </text>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <svg viewBox={viewBox} width="100%" height="100%" style={{ overflow: 'visible' }}>
+      {spec.layers.map((layer, lIdx) => {
+        if (!layer || !Array.isArray(layer.shapes) || !layer.shapes.length) return null;
+        const anim = String(layer.anim || 'pop').toLowerCase();
+        const delaySec = Math.max(0, Number(layer.delay) || 0);
+        const delayFrames = Math.round(delaySec * safeFps);
+        const localF = Math.max(0, (Number(frame) || 0) - delayFrames);
+        const localT = localF / safeFps;
+        const speed = Math.max(0.25, Number(layer.speed) || 1.0);
+        const amp = Number.isFinite(Number(layer.amp)) ? Number(layer.amp) : 10;
+        const cx = Number.isFinite(Number(layer.cx)) ? Number(layer.cx) : 190;
+        const cy = Number.isFinite(Number(layer.cy)) ? Number(layer.cy) : 140;
+
+        const enter = anim === 'none'
+          ? 1
+          : spring({ frame: localF, fps: safeFps, config: { damping: 14, stiffness: 180 } });
+
+        let tx = 0;
+        let ty = 0;
+        let sx = 1;
+        let sy = 1;
+        let rot = 0;
+        let layerOp = anim === 'none' ? 1 : Math.min(1, enter * 1.35);
+        const isDraw = anim === 'draw';
+
+        if (anim === 'pop') {
+          const s = 0.25 + 0.75 * enter;
+          sx = s;
+          sy = s;
+        } else if (anim === 'float') {
+          const s = 0.72 + 0.28 * enter;
+          sx = s;
+          sy = s;
+          ty = Math.sin(localT * 2.4 * speed + lIdx * 0.9) * Math.min(18, Math.max(4, amp));
+        } else if (anim === 'sway') {
+          const s = 0.78 + 0.22 * enter;
+          sx = s;
+          sy = s;
+          tx = Math.sin(localT * 2.1 * speed + lIdx * 0.8) * Math.min(20, Math.max(4, amp));
+        } else if (anim === 'slide_left') {
+          tx = (1 - enter) * Math.max(16, amp);
+          ty = Math.sin(t * 1.9 + lIdx) * 2.2;
+        } else if (anim === 'slide_right') {
+          tx = -(1 - enter) * Math.max(16, amp);
+          ty = Math.sin(t * 1.9 + lIdx) * 2.2;
+        } else if (anim === 'slide_up') {
+          ty = (1 - enter) * Math.max(16, amp);
+        } else if (anim === 'slide_down') {
+          ty = -(1 - enter) * Math.max(16, amp);
+        } else if (anim === 'pulse') {
+          const p = 1 + Math.sin(localT * 3.8 * speed + lIdx) * (Math.min(18, Math.max(4, amp)) / 100);
+          const s = (0.65 + 0.35 * enter) * p;
+          sx = s;
+          sy = s;
+        } else if (anim === 'spin') {
+          const s = 0.65 + 0.35 * enter;
+          sx = s;
+          sy = s;
+          rot = localT * 64 * speed;
+        } else if (anim === 'swing') {
+          const s = 0.75 + 0.25 * enter;
+          sx = s;
+          sy = s;
+          rot = Math.sin(localT * 3.1 * speed + lIdx * 0.7) * Math.min(35, Math.max(6, amp));
+        } else if (anim === 'blink') {
+          const s = 0.78 + 0.22 * enter;
+          sx = s;
+          sy = s;
+          layerOp = Math.min(1, enter * 1.3) * (0.36 + 0.64 * (0.5 + 0.5 * Math.sin(localT * 4.8 * speed + lIdx * 1.1)));
+        } else if (anim === 'fill_x') {
+          sx = Math.max(0.04, enter);
+          sy = 1;
+        } else if (anim === 'fill_y') {
+          sx = 1;
+          sy = Math.max(0.04, enter);
+        } else if (anim === 'bounce') {
+          const s = 0.7 + 0.3 * enter;
+          sx = s;
+          sy = s;
+          ty = -Math.abs(Math.sin(localT * 3.6 * speed + lIdx * 0.6)) * Math.min(20, Math.max(5, amp));
+        }
+
+        const transform = `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${rot.toFixed(2)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(${(-cx).toFixed(1)} ${(-cy).toFixed(1)})`;
+        const drawProg = isDraw ? Math.min(1, localT / Math.max(0.32, 0.55 / speed)) : 1;
+
+        return (
+          <g key={layer.id || lIdx} transform={transform} opacity={layerOp.toFixed(3)}>
+            {layer.shapes.map((sh, sIdx) => renderShape(sh, sIdx, isDraw, drawProg))}
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+/**
+ * AI Studio Sticker Renderer (Şeffaf PNG Çıkartma + 30fps Remotion Canlı Hareket & Efekt Katmanı).
+ * Gemini Image tarafından üretilip kenar flood-fill ile %100 şeffaf yapılan editoryal
+ * vektör çıkartmaları yaylı giriş, yumuşak yüzme/salınım, hafif nefes alma ve canlı
+ * mikro parıltı/dalga katmanlarıyla 30fps sahnede canlandırır.
+ */
+export const AnimatedStickerArt = ({
+  src,
+  frame,
+  fps,
+  accent = '#10B981',
+  secondary = '#38BDF8',
+  action = 'tap_ripple',
+  isDark = true
+}) => {
+  if (!src) return null;
+  const safeFps = Math.max(24, Number(fps) || 30);
+  const f = Math.max(0, Number(frame) || 0);
+  const t = f / safeFps;
+  const pop = spring({ frame: f, fps: safeFps, config: { damping: 13, stiffness: 175 } });
+
+  // Canlı, organik, 30fps hareket: asla donuk statik resim gibi durmaz!
+  const bobY = Math.sin(t * 2.2) * 7.5;
+  const swayX = Math.cos(t * 1.45) * 4.0;
+  const tiltDeg = action === 'compare_tilt'
+    ? Math.sin(t * 2.4) * 4.2
+    : Math.sin(t * 1.8) * 2.2;
+  const breathe = 1 + Math.sin(t * 2.8) * 0.024;
+  const entryScale = 0.72 + 0.28 * pop;
+  const entryY = (1 - pop) * 24;
+  const ringR = 110 + ((t * 52) % 68);
+  const ringOp = Math.max(0, 0.32 * (1 - (((t * 52) % 68) / 68)));
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'visible'
+      }}
+    >
+      {/* Arkada zarif canlı halka ve mikro parıltı hareketi */}
+      <svg
+        viewBox="0 0 380 280"
+        width="100%"
+        height="100%"
+        style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' }}
+      >
+        <circle
+          cx="190"
+          cy="140"
+          r={ringR.toFixed(1)}
+          fill="none"
+          stroke={accent}
+          strokeWidth="3"
+          opacity={ringOp.toFixed(3)}
+        />
+        <circle
+          cx={(74 + Math.sin(t * 2.1) * 8).toFixed(1)}
+          cy={(62 + Math.cos(t * 2.3) * 8).toFixed(1)}
+          r="5.5"
+          fill={accent}
+          opacity={(0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * 4.0))).toFixed(3)}
+        />
+        <circle
+          cx={(312 + Math.cos(t * 1.9) * 8).toFixed(1)}
+          cy={(78 + Math.sin(t * 2.4) * 8).toFixed(1)}
+          r="4.5"
+          fill={secondary}
+          opacity={(0.35 + 0.45 * (0.5 + 0.5 * Math.cos(t * 3.6))).toFixed(3)}
+        />
+        <circle
+          cx={(300 + Math.sin(t * 2.5) * 6).toFixed(1)}
+          cy={(226 + Math.cos(t * 2.0) * 6).toFixed(1)}
+          r="5"
+          fill="#F59E0B"
+          opacity={(0.30 + 0.45 * (0.5 + 0.5 * Math.sin(t * 4.4 + 1.2))).toFixed(3)}
+        />
+      </svg>
+
+      {/* Şeffaf PNG çıkartmanın kendisi — silüet gölgeli ve akıcı 30fps hareketli */}
+      <img
+        src={src}
+        alt=""
+        style={{
+          maxWidth: '94%',
+          maxHeight: '94%',
+          objectFit: 'contain',
+          position: 'relative',
+          zIndex: 2,
+          filter: isDark
+            ? 'drop-shadow(0 18px 26px rgba(2, 6, 23, 0.58))'
+            : 'drop-shadow(0 14px 20px rgba(15, 23, 42, 0.22))',
+          transform: `translate3d(${swayX.toFixed(2)}px, ${(bobY + entryY).toFixed(2)}px, 0) scale(${(entryScale * breathe).toFixed(4)}) rotate(${tiltDeg.toFixed(2)}deg)`,
+          opacity: Math.min(1, pop * 1.3)
+        }}
+      />
+    </div>
+  );
+};
+
+export const IllustrationMotif = ({ motif, stickerDataUri = null, svgSpec = null, frame, fps, accent, secondary, emotion = 'curious', pose = 'point_side', characterVariant = 'long_hair_glasses', statNumber = null, visualGoal = '', subjectLabel = '', spokenLine = '', bodyText = '', highlightWords = [], activeStageIndex = null, totalStages = 1, triggerPhrase = '', durationInFrames = 120, contrastFrame = null, isLastBlock = false, cardType = 'diagram_stage', blockIndex = 0, isDark = true }) => {
+  if (stickerDataUri && motif !== 'character') {
+    return <AnimatedStickerArt src={stickerDataUri} frame={frame} fps={fps} accent={accent} secondary={secondary} isDark={isDark} />;
+  }
+  if (svgSpec && Array.isArray(svgSpec.layers) && svgSpec.layers.length > 0 && motif !== 'character') {
+    return <CustomAnimatedSvg spec={svgSpec} frame={frame} fps={fps} accent={accent} secondary={secondary} isDark={isDark} />;
+  }
   switch (motif) {
     case 'scent_wave_aroma':
       return <ScentWaveAromaSvg frame={frame} fps={fps} accent={accent} secondary={secondary} />;

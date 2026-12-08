@@ -615,8 +615,10 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
   // Tek bir ikonun 4-5 sn boyunca hareketsiz kalmasını engelle: her ~2.2 sn'de anlamlı görsel geçiş sağla
   // Gemini senaryosu varsa ASLA sabit pusula/terazi/prizma/kum saati/dişli/göz havuzundan ikon enjekte etme,
   // aynı görsel aileyi (ör. 3 konuşma balonu) çoğaltma ve eklenen vuruşları KONUŞMA SIRASINA göre yerleştir!
+  const hasBespokeCustomSvgs = workingCues.some((c) => c && Boolean(c.sticker_data_uri)) ||
+    workingCues.filter((c) => c && c.svg_spec && Array.isArray(c.svg_spec.layers) && c.svg_spec.layers.length >= 2).length >= 2;
   const neededForStaticLimit = tempoPacingOn ? Math.ceil(durSec / 2.2) : 0;
-  if (tempoPacingOn && workingCues.length < neededForStaticLimit) {
+  if (tempoPacingOn && !hasBespokeCustomSvgs && workingCues.length < neededForStaticLimit) {
     const targetCount = Math.min(maxCuesForDur, neededForStaticLimit);
     const extraNeeded = targetCount - workingCues.length;
     const wordsAll = (tokList.map((t) => t.word).join(' ') || options.bodyText || '').split(/\s+/).filter(Boolean);
@@ -809,8 +811,14 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
     const exitFrame = idx === count - 1 ? totalF : starts[idx + 1];
     const cuePhrase = String(cue.trigger_phrase || options.bodyText || '');
     const blockPhraseCtx = `${cuePhrase} ${options.bodyText || ''}`.trim();
+    const hasCustomSticker = Boolean(cue.sticker_data_uri && typeof cue.sticker_data_uri === 'string');
+    const hasCustomSvgSpec = Boolean(cue.svg_spec && Array.isArray(cue.svg_spec.layers) && cue.svg_spec.layers.length >= 2);
+    const hasBespokeArt = hasCustomSticker || hasCustomSvgSpec;
     let subject = String(cue.visual_subject || '').trim().toLowerCase();
-    if (!subject || subject === 'smart_emblem' || subject === 'character' || visualStoryboard.isSubjectOffTopicForDomain(subject, blockPhraseCtx, topicContext)) {
+    if (hasBespokeArt && !subject) {
+      subject = String((cue.svg_spec && cue.svg_spec.id) || `custom_art_${options.blockIndex || 0}_${idx}`);
+    }
+    if (!hasBespokeArt && (!subject || subject === 'smart_emblem' || subject === 'character' || visualStoryboard.isSubjectOffTopicForDomain(subject, blockPhraseCtx, topicContext))) {
       const candidatePrimary = (idx === 0 ? options.primaryMotif : options.secondaryMotif) || '';
       if (candidatePrimary && !visualStoryboard.isSubjectOffTopicForDomain(candidatePrimary, blockPhraseCtx, topicContext)) {
         subject = candidatePrimary;
@@ -852,7 +860,7 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
         combinedUsed,
         bannedVisualSet
       );
-    } else if (isBannedIn15 || blockUsedSubjects.has(subject) || subject === prevSubject || globalSeen.has(subject)) {
+    } else if (!hasBespokeArt && (isBannedIn15 || blockUsedSubjects.has(subject) || subject === prevSubject || globalSeen.has(subject))) {
       // 15 video yasağı + aynı video içinde sıfır tekrar kuralı (render motoru kesin engeli)
       const combinedUsed = new Set([...globalSeen, ...blockUsedSubjects]);
       if (isGeminiDirected) {
@@ -918,9 +926,11 @@ function buildInstantVisualTimeline(rawInstantVisuals, tokens, durationInFrames,
       enterFrame,
       exitFrame,
       trigger_phrase: String(cue.trigger_phrase || '').trim(),
-      visual_type: visualType,
+      visual_type: hasBespokeArt ? 'svg_metaphor' : visualType,
       visual_subject: subject,
-      data: visualData,
+      sticker_data_uri: hasCustomSticker ? cue.sticker_data_uri : null,
+      svg_spec: hasCustomSvgSpec ? cue.svg_spec : null,
+      data: hasBespokeArt ? null : visualData,
       container_style: String(cue.container_style || (idx % 2 === 0 ? 'free_floating' : 'subtle_halo')),
       action: cueAction,
       position: visualType !== 'svg_metaphor' ? 'center_hero' : position,
@@ -1687,13 +1697,20 @@ function buildRemotionProps(storyboard, opts) {
       character_mode: characterConfig.mode,
       hero_word: heroWord,
       hook_visual: hookVisual,
+      hook_sticker_data_uri: idx === 0 ? (alignedSb.hook_sticker_data_uri || storyboard.hook_sticker_data_uri || (instantVisuals[0] && instantVisuals[0].sticker_data_uri) || null) : null,
+      hook_svg_spec: idx === 0 ? (alignedSb.hook_svg_spec || storyboard.hook_svg_spec || (instantVisuals[0] && instantVisuals[0].svg_spec) || null) : null,
       hook_mode: hookMode,
       hook_text: hookSentence,
       hook_window_frames: hookWindowFrames,
       hook_contrast_frame: contrastFrame,
       tempo_pacing_enabled: tempoPacingOn,
       data_visuals_enabled: dataVisualsOn,
-      multi_node_stage: Boolean(b.multi_node_stage === true || origBlock.multi_node_stage === true || instantVisuals.some((iv) => iv && (iv.dock_on_context === true || iv.dock_anchor_index != null))),
+      multi_node_stage: Boolean(
+        b.multi_node_stage === true ||
+        origBlock.multi_node_stage === true ||
+        instantVisuals.filter((iv) => iv && (iv.sticker_data_uri || iv.svg_spec)).length >= 2 ||
+        instantVisuals.some((iv) => iv && (iv.dock_on_context === true || iv.dock_anchor_index != null))
+      ),
       highlight_style: (useStoryboardTheme && emp.style) ? emp.style : (theme.highlight_style || emp.style || 'pill_accent'),
       tokens,
       phraseChunks,
