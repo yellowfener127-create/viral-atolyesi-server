@@ -175,13 +175,16 @@ function stripCodeFences(raw) {
   return s;
 }
 
-function validateSceneSnippetSafety(code, sceneIndex) {
+function validateSceneSnippetSafety(code, sceneIndex, visualStyle = 'storybook_pastel') {
   const errors = [];
   const src = String(code || '');
   const fnName = `Scene${sceneIndex}`;
   if (src.length < 250) errors.push(`${fnName} is too short (< 250 chars).`);
   if (!new RegExp(`(?:const|function)\\s+${fnName}\\b`).test(src)) {
     errors.push(`Missing required \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => ...\` definition.`);
+  }
+  if (visualStyle === 'whatif_front_cartoon' && !/<FrontCartoonPuppet\b/.test(src)) {
+    errors.push(`${fnName} MUST render <FrontCartoonPuppet /> as the hero character — NEVER draw custom human bodies/arms manually!`);
   }
   const forbidden = [
     { re: /\brequire\s*\(/, msg: 'Forbidden require()' },
@@ -204,9 +207,10 @@ function assembleGeneratedSceneSlot(sceneSnippets) {
     "import React from 'react';",
     "import { interpolate, spring } from 'remotion';",
     "import { PuppetCharacter } from './PuppetCharacter.jsx';",
+    "import { FrontCartoonPuppet } from './FrontCartoonPuppet.jsx';",
     "import { ClashSparks, STORY_GROUND_Y } from './ParametricSets.jsx';",
     '',
-    'const INK = "#4A3B32";',
+    'const INK = "#261D1A";',
     '',
     ...sceneSnippets.map((snippet, idx) => `// ================= SCENE ${idx} =================\n${snippet.trim()}\n`),
     `export const SCENE_RENDERERS = [${names.join(', ')}];`,
@@ -214,8 +218,40 @@ function assembleGeneratedSceneSlot(sceneSnippets) {
   ].join('\n');
 }
 
-function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneText, allScenesSummary }) {
+function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneText, allScenesSummary, visualStyle = 'storybook_pastel' }) {
   const fnName = `Scene${sceneIndex}`;
+  if (visualStyle === 'whatif_front_cartoon') {
+    return [
+      `You are a viral 2D Cartoon Short-Film Director crafting ONE cinematic SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "What If?" story video (exact visual charm of warm cinematic front-facing 2D cartoons with expressive big-eyed characters, moody lamp cones, fairy lights, glowing phone screens, and rich atmospheric rooms).`,
+      '',
+      `WHAT-IF TOPIC: ${topic}`,
+      fact ? `STORY PREMISE: ${fact}` : '',
+      `FULL 5-SCENE STORY ARC:\n${allScenesSummary}`,
+      '',
+      `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
+      `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
+      '',
+      'EXACT VISUAL & TECHNICAL SPECIFICATION (FOLLOW STRICTLY):',
+      `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix any helper constants with \`S${sceneIndex}_\`).`,
+      '2. Do NOT write `import` or `export` statements — `React`, `interpolate`, `spring`, `FrontCartoonPuppet`, `PuppetCharacter`, `ClashSparks`, `STORY_GROUND_Y` (1520), and `INK` ("#261D1A") are ALREADY in scope!',
+      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` group directly inside the host\'s `1080x1920` SVG.',
+      '4. SIGNATURE CINEMATIC 2D CARTOON STYLE:',
+      '   - Start with a full overscan background rect `x="-180" y="-180" width="1440" height="2280"`.',
+      '   - Use crisp bold dark cartoon outlines `stroke={INK}` (`#261D1A`, `strokeWidth="4.5"` to `5`, `strokeLinecap="round"`, `strokeLinejoin="round"`).',
+      '   - ADD REAL CINEMATIC LIGHTING IN EVERY SCENE! Use SVG `<defs>` with `<linearGradient>` / `<radialGradient>` (prefix every gradient ID with `s' + sceneIndex + '_` so IDs never clash!) for warm conical overhead lamp beams, glowing floating dust motes, night city window glows, soft bokeh fairy string lights, warm golden sunset windows, glowing phone/bank-app screens, or stadium floodlights!',
+      '5. STAR OUR CONSISTENT FRONT-FACING HERO CHARACTER (`<FrontCartoonPuppet />`) — MANDATORY IN EVERY SCENE:',
+      '   - EVERY scene MUST render `<FrontCartoonPuppet x={540} y={1240} scale={1.20} frame={localFrame} fps={fps} outfit="green_jacket" hairStyle="short_brown" ... />` (use `outfit="green_jacket"` consistently across ALL scenes — or a single topic costume like `spider_hero` / `alien_green` / `football_jersey` / `tuxedo_billionaire` across all scenes!). NEVER hand-draw custom human torsos, arms, or legs!',
+      '   - Supported props on `<FrontCartoonPuppet>`: `outfit`, `hairStyle`, `expression` (`neutral|happy|shocked|worried|angry|smirk|closed_happy|crying`), `lookX` (`-1..1`), `lookY` (`-1..1`), `leftArm` & `rightArm` (`down|wave|hold_phone|raise|chest|point_out|cover_mouth`), `phoneText` (max 7 chars like `"+$5M"` or `"BANK"`), `posture` (`standing|seated`), `emote` (`none|sweat|shock_lines|dollar_spark|question`).',
+      '   - ZERO OVERLAP WITH FACE: Keep any floating UI card, incoming call banner, bank balance box, or thought bubble strictly in the UPPER zone `y = 180..540` (well ABOVE the character head, which sits around `y = 740..940` when `y = 1240, scale = 1.2`!). NEVER draw a popup over `y = 650..1150`!',
+      '   - Keep any text inside cards/badges comfortably inside the card width (`fontSize` <= 38 inside 420px card) so numbers NEVER overflow box edges!',
+      '6. CAPTION SAFE ZONE (CRITICAL!):',
+      '   - Captions render at `y = 1315..1520` (lower-middle)! Place character FACES in `y = 420..1120` (upper-middle / center) and keep `y = 1290..1540` as clean floor/table/rug/foreground so the bold white-and-yellow captions NEVER cover any character\'s face!',
+      '7. CONTINUOUS 30FPS MOTION: Animate gently using `t`, `progress`, and safe `spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } })` (drifting dust motes, glowing bokeh pulse, swinging lamp beam, blinking phone notification, animated thought clouds, floating dollar bills or city headlights!).',
+      '8. Keep code concise, super rich, and syntactically valid React JSX (~85-150 lines). Never put unescaped `<` or `>` in JSX text.',
+      '',
+      `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
+    ].filter(Boolean).join('\n');
+  }
   return [
     `You are a master 2D Flat-Vector Cartoon Animator crafting ONE complete SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps storybook short film (exact warm pastel aesthetic of clean hand-drawn 2D parable animations).`,
     '',
@@ -240,8 +276,9 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
   ].filter(Boolean).join('\n');
 }
 
-function buildSingleSceneRepairPrompt({ sceneIndex, sceneText, currentSnippet, defects, codeFix, compileError }) {
+function buildSingleSceneRepairPrompt({ sceneIndex, sceneText, currentSnippet, defects, codeFix, compileError, visualStyle = 'storybook_pastel' }) {
   const fnName = `Scene${sceneIndex}`;
+  const isWhatIf = visualStyle === 'whatif_front_cartoon';
   return [
     `Fix ${fnName} (a Remotion 2D Flat-Vector SVG <g> scene component) cleanly.`,
     `SPOKEN LINE: "${sceneText}"`,
@@ -250,8 +287,10 @@ function buildSingleSceneRepairPrompt({ sceneIndex, sceneText, currentSnippet, d
     codeFix ? `SUGGESTED VISUAL FIX:\n${codeFix}\n` : '',
     'RULES:',
     `- Return ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (no imports, no exports, no outer <svg>).`,
-    '- Keep `y = 0..410` clean sky/space/wall headroom for captions; keep focal art in `y = 440..1760`.',
-    '- Full overscan background rect `x="-180" y="-180" width="1440" height="2280"`, clean `stroke={INK}` (`#4A3B32`) outlines, rich 30fps animation.',
+    isWhatIf
+      ? '- MANDATORY: Use `<FrontCartoonPuppet x={540} y={1240} scale={1.2} outfit="green_jacket" hairStyle="short_brown" frame={localFrame} fps={fps} ... />` for the hero character! NEVER draw custom human bodies, legs, or floating arms manually! Place any popups/cards/thought bubbles strictly ABOVE the head in `y = 180..540`, and keep `y = 1290..1540` clean floor/table for lower-middle captions!'
+      : '- Keep `y = 0..410` clean sky/space/wall headroom for captions; keep focal art in `y = 440..1760`.',
+    '- Full overscan background rect `x="-180" y="-180" width="1440" height="2280"`, clean `stroke={INK}` outlines, rich 30fps animation.',
     '- Prefix any helper constants with `S' + sceneIndex + '_`.',
     '',
     'CURRENT CODE:',
@@ -277,9 +316,9 @@ async function runVertexVisionQa(keyframes, opts = {}) {
       text: [
         'You are a strict 2D Cartoon Animation Art Director auditing rendered 1080x1920 keyframes.',
         'Inspect EACH attached frame carefully for:',
-        '1. Clear, unmistakable, charming pastel flat-vector illustration matching that scene\'s spoken line (#4A3B32 outlines, rich full-bleed background).',
+        '1. Clear, unmistakable, charming 2D cartoon flat-vector illustration matching that scene\'s spoken line (clean dark outlines, rich full-bleed background and atmospheric lighting).',
         '2. ZERO broken/detached limbs, floating disconnected shapes, ugly scribbles, or blank/black frames.',
-        '3. Top captions readable, properly spaced, and NOT overlapping character heads or key objects.',
+        '3. Captions (top or lower-middle) readable, properly spaced, and NOT overlapping any character\'s face or eyes.',
         '4. Balanced mobile 9:16 framing.',
         '',
         'Frames in order:',
@@ -325,6 +364,7 @@ async function generateAndRenderAutonomous2DStory({
   fact = '',
   scenes = [],
   channelLabel = 'EPOCH LAB',
+  visualStyle = 'storybook_pastel',
   lang = 'tr',
   fps = 30,
   jobDir,
@@ -361,10 +401,10 @@ async function generateAndRenderAutonomous2DStory({
   const totalFrames = cursor;
   const allScenesSummary = timedScenes.map((s) => `  - Scene ${s.index + 1}: "${s.text}"`).join('\n');
 
-  const inputProps = { fps, totalFrames, channelLabel, topic, scenes: timedScenes };
+  const inputProps = { fps, totalFrames, channelLabel, visualStyle, topic, scenes: timedScenes };
 
   // STEP 1: Generate all scenes in parallel via Gemini 3.1 Pro (~25-35s total!)
-  console.log(`\n[autonomous-2d] STEP 1: Generating ${timedScenes.length} bespoke 2D scenes in parallel via Gemini 3.1 Pro for "${topic}"...`);
+  console.log(`\n[autonomous-2d] STEP 1: Generating ${timedScenes.length} bespoke 2D scenes (${visualStyle}) in parallel via Gemini 3.1 Pro for "${topic}"...`);
   const sceneSnippets = await Promise.all(
     timedScenes.map(async (sc) => {
       const prompt = buildSingleScenePrompt({
@@ -373,7 +413,8 @@ async function generateAndRenderAutonomous2DStory({
         sceneIndex: sc.index,
         totalScenes: timedScenes.length,
         sceneText: sc.text,
-        allScenesSummary
+        allScenesSummary,
+        visualStyle
       });
       const res = await callGeminiModel({
         parts: [{ text: prompt }],
@@ -405,7 +446,7 @@ async function generateAndRenderAutonomous2DStory({
     for (let cTry = 1; cTry <= 3; cTry++) {
       // Check each snippet safety independently
       for (let i = 0; i < sceneSnippets.length; i++) {
-        const sCheck = validateSceneSnippetSafety(sceneSnippets[i], i);
+        const sCheck = validateSceneSnippetSafety(sceneSnippets[i], i, visualStyle);
         if (!sCheck.ok) {
           console.warn(`[autonomous-2d] Round ${round} Scene ${i} safety fix: ${sCheck.errors.join('; ')}`);
           const rep = await callGeminiModel({
@@ -414,7 +455,8 @@ async function generateAndRenderAutonomous2DStory({
                 sceneIndex: i,
                 sceneText: timedScenes[i].text,
                 currentSnippet: sceneSnippets[i],
-                compileError: sCheck.errors.join('; ')
+                compileError: sCheck.errors.join('; '),
+                visualStyle
               })
             }],
             maxOutputTokens: 8192,
@@ -527,7 +569,8 @@ async function generateAndRenderAutonomous2DStory({
               sceneText: timedScenes[si].text,
               currentSnippet: sceneSnippets[si],
               defects: Array.isArray(f.defects) ? f.defects : [],
-              codeFix: String(f.code_fix || '')
+              codeFix: String(f.code_fix || ''),
+              visualStyle
             })
           }],
           maxOutputTokens: 8192,

@@ -525,6 +525,7 @@ function resolveChannelRecLabel(channel, explicitLabel) {
   if (raw === 'myths_science') return 'MYTHS SCIENCE';
   if (raw === 'myths_history') return 'MYTHS HISTORY';
   if (raw === 'myths' || raw === 'myth' || raw === 'efsaneler') return 'MYTHS LAB';
+  if (raw === 'whatif' || raw === 'what_if' || raw === 'yaoyleolsaydi') return 'WHAT IF LAB';
   return raw.toUpperCase().slice(0, 24) || 'THERAPY LAB';
 }
 

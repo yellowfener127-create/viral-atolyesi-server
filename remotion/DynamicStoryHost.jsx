@@ -4,12 +4,13 @@ import { SCENE_RENDERERS } from './GeneratedSceneSlot.jsx';
 
 const CROSSFADE_FRAMES = 8;
 
-const DynamicTopCaptions = ({ words = [], localFrame = 0, fps = 30 }) => {
+const DynamicTopCaptions = ({ words = [], localFrame = 0, fps = 30, visualStyle = 'storybook_pastel' }) => {
   if (!Array.isArray(words) || !words.length) return null;
   const t = localFrame / fps;
+  const isWhatIf = visualStyle === 'whatif_front_cartoon';
 
-  // Group into crisp 4-5 word chunks (2 lines max, generous word spacing)
-  const chunkSize = 5;
+  // Group into crisp 3-word punchy chunks for What-If style (instagram_DguRY4cxOww.mp4) or 5-word chunks for storybook
+  const chunkSize = isWhatIf ? 3 : 5;
   const chunks = [];
   for (let i = 0; i < words.length; i += chunkSize) {
     const slice = words.slice(i, i + chunkSize);
@@ -30,14 +31,14 @@ const DynamicTopCaptions = ({ words = [], localFrame = 0, fps = 30 }) => {
     <div
       style={{
         position: 'absolute',
-        top: 156,
+        top: isWhatIf ? 1315 : 156,
         left: 64,
         right: 64,
         display: 'flex',
         flexWrap: 'wrap',
         justifyContent: 'center',
         alignItems: 'center',
-        gap: '14px 26px',
+        gap: isWhatIf ? '14px 32px' : '14px 26px',
         zIndex: 20,
         pointerEvents: 'none'
       }}
@@ -50,19 +51,21 @@ const DynamicTopCaptions = ({ words = [], localFrame = 0, fps = 30 }) => {
             key={`${w.word}-${idx}`}
             style={{
               fontFamily: "'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif",
-              fontSize: 58,
+              fontSize: isWhatIf ? 62 : 58,
               fontWeight: 900,
               lineHeight: 1.18,
-              letterSpacing: '-0.01em',
-              color: lit ? '#FBBF24' : '#FFFFFF',
-              WebkitTextStroke: '3.5px #3D2E27',
+              letterSpacing: '0.01em',
+              color: lit ? '#FACC15' : '#FFFFFF',
+              WebkitTextStroke: isWhatIf ? '4px #1E1613' : '3.5px #3D2E27',
               paintOrder: 'stroke fill',
-              textShadow: '0 6px 0 rgba(61, 46, 39, 0.92), 0 12px 24px rgba(30, 20, 15, 0.34)',
-              transform: isSpokenNow ? 'scale(1.06)' : 'scale(1)',
+              textShadow: isWhatIf
+                ? '0 7px 0 rgba(20, 14, 11, 0.96), 0 14px 28px rgba(0, 0, 0, 0.45)'
+                : '0 6px 0 rgba(61, 46, 39, 0.92), 0 12px 24px rgba(30, 20, 15, 0.34)',
+              transform: isSpokenNow ? 'scale(1.05)' : 'scale(1)',
               display: 'inline-block'
             }}
           >
-            {w.word}
+            {String(w.word || '').replace(/—/g, ' — ')}
           </span>
         );
       })}
@@ -130,6 +133,8 @@ export const DynamicStoryVideo = (props) => {
   const cfg = useVideoConfig();
   const fps = (props && Number(props.fps)) || cfg.fps || 30;
   const channelLabel = (props && props.channelLabel) || 'EPOCH LAB';
+  const visualStyle = (props && props.visualStyle) || 'storybook_pastel';
+  const isWhatIf = visualStyle === 'whatif_front_cartoon';
   const scenes = (props && Array.isArray(props.scenes) && props.scenes.length)
     ? props.scenes
     : DEFAULT_DYNAMIC_STORY_PROPS.scenes;
@@ -192,6 +197,7 @@ export const DynamicStoryVideo = (props) => {
         words={activeScene.words || []}
         localFrame={activeLocalFrame}
         fps={fps}
+        visualStyle={visualStyle}
       />
     </AbsoluteFill>
   );
