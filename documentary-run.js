@@ -945,13 +945,13 @@ async function produceRecipe(opts, config, deps) {
               words: aud && Array.isArray(aud.words) && aud.words.length ? aud.words : undefined
             };
           });
-          const channelLabel = remotionRenderer.resolveChannelRecLabel(selected, effectiveNiche) || 'EPOCH LAB';
+          const channelLabel = remotionRenderer.resolveChannelRecLabel(effectiveNiche || selected, opts.channelRecLabel || opts.pageLabel) || 'EPOCH LAB';
           const autoRes = await autonomousStoryCoder.generateAndRenderAutonomous2DStory({
             topic: subject || (plan && plan.title) || '',
             fact: String((plan && plan.fact) || (opts && opts.fact) || '').trim(),
             scenes: autoScenes,
             channelLabel,
-            lang: lang || 'en',
+            lang: language || (opts && opts.lang) || 'en',
             fps: remotionRenderer.FPS || 30,
             jobDir: path.join(dir, 'autonomous_2d'),
             outputVideoPath: joined,
