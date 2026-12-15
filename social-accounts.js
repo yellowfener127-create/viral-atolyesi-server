@@ -343,14 +343,23 @@ function saveChannel(rawKey, patch, options = {}) {
         token: cleanSecret(patch && patch.instagram && patch.instagram.token != null ? patch.instagram.token : existing.instagram.token),
         enabled: patch && patch.instagram && typeof patch.instagram.enabled === 'boolean' ? patch.instagram.enabled : existing.instagram.enabled
       },
-    youtube: {
-      name: cleanText(patch && patch.youtube && patch.youtube.name != null ? patch.youtube.name : existing.youtube.name, 80),
-      channelId: cleanText(patch && patch.youtube && patch.youtube.channelId != null ? patch.youtube.channelId : existing.youtube.channelId, 80),
-      refreshToken: cleanSecret(patch && patch.youtube && patch.youtube.refreshToken != null ? patch.youtube.refreshToken : existing.youtube.refreshToken),
-      clientId: cleanSecret(patch && patch.youtube && patch.youtube.clientId != null ? patch.youtube.clientId : (existing.youtube.clientId || '')),
-      clientSecret: cleanSecret(patch && patch.youtube && patch.youtube.clientSecret != null ? patch.youtube.clientSecret : (existing.youtube.clientSecret || '')),
-      enabled: patch && patch.youtube && typeof patch.youtube.enabled === 'boolean' ? patch.youtube.enabled : existing.youtube.enabled
-    },
+    youtube: (() => {
+      const nextRefresh = cleanSecret(patch && patch.youtube && patch.youtube.refreshToken != null ? patch.youtube.refreshToken : existing.youtube.refreshToken);
+      const hadRefresh = Boolean(existing.youtube && existing.youtube.refreshToken);
+      const requestedEnabled = patch && patch.youtube && typeof patch.youtube.enabled === 'boolean'
+        ? patch.youtube.enabled
+        : existing.youtube.enabled;
+      // İlk kez Refresh Token girildiğinde kanal pasif unutulmasın diye otomatik aktif et
+      const autoEnable = !hadRefresh && Boolean(nextRefresh);
+      return {
+        name: cleanText(patch && patch.youtube && patch.youtube.name != null ? patch.youtube.name : existing.youtube.name, 80),
+        channelId: cleanText(patch && patch.youtube && patch.youtube.channelId != null ? patch.youtube.channelId : existing.youtube.channelId, 80),
+        refreshToken: nextRefresh,
+        clientId: cleanSecret(patch && patch.youtube && patch.youtube.clientId != null ? patch.youtube.clientId : (existing.youtube.clientId || '')),
+        clientSecret: cleanSecret(patch && patch.youtube && patch.youtube.clientSecret != null ? patch.youtube.clientSecret : (existing.youtube.clientSecret || '')),
+        enabled: autoEnable ? true : requestedEnabled
+      };
+    })(),
     facebook: youtubeOnly
       ? { name: '', pageId: '', token: '', enabled: false }
       : {
