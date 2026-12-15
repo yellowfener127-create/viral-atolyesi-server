@@ -1548,15 +1548,17 @@ async function fetchVertexHookEnglish({ saPath, location, model, title, brand, e
 }
 
 function getBrandFolderName(brand) {
+  const acc = socialAccounts.getChannelByKey(brand);
+  if (acc && acc.folder) return acc.folder;
   const n = normBrand(brand);
-  if (n === 'kaos') return 'Chaos Lab';
-  if (n === 'umut') return 'Epoch Lab';
-  return 'Therapy Lab';
+  if (n === 'kaos') return '02_Chaos/Chaos';
+  if (n === 'umut') return '01_Myths/Epoch';
+  return '03_Therapy/Therapy';
 }
 
 function getBrandDir(brand) {
-  // Araç çıktıları: brand'e göre alt klasöre yaz
-  return path.join(DOWNLOAD_DIR, getBrandFolderName(brand));
+  const folder = getBrandFolderName(brand);
+  return path.isAbsolute(folder) ? folder : path.join(DOWNLOAD_DIR, folder);
 }
 
 /** Telif Ezici: Kaos / Terapi / Umut için PNG yolu. İşlem hattı Terapi ile aynı; sadece bu dosya değişir. */
@@ -3446,7 +3448,7 @@ app.post('/documentary', async (req, res) => {
     writeDocActive({ stage: 'frame', state: 'running', outPath: '' });
     const framed = await frameReelToBrand(
       outFile,
-      normBrand(req.body?.brand || channel),
+      targetAccountObj ? targetAccountObj.key : normBrand(req.body?.brand || channel),
       req.body?.hook_text,
       req.body?.caption_text,
       producedCoverPath
