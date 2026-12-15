@@ -7123,6 +7123,7 @@ const THERAPY_DAILY_GEMINI_SYSTEM = [
   "4. Neden Önemli (why it matters for human life, mind, or perspective)",
   "5. Kapanış (gentle memorable closing thought)",
   "Total English word count across the 5 scenes: 58 to 78 words. Keep each scene concise and natural when spoken aloud.",
+  "STRICT PUNCTUATION RULE: NEVER use em-dashes (—), en-dashes (–), or mid-sentence hyphens (-) anywhere in scenes_en, scenes_tr, opening, or caption. Always use commas (,) or periods (.) for clean TTS speech and clean subtitles.",
   "CRITICAL VISUAL RULES for image_prompts (array of 5 vertical 9:16 English prompts):",
   "- Each image_prompt MUST literally depict the exact event, object, physiological mechanism, or clear visual metaphor spoken in that specific scene.",
   "- Use clean, bright or balanced studio light or natural daylight. NEVER force dark psychology, gloomy shadows, or horror aesthetics.",
@@ -7528,6 +7529,15 @@ function renderTherapyDailyUi() {
   }
 }
 
+function stripScriptDashes(s) {
+  return String(s || "")
+    .replace(/\s*[—–]+\s*/g, ", ")
+    .replace(/\s+-\s+/g, ", ")
+    .replace(/,\s*,+/g, ",")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function tfParseJsonReply(raw) {
   const text = String(raw || "").trim();
   if (!text) return null;
@@ -7536,7 +7546,15 @@ function tfParseJsonReply(raw) {
   const end = cleaned.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
   try {
-    return JSON.parse(cleaned.slice(start, end + 1));
+    const parsed = JSON.parse(cleaned.slice(start, end + 1));
+    if (parsed && typeof parsed === "object") {
+      if (typeof parsed.opening === "string") parsed.opening = stripScriptDashes(parsed.opening);
+      if (typeof parsed.hook === "string") parsed.hook = stripScriptDashes(parsed.hook);
+      if (typeof parsed.caption === "string") parsed.caption = stripScriptDashes(parsed.caption);
+      if (Array.isArray(parsed.scenes_en)) parsed.scenes_en = parsed.scenes_en.map(stripScriptDashes);
+      if (Array.isArray(parsed.scenes_tr)) parsed.scenes_tr = parsed.scenes_tr.map(stripScriptDashes);
+    }
+    return parsed;
   } catch (e) {
     return null;
   }
@@ -8490,6 +8508,7 @@ const CHAOS_DAILY_GEMINI_SYSTEM = [
   "4. Gizli Dinamik (why the brain or listener responds this way)",
   "5. Kapanış (crisp memorable takeaway that pays off Scene 1)",
   "Total English word count across the 5 scenes: 46 to 58 words. Keep every sentence punchy and natural when spoken aloud.",
+  "STRICT PUNCTUATION RULE: NEVER use em-dashes (—), en-dashes (–), or mid-sentence hyphens (-) anywhere in scenes_en, scenes_tr, opening, or caption. Always use commas (,) or periods (.) for clean TTS speech and clean subtitles.",
   "CRITICAL VISUAL RULES for image_prompts (array of 5 vertical 9:16 English prompts):",
   "- Each image_prompt MUST concretely illustrate the speech cue, persuasion framing, or word-meaning shift spoken in that specific scene.",
   "- Use clean, bright, legible natural daylight or balanced modern studio lighting. NEVER dark horror, gloomy corridors, or silhouettes.",
@@ -9649,6 +9668,7 @@ const ORIGINS_DAILY_GEMINI_SYSTEM = [
   "4. Neden Hâlâ Böyle (why it survived into modern life)",
   "5. Kapanış (memorable closing insight)",
   "Total English word count across the 5 scenes: 55 to 74 words. Concise and natural when spoken aloud.",
+  "STRICT PUNCTUATION RULE: NEVER use em-dashes (—), en-dashes (–), or mid-sentence hyphens (-) anywhere in scenes_en, scenes_tr, opening, or caption. Always use commas (,) or periods (.) for clean TTS speech and clean subtitles.",
   "CRITICAL VISUAL RULES for image_prompts (array of 5 vertical 9:16 English prompts):",
   "- Each image_prompt MUST concretely illustrate the specific object, design detail, or everyday habit spoken in that scene.",
   "- Use clean, bright natural daylight or balanced modern studio lighting. NEVER dark horror or gloomy aesthetics.",
@@ -10294,6 +10314,7 @@ const MYTHS_DAILY_GEMINI_SYSTEM = [
   "4. Neden Yanlış Biliniyor? (interesting reason how the myth originally started)",
   "5. Kapanış (memorable closing insight)",
   "Total English word count across the 5 scenes: 55 to 74 words. Concise and natural when spoken aloud.",
+  "STRICT PUNCTUATION RULE: NEVER use em-dashes (—), en-dashes (–), or mid-sentence hyphens (-) anywhere in scenes_en, scenes_tr, opening, or caption. Always use commas (,) or periods (.) for clean TTS speech and clean subtitles.",
   "CRITICAL VISUAL RULES for image_prompts (array of 5 vertical 9:16 English prompts):",
   "- Each image_prompt MUST concretely illustrate the myth vs. reality contrast or scientific/historical proof spoken in that scene.",
   "- Use clean, bright natural daylight or balanced modern studio lighting. NEVER dark horror or gloomy aesthetics.",
@@ -10891,7 +10912,7 @@ const WHATIF_DAILY_FACTS = [
     category: "Para & Şans",
     title: "Ya sabah hesabına 5 milyon dolar yatsaydı?",
     fact: "What if you woke up at 7 AM, checked your phone, and saw +$5,000,000 sitting in your bank account?",
-    opening: "You check your phone at seven AM—and five million dollars just landed in your bank account.",
+    opening: "You check your phone at seven AM, and five million dollars just landed in your bank account.",
     hook: "What if $5,000,000 hit your account at 7 AM? 💸",
     caption: "Be honest: would you call the bank immediately, or start spending before they notice? #whatif #money #storytime #psychology #viral",
     scenes_tr: [
@@ -10911,8 +10932,8 @@ const WHATIF_DAILY_FACTS = [
       "An hour later at the corner cafe, you buy everyone's coffee while secretly drafting your resignation message.",
       "Walking down the sunny street, every storefront, sports car, and plane ticket suddenly feels within arm's reach.",
       "Then right as your thumb hovers over the first big transfer, your phone buzzes with an urgent bank security alert.",
-      "A stern manager on the line explains it was a clerical error—and spending a single dollar means serious legal trouble.",
-      "Be honest—would you report it immediately, or let yourself live inside that dream for one quiet hour first?"
+      "A stern manager on the line explains it was a clerical error, and spending a single dollar means serious legal trouble.",
+      "Be honest, would you report it immediately, or let yourself live inside that dream for one quiet hour first?"
     ],
     image_prompts: [
       "Detailed 2D cartoon bedroom with wood floor, morning curtains, shocked hero holding glowing phone +$5M",
@@ -10936,7 +10957,7 @@ const WHATIF_DAILY_FACTS = [
     scenes_tr: [
       "Yirmi yıldır eski arabayla gezen ve markette indirim kovalayan baban bir akşam seni yemek masasına çağırıyor.",
       "Annen gülümseyerek kapıyı kapatıyor, baban ise masanın ortasına kalın siyah bir evrak çantası koyuyor.",
-      "İlk başta şaka sanıp gülüyorsun—ta ki içinden on haneli banka dökümleri ve şirket tapuları çıkana kadar.",
+      "İlk başta şaka sanıp gülüyorsun, ta ki içinden on haneli banka dökümleri ve şirket tapuları çıkana kadar.",
       "Çocukluğundaki tüm 'bütçemiz kısıtlı' konuşmaları ve ikinci el eşyalar bir anda bambaşka bir anlama bürünüyor.",
       "Ertesi sabah sokağa çıktığında yıllardır sıradan sandığın babanı kapıda iki koruma ve lüks bir araç karşılıyor.",
       "Akşam masada baban sana tek bir şart koşuyor: Bu serveti saklamasının sebebi senin emeği ve mütevazılığı öğrenmendi.",
@@ -10945,11 +10966,11 @@ const WHATIF_DAILY_FACTS = [
     scenes_en: [
       "One quiet evening, your ordinary dad who argued over grocery prices calls you to the family dining table.",
       "Your mom smiles knowingly by the doorway as your dad places a heavy black briefcase right in front of you.",
-      "You laugh thinking it is a prank—until he slides out a ten-figure bank statement and real estate deeds.",
+      "You laugh thinking it is a prank, until he slides out a ten-figure bank statement and real estate deeds.",
       "Suddenly every childhood memory of driving a rusty car and clipping coupons hits you in a completely new way.",
       "The next morning outside your apartment door, two suited bodyguards open a gleaming luxury car for your dad.",
       "That night under the dining lamp, he explains his rule: he hid the fortune so you would build real grit first.",
-      "Be honest—would you thank him for keeping you grounded, or be furious he hid it for twenty years?"
+      "Be honest, would you thank him for keeping you grounded, or be furious he hid it for twenty years?"
     ],
     image_prompts: [
       "Detailed 2D cartoon dining room with wood floor, wall clock, pendant lamp, dad calling hero to table",
@@ -10966,9 +10987,9 @@ const WHATIF_DAILY_FACTS = [
     category: "Süper Güç",
     title: "Ya bir sabah herkesin içinden geçeni duysaydın?",
     fact: "What if you woke up tomorrow morning and could suddenly hear every person's unfiltered inner thoughts?",
-    opening: "You step outside tomorrow morning—and suddenly hear every secret thought around you.",
+    opening: "You step outside tomorrow morning, and suddenly hear every secret thought around you.",
     hook: "What if you heard everyone's inner thoughts? 🧠",
-    caption: "It sounds like the ultimate superpower for the first hour—until you realize nobody is as polite inside. #whatif #mindreading #superpower #psychology #storytime",
+    caption: "It sounds like the ultimate superpower for the first hour, until you realize nobody is as polite inside. #whatif #mindreading #superpower #psychology #storytime",
     scenes_tr: [
       "Bir sabah apartmandan çıkıyorsun ve yanından geçen komşuların ağzı kapalıyken bile iç seslerini netçe duyuyorsun.",
       "İlk bir saat kendini süper kahraman gibi hissediyorsun: Kimin blöf yaptığını, kimin senden hoşlandığını anında çözüyorsun.",
@@ -10982,10 +11003,10 @@ const WHATIF_DAILY_FACTS = [
       "You step out of your apartment tomorrow morning and suddenly hear every neighbor's unspoken thoughts loud and clear.",
       "For the first hour it feels like a superpower: you instantly know who is bluffing and who secretly admires you.",
       "At work or class, reading every hidden intention lets you stay three steps ahead of everyone in the room.",
-      "Then you sit at the corner cafe—and hear brutally blunt judgments hiding behind your friends' polite smiles.",
+      "Then you sit at the corner cafe, and hear brutally blunt judgments hiding behind your friends' polite smiles.",
       "Back home at dinner, you even pick up the quiet worries your mom and dad try so hard to hide from you.",
       "By midnight, hundreds of overlapping voices drift through the walls, and pure silence becomes the rarest luxury on Earth.",
-      "Be honest—would you keep this power forever, or beg to switch it off before the first night ends?"
+      "Be honest, would you keep this power forever, or beg to switch it off before the first night ends?"
     ],
     image_prompts: [
       "Detailed 2D cartoon sunny neighborhood street with sidewalks and pastel buildings, shocked hero surrounded by floating thought clouds",
@@ -11016,12 +11037,12 @@ const WHATIF_DAILY_FACTS = [
     ],
     scenes_en: [
       "You wake up tomorrow morning and discover it is physically impossible for your voice to say the word no.",
-      "At the morning cafe, the barista offers the most expensive combo—and your mouth helplessly blurts out yes.",
+      "At the morning cafe, the barista offers the most expensive combo, and your mouth helplessly blurts out yes.",
       "At work, your boss stacks unpaid weekend shifts and three coworkers' folders onto your desk while you nod in panic.",
-      "By lunchtime, your friends catch on—and suddenly everyone needs a ride, cash, or help moving a heavy sofa.",
+      "By lunchtime, your friends catch on, and suddenly everyone needs a ride, cash, or help moving a heavy sofa.",
       "Walking home down the street, your arms are overflowing with flyers, impulse bags, and ridiculous subscriptions.",
       "You finally lock your apartment door and collapse onto the couch, realizing one tiny word protected your whole life.",
-      "Be honest—how many hours would you survive before hiding your phone and locking every door?"
+      "Be honest, how many hours would you survive before hiding your phone and locking every door?"
     ],
     image_prompts: [
       "Detailed 2D cartoon bedroom with wood floor and dresser, shocked hero touching mouth unable to say no",
@@ -11040,7 +11061,7 @@ const WHATIF_DAILY_FACTS = [
     fact: "What if tomorrow morning you lost the ability to tell even the tiniest polite white lie?",
     opening: "What if you woke up tomorrow unable to tell even one tiny polite lie?",
     hook: "What if you couldn't tell a single lie? 😳",
-    caption: "No more 'I am on my way' or 'I love your haircut'—just pure, unfiltered truth all day long. #whatif #truth #funny #storytime #psychology",
+    caption: "No more 'I am on my way' or 'I love your haircut', just pure, unfiltered truth all day long. #whatif #truth #funny #storytime #psychology",
     scenes_tr: [
       "Yarın sabah uyanıyorsun ve en masum beyaz yalanı bile söylemen imkânsız hale geliyor.",
       "Arkadaşına 'yoldayım' yazmak yerine ağzından 'daha yataktan bile kalkmadım' cümlesi dökülüyor.",
@@ -11053,11 +11074,11 @@ const WHATIF_DAILY_FACTS = [
     scenes_en: [
       "You wake up tomorrow morning completely unable to tell even the smallest polite white lie.",
       "Instead of texting 'I am five minutes away,' you blurt out 'I have not even gotten out of bed yet.'",
-      "At the cafe, your best friend asks about their brand-new haircut—and brutal honesty flies straight out of your mouth.",
+      "At the cafe, your best friend asks about their brand-new haircut, and brutal honesty flies straight out of your mouth.",
       "At work, your boss asks how the two-hour meeting went, and you calmly reply it should have been an email.",
       "By dinner, everyone around the table stares in stunned silence, half furious and half trying not to laugh.",
       "Yet within days something unexpected happens: people realize you are the one person they can trust completely.",
-      "Be honest—could you survive twenty-four straight hours speaking nothing but the raw, unfiltered truth?"
+      "Be honest, could you survive twenty-four straight hours speaking nothing but the raw, unfiltered truth?"
     ],
     image_prompts: [
       "Detailed 2D cartoon bedroom with curtains and wood floor, shocked hero covering mouth with glowing truth bubble",
@@ -11074,11 +11095,11 @@ const WHATIF_DAILY_FACTS = [
     category: "Süper Güç",
     title: "Ya bir sabah Örümcek Adam güçleriyle uyansaydın?",
     fact: "What if you woke up tomorrow morning in your own hometown with real Spider-Man powers?",
-    opening: "You wake up in your own bedroom—and accidentally stick straight to the ceiling.",
+    opening: "You wake up in your own bedroom, and accidentally stick straight to the ceiling.",
     hook: "What if you woke up with Spider-Man powers? 🕸️",
-    caption: "No movie-set skyline everywhere—just your real neighborhood, rush-hour traffic, and your mom calling for dinner. #whatif #spiderman #superhero #storytime #funny",
+    caption: "No movie-set skyline everywhere, just your real neighborhood, rush-hour traffic, and your mom calling for dinner. #whatif #spiderman #superhero #storytime #funny",
     scenes_tr: [
-      "Sabah kendi yatağında uyanıp esniyorsun—ve bir anda elin tavana yapışıp bileğinden gerçek ağ fırlıyor.",
+      "Sabah kendi yatağında uyanıp esniyorsun, ve bir anda elin tavana yapışıp bileğinden gerçek ağ fırlıyor.",
       "Pencereden atlayıp sabah trafiğinin üstünden süzülmek müthiş hissettiriyor; herkes telefonla seni çekiyor.",
       "Ta ki şehir merkezindeki yüksek binalar bitip dört katlı mahalle evlerinin başladığı sokağa gelene kadar.",
       "Ağ atacak gökdelen kalmayınca elektrik direklerinden sekip otobüs durağındaki komşuların yanına iniyorsun.",
@@ -11087,13 +11108,13 @@ const WHATIF_DAILY_FACTS = [
       "Dürüst ol: Kendi şehrinde gerçek süper güçlerle uyansan yapacağın ilk şey ne olurdu?"
     ],
     scenes_en: [
-      "You wake up tomorrow morning in your own bedroom, stretch your arms—and accidentally stick straight to the ceiling.",
+      "You wake up tomorrow morning in your own bedroom, stretch your arms, and accidentally stick straight to the ceiling.",
       "Leaping out the window to swing over morning rush-hour traffic feels unstoppable while stunned commuters film below.",
-      "Then the tall downtown towers suddenly end—and you hit a quiet neighborhood of three-story rooftops.",
+      "Then the tall downtown towers suddenly end, and you hit a quiet neighborhood of three-story rooftops.",
       "With no skyscrapers left to swing from, you bounce off a streetlight and land awkwardly beside your neighbors at the bus stop.",
       "Still, you zip across the packed city bridge in seconds and catch a runaway bicycle before it hits the curb.",
       "Then your phone buzzes on a rooftop: your mom recognized your voice on the news and demands you come home for dinner.",
-      "Be honest—if you woke up with real superhero powers in your own hometown, what is the very first thing you would do?"
+      "Be honest, if you woke up with real superhero powers in your own hometown, what is the very first thing you would do?"
     ],
     image_prompts: [
       "Detailed 2D cartoon bedroom with wood floor, poster, and window, spider-costume hero stuck in shock",
@@ -11109,8 +11130,8 @@ const WHATIF_DAILY_FACTS = [
     id: "wf-born-alien",
     category: "Süper Güç",
     title: "Ya insan değil de bir uzaylı olarak doğsaydın?",
-    fact: "What if you were born as an alien on a distant glowing planet—and Earth was the strange myth?",
-    opening: "What if you were born on a purple planet—and humans were the weird aliens?",
+    fact: "What if you were born as an alien on a distant glowing planet, and Earth was the strange myth?",
+    opening: "What if you were born on a purple planet, and humans were the weird aliens?",
     hook: "What if you were born as an alien? 👽",
     caption: "Imagine studying Earth in school and wondering why humans spend a third of their lives unconscious in beds. #whatif #alien #space #storytime #scifi",
     scenes_tr: [
@@ -11125,11 +11146,11 @@ const WHATIF_DAILY_FACTS = [
     scenes_en: [
       "You open your eyes on a glowing purple world with two suns, floating effortlessly with zero heavy gravity.",
       "In your childhood space school, teachers skip road maps and show you star routes across neighboring galaxies.",
-      "One afternoon at the observatory, you aim a giant telescope at a tiny blue marble—the mythical planet Earth.",
+      "One afternoon at the observatory, you aim a giant telescope at a tiny blue marble, the mythical planet Earth.",
       "You and your classmates burst out laughing seeing humans glued to the ground and sleeping away a third of life.",
       "Zooming closer, you watch their rush-hour traffic, cozy corner cafes, stadium crowds, and wild music.",
       "By sunset, your whole class agrees on one thing: humans are the most chaotic yet fascinating species in space.",
-      "Be honest—if you were an alien looking down at Earth tonight, would you land and say hello, or fly right past?"
+      "Be honest, if you were an alien looking down at Earth tonight, would you land and say hello, or fly right past?"
     ],
     image_prompts: [
       "Detailed 2D cartoon glowing purple alien planet surface with twin suns and crystal plants, green alien hero",
@@ -11146,9 +11167,9 @@ const WHATIF_DAILY_FACTS = [
     category: "Hayat & Kader",
     title: "Ya doğuştan süper yetenekli bir futbolcu olarak doğsaydın?",
     fact: "What if you were born with once-in-a-generation football talent and stepped onto a packed stadium at 18?",
-    opening: "What if you were born with unstoppable football talent—and 80,000 fans screamed your name?",
+    opening: "What if you were born with unstoppable football talent, and 80,000 fans screamed your name?",
     hook: "What if you were born a football prodigy? ⚽",
-    caption: "Every kid dreams of the spotlight and the trophy—nobody talks about the pressure when every eye is on you. #whatif #football #soccer #dreams #storytime",
+    caption: "Every kid dreams of the spotlight and the trophy, nobody talks about the pressure when every eye is on you. #whatif #football #soccer #dreams #storytime",
     scenes_tr: [
       "Daha altı yaşındayken mahalle sokağında topu ayağından kimse alamıyor; komşular camdan seni izliyor.",
       "On sekiz yaşına geldiğinde dev bir stadyum tünelinden projektör ışıklarının altına yürüyorsun.",
@@ -11165,7 +11186,7 @@ const WHATIF_DAILY_FACTS = [
       "Within months, you retire your mom and dad, fill their living room shelf with trophies, and live every childhood dream.",
       "Yet stepping into a corner cafe becomes impossible as cameras, reporters, and crowds surround every table.",
       "Then one missed penalty reveals the hidden price: millions of screens judging every single step you take.",
-      "Be honest—would you trade a peaceful normal life for the glory, pressure, and roar of the stadium?"
+      "Be honest, would you trade a peaceful normal life for the glory, pressure, and roar of the stadium?"
     ],
     image_prompts: [
       "Detailed 2D cartoon sunny neighborhood street with chalk goalposts and neighbors watching child footballer hero",
@@ -11182,26 +11203,26 @@ const WHATIF_DAILY_FACTS = [
     category: "Hayat & Kader",
     title: "Ya bebekken hastanede karıştırıldığını bugün öğrenseydin?",
     fact: "What if a routine DNA test today revealed you were accidentally switched at birth in the hospital?",
-    opening: "One routine DNA test arrives in your inbox—and reveals you were switched at birth.",
+    opening: "One routine DNA test arrives in your inbox, and reveals you were switched at birth.",
     hook: "What if you were switched at birth? 🏥",
     caption: "Blood made you strangers, yet twenty years of shared dinners made you family. What would you do next? #whatif #family #emotional #storytime #shorts",
     scenes_tr: [
       "Meraktan yaptırdığın sıradan bir DNA testinin sonucu telefonuna düşüyor: Bebekken hastanede başka bir bebekle karıştırılmışsın.",
       "Oturma odasında elin titreyerek seni büyüten anne babanın yüzüne bakıyorsun; yirmi yıllık anılar gözünün önünden geçiyor.",
       "Akşam yemek masasında gerçeği söylediğinde annen gözyaşlarıyla elini tutuyor, baban 'sen bizim çocuğumuzsun' diyor.",
-      "Bir hafta sonra biyolojik ailenin kapısını çalıyorsun—bambaşka bir mahalle, bambaşka bir ev ama tıpatıp senin gözlerin.",
+      "Bir hafta sonra biyolojik ailenin kapısını çalıyorsun, bambaşka bir mahalle, bambaşka bir ev ama tıpatıp senin gözlerin.",
       "İçerideki salonda aynı gülüşe, aynı alışkanlıklara sahip iki yabancıyla konuşurken zaman duruyor.",
       "O an kalbin hayatının en büyük dersini öğreniyor: Seni sen yapan sadece kan bağı değil, geceleri üstünü örten ellerdir.",
       "Böyle bir gerçek kapını çalsa iki aileyi tek bir büyük sofrada nasıl birleştirirdin?"
     ],
     scenes_en: [
-      "A casual DNA test lands in your inbox—and reveals you were accidentally switched at birth in the hospital.",
+      "A casual DNA test lands in your inbox, and reveals you were accidentally switched at birth in the hospital.",
       "Your hands shake in the living room as twenty years of family photos, birthdays, and bedtime stories flash by.",
       "At the dinner table, your mom holds your hand in tears while your dad insists nothing can ever change who raised you.",
       "A week later, you knock on a stranger's doorway and meet biological parents who share your exact eyes and smile.",
       "Sitting in their sunlit parlor, you discover you even share the same laugh and quirky habits with people you just met.",
-      "In that quiet moment, you realize DNA starts a life—but love and presence are what truly build a family.",
-      "Be honest—if that truth landed on your doorstep tomorrow, how would you bring both families together?"
+      "In that quiet moment, you realize DNA starts a life, but love and presence are what truly build a family.",
+      "Be honest, if that truth landed on your doorstep tomorrow, how would you bring both families together?"
     ],
     image_prompts: [
       "Detailed 2D cartoon hospital baby nursery with tiled floor, moonlight window, and cribs",
@@ -11218,7 +11239,7 @@ const WHATIF_DAILY_FACTS = [
     category: "Para & Şans",
     title: "Ya 20 yıllık kankan gizli milyarder olduğunu sana şimdi söyleseydi?",
     fact: "What if your 20-year best friend who always split cheap coffee with you revealed they were a secret billionaire?",
-    opening: "Your best friend of twenty years just knocked on your door—with bodyguards and a briefcase of cash.",
+    opening: "Your best friend of twenty years just knocked on your door, with bodyguards and a briefcase of cash.",
     hook: "What if your best friend were a secret billionaire? 🤝",
     caption: "They split cheap coffee with you for twenty years just to know your friendship was 100% real. #whatif #friendship #billionaire #storytime #shorts",
     scenes_tr: [
@@ -11231,13 +11252,13 @@ const WHATIF_DAILY_FACTS = [
       "Dürüst ol: En yakın arkadaşın bunu yirmi yıl senden saklasaydı kırılır mıydın, yoksa sarılıp güler miydin?"
     ],
     scenes_en: [
-      "Your best friend of twenty years—who always split cheap coffee with you—knocks on your door with bodyguards and a cash briefcase.",
+      "Your best friend of twenty years, who always split cheap coffee with you, knocks on your door with bodyguards and a cash briefcase.",
       "At first you laugh at the doorway, convinced they rented a white suit just to pull an absurd prank on your family.",
       "Then they step onto your sunny street, roll out a red carpet, and buy every single fruit crate on the block.",
       "Inside the corner cafe, your mom drops her cup while your dad freezes staring at a hundred-million-dollar check.",
       "That night under the dining lamp, your friend smiles softly: everyone else chased their money, while you stayed real.",
-      "No awkward flex, no crazy strings attached—they just laugh and say, 'After twenty years, dinner is finally on me.'",
-      "Be honest—would you feel betrayed they hid it for twenty years, or laugh and respect them even more?"
+      "No awkward flex, no crazy strings attached, they just laugh and say, 'After twenty years, dinner is finally on me.'",
+      "Be honest, would you feel betrayed they hid it for twenty years, or laugh and respect them even more?"
     ],
     image_prompts: [
       "Detailed 2D cartoon apartment doorway with terrazzo floor and welcome mat, shocked hero with billionaire best friend and bodyguard",
@@ -11259,8 +11280,9 @@ const WHATIF_DAILY_GEMINI_SYSTEM = [
   "Visual format: expressive front-facing 2D cartoon ensemble cast (YOU plus whoever the story naturally needs: mom, dad, best friend, billionaire stranger, bodyguards, barista, boss, neighbors) across distinct detailed locations with clear textured floors and rich backgrounds.",
   "SCENE COUNT & STORY INTEGRITY RULE (NEVER CRAMP INTO 5 SCENES!):",
   "- ALWAYS write between 7 and 9 complete scenes (NEVER 5 scenes! Cramming into 5 scenes breaks pacing and ruins story meaning).",
-  "- Give every beat breathing room so the story flows naturally without skipping logic: (1) Explosive Hook -> (2) First Shock/Reaction -> (3) Family or Friends React -> (4) Public Escalation (street/cafe/work/stadium) -> (5) Complication or New Character Arrives -> (6) Unexpected Twist / Catch -> (7) Emotional/Dramatic Climax -> (8) Punchy Closing Question ('Be honest—what would you do?').",
-  "- Total English word count across ALL 7–9 scenes: 115 to 150 words (fast spoken narration = 44 to 58 seconds, strictly <= 60 seconds!).",
+  "- Give every beat breathing room so the story flows naturally without skipping logic: (1) Explosive Hook -> (2) First Shock/Reaction -> (3) Family or Friends React -> (4) Public Escalation (street/cafe/work/stadium) -> (5) Complication or New Character Arrives -> (6) Unexpected Twist / Catch -> (7) Emotional/Dramatic Climax -> (8) Punchy Closing Question ('Be honest, what would you do?').",
+  "- Total English word count across ALL 7 to 9 scenes: 115 to 150 words (fast spoken narration = 44 to 58 seconds, strictly <= 60 seconds!).",
+  "- STRICT PUNCTUATION RULE: NEVER use em-dashes (—), en-dashes (–), or mid-sentence hyphens (-) anywhere in scenes_en, scenes_tr, opening, or caption! Always use simple commas (,) or periods (.) so TTS speech and subtitles never glitch.",
   "- Every scene should move to a fresh detailed location or visual angle with concrete props and characters.",
   "CRITICAL VISUAL RULES for image_prompts (array with the EXACT SAME length as scenes_en, 7 to 9 items):",
   "- Describe a concrete, detailed location, floor type, and which characters appear in each scene (e.g. 'apartment doorway with terrazzo floor, hero + billionaire friend with briefcase', 'sunny street with fruit stalls and red carpet', 'warm pendant-lit dining room table with mom, dad, and hero').",
@@ -11284,7 +11306,7 @@ function buildLocalWhatIfFiveScenes(topicText) {
   return {
     title: shortT || "Ya yarın her şey değişseydi?",
     category: "Özel",
-    opening: "Imagine waking up tomorrow morning—and one impossible twist rewrites your entire life.",
+    opening: "Imagine waking up tomorrow morning, and one impossible twist rewrites your entire life.",
     scenes_tr: [
       clean || "Yarın sabah uyanıyorsun ve hayatının tüm kuralları bir anda değişiyor.",
       "İlk saniye şok içinde etrafına bakıyor, bunun gerçek olduğuna inanamıyorsun.",
@@ -11301,7 +11323,7 @@ function buildLocalWhatIfFiveScenes(topicText) {
       "The moment you step onto the sunny street outside, neighbors lean from windows and friends at the corner cafe crowd around.",
       "By afternoon, an unexpected stranger in a sharp suit arrives at your doorway with an offer that changes the rules.",
       "That night around the glowing dining table, the clever hidden catch nobody thought about suddenly hits you hard.",
-      "Be honest—if this happened to you tomorrow at seven AM, what is the very first move you would make?"
+      "Be honest, if this happened to you tomorrow at seven AM, what is the very first move you would make?"
     ],
     image_prompts: [
       "Detailed 2D cartoon bedroom with wood plank floor, curtains, morning light, shocked hero",

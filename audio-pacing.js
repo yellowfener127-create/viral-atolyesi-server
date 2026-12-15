@@ -191,9 +191,13 @@ async function compressAudioPausesAndTail(ffmpegBin, srcAudio, words, totalDurat
   } else {
     filters.push(`[0:a]asplit=${segs.length}${segs.map((_, i) => `[s${i}]`).join('')}`);
     segs.forEach((s, i) => {
-      const microFade = i > 0 ? ',afade=t=in:st=0:d=0.006' : '';
+      const segDur = Math.max(0.04, s.end - s.start);
+      const microIn = i > 0 ? ',afade=t=in:st=0:d=0.008' : '';
+      const microOut = (i < segs.length - 1 && segDur > 0.03)
+        ? `,afade=t=out:st=${Math.max(0, segDur - 0.008).toFixed(3)}:d=0.008`
+        : '';
       filters.push(
-        `[s${i}]atrim=start=${s.start.toFixed(3)}:end=${s.end.toFixed(3)},asetpts=PTS-STARTPTS${microFade},apad=pad_dur=${s.padAfter.toFixed(3)}[p${i}]`
+        `[s${i}]atrim=start=${s.start.toFixed(3)}:end=${s.end.toFixed(3)},asetpts=PTS-STARTPTS${microIn}${microOut},apad=pad_dur=${s.padAfter.toFixed(3)}[p${i}]`
       );
     });
     const fadeStart = Math.max(0, plan.totalDuration - 0.25);

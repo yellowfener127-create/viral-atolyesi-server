@@ -69,25 +69,25 @@ const PACING_MODES = Object.freeze({
 
 const CHANNEL_BASELINES = Object.freeze({
   therapy: {
-    style_note: 'Konu ne olursa olsun çok heyecanlı, canlı, hiperaktif ve hızlı akışlı anlatım; sıfır karamsarlık, minimum duraklama, yüksek merak enerjisi.',
-    base_speed: 1.16,
-    base_stability: 0.0,
-    base_similarity: 0.80,
-    base_style: 0.78
+    style_note: 'Konu ne olursa olsun çok heyecanlı, canlı, net ve akıcı anlatım; bozulmasız doğal hız, minimum duraklama, yüksek merak enerjisi.',
+    base_speed: 1.08,
+    base_stability: 0.5,
+    base_similarity: 0.78,
+    base_style: 0.55
   },
   chaos: {
-    style_note: 'Çok enerjik, hiperaktif, tempolu ve coşkulu yayıncı akışı; hızlı kanca, keskin vurgu ve minimum bekleme.',
-    base_speed: 1.18,
-    base_stability: 0.0,
+    style_note: 'Çok enerjik, tempolu ve coşkulu yayıncı akışı; hızlı kanca, keskin vurgu ve minimum bekleme.',
+    base_speed: 1.10,
+    base_stability: 0.5,
     base_similarity: 0.78,
-    base_style: 0.85
+    base_style: 0.60
   },
   epoch: {
-    style_note: 'Konu ne olursa olsun hüzünlü/ağır değil; çok heyecanlı, sürükleyici, merak patlatan, hızlı ve hiperaktif hikâye anlatımı.',
-    base_speed: 1.15,
-    base_stability: 0.0,
-    base_similarity: 0.80,
-    base_style: 0.78
+    style_note: 'Konu ne olursa olsun hüzünlü/ağır değil; çok heyecanlı, sürükleyici, merak uyandıran ve akıcı hikâye anlatımı.',
+    base_speed: 1.08,
+    base_similarity: 0.78,
+    base_stability: 0.5,
+    base_style: 0.55
   }
 });
 
@@ -813,27 +813,27 @@ function resolveSceneTtsDelivery(vtPlan, sceneIndex, baseSettings, opts) {
   const isHighEnergy = energeticMode || tone === 'curious' || tone === 'amazed' || tone === 'energetic' || tone === 'punchy_closer';
   const isDramatic = !energeticMode && (tone === 'suspenseful' || tone === 'dramatic_serious');
 
-  // Hiperaktif / yüksek enerjili anlatım: v3'te Creative (0.0) + yüksek style + hızlı speed (1.12-1.20)
+  // Canlı ve bozulmasız yüksek enerjili anlatım: v3'te Natural (0.5) + dengeli style + temiz speed (1.05-1.12)
   const livelyStability = isV3
-    ? (energeticMode ? 0.0 : snapV3Stability(v3.stability != null ? v3.stability : (isHighEnergy ? 0.0 : 0.5)))
+    ? (energeticMode ? 0.5 : snapV3Stability(v3.stability != null ? v3.stability : 0.5))
     : round2(clamp(
-      energeticMode ? 0.26 : (isHighEnergy ? 0.30 : (isDramatic ? 0.36 : 0.42)),
-      0.22,
-      0.48,
+      energeticMode ? 0.42 : (isHighEnergy ? 0.45 : (isDramatic ? 0.48 : 0.52)),
+      0.35,
+      0.65,
       base.stability
     ));
   const livelyStyle = round2(clamp(
-    v3.style != null ? Math.max(energeticMode ? 0.72 : 0.46, Number(v3.style)) : (energeticMode ? 0.80 : 0.62),
-    energeticMode ? 0.70 : 0.42,
-    0.92,
-    0.78
+    v3.style != null ? Math.min(0.68, Math.max(energeticMode ? 0.48 : 0.35, Number(v3.style))) : (energeticMode ? 0.55 : 0.45),
+    0.30,
+    0.70,
+    0.55
   ));
-  const baseSpeed = Math.max(energeticMode ? 1.14 : 0.92, Number(base.speed) || 1.15);
-  const targetSpeed = Math.max(energeticMode ? 1.10 : 0.84, Number(seg.speed || v3.speed) || 1.16);
+  const baseSpeed = Math.max(energeticMode ? 1.05 : 0.92, Math.min(1.12, Number(base.speed) || 1.08));
+  const targetSpeed = Math.max(energeticMode ? 1.04 : 0.88, Math.min(1.12, Number(seg.speed || v3.speed) || 1.08));
   const livelySpeed = round2(clamp(
-    baseSpeed * 0.30 + targetSpeed * 0.70,
-    energeticMode ? 1.12 : 0.92,
-    1.20,
+    baseSpeed * 0.35 + targetSpeed * 0.65,
+    energeticMode ? 1.04 : 0.92,
+    1.12,
     baseSpeed
   ));
   const similarity = round2(clamp(v3.similarity_boost != null ? v3.similarity_boost : base.similarity_boost, 0.68, 0.92, 0.8));

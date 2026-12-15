@@ -438,19 +438,32 @@ async function produceRecipe(opts, config, deps) {
     }
   }
 
-  // 3) ElevenLabs v3 seslendirme (hiperaktif, heyecanlı, hızlı ve minimum beklemeli akış)
+  // 3) ElevenLabs v3 seslendirme (temiz, canlı, bozulmasız akış)
   const energeticVoice = config.energetic_fast_voice !== false;
-  const tempoBoost = energeticVoice ? (Number(config.voice_tempo_boost) || 1.08) : 1;
-  const breatheOpts = energeticVoice ? { maxPauseSec: 0.06, pauseScale: 0.14 } : undefined;
-  const fitOpts = energeticVoice ? { keepOpeningPause: false, tempoBoost, tailPadSec: 0.025 } : { keepOpeningPause: false };
+  const tempoBoost = 1;
+  const breatheOpts = energeticVoice ? { maxPauseSec: 0.14, pauseScale: 0.35 } : undefined;
+  const fitOpts = energeticVoice ? { keepOpeningPause: false, tempoBoost, tailPadSec: 0.05 } : { keepOpeningPause: false };
   const effectiveVoiceBase = energeticVoice
     ? {
       ...voiceBase,
-      speed: Math.min(1.20, Math.max(1.16, Number(voiceBase && voiceBase.speed) || 1.16)),
-      style: Math.max(0.76, Number(voiceBase && voiceBase.style) || 0.78),
-      stability: String(activeTtsModel || '').toLowerCase().includes('v3') ? 0.0 : Math.min(0.28, Number(voiceBase && voiceBase.stability) || 0.26)
+      speed: Math.min(1.12, Math.max(1.06, Number(voiceBase && voiceBase.speed) || 1.08)),
+      style: Math.min(0.65, Math.max(0.45, Number(voiceBase && voiceBase.style) || 0.55)),
+      stability: String(activeTtsModel || '').toLowerCase().includes('v3') ? 0.5 : Math.max(0.40, Number(voiceBase && voiceBase.stability) || 0.45)
     }
     : voiceBase;
+
+  // Seslendirme ve altyazı öncesi tüm sahnelerden em-dash/en-dash (— / –) temizle
+  if (Array.isArray(plan && plan.scenes)) {
+    plan.scenes.forEach((sc) => {
+      if (sc && typeof sc.narration === 'string') {
+        sc.narration = sc.narration
+          .replace(/\s*[—–]+\s*/g, ', ')
+          .replace(/,\s*,+/g, ',')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+    });
+  }
 
   const sceneAudio = [];
   for (let i = 0; i < plan.scenes.length; i++) {
@@ -544,11 +557,11 @@ async function produceRecipe(opts, config, deps) {
       const compressedNar = path.join(dir, 'audio', 'narration-paced.mp3');
       const pacingOpts = energeticVoice
         ? {
-          maxMidGapSec: 0.16,
-          targetMidGapSec: 0.07,
-          maxSentenceGapSec: 0.20,
-          targetSentenceGapSec: 0.09,
-          targetTailSec: 0.52
+          maxMidGapSec: 0.24,
+          targetMidGapSec: 0.14,
+          maxSentenceGapSec: 0.30,
+          targetSentenceGapSec: 0.18,
+          targetTailSec: 0.55
         }
         : { targetTailSec: 0.65 };
       const pacingPlan = await audioPacing.compressAudioPausesAndTail(
