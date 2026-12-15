@@ -22,6 +22,144 @@ const qa = require('./story-animation-qa');
 
 const GENERATED_SLOT_PATH = path.join(__dirname, 'remotion', 'GeneratedSceneSlot.jsx');
 const KEYS_DIR = path.join(__dirname, 'keys');
+const VISUAL_HISTORY_PATH = path.join(__dirname, 'output', 'autonomous_2d_history.json');
+
+const NICHE_VISUAL_STYLES = Object.freeze({
+  myths: 'storybook_pastel',
+  epoch: 'storybook_pastel',
+  logic: 'storybook_pastel',
+  chaos: 'kinetic_dialogue_comic',
+  signal: 'kinetic_dialogue_comic',
+  therapy: 'editorial_science_motion',
+  neuro: 'editorial_science_motion',
+  origins: 'blueprint_timeline_evolution',
+  origin: 'blueprint_timeline_evolution',
+  chrono: 'blueprint_timeline_evolution',
+  whatif: 'whatif_front_cartoon',
+  cosmos: 'whatif_front_cartoon',
+  bio: 'whatif_front_cartoon'
+});
+
+const PALETTE_FAMILIES = Object.freeze([
+  { id: 'warm_terracotta', label: 'Warm Terracotta & Cream (#FBF3E4, #D97757, #2B2D42, #E9C46A)' },
+  { id: 'nordic_slate', label: 'Nordic Slate & Coral (#EEF2F6, #334155, #FB7185, #38BDF8)' },
+  { id: 'mint_botanical', label: 'Botanical Mint & Forest (#ECFDF5, #065F46, #34D399, #F59E0B)' },
+  { id: 'sunset_amber', label: 'Golden Sunset & Plum (#FFF7ED, #EA580C, #581C87, #FACC15)' },
+  { id: 'deep_indigo_gold', label: 'Midnight Indigo & Warm Gold (#1E1B4B, #312E81, #FBBF24, #38BDF8)' },
+  { id: 'editorial_ivory_crimson', label: 'Editorial Ivory & Crimson (#FAF8F5, #B91C1C, #1F2937, #D97706)' },
+  { id: 'coastal_teal_sand', label: 'Coastal Teal & Warm Sand (#F5F0E6, #0F766E, #F97316, #1E3A5F)' },
+  { id: 'sage_ochre', label: 'Sage Olive & Ochre (#F4F6EE, #4D7C0F, #CA8A04, #292524)' },
+  { id: 'lavender_dusk', label: 'Lavender Dusk & Neon Peach (#F5F3FF, #6D28D9, #FB923C, #1E293B)' },
+  { id: 'cobalt_blueprint', label: 'Architectural Cobalt & Chalk (#0F294A, #1D4ED8, #E0F2FE, #FDE047)' }
+]);
+
+const LIGHTING_MOODS = Object.freeze([
+  { id: 'sunbeam_window', label: 'Diagonal morning sunbeams with floating dust particles' },
+  { id: 'overhead_pendant_cone', label: 'Dramatic warm overhead pendant lamp cone with soft vignette' },
+  { id: 'golden_hour_rim', label: 'Rich golden-hour sunset rim lighting and long floor shadows' },
+  { id: 'crisp_daylight_studio', label: 'Crisp high-key daylight with clean layered paper depth' },
+  { id: 'twilight_neon_glow', label: 'Cool evening twilight contrasted with glowing warm indoor accents' },
+  { id: 'spotlight_stage', label: 'Theatrical top spotlight beams over textured dark backdrop' },
+  { id: 'overcast_gallery', label: 'Soft museum-gallery skylight with crisp architectural trim' },
+  { id: 'ambient_glow_orb', label: 'Soft radial backlit focal aura with crisp foreground silhouettes' }
+]);
+
+const COMPOSITION_STYLES = Object.freeze([
+  { id: 'wide_architectural', label: 'Wide architectural establishing frame with deep background perspective' },
+  { id: 'split_comparison_stage', label: 'Dynamic split-stage / before-after visual framing across scenes' },
+  { id: 'isometric_cutaway', label: 'Layered cutaway / cross-section spatial view showing hidden inner depth' },
+  { id: 'foreground_table_depth', label: 'Foreground desk/table/ledge framing with rich mid-ground action' },
+  { id: 'low_angle_heroic', label: 'Slightly low-angle heroic perspective emphasizing tall landmarks and props' },
+  { id: 'layered_diorama', label: '3-plane storybook diorama (foreground framing + focal action + scenic horizon)' },
+  { id: 'radial_focus_burst', label: 'Centered radial diagram / burst framing surrounded by orbiting story props' },
+  { id: 'diagonal_flow_stage', label: 'Diagonal visual flow guiding the eye from upper-left cause to lower-right payoff' }
+]);
+
+function resolveVisualStyleForNiche(nicheOrChannel) {
+  const key = String(nicheOrChannel || '').trim().toLowerCase();
+  if (NICHE_VISUAL_STYLES[key]) return NICHE_VISUAL_STYLES[key];
+  if (key.startsWith('what')) return 'whatif_front_cartoon';
+  if (key.startsWith('origin') || key.startsWith('chrono')) return 'blueprint_timeline_evolution';
+  if (key.startsWith('chaos') || key.startsWith('signal')) return 'kinetic_dialogue_comic';
+  if (key.startsWith('therapy') || key.startsWith('neuro')) return 'editorial_science_motion';
+  return 'storybook_pastel';
+}
+
+function readVisualHistory(historyPath = VISUAL_HISTORY_PATH) {
+  try {
+    if (!fs.existsSync(historyPath)) return { byNiche: {} };
+    const parsed = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
+    if (parsed && typeof parsed === 'object' && parsed.byNiche && typeof parsed.byNiche === 'object') {
+      return parsed;
+    }
+  } catch {}
+  return { byNiche: {} };
+}
+
+function pickUniqueVideoVisualFingerprint({ nicheId = 'myths', visualStyle = 'storybook_pastel', topic = '', historyPath = VISUAL_HISTORY_PATH } = {}) {
+  const bucketKey = String(nicheId || visualStyle || 'default').trim().toLowerCase();
+  const hist = readVisualHistory(historyPath);
+  const recent = Array.isArray(hist.byNiche[bucketKey]) ? hist.byNiche[bucketKey].slice(-15) : [];
+
+  const usedPalettes = new Set(recent.slice(-8).map((r) => r.paletteId));
+  const usedLights = new Set(recent.slice(-6).map((r) => r.lightingId));
+  const usedComps = new Set(recent.slice(-6).map((r) => r.compositionId));
+
+  const seedNum = crypto.createHash('sha256').update(`${bucketKey}|${topic}|${Date.now()}|${recent.length}`).digest().readUInt32BE(0);
+  const availPal = PALETTE_FAMILIES.filter((p) => !usedPalettes.has(p.id));
+  const availLight = LIGHTING_MOODS.filter((l) => !usedLights.has(l.id));
+  const availComp = COMPOSITION_STYLES.filter((c) => !usedComps.has(c.id));
+
+  const palette = (availPal.length ? availPal : PALETTE_FAMILIES)[seedNum % (availPal.length || PALETTE_FAMILIES.length)];
+  const lighting = (availLight.length ? availLight : LIGHTING_MOODS)[(seedNum >>> 4) % (availLight.length || LIGHTING_MOODS.length)];
+  const composition = (availComp.length ? availComp : COMPOSITION_STYLES)[(seedNum >>> 8) % (availComp.length || COMPOSITION_STYLES.length)];
+
+  const recentTopics = recent.slice(-8).map((r) => r.topic).filter(Boolean);
+  const recentSettings = recent.slice(-8).map((r) => `${r.paletteId}/${r.lightingId}/${r.compositionId}`);
+
+  const directive = [
+    'UNIQUE VIDEO VISUAL FINGERPRINT (ANTI-REPETITION LOCK — THIS VIDEO MUST LOOK COMPLETELY DISTINCT FROM PREVIOUS VIDEOS IN THIS NICHE!):',
+    `- ASSIGNED COLOR PALETTE FAMILY: ${palette.label}`,
+    `- ASSIGNED LIGHTING ATMOSPHERE: ${lighting.label}`,
+    `- ASSIGNED COMPOSITION / CAMERA INFRASTRUCTURE: ${composition.label}`,
+    recentTopics.length
+      ? `- RECENT VIDEOS ALREADY PRODUCED IN THIS NICHE (DO NOT REUSE THEIR ROOMS, PROPS, OR COLOR SCHEMES!): ${recentTopics.join(' | ')}`
+      : '- Make this video feel 100% bespoke and handcrafted specifically for this topic.',
+    recentSettings.length
+      ? `- FORBIDDEN RECENT VISUAL COMBOS: ${recentSettings.slice(-5).join(', ')}`
+      : ''
+  ].filter(Boolean).join('\n');
+
+  return {
+    bucketKey,
+    paletteId: palette.id,
+    paletteLabel: palette.label,
+    lightingId: lighting.id,
+    lightingLabel: lighting.label,
+    compositionId: composition.id,
+    compositionLabel: composition.label,
+    topic: String(topic || '').slice(0, 90),
+    directive
+  };
+}
+
+function recordVideoVisualFingerprint(fingerprint, historyPath = VISUAL_HISTORY_PATH) {
+  if (!fingerprint || !fingerprint.bucketKey) return;
+  try {
+    const hist = readVisualHistory(historyPath);
+    const list = Array.isArray(hist.byNiche[fingerprint.bucketKey]) ? hist.byNiche[fingerprint.bucketKey] : [];
+    list.push({
+      at: new Date().toISOString(),
+      paletteId: fingerprint.paletteId,
+      lightingId: fingerprint.lightingId,
+      compositionId: fingerprint.compositionId,
+      topic: fingerprint.topic || ''
+    });
+    hist.byNiche[fingerprint.bucketKey] = list.slice(-20);
+    fs.mkdirSync(path.dirname(historyPath), { recursive: true });
+    fs.writeFileSync(historyPath, JSON.stringify(hist, null, 2), 'utf8');
+  } catch {}
+}
 
 let vertexTokenCache = { token: '', expiresAtMs: 0, saPath: '' };
 
@@ -307,8 +445,9 @@ async function planStoryCastAndSets({ topic, fact = '', timedScenes = [], apiKey
   };
 }
 
-function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneText, allScenesSummary, visualStyle = 'storybook_pastel', castMap = null, sceneBlueprint = null }) {
+function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneText, allScenesSummary, visualStyle = 'storybook_pastel', castMap = null, sceneBlueprint = null, visualFingerprint = null }) {
   const fnName = `Scene${sceneIndex}`;
+  const fpBlock = visualFingerprint && visualFingerprint.directive ? `\n${visualFingerprint.directive}\n` : '';
   if (visualStyle === 'whatif_front_cartoon') {
     const bp = sceneBlueprint || {};
     const groundY = Math.max(1310, Math.min(1400, Number(bp.groundY) || 1355));
@@ -326,7 +465,7 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
       `WHAT-IF TOPIC: ${topic}`,
       fact ? `STORY PREMISE: ${fact}` : '',
       `FULL ${totalScenes}-SCENE STORY ARC:\n${allScenesSummary}`,
-      '',
+      fpBlock,
       `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
       `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
       '',
@@ -361,13 +500,86 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
       `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
     ].filter(Boolean).join('\n');
   }
+
+  if (visualStyle === 'kinetic_dialogue_comic') {
+    return [
+      `You are a Modern Editorial Graphic-Novel & Communication Psychology Animator crafting ONE punchy SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "Chaos / Signal" short video about speech cues, persuasion, and hidden communication dynamics.`,
+      '',
+      `VIDEO TOPIC: ${topic}`,
+      fact ? `CORE INSIGHT: ${fact}` : '',
+      `STORY ARC CONTEXT:\n${allScenesSummary}`,
+      fpBlock,
+      `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
+      `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
+      '',
+      'DISTINCT VISUAL IDENTITY (KINETIC DIALOGUE COMIC — COMPLETELY DIFFERENT FROM PASTEL STORYBOOKS!):',
+      `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix helper constants/gradient IDs with \`S${sceneIndex}_\` / \`s${sceneIndex}_\`).`,
+      '2. Do NOT write `import` or `export` — `React`, `interpolate`, `spring`, `FrontCartoonPuppet`, `PuppetCharacter`, `ClashSparks`, `STORY_GROUND_Y`, and `INK` are ALREADY in scope!',
+      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 0..410` clean backdrop for top captions; place ALL focal artwork in `y = 440..1780`.',
+      '4. BOLD GRAPHIC-NOVEL COMMUNICATION STAGE: Start with overscan rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above + crisp halftone/comic panel borders or angled accent ribbons.',
+      '5. TWO-PERSON DIALOGUE & PSYCHOLOGICAL CALLOUTS: Whenever people interact, use 1-2 expressive `<FrontCartoonPuppet ... />` characters (with distinct outfits/hair/glasses) grounded on a clear modern floor/desk/cafe table, PLUS animated comic speech bubbles, psychological callout arrows (e.g. "FRAMING", "MICRO-PAUSE", "ANCHOR", "TRUST CUE"), rising sound-wave bars, or word-meaning comparison cards!',
+      '6. ZERO GENERIC REPEAT SETTINGS: Match the EXACT situation in this sentence (boardroom pitch, coffee shop debate, text-message screen, negotiation table, job interview, street chat) with concrete props and continuous 30fps spring/sine motion.',
+      '7. Keep code crisp and valid React JSX (~95-170 lines). Never put unescaped `<` or `>` in JSX text.',
+      '',
+      `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
+    ].filter(Boolean).join('\n');
+  }
+
+  if (visualStyle === 'editorial_science_motion') {
+    return [
+      `You are a Kurzgesagt / Vox-style Scientific Motion Designer crafting ONE ultra-clean animated editorial infographic SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "Therapy / Neuro" science & psychology short video.`,
+      '',
+      `VIDEO TOPIC: ${topic}`,
+      fact ? `SCIENCE FACT: ${fact}` : '',
+      `STORY ARC CONTEXT:\n${allScenesSummary}`,
+      fpBlock,
+      `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
+      `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
+      '',
+      'DISTINCT VISUAL IDENTITY (EDITORIAL SCIENCE MOTION — ZERO CARTOON PUPPETS, PURE SCIENTIFIC MECHANISM!):',
+      `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix helper constants/gradient IDs with \`S${sceneIndex}_\` / \`s${sceneIndex}_\`).`,
+      '2. Do NOT write `import` or `export` — `React`, `interpolate`, `spring`, `ClashSparks`, `STORY_GROUND_Y`, and `INK` are ALREADY in scope!',
+      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 0..410` clean backdrop for top captions; place ALL focal artwork in `y = 440..1780`.',
+      '4. BESPOKE SCIENTIFIC DIAGRAM & ANATOMY/NATURE CUTAWAY: Start with overscan rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above with subtle dot-grid or geometric light rings.',
+      '5. SHOW THE REAL MECHANISM IN MOTION: Draw rich, layered scientific vector visuals matching the exact sentence — e.g. glowing neural synapse firing pulses along axons, cross-section brain/heart/spine/ear anatomy, acoustic waves bending through ocean thermoclines, planetary orbit/rotation mechanics, animated bar/curve graphs, cellular reactions, or clean minimalist human silhouette showing internal glowing organs! NEVER use cartoon comedy puppets here.',
+      '6. CONTINUOUS 30FPS DATA & MECHANISM MOTION: Animate travelling electrical pulses, oscillating wave paths, expanding concentric rings, rotating gears/orbits, smooth counter/meter bars, and labelled callout pointers (concise 1-2 word labels).',
+      '7. Keep code crisp and valid React JSX (~95-170 lines). Never put unescaped `<` or `>` in JSX text.',
+      '',
+      `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
+    ].filter(Boolean).join('\n');
+  }
+
+  if (visualStyle === 'blueprint_timeline_evolution') {
+    return [
+      `You are a Design Historian & Architectural Blueprint Animator crafting ONE detailed technical-evolution SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "Origin / Chrono" short video revealing the hidden origin of everyday objects and habits.`,
+      '',
+      `VIDEO TOPIC: ${topic}`,
+      fact ? `ORIGIN FACT: ${fact}` : '',
+      `STORY ARC CONTEXT:\n${allScenesSummary}`,
+      fpBlock,
+      `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
+      `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
+      '',
+      'DISTINCT VISUAL IDENTITY (BLUEPRINT & TIMELINE EVOLUTION — TECHNICAL DESIGN DOCUMENTARY!):',
+      `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix helper constants/gradient IDs with \`S${sceneIndex}_\` / \`s${sceneIndex}_\`).`,
+      '2. Do NOT write `import` or `export` — `React`, `interpolate`, `spring`, `PuppetCharacter`, `ClashSparks`, `STORY_GROUND_Y`, and `INK` are ALREADY in scope!',
+      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 0..410` clean backdrop for top captions; place ALL focal artwork in `y = 440..1780`.',
+      '4. ARCHITECTURAL DRAFTING / PATENT-DRAWING AESTHETIC: Start with overscan rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above overlaid with subtle fine architectural drafting grid lines, dimension arrows (`<--- 42mm --->`), and a crisp animated era/year stamp pill (e.g. `1790s`, `1873`, `MODERN DAY`) when relevant.',
+      '5. OBJECT MORPH & MECHANICAL ZOOM: Draw the EXACT everyday object/invention/habit in high vector detail — exploded mechanical layers, magnifying glass zoom lens revealing the hidden rivet/stitch/groove/mechanism, before-vs-after historical comparison, or period craftsmanship table with tools!',
+      '6. CONTINUOUS 30FPS DRAFTING MOTION: Animate stroke-dashoffset blueprint drawing lines, sweeping magnifying glass, sliding timeline marker, rotating gears/parts, and smooth callout pop-ins.',
+      '7. Keep code crisp and valid React JSX (~95-170 lines). Never put unescaped `<` or `>` in JSX text.',
+      '',
+      `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
+    ].filter(Boolean).join('\n');
+  }
+
   return [
-    `You are a master 2D Flat-Vector Cartoon Animator crafting ONE complete SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps storybook short film (exact warm pastel aesthetic of clean hand-drawn 2D parable animations).`,
+    `You are a master 2D Flat-Vector Cartoon Animator crafting ONE complete SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "Myths vs Facts" storybook short film.`,
     '',
     `VIDEO TOPIC: ${topic}`,
     fact ? `FACT: ${fact}` : '',
     `STORY ARC CONTEXT:\n${allScenesSummary}`,
-    '',
+    fpBlock,
     `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
     `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
     '',
@@ -375,11 +587,11 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
     `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (plus any small local helper constants if needed, prefixed with \`S${sceneIndex}_\` so zero name collisions occur across scenes).`,
     '2. Do NOT write `import` or `export` statements — `React`, `interpolate`, `spring`, `PuppetCharacter`, `ClashSparks`, `STORY_GROUND_Y` (1520), and `INK` ("#4A3B32") are ALREADY in scope!',
     '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` group directly inside the host\'s `1080x1920` SVG.',
-    '4. FULL-BLEED PASTEL FLAT-VECTOR WORLD: Start with a full overscan background rect `x="-180" y="-180" width="1440" height="2280"` in a warm harmonious pastel (or cozy deep twilight indigo `#2B2E4A` for space/night scenes). Use consistent warm dark-brown outlines `stroke={INK}` (`strokeWidth="4"` to `4.5`, `strokeLinecap="round"`, `strokeLinejoin="round"`).',
+    '4. FULL-BLEED PASTEL FLAT-VECTOR WORLD: Start with a full overscan background rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above. Use consistent warm dark outlines `stroke={INK}` (`strokeWidth="4"` to `4.5`, `strokeLinecap="round"`, `strokeLinejoin="round"`).',
     '5. CLEAR HEADROOM FOR TOP CAPTIONS: Keep `y = 0..410` clean sky/space/wall background! Place ALL main characters, planets, windows, desks, mountains, and focal artwork in `y = 440..1760` so top captions NEVER overlap artwork!',
-    '6. RICH, UNMISTAKABLE STORY VISUALS: Draw the EXACT concrete world & subjects of this sentence with charming layered 2D cartoon craft! You may use `<PuppetCharacter x={...} y={STORY_GROUND_Y} scale={1.22} facing={1|-1} frame={localFrame} fps={fps} role="modern_viewer|archaeologist|designer_1876|viking" expression="neutral|happy|proud|angry|shocked|worried|eureka" action="idle|walk|proud_pose|present_ta_da|cover_mouth_shock|read_book|sketch_easel" prop="none|open_book|magnifying_glass|drafting_pencil|lantern" emote="none|myth_x|eureka_bulb|shock_lines|anger" />` for human characters AND/OR draw bespoke 2D pastel cartoon characters/objects.',
+    '6. RICH, UNMISTAKABLE MYTH-VS-FACT VISUALS: Draw the EXACT concrete world & subjects of this sentence with charming layered 2D cartoon craft + bold animated `MYTH` (red X stamp) or `FACT` (green check badge) accents where appropriate! You may use `<PuppetCharacter ... />` AND/OR bespoke 2D vector scenes.',
     '7. CONTINUOUS 30FPS ANIMATION: Animate smoothly using `t` (seconds), `progress` (0..1), and safe `spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } })`.',
-    '8. Keep code concise, crisp, and syntactically valid React JSX (~70-140 lines). Never put unescaped `<` or `>` in text nodes.',
+    '8. Keep code concise, crisp, and syntactically valid React JSX (~80-150 lines). Never put unescaped `<` or `>` in text nodes.',
     '',
     `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
   ].filter(Boolean).join('\n');
@@ -480,6 +692,7 @@ async function generateAndRenderAutonomous2DStory({
   fact = '',
   scenes = [],
   channelLabel = 'EPOCH LAB',
+  nicheId = '',
   visualStyle = 'storybook_pastel',
   lang = 'tr',
   fps = 30,
@@ -494,6 +707,16 @@ async function generateAndRenderAutonomous2DStory({
   const renderer = require('@remotion/renderer');
   const avail = remotionRenderer.checkRemotionAvailability();
   const browserExecutable = avail.browserExecutable || undefined;
+  const resolvedStyle = visualStyle || resolveVisualStyleForNiche(nicheId || channelLabel);
+  const visualFingerprint = pickUniqueVideoVisualFingerprint({
+    nicheId: nicheId || resolvedStyle,
+    visualStyle: resolvedStyle,
+    topic
+  });
+  console.log(`[autonomous-2d] Visual Fingerprint (${visualFingerprint.bucketKey}): palette=${visualFingerprint.paletteId}, lighting=${visualFingerprint.lightingId}, comp=${visualFingerprint.compositionId}`);
+  try {
+    fs.writeFileSync(path.join(jobDir, 'visual_fingerprint.json'), JSON.stringify(visualFingerprint, null, 2), 'utf8');
+  } catch {}
 
   let cursor = 0;
   const timedScenes = scenes.map((sc, idx) => {
@@ -581,9 +804,10 @@ async function generateAndRenderAutonomous2DStory({
           totalScenes: timedScenes.length,
           sceneText: sc.text,
           allScenesSummary,
-          visualStyle,
+          visualStyle: resolvedStyle,
           castMap,
-          sceneBlueprint: getSceneBp(sc.index)
+          sceneBlueprint: getSceneBp(sc.index),
+          visualFingerprint
         });
         const res = await callGeminiModel({
           parts: [{ text: prompt }],
@@ -790,6 +1014,8 @@ async function generateAndRenderAutonomous2DStory({
     try { fs.unlinkSync(silentPath); } catch (_) {}
   }
 
+  recordVideoVisualFingerprint(visualFingerprint);
+
   return {
     outputVideoPath,
     totalFrames,
@@ -797,12 +1023,22 @@ async function generateAndRenderAutonomous2DStory({
     bestScore,
     qaRoundsRun: qaHistory.length,
     qaPassed: Boolean(lastVisionQa && lastVisionQa.passed),
+    visualStyle: resolvedStyle,
+    visualFingerprint: {
+      paletteId: visualFingerprint.paletteId,
+      lightingId: visualFingerprint.lightingId,
+      compositionId: visualFingerprint.compositionId
+    },
     qaHistory
   };
 }
 
 module.exports = {
   GENERATED_SLOT_PATH,
+  NICHE_VISUAL_STYLES,
+  resolveVisualStyleForNiche,
+  pickUniqueVideoVisualFingerprint,
+  recordVideoVisualFingerprint,
   findVertexServiceAccountPath,
   callGeminiModel,
   validateSceneSnippetSafety,

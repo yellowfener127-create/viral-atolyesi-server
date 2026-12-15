@@ -9,10 +9,10 @@ const path = require('path');
 const socialAccounts = require('./social-accounts');
 
 const PUBLISHED = 'paylasildi';
-const MIN_GAP = 30;
+const MIN_GAP = 1;
 const FRESH_MS = 2 * 60 * 1000;
-const DEFAULT_SLOTS = ['22:00', '22:30', '23:00'];
-const DEFAULT_FOLDERS = ['Epoch Lab', 'Chaos Lab', 'Therapy Lab'];
+const DEFAULT_SLOTS = socialAccounts.BUILTIN_CHANNELS.map((c) => c.slot);
+const DEFAULT_FOLDERS = socialAccounts.BUILTIN_CHANNELS.map((c) => c.folder);
 
 function trtParts(date = new Date()) {
   const fmt = new Intl.DateTimeFormat('en-GB', {
@@ -146,13 +146,38 @@ function credentialsFor(key) {
 
 function pages(downloadDir) {
   const root = downloadDir || defaultDownloadDir();
-  const parsed = parseSlots(process.env.FACEBOOK_POST_SLOTS);
-  const warnings = parsed.warnings.slice();
+  const warnings = [];
   const list = [];
+  const hasExplicitEnv = Boolean(String(process.env.FACEBOOK_SOURCE_DIRS || '').trim());
+  const managedChannels = !hasExplicitEnv && typeof socialAccounts.listAccounts === 'function'
+    ? (socialAccounts.listAccounts().channels || [])
+    : [];
+
+  if (managedChannels.length) {
+    managedChannels.forEach((ch, idx) => {
+      const slot = parseClock(ch.slot) || parseClock(DEFAULT_SLOTS[idx % DEFAULT_SLOTS.length]) || { hour: 20, minute: 0, label: '20:00', abs: 1200 };
+      const dir = path.isAbsolute(ch.folder) ? ch.folder : path.join(root, ch.folder);
+      const key = ch.key || folderKey(dir);
+      const creds = credentialsFor(key);
+      list.push({
+        key,
+        folder: ch.folder,
+        dir,
+        slot,
+        pageId: creds.pageId,
+        token: creds.token,
+        via: creds.via,
+        ready: Boolean(creds.pageId && creds.token)
+      });
+    });
+    return { pages: list, warnings };
+  }
+
+  const rawSlots = String(process.env.FACEBOOK_POST_SLOTS || DEFAULT_SLOTS.join(',')).split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
   sourceFolders().forEach((folder, index) => {
-    const slot = parsed.slots[index];
+    const slot = parseClock(rawSlots[index]) || parseClock(DEFAULT_SLOTS[index % DEFAULT_SLOTS.length]);
     if (!slot) {
-      warnings.push(`${folder} için saat kalmadı.`);
+      warnings.push(`${folder} için saat okunamadı.`);
       return;
     }
     const dir = path.isAbsolute(folder) ? folder : path.join(root, folder);
@@ -160,7 +185,7 @@ function pages(downloadDir) {
     const creds = credentialsFor(key);
     list.push({
       key,
-      folder: path.basename(dir),
+      folder,
       dir,
       slot,
       pageId: creds.pageId,

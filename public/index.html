@@ -1318,13 +1318,18 @@
           <div class="tf-msg" id="wfStatusMsg"></div>
         </div>
       </div>
-      <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:460px">Görüntü tarzı
-        <select class="tool-input" id="reelChannel" onchange="onReelChannelChange()">
-          <option value="epoch" selected>Epoch Lab — Efsaneler ve Gerçekler (Karaktersiz Olay Animasyonu)</option>
-          <option value="chaos">Chaos Lab — dil, kelime ve iletişim sırları</option>
-          <option value="therapy">Therapy Lab — her gün yeni bir bilgi / psikoloji</option>
-        </select>
-      </label>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:280px;flex:1">Görüntü tarzı
+          <select class="tool-input" id="reelChannel" onchange="onReelChannelChange()">
+            <option value="epoch" selected>Epoch Lab — Efsaneler ve Gerçekler (2D Hikâye Animasyonu)</option>
+            <option value="chaos">Chaos Lab — dil, kelime ve iletişim sırları (2D Diyalog Çizgi Roman)</option>
+            <option value="therapy">Therapy Lab — her gün yeni bir bilgi / psikoloji (2D Bilimsel İnfografik)</option>
+          </select>
+        </label>
+        <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:260px;flex:1">Hedef Hesap &amp; Yayın Klasörü (5 Niş × 2 Hesap)
+          <select class="tool-input" id="reelTargetAccount"></select>
+        </label>
+      </div>
       <div class="tool-card" id="reelBrandVoiceCard" style="margin-top:12px;margin-bottom:4px;padding:14px">
         <div class="tool-title" style="font-size:14px">Epoch, Therapy &amp; Chaos · ElevenLabs Ses Ayarları</div>
         <div class="tool-desc" style="margin-bottom:8px">Hazır ses seç veya ElevenLabs Voice ID girip kaydet. Seslendir ve Kuyruğa Ekle doğrudan kayıtlı kanal sesini kullanır.</div>
@@ -4296,6 +4301,7 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           lang: "en",
           channel: item.channel,
           niche_id: item.dailyFactChannel || "",
+          target_account: item.targetAccount || "",
           allow_variable_scenes: Array.isArray(item.scenes) && item.scenes.length > 5,
           voice_id: "",
           brand_voice: item.channel,
@@ -6182,6 +6188,7 @@ async function runReel() {
         lang: "en",
         channel: channel,
         niche_id: (reelPlan && reelPlan.dailyFactChannel) || activeDailyNiche || "",
+        target_account: typeof resolveTargetAccountForNiche === "function" ? resolveTargetAccountForNiche((reelPlan && reelPlan.dailyFactChannel) || activeDailyNiche || channel) : "",
         allow_variable_scenes: spokenScenes.length > 5,
         voice_id: "",
         brand_voice: channel,
@@ -8578,6 +8585,57 @@ function setChaosStatus(text, kind) {
   el.className = "tf-msg" + (kind === "ok" ? " ok" : kind === "err" ? " err" : "");
 }
 
+const NICHE_ACCOUNT_PAIRS = {
+  myths: [
+    { key: "EPOCH", label: "Epoch Lab (01_Myths/Epoch · IG+YT+FB)" },
+    { key: "LOGIC", label: "Logic Lab (01_Myths/Logic · Sadece YT)" }
+  ],
+  chaos: [
+    { key: "CHAOS", label: "Chaos Lab (02_Chaos/Chaos · IG+YT+FB)" },
+    { key: "SIGNAL", label: "Signal Lab (02_Chaos/Signal · Sadece YT)" }
+  ],
+  therapy: [
+    { key: "THERAPY", label: "Therapy Lab (03_Therapy/Therapy · IG+YT+FB)" },
+    { key: "NEURO", label: "Neuro Lab (03_Therapy/Neuro · Sadece YT)" }
+  ],
+  origins: [
+    { key: "ORIGIN", label: "Origin Lab (04_Origins/Origin · Sadece YT)" },
+    { key: "CHRONO", label: "Chrono Lab (04_Origins/Chrono · Sadece YT)" }
+  ],
+  whatif: [
+    { key: "COSMOS", label: "Cosmos Lab (05_WhatIf/Cosmos · Sadece YT)" },
+    { key: "BIO", label: "Bio Lab (05_WhatIf/Bio · Sadece YT)" }
+  ]
+};
+
+function syncTargetAccountDropdown(nicheId) {
+  const sel = document.getElementById("reelTargetAccount");
+  if (!sel) return;
+  const key = (nicheId === "chaos" || nicheId === "origins" || nicheId === "myths" || nicheId === "whatif") ? nicheId : "therapy";
+  const pair = NICHE_ACCOUNT_PAIRS[key] || NICHE_ACCOUNT_PAIRS.therapy;
+  const prev = String(sel.value || "");
+  const opts = pair.map((a) => "<option value=\"" + a.key + "\">" + a.label + "</option>")
+    .concat(["<option value=\"AUTO\">Sırayla Dağıt (" + pair[0].key + " ↔ " + pair[1].key + ")</option>"]);
+  sel.innerHTML = opts.join("");
+  if (prev === "AUTO" || pair.some((a) => a.key === prev)) sel.value = prev;
+  else sel.value = pair[0].key;
+}
+
+function resolveTargetAccountForNiche(nicheId) {
+  const key = (nicheId === "chaos" || nicheId === "origins" || nicheId === "myths" || nicheId === "whatif") ? nicheId : "therapy";
+  const pair = NICHE_ACCOUNT_PAIRS[key] || NICHE_ACCOUNT_PAIRS.therapy;
+  const sel = document.getElementById("reelTargetAccount");
+  const chosen = String((sel && sel.value) || "").trim().toUpperCase();
+  if (chosen && chosen !== "AUTO" && pair.some((a) => a.key === chosen)) return chosen;
+  if (chosen === "AUTO") {
+    const lsKey = "va_ab_turn_" + key;
+    let idx = 0;
+    try { idx = Number(localStorage.getItem(lsKey) || 0) % pair.length; localStorage.setItem(lsKey, String((idx + 1) % pair.length)); } catch (e) {}
+    return pair[idx].key;
+  }
+  return pair[0].key;
+}
+
 function syncReelDailyPanels(mode) {
   const raw = String(mode || activeDailyNiche || (document.getElementById("reelChannel") || {}).value || "therapy");
   const target = (raw === "chaos" || raw === "origins" || raw === "myths" || raw === "whatif") ? raw : "therapy";
@@ -8591,6 +8649,7 @@ function syncReelDailyPanels(mode) {
   Object.keys(cards).forEach((key) => {
     if (cards[key]) cards[key].style.display = (key === target) ? "block" : "none";
   });
+  syncTargetAccountDropdown(target);
 }
 
 function toggleChaosDailyPanel() {
@@ -11745,6 +11804,7 @@ function enqueueReelScenes() {
     voiceTempoPlan: matchedVoiceTempoPlan,
     dailyFactId: dailyFactId,
     dailyFactChannel: dailyFactChannel,
+    targetAccount: typeof resolveTargetAccountForNiche === "function" ? resolveTargetAccountForNiche(dailyFactChannel) : "",
     wasUsedBefore: wasUsedBefore,
     status: "queued",
     hold: "",
@@ -11885,6 +11945,7 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           lang: "en",
           channel: item.channel,
           niche_id: item.dailyFactChannel || "",
+          target_account: item.targetAccount || "",
           allow_variable_scenes: Array.isArray(item.scenes) && item.scenes.length > 5,
           voice_id: "",
           brand_voice: item.channel,
@@ -12249,11 +12310,11 @@ const RENDER_MODE_STORAGE_KEY = "va_render_mode_v1";
 function getSelectedRenderMode() {
   try {
     const saved = localStorage.getItem(RENDER_MODE_STORAGE_KEY);
-    if (saved === "remotion_v2") return "remotion_v2";
+    if (saved === "kenburns") return "kenburns";
     if (saved === "remotion" || saved === "storyboard_anim" || saved === "vector_card" || saved === "animated") return "remotion";
-    return "kenburns";
+    return "remotion_v2";
   } catch (e) {
-    return "kenburns";
+    return "remotion_v2";
   }
 }
 
@@ -12427,13 +12488,16 @@ function renderSocialAccounts(channels, meta) {
   const list = document.getElementById("accList");
 
   let activeTotal = 0;
+  let maxPlatformsTotal = 0;
   socialAccountsCache.forEach((ch) => {
-    if (ch.instagram && ch.instagram.enabled && ch.instagram.accountId && ch.instagram.token) activeTotal += 1;
+    const ytOnly = Boolean(ch.youtubeOnly);
+    maxPlatformsTotal += ytOnly ? 1 : 3;
+    if (!ytOnly && ch.instagram && ch.instagram.enabled && ch.instagram.accountId && ch.instagram.token) activeTotal += 1;
     if (ch.youtube && ch.youtube.enabled && ch.youtube.refreshToken) activeTotal += 1;
-    if (ch.facebook && ch.facebook.enabled && ch.facebook.pageId && ch.facebook.token) activeTotal += 1;
+    if (!ytOnly && ch.facebook && ch.facebook.enabled && ch.facebook.pageId && ch.facebook.token) activeTotal += 1;
   });
   if (summary) {
-    summary.textContent = socialAccountsCache.length + " kanal · " + activeTotal + " / " + (socialAccountsCache.length * 3) + " aktif platform";
+    summary.textContent = socialAccountsCache.length + " kanal · " + activeTotal + " / " + maxPlatformsTotal + " aktif platform";
   }
   if (ytNote && meta) {
     ytNote.style.display = "inline-block";
@@ -12459,31 +12523,40 @@ function renderSocialAccounts(channels, meta) {
     const ig = ch.instagram || {};
     const yt = ch.youtube || {};
     const fb = ch.facebook || {};
-    const activeHere = [
-      Boolean(ig.enabled && ig.accountId && ig.token),
-      Boolean(yt.enabled && yt.refreshToken),
-      Boolean(fb.enabled && fb.pageId && fb.token)
-    ].filter(Boolean).length;
+    const ytOnly = Boolean(ch.youtubeOnly);
+    const activeHere = ytOnly
+      ? (Boolean(yt.enabled && yt.refreshToken) ? 1 : 0)
+      : [
+          Boolean(ig.enabled && ig.accountId && ig.token),
+          Boolean(yt.enabled && yt.refreshToken),
+          Boolean(fb.enabled && fb.pageId && fb.token)
+        ].filter(Boolean).length;
+    const platCountLabel = ytOnly ? (activeHere + "/1 YouTube") : (activeHere + "/3 aktif");
+    const nicheBadge = ch.nicheId ? ("<span class=\"tf-pill custom\">" + accEsc(ch.nicheId.toUpperCase()) + "</span>") : "";
 
     return "<section class=\"acc-card " + accent + "\" data-acc-key=\"" + k + "\">" +
       "<div class=\"acc-card-head\">" +
         "<div>" +
-          "<div class=\"acc-card-title " + titleCls + "\">" + accEsc(ch.name) + "</div>" +
+          "<div class=\"acc-card-title " + titleCls + "\">" + accEsc(ch.name) + (ytOnly ? " <span class=\"tf-pill\" style=\"font-size:11px;vertical-align:middle\">Sadece YouTube</span>" : "") + "</div>" +
           "<div class=\"acc-card-meta\">" +
+            nicheBadge +
             "<span>Anahtar: <code>" + k + "</code></span>" +
             "<span>· Klasör: <code>" + accEsc(ch.folder) + "</code></span>" +
-            (ch.slot ? "<span>· Saat: <strong>" + accEsc(ch.slot) + "</strong></span>" : "") +
-            "<span class=\"tf-pill\">" + activeHere + "/3 aktif</span>" +
+            "<span class=\"tf-pill\">" + platCountLabel + "</span>" +
           "</div>" +
         "</div>" +
-        "<div style=\"display:flex;align-items:center;gap:8px;flex-wrap:wrap\">" +
+        "<div style=\"display:flex;align-items:center;gap:10px;flex-wrap:wrap\">" +
+          "<label style=\"display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)\">Push Saati" +
+            "<input class=\"tool-input\" type=\"time\" id=\"acc-" + k + "-slot\" value=\"" + accEsc(ch.slot || "20:00") + "\" style=\"width:112px;padding:6px 8px;font-size:13px\" />" +
+          "</label>" +
           (!ch.builtin ? "<button type=\"button\" class=\"tf-mini-btn del\" onclick=\"deleteSocialChannel('" + k + "')\">Kanalı Sil</button>" : "") +
           "<button type=\"button\" class=\"tool-btn mcc-primary\" style=\"width:auto\" id=\"accSaveBtn-" + k + "\" onclick=\"saveSocialAccount('" + k + "')\">Kaydet</button>" +
         "</div>" +
       "</div>" +
 
       "<div class=\"acc-plat-rows\">" +
-        /* INSTAGRAM */
+        /* INSTAGRAM (sadece tam platformlu kanallarda) */
+        (!ytOnly ? (
         "<div class=\"acc-plat" + (ig.enabled ? "" : " off") + "\" id=\"accRow-" + k + "-instagram\">" +
           "<div class=\"acc-plat-head\">" +
             "<span class=\"acc-plat-name\"><span class=\"acc-plat-dot" + (ig.enabled ? " on" : "") + "\" id=\"accDot-" + k + "-instagram\"></span>Instagram</span>" +
@@ -12503,7 +12576,8 @@ function renderSocialAccounts(channels, meta) {
               "</div>" +
             "</label>" +
           "</div>" +
-        "</div>" +
+        "</div>"
+        ) : "") +
 
         /* YOUTUBE */
         "<div class=\"acc-plat" + (yt.enabled ? "" : " off") + "\" id=\"accRow-" + k + "-youtube\">" +
@@ -12547,7 +12621,8 @@ function renderSocialAccounts(channels, meta) {
           "</div>" +
         "</div>" +
 
-        /* FACEBOOK */
+        /* FACEBOOK (sadece tam platformlu kanallarda) */
+        (!ytOnly ? (
         "<div class=\"acc-plat" + (fb.enabled ? "" : " off") + "\" id=\"accRow-" + k + "-facebook\">" +
           "<div class=\"acc-plat-head\">" +
             "<span class=\"acc-plat-name\"><span class=\"acc-plat-dot" + (fb.enabled ? " on" : "") + "\" id=\"accDot-" + k + "-facebook\"></span>Facebook</span>" +
@@ -12571,7 +12646,8 @@ function renderSocialAccounts(channels, meta) {
             "<button type=\"button\" class=\"tool-btn tf-btn-soft\" style=\"width:auto;padding:7px 12px;font-size:12px\" id=\"accFbTestBtn-" + k + "\" onclick=\"testSocialFacebook('" + k + "')\">Bağlantıyı Test Et</button>" +
             "<span class=\"acc-test-res\" id=\"accFbTestRes-" + k + "\"></span>" +
           "</div>" +
-        "</div>" +
+        "</div>"
+        ) : "") +
       "</div>" +
 
       "<div class=\"acc-card-msg\" id=\"accMsg-" + k + "\"></div>" +
@@ -12596,13 +12672,10 @@ async function saveSocialAccount(key) {
   const btn = document.getElementById("accSaveBtn-" + key);
   const val = (id) => String((document.getElementById(id) || {}).value || "").trim();
   const chk = (id) => Boolean((document.getElementById(id) || {}).checked);
+  const cachedCh = (socialAccountsCache || []).find((c) => c.key === key) || {};
+  const ytOnly = Boolean(cachedCh.youtubeOnly);
   const payload = {
-    instagram: {
-      name: val("acc-" + key + "-ig-name"),
-      accountId: val("acc-" + key + "-ig-id"),
-      token: val("acc-" + key + "-ig-token"),
-      enabled: chk("acc-" + key + "-ig-enabled")
-    },
+    slot: val("acc-" + key + "-slot") || cachedCh.slot || "",
     youtube: {
       name: val("acc-" + key + "-yt-name"),
       channelId: val("acc-" + key + "-yt-id"),
@@ -12610,14 +12683,22 @@ async function saveSocialAccount(key) {
       clientId: val("acc-" + key + "-yt-client-id"),
       clientSecret: val("acc-" + key + "-yt-client-secret"),
       enabled: chk("acc-" + key + "-yt-enabled")
-    },
-    facebook: {
+    }
+  };
+  if (!ytOnly) {
+    payload.instagram = {
+      name: val("acc-" + key + "-ig-name"),
+      accountId: val("acc-" + key + "-ig-id"),
+      token: val("acc-" + key + "-ig-token"),
+      enabled: chk("acc-" + key + "-ig-enabled")
+    };
+    payload.facebook = {
       name: val("acc-" + key + "-fb-name"),
       pageId: val("acc-" + key + "-fb-id"),
       token: val("acc-" + key + "-fb-token"),
       enabled: chk("acc-" + key + "-fb-enabled")
-    }
-  };
+    };
+  }
   if (btn) { btn.disabled = true; btn.textContent = "Kaydediliyor…"; }
   setAccCardMsg(key, "Kaydediliyor…", "");
   try {

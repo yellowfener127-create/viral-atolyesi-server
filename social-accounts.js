@@ -12,11 +12,19 @@ const DEFAULT_STORE_PATH = path.join(__dirname, 'keys', 'social-accounts.json');
 const DEFAULT_ENV_PATH = path.join(__dirname, '.env');
 
 const BUILTIN_CHANNELS = Object.freeze([
-  { key: 'EPOCH', name: 'Epoch Lab', folder: 'Epoch Lab', accent: 'epoch', slot: '22:00', builtin: true },
-  { key: 'CHAOS', name: 'Chaos Lab', folder: 'Chaos Lab', accent: 'chaos', slot: '22:30', builtin: true },
-  { key: 'THERAPY', name: 'Therapy Lab', folder: 'Therapy Lab', accent: 'therapy', slot: '23:00', builtin: true }
+  { key: 'EPOCH',   name: 'Epoch Lab',   folder: '01_Myths/Epoch',     nicheId: 'myths',   accent: 'epoch',   slot: '18:00', builtin: true, youtubeOnly: false },
+  { key: 'LOGIC',   name: 'Logic Lab',   folder: '01_Myths/Logic',     nicheId: 'myths',   accent: 'myths',   slot: '18:30', builtin: true, youtubeOnly: true  },
+  { key: 'CHAOS',   name: 'Chaos Lab',   folder: '02_Chaos/Chaos',     nicheId: 'chaos',   accent: 'chaos',   slot: '19:00', builtin: true, youtubeOnly: false },
+  { key: 'SIGNAL',  name: 'Signal Lab',  folder: '02_Chaos/Signal',    nicheId: 'chaos',   accent: 'chaos',   slot: '19:30', builtin: true, youtubeOnly: true  },
+  { key: 'THERAPY', name: 'Therapy Lab', folder: '03_Therapy/Therapy', nicheId: 'therapy', accent: 'therapy', slot: '20:00', builtin: true, youtubeOnly: false },
+  { key: 'NEURO',   name: 'Neuro Lab',   folder: '03_Therapy/Neuro',   nicheId: 'therapy', accent: 'therapy', slot: '20:30', builtin: true, youtubeOnly: true  },
+  { key: 'ORIGIN',  name: 'Origin Lab',  folder: '04_Origins/Origin',  nicheId: 'origins', accent: 'origins', slot: '21:00', builtin: true, youtubeOnly: true  },
+  { key: 'CHRONO',  name: 'Chrono Lab',  folder: '04_Origins/Chrono',  nicheId: 'origins', accent: 'origins', slot: '21:30', builtin: true, youtubeOnly: true  },
+  { key: 'COSMOS',  name: 'Cosmos Lab',  folder: '05_WhatIf/Cosmos',   nicheId: 'whatif',  accent: 'whatif',  slot: '22:00', builtin: true, youtubeOnly: true  },
+  { key: 'BIO',     name: 'Bio Lab',     folder: '05_WhatIf/Bio',      nicheId: 'whatif',  accent: 'whatif',  slot: '22:30', builtin: true, youtubeOnly: true  }
 ]);
 
+const BUILTIN_BY_KEY = new Map(BUILTIN_CHANNELS.map((c) => [c.key, c]));
 const BUILTIN_KEYS = new Set(BUILTIN_CHANNELS.map((c) => c.key));
 
 function normalizeBrandKey(raw) {
@@ -151,21 +159,24 @@ function hydrateChannel(meta, stored, envMap, useProcessEnv) {
   const envYtClientId = readFreshEnvVal(envMap, `YOUTUBE_${key}_CLIENT_ID`, useProcessEnv);
   const envYtClientSecret = readFreshEnvVal(envMap, `YOUTUBE_${key}_CLIENT_SECRET`, useProcessEnv);
 
-  const fbEnabled = typeof fbSaved.enabled === 'boolean' ? fbSaved.enabled : Boolean(envFbId && envFbTok);
-  const igEnabled = typeof igSaved.enabled === 'boolean' ? igSaved.enabled : Boolean(envIgId && envIgTok);
+  const youtubeOnly = Boolean(meta.youtubeOnly || saved.youtubeOnly);
+  const fbEnabled = youtubeOnly ? false : (typeof fbSaved.enabled === 'boolean' ? fbSaved.enabled : Boolean(envFbId && envFbTok));
+  const igEnabled = youtubeOnly ? false : (typeof igSaved.enabled === 'boolean' ? igSaved.enabled : Boolean(envIgId && envIgTok));
   const ytEnabled = typeof ytSaved.enabled === 'boolean' ? ytSaved.enabled : Boolean(envYtTok);
 
   return {
     key,
     name: cleanText(saved.name || meta.name, 80) || meta.name,
-    folder: cleanText(saved.folder || meta.folder, 80) || meta.folder,
+    folder: meta.builtin ? meta.folder : (cleanText(saved.folder || meta.folder, 120) || meta.folder),
+    nicheId: cleanText(meta.nicheId || saved.nicheId || '', 32),
     accent: meta.accent || saved.accent || 'custom',
     slot: cleanText(saved.slot || meta.slot || '', 10),
     builtin: Boolean(meta.builtin),
+    youtubeOnly,
     instagram: {
       name: cleanText(igSaved.name || '', 80),
-      accountId: cleanText(igEnabled ? (envIgId || igSaved.accountId || '') : (igSaved.accountId || envIgId || ''), 80),
-      token: cleanSecret(igEnabled ? (envIgTok || igSaved.token || '') : (igSaved.token || envIgTok || '')),
+      accountId: youtubeOnly ? '' : cleanText(igEnabled ? (envIgId || igSaved.accountId || '') : (igSaved.accountId || envIgId || ''), 80),
+      token: youtubeOnly ? '' : cleanSecret(igEnabled ? (envIgTok || igSaved.token || '') : (igSaved.token || envIgTok || '')),
       enabled: igEnabled
     },
     youtube: {
@@ -178,8 +189,8 @@ function hydrateChannel(meta, stored, envMap, useProcessEnv) {
     },
     facebook: {
       name: cleanText(fbSaved.name || '', 80),
-      pageId: cleanText(fbEnabled ? (envFbId || fbSaved.pageId || '') : (fbSaved.pageId || envFbId || ''), 80),
-      token: cleanSecret(fbEnabled ? (envFbTok || fbSaved.token || '') : (fbSaved.token || envFbTok || '')),
+      pageId: youtubeOnly ? '' : cleanText(fbEnabled ? (envFbId || fbSaved.pageId || '') : (fbSaved.pageId || envFbId || ''), 80),
+      token: youtubeOnly ? '' : cleanSecret(fbEnabled ? (envFbTok || fbSaved.token || '') : (fbSaved.token || envFbTok || '')),
       enabled: fbEnabled
     }
   };
@@ -257,24 +268,27 @@ function syncChannelsToEnv(channels, envPath, applyToProcess = true) {
   const updates = {};
   channels.forEach((ch) => {
     const key = ch.key;
-    const fbActive = Boolean(ch.facebook && ch.facebook.enabled && ch.facebook.pageId && ch.facebook.token);
-    const igActive = Boolean(ch.instagram && ch.instagram.enabled && ch.instagram.accountId && ch.instagram.token);
+    const ytOnly = Boolean(ch.youtubeOnly);
+    const fbActive = !ytOnly && Boolean(ch.facebook && ch.facebook.enabled && ch.facebook.pageId && ch.facebook.token);
+    const igActive = !ytOnly && Boolean(ch.instagram && ch.instagram.enabled && ch.instagram.accountId && ch.instagram.token);
     const ytActive = Boolean(ch.youtube && ch.youtube.enabled && ch.youtube.refreshToken);
 
-    updates[`FACEBOOK_${key}_PAGE_ID`] = fbActive ? ch.facebook.pageId : '';
-    const fbTokenKey = Object.prototype.hasOwnProperty.call(envMap, `FACEBOOK_${key}_PAGE_TOKEN`)
-      ? `FACEBOOK_${key}_PAGE_TOKEN`
-      : `FACEBOOK_${key}_ACCESS_TOKEN`;
-    updates[fbTokenKey] = fbActive ? ch.facebook.token : '';
-    if (fbTokenKey === `FACEBOOK_${key}_PAGE_TOKEN` && Object.prototype.hasOwnProperty.call(envMap, `FACEBOOK_${key}_ACCESS_TOKEN`)) {
-      updates[`FACEBOOK_${key}_ACCESS_TOKEN`] = fbActive ? ch.facebook.token : '';
-    }
-    if (fbTokenKey === `FACEBOOK_${key}_ACCESS_TOKEN` && Object.prototype.hasOwnProperty.call(envMap, `FACEBOOK_${key}_PAGE_TOKEN`)) {
-      updates[`FACEBOOK_${key}_PAGE_TOKEN`] = fbActive ? ch.facebook.token : '';
-    }
+    if (!ytOnly) {
+      updates[`FACEBOOK_${key}_PAGE_ID`] = fbActive ? ch.facebook.pageId : '';
+      const fbTokenKey = Object.prototype.hasOwnProperty.call(envMap, `FACEBOOK_${key}_PAGE_TOKEN`)
+        ? `FACEBOOK_${key}_PAGE_TOKEN`
+        : `FACEBOOK_${key}_ACCESS_TOKEN`;
+      updates[fbTokenKey] = fbActive ? ch.facebook.token : '';
+      if (fbTokenKey === `FACEBOOK_${key}_PAGE_TOKEN` && Object.prototype.hasOwnProperty.call(envMap, `FACEBOOK_${key}_ACCESS_TOKEN`)) {
+        updates[`FACEBOOK_${key}_ACCESS_TOKEN`] = fbActive ? ch.facebook.token : '';
+      }
+      if (fbTokenKey === `FACEBOOK_${key}_ACCESS_TOKEN` && Object.prototype.hasOwnProperty.call(envMap, `FACEBOOK_${key}_PAGE_TOKEN`)) {
+        updates[`FACEBOOK_${key}_PAGE_TOKEN`] = fbActive ? ch.facebook.token : '';
+      }
 
-    updates[`INSTAGRAM_${key}_ACCOUNT_ID`] = igActive ? ch.instagram.accountId : '';
-    updates[`INSTAGRAM_${key}_ACCESS_TOKEN`] = igActive ? ch.instagram.token : '';
+      updates[`INSTAGRAM_${key}_ACCOUNT_ID`] = igActive ? ch.instagram.accountId : '';
+      updates[`INSTAGRAM_${key}_ACCESS_TOKEN`] = igActive ? ch.instagram.token : '';
+    }
 
     updates[`YOUTUBE_${key}_REFRESH_TOKEN`] = ytActive ? ch.youtube.refreshToken : '';
     if (ch.youtube && (ch.youtube.clientId || Object.prototype.hasOwnProperty.call(envMap, `YOUTUBE_${key}_CLIENT_ID`))) {
@@ -285,13 +299,10 @@ function syncChannelsToEnv(channels, envPath, applyToProcess = true) {
     }
   });
 
-  const hasCustom = channels.some((ch) => !ch.builtin);
-  if (hasCustom || Object.prototype.hasOwnProperty.call(envMap, 'FACEBOOK_SOURCE_DIRS')) {
-    updates.FACEBOOK_SOURCE_DIRS = channels.map((ch) => ch.folder).join('|');
-    const slots = channels.map((ch) => ch.slot).filter(Boolean);
-    if (slots.length === channels.length) {
-      updates.FACEBOOK_POST_SLOTS = slots.join(',');
-    }
+  updates.FACEBOOK_SOURCE_DIRS = channels.map((ch) => ch.folder).join('|');
+  const slots = channels.map((ch) => ch.slot).filter(Boolean);
+  if (slots.length === channels.length) {
+    updates.FACEBOOK_POST_SLOTS = slots.join(',');
   }
 
   writeEnvPatch(envPath, updates, applyToProcess);
@@ -308,19 +319,30 @@ function saveChannel(rawKey, patch, options = {}) {
   const existing = currentList.find((c) => c.key === key);
   if (!existing) throw new Error(`Kanal bulunamadı: ${key}`);
 
+  const rawSlot = cleanText(patch && patch.slot != null ? patch.slot : existing.slot, 10) || existing.slot;
+  const slotMatch = String(rawSlot || '').match(/^(\d{1,2}):(\d{2})$/);
+  const cleanSlot = slotMatch
+    ? `${String(Math.min(23, Number(slotMatch[1]))).padStart(2, '0')}:${String(Math.min(59, Number(slotMatch[2]))).padStart(2, '0')}`
+    : existing.slot;
+  const youtubeOnly = Boolean(existing.youtubeOnly);
+
   const next = {
     key,
     name: cleanText(patch && patch.name != null ? patch.name : existing.name, 80) || existing.name,
-    folder: existing.builtin ? existing.folder : (cleanText(patch && patch.folder != null ? patch.folder : existing.folder, 80) || existing.folder),
+    folder: existing.builtin ? existing.folder : (cleanText(patch && patch.folder != null ? patch.folder : existing.folder, 120) || existing.folder),
+    nicheId: existing.nicheId || '',
     accent: existing.accent,
-    slot: cleanText(patch && patch.slot != null ? patch.slot : existing.slot, 10) || existing.slot,
+    slot: cleanSlot,
     builtin: existing.builtin,
-    instagram: {
-      name: cleanText(patch && patch.instagram && patch.instagram.name != null ? patch.instagram.name : existing.instagram.name, 80),
-      accountId: cleanText(patch && patch.instagram && patch.instagram.accountId != null ? patch.instagram.accountId : existing.instagram.accountId, 80),
-      token: cleanSecret(patch && patch.instagram && patch.instagram.token != null ? patch.instagram.token : existing.instagram.token),
-      enabled: patch && patch.instagram && typeof patch.instagram.enabled === 'boolean' ? patch.instagram.enabled : existing.instagram.enabled
-    },
+    youtubeOnly,
+    instagram: youtubeOnly
+      ? { name: '', accountId: '', token: '', enabled: false }
+      : {
+        name: cleanText(patch && patch.instagram && patch.instagram.name != null ? patch.instagram.name : existing.instagram.name, 80),
+        accountId: cleanText(patch && patch.instagram && patch.instagram.accountId != null ? patch.instagram.accountId : existing.instagram.accountId, 80),
+        token: cleanSecret(patch && patch.instagram && patch.instagram.token != null ? patch.instagram.token : existing.instagram.token),
+        enabled: patch && patch.instagram && typeof patch.instagram.enabled === 'boolean' ? patch.instagram.enabled : existing.instagram.enabled
+      },
     youtube: {
       name: cleanText(patch && patch.youtube && patch.youtube.name != null ? patch.youtube.name : existing.youtube.name, 80),
       channelId: cleanText(patch && patch.youtube && patch.youtube.channelId != null ? patch.youtube.channelId : existing.youtube.channelId, 80),
@@ -329,12 +351,14 @@ function saveChannel(rawKey, patch, options = {}) {
       clientSecret: cleanSecret(patch && patch.youtube && patch.youtube.clientSecret != null ? patch.youtube.clientSecret : (existing.youtube.clientSecret || '')),
       enabled: patch && patch.youtube && typeof patch.youtube.enabled === 'boolean' ? patch.youtube.enabled : existing.youtube.enabled
     },
-    facebook: {
-      name: cleanText(patch && patch.facebook && patch.facebook.name != null ? patch.facebook.name : existing.facebook.name, 80),
-      pageId: cleanText(patch && patch.facebook && patch.facebook.pageId != null ? patch.facebook.pageId : existing.facebook.pageId, 80),
-      token: cleanSecret(patch && patch.facebook && patch.facebook.token != null ? patch.facebook.token : existing.facebook.token),
-      enabled: patch && patch.facebook && typeof patch.facebook.enabled === 'boolean' ? patch.facebook.enabled : existing.facebook.enabled
-    }
+    facebook: youtubeOnly
+      ? { name: '', pageId: '', token: '', enabled: false }
+      : {
+        name: cleanText(patch && patch.facebook && patch.facebook.name != null ? patch.facebook.name : existing.facebook.name, 80),
+        pageId: cleanText(patch && patch.facebook && patch.facebook.pageId != null ? patch.facebook.pageId : existing.facebook.pageId, 80),
+        token: cleanSecret(patch && patch.facebook && patch.facebook.token != null ? patch.facebook.token : existing.facebook.token),
+        enabled: patch && patch.facebook && typeof patch.facebook.enabled === 'boolean' ? patch.facebook.enabled : existing.facebook.enabled
+      }
   };
 
   const store = readRawStore(storePath);
@@ -850,10 +874,38 @@ function isPlatformDisabled(brandKey, platform, storePath) {
   const target = storePath || process.env.SOCIAL_ACCOUNTS_STORE || DEFAULT_STORE_PATH;
   const key = normalizeBrandKey(brandKey);
   if (!key || !platform) return false;
+  const builtinMeta = BUILTIN_BY_KEY.get(key);
+  if (builtinMeta && builtinMeta.youtubeOnly && platform !== 'youtube') return true;
   const store = readRawStore(target);
   const ch = store.channels && store.channels[key];
+  if (ch && ch.youtubeOnly && platform !== 'youtube') return true;
   if (!ch || !ch[platform] || typeof ch[platform] !== 'object') return false;
   return ch[platform].enabled === false;
+}
+
+function getChannelByKey(rawKey, options = {}) {
+  const key = normalizeBrandKey(rawKey);
+  if (!key) return null;
+  const all = listAccounts(options).channels || [];
+  return all.find((c) => c.key === key) || null;
+}
+
+function ensureChannelFolders(rootDir, options = {}) {
+  const root = rootDir
+    || process.env.VA_DOWNLOAD_DIR
+    || path.join(process.env.USERPROFILE || process.cwd(), 'Videos', 'Viral Atölyesi İndirilenler');
+  const all = listAccounts(options).channels || [];
+  const created = [];
+  all.forEach((ch) => {
+    const dir = path.isAbsolute(ch.folder) ? ch.folder : path.join(root, ch.folder);
+    const pub = path.join(dir, 'paylasildi');
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.mkdirSync(pub, { recursive: true });
+      created.push({ key: ch.key, dir, publishedDir: pub });
+    } catch {}
+  });
+  return created;
 }
 
 module.exports = {
@@ -865,6 +917,8 @@ module.exports = {
   parseEnvFile,
   writeEnvPatch,
   isPlatformDisabled,
+  getChannelByKey,
+  ensureChannelFolders,
   listAccounts,
   saveChannel,
   addChannel,

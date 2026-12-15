@@ -519,9 +519,16 @@ function resolveChannelRecLabel(channel, explicitLabel) {
   if (custom) return custom.toUpperCase().slice(0, 24);
   const raw = String(channel || 'therapy').trim().toLowerCase();
   if (raw === 'therapy' || raw === 'terapi' || raw === 'therapylab' || raw === 'therapy lab') return 'THERAPY LAB';
+  if (raw === 'neuro' || raw === 'neurolab' || raw === 'neuro lab') return 'NEURO LAB';
   if (raw === 'chaos' || raw === 'kaos' || raw === 'chaoslab' || raw === 'chaos lab') return 'CHAOS LAB';
+  if (raw === 'signal' || raw === 'signallab' || raw === 'signal lab') return 'SIGNAL LAB';
   if (raw === 'epoch' || raw === 'umut' || raw === 'epochlab' || raw === 'epoch lab') return 'EPOCH LAB';
-  if (raw === 'origins' || raw === 'origin' || raw === 'koken') return 'ORIGINS LAB';
+  if (raw === 'logic' || raw === 'logiclab' || raw === 'logic lab') return 'LOGIC LAB';
+  if (raw === 'origins' || raw === 'origin' || raw === 'originlab' || raw === 'origin lab' || raw === 'koken') return 'ORIGIN LAB';
+  if (raw === 'chrono' || raw === 'chorono' || raw === 'chronolab' || raw === 'chrono lab') return 'CHRONO LAB';
+  if (raw === 'cosmos' || raw === 'cosmoslab' || raw === 'cosmos lab') return 'COSMOS LAB';
+  if (raw === 'bio' || raw === 'biolab' || raw === 'bio lab') return 'BIO LAB';
+  if (raw === 'whatif' || raw === 'what_if' || raw === 'whatiflab' || raw === 'what if lab') return 'WHAT IF LAB';
   if (raw === 'myths_science') return 'MYTHS SCIENCE';
   if (raw === 'myths_history') return 'MYTHS HISTORY';
   if (raw === 'myths' || raw === 'myth' || raw === 'efsaneler') return 'MYTHS LAB';

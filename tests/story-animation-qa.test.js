@@ -102,3 +102,36 @@ test('validateSceneSnippetSafety rejects whatif_front_cartoon scene missing Fron
   assert.equal(chk.ok, false);
   assert.ok(chk.errors.some((e) => e.includes('FrontCartoonPuppet')));
 });
+
+test('5 niches map to 5 distinct visual styles and avoid repeating palettes across consecutive videos', () => {
+  const coder = require('../autonomous-story-coder');
+  const styles = [
+    coder.resolveVisualStyleForNiche('myths'),
+    coder.resolveVisualStyleForNiche('chaos'),
+    coder.resolveVisualStyleForNiche('therapy'),
+    coder.resolveVisualStyleForNiche('origins'),
+    coder.resolveVisualStyleForNiche('whatif')
+  ];
+  assert.equal(new Set(styles).size, 5, 'all 5 niches have 5 unique animation styles');
+
+  const tmpHist = path.join(require('os').tmpdir(), `va_hist_test_${Date.now()}.json`);
+  const fp1 = coder.pickUniqueVideoVisualFingerprint({ nicheId: 'therapy', visualStyle: 'editorial_science_motion', topic: 'Topic A', historyPath: tmpHist });
+  coder.recordVideoVisualFingerprint(fp1, tmpHist);
+  const fp2 = coder.pickUniqueVideoVisualFingerprint({ nicheId: 'therapy', visualStyle: 'editorial_science_motion', topic: 'Topic B', historyPath: tmpHist });
+  assert.notEqual(fp1.paletteId, fp2.paletteId, 'consecutive videos in same niche get different palette');
+  assert.ok(fp2.directive.includes('Topic A'), 'recent topic is included in anti-repetition directive');
+  try { fs.unlinkSync(tmpHist); } catch {}
+});
+
+test('social-accounts defines 10 channels across 5 nested niche folders with 7 YouTube-only accounts', () => {
+  const sa = require('../social-accounts');
+  assert.equal(sa.BUILTIN_CHANNELS.length, 10);
+  const fullPlat = sa.BUILTIN_CHANNELS.filter((c) => !c.youtubeOnly).map((c) => c.key).sort();
+  const ytOnly = sa.BUILTIN_CHANNELS.filter((c) => c.youtubeOnly).map((c) => c.key).sort();
+  assert.deepEqual(fullPlat, ['CHAOS', 'EPOCH', 'THERAPY']);
+  assert.deepEqual(ytOnly, ['BIO', 'CHRONO', 'COSMOS', 'LOGIC', 'NEURO', 'ORIGIN', 'SIGNAL']);
+  assert.equal(sa.isPlatformDisabled('LOGIC', 'instagram'), true);
+  assert.equal(sa.isPlatformDisabled('LOGIC', 'facebook'), true);
+  assert.equal(sa.isPlatformDisabled('COSMOS', 'instagram'), true);
+  assert.ok(sa.BUILTIN_CHANNELS.every((c) => c.folder.includes('/')), 'all 10 accounts use nested Niche/Account folder');
+});

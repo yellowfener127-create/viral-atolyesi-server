@@ -3374,9 +3374,20 @@ app.post('/documentary', async (req, res) => {
   }
   __docInProgress = true;
   writeDocActive({ stage: 'topic', state: 'running', outPath: '' });
-  const docDir = getMixDir();
+  const targetAccountRaw = String(req.body?.target_account || req.body?.targetAccount || '').trim().toUpperCase();
+  const targetAccountObj = targetAccountRaw ? socialAccounts.getChannelByKey(targetAccountRaw) : null;
+  let docDir = getMixDir();
+  if (targetAccountObj && targetAccountObj.folder) {
+    docDir = path.isAbsolute(targetAccountObj.folder)
+      ? targetAccountObj.folder
+      : path.join(DOWNLOAD_DIR, targetAccountObj.folder);
+    try {
+      fs.mkdirSync(docDir, { recursive: true });
+      fs.mkdirSync(path.join(docDir, 'paylasildi'), { recursive: true });
+    } catch {}
+  }
   const stamp = Date.now();
-  let fileName = fileNameFor(stampDay(new Date()), channel, topic || channel);
+  let fileName = fileNameFor(stampDay(new Date()), targetAccountObj ? targetAccountObj.key.toLowerCase() : channel, topic || channel);
   let outFile = path.join(docDir, fileName);
   if (fs.existsSync(outFile)) {
     fileName = fileName.replace(/\.mp4$/, `_${stamp}.mp4`);
@@ -3388,7 +3399,9 @@ app.post('/documentary', async (req, res) => {
       topic: topic || storyText.slice(0, 90),
       lang,
       channel,
-      nicheId: String(req.body?.niche_id || req.body?.nicheId || '').trim(),
+      nicheId: String(req.body?.niche_id || req.body?.nicheId || (targetAccountObj && targetAccountObj.nicheId) || '').trim(),
+      targetAccount: targetAccountObj ? targetAccountObj.key : targetAccountRaw,
+      channelRecLabel: targetAccountObj ? targetAccountObj.name : undefined,
       allowVariableScenes: req.body?.allow_variable_scenes === true || (Array.isArray(scriptScenes) && scriptScenes.length > 5) || undefined,
       storyText,
       scriptScenes,
@@ -4290,6 +4303,10 @@ if (require.main === module) {
     console.log(`Local Downloader running on http://127.0.0.1:${PORT}`);
     console.log('Download dir:', DOWNLOAD_DIR);
     console.log('yt-dlp:', YTDLP_BIN);
+    try {
+      const folders = socialAccounts.ensureChannelFolders(DOWNLOAD_DIR);
+      console.log(`[kanallar] ${folders.length} hesap klasörü ve paylasildi/ alt klasörleri hazır.`);
+    } catch {}
     publishQueue.startScheduler({ downloadDir: DOWNLOAD_DIR });
   });
   server.on('error', (err) => {

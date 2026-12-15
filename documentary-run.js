@@ -943,22 +943,17 @@ async function produceRecipe(opts, config, deps) {
   if (isRemotionRender) {
     try {
       const effectiveNiche = String((opts && (opts.nicheId || opts.niche)) || (builtStoryboard && builtStoryboard.niche_id) || selected || '').trim().toLowerCase();
-      const isWhatIfNiche = effectiveNiche === 'whatif' || effectiveNiche.startsWith('what_if');
+      const resolvedVisualStyle = autonomousStoryCoder.resolveVisualStyleForNiche(effectiveNiche);
+      const isWhatIfNiche = resolvedVisualStyle === 'whatif_front_cartoon';
       const isAutonomous2DStoryNiche = Boolean(
         opts.autonomous2d !== false &&
-        (
-          isWhatIfNiche ||
-          effectiveNiche === 'epoch' ||
-          effectiveNiche.startsWith('myth') ||
-          effectiveNiche.startsWith('origin') ||
-          remotionRenderer.isNoHostEventNiche(effectiveNiche, selected)
-        ) &&
         (autonomousStoryCoder.findVertexServiceAccountPath() || opts.geminiKey)
       );
 
       if (isAutonomous2DStoryNiche && Array.isArray(plan && plan.scenes) && plan.scenes.length) {
         try {
-          console.log(`[belgesel] Otonom 2D Çizgi Film Motoru (Gemini 3.1 Pro + Vision QA) başlatılıyor (niş=${effectiveNiche}, stil=${isWhatIfNiche ? 'whatif_front_cartoon' : 'storybook_pastel'})...`);
+          const targetAccKey = String((opts && (opts.targetAccount || opts.target_account)) || '').trim().toUpperCase();
+          console.log(`[belgesel] Otonom 2D Çizgi Film Motoru (Gemini 3.1 Pro + Vision QA) başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey || selected}, stil=${resolvedVisualStyle})...`);
           const autoScenes = plan.scenes.map((sc, idx) => {
             const aud = Array.isArray(sceneAudio) && sceneAudio[idx] ? sceneAudio[idx] : null;
             return {
@@ -967,13 +962,17 @@ async function produceRecipe(opts, config, deps) {
               words: aud && Array.isArray(aud.words) && aud.words.length ? aud.words : undefined
             };
           });
-          const channelLabel = remotionRenderer.resolveChannelRecLabel(effectiveNiche || selected, opts.channelRecLabel || opts.pageLabel) || (isWhatIfNiche ? 'WHAT IF LAB' : 'EPOCH LAB');
+          const channelLabel = remotionRenderer.resolveChannelRecLabel(
+            targetAccKey || effectiveNiche || selected,
+            opts.channelRecLabel || opts.pageLabel
+          ) || (isWhatIfNiche ? 'WHAT IF LAB' : 'EPOCH LAB');
           const autoRes = await autonomousStoryCoder.generateAndRenderAutonomous2DStory({
             topic: subject || (plan && plan.title) || '',
             fact: String((plan && plan.fact) || (opts && opts.fact) || '').trim(),
             scenes: autoScenes,
             channelLabel,
-            visualStyle: isWhatIfNiche ? 'whatif_front_cartoon' : 'storybook_pastel',
+            nicheId: effectiveNiche || selected,
+            visualStyle: resolvedVisualStyle,
             lang: language || (opts && opts.lang) || 'en',
             fps: remotionRenderer.FPS || 30,
             jobDir: path.join(dir, 'autonomous_2d'),
