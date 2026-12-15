@@ -1354,8 +1354,7 @@
             <input type="hidden" id="reelSceneModel" value="eleven_v3">
           </div>
           <button class="tool-btn" type="button" id="reelSpeakBtn" style="width:auto" onclick="voiceReelScenes()">Seslendir (ElevenLabs)</button>
-          <button class="tool-btn tf-btn-soft" type="button" id="reelStoryboardBtn" style="width:auto" onclick="buildReelVisualStoryboard()">Görsel Hikâye Senaryosu (Gemini)</button>
-          <button class="tool-btn tf-btn-soft" type="button" id="reelVoicePlanBtn" style="width:auto" onclick="buildReelVoiceTempoPlan()">Ses, Tonlama &amp; Tempo Planı (v3)</button>
+          <span style="font-size:12px;color:var(--muted);padding:6px 4px">Görsel senaryo &amp; v3 ses/tempo planı “Üret · Kuyruğa Ekle”ye basınca aynı anda otomatik hazırlanır.</span>
         </div>
         <div class="rq-box" id="reelVoicePlanBox" style="display:none">
           <div class="rq-head">
@@ -11866,10 +11865,21 @@ async function prepareReelQueueAutoPlans(item, keys) {
   const detectedLang = /[çğıöşüÇĞİÖŞÜ]/.test(joinedNarration) ? "tr" : "en";
   const keyList = Array.isArray(keys) && keys.length ? keys : [""];
 
-  if (!item.storyboard) {
-    item.status = "storyboard";
-    renderReelQueue();
-    paintReelProgress(8, "Kuyruk #" + item.order + " · Görsel hikâye senaryosu");
+  const needSb = !item.storyboard;
+  const needVp = !item.voiceTempoPlan;
+  if (!needSb && !needVp) return;
+
+  item.status = needSb ? "storyboard" : "voice_plan";
+  renderReelQueue();
+  paintReelProgress(
+    10,
+    "Kuyruk #" + item.order + " · " + (needSb && needVp
+      ? "Görsel senaryo + ElevenLabs v3 ses/tempo planı (aynı anda)"
+      : needSb ? "Görsel hikâye senaryosu" : "ElevenLabs v3 ses/tempo planı")
+  );
+
+  const runStoryboard = async () => {
+    if (!needSb) return;
     for (let i = 0; i < keyList.length; i++) {
       try {
         const res = await fetch(LOCAL_API + "/api/visual-storyboard", {
@@ -11897,12 +11907,10 @@ async function prepareReelQueueAutoPlans(item, keys) {
         if (i === keyList.length - 1) break;
       }
     }
-  }
+  };
 
-  if (!item.voiceTempoPlan) {
-    item.status = "voice_plan";
-    renderReelQueue();
-    paintReelProgress(14, "Kuyruk #" + item.order + " · ElevenLabs v3 ses/tempo planı");
+  const runVoicePlan = async () => {
+    if (!needVp) return;
     for (let i = 0; i < keyList.length; i++) {
       try {
         const res = await fetch(LOCAL_API + "/api/voice-tempo-plan", {
@@ -11912,7 +11920,6 @@ async function prepareReelQueueAutoPlans(item, keys) {
             topic: topicText,
             narration: joinedNarration,
             scenes: sceneLines.map((line) => ({ narration: line })),
-            storyboard: item.storyboard || undefined,
             channel: item.channel,
             lang: detectedLang,
             gemini_api_key: keyList[i] || ""
@@ -11929,7 +11936,10 @@ async function prepareReelQueueAutoPlans(item, keys) {
         if (i === keyList.length - 1) break;
       }
     }
-  }
+  };
+
+  await Promise.all([runStoryboard(), runVoicePlan()]);
+  paintReelProgress(18, "Kuyruk #" + item.order + " · Görsel senaryo ve v3 ses planı hazır");
 }
 
 async function postReelQueueDocumentary(item, hookText, captionText) {
