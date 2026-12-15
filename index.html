@@ -713,7 +713,7 @@
   <div class="start">
     <p class="start-kicker">Stüdyo</p>
     <h1 class="start-title">Bugün bir video üret.</h1>
-    <p class="start-lead">Kaybolacak yer yok. 4 nişten birini seç: Epoch dahil Efsaneler vs. Gerçekler, Chaos iletişim sırları, Therapy günün bilgisi ya da Eşyaların &amp; Alışkanlıkların Bilinmeyen Kökeni.</p>
+    <p class="start-lead">Kaybolacak yer yok. 5 nişten birini seç: Epoch dahil Efsaneler vs. Gerçekler, Chaos iletişim sırları, Therapy günün bilgisi, Eşyaların Kökeni ya da Ya Öyle Olsaydı? (What If?).</p>
     <div class="start-grid">
       <button type="button" class="start-card myths-daily" onclick="openMythsDailyFact()">
         <span>01 · EPOCH LAB · EFSANELER VE GERÇEKLER</span>
@@ -733,7 +733,12 @@
       <button type="button" class="start-card origins-daily" onclick="openOriginsDailyFact()">
         <span>04 · KÖKEN NİŞİ</span>
         <strong>Eşyaların &amp; Alışkanlıkların Bilinmeyen Kökeni</strong>
-        <em>Günlük eşyaların ve alışkanlıkların bilinmeyen kökenini ekrana kişi çıkmadan, her cümleyi sahnede animasyonla canlandırarak üret.</em>
+        <em>Günlük eşyaların ve alışkanlıkların bilinmeyen kökenini her cümleyi sahnede 2D animasyonla canlandırarak üret.</em>
+      </button>
+      <button type="button" class="start-card myths-daily" onclick="openWhatIfDailyFact()">
+        <span>05 · WHAT IF LAB · 2D ÇİZGİ FİLM</span>
+        <strong>Ya Öyle Olsaydı? (What If?)</strong>
+        <em>Çok-karakterli tutarlı kast, belirgin zemin ve detaylı mekânlarla 5–9 sahnelik (≤ 60 sn) İngilizce “Ya Öyle Olsaydı?” 2D çizgi film hikâyeleri üret.</em>
       </button>
     </div>
   </div>
@@ -1259,6 +1264,58 @@
           <div class="tf-cats" id="mfCatBar"></div>
           <div class="tf-pool" id="mfPoolList"></div>
           <div class="tf-msg" id="mfStatusMsg"></div>
+        </div>
+      </div>
+      <div class="tf-card myths-mode" id="whatifDailyCard" style="display:none">
+        <div class="tf-head">
+          <div class="tf-title-wrap">
+            <span class="tf-title ch-myths">Ya Öyle Olsaydı? (What If? · 2D Çizgi Film)</span>
+            <span class="tf-pill" id="wfStylePill">Ön Kukla · Sinematik 2D Çizgi Film</span>
+            <span class="tf-stats" id="wfStats">Hazır: 0 · Kullanıldı: 0</span>
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" id="wfToggleBtn" onclick="toggleWhatIfDailyPanel()">Gizle</button>
+          </div>
+        </div>
+        <div class="tf-body" id="whatifDailyBody">
+          <div class="tool-desc" style="margin:0">
+            Hazır havuzdan bir “Ya Öyle Olsaydı?” (What If?) senaryosu seç ya da kendi fikrini yaz. Senaryodaki tüm karakterleri (anne, baba, arkadaş, yabancı vb.) tutarlı tutarak, belirgin zeminli ve detaylı mekânlarda <strong>5–9 sahnelik (≤ 60 sn)</strong> tam İngilizce 2D çizgi film hikâyesi olarak otomatik üretir.
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickTodayWhatIfFact()">Günün Senaryosu</button>
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickRandomWhatIfFact()">Rastgele Yeni Senaryo</button>
+            <select class="tool-input tf-lang-select" id="wfNarrationLang" onchange="onWhatIfLangChange()" title="Sahne anlatım dili">
+              <option value="en" selected>Anlatım: English (Global)</option>
+              <option value="tr">Anlatım: Türkçe</option>
+            </select>
+            <label class="tf-filter">
+              <input type="checkbox" id="wfHideUsed" onchange="toggleWhatIfHideUsed()" />
+              Kullanılanları gizle
+            </label>
+          </div>
+          <div>
+            <textarea class="tool-input" id="wfManualTopic" rows="2" maxlength="1000" placeholder="Kendi 'Ya Öyle Olsaydı?' fikrini yaz (örn. Ya 20 yıllık kankan aileni ziyaret edip gizli milyarder olduğunu söyleseydi?)…"></textarea>
+            <div class="tf-row" style="margin-top:8px">
+              <button type="button" class="tool-btn tf-btn-primary" id="wfBuildBtn" onclick="buildWhatIfDailyScenes()">Senaryoyu Oluştur ve Sahneleri Doldur (5–9 Sahne)</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="wfSaveCustomBtn" onclick="saveManualWhatIfFact()">Havuza Kaydet</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="wfQuickVoiceBtn" onclick="quickVoiceWhatIfDaily()" style="display:none">Sesi Dinle</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="wfQuickProduceBtn" onclick="quickProduceWhatIfDaily()" style="display:none">Kuyruğa Ekle ve Üret</button>
+            </div>
+          </div>
+          <div class="tf-active-box" id="wfActiveBox" style="display:none">
+            <div class="tf-active-top">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="tf-pill" id="wfActiveCat">What If</span>
+                <span class="tf-active-title" id="wfActiveTitle"></span>
+                <span class="tf-pill used" id="wfActiveUsedPill" style="display:none">Kullanıldı</span>
+              </div>
+              <button type="button" class="tf-mini-btn" id="wfActiveMarkBtn" onclick="toggleActiveWhatIfUsed()">Kullanıldı İşaretle</button>
+            </div>
+            <div class="tf-active-text" id="wfActiveText"></div>
+          </div>
+          <div class="tf-cats" id="wfCatBar"></div>
+          <div class="tf-pool" id="wfPoolList"></div>
+          <div class="tf-msg" id="wfStatusMsg"></div>
         </div>
       </div>
       <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:460px">Görüntü tarzı
@@ -4238,6 +4295,8 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           music_mood: musicMood || "",
           lang: "en",
           channel: item.channel,
+          niche_id: item.dailyFactChannel || "",
+          allow_variable_scenes: Array.isArray(item.scenes) && item.scenes.length > 5,
           voice_id: "",
           brand_voice: item.channel,
           author_draft: item.authorDraft === true,
@@ -5748,6 +5807,29 @@ async function writeReelScript() {
   }
 }
 
+function ensureReelSceneBoxCount(targetCount) {
+  const n = Math.max(5, Math.min(10, Number(targetCount) || 5));
+  const container = document.getElementById("reelSceneBoxes");
+  if (!container) return n;
+  for (let i = 10; i > n; i--) {
+    const extra = document.getElementById("reelScene" + i);
+    if (extra && extra.parentElement && extra.parentElement.parentElement === container) {
+      extra.parentElement.remove();
+    }
+  }
+  for (let i = 2; i <= n; i++) {
+    if (!document.getElementById("reelScene" + i)) {
+      const label = document.createElement("label");
+      label.style.cssText = "font-size:12px;color:var(--muted)";
+      const roleHint = i === n ? "Sonuç / Kapanış" : (i === n - 1 ? "Ters Köşe" : "Gelişme");
+      label.innerHTML = "<span id=\"reelSceneLabel" + i + "\">Sahne " + i + " · " + roleHint + "</span>" +
+        "<textarea class=\"tool-input\" id=\"reelScene" + i + "\" rows=\"2\" style=\"margin-top:4px\"></textarea>";
+      container.appendChild(label);
+    }
+  }
+  return n;
+}
+
 function getReelSceneBox(index) {
   return index === 0
     ? document.getElementById("reelOpening")
@@ -5755,8 +5837,11 @@ function getReelSceneBox(index) {
 }
 
 function reelSceneLines() {
+  const container = document.getElementById("reelSceneBoxes");
+  const extraCount = container ? container.querySelectorAll("textarea[id^='reelScene']").length : 4;
+  const total = Math.max(5, Math.min(10, 1 + extraCount));
   const scenes = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < total; i++) {
     const box = getReelSceneBox(i);
     scenes.push(String((box && box.value) || "").replace(/\s+/g, " ").trim());
   }
@@ -6047,7 +6132,7 @@ async function runReel() {
   const msg = document.getElementById("reelMsg");
   if (typeof syncTherapyDailyScenesIntoPlan === "function") syncTherapyDailyScenesIntoPlan();
   const spokenScenes = reelPlan && reelPlan.scenes_en;
-  if (!reelPlan || !Array.isArray(spokenScenes) || spokenScenes.length !== 5) {
+  if (!reelPlan || !Array.isArray(spokenScenes) || spokenScenes.length < 4 || spokenScenes.length > 10) {
     alert("Önce hikâyeden senaryoyu yaz.");
     showReelStep("story");
     return;
@@ -6096,6 +6181,8 @@ async function runReel() {
         music_mood: reelPlan.music_mood || "",
         lang: "en",
         channel: channel,
+        niche_id: (reelPlan && reelPlan.dailyFactChannel) || activeDailyNiche || "",
+        allow_variable_scenes: spokenScenes.length > 5,
         voice_id: "",
         brand_voice: channel,
         variation_seed: variationSeed,
@@ -6167,13 +6254,13 @@ async function runReel() {
 
 function sendReelScenesToGemini() {
   const scenes = reelSceneLines();
-  if (scenes.length !== 5 || scenes.some((line) => !line)) {
-    showReelSceneMsg("Gemini'ye göndermek için 5 sahne de dolu olmalı.");
+  if (scenes.length < 4 || scenes.length > 10 || scenes.some((line) => !line)) {
+    showReelSceneMsg("Gemini'ye göndermek için tüm sahne kutuları dolu olmalı.");
     return;
   }
   const channel = String((document.getElementById("reelChannel") || {}).value || "epoch");
   const prevEn = (reelPlan && Array.isArray(reelPlan.scenes_en)) ? reelPlan.scenes_en : [];
-  const prevTr = (reelPlan && Array.isArray(reelPlan.scenes_tr) && reelPlan.scenes_tr.length === 5) ? reelPlan.scenes_tr : null;
+  const prevTr = (reelPlan && Array.isArray(reelPlan.scenes_tr) && reelPlan.scenes_tr.length === scenes.length) ? reelPlan.scenes_tr : null;
   reelPlan = Object.assign({}, reelPlan || {}, {
     ok: true,
     music_mood: (reelPlan && reelPlan.music_mood) || (channel === "therapy" ? "science" : "mystery"),
@@ -7116,9 +7203,11 @@ function setReelSceneLabels(dailyMode) {
       ? ORIGINS_SCENE_LABELS_DAILY
       : dailyMode === "myths"
         ? MYTHS_SCENE_LABELS_DAILY
-        : dailyMode
-          ? THERAPY_SCENE_LABELS_DAILY
-          : THERAPY_SCENE_LABELS_DEFAULT;
+        : dailyMode === "whatif"
+          ? WHATIF_SCENE_LABELS_DAILY
+          : dailyMode
+            ? THERAPY_SCENE_LABELS_DAILY
+            : THERAPY_SCENE_LABELS_DEFAULT;
   const openLabel = document.getElementById("reelOpeningLabel");
   if (openLabel) {
     const suffix = String(labels[0] || "Giriş Kancası").replace(/^Sahne\s*1\s*·\s*/i, "").trim();
@@ -7133,10 +7222,12 @@ function setReelSceneLabels(dailyMode) {
 function onReelChannelChange() {
   const ch = String((document.getElementById("reelChannel") || {}).value || "epoch");
   if (ch === "epoch") {
-    activeDailyNiche = "myths";
-    syncReelDailyPanels("myths");
-    renderMythsDailyUi();
-    if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === "myths") setReelSceneLabels("myths");
+    const target = activeDailyNiche === "whatif" ? "whatif" : "myths";
+    activeDailyNiche = target;
+    syncReelDailyPanels(target);
+    if (target === "whatif") renderWhatIfDailyUi();
+    else renderMythsDailyUi();
+    if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === target) setReelSceneLabels(target);
     else setReelSceneLabels(false);
   } else if (ch === "chaos") {
     activeDailyNiche = "chaos";
@@ -7565,8 +7656,8 @@ function applyTherapyFiveScenes(bundle, sourceItem) {
 function syncTherapyDailyScenesIntoPlan() {
   if (!reelPlan || !reelPlan.fromDailyFact) return;
   const lines = reelSceneLines();
-  if (lines.length !== 5 || lines.some((l) => !l)) return;
-  for (let i = 0; i < 5; i++) {
+  if (lines.length < 4 || lines.length > 10 || lines.some((l) => !l)) return;
+  for (let i = 0; i < lines.length; i++) {
     if (reelPlan.scenes_en && reelPlan.scenes_en[i]) {
       reelPlan.scenes_en[i].narration = lines[i];
     }
@@ -8470,12 +8561,13 @@ function setChaosStatus(text, kind) {
 
 function syncReelDailyPanels(mode) {
   const raw = String(mode || activeDailyNiche || (document.getElementById("reelChannel") || {}).value || "therapy");
-  const target = (raw === "chaos" || raw === "origins" || raw === "myths") ? raw : "therapy";
+  const target = (raw === "chaos" || raw === "origins" || raw === "myths" || raw === "whatif") ? raw : "therapy";
   const cards = {
     therapy: document.getElementById("therapyDailyCard"),
     chaos: document.getElementById("chaosDailyCard"),
     origins: document.getElementById("originsDailyCard"),
-    myths: document.getElementById("mythsDailyCard")
+    myths: document.getElementById("mythsDailyCard"),
+    whatif: document.getElementById("whatifDailyCard")
   };
   Object.keys(cards).forEach((key) => {
     if (cards[key]) cards[key].style.display = (key === target) ? "block" : "none";
@@ -10527,7 +10619,7 @@ function makeDailyNicheController(cfg) {
             "<div class=\"tf-item-sub\">" + tfEsc(item.fact) + "</div>" +
           "</div>" +
           "<div class=\"tf-item-actions\">" +
-            "<button type=\"button\" class=\"tf-mini-btn go\" onclick=\"" + cfg.fnPrefix + "Select('" + tfEsc(item.id) + "', true)\">5 Sahne</button>" +
+            "<button type=\"button\" class=\"tf-mini-btn go\" onclick=\"" + cfg.fnPrefix + "Select('" + tfEsc(item.id) + "', true)\">" + (cfg.variableScenes ? ((Array.isArray(item.scenes_en) && item.scenes_en.length ? item.scenes_en.length : "5-9") + " Sahne") : "5 Sahne") + "</button>" +
             "<button type=\"button\" class=\"tf-mini-btn\" onclick=\"" + cfg.fnPrefix + "ToggleUsed('" + tfEsc(item.id) + "')\" title=\"Kullanıldı durumunu değiştir\">" + (used ? "Geri al" : "Kullanıldı") + "</button>" +
             (item.custom ? "<button type=\"button\" class=\"tf-mini-btn del\" onclick=\"" + cfg.fnPrefix + "DeleteCustom('" + tfEsc(item.id) + "')\" title=\"Özel konuyu sil\">Sil</button>" : "") +
           "</div>" +
@@ -10551,25 +10643,31 @@ function makeDailyNicheController(cfg) {
     const storyBox = document.getElementById("reelStory");
     if (storyBox) storyBox.value = storyText;
 
+    const maxScenes = cfg.variableScenes ? 10 : 5;
+    const rawEn = Array.isArray(bundle.scenes_en) ? bundle.scenes_en.slice(0, maxScenes) : [];
+    const rawTr = Array.isArray(bundle.scenes_tr) ? bundle.scenes_tr.slice(0, maxScenes) : [];
+    const sceneCount = Math.max(5, Math.min(maxScenes, rawEn.length || rawTr.length || 5));
+    if (typeof ensureReelSceneBoxCount === "function") ensureReelSceneBoxCount(sceneCount);
+
     const openingBox = document.getElementById("reelOpening");
     const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
-    const scenesTrObj = bundle.scenes_tr.slice(0, 5).map((line, i) => ({
+    const scenesTrObj = rawTr.slice(0, sceneCount).map((line, i) => ({
       narration: String(line || "").trim(),
       image_prompt: String(prompts[i] || "").trim(),
       voice_tone: "excited, curious, fast, energetic"
     }));
-    const scenesEnObj = bundle.scenes_en.slice(0, 5).map((line, i) => ({
+    const scenesEnObj = rawEn.slice(0, sceneCount).map((line, i) => ({
       narration: String(line || "").trim(),
       image_prompt: String(prompts[i] || "").trim(),
       voice_tone: "excited, curious, fast, energetic"
     }));
-    if (bundle.opening && scenesEnObj[0]) {
+    if (bundle.opening && scenesEnObj[0] && !cfg.variableScenes) {
       scenesEnObj[0].narration = String(bundle.opening).trim().slice(0, 500);
     }
-    const activeSpoken = (lang === "tr" ? scenesTrObj : scenesEnObj).map((s) => Object.assign({}, s));
+    const activeSpoken = (lang === "tr" && scenesTrObj.length === sceneCount ? scenesTrObj : scenesEnObj).map((s) => Object.assign({}, s));
     if (openingBox) openingBox.value = activeSpoken[0] ? activeSpoken[0].narration : "";
 
-    for (let i = 1; i < 5; i++) {
+    for (let i = 1; i < sceneCount; i++) {
       const box = getReelSceneBox(i);
       if (box) box.value = activeSpoken[i] ? activeSpoken[i].narration : "";
     }
@@ -10607,35 +10705,40 @@ function makeDailyNicheController(cfg) {
       setStatus("Önce bir konu yaz ya da havuzdan bir konu seç.", "err");
       return;
     }
+    const validSceneArr = (arr) => Array.isArray(arr) && (cfg.variableScenes ? (arr.length >= 5 && arr.length <= 10) : arr.length === 5);
     const matched = findFact(selectedId);
     const matchesSelected = matched && (
       raw === (matched.title + " — " + matched.fact) ||
       raw === matched.title ||
       raw === matched.fact
     );
-    if (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length === 5 && Array.isArray(matched.scenes_tr) && matched.scenes_tr.length === 5) {
+    if (matchesSelected && validSceneArr(matched.scenes_en) && validSceneArr(matched.scenes_tr)) {
       applyFiveScenes(matched, matched);
-      setStatus("5 sahne " + cfg.label + " tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya kuyruğa ekleyebilirsin.", "ok");
+      setStatus(matched.scenes_en.length + " sahne " + cfg.label + " tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya kuyruğa ekleyebilirsin.", "ok");
       const boxes = document.getElementById("reelSceneBoxes");
       if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
       return;
     }
 
     const btn = document.getElementById(cfg.prefix + "BuildBtn");
+    const defaultBtnText = cfg.buildBtnLabel || "5 Sahneye Böl ve Doldur";
     busy = true;
-    if (btn) { btn.disabled = true; btn.textContent = "5 sahne hazırlanıyor…"; }
+    if (btn) { btn.disabled = true; btn.textContent = cfg.variableScenes ? "Senaryo & sahneler hazırlanıyor…" : "5 sahne hazırlanıyor…"; }
     try {
       const keys = geminiKeysInOrder();
       let bundle = null;
       if (keys.length) {
-        setStatus(cfg.label + " için 5 kısa sahne Gemini ile yazılıyor…", "");
+        setStatus(cfg.label + " için " + (cfg.variableScenes ? "5–9 sahneli tam hikâye" : "5 kısa sahne") + " Gemini ile yazılıyor…", "");
         try {
           const reply = await geminiGenerate(keys[0], cfg.geminiSystem, [{
             role: "user",
             parts: [{ text: cfg.geminiPrefix + "\n" + raw }]
           }]);
           const parsed = tfParseJsonReply(reply);
-          if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length === 5 && Array.isArray(parsed.scenes_tr) && parsed.scenes_tr.length === 5) {
+          if (parsed && validSceneArr(parsed.scenes_en) && (validSceneArr(parsed.scenes_tr) || cfg.variableScenes)) {
+            if (!Array.isArray(parsed.scenes_tr) || parsed.scenes_tr.length !== parsed.scenes_en.length) {
+              parsed.scenes_tr = parsed.scenes_en.slice();
+            }
             bundle = parsed;
           }
         } catch (eGem) {
@@ -10645,17 +10748,18 @@ function makeDailyNicheController(cfg) {
       const usedFallback = !bundle;
       if (!bundle) bundle = cfg.buildLocal(raw);
       applyFiveScenes(bundle, matchesSelected ? matched : null);
+      const cnt = Array.isArray(bundle.scenes_en) ? bundle.scenes_en.length : 5;
       setStatus(
         usedFallback
-          ? "5 sahne yerel şablonla dolduruldu (Gemini anahtarı ekli değil veya yanıt dönmedi). Düzenleyip kuyruğa ekleyebilirsin."
-          : "5 sahne Gemini ile oluşturuldu ve kutulara dolduruldu. Sesi dinleyebilir veya kuyruğa ekleyebilirsin.",
+          ? cnt + " sahne yerel şablonla dolduruldu (Gemini anahtarı ekli değil veya yanıt dönmedi). Düzenleyip kuyruğa ekleyebilirsin."
+          : cnt + " sahne Gemini ile oluşturuldu ve kutulara dolduruldu. Sesi dinleyebilir veya kuyruğa ekleyebilirsin.",
         "ok"
       );
       const boxes = document.getElementById("reelSceneBoxes");
       if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } finally {
       busy = false;
-      if (btn) { btn.disabled = false; btn.textContent = "5 Sahneye Böl ve Doldur"; }
+      if (btn) { btn.disabled = false; btn.textContent = defaultBtnText; }
     }
   }
 
@@ -10767,6 +10871,381 @@ const originsDailyCtrl = makeDailyNicheController({
   buildLocal: buildLocalOriginsFiveScenes
 });
 
+const WHATIF_DAILY_STORAGE_KEY = "whatif_daily_stories_v1";
+const WHATIF_SCENE_LABELS_DAILY = [
+  "Sahne 1 · Sabah Şoku / Kanca",
+  "Sahne 2 · İlk Tepki",
+  "Sahne 3 · Olayların Büyümesi",
+  "Sahne 4 · Beklenmedik Ters Köşe",
+  "Sahne 5 · Kapanış & Soru"
+];
+
+const WHATIF_DAILY_FACTS = [
+  {
+    id: "wf-5m-bank-morning",
+    category: "Para & Şans",
+    title: "Ya sabah hesabına 5 milyon dolar yatsaydı?",
+    fact: "What if you woke up at 7 AM, checked your phone, and saw +$5,000,000 sitting in your bank account?",
+    opening: "You check your phone at 7 AM—and five million dollars just landed in your bank account.",
+    hook: "What if $5,000,000 hit your account at 7 AM? 💸",
+    caption: "Be honest: would you call the bank immediately, or start spending before they notice? #whatif #money #storytime #psychology #viral",
+    scenes_tr: [
+      "Sabah yedide telefonuna bakıyorsun ve banka hesabında tam beş milyon dolar duruyor.",
+      "İlk saniye donup kalıyorsun, ekranı üç kez yeniliyorsun ama sıfırlar hâlâ yerli yerinde.",
+      "Bir saat içinde aklında yeni bir ev, borçsuz bir hayat ve istifa mesajın dönmeye başlıyor.",
+      "Tam ilk büyük harcamayı yapacakken telefonun çalıyor: Arayan banka, para yanlışlıkla yatırılmış.",
+      "Dürüst ol: O parayı hemen bankaya bildirir miydin, yoksa bir dakika bile olsa hayalini yaşar mıydın?"
+    ],
+    scenes_en: [
+      "You check your phone at seven AM, and five million dollars is sitting inside your bank account.",
+      "You freeze, refresh the app three times, and stare in disbelief—every single zero is real.",
+      "Within an hour, you are already picturing quitting your job, clearing every debt, and booking a flight.",
+      "Then your phone suddenly rings: it was a bank transfer mistake, and spending it means serious legal trouble.",
+      "Be honest—would you call the bank right away, or stare at that balance just a little longer?"
+    ],
+    image_prompts: [
+      "Cinematic 2D cartoon bedroom morning hero holding glowing smartphone showing +$5,000,000",
+      "Cinematic 2D cartoon close-up wide-eyed shock staring at bank balance",
+      "Cinematic 2D cartoon living room daydreaming luxury keys and plane tickets",
+      "Cinematic 2D cartoon dark moody lamp light phone ringing Bank Calling warning",
+      "Cinematic 2D cartoon twilight window thoughtful hero looking at screen"
+    ]
+  },
+  {
+    id: "wf-dad-billionaire",
+    category: "Para & Şans",
+    title: "Ya baban aslında gizli bir milyarder olsaydı?",
+    fact: "What if your ordinary, frugal dad sat you down one evening and revealed he was secretly a billionaire?",
+    opening: "What if the dad who argued over grocery prices turned out to be a secret billionaire?",
+    hook: "What if your dad were a secret billionaire? 🏦",
+    caption: "He drove an old car for twenty years just to make sure you stayed grounded. How would you react? #whatif #billionaire #family #storytime #shorts",
+    scenes_tr: [
+      "Yirmi yıldır eski arabayla gezen baban bir akşam seni karşısına alıp gizli bir milyarder olduğunu söylüyor.",
+      "İlk başta şaka sanıp gülüyorsun, ta ki masaya özel jet anahtarlarını ve banka belgelerini koyana kadar.",
+      "Çocukluğundaki tüm o 'bütçemiz yok' cümleleri bir anda bambaşka bir anlama bürünüyor.",
+      "Sana tek bir şart koşuyor: Bu serveti yalnızca karakterin değişmezse ve emeği unutmazsan devralacaksın.",
+      "Söyle bakalım: İlk tepkin sevinmek mi olurdu, yoksa yirmi yıl sakladığı için kızmak mı?"
+    ],
+    scenes_en: [
+      "One quiet evening, your ordinary dad who drove an old car for twenty years reveals he is a secret billionaire.",
+      "You laugh thinking it is a joke—until he sets private estate keys and a ten-figure statement on the table.",
+      "Every childhood memory of him counting change suddenly hits you in a completely different way.",
+      "Then he gives you one rule: he hid it so you would learn real grit before ever touching the fortune.",
+      "Be honest—would you thank him for raising you humble, or be furious he kept it a secret?"
+    ],
+    image_prompts: [
+      "Cinematic 2D cartoon cozy dinner table warm lamp light dad and son talking",
+      "Cinematic 2D cartoon wide-eyed shock looking at golden keys and bank folder",
+      "Cinematic 2D cartoon warm flashback frugal dad smiling in old car",
+      "Cinematic 2D cartoon twilight living room serious heartfelt conversation",
+      "Cinematic 2D cartoon golden sunset window hero smiling thoughtfully"
+    ]
+  },
+  {
+    id: "wf-hear-thoughts",
+    category: "Süper Güç",
+    title: "Ya bir sabah herkesin içinden geçeni duysaydın?",
+    fact: "What if you woke up tomorrow morning and could suddenly hear every person's unfiltered inner thoughts?",
+    opening: "You wake up tomorrow morning—and suddenly hear every secret thought around you.",
+    hook: "What if you heard everyone's inner thoughts? 🧠",
+    caption: "It sounds like the ultimate superpower for the first hour—until you realize nobody is as polite inside. #whatif #mindreading #superpower #psychology #storytime",
+    scenes_tr: [
+      "Bir sabah sokağa çıkıyorsun ve yanından geçen herkesin iç sesini fısıltı gibi duymaya başlıyorsun.",
+      "İlk saatler muhteşem: Kimin yalan söylediğini, kimin senden hoşlandığını saniyeler içinde anlıyorsun.",
+      "Ama kafeye oturduğunda gülümseyen arkadaşlarının bile kafasındaki acımasız düşünceler üstüne akıyor.",
+      "Akşama doğru yüzlerce ses hiç susmuyor ve en çok özlediğin şey tamamen sessiz bir oda oluyor.",
+      "Düşün bakalım: Bu gücü sonsuza dek ister miydin, yoksa ilk günün sonunda kapatır mıydın?"
+    ],
+    scenes_en: [
+      "You step outside tomorrow morning and suddenly hear every single unspoken thought floating around you.",
+      "At first it feels like magic: you instantly know who is bluffing, who admires you, and who is lying.",
+      "Then you sit with friends—and hear brutally honest thoughts behind every polite smile across the table.",
+      "By midnight, hundreds of overlapping voices refuse to quiet down, and silence becomes the rarest luxury.",
+      "Would you keep this power forever, or beg to turn it off before the very first night ends?"
+    ],
+    image_prompts: [
+      "Cinematic 2D cartoon hero walking street with glowing thought clouds floating above passersby",
+      "Cinematic 2D cartoon smiling hero reading glowing bubbles effortlessly",
+      "Cinematic 2D cartoon cafe fairy lights smiling friends with harsh thought clouds",
+      "Cinematic 2D cartoon dark bedroom hero covering ears surrounded by noisy clouds",
+      "Cinematic 2D cartoon moody lamp cone hero staring quietly"
+    ]
+  },
+  {
+    id: "wf-cant-say-no",
+    category: "İnsan & Kural",
+    title: "Ya yarın sabah uyandığında hiç 'hayır' diyemeseydin?",
+    fact: "What if starting tomorrow morning, it became physically impossible for you to say the word 'no'?",
+    opening: "Starting tomorrow morning, your voice physically locks every time you try to say no.",
+    hook: "What if you could never say 'no' again? 🤐",
+    caption: "One forced 'yes' leads to extra shifts, empty wallets, and chaotic favors before noon. #whatif #psychology #storytime #relatable #shorts",
+    scenes_tr: [
+      "Yarın sabah uyanıyorsun ve ağzından 'hayır' kelimesi fiziksel olarak çıkamıyor.",
+      "Sabah kahvecide fazladan ikramlara, işte patronunun tüm mesailerine mecburen 'evet' diyorsun.",
+      "Öğlene kadar arkadaşların taşınma yardımı, borç para ve her işini sana yıkıyor.",
+      "Akşam eve bitkin döndüğünde tek bir kelimenin aslında bütün hayatını nasıl koruduğunu anlıyorsun.",
+      "İtiraf et: Zaten gerçek hayatta da en çok zorlandığın kelime 'hayır' değil mi?"
+    ],
+    scenes_en: [
+      "You wake up tomorrow morning and discover it is physically impossible to say the word no.",
+      "Before ten AM, you accidentally say yes to unpaid overtime, extra chores, and a terrible subscription.",
+      "By afternoon, friends realize you cannot refuse—and suddenly everyone needs a ride, money, or a favor.",
+      "You collapse onto your couch at night realizing one tiny two-letter word was protecting your entire life.",
+      "Be honest—how many hours would you survive before hiding your phone and locking the door?"
+    ],
+    image_prompts: [
+      "Cinematic 2D cartoon hero shocked hand near mouth unable to say no",
+      "Cinematic 2D cartoon office desk piled high with papers and folders",
+      "Cinematic 2D cartoon crowded cafe friends asking favors smiling hero sweating",
+      "Cinematic 2D cartoon dim living room exhausted hero slumped on blue sofa",
+      "Cinematic 2D cartoon warm lamp light hero looking at buzzing phone"
+    ]
+  },
+  {
+    id: "wf-cant-lie",
+    category: "İnsan & Kural",
+    title: "Ya yarın sabah uyandığında hiç yalan söyleyemeseydin?",
+    fact: "What if tomorrow morning you lost the ability to tell even the tiniest polite white lie?",
+    opening: "What if you woke up tomorrow unable to tell even one tiny polite lie?",
+    hook: "What if you couldn't tell a single lie? 😳",
+    caption: "No more 'I am on my way' or 'I love your haircut'—just pure, unfiltered truth all day long. #whatif #truth #funny #storytime #psychology",
+    scenes_tr: [
+      "Yarın sabah uyanıyorsun ve en masum beyaz yalanı bile söylemen imkânsız hale geliyor.",
+      "Patronun 'sunumu beğendin mi?' dediğinde ağzından 'hayır, çok sıkıcıydı' cümlesi dökülüyor.",
+      "Arkadaşına 'yoldayım' demek yerine 'daha yataktan kalkmadım' dediğin an ortalık buz kesiyor.",
+      "Başta herkes sana kızıyor ama gün sonunda insanlar tek bir şeyi fark ediyor: Sana gözü kapalı güvenebilirler.",
+      "Peki sen sadece yirmi dört saat boyunca sıfır yalanla hayatta kalabilir miydin?"
+    ],
+    scenes_en: [
+      "You wake up tomorrow morning completely unable to tell even the smallest polite white lie.",
+      "When your friend asks if you like their new haircut, brutally honest words fly straight out of your mouth.",
+      "Instead of texting 'I am on my way,' you blurt out 'I have not even gotten out of bed yet.'",
+      "At first everyone is furious—until people slowly realize you are the one person they can trust completely.",
+      "Could you survive twenty-four straight hours speaking nothing but the raw, unfiltered truth?"
+    ],
+    image_prompts: [
+      "Cinematic 2D cartoon hero covering mouth in shock with bright truth speech bubble",
+      "Cinematic 2D cartoon cafe table friend shocked by blunt honesty",
+      "Cinematic 2D cartoon bedroom pajamas holding phone texting raw truth",
+      "Cinematic 2D cartoon warm golden room friends nodding with genuine respect",
+      "Cinematic 2D cartoon sunset window hero smiling awkwardly"
+    ]
+  },
+  {
+    id: "wf-spiderman-turkey",
+    category: "Süper Güç",
+    title: "Ya bir sabah Türkiye'de Örümcek Adam olarak uyansaydın?",
+    fact: "What if you woke up tomorrow morning in Istanbul with real Spider-Man powers?",
+    opening: "You wake up in Istanbul—and your hand accidentally sticks straight to the bedroom ceiling.",
+    hook: "What if you woke up as Spider-Man in Istanbul? 🕸️",
+    caption: "No New York skyscrapers everywhere—just traffic over the Bosphorus, simit carts, and rooftop cats. #whatif #spiderman #superhero #storytime #funny",
+    scenes_tr: [
+      "Sabah uyanıyorsun, esnerken elin duvara yapışıyor ve bileğinden gerçek örümcek ağı fırlıyor.",
+      "Pencereden atlayıp trafiği tepeden aşmak harika—ta ki yüksek gökdelenlerin bitip alçak binaların başladığı sokağa gelene kadar.",
+      "Boğaz köprüsü trafiğini saniyeler içinde geçip sıcak simidini kaparken tüm şehir telefonla seni çekiyor.",
+      "Ama akşam haberlerinde maskenin altındaki sesini tanıyan ilk kişi elbette annen oluyor: 'Çabuk eve gel, yemek soğudu!'",
+      "Söyle bakalım: Bu güçle ilk uçacağın şehir ve yapacağın ilk şey ne olurdu?"
+    ],
+    scenes_en: [
+      "You wake up tomorrow morning in Istanbul, stretch your arms—and accidentally stick straight to your ceiling.",
+      "Swinging over rush-hour traffic feels unstoppable—until the tall towers suddenly end at four-story rooftops.",
+      "You zip across the Bosphorus in seconds while stunned commuters film you from ferries below.",
+      "Then your phone buzzes on a rooftop: your mom recognized your voice on the news and wants you home for dinner.",
+      "If you woke up with real superhero powers in your hometown, what is the very first thing you would do?"
+    ],
+    image_prompts: [
+      "Cinematic 2D cartoon bedroom spider-hero waking up sticking to ceiling",
+      "Cinematic 2D cartoon city skyline swinging between colorful buildings",
+      "Cinematic 2D cartoon sunset Bosphorus bridge silhouettes and glowing city lights",
+      "Cinematic 2D cartoon night rooftop spider-hero holding glowing phone Mom Calling",
+      "Cinematic 2D cartoon cozy evening window smiling hero"
+    ]
+  },
+  {
+    id: "wf-born-alien",
+    category: "Süper Güç",
+    title: "Ya insan değil de bir uzaylı olarak doğsaydın?",
+    fact: "What if you were born as an alien on a distant glowing planet—and Earth was the strange myth?",
+    opening: "What if you were born on a purple planet—and humans were the weird aliens?",
+    hook: "What if you were born as an alien? 👽",
+    caption: "Imagine studying Earth in school and wondering why humans spend a third of their lives unconscious in beds. #whatif #alien #space #storytime #scifi",
+    scenes_tr: [
+      "Mor gökyüzlü, iki güneşli bir gezegende antenli bir uzaylı olarak gözlerini açıyorsun.",
+      "Okulda fizik yerine ışık hızı haritaları öğreniyor, komşu galaksilere okul gezisine gidiyorsun.",
+      "Bir gün teleskopla mavi küçük bir gezegen keşfediyorsun: Dünya! İnsanların yerçekimine yapışık yaşaması sana çok tuhaf geliyor.",
+      "İnsanların kavgalarını, trafiğini ve müziğini izleyip tek bir sonuca varıyorsun: Hem en kaotik hem en ilginç tür onlar.",
+      "Dürüst ol: Bir uzaylı olsan Dünya'ya inip insanlarla tanışır mıydın, yoksa uzaktan izleyip geçer miydin?"
+    ],
+    scenes_en: [
+      "You open your eyes on a glowing purple world with two suns, floating effortlessly with zero heavy gravity.",
+      "Instead of memorizing road maps, your childhood school teaches star navigation across neighboring galaxies.",
+      "One day you aim a telescope at a tiny blue planet called Earth—amazed that humans spend a third of life asleep.",
+      "You watch their traffic, their music, and their wild dreams, realizing they are the most chaotic species in space.",
+      "If you were an alien looking down at Earth tonight, would you land and say hello—or fly right past?"
+    ],
+    image_prompts: [
+      "Cinematic 2D cartoon cute green alien hero under twin pastel suns",
+      "Cinematic 2D cartoon futuristic space classroom glowing star charts",
+      "Cinematic 2D cartoon alien looking through telescope at glowing blue Earth",
+      "Cinematic 2D cartoon cosmic night view Earth city lights sparkling",
+      "Cinematic 2D cartoon smiling alien waving from starship window"
+    ]
+  },
+  {
+    id: "wf-born-footballer",
+    category: "Hayat & Kader",
+    title: "Ya doğuştan süper yetenekli bir futbolcu olarak doğsaydın?",
+    fact: "What if you were born with once-in-a-generation football talent and stepped onto a packed stadium at 18?",
+    opening: "What if you were born with unstoppable football talent—and 80,000 fans screamed your name?",
+    hook: "What if you were born a football prodigy? ⚽",
+    caption: "Every kid dreams of the spotlight and the trophy—nobody talks about the pressure when every eye is on you. #whatif #football #soccer #dreams #storytime",
+    scenes_tr: [
+      "Daha altı yaşındayken mahallede topu ayağından kimse alamıyor, on sekizinde dev stadyum tüneline çıkıyorsun.",
+      "Seksen bin kişi adını haykırırken doksanıncı dakikada attığın gol seni bir gecede dünya yıldızı yapıyor.",
+      "Hayalin olan lüks arabalar, sponsorluklar ve kupalar bir anda gerçeğe dönüşüyor.",
+      "Ama ertesi hafta tek bir penaltı kaçırdığında milyonlarca ekranın acımasız baskısını ilk kez omuzlarında hissediyorsun.",
+      "Peki sen o dev şöhreti ve baskıyı taşır mıydın, yoksa sakin bir hayatı mı seçerdin?"
+    ],
+    scenes_en: [
+      "At age six nobody on the street can take the ball from you—and by eighteen you walk out under stadium floodlights.",
+      "Eighty thousand fans chant your name as your ninetieth-minute winner turns you into a global star overnight.",
+      "Every childhood dream comes true at once: trophies, roaring crowds, and helping your entire family retire.",
+      "Then one missed penalty shows you the hidden cost—millions judging every single step you take off the pitch.",
+      "Would you trade a quiet normal life for the glory, pressure, and roar of the stadium?"
+    ],
+    image_prompts: [
+      "Cinematic 2D cartoon young footballer hero in blue #10 jersey walking into bright stadium tunnel",
+      "Cinematic 2D cartoon packed night stadium floodlights celebrating goal",
+      "Cinematic 2D cartoon warm golden room trophy shelf and smiling family",
+      "Cinematic 2D cartoon moody locker room lamp beam thoughtful footballer",
+      "Cinematic 2D cartoon hero smiling confident under stadium night sky"
+    ]
+  },
+  {
+    id: "wf-switched-at-birth",
+    category: "Hayat & Kader",
+    title: "Ya bebekken hastanede karıştırıldığını bugün öğrenseydin?",
+    fact: "What if a routine DNA test today revealed you were accidentally switched at birth in the hospital?",
+    opening: "One routine DNA test arrives in your inbox—and reveals you were switched at birth.",
+    hook: "What if you were switched at birth? 🏥",
+    caption: "Blood made you strangers, yet twenty years of shared dinners made you family. What would you do next? #whatif #family #emotional #storytime #shorts",
+    scenes_tr: [
+      "Meraktan yaptırdığın sıradan bir DNA testi sonucu geliyor: Bebekken hastanede başka bir bebekle karıştırılmışsın.",
+      "Elin titreyerek büyüten anne babanın yüzüne bakıyorsun; birlikte geçirdiğin yirmi yıl gözünün önünden film gibi geçiyor.",
+      "Aynı hafta biyolojik ailenin kapısını çalıyorsun—bambaşka bir ev, bambaşka bir hayat ama tıpatıp sana benzeyen yüzler.",
+      "O an kalbin şunu anlıyor: Seni sen yapan şey sadece kan bağı değil, geceleri üstünü örten ellerdir.",
+      "Böyle bir gerçekle karşılaşsan hangi ailenin yanında kalırdın—yoksa ikisini tek bir sofrada mı birleştirirdin?"
+    ],
+    scenes_en: [
+      "A casual DNA test lands in your inbox—and reveals you were accidentally switched at birth in the hospital.",
+      "Your hands shake as twenty years of family dinners, bedtime stories, and childhood photos flash through your mind.",
+      "Days later, you knock on a stranger's door and see biological parents with your exact eyes and smile.",
+      "In that quiet moment, you realize DNA starts a life—but love and presence are what truly build a family.",
+      "If that truth landed on your doorstep tomorrow, how would you bring both worlds together?"
+    ],
+    image_prompts: [
+      "Cinematic 2D cartoon hospital baby nursery moonlight cribs",
+      "Cinematic 2D cartoon dim living room hero holding glowing phone looking at framed family photo",
+      "Cinematic 2D cartoon warm doorway meeting smiling lookalike parents",
+      "Cinematic 2D cartoon warm sunset living room big reunited family smiling together",
+      "Cinematic 2D cartoon cozy lamp light heartfelt smile"
+    ]
+  },
+  {
+    id: "wf-bestfriend-billionaire",
+    category: "Para & Şans",
+    title: "Ya 20 yıllık kankan gizli milyarder olduğunu sana şimdi söyleseydi?",
+    fact: "What if your 20-year best friend who always split cheap tea with you revealed they were a secret billionaire?",
+    opening: "Your best friend of twenty years just confessed they have been a secret billionaire the whole time.",
+    hook: "What if your best friend were a secret billionaire? 🤝",
+    caption: "They split cheap coffee with you for twenty years just to know your friendship was 100% real. #whatif #friendship #billionaire #storytime #shorts",
+    scenes_tr: [
+      "Yirmi yıldır seninle ortak çay içip hesap bölüşen kankan bir akşam dönüp gizli milyarder olduğunu söylüyor.",
+      "Şok içinde 'neden bunca yıl söylemedin?' diye soruyorsun; oysa senin en zor günlerinde yanında duran hep oydu.",
+      "Gülümseyip cevabı veriyor: 'Etrafımdaki herkes param için geldi, sadece sen beni ben olduğum için sevdin.'",
+      "Masaya hiçbir lüks hediye koymuyor; sadece 'hadi kalk, bu sefer hesap gerçekten benden' diyor.",
+      "Dürüst ol: Yirmi yıllık dostun bunu senden saklasaydı kırılır mıydın, yoksa sarılıp güler miydin?"
+    ],
+    scenes_en: [
+      "Your best friend of twenty years—who always split cheap coffee with you—quietly admits they are a secret billionaire.",
+      "You stare across the table in disbelief, remembering every late-night bus ride and borrowed five-dollar bill.",
+      "Then they smile and explain: everyone else wanted their money, while you were the only friend who stayed real.",
+      "No flashy sports car, no awkward flex—they just laugh and say, 'Relax, tonight's dinner is finally on me.'",
+      "Be honest: would you feel betrayed they hid it for twenty years, or laugh and respect them even more?"
+    ],
+    image_prompts: [
+      "Cinematic 2D cartoon warm fairy-light cafe two smiling best friends at table",
+      "Cinematic 2D cartoon close-up shocked hero staring across coffee cups",
+      "Cinematic 2D cartoon best friend smiling warmly in tuxedo reveal glow",
+      "Cinematic 2D cartoon two friends laughing together under warm golden lights",
+      "Cinematic 2D cartoon twilight street friends walking happily"
+    ]
+  }
+];
+
+const WHATIF_DAILY_GEMINI_SYSTEM = [
+  "You write gripping, hilarious, cinematic 2nd-person ('You wake up...') multi-character 2D cartoon short story videos for the 'What If? / Ya Öyle Olsaydı?' niche.",
+  "Visual format: expressive front-facing 2D cartoon ensemble cast (YOU plus whoever the story naturally needs: mom, dad, best friend, billionaire stranger, bodyguards, barista, boss, crowd) across distinct detailed locations (apartment doorway, sunny street, cafe, living room, stadium, cinema, pendant-lit dining table) with clear textured floors and rich backgrounds.",
+  "Tone: vivid, cinematic, witty, emotionally relatable, high retention. Do NOT cut the story short!",
+  "VARIABLE SCENE COUNT (5 to 9 scenes — choose the exact count that tells the complete story best, strictly staying UNDER 60 seconds when spoken!):",
+  "- Typical arc across 6 to 8 scenes: (1) Explosive Hook / Doorway or Morning Shock -> (2) First Reaction -> (3) Family / Friends Find Out -> (4) Public Chaos / Street or Cafe or Stadium -> (5) A New Character Arrives / Escalation -> (6) Unexpected Twist / Catch -> (7) Family/Table Climax -> (8) Punchy Closing Question ('Be honest—what would you do?').",
+  "- Total English word count across ALL scenes: 95 to 145 words (fast spoken pace = 38 to 56 seconds, strictly <= 60 seconds!).",
+  "- Every scene should change location, camera moment, or characters naturally so the animation stays rich and surprising from start to finish.",
+  "CRITICAL VISUAL RULES for image_prompts (array with the EXACT SAME length as scenes_en):",
+  "- Describe a concrete, detailed location, floor type, and which characters appear in each scene (e.g. 'apartment doorway with terrazzo floor, hero + billionaire friend with briefcase', 'sunny street with fruit stalls and bodyguards', 'warm pendant-lit dining room table with mom, dad, and hero').",
+  "- Strictly NO watermarks, NO logos.",
+  "Return ONLY valid JSON with this exact shape (scenes_tr, scenes_en, and image_prompts MUST have the same length between 5 and 9):",
+  "{",
+  "  \"title\": \"Short Turkish title starting with 'Ya ...?' (max 70 chars)\",",
+  "  \"category\": \"Para & Şans|Süper Güç|İnsan & Kural|Hayat & Kader|Özel\",",
+  "  \"opening\": \"One punchy English 2nd-person hook sentence matching Scene 1\",",
+  "  \"scenes_tr\": [\"Scene 1 TR\", \"Scene 2 TR\", \"...\"],",
+  "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"...\"],",
+  "  \"image_prompts\": [\"Scene 1 visual\", \"Scene 2 visual\", \"...\"],",
+  "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
+  "  \"caption\": \"One punchy question for comments followed by exactly 5 hashtags (#whatif ...)\"",
+  "}"
+].join("\n");
+
+function buildLocalWhatIfFiveScenes(topicText) {
+  const clean = String(topicText || "").replace(/\s+/g, " ").trim();
+  const shortT = clean.length > 68 ? clean.slice(0, 68).trim() : clean;
+  return {
+    title: shortT || "Ya yarın her şey değişseydi?",
+    category: "Özel",
+    opening: "Imagine waking up tomorrow morning—and one impossible twist rewrites your entire life.",
+    scenes_tr: [
+      clean || "Yarın sabah uyanıyorsun ve hayatının tüm kuralları bir anda değişiyor.",
+      "İlk saniye şok içinde etrafına bakıyor, bunun gerçek olduğuna inanamıyorsun.",
+      "Oturma odasına indiğinde annen ve baban haberi duyup ağızları açık kalıyor.",
+      "Sokağa çıktığın an mahalledeki herkes ve kafedeki arkadaşların sana dönüp bakıyor.",
+      "Öğleden sonra kapına hiç beklemediğin gizemli bir yabancı çıkageliyor.",
+      "Akşam yemek masasında herkes seni dinlerken işin kimsenin hesap etmediği o büyük ters köşesi ortaya çıkıyor.",
+      "Dürüst ol: Yarın sabah başına böyle bir şey gelse yapacağın ilk hamle ne olurdu?"
+    ],
+    scenes_en: [
+      "You wake up tomorrow morning and discover one impossible twist has rewritten your entire life: " + (clean || "everything changed overnight."),
+      "For ten seconds you freeze in your bedroom, staring in disbelief just to make sure you are not dreaming.",
+      "Downstairs in the living room, your mom drops her teacup while your dad stares at you completely speechless.",
+      "The moment you step onto the sunny street outside, neighbors lean from windows and friends at the corner cafe crowd around.",
+      "By afternoon, an unexpected stranger in a sharp suit arrives at your doorway with an offer that changes the rules.",
+      "That night around the glowing dining table, the clever hidden catch nobody thought about suddenly hits you hard.",
+      "Be honest—if this happened to you tomorrow at seven AM, what is the very first move you would make?"
+    ],
+    image_prompts: [
+      "Detailed 2D cartoon bedroom with wood plank floor, curtains, morning light, shocked hero",
+      "Detailed 2D cartoon hallway mirror and wooden floor, hero checking phone in disbelief",
+      "Detailed 2D cartoon cozy living room with sofa, framed art, rug, mom and dad reacting with hero",
+      "Detailed 2D cartoon busy sunny neighborhood street with pastel apartments, fruit stalls, and cafe crowd",
+      "Detailed 2D cartoon apartment doorway with speckled terrazzo floor and welcome mat, mysterious suited stranger arriving",
+      "Detailed 2D cartoon warm dining room with hanging pendant lamp cone, wall clock, hero with mom, dad, and stranger at table",
+      "Detailed 2D cartoon warm sunset living room window, hero smiling thoughtfully to camera"
+    ],
+    hook: "What if this happened tomorrow? 😳",
+    caption: "Be honest—what would your very first move be? #whatif #storytime #relatable #psychology #shorts"
+  };
+}
+
 const mythsDailyCtrl = makeDailyNicheController({
   nicheId: "myths",
   label: "Efsaneler vs. Gerçekler",
@@ -10785,6 +11264,26 @@ const mythsDailyCtrl = makeDailyNicheController({
   buildLocal: buildLocalMythsFiveScenes
 });
 
+const whatifDailyCtrl = makeDailyNicheController({
+  nicheId: "whatif",
+  label: "Ya Öyle Olsaydı? (What If?)",
+  storageKey: WHATIF_DAILY_STORAGE_KEY,
+  facts: WHATIF_DAILY_FACTS,
+  categories: ["Para & Şans", "Süper Güç", "İnsan & Kural", "Hayat & Kader"],
+  defaultBadge: "What If",
+  cardId: "whatifDailyCard",
+  bodyId: "whatifDailyBody",
+  prefix: "wf",
+  fnPrefix: "whatifDaily",
+  backendChannel: "epoch",
+  variableScenes: true,
+  buildBtnLabel: "Senaryoyu Oluştur ve Sahneleri Doldur (5–9 Sahne)",
+  geminiSystem: WHATIF_DAILY_GEMINI_SYSTEM,
+  geminiPrefix: "What If Scenario Topic:",
+  todayPickedMsg: "Günün 'Ya Öyle Olsaydı?' senaryosu seçildi (Çok-Karakterli · Zengin Mekânlı 2D Çizgi Film). “Senaryoyu Oluştur ve Sahneleri Doldur” ile 5–9 sahnelik İngilizce hikâyeyi hemen doldurabilirsin.",
+  buildLocal: buildLocalWhatIfFiveScenes
+});
+
 function onMythsSubChannelChange() {
   const sel = document.getElementById("mfSubChannel");
   const area = sel ? String(sel.value || "epoch") : "epoch";
@@ -10800,6 +11299,9 @@ function onMythsSubChannelChange() {
 function resolveEventDramaNicheMeta(channel, dailyFactChannel) {
   const ch = String(channel || "").trim().toLowerCase();
   const niche = String(dailyFactChannel || activeDailyNiche || "").trim().toLowerCase();
+  if (niche === "whatif") {
+    return { noHost: true, nicheId: "whatif" };
+  }
   if (niche === "origins") {
     return { noHost: true, nicheId: "origins" };
   }
@@ -10887,6 +11389,7 @@ function stampEventAnimationOnStoryboard(storyboard, channel, dailyFactChannel) 
 function renderOtherDailyPanels(skipId) {
   if (skipId !== "origins") originsDailyCtrl.render();
   if (skipId !== "myths") mythsDailyCtrl.render();
+  if (skipId !== "whatif") whatifDailyCtrl.render();
 }
 
 function openOriginsDailyFact() { originsDailyCtrl.openPanel(); }
@@ -10928,6 +11431,26 @@ function markMythsFactUsed(id, flag) { mythsDailyCtrl.markUsed(id, flag); }
 function renderMythsDailyUi() { mythsDailyCtrl.render(); }
 function quickVoiceMythsDaily() { syncTherapyDailyScenesIntoPlan(); voiceReelScenes(); }
 function quickProduceMythsDaily() { syncTherapyDailyScenesIntoPlan(); enqueueReelScenes(); }
+
+function openWhatIfDailyFact() { whatifDailyCtrl.openPanel(); }
+function toggleWhatIfDailyPanel() { whatifDailyCtrl.togglePanel(); }
+function toggleWhatIfHideUsed() { whatifDailyCtrl.toggleHideUsed(); }
+function onWhatIfLangChange() { whatifDailyCtrl.onLangChange(); }
+function pickTodayWhatIfFact(silent) { whatifDailyCtrl.pickToday(silent); }
+function pickRandomWhatIfFact() { whatifDailyCtrl.pickRandom(); }
+function buildWhatIfDailyScenes() { return whatifDailyCtrl.buildScenes(); }
+function saveManualWhatIfFact() { whatifDailyCtrl.saveManualFact(); }
+function toggleActiveWhatIfUsed() { whatifDailyCtrl.toggleActiveUsed(); }
+function whatifDailySelect(id, auto) { whatifDailyCtrl.selectFact(id, auto); }
+function whatifDailyToggleUsed(id) { whatifDailyCtrl.toggleFactUsed(id); }
+function whatifDailyDeleteCustom(id) { whatifDailyCtrl.deleteCustomFact(id); }
+function whatifDailySetCategory(cat) { whatifDailyCtrl.setCategory(cat); }
+function findWhatIfFact(id) { return whatifDailyCtrl.findFact(id); }
+function isWhatIfFactUsed(id) { return whatifDailyCtrl.isUsed(id); }
+function markWhatIfFactUsed(id, flag) { whatifDailyCtrl.markUsed(id, flag); }
+function renderWhatIfDailyUi() { whatifDailyCtrl.render(); }
+function quickVoiceWhatIfDaily() { syncTherapyDailyScenesIntoPlan(); voiceReelScenes(); }
+function quickProduceWhatIfDaily() { syncTherapyDailyScenesIntoPlan(); enqueueReelScenes(); }
 
 const reelQueue = [];
 let reelQueueSeq = 0;
@@ -11066,8 +11589,8 @@ function markDailyFactUsedByNiche(niche, id, flag) {
 function enqueueReelScenes() {
   if (typeof syncTherapyDailyScenesIntoPlan === "function") syncTherapyDailyScenesIntoPlan();
   const lines = reelSceneLines();
-  if (lines.length !== 5 || lines.some((line) => !line)) {
-    showReelSceneMsg("Kuyruğa eklemek için 5 sahne de dolu olmalı.");
+  if (lines.length < 4 || lines.length > 10 || lines.some((line) => !line)) {
+    showReelSceneMsg("Kuyruğa eklemek için tüm sahne kutuları dolu olmalı.");
     return;
   }
   const keys = geminiKeysInOrder();
@@ -11268,6 +11791,8 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           music_mood: item.musicMood || "",
           lang: "en",
           channel: item.channel,
+          niche_id: item.dailyFactChannel || "",
+          allow_variable_scenes: Array.isArray(item.scenes) && item.scenes.length > 5,
           voice_id: "",
           brand_voice: item.channel,
           author_draft: true,

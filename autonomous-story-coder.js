@@ -201,8 +201,9 @@ function validateSceneSnippetSafety(code, sceneIndex, visualStyle = 'storybook_p
   return { ok: errors.length === 0, errors };
 }
 
-function assembleGeneratedSceneSlot(sceneSnippets) {
+function assembleGeneratedSceneSlot(sceneSnippets, castMap = null) {
   const names = sceneSnippets.map((_, idx) => `Scene${idx}`);
+  const safeCast = castMap && typeof castMap === 'object' ? castMap : {};
   return [
     "import React from 'react';",
     "import { interpolate, spring } from 'remotion';",
@@ -211,6 +212,7 @@ function assembleGeneratedSceneSlot(sceneSnippets) {
     "import { ClashSparks, STORY_GROUND_Y } from './ParametricSets.jsx';",
     '',
     'const INK = "#261D1A";',
+    `const CAST = ${JSON.stringify(safeCast, null, 2)};`,
     '',
     ...sceneSnippets.map((snippet, idx) => `// ================= SCENE ${idx} =================\n${snippet.trim()}\n`),
     `export const SCENE_RENDERERS = [${names.join(', ')}];`,
@@ -218,36 +220,143 @@ function assembleGeneratedSceneSlot(sceneSnippets) {
   ].join('\n');
 }
 
-function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneText, allScenesSummary, visualStyle = 'storybook_pastel' }) {
+async function planStoryCastAndSets({ topic, fact = '', timedScenes = [], apiKey = '' }) {
+  const sceneListText = timedScenes
+    .map((s) => `Scene ${s.index} (index=${s.index}): "${s.text}"`)
+    .join('\n');
+
+  const prompt = [
+    'You are the Lead Art Director & Cast Designer for a viral 2D Cartoon "What If?" Short Film (1080x1920 vertical, rich multi-character ensemble scenes with detailed environments and clear grounded floor planes).',
+    '',
+    `TOPIC: ${topic}`,
+    fact ? `PREMISE: ${fact}` : '',
+    `SCENES (${timedScenes.length} total):`,
+    sceneListText,
+    '',
+    'DESIGN THE FULL CAST SHEET AND PER-SCENE WORLD BLUEPRINT BEFORE ANIMATORS DRAW EACH SCENE:',
+    '1. `cast`: Create an object mapping short snake_case IDs (e.g. `hero`, `mom`, `dad`, `best_friend`, `billionaire`, `bodyguard`, `barista`, `doctor`, `coach`, `stranger`) to EVERY distinct character mentioned or implied across the scenes (typically 2 to 6 characters! If the story involves family, friends, strangers, crowds, or new characters arriving in scenes 3-7, include ALL of them!).',
+    '   Each cast entry MUST use ONLY valid `FrontCartoonPuppet` character fields:',
+    '   - `label`: short uppercase display name (e.g. "YOU", "MOM", "DAD", "BEST FRIEND", "BILLIONAIRE")',
+    '   - `skinColor`: realistic human skin hex ONLY (e.g. "#F6D8C4", "#F3CFB6", "#E8B896", "#C98B63", "#8D5524" — NEVER purple/blue/grey unless the character is explicitly an alien "#86EFAC"!)',
+    '   - `age`: "child" | "teen" | "adult" | "elder"',
+    '   - `build`: "slim" | "normal" | "stocky"',
+    '   - `hairStyle`: "short" | "spiky" | "buzz" | "curly" | "long" | "bob" | "ponytail" | "bun" | "elder_balding" | "none"',
+    '   - `hairColor`: hex (distinct per character so everyone is immediately recognizable!)',
+    '   - `headwear`: "none" | "hijab" | "cap" | "beanie" | "tophat" | "chef" | "crown" | "headband" | "hardhat" | "police_cap" | "antennae" | "spider_mask"',
+    '   - `headwearColor`: hex',
+    '   - `glasses`: "none" | "round" | "square" | "sunglasses"',
+    '   - `facialHair`: "none" | "mustache" | "beard" | "goatee" | "stubble"',
+    '   - `earrings`: true | false',
+    '   - `outfit`: "tee" | "hoodie" | "jacket" | "suit" | "cardigan" | "cardigan_skirt" | "blouse_skirt" | "dress" | "robe" | "coat" | "jersey" | "apron" | "spider" | "alien"',
+    '   - `topColor`, `innerColor`, `bottomColor`, `shoeColor`, `accentColor`: distinct rich harmonious hex colors per character!',
+    '   - `skirtDots`: true | false',
+    '2. `hookBanner`: Short punchy 2-5 word UPPERCASE opening banner for Scene 0 (e.g. "SECRET BILLIONAIRE?", "3 DAYS TO SPEND IT", "NO LIES ALLOWED").',
+    '3. `scenes`: Array with EXACTLY ' + timedScenes.length + ' items (`sceneIndex: 0..' + (timedScenes.length - 1) + '`). Every scene MUST have a DIFFERENT rich location/angle matching its spoken line (e.g. cozy bedroom, apartment doorway hallway, warm living room with sofa & curtains, busy neighborhood street with pastel buildings & fruit stalls, espresso cafe with counter & menu board, packed football stadium, cinema lobby/theater, dramatic pendant-lit dining room table, luxury bank vault, hospital room, etc.)!',
+    '   For each scene include:',
+    '   - `sceneIndex`: integer 0..' + (timedScenes.length - 1),
+    '   - `location`: vivid concrete setting description',
+    '   - `groundStyle`: explicit textured floor/ground plane description (e.g. "warm wood floorboards with plank seams and woven rug", "speckled terrazzo tiles with doormat", "asphalt sidewalk with red VIP carpet", "two-tone mowed football turf stripes", "checkered cafe tiles")',
+    '   - `groundY`: integer between 1330 and 1385 (the horizon/floor start line where characters stand!)',
+    '   - `lightingMood`: concrete lighting & atmosphere (e.g. "hanging warm pendant lamp cone over table", "sunny golden street daylight", "neon cinema marquee glow", "stadium floodlight beams")',
+    '   - `backgroundDetails`: array of 6 to 8 specific architectural/prop elements to draw behind/around characters (windows, curtains, doors, furniture, wall clock, framed paintings, shelving, street awnings, labelled table props like "$100M" briefcase or "VIP" ticket)',
+    '   - `characters`: array of 1 to 5 cast appearances in THIS scene (`id` MUST exist in `cast`!):',
+    '     `{ "id": "hero", "x": 540, "y": 1350, "scale": 1.0, "facing": 1, "posture": "standing"|"seated", "expression": "neutral|happy|laugh|shocked|scared|worried|sad|angry|smirk|smug|closed_happy|crying", "leftArm": "down|wave|raise|point_up|cheer|hold_phone|hold_item|hold_up|chest|hips|point_out|cover_mouth|head_scratch|clap|shrug", "rightArm": "...", "leftHeld": "none|phone|briefcase|money_stack|popcorn|coffee|ticket|bag|book|envelope|flowers|ball|trophy|microphone|sign", "rightHeld": "...", "itemText": "", "phoneText": "", "talking": true|false, "emote": "none|sweat|shock_lines|dollar_spark|question|heart|anger|music" }`',
+    '     SPACING RULE: For 1 character use x=540, scale=1.12; for 2 characters use x=320 & x=760, scale=1.02; for 3 characters use x=220, 540, 860, scale=0.92; for 4-5 characters stagger x across 160..920 with scale=0.80..0.88 and y=1320..1385 so NO faces overlap!',
+    '   - `speakerLabel`: short UPPERCASE character name ONLY when a specific character speaks (e.g. "MOM", "DAD", "BEST FRIEND", "YOU") — ALWAYS "" (empty string) for narrator lines, NEVER write "NARRATOR"!',
+    '   - `speakerColor`: vibrant hex pill color (e.g. "#EC4899", "#0EA5E9", "#F59E0B", "#10B981")',
+    '',
+    'Return STRICT JSON ONLY: { "hookBanner": "...", "cast": { ... }, "scenes": [ ... ] }'
+  ].filter(Boolean).join('\n');
+
+  const res = await callGeminiModel({
+    parts: [{ text: prompt }],
+    jsonMode: true,
+    maxOutputTokens: 16384,
+    temperature: 0.4,
+    apiKey,
+    models: ['gemini-3.1-pro-preview', 'gemini-3-flash-preview']
+  });
+
+  const parsed = JSON.parse(stripCodeFences(res.text));
+  const cast = parsed && parsed.cast && typeof parsed.cast === 'object' ? parsed.cast : {};
+  if (!Object.keys(cast).length) {
+    cast.hero = {
+      label: 'YOU',
+      skinColor: '#F3CFB6',
+      age: 'adult',
+      build: 'normal',
+      hairStyle: 'short',
+      hairColor: '#3B2720',
+      headwear: 'none',
+      glasses: 'none',
+      facialHair: 'none',
+      outfit: 'hoodie',
+      topColor: '#EA580C',
+      innerColor: '#F8FAFC',
+      bottomColor: '#1E293B',
+      shoeColor: '#261D1A',
+      accentColor: '#FACC15'
+    };
+  }
+  const sceneBlueprints = Array.isArray(parsed && parsed.scenes) ? parsed.scenes : [];
+  return {
+    hookBanner: String((parsed && parsed.hookBanner) || '').trim().slice(0, 36),
+    cast,
+    sceneBlueprints,
+    model: res.model
+  };
+}
+
+function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneText, allScenesSummary, visualStyle = 'storybook_pastel', castMap = null, sceneBlueprint = null }) {
   const fnName = `Scene${sceneIndex}`;
   if (visualStyle === 'whatif_front_cartoon') {
+    const bp = sceneBlueprint || {};
+    const groundY = Math.max(1310, Math.min(1400, Number(bp.groundY) || 1355));
+    const castKeys = castMap && typeof castMap === 'object' ? Object.keys(castMap) : [];
+    const castBlock = castKeys.length
+      ? `LOCKED STORY CAST IN SCOPE (\`CAST\` object is ALREADY defined in this file — pass \`character={CAST.<id>}\`!):\n${castKeys.map((k) => `  - CAST.${k} (${castMap[k].label || k}): outfit=${castMap[k].outfit}, hair=${castMap[k].hairStyle}, headwear=${castMap[k].headwear || 'none'}, age=${castMap[k].age || 'adult'}`).join('\n')}`
+      : '';
+    const bpChars = Array.isArray(bp.characters) && bp.characters.length
+      ? bp.characters.map((c) => `  - <FrontCartoonPuppet character={CAST.${c.id}} x={${Math.round(Number(c.x) || 540)}} y={${Math.round(Number(c.y) || groundY)}} scale={${Number(c.scale) || 1.0}} facing={${c.facing === -1 ? -1 : 1}} frame={localFrame} fps={fps} posture="${c.posture || 'standing'}" expression="${c.expression || 'neutral'}" leftArm="${c.leftArm || 'down'}" rightArm="${c.rightArm || 'down'}" leftHeld="${c.leftHeld || 'none'}" rightHeld="${c.rightHeld || 'none'}"${c.itemText ? ` itemText="${String(c.itemText).replace(/"/g, '')}"` : ''}${c.phoneText ? ` phoneText="${String(c.phoneText).replace(/"/g, '')}"` : ''} talking={${Boolean(c.talking)}} emote="${c.emote || 'none'}" />`).join('\n')
+      : `  - <FrontCartoonPuppet character={CAST.${castKeys[0] || 'hero'}} x={540} y={${groundY}} scale={1.08} frame={localFrame} fps={fps} expression="shocked" />`;
+
     return [
-      `You are a viral 2D Cartoon Short-Film Director crafting ONE cinematic SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "What If?" story video (exact visual charm of warm cinematic front-facing 2D cartoons with expressive big-eyed characters, moody lamp cones, fairy lights, glowing phone screens, and rich atmospheric rooms).`,
+      `You are a Lead 2D Cartoon Background Painter & Animator crafting ONE ultra-detailed, vibrant SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "What If?" cartoon short film.`,
       '',
       `WHAT-IF TOPIC: ${topic}`,
       fact ? `STORY PREMISE: ${fact}` : '',
-      `FULL 5-SCENE STORY ARC:\n${allScenesSummary}`,
+      `FULL ${totalScenes}-SCENE STORY ARC:\n${allScenesSummary}`,
       '',
       `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
       `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
       '',
-      'EXACT VISUAL & TECHNICAL SPECIFICATION (FOLLOW STRICTLY):',
-      `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix any helper constants with \`S${sceneIndex}_\`).`,
-      '2. Do NOT write `import` or `export` statements — `React`, `interpolate`, `spring`, `FrontCartoonPuppet`, `PuppetCharacter`, `ClashSparks`, `STORY_GROUND_Y` (1520), and `INK` ("#261D1A") are ALREADY in scope!',
-      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` group directly inside the host\'s `1080x1920` SVG.',
-      '4. SIGNATURE CINEMATIC 2D CARTOON STYLE:',
-      '   - Start with a full overscan background rect `x="-180" y="-180" width="1440" height="2280"`.',
-      '   - Use crisp bold dark cartoon outlines `stroke={INK}` (`#261D1A`, `strokeWidth="4.5"` to `5`, `strokeLinecap="round"`, `strokeLinejoin="round"`).',
-      '   - ADD REAL CINEMATIC LIGHTING IN EVERY SCENE! Use SVG `<defs>` with `<linearGradient>` / `<radialGradient>` (prefix every gradient ID with `s' + sceneIndex + '_` so IDs never clash!) for warm conical overhead lamp beams, glowing floating dust motes, night city window glows, soft bokeh fairy string lights, warm golden sunset windows, glowing phone/bank-app screens, or stadium floodlights!',
-      '5. STAR OUR CONSISTENT FRONT-FACING HERO CHARACTER (`<FrontCartoonPuppet />`) — MANDATORY IN EVERY SCENE:',
-      '   - EVERY scene MUST render `<FrontCartoonPuppet x={540} y={1240} scale={1.20} frame={localFrame} fps={fps} outfit="green_jacket" hairStyle="short_brown" ... />` (use `outfit="green_jacket"` consistently across ALL scenes — or a single topic costume like `spider_hero` / `alien_green` / `football_jersey` / `tuxedo_billionaire` across all scenes!). NEVER hand-draw custom human torsos, arms, or legs!',
-      '   - Supported props on `<FrontCartoonPuppet>`: `outfit`, `hairStyle`, `expression` (`neutral|happy|shocked|worried|angry|smirk|closed_happy|crying`), `lookX` (`-1..1`), `lookY` (`-1..1`), `leftArm` & `rightArm` (`down|wave|hold_phone|raise|chest|point_out|cover_mouth`), `phoneText` (max 7 chars like `"+$5M"` or `"BANK"`), `posture` (`standing|seated`), `emote` (`none|sweat|shock_lines|dollar_spark|question`).',
-      '   - ZERO OVERLAP WITH FACE: Keep any floating UI card, incoming call banner, bank balance box, or thought bubble strictly in the UPPER zone `y = 180..540` (well ABOVE the character head, which sits around `y = 740..940` when `y = 1240, scale = 1.2`!). NEVER draw a popup over `y = 650..1150`!',
-      '   - Keep any text inside cards/badges comfortably inside the card width (`fontSize` <= 38 inside 420px card) so numbers NEVER overflow box edges!',
-      '6. CAPTION SAFE ZONE (CRITICAL!):',
-      '   - Captions render at `y = 1315..1520` (lower-middle)! Place character FACES in `y = 420..1120` (upper-middle / center) and keep `y = 1290..1540` as clean floor/table/rug/foreground so the bold white-and-yellow captions NEVER cover any character\'s face!',
-      '7. CONTINUOUS 30FPS MOTION: Animate gently using `t`, `progress`, and safe `spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } })` (drifting dust motes, glowing bokeh pulse, swinging lamp beam, blinking phone notification, animated thought clouds, floating dollar bills or city headlights!).',
-      '8. Keep code concise, super rich, and syntactically valid React JSX (~85-150 lines). Never put unescaped `<` or `>` in JSX text.',
+      castBlock,
+      '',
+      'SCENE BLUEPRINT (FOLLOW THIS WORLD & STAGING CAREFULLY):',
+      `- LOCATION: ${bp.location || 'Detailed everyday interior or street matching the narration'}`,
+      `- MANDATORY DISTINCT FLOOR / GROUND PLANE (groundY = ${groundY}): ${bp.groundStyle || 'Textured wood plank floor or patterned tile floor with baseboard and contact shadows'}`,
+      `- LIGHTING & ATMOSPHERE: ${bp.lightingMood || 'Warm directional light cone + rich ambient depth'}`,
+      `- REQUIRED BACKGROUND ARCHITECTURE & PROPS (DRAW ALL OF THESE WITH CARE!): ${Array.isArray(bp.backgroundDetails) && bp.backgroundDetails.length ? bp.backgroundDetails.join('; ') : 'Windows with curtains, doorway/walls with trim, furniture, wall clock/art, hanging lamp, table/foreground props'}`,
+      `- CHARACTERS IN THIS SCENE (USE THESE EXACT \`CAST.<id>\` PUPPETS!):\n${bpChars}`,
+      '',
+      'STRICT VISUAL & TECHNICAL RULES:',
+      `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix any helper constants/gradient IDs with \`S${sceneIndex}_\` / \`s${sceneIndex}_\`).`,
+      '2. Do NOT write `import` or `export` statements — `React`, `interpolate`, `spring`, `FrontCartoonPuppet`, `PuppetCharacter`, `ClashSparks`, `STORY_GROUND_Y`, `CAST`, and `INK` ("#261D1A") are ALREADY in scope!',
+      '3. Do NOT render captions, channel badge, hook banner, or an outer `<svg>`! Return a `<g>` group directly inside the host\'s `1080x1920` SVG.',
+      '4. MANDATORY GROUNDED FLOOR PLANE (NEVER FLOAT CHARACTERS ON A FLAT GRADIENT!):\n' +
+        `   - Always draw a rich architectural wall/sky backdrop from y=-180 to y=${groundY}, a crisp baseboard/curb/horizon line at y=${groundY} with \`stroke={INK}\` (\`strokeWidth="5"\`), and a DETAILED textured floor/ground plane from y=${groundY} down to y=2100 (wood plank lines & grain, speckled terrazzo tiles, perspective sidewalk curb & red carpet, mowed turf stripes, checkered tiles, or patterned rug)!\n` +
+        '   - Draw soft elliptical ground contact shadows (`fill="rgba(20,14,11,0.26)"`) right under every character\'s feet and furniture!',
+      '5. BACKGROUND DETAIL MUST RIVAL THE CHARACTERS (ZERO PLAIN/EMPTY WALLS!):\n' +
+        '   - Paint rich, bold-outlined (`stroke={INK}`, `strokeWidth="4"` to `4.5`) 2D cartoon environments: multi-pane windows with curtains & outdoor skyline, open doorways showing depth into another room, framed wall paintings & wall clocks, hanging pendant lamps casting warm SVG `<radialGradient>` / `<linearGradient>` light cones, bookshelves/sofas/counters/fruit-stalls/stadium-stands/tables loaded with clearly drawn story props!\n' +
+        '   - If there is a table/counter in front of seated characters, draw the characters FIRST, then draw the foreground table + props (cash stacks, briefcase, coffee cups, documents, food) in front of their lower torso so depth looks 100% authentic!',
+      '6. MULTI-CHARACTER CAST CONSISTENCY:\n' +
+        '   - ALWAYS render EVERY character in this scene using `<FrontCartoonPuppet character={CAST.<id>} ... />`! NEVER hand-draw custom human bodies, faces, or arms!\n' +
+        '   - Check every `CAST.<id>` you reference exists in the `CAST` list above. Animate expressions/arms/walk/talking smoothly over `progress` or `t`!',
+      '7. SAFE ZONES (CRITICAL!):\n' +
+        '   - Lower-area impact captions render at `y = 1470..1760` over the floor foreground. Keep character FACES in `y = 650..1120` (standing on `y = 1320..1385`) so captions NEVER touch any character\'s face!\n' +
+        '   - Scene 0 has a top hook banner at `y = 158..270`, and all scenes have a small top-left badge at `y = 56..115`; keep upper wall/sky/ceiling clean there so nothing important is covered.',
+      '8. CONTINUOUS 30FPS ANIMATION: Animate smoothly with `t`, `progress`, and `spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } })` (gently swaying pendant lamp & light beam, drifting clouds/cars/city lights outside window, floating dust motes, pulsing neon/screen glow, expressive character gestures & mid-scene reactions).',
+      '9. Keep code clean, rich, and syntactically valid React JSX (~110-200 lines). Never put unescaped `<` or `>` inside JSX text.',
       '',
       `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
     ].filter(Boolean).join('\n');
@@ -268,17 +377,20 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
     '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` group directly inside the host\'s `1080x1920` SVG.',
     '4. FULL-BLEED PASTEL FLAT-VECTOR WORLD: Start with a full overscan background rect `x="-180" y="-180" width="1440" height="2280"` in a warm harmonious pastel (or cozy deep twilight indigo `#2B2E4A` for space/night scenes). Use consistent warm dark-brown outlines `stroke={INK}` (`strokeWidth="4"` to `4.5`, `strokeLinecap="round"`, `strokeLinejoin="round"`).',
     '5. CLEAR HEADROOM FOR TOP CAPTIONS: Keep `y = 0..410` clean sky/space/wall background! Place ALL main characters, planets, windows, desks, mountains, and focal artwork in `y = 440..1760` so top captions NEVER overlap artwork!',
-    '6. RICH, UNMISTAKABLE STORY VISUALS: Draw the EXACT concrete world & subjects of this sentence with charming layered 2D cartoon craft! You may use `<PuppetCharacter x={...} y={STORY_GROUND_Y} scale={1.22} facing={1|-1} frame={localFrame} fps={fps} role="modern_viewer|archaeologist|designer_1876|viking" expression="neutral|happy|proud|angry|shocked|worried|eureka" action="idle|walk|proud_pose|present_ta_da|cover_mouth_shock|read_book|sketch_easel" prop="none|open_book|magnifying_glass|drafting_pencil|lantern" emote="none|myth_x|eureka_bulb|shock_lines|anger" />` for human characters AND/OR draw bespoke 2D pastel cartoon characters/objects (e.g. floating Astronaut in white spacesuit & blue reflective visor looking out an ISS cupola window at curved Earth, winding stone Great Wall across layered mountain ridges, 18th-century wooden desk with glowing candle + quill pen writing a parchment letter, night Earth glowing with golden city light clusters!).',
-    '7. CONTINUOUS 30FPS ANIMATION: Animate smoothly using `t` (seconds), `progress` (0..1), and safe `spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } })` — e.g. floating astronaut bob, rotating Earth horizon, twinkling stars, magnifying glass/zoom sweep, red myth `X` pop, flickering candle flame, drifting clouds, glowing golden city lights, mid-scene expression shift!',
+    '6. RICH, UNMISTAKABLE STORY VISUALS: Draw the EXACT concrete world & subjects of this sentence with charming layered 2D cartoon craft! You may use `<PuppetCharacter x={...} y={STORY_GROUND_Y} scale={1.22} facing={1|-1} frame={localFrame} fps={fps} role="modern_viewer|archaeologist|designer_1876|viking" expression="neutral|happy|proud|angry|shocked|worried|eureka" action="idle|walk|proud_pose|present_ta_da|cover_mouth_shock|read_book|sketch_easel" prop="none|open_book|magnifying_glass|drafting_pencil|lantern" emote="none|myth_x|eureka_bulb|shock_lines|anger" />` for human characters AND/OR draw bespoke 2D pastel cartoon characters/objects.',
+    '7. CONTINUOUS 30FPS ANIMATION: Animate smoothly using `t` (seconds), `progress` (0..1), and safe `spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } })`.',
     '8. Keep code concise, crisp, and syntactically valid React JSX (~70-140 lines). Never put unescaped `<` or `>` in text nodes.',
     '',
     `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
   ].filter(Boolean).join('\n');
 }
 
-function buildSingleSceneRepairPrompt({ sceneIndex, sceneText, currentSnippet, defects, codeFix, compileError, visualStyle = 'storybook_pastel' }) {
+function buildSingleSceneRepairPrompt({ sceneIndex, sceneText, currentSnippet, defects, codeFix, compileError, visualStyle = 'storybook_pastel', castMap = null, sceneBlueprint = null }) {
   const fnName = `Scene${sceneIndex}`;
   const isWhatIf = visualStyle === 'whatif_front_cartoon';
+  const castKeys = castMap && typeof castMap === 'object' ? Object.keys(castMap) : [];
+  const bp = sceneBlueprint || {};
+  const groundY = Math.max(1310, Math.min(1400, Number(bp.groundY) || 1355));
   return [
     `Fix ${fnName} (a Remotion 2D Flat-Vector SVG <g> scene component) cleanly.`,
     `SPOKEN LINE: "${sceneText}"`,
@@ -288,10 +400,10 @@ function buildSingleSceneRepairPrompt({ sceneIndex, sceneText, currentSnippet, d
     'RULES:',
     `- Return ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (no imports, no exports, no outer <svg>).`,
     isWhatIf
-      ? '- MANDATORY: Use `<FrontCartoonPuppet x={540} y={1240} scale={1.2} outfit="green_jacket" hairStyle="short_brown" frame={localFrame} fps={fps} ... />` for the hero character! NEVER draw custom human bodies, legs, or floating arms manually! Place any popups/cards/thought bubbles strictly ABOVE the head in `y = 180..540`, and keep `y = 1290..1540` clean floor/table for lower-middle captions!'
+      ? `- MANDATORY: Use \`<FrontCartoonPuppet character={CAST.<id>} ... />\` (available CAST keys: ${castKeys.join(', ') || 'hero'}) for EVERY human character! NEVER draw custom human bodies, faces, or floating arms manually! Draw a CLEAR textured floor/ground plane starting at y=${groundY} with baseboard/curb and ground shadows, PLUS rich architectural background details (windows/curtains, doors, furniture, wall clock/art, hanging lamp light cone, props). Keep character FACES in y=650..1120 so lower captions at y=1470..1760 NEVER touch any face!`
       : '- Keep `y = 0..410` clean sky/space/wall headroom for captions; keep focal art in `y = 440..1760`.',
     '- Full overscan background rect `x="-180" y="-180" width="1440" height="2280"`, clean `stroke={INK}` outlines, rich 30fps animation.',
-    '- Prefix any helper constants with `S' + sceneIndex + '_`.',
+    '- Prefix any helper constants/gradient IDs with `S' + sceneIndex + '_` / `s' + sceneIndex + '_`.',
     '',
     'CURRENT CODE:',
     '```jsx',
@@ -310,21 +422,25 @@ async function runVertexVisionQa(keyframes, opts = {}) {
     pixelHealth: qa.inspectStillPngHealth(kf.path)
   }));
   const pixelBad = pixelResults.filter((r) => !r.pixelHealth.ok);
+  const isWhatIf = opts.visualStyle === 'whatif_front_cartoon';
 
   const parts = [
     {
       text: [
         'You are a strict 2D Cartoon Animation Art Director auditing rendered 1080x1920 keyframes.',
         'Inspect EACH attached frame carefully for:',
-        '1. Clear, unmistakable, charming 2D cartoon flat-vector illustration matching that scene\'s spoken line (clean dark outlines, rich full-bleed background and atmospheric lighting).',
-        '2. ZERO broken/detached limbs, floating disconnected shapes, ugly scribbles, or blank/black frames.',
-        '3. Captions (top or lower-middle) readable, properly spaced, and NOT overlapping any character\'s face or eyes.',
-        '4. Balanced mobile 9:16 framing.',
+        '1. Clear, unmistakable, charming 2D cartoon flat-vector illustration matching that scene\'s spoken line (clean dark outlines, rich full-bleed environment and atmospheric lighting).',
+        isWhatIf
+          ? '2. MANDATORY GROUNDED FLOOR & DETAILED ENVIRONMENT: Every scene MUST show a clearly defined textured floor/ground plane (wood planks, tiles, sidewalk, turf, carpet, rug) where characters stand with ground shadows, AND a rich detailed background (doors, windows, curtains, furniture, buildings, props, lamps — NEVER a plain empty wall or flat gradient!). Score <= 6 (FAIL) if a scene looks flat/empty or characters float without a floor!'
+          : '2. ZERO broken/detached limbs, floating disconnected shapes, ugly scribbles, or blank/black frames.',
+        '3. ZERO broken/detached limbs, floating disconnected shapes, overlapping faces, or blank/black frames.',
+        '4. Captions readable, properly spaced, and NOT overlapping any character\'s face or eyes.',
+        '5. Balanced mobile 9:16 framing.',
         '',
         'Frames in order:',
         ...keyframes.map((kf, idx) => `Frame ${idx + 1} (Scene ${kf.sceneIndex}): "${kf.text}"`),
         '',
-        'Score 8-10 ONLY if genuinely clean and publishable; score <=7 with concrete defects + code_fix if anything needs visual repair.',
+        'Score 8-10 ONLY if genuinely clean, detailed, grounded, and publishable; score <=7 with concrete defects + code_fix if anything needs visual repair.',
         'Return STRICT JSON ONLY:',
         '{"overall_pass": true|false, "frames": [{"scene_index": 0, "score": 1-10, "pass": true|false, "defects": ["..."], "code_fix": "..."}]}'
       ].join('\n')
@@ -401,32 +517,86 @@ async function generateAndRenderAutonomous2DStory({
   const totalFrames = cursor;
   const allScenesSummary = timedScenes.map((s) => `  - Scene ${s.index + 1}: "${s.text}"`).join('\n');
 
-  const inputProps = { fps, totalFrames, channelLabel, visualStyle, topic, scenes: timedScenes };
+  // STEP 0 (What-If Multi-Character Blueprint Director): Design locked cast + per-scene world/floor/props
+  let castMap = null;
+  let sceneBlueprints = [];
+  if (visualStyle === 'whatif_front_cartoon') {
+    console.log(`\n[autonomous-2d] STEP 0: Planning multi-character cast & detailed set blueprints for ${timedScenes.length} scenes...`);
+    try {
+      const bpResult = await planStoryCastAndSets({ topic, fact, timedScenes, apiKey });
+      castMap = bpResult.cast;
+      sceneBlueprints = bpResult.sceneBlueprints;
+      const castNames = Object.keys(castMap || {});
+      console.log(`[autonomous-2d]   Cast locked (${castNames.length} characters: ${castNames.join(', ')}) via ${bpResult.model}${bpResult.hookBanner ? ` | Banner: "${bpResult.hookBanner}"` : ''}`);
+      if (bpResult.hookBanner && timedScenes[0]) {
+        timedScenes[0].hookBanner = bpResult.hookBanner;
+      }
+      for (const sc of timedScenes) {
+        const bp = sceneBlueprints.find((b) => Number(b.sceneIndex) === sc.index) || sceneBlueprints[sc.index] || null;
+        if (bp) {
+          if (bp.speakerLabel) sc.speakerLabel = String(bp.speakerLabel).trim().slice(0, 22);
+          if (bp.speakerColor) sc.speakerColor = String(bp.speakerColor).trim();
+        }
+      }
+      fs.writeFileSync(path.join(jobDir, 'story_blueprint.json'), JSON.stringify(bpResult, null, 2), 'utf8');
+    } catch (bpErr) {
+      console.warn(`[autonomous-2d]   Blueprint director warning (falling back to default cast): ${String(bpErr && bpErr.message || bpErr).slice(0, 180)}`);
+      castMap = {
+        hero: {
+          label: 'YOU',
+          skinColor: '#F3CFB6',
+          age: 'adult',
+          build: 'normal',
+          hairStyle: 'short',
+          hairColor: '#3B2720',
+          headwear: 'none',
+          glasses: 'none',
+          facialHair: 'none',
+          outfit: 'hoodie',
+          topColor: '#EA580C',
+          innerColor: '#F8FAFC',
+          bottomColor: '#1E293B',
+          shoeColor: '#261D1A',
+          accentColor: '#FACC15'
+        }
+      };
+    }
+  }
 
-  // STEP 1: Generate all scenes in parallel via Gemini 3.1 Pro (~25-35s total!)
-  console.log(`\n[autonomous-2d] STEP 1: Generating ${timedScenes.length} bespoke 2D scenes (${visualStyle}) in parallel via Gemini 3.1 Pro for "${topic}"...`);
-  const sceneSnippets = await Promise.all(
-    timedScenes.map(async (sc) => {
-      const prompt = buildSingleScenePrompt({
-        topic,
-        fact,
-        sceneIndex: sc.index,
-        totalScenes: timedScenes.length,
-        sceneText: sc.text,
-        allScenesSummary,
-        visualStyle
-      });
-      const res = await callGeminiModel({
-        parts: [{ text: prompt }],
-        maxOutputTokens: 8192,
-        temperature: 0.45,
-        apiKey
-      });
-      const snippet = stripCodeFences(res.text);
-      console.log(`[autonomous-2d]   Scene ${sc.index} generated (${snippet.length} chars via ${res.model})`);
-      return snippet;
-    })
-  );
+  const inputProps = { fps, totalFrames, channelLabel, visualStyle, topic, scenes: timedScenes };
+  const getSceneBp = (idx) => sceneBlueprints.find((b) => Number(b.sceneIndex) === idx) || sceneBlueprints[idx] || null;
+
+  // STEP 1: Generate all scenes in safe batches of 4 via Gemini 3.1 Pro
+  console.log(`\n[autonomous-2d] STEP 1: Generating ${timedScenes.length} bespoke 2D scenes (${visualStyle}) in batches via Gemini 3.1 Pro for "${topic}"...`);
+  const sceneSnippets = new Array(timedScenes.length).fill('');
+  const BATCH_SIZE = 4;
+  for (let start = 0; start < timedScenes.length; start += BATCH_SIZE) {
+    const batch = timedScenes.slice(start, start + BATCH_SIZE);
+    await Promise.all(
+      batch.map(async (sc) => {
+        const prompt = buildSingleScenePrompt({
+          topic,
+          fact,
+          sceneIndex: sc.index,
+          totalScenes: timedScenes.length,
+          sceneText: sc.text,
+          allScenesSummary,
+          visualStyle,
+          castMap,
+          sceneBlueprint: getSceneBp(sc.index)
+        });
+        const res = await callGeminiModel({
+          parts: [{ text: prompt }],
+          maxOutputTokens: 16384,
+          temperature: 0.45,
+          apiKey
+        });
+        const snippet = stripCodeFences(res.text);
+        sceneSnippets[sc.index] = snippet;
+        console.log(`[autonomous-2d]   Scene ${sc.index} generated (${snippet.length} chars via ${res.model})`);
+      })
+    );
+  }
 
   let bestBundle = null;
   let bestComposition = null;
@@ -456,10 +626,12 @@ async function generateAndRenderAutonomous2DStory({
                 sceneText: timedScenes[i].text,
                 currentSnippet: sceneSnippets[i],
                 compileError: sCheck.errors.join('; '),
-                visualStyle
+                visualStyle,
+                castMap,
+                sceneBlueprint: getSceneBp(i)
               })
             }],
-            maxOutputTokens: 8192,
+            maxOutputTokens: 16384,
             temperature: 0.25,
             apiKey
           });
@@ -467,7 +639,7 @@ async function generateAndRenderAutonomous2DStory({
         }
       }
 
-      const assembled = assembleGeneratedSceneSlot(sceneSnippets);
+      const assembled = assembleGeneratedSceneSlot(sceneSnippets, castMap);
       fs.writeFileSync(GENERATED_SLOT_PATH, assembled, 'utf8');
       fs.writeFileSync(path.join(jobDir, `GeneratedSceneSlot_r${round}_t${cTry}.jsx`), assembled, 'utf8');
 
@@ -507,7 +679,6 @@ async function generateAndRenderAutonomous2DStory({
         const errText = String(err && err.message || err).slice(0, 1200);
         console.warn(`[autonomous-2d] Round ${round} compile/render error (try ${cTry}/3): ${errText.slice(0, 240)}`);
         if (cTry === 3) throw err;
-        // Identify culprit scene from error message (e.g. Scene2) or repair all offending scenes
         const m = errText.match(/Scene(\d+)/);
         const badIdxList = m && Number(m[1]) < sceneSnippets.length
           ? [Number(m[1])]
@@ -519,10 +690,13 @@ async function generateAndRenderAutonomous2DStory({
                 sceneIndex: bi,
                 sceneText: timedScenes[bi].text,
                 currentSnippet: sceneSnippets[bi],
-                compileError: errText
+                compileError: errText,
+                visualStyle,
+                castMap,
+                sceneBlueprint: getSceneBp(bi)
               })
             }],
-            maxOutputTokens: 8192,
+            maxOutputTokens: 16384,
             temperature: 0.25,
             apiKey
           });
@@ -533,7 +707,7 @@ async function generateAndRenderAutonomous2DStory({
 
     // STEP 2: Live Gemini 3.1 Pro Vision QA Audit!
     console.log(`[autonomous-2d] Round ${round}: Running Gemini 3.1 Pro Multimodal Vision QA on ${keyframes.length} stills...`);
-    const vQa = await runVertexVisionQa(keyframes, { apiKey });
+    const vQa = await runVertexVisionQa(keyframes, { apiKey, visualStyle });
     lastVisionQa = vQa;
     qaHistory.push({ round, passed: vQa.passed, averageScore: vQa.averageScore, frames: vQa.frames, roundDir });
     console.log(`[autonomous-2d] Round ${round} VISION QA (${vQa.model}): passed=${vQa.passed}, avg=${vQa.averageScore}/10`);
@@ -544,7 +718,7 @@ async function generateAndRenderAutonomous2DStory({
 
     if (vQa.averageScore >= bestScore) {
       bestScore = vQa.averageScore;
-      bestAssembled = assembleGeneratedSceneSlot(sceneSnippets);
+      bestAssembled = assembleGeneratedSceneSlot(sceneSnippets, castMap);
       bestBundle = compiledServeUrl;
       bestComposition = compiledComp;
     }
@@ -555,31 +729,35 @@ async function generateAndRenderAutonomous2DStory({
     }
 
     if (round < totalRounds) {
-      // Targeted per-scene self-repair ONLY for scenes that scored < 8 or failed!
       const failingFrames = vQa.frames.filter((f) => f.pass === false || (Number(f.score) || 0) < 8);
       if (!failingFrames.length) break;
       console.log(`[autonomous-2d] Round ${round}: Targeted self-repair on ${failingFrames.length} scene(s): [${failingFrames.map((f) => f.scene_index).join(', ')}]...`);
-      await Promise.all(failingFrames.map(async (f) => {
-        const si = Number(f.scene_index);
-        if (!Number.isInteger(si) || si < 0 || si >= sceneSnippets.length) return;
-        const rep = await callGeminiModel({
-          parts: [{
-            text: buildSingleSceneRepairPrompt({
-              sceneIndex: si,
-              sceneText: timedScenes[si].text,
-              currentSnippet: sceneSnippets[si],
-              defects: Array.isArray(f.defects) ? f.defects : [],
-              codeFix: String(f.code_fix || ''),
-              visualStyle
-            })
-          }],
-          maxOutputTokens: 8192,
-          temperature: 0.3,
-          apiKey
-        });
-        sceneSnippets[si] = stripCodeFences(rep.text);
-        console.log(`[autonomous-2d]   Scene ${si} repaired (${sceneSnippets[si].length} chars)`);
-      }));
+      for (let fsIdx = 0; fsIdx < failingFrames.length; fsIdx += BATCH_SIZE) {
+        const repBatch = failingFrames.slice(fsIdx, fsIdx + BATCH_SIZE);
+        await Promise.all(repBatch.map(async (f) => {
+          const si = Number(f.scene_index);
+          if (!Number.isInteger(si) || si < 0 || si >= sceneSnippets.length) return;
+          const rep = await callGeminiModel({
+            parts: [{
+              text: buildSingleSceneRepairPrompt({
+                sceneIndex: si,
+                sceneText: timedScenes[si].text,
+                currentSnippet: sceneSnippets[si],
+                defects: Array.isArray(f.defects) ? f.defects : [],
+                codeFix: String(f.code_fix || ''),
+                visualStyle,
+                castMap,
+                sceneBlueprint: getSceneBp(si)
+              })
+            }],
+            maxOutputTokens: 16384,
+            temperature: 0.3,
+            apiKey
+          });
+          sceneSnippets[si] = stripCodeFences(rep.text);
+          console.log(`[autonomous-2d]   Scene ${si} repaired (${sceneSnippets[si].length} chars)`);
+        }));
+      }
     }
   }
 
@@ -629,6 +807,7 @@ module.exports = {
   callGeminiModel,
   validateSceneSnippetSafety,
   assembleGeneratedSceneSlot,
+  planStoryCastAndSets,
   runVertexVisionQa,
   generateAndRenderAutonomous2DStory
 };

@@ -214,8 +214,15 @@ async function produceRecipe(opts, config, deps) {
           throw new deps.DocumentaryError(`Hikâye Reels yapısı geçmedi: ${spokenReview.join(', ')}.`, 422);
         }
       }
-      if (!plan.scenes || plan.scenes.length !== 5) {
-        throw new deps.DocumentaryError('Senaryo 5 sahneden oluşmalı.', 422);
+      const earlyNiche = String(opts.nicheId || opts.niche || '').trim().toLowerCase();
+      const allowVariableScenes = Boolean(
+        opts.allowVariableScenes ||
+        earlyNiche === 'whatif' ||
+        earlyNiche === 'what_if' ||
+        (Array.isArray(givenScenes) && givenScenes.length >= 4 && givenScenes.length <= 12)
+      );
+      if (!plan.scenes || (allowVariableScenes ? (plan.scenes.length < 3 || plan.scenes.length > 12) : plan.scenes.length !== 5)) {
+        throw new deps.DocumentaryError(allowVariableScenes ? 'Senaryo 3 ile 12 sahne arasında olmalı.' : 'Senaryo 5 sahneden oluşmalı.', 422);
       }
       const openingRaw = String(opts.openingText || '').replace(/\s+/g, ' ').trim();
       if (openingRaw) {
@@ -232,7 +239,7 @@ async function produceRecipe(opts, config, deps) {
           console.log('[belgesel] ilk cümle eklendi');
         }
       }
-      bible = { logline: subject, is_fiction: true, scope: subject, core_mechanism: 'the pasted story', hook: plan.scenes[0].narration, final_line: plan.scenes[4].narration };
+      bible = { logline: subject, is_fiction: true, scope: subject, core_mechanism: 'the pasted story', hook: plan.scenes[0].narration, final_line: plan.scenes[plan.scenes.length - 1].narration };
       critic = { pass: true, issues: [] };
       job.writeJson(dir, 'bible.json', bible);
       job.writeJson(dir, 'critic.json', critic);

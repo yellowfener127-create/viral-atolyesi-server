@@ -3388,6 +3388,8 @@ app.post('/documentary', async (req, res) => {
       topic: topic || storyText.slice(0, 90),
       lang,
       channel,
+      nicheId: String(req.body?.niche_id || req.body?.nicheId || '').trim(),
+      allowVariableScenes: req.body?.allow_variable_scenes === true || (Array.isArray(scriptScenes) && scriptScenes.length > 5) || undefined,
       storyText,
       scriptScenes,
       openingText: String(req.body?.opening_text || req.body?.openingText || '').trim(),

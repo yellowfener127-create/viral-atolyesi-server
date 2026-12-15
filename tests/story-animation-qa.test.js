@@ -73,3 +73,32 @@ test('auditKeyframesWithGeminiVision parses multimodal frame scores and fails lo
   assert.equal(audit.passed, true);
   assert.equal(audit.averageScore, 9);
 });
+
+test('autonomous-story-coder injects locked CAST and supports variable 7-scene slots', () => {
+  const coder = require('../autonomous-story-coder');
+  const cast = {
+    hero: { outfit: 'hoodie', topColor: '#EA580C', hairStyle: 'short' },
+    mom: { outfit: 'cardigan_skirt', topColor: '#BE185D', hairStyle: 'bun', skirtDots: true },
+    dad: { outfit: 'cardigan', topColor: '#15803D', hairStyle: 'elder_balding', facialHair: 'mustache' },
+    friend: { outfit: 'suit', topColor: '#F8FAFC', glasses: 'sunglasses' }
+  };
+  const snippets = Array.from({ length: 7 }, (_, i) => (
+    `const Scene${i} = ({ localFrame, fps }) => (<g><rect x="-180" y="-180" width="1440" height="2280" fill="#FDE68A" /><line x1="-180" y1="1360" x2="1260" y2="1360" stroke={INK} strokeWidth="5" /><FrontCartoonPuppet character={CAST.hero} x={320} y={1360} frame={localFrame} fps={fps} /><FrontCartoonPuppet character={CAST.mom} x={740} y={1360} frame={localFrame} fps={fps} /></g>);`
+  ));
+  for (let i = 0; i < snippets.length; i++) {
+    const chk = coder.validateSceneSnippetSafety(snippets[i], i, 'whatif_front_cartoon');
+    assert.equal(chk.ok, true, `Scene${i} passed safety: ${chk.errors.join(', ')}`);
+  }
+  const assembled = coder.assembleGeneratedSceneSlot(snippets, cast);
+  assert.ok(assembled.includes('const CAST ='), 'includes locked CAST object');
+  assert.ok(assembled.includes('"skirtDots": true'), 'preserves character traits');
+  assert.ok(assembled.includes('export const SCENE_RENDERERS = [Scene0, Scene1, Scene2, Scene3, Scene4, Scene5, Scene6];'), 'exports all 7 scenes');
+});
+
+test('validateSceneSnippetSafety rejects whatif_front_cartoon scene missing FrontCartoonPuppet', () => {
+  const coder = require('../autonomous-story-coder');
+  const bad = 'const Scene0 = () => (<g><rect x="-180" y="-180" width="1440" height="2280" fill="#111" /><circle cx="540" cy="900" r="120" fill="#fff" /><rect x="100" y="100" width="200" height="200" fill="#eee" /></g>);';
+  const chk = coder.validateSceneSnippetSafety(bad, 0, 'whatif_front_cartoon');
+  assert.equal(chk.ok, false);
+  assert.ok(chk.errors.some((e) => e.includes('FrontCartoonPuppet')));
+});

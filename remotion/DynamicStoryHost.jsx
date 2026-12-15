@@ -4,12 +4,19 @@ import { SCENE_RENDERERS } from './GeneratedSceneSlot.jsx';
 
 const CROSSFADE_FRAMES = 8;
 
-const DynamicTopCaptions = ({ words = [], localFrame = 0, fps = 30, visualStyle = 'storybook_pastel' }) => {
+const DynamicTopCaptions = ({
+  words = [],
+  localFrame = 0,
+  fps = 30,
+  visualStyle = 'storybook_pastel',
+  speakerLabel = '',
+  speakerColor = '#EC4899'
+}) => {
   if (!Array.isArray(words) || !words.length) return null;
   const t = localFrame / fps;
   const isWhatIf = visualStyle === 'whatif_front_cartoon';
 
-  // Group into crisp 3-word punchy chunks for What-If style (instagram_DguRY4cxOww.mp4) or 5-word chunks for storybook
+  // Group into crisp 3-word punchy chunks for What-If style or 5-word chunks for storybook
   const chunkSize = isWhatIf ? 3 : 5;
   const chunks = [];
   for (let i = 0; i < words.length; i += chunkSize) {
@@ -31,44 +38,72 @@ const DynamicTopCaptions = ({ words = [], localFrame = 0, fps = 30, visualStyle 
     <div
       style={{
         position: 'absolute',
-        top: isWhatIf ? 1315 : 156,
-        left: 64,
-        right: 64,
+        top: isWhatIf ? 1470 : 156,
+        left: 56,
+        right: 56,
         display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
+        flexDirection: 'column',
         alignItems: 'center',
-        gap: isWhatIf ? '14px 32px' : '14px 26px',
+        gap: 16,
         zIndex: 20,
         pointerEvents: 'none'
       }}
     >
-      {activeChunk.words.map((w, idx) => {
-        const isSpokenNow = t >= ((Number(w.start) || 0) - 0.05) && t <= ((Number(w.end) || 0) + 0.16);
-        const lit = isSpokenNow || Boolean(w.highlight && t >= (Number(w.start) || 0) - 0.05);
-        return (
-          <span
-            key={`${w.word}-${idx}`}
-            style={{
-              fontFamily: "'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif",
-              fontSize: isWhatIf ? 62 : 58,
-              fontWeight: 900,
-              lineHeight: 1.18,
-              letterSpacing: '0.01em',
-              color: lit ? '#FACC15' : '#FFFFFF',
-              WebkitTextStroke: isWhatIf ? '4px #1E1613' : '3.5px #3D2E27',
-              paintOrder: 'stroke fill',
-              textShadow: isWhatIf
-                ? '0 7px 0 rgba(20, 14, 11, 0.96), 0 14px 28px rgba(0, 0, 0, 0.45)'
-                : '0 6px 0 rgba(61, 46, 39, 0.92), 0 12px 24px rgba(30, 20, 15, 0.34)',
-              transform: isSpokenNow ? 'scale(1.05)' : 'scale(1)',
-              display: 'inline-block'
-            }}
-          >
-            {String(w.word || '').replace(/—/g, ' — ')}
-          </span>
-        );
-      })}
+      {isWhatIf && speakerLabel && !/^narrator$/i.test(String(speakerLabel).trim()) ? (
+        <div
+          style={{
+            padding: '8px 26px',
+            borderRadius: 999,
+            backgroundColor: speakerColor || '#EC4899',
+            border: '4px solid #1E1613',
+            boxShadow: '0 6px 0 rgba(20, 14, 11, 0.92)',
+            fontFamily: "'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif",
+            fontSize: 30,
+            fontWeight: 900,
+            letterSpacing: '0.06em',
+            color: '#FFFFFF',
+            textTransform: 'uppercase'
+          }}
+        >
+          {String(speakerLabel).slice(0, 22)}
+        </div>
+      ) : null}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: isWhatIf ? '12px 30px' : '14px 26px'
+        }}
+      >
+        {activeChunk.words.map((w, idx) => {
+          const isSpokenNow = t >= ((Number(w.start) || 0) - 0.05) && t <= ((Number(w.end) || 0) + 0.16);
+          const lit = isSpokenNow || Boolean(w.highlight && t >= (Number(w.start) || 0) - 0.05);
+          return (
+            <span
+              key={`${w.word}-${idx}`}
+              style={{
+                fontFamily: "'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif",
+                fontSize: isWhatIf ? 64 : 58,
+                fontWeight: 900,
+                lineHeight: 1.16,
+                letterSpacing: '0.01em',
+                color: lit ? '#FACC15' : '#FFFFFF',
+                WebkitTextStroke: isWhatIf ? '4.5px #1E1613' : '3.5px #3D2E27',
+                paintOrder: 'stroke fill',
+                textShadow: isWhatIf
+                  ? '0 7px 0 rgba(20, 14, 11, 0.96), 0 14px 28px rgba(0, 0, 0, 0.45)'
+                  : '0 6px 0 rgba(61, 46, 39, 0.92), 0 12px 24px rgba(30, 20, 15, 0.34)',
+                transform: isSpokenNow ? 'scale(1.06)' : 'scale(1)',
+                display: 'inline-block'
+              }}
+            >
+              {String(w.word || '').replace(/—/g, ' — ')}
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 };
@@ -193,11 +228,49 @@ export const DynamicStoryVideo = (props) => {
         </div>
       )}
 
+      {isWhatIf && activeIdx === 0 && activeScene && activeScene.hookBanner ? (
+        <div
+          style={{
+            position: 'absolute',
+            top: 158,
+            left: 56,
+            right: 56,
+            display: 'flex',
+            justifyContent: 'center',
+            zIndex: 22,
+            pointerEvents: 'none'
+          }}
+        >
+          <div
+            style={{
+              padding: '14px 34px',
+              borderRadius: 22,
+              backgroundColor: '#FACC15',
+              border: '5px solid #1E1613',
+              boxShadow: '0 10px 0 rgba(20, 14, 11, 0.94)',
+              transform: 'rotate(-2.2deg)',
+              fontFamily: "'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif",
+              fontSize: 44,
+              fontWeight: 900,
+              letterSpacing: '0.03em',
+              color: '#1E1613',
+              textTransform: 'uppercase',
+              textAlign: 'center',
+              maxWidth: '92%'
+            }}
+          >
+            {String(activeScene.hookBanner).slice(0, 36)}
+          </div>
+        </div>
+      ) : null}
+
       <DynamicTopCaptions
         words={activeScene.words || []}
         localFrame={activeLocalFrame}
         fps={fps}
         visualStyle={visualStyle}
+        speakerLabel={activeScene.speakerLabel || ''}
+        speakerColor={activeScene.speakerColor || '#EC4899'}
       />
     </AbsoluteFill>
   );

@@ -2129,7 +2129,7 @@ function planFromReelScenes(list, channel) {
   const ch = String(channel || '').trim().toLowerCase();
   const isTherapy = ch === 'therapy';
   const isChaos = ch === 'chaos';
-  const scenes = (Array.isArray(list) ? list : []).slice(0, 5).map((scene) => {
+  const scenes = (Array.isArray(list) ? list : []).slice(0, 12).map((scene) => {
     const narration = spokenHookText(scene && scene.narration);
     let image = cleanImagePrompt(scene && (scene.image_prompt || scene.visual_prompt));
     if (!image && narration) {
