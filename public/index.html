@@ -1296,7 +1296,7 @@
           <div>
             <textarea class="tool-input" id="wfManualTopic" rows="2" maxlength="1000" placeholder="Kendi 'Ya Öyle Olsaydı?' fikrini yaz (örn. Ya 20 yıllık kankan aileni ziyaret edip gizli milyarder olduğunu söyleseydi?)…"></textarea>
             <div class="tf-row" style="margin-top:8px">
-              <button type="button" class="tool-btn tf-btn-primary" id="wfBuildBtn" onclick="buildWhatIfDailyScenes()">Senaryoyu Oluştur ve Sahneleri Doldur (5–9 Sahne)</button>
+              <button type="button" class="tool-btn tf-btn-primary" id="wfBuildBtn" onclick="buildWhatIfDailyScenes()">Senaryoyu Oluştur ve Sahneleri Doldur (7–9 Sahne)</button>
               <button type="button" class="tool-btn tf-btn-soft" id="wfSaveCustomBtn" onclick="saveManualWhatIfFact()">Havuza Kaydet</button>
               <button type="button" class="tool-btn tf-btn-soft" id="wfQuickVoiceBtn" onclick="quickVoiceWhatIfDaily()" style="display:none">Sesi Dinle</button>
               <button type="button" class="tool-btn tf-btn-soft" id="wfQuickProduceBtn" onclick="quickProduceWhatIfDaily()" style="display:none">Kuyruğa Ekle ve Üret</button>
@@ -7213,9 +7213,9 @@ function setReelSceneLabels(dailyMode) {
     const suffix = String(labels[0] || "Giriş Kancası").replace(/^Sahne\s*1\s*·\s*/i, "").trim();
     openLabel.textContent = "İlk cümle · " + (suffix || "Giriş Kancası");
   }
-  for (let i = 1; i < 5; i++) {
+  for (let i = 1; i < Math.max(5, labels.length); i++) {
     const span = document.getElementById("reelSceneLabel" + (i + 1));
-    if (span) span.textContent = labels[i];
+    if (span && labels[i]) span.textContent = labels[i];
   }
 }
 
@@ -10648,6 +10648,7 @@ function makeDailyNicheController(cfg) {
     const rawTr = Array.isArray(bundle.scenes_tr) ? bundle.scenes_tr.slice(0, maxScenes) : [];
     const sceneCount = Math.max(5, Math.min(maxScenes, rawEn.length || rawTr.length || 5));
     if (typeof ensureReelSceneBoxCount === "function") ensureReelSceneBoxCount(sceneCount);
+    setReelSceneLabels(cfg.nicheId);
 
     const openingBox = document.getElementById("reelOpening");
     const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
@@ -10705,7 +10706,7 @@ function makeDailyNicheController(cfg) {
       setStatus("Önce bir konu yaz ya da havuzdan bir konu seç.", "err");
       return;
     }
-    const validSceneArr = (arr) => Array.isArray(arr) && (cfg.variableScenes ? (arr.length >= 5 && arr.length <= 10) : arr.length === 5);
+    const validSceneArr = (arr) => Array.isArray(arr) && (cfg.variableScenes ? (arr.length >= 6 && arr.length <= 10) : arr.length === 5);
     const matched = findFact(selectedId);
     const matchesSelected = matched && (
       raw === (matched.title + " — " + matched.fact) ||
@@ -10871,13 +10872,17 @@ const originsDailyCtrl = makeDailyNicheController({
   buildLocal: buildLocalOriginsFiveScenes
 });
 
-const WHATIF_DAILY_STORAGE_KEY = "whatif_daily_stories_v1";
+const WHATIF_DAILY_STORAGE_KEY = "whatif_daily_stories_v2";
 const WHATIF_SCENE_LABELS_DAILY = [
   "Sahne 1 · Sabah Şoku / Kanca",
   "Sahne 2 · İlk Tepki",
-  "Sahne 3 · Olayların Büyümesi",
-  "Sahne 4 · Beklenmedik Ters Köşe",
-  "Sahne 5 · Kapanış & Soru"
+  "Sahne 3 · Aile / Yakın Çevre",
+  "Sahne 4 · Olayların Büyümesi",
+  "Sahne 5 · Yeni Karakter / Kırılma",
+  "Sahne 6 · Beklenmedik Ters Köşe",
+  "Sahne 7 · Büyük Yüzleşme",
+  "Sahne 8 · Kapanış & Soru",
+  "Sahne 9 · Final Notu"
 ];
 
 const WHATIF_DAILY_FACTS = [
@@ -10886,29 +10891,38 @@ const WHATIF_DAILY_FACTS = [
     category: "Para & Şans",
     title: "Ya sabah hesabına 5 milyon dolar yatsaydı?",
     fact: "What if you woke up at 7 AM, checked your phone, and saw +$5,000,000 sitting in your bank account?",
-    opening: "You check your phone at 7 AM—and five million dollars just landed in your bank account.",
+    opening: "You check your phone at seven AM—and five million dollars just landed in your bank account.",
     hook: "What if $5,000,000 hit your account at 7 AM? 💸",
     caption: "Be honest: would you call the bank immediately, or start spending before they notice? #whatif #money #storytime #psychology #viral",
     scenes_tr: [
-      "Sabah yedide telefonuna bakıyorsun ve banka hesabında tam beş milyon dolar duruyor.",
-      "İlk saniye donup kalıyorsun, ekranı üç kez yeniliyorsun ama sıfırlar hâlâ yerli yerinde.",
-      "Bir saat içinde aklında yeni bir ev, borçsuz bir hayat ve istifa mesajın dönmeye başlıyor.",
-      "Tam ilk büyük harcamayı yapacakken telefonun çalıyor: Arayan banka, para yanlışlıkla yatırılmış.",
-      "Dürüst ol: O parayı hemen bankaya bildirir miydin, yoksa bir dakika bile olsa hayalini yaşar mıydın?"
+      "Sabah yedide yatakta telefonunu açıyorsun ve banka hesabında tam beş milyon dolar duruyor.",
+      "Nefesin kesiliyor, uygulamayı üç kez yeniliyorsun ama o sıfırlar tek bir milim bile kıpırdamıyor.",
+      "Salona koşup ekranı gösterdiğinde annen fincanını düşürüyor, baban gözlüğünü düzeltip şokla bakakalıyor.",
+      "Yarım saat sonra kafede arkadaşlarına kahve ısmarlarken aklında çoktan istifa mesajı ve borçsuz bir hayat dönüyor.",
+      "Sokağa çıktığında vitrinlere, lüks arabalara ve uçak biletlerine bambaşka bir özgüvenle bakıyorsun.",
+      "Tam ilk büyük ödemeyi onaylayacakken telefonun çalıyor: Ekranda 'BANKA GÜVENLİK' uyarısı yanıp sönüyor.",
+      "Sert sesli görevli bunun bir aktarım hatası olduğunu ve tek bir kuruş harcarsan hapis cezası alacağını söylüyor.",
+      "Dürüst ol: O parayı hemen bankaya bildirir miydin, yoksa en azından bir saatliğine hayalini yaşar mıydın?"
     ],
     scenes_en: [
-      "You check your phone at seven AM, and five million dollars is sitting inside your bank account.",
-      "You freeze, refresh the app three times, and stare in disbelief—every single zero is real.",
-      "Within an hour, you are already picturing quitting your job, clearing every debt, and booking a flight.",
-      "Then your phone suddenly rings: it was a bank transfer mistake, and spending it means serious legal trouble.",
-      "Be honest—would you call the bank right away, or stare at that balance just a little longer?"
+      "You grab your phone at seven AM, open your banking app, and stare at five million dollars sitting in your account.",
+      "You freeze in your bedroom, refresh the screen three times, and realize every single zero is completely real.",
+      "Downstairs in the living room, your mom drops her mug while your dad leans in speechless over your screen.",
+      "An hour later at the corner cafe, you buy everyone's coffee while secretly drafting your resignation message.",
+      "Walking down the sunny street, every storefront, sports car, and plane ticket suddenly feels within arm's reach.",
+      "Then right as your thumb hovers over the first big transfer, your phone buzzes with an urgent bank security alert.",
+      "A stern manager on the line explains it was a clerical error—and spending a single dollar means serious legal trouble.",
+      "Be honest—would you report it immediately, or let yourself live inside that dream for one quiet hour first?"
     ],
     image_prompts: [
-      "Cinematic 2D cartoon bedroom morning hero holding glowing smartphone showing +$5,000,000",
-      "Cinematic 2D cartoon close-up wide-eyed shock staring at bank balance",
-      "Cinematic 2D cartoon living room daydreaming luxury keys and plane tickets",
-      "Cinematic 2D cartoon dark moody lamp light phone ringing Bank Calling warning",
-      "Cinematic 2D cartoon twilight window thoughtful hero looking at screen"
+      "Detailed 2D cartoon bedroom with wood floor, morning curtains, shocked hero holding glowing phone +$5M",
+      "Detailed 2D cartoon hallway mirror and rug, wide-eyed hero refreshing banking app",
+      "Detailed 2D cartoon cozy living room with sofa and framed art, mom and dad reacting in shock with hero",
+      "Detailed 2D cartoon checkered-floor corner cafe with espresso counter, hero treating cheering friends",
+      "Detailed 2D cartoon sunny neighborhood street with pastel shops and storefronts, confident hero walking",
+      "Detailed 2D cartoon dim dining room under warm pendant lamp, hero sweating as red BANK CALLING screen flashes",
+      "Detailed 2D cartoon split-focus office desk and living room, stern bank manager warning worried hero",
+      "Detailed 2D cartoon golden sunset living room window, thoughtful hero looking straight at camera"
     ]
   },
   {
@@ -10920,25 +10934,31 @@ const WHATIF_DAILY_FACTS = [
     hook: "What if your dad were a secret billionaire? 🏦",
     caption: "He drove an old car for twenty years just to make sure you stayed grounded. How would you react? #whatif #billionaire #family #storytime #shorts",
     scenes_tr: [
-      "Yirmi yıldır eski arabayla gezen baban bir akşam seni karşısına alıp gizli bir milyarder olduğunu söylüyor.",
-      "İlk başta şaka sanıp gülüyorsun, ta ki masaya özel jet anahtarlarını ve banka belgelerini koyana kadar.",
-      "Çocukluğundaki tüm o 'bütçemiz yok' cümleleri bir anda bambaşka bir anlama bürünüyor.",
-      "Sana tek bir şart koşuyor: Bu serveti yalnızca karakterin değişmezse ve emeği unutmazsan devralacaksın.",
-      "Söyle bakalım: İlk tepkin sevinmek mi olurdu, yoksa yirmi yıl sakladığı için kızmak mı?"
+      "Yirmi yıldır eski arabayla gezen ve markette indirim kovalayan baban bir akşam seni yemek masasına çağırıyor.",
+      "Annen gülümseyerek kapıyı kapatıyor, baban ise masanın ortasına kalın siyah bir evrak çantası koyuyor.",
+      "İlk başta şaka sanıp gülüyorsun—ta ki içinden on haneli banka dökümleri ve şirket tapuları çıkana kadar.",
+      "Çocukluğundaki tüm 'bütçemiz kısıtlı' konuşmaları ve ikinci el eşyalar bir anda bambaşka bir anlama bürünüyor.",
+      "Ertesi sabah sokağa çıktığında yıllardır sıradan sandığın babanı kapıda iki koruma ve lüks bir araç karşılıyor.",
+      "Akşam masada baban sana tek bir şart koşuyor: Bu serveti saklamasının sebebi senin emeği ve mütevazılığı öğrenmendi.",
+      "Dürüst ol: Seni böyle yetiştirdiği için ona sarılıp teşekkür mü ederdin, yoksa yirmi yıl sakladığı için kızar mıydın?"
     ],
     scenes_en: [
-      "One quiet evening, your ordinary dad who drove an old car for twenty years reveals he is a secret billionaire.",
-      "You laugh thinking it is a joke—until he sets private estate keys and a ten-figure statement on the table.",
-      "Every childhood memory of him counting change suddenly hits you in a completely different way.",
-      "Then he gives you one rule: he hid it so you would learn real grit before ever touching the fortune.",
-      "Be honest—would you thank him for raising you humble, or be furious he kept it a secret?"
+      "One quiet evening, your ordinary dad who argued over grocery prices calls you to the family dining table.",
+      "Your mom smiles knowingly by the doorway as your dad places a heavy black briefcase right in front of you.",
+      "You laugh thinking it is a prank—until he slides out a ten-figure bank statement and real estate deeds.",
+      "Suddenly every childhood memory of driving a rusty car and clipping coupons hits you in a completely new way.",
+      "The next morning outside your apartment door, two suited bodyguards open a gleaming luxury car for your dad.",
+      "That night under the dining lamp, he explains his rule: he hid the fortune so you would build real grit first.",
+      "Be honest—would you thank him for keeping you grounded, or be furious he hid it for twenty years?"
     ],
     image_prompts: [
-      "Cinematic 2D cartoon cozy dinner table warm lamp light dad and son talking",
-      "Cinematic 2D cartoon wide-eyed shock looking at golden keys and bank folder",
-      "Cinematic 2D cartoon warm flashback frugal dad smiling in old car",
-      "Cinematic 2D cartoon twilight living room serious heartfelt conversation",
-      "Cinematic 2D cartoon golden sunset window hero smiling thoughtfully"
+      "Detailed 2D cartoon dining room with wood floor, wall clock, pendant lamp, dad calling hero to table",
+      "Detailed 2D cartoon dining room doorway, smiling mom closing door while dad opens black briefcase",
+      "Detailed 2D cartoon table close-up with financial folders and keys, shocked hero across from calm dad",
+      "Detailed 2D cartoon sunny neighborhood curb with old compact car, warm nostalgic memory of frugal dad",
+      "Detailed 2D cartoon apartment doorway with terrazzo floor and sidewalk, two bodyguards greeting dad and shocked hero",
+      "Detailed 2D cartoon warm pendant-lit dining room with mom, dad, and hero talking earnestly",
+      "Detailed 2D cartoon cozy living room window at dusk, thoughtful hero looking at camera"
     ]
   },
   {
@@ -10946,29 +10966,35 @@ const WHATIF_DAILY_FACTS = [
     category: "Süper Güç",
     title: "Ya bir sabah herkesin içinden geçeni duysaydın?",
     fact: "What if you woke up tomorrow morning and could suddenly hear every person's unfiltered inner thoughts?",
-    opening: "You wake up tomorrow morning—and suddenly hear every secret thought around you.",
+    opening: "You step outside tomorrow morning—and suddenly hear every secret thought around you.",
     hook: "What if you heard everyone's inner thoughts? 🧠",
     caption: "It sounds like the ultimate superpower for the first hour—until you realize nobody is as polite inside. #whatif #mindreading #superpower #psychology #storytime",
     scenes_tr: [
-      "Bir sabah sokağa çıkıyorsun ve yanından geçen herkesin iç sesini fısıltı gibi duymaya başlıyorsun.",
-      "İlk saatler muhteşem: Kimin yalan söylediğini, kimin senden hoşlandığını saniyeler içinde anlıyorsun.",
-      "Ama kafeye oturduğunda gülümseyen arkadaşlarının bile kafasındaki acımasız düşünceler üstüne akıyor.",
-      "Akşama doğru yüzlerce ses hiç susmuyor ve en çok özlediğin şey tamamen sessiz bir oda oluyor.",
-      "Düşün bakalım: Bu gücü sonsuza dek ister miydin, yoksa ilk günün sonunda kapatır mıydın?"
+      "Bir sabah apartmandan çıkıyorsun ve yanından geçen komşuların ağzı kapalıyken bile iç seslerini netçe duyuyorsun.",
+      "İlk bir saat kendini süper kahraman gibi hissediyorsun: Kimin blöf yaptığını, kimin senden hoşlandığını anında çözüyorsun.",
+      "İşte ya da okulda herkesin gizli planlarını önceden bilmek sana inanılmaz bir avantaj sağlıyor.",
+      "Ama öğleden sonra kafeye oturduğunda yüzüne gülümseyen arkadaşlarının kafasındaki acımasız eleştiriler üstüne akıyor.",
+      "Eve döndüğünde en yakınlarının bile senden sakladığı küçük kaygıları ve yorgun düşünceleri duymaya başlıyorsun.",
+      "Gece yarısı sokaktan ve yan dairelerden gelen yüzlerce ses hiç susmuyor; tek istediğin tamamen sessiz bir oda oluyor.",
+      "Dürüst ol: Bu gücü sonsuza dek saklar mıydın, yoksa ilk gecenin sonunda kapatmak için yalvarır mıydın?"
     ],
     scenes_en: [
-      "You step outside tomorrow morning and suddenly hear every single unspoken thought floating around you.",
-      "At first it feels like magic: you instantly know who is bluffing, who admires you, and who is lying.",
-      "Then you sit with friends—and hear brutally honest thoughts behind every polite smile across the table.",
-      "By midnight, hundreds of overlapping voices refuse to quiet down, and silence becomes the rarest luxury.",
-      "Would you keep this power forever, or beg to turn it off before the very first night ends?"
+      "You step out of your apartment tomorrow morning and suddenly hear every neighbor's unspoken thoughts loud and clear.",
+      "For the first hour it feels like a superpower: you instantly know who is bluffing and who secretly admires you.",
+      "At work or class, reading every hidden intention lets you stay three steps ahead of everyone in the room.",
+      "Then you sit at the corner cafe—and hear brutally blunt judgments hiding behind your friends' polite smiles.",
+      "Back home at dinner, you even pick up the quiet worries your mom and dad try so hard to hide from you.",
+      "By midnight, hundreds of overlapping voices drift through the walls, and pure silence becomes the rarest luxury on Earth.",
+      "Be honest—would you keep this power forever, or beg to switch it off before the first night ends?"
     ],
     image_prompts: [
-      "Cinematic 2D cartoon hero walking street with glowing thought clouds floating above passersby",
-      "Cinematic 2D cartoon smiling hero reading glowing bubbles effortlessly",
-      "Cinematic 2D cartoon cafe fairy lights smiling friends with harsh thought clouds",
-      "Cinematic 2D cartoon dark bedroom hero covering ears surrounded by noisy clouds",
-      "Cinematic 2D cartoon moody lamp cone hero staring quietly"
+      "Detailed 2D cartoon sunny neighborhood street with sidewalks and pastel buildings, shocked hero surrounded by floating thought clouds",
+      "Detailed 2D cartoon bustling street corner with smiling hero reading glowing thought bubbles",
+      "Detailed 2D cartoon bright office room with desks and whiteboard, confident hero reading colleagues' thoughts",
+      "Detailed 2D cartoon checkered cafe with fairy lights, smiling friends with harsh thought clouds over uneasy hero",
+      "Detailed 2D cartoon warm living room with sofa and lamp, hero listening sadly to mom and dad's worried thought bubbles",
+      "Detailed 2D cartoon dark bedroom with wood floor and moonlit window, exhausted hero covering ears amid noisy clouds",
+      "Detailed 2D cartoon quiet lamp-lit room, reflective hero staring straight at camera"
     ]
   },
   {
@@ -10980,25 +11006,31 @@ const WHATIF_DAILY_FACTS = [
     hook: "What if you could never say 'no' again? 🤐",
     caption: "One forced 'yes' leads to extra shifts, empty wallets, and chaotic favors before noon. #whatif #psychology #storytime #relatable #shorts",
     scenes_tr: [
-      "Yarın sabah uyanıyorsun ve ağzından 'hayır' kelimesi fiziksel olarak çıkamıyor.",
-      "Sabah kahvecide fazladan ikramlara, işte patronunun tüm mesailerine mecburen 'evet' diyorsun.",
-      "Öğlene kadar arkadaşların taşınma yardımı, borç para ve her işini sana yıkıyor.",
-      "Akşam eve bitkin döndüğünde tek bir kelimenin aslında bütün hayatını nasıl koruduğunu anlıyorsun.",
-      "İtiraf et: Zaten gerçek hayatta da en çok zorlandığın kelime 'hayır' değil mi?"
+      "Yarın sabah uyanıyorsun ve ağzından 'hayır' kelimesi fiziksel olarak çıkamıyor; ne denersen dene sesin kilitleniyor.",
+      "Sabah kahvecide kasiyer en pahalı menüyü önerdiğinde istemeden gülümseyip 'evet' diyorsun.",
+      "Ofise girdiğin an patronun hafta sonu mesaisini ve üç kişinin dosyasını önüne yığıyor, yine reddedemiyorsun.",
+      "Öğle arasında arkadaşların bu durumu fark ettiği an biri taşınma yardımı, diğeri borç para, öbürü arabanı istiyor.",
+      "Akşam eve yürürken sokaktaki her broşürü ve gereksiz aboneliği kucağında taşır halde buluyorsun.",
+      "Kapıyı kilitleyip koltuğa yığıldığında iki hecelik tek bir kelimenin aslında tüm hayatını nasıl koruduğunu anlıyorsun.",
+      "İtiraf et: Telefonunu kapatıp kapıyı kilitlemeden önce kaç saat dayanabilirdin?"
     ],
     scenes_en: [
-      "You wake up tomorrow morning and discover it is physically impossible to say the word no.",
-      "Before ten AM, you accidentally say yes to unpaid overtime, extra chores, and a terrible subscription.",
-      "By afternoon, friends realize you cannot refuse—and suddenly everyone needs a ride, money, or a favor.",
-      "You collapse onto your couch at night realizing one tiny two-letter word was protecting your entire life.",
-      "Be honest—how many hours would you survive before hiding your phone and locking the door?"
+      "You wake up tomorrow morning and discover it is physically impossible for your voice to say the word no.",
+      "At the morning cafe, the barista offers the most expensive combo—and your mouth helplessly blurts out yes.",
+      "At work, your boss stacks unpaid weekend shifts and three coworkers' folders onto your desk while you nod in panic.",
+      "By lunchtime, your friends catch on—and suddenly everyone needs a ride, cash, or help moving a heavy sofa.",
+      "Walking home down the street, your arms are overflowing with flyers, impulse bags, and ridiculous subscriptions.",
+      "You finally lock your apartment door and collapse onto the couch, realizing one tiny word protected your whole life.",
+      "Be honest—how many hours would you survive before hiding your phone and locking every door?"
     ],
     image_prompts: [
-      "Cinematic 2D cartoon hero shocked hand near mouth unable to say no",
-      "Cinematic 2D cartoon office desk piled high with papers and folders",
-      "Cinematic 2D cartoon crowded cafe friends asking favors smiling hero sweating",
-      "Cinematic 2D cartoon dim living room exhausted hero slumped on blue sofa",
-      "Cinematic 2D cartoon warm lamp light hero looking at buzzing phone"
+      "Detailed 2D cartoon bedroom with wood floor and dresser, shocked hero touching mouth unable to say no",
+      "Detailed 2D cartoon cafe counter with menu board and barista, sweating hero handed oversized coffee trays",
+      "Detailed 2D cartoon office with cubicles and window, stern boss piling paper stacks onto overwhelmed hero",
+      "Detailed 2D cartoon sunny street corner, three friends eagerly asking favors from sweating hero",
+      "Detailed 2D cartoon sidewalk with shop awnings, hero buried under shopping bags and flyers",
+      "Detailed 2D cartoon dim living room with blue sofa, lamp, and rug, exhausted hero slumped down",
+      "Detailed 2D cartoon cozy hallway by locked door, hero staring nervously at buzzing phone"
     ]
   },
   {
@@ -11011,54 +11043,66 @@ const WHATIF_DAILY_FACTS = [
     caption: "No more 'I am on my way' or 'I love your haircut'—just pure, unfiltered truth all day long. #whatif #truth #funny #storytime #psychology",
     scenes_tr: [
       "Yarın sabah uyanıyorsun ve en masum beyaz yalanı bile söylemen imkânsız hale geliyor.",
-      "Patronun 'sunumu beğendin mi?' dediğinde ağzından 'hayır, çok sıkıcıydı' cümlesi dökülüyor.",
-      "Arkadaşına 'yoldayım' demek yerine 'daha yataktan kalkmadım' dediğin an ortalık buz kesiyor.",
-      "Başta herkes sana kızıyor ama gün sonunda insanlar tek bir şeyi fark ediyor: Sana gözü kapalı güvenebilirler.",
+      "Arkadaşına 'yoldayım' yazmak yerine ağzından 'daha yataktan bile kalkmadım' cümlesi dökülüyor.",
+      "Kafede buluştuğunuzda yeni saç kesimini sorduğunda bütün filtresiz gerçek bir anda masaya iniyor.",
+      "İşte patronun iki saatlik toplantıyı nasıl bulduğunu sorduğunda 'tek bir e-postayla biterdi' deyiveriyorsun.",
+      "Akşam yemekte herkes sana şaşkın ve kızgın bakarken ne desen dürüst olduğu için kimse itiraz edemiyor.",
+      "Ama birkaç gün içinde mucizevi bir şey oluyor: Etrafındaki herkes sana gözü kapalı güvenmeye başlıyor.",
       "Peki sen sadece yirmi dört saat boyunca sıfır yalanla hayatta kalabilir miydin?"
     ],
     scenes_en: [
       "You wake up tomorrow morning completely unable to tell even the smallest polite white lie.",
-      "When your friend asks if you like their new haircut, brutally honest words fly straight out of your mouth.",
-      "Instead of texting 'I am on my way,' you blurt out 'I have not even gotten out of bed yet.'",
-      "At first everyone is furious—until people slowly realize you are the one person they can trust completely.",
-      "Could you survive twenty-four straight hours speaking nothing but the raw, unfiltered truth?"
+      "Instead of texting 'I am five minutes away,' you blurt out 'I have not even gotten out of bed yet.'",
+      "At the cafe, your best friend asks about their brand-new haircut—and brutal honesty flies straight out of your mouth.",
+      "At work, your boss asks how the two-hour meeting went, and you calmly reply it should have been an email.",
+      "By dinner, everyone around the table stares in stunned silence, half furious and half trying not to laugh.",
+      "Yet within days something unexpected happens: people realize you are the one person they can trust completely.",
+      "Be honest—could you survive twenty-four straight hours speaking nothing but the raw, unfiltered truth?"
     ],
     image_prompts: [
-      "Cinematic 2D cartoon hero covering mouth in shock with bright truth speech bubble",
-      "Cinematic 2D cartoon cafe table friend shocked by blunt honesty",
-      "Cinematic 2D cartoon bedroom pajamas holding phone texting raw truth",
-      "Cinematic 2D cartoon warm golden room friends nodding with genuine respect",
-      "Cinematic 2D cartoon sunset window hero smiling awkwardly"
+      "Detailed 2D cartoon bedroom with curtains and wood floor, shocked hero covering mouth with glowing truth bubble",
+      "Detailed 2D cartoon bedroom bedside table, hero in pajamas texting on phone with wide eyes",
+      "Detailed 2D cartoon checkered corner cafe, shocked best friend with wild haircut across from apologetic hero",
+      "Detailed 2D cartoon office conference room with chart board, stunned boss listening to blunt hero",
+      "Detailed 2D cartoon warm dining room with pendant lamp, mom, dad, and friends staring at hero across table",
+      "Detailed 2D cartoon sunny neighborhood park bench, friends nodding with genuine respect toward smiling hero",
+      "Detailed 2D cartoon sunset window living room, hero smiling awkwardly at camera"
     ]
   },
   {
-    id: "wf-spiderman-turkey",
+    id: "wf-spiderman-hometown",
     category: "Süper Güç",
-    title: "Ya bir sabah Türkiye'de Örümcek Adam olarak uyansaydın?",
-    fact: "What if you woke up tomorrow morning in Istanbul with real Spider-Man powers?",
-    opening: "You wake up in Istanbul—and your hand accidentally sticks straight to the bedroom ceiling.",
-    hook: "What if you woke up as Spider-Man in Istanbul? 🕸️",
-    caption: "No New York skyscrapers everywhere—just traffic over the Bosphorus, simit carts, and rooftop cats. #whatif #spiderman #superhero #storytime #funny",
+    title: "Ya bir sabah Örümcek Adam güçleriyle uyansaydın?",
+    fact: "What if you woke up tomorrow morning in your own hometown with real Spider-Man powers?",
+    opening: "You wake up in your own bedroom—and accidentally stick straight to the ceiling.",
+    hook: "What if you woke up with Spider-Man powers? 🕸️",
+    caption: "No movie-set skyline everywhere—just your real neighborhood, rush-hour traffic, and your mom calling for dinner. #whatif #spiderman #superhero #storytime #funny",
     scenes_tr: [
-      "Sabah uyanıyorsun, esnerken elin duvara yapışıyor ve bileğinden gerçek örümcek ağı fırlıyor.",
-      "Pencereden atlayıp trafiği tepeden aşmak harika—ta ki yüksek gökdelenlerin bitip alçak binaların başladığı sokağa gelene kadar.",
-      "Boğaz köprüsü trafiğini saniyeler içinde geçip sıcak simidini kaparken tüm şehir telefonla seni çekiyor.",
-      "Ama akşam haberlerinde maskenin altındaki sesini tanıyan ilk kişi elbette annen oluyor: 'Çabuk eve gel, yemek soğudu!'",
-      "Söyle bakalım: Bu güçle ilk uçacağın şehir ve yapacağın ilk şey ne olurdu?"
+      "Sabah kendi yatağında uyanıp esniyorsun—ve bir anda elin tavana yapışıp bileğinden gerçek ağ fırlıyor.",
+      "Pencereden atlayıp sabah trafiğinin üstünden süzülmek müthiş hissettiriyor; herkes telefonla seni çekiyor.",
+      "Ta ki şehir merkezindeki yüksek binalar bitip dört katlı mahalle evlerinin başladığı sokağa gelene kadar.",
+      "Ağ atacak gökdelen kalmayınca elektrik direklerinden sekip otobüs durağındaki komşuların yanına iniyorsun.",
+      "Yine de şehir köprüsündeki dev trafiği saniyeler içinde aşıp düşen bir çocuğun bisikletini havada yakalıyorsun.",
+      "Akşam çatıda kahraman pozu verirken telefonun çalıyor: Annen haberlerde sesini tanımış, 'çabuk eve gel yemek soğudu' diyor.",
+      "Dürüst ol: Kendi şehrinde gerçek süper güçlerle uyansan yapacağın ilk şey ne olurdu?"
     ],
     scenes_en: [
-      "You wake up tomorrow morning in Istanbul, stretch your arms—and accidentally stick straight to your ceiling.",
-      "Swinging over rush-hour traffic feels unstoppable—until the tall towers suddenly end at four-story rooftops.",
-      "You zip across the Bosphorus in seconds while stunned commuters film you from ferries below.",
-      "Then your phone buzzes on a rooftop: your mom recognized your voice on the news and wants you home for dinner.",
-      "If you woke up with real superhero powers in your hometown, what is the very first thing you would do?"
+      "You wake up tomorrow morning in your own bedroom, stretch your arms—and accidentally stick straight to the ceiling.",
+      "Leaping out the window to swing over morning rush-hour traffic feels unstoppable while stunned commuters film below.",
+      "Then the tall downtown towers suddenly end—and you hit a quiet neighborhood of three-story rooftops.",
+      "With no skyscrapers left to swing from, you bounce off a streetlight and land awkwardly beside your neighbors at the bus stop.",
+      "Still, you zip across the packed city bridge in seconds and catch a runaway bicycle before it hits the curb.",
+      "Then your phone buzzes on a rooftop: your mom recognized your voice on the news and demands you come home for dinner.",
+      "Be honest—if you woke up with real superhero powers in your own hometown, what is the very first thing you would do?"
     ],
     image_prompts: [
-      "Cinematic 2D cartoon bedroom spider-hero waking up sticking to ceiling",
-      "Cinematic 2D cartoon city skyline swinging between colorful buildings",
-      "Cinematic 2D cartoon sunset Bosphorus bridge silhouettes and glowing city lights",
-      "Cinematic 2D cartoon night rooftop spider-hero holding glowing phone Mom Calling",
-      "Cinematic 2D cartoon cozy evening window smiling hero"
+      "Detailed 2D cartoon bedroom with wood floor, poster, and window, spider-costume hero stuck in shock",
+      "Detailed 2D cartoon sunny downtown avenue with traffic below, hero swinging between tall buildings",
+      "Detailed 2D cartoon suburban neighborhood street with low colorful three-story houses and trees, confused hero",
+      "Detailed 2D cartoon neighborhood bus stop with bench and shocked neighbors, hero landing awkwardly on sidewalk",
+      "Detailed 2D cartoon golden sunset city bridge with cheering crowd, hero saving a bicycle heroically",
+      "Detailed 2D cartoon twilight apartment rooftop with glowing city lights, hero holding phone showing MOM CALLING",
+      "Detailed 2D cartoon warm living room dinner table, mom and dad smiling while hero sits in mask"
     ]
   },
   {
@@ -11070,25 +11114,31 @@ const WHATIF_DAILY_FACTS = [
     hook: "What if you were born as an alien? 👽",
     caption: "Imagine studying Earth in school and wondering why humans spend a third of their lives unconscious in beds. #whatif #alien #space #storytime #scifi",
     scenes_tr: [
-      "Mor gökyüzlü, iki güneşli bir gezegende antenli bir uzaylı olarak gözlerini açıyorsun.",
-      "Okulda fizik yerine ışık hızı haritaları öğreniyor, komşu galaksilere okul gezisine gidiyorsun.",
-      "Bir gün teleskopla mavi küçük bir gezegen keşfediyorsun: Dünya! İnsanların yerçekimine yapışık yaşaması sana çok tuhaf geliyor.",
-      "İnsanların kavgalarını, trafiğini ve müziğini izleyip tek bir sonuca varıyorsun: Hem en kaotik hem en ilginç tür onlar.",
-      "Dürüst ol: Bir uzaylı olsan Dünya'ya inip insanlarla tanışır mıydın, yoksa uzaktan izleyip geçer miydin?"
+      "Mor gökyüzlü, iki güneşli bir gezegende antenli bir uzaylı olarak sıfır yerçekimiyle gözlerini açıyorsun.",
+      "Çocukluk okulunda yol haritası yerine komşu galaksilerin ışık hızı rotalarını öğreniyorsun.",
+      "Bir gün gözlemevinde teleskopu mavi küçük bir gezegene çeviriyorsun: Efsanevi Dünya!",
+      "İnsanların yerçekimine yapışık yürümesi ve ömürlerinin üçte birini yatakta baygın geçirmesi seni şaşkına çeviriyor.",
+      "Arkadaşlarınla birlikte trafik kuyruklarını, kafelerini ve yüksek sesli müziklerini hayranlıkla izliyorsun.",
+      "Sonunda bütün sınıf tek bir karara varıyor: Evrendeki hem en kaotik hem de en büyüleyici tür insanlar.",
+      "Dürüst ol: Bir uzaylı olsan bu gece Dünya'ya inip selam verir miydin, yoksa uzaktan izleyip geçer miydin?"
     ],
     scenes_en: [
       "You open your eyes on a glowing purple world with two suns, floating effortlessly with zero heavy gravity.",
-      "Instead of memorizing road maps, your childhood school teaches star navigation across neighboring galaxies.",
-      "One day you aim a telescope at a tiny blue planet called Earth—amazed that humans spend a third of life asleep.",
-      "You watch their traffic, their music, and their wild dreams, realizing they are the most chaotic species in space.",
-      "If you were an alien looking down at Earth tonight, would you land and say hello—or fly right past?"
+      "In your childhood space school, teachers skip road maps and show you star routes across neighboring galaxies.",
+      "One afternoon at the observatory, you aim a giant telescope at a tiny blue marble—the mythical planet Earth.",
+      "You and your classmates burst out laughing seeing humans glued to the ground and sleeping away a third of life.",
+      "Zooming closer, you watch their rush-hour traffic, cozy corner cafes, stadium crowds, and wild music.",
+      "By sunset, your whole class agrees on one thing: humans are the most chaotic yet fascinating species in space.",
+      "Be honest—if you were an alien looking down at Earth tonight, would you land and say hello, or fly right past?"
     ],
     image_prompts: [
-      "Cinematic 2D cartoon cute green alien hero under twin pastel suns",
-      "Cinematic 2D cartoon futuristic space classroom glowing star charts",
-      "Cinematic 2D cartoon alien looking through telescope at glowing blue Earth",
-      "Cinematic 2D cartoon cosmic night view Earth city lights sparkling",
-      "Cinematic 2D cartoon smiling alien waving from starship window"
+      "Detailed 2D cartoon glowing purple alien planet surface with twin suns and crystal plants, green alien hero",
+      "Detailed 2D cartoon futuristic space classroom with holographic star maps, alien teacher and students",
+      "Detailed 2D cartoon observatory dome with tiled floor and giant brass telescope aimed at blue Earth",
+      "Detailed 2D cartoon cosmic screen room showing funny human bedroom scene, alien friends laughing",
+      "Detailed 2D cartoon starship window overlooking sparkling Earth city lights and music notes",
+      "Detailed 2D cartoon glowing alien plaza with alien family watching Earth hologram in awe",
+      "Detailed 2D cartoon starship cockpit window, smiling green alien waving toward glowing blue Earth"
     ]
   },
   {
@@ -11100,25 +11150,31 @@ const WHATIF_DAILY_FACTS = [
     hook: "What if you were born a football prodigy? ⚽",
     caption: "Every kid dreams of the spotlight and the trophy—nobody talks about the pressure when every eye is on you. #whatif #football #soccer #dreams #storytime",
     scenes_tr: [
-      "Daha altı yaşındayken mahallede topu ayağından kimse alamıyor, on sekizinde dev stadyum tüneline çıkıyorsun.",
-      "Seksen bin kişi adını haykırırken doksanıncı dakikada attığın gol seni bir gecede dünya yıldızı yapıyor.",
-      "Hayalin olan lüks arabalar, sponsorluklar ve kupalar bir anda gerçeğe dönüşüyor.",
-      "Ama ertesi hafta tek bir penaltı kaçırdığında milyonlarca ekranın acımasız baskısını ilk kez omuzlarında hissediyorsun.",
-      "Peki sen o dev şöhreti ve baskıyı taşır mıydın, yoksa sakin bir hayatı mı seçerdin?"
+      "Daha altı yaşındayken mahalle sokağında topu ayağından kimse alamıyor; komşular camdan seni izliyor.",
+      "On sekiz yaşına geldiğinde dev bir stadyum tünelinden projektör ışıklarının altına yürüyorsun.",
+      "Seksen bin taraftar adını haykırırken doksanıncı dakikada attığın gol seni bir gecede dünya yıldızı yapıyor.",
+      "Ertesi hafta anne babanı yeni evlerine taşıyıp oturma odasını kupalarla dolduruyorsun.",
+      "Sokağa çıktığın an herkes fotoğraf çektirmek için etrafını sarıyor; artık sıradan bir yürüyüş bile imkânsız.",
+      "Sonra tek bir maçta kaçırdığın penaltı sana şöhretin gizli bedelini gösteriyor: Milyonlarca ekranın acımasız baskısı.",
+      "Dürüst ol: Sakin ve özgür bir hayatı bu dev şöhret, kupa ve stadyum uğultusuyla takas eder miydin?"
     ],
     scenes_en: [
-      "At age six nobody on the street can take the ball from you—and by eighteen you walk out under stadium floodlights.",
+      "At age six, nobody on your neighborhood street can take the ball from your feet while neighbors cheer from windows.",
+      "By eighteen, you walk out of a roaring stadium tunnel into blinding floodlights wearing number ten.",
       "Eighty thousand fans chant your name as your ninetieth-minute winner turns you into a global star overnight.",
-      "Every childhood dream comes true at once: trophies, roaring crowds, and helping your entire family retire.",
-      "Then one missed penalty shows you the hidden cost—millions judging every single step you take off the pitch.",
-      "Would you trade a quiet normal life for the glory, pressure, and roar of the stadium?"
+      "Within months, you retire your mom and dad, fill their living room shelf with trophies, and live every childhood dream.",
+      "Yet stepping into a corner cafe becomes impossible as cameras, reporters, and crowds surround every table.",
+      "Then one missed penalty reveals the hidden price: millions of screens judging every single step you take.",
+      "Be honest—would you trade a peaceful normal life for the glory, pressure, and roar of the stadium?"
     ],
     image_prompts: [
-      "Cinematic 2D cartoon young footballer hero in blue #10 jersey walking into bright stadium tunnel",
-      "Cinematic 2D cartoon packed night stadium floodlights celebrating goal",
-      "Cinematic 2D cartoon warm golden room trophy shelf and smiling family",
-      "Cinematic 2D cartoon moody locker room lamp beam thoughtful footballer",
-      "Cinematic 2D cartoon hero smiling confident under stadium night sky"
+      "Detailed 2D cartoon sunny neighborhood street with chalk goalposts and neighbors watching child footballer hero",
+      "Detailed 2D cartoon stadium tunnel opening onto bright green mowed turf stripes, #10 jersey hero walking out",
+      "Detailed 2D cartoon packed night stadium with floodlights, scoreboard, and cheering hero celebrating goal",
+      "Detailed 2D cartoon cozy living room with wood floor and trophy shelf, proud mom and dad hugging hero",
+      "Detailed 2D cartoon busy street cafe with paparazzi cameras and crowd surrounding overwhelmed hero",
+      "Detailed 2D cartoon moody locker room with bench and overhead lamp beam, thoughtful footballer sitting alone",
+      "Detailed 2D cartoon twilight stadium pitch center circle, confident hero looking straight at camera"
     ]
   },
   {
@@ -11130,79 +11186,94 @@ const WHATIF_DAILY_FACTS = [
     hook: "What if you were switched at birth? 🏥",
     caption: "Blood made you strangers, yet twenty years of shared dinners made you family. What would you do next? #whatif #family #emotional #storytime #shorts",
     scenes_tr: [
-      "Meraktan yaptırdığın sıradan bir DNA testi sonucu geliyor: Bebekken hastanede başka bir bebekle karıştırılmışsın.",
-      "Elin titreyerek büyüten anne babanın yüzüne bakıyorsun; birlikte geçirdiğin yirmi yıl gözünün önünden film gibi geçiyor.",
-      "Aynı hafta biyolojik ailenin kapısını çalıyorsun—bambaşka bir ev, bambaşka bir hayat ama tıpatıp sana benzeyen yüzler.",
-      "O an kalbin şunu anlıyor: Seni sen yapan şey sadece kan bağı değil, geceleri üstünü örten ellerdir.",
-      "Böyle bir gerçekle karşılaşsan hangi ailenin yanında kalırdın—yoksa ikisini tek bir sofrada mı birleştirirdin?"
+      "Meraktan yaptırdığın sıradan bir DNA testinin sonucu telefonuna düşüyor: Bebekken hastanede başka bir bebekle karıştırılmışsın.",
+      "Oturma odasında elin titreyerek seni büyüten anne babanın yüzüne bakıyorsun; yirmi yıllık anılar gözünün önünden geçiyor.",
+      "Akşam yemek masasında gerçeği söylediğinde annen gözyaşlarıyla elini tutuyor, baban 'sen bizim çocuğumuzsun' diyor.",
+      "Bir hafta sonra biyolojik ailenin kapısını çalıyorsun—bambaşka bir mahalle, bambaşka bir ev ama tıpatıp senin gözlerin.",
+      "İçerideki salonda aynı gülüşe, aynı alışkanlıklara sahip iki yabancıyla konuşurken zaman duruyor.",
+      "O an kalbin hayatının en büyük dersini öğreniyor: Seni sen yapan sadece kan bağı değil, geceleri üstünü örten ellerdir.",
+      "Böyle bir gerçek kapını çalsa iki aileyi tek bir büyük sofrada nasıl birleştirirdin?"
     ],
     scenes_en: [
       "A casual DNA test lands in your inbox—and reveals you were accidentally switched at birth in the hospital.",
-      "Your hands shake as twenty years of family dinners, bedtime stories, and childhood photos flash through your mind.",
-      "Days later, you knock on a stranger's door and see biological parents with your exact eyes and smile.",
+      "Your hands shake in the living room as twenty years of family photos, birthdays, and bedtime stories flash by.",
+      "At the dinner table, your mom holds your hand in tears while your dad insists nothing can ever change who raised you.",
+      "A week later, you knock on a stranger's doorway and meet biological parents who share your exact eyes and smile.",
+      "Sitting in their sunlit parlor, you discover you even share the same laugh and quirky habits with people you just met.",
       "In that quiet moment, you realize DNA starts a life—but love and presence are what truly build a family.",
-      "If that truth landed on your doorstep tomorrow, how would you bring both worlds together?"
+      "Be honest—if that truth landed on your doorstep tomorrow, how would you bring both families together?"
     ],
     image_prompts: [
-      "Cinematic 2D cartoon hospital baby nursery moonlight cribs",
-      "Cinematic 2D cartoon dim living room hero holding glowing phone looking at framed family photo",
-      "Cinematic 2D cartoon warm doorway meeting smiling lookalike parents",
-      "Cinematic 2D cartoon warm sunset living room big reunited family smiling together",
-      "Cinematic 2D cartoon cozy lamp light heartfelt smile"
+      "Detailed 2D cartoon hospital baby nursery with tiled floor, moonlight window, and cribs",
+      "Detailed 2D cartoon cozy living room with sofa and framed family photos, shocked hero staring at phone",
+      "Detailed 2D cartoon warm pendant-lit dining table, emotional mom and dad comforting hero",
+      "Detailed 2D cartoon apartment doorway with doormat and terrazzo floor, hero meeting lookalike biological parents",
+      "Detailed 2D cartoon sunlit living room with rug and tea table, hero talking warmly with biological parents",
+      "Detailed 2D cartoon big festive dining room with wood floor, both families smiling together around one huge table",
+      "Detailed 2D cartoon warm golden lamp light hallway, heartfelt smiling hero looking at camera"
     ]
   },
   {
     id: "wf-bestfriend-billionaire",
     category: "Para & Şans",
     title: "Ya 20 yıllık kankan gizli milyarder olduğunu sana şimdi söyleseydi?",
-    fact: "What if your 20-year best friend who always split cheap tea with you revealed they were a secret billionaire?",
-    opening: "Your best friend of twenty years just confessed they have been a secret billionaire the whole time.",
+    fact: "What if your 20-year best friend who always split cheap coffee with you revealed they were a secret billionaire?",
+    opening: "Your best friend of twenty years just knocked on your door—with bodyguards and a briefcase of cash.",
     hook: "What if your best friend were a secret billionaire? 🤝",
     caption: "They split cheap coffee with you for twenty years just to know your friendship was 100% real. #whatif #friendship #billionaire #storytime #shorts",
     scenes_tr: [
-      "Yirmi yıldır seninle ortak çay içip hesap bölüşen kankan bir akşam dönüp gizli milyarder olduğunu söylüyor.",
-      "Şok içinde 'neden bunca yıl söylemedin?' diye soruyorsun; oysa senin en zor günlerinde yanında duran hep oydu.",
-      "Gülümseyip cevabı veriyor: 'Etrafımdaki herkes param için geldi, sadece sen beni ben olduğum için sevdin.'",
-      "Masaya hiçbir lüks hediye koymuyor; sadece 'hadi kalk, bu sefer hesap gerçekten benden' diyor.",
-      "Dürüst ol: Yirmi yıllık dostun bunu senden saklasaydı kırılır mıydın, yoksa sarılıp güler miydin?"
+      "Yirmi yıldır seninle ucuz kahve bölüşen en yakın arkadaşın bir sabah kapını korumalar ve dolu bir çantayla çalıyor.",
+      "Kapı eşiğinde şaka yaptığını sanıp kahkahayı basıyorsun; beyaz takım elbiseyi sırf seni işletmek için kiraladı sanıyorsun.",
+      "Sonra güneşli sokağa çıkıp kırmızı halı serdiriyor ve mahalledeki manavın tüm kasalarını anında satın alıyor.",
+      "Köşe kafede masaya oturunca annen kahvesini düşürüyor, baban ise yüz milyonluk çeke bakıp donakalıyor.",
+      "Akşam yemek lambasının altında arkadaşın gülümseyip gerçeği söylüyor: Herkes param için geldi, sadece sen gerçek dosttun.",
+      "Masaya hiçbir gösterişli şart koymuyor; sadece 'yirmi yıl hesabı bölüştük, bundan sonra kahveler benden' diyor.",
+      "Dürüst ol: En yakın arkadaşın bunu yirmi yıl senden saklasaydı kırılır mıydın, yoksa sarılıp güler miydin?"
     ],
     scenes_en: [
-      "Your best friend of twenty years—who always split cheap coffee with you—quietly admits they are a secret billionaire.",
-      "You stare across the table in disbelief, remembering every late-night bus ride and borrowed five-dollar bill.",
-      "Then they smile and explain: everyone else wanted their money, while you were the only friend who stayed real.",
-      "No flashy sports car, no awkward flex—they just laugh and say, 'Relax, tonight's dinner is finally on me.'",
-      "Be honest: would you feel betrayed they hid it for twenty years, or laugh and respect them even more?"
+      "Your best friend of twenty years—who always split cheap coffee with you—knocks on your door with bodyguards and a cash briefcase.",
+      "At first you laugh at the doorway, convinced they rented a white suit just to pull an absurd prank on your family.",
+      "Then they step onto your sunny street, roll out a red carpet, and buy every single fruit crate on the block.",
+      "Inside the corner cafe, your mom drops her cup while your dad freezes staring at a hundred-million-dollar check.",
+      "That night under the dining lamp, your friend smiles softly: everyone else chased their money, while you stayed real.",
+      "No awkward flex, no crazy strings attached—they just laugh and say, 'After twenty years, dinner is finally on me.'",
+      "Be honest—would you feel betrayed they hid it for twenty years, or laugh and respect them even more?"
     ],
     image_prompts: [
-      "Cinematic 2D cartoon warm fairy-light cafe two smiling best friends at table",
-      "Cinematic 2D cartoon close-up shocked hero staring across coffee cups",
-      "Cinematic 2D cartoon best friend smiling warmly in tuxedo reveal glow",
-      "Cinematic 2D cartoon two friends laughing together under warm golden lights",
-      "Cinematic 2D cartoon twilight street friends walking happily"
+      "Detailed 2D cartoon apartment doorway with terrazzo floor and welcome mat, shocked hero with billionaire best friend and bodyguard",
+      "Detailed 2D cartoon apartment hallway with wood floor, rug, and mirror, laughing hero with suited best friend",
+      "Detailed 2D cartoon sunny neighborhood street with brick shop awning, fruit crates, and red carpet on asphalt",
+      "Detailed 2D cartoon checkered corner cafe with espresso counter and neon sign, shocked mom, dad, and best friend",
+      "Detailed 2D cartoon warm pendant-lit dining room with wall clock and bookshelf, hero and best friend talking over table",
+      "Detailed 2D cartoon cozy dining room with wood floor and patterned rug, mom, dad, hero, and best friend laughing together",
+      "Detailed 2D cartoon twilight neighborhood street with glowing lamps, two best friends walking happily"
     ]
   }
 ];
 
 const WHATIF_DAILY_GEMINI_SYSTEM = [
-  "You write gripping, hilarious, cinematic 2nd-person ('You wake up...') multi-character 2D cartoon short story videos for the 'What If? / Ya Öyle Olsaydı?' niche.",
-  "Visual format: expressive front-facing 2D cartoon ensemble cast (YOU plus whoever the story naturally needs: mom, dad, best friend, billionaire stranger, bodyguards, barista, boss, crowd) across distinct detailed locations (apartment doorway, sunny street, cafe, living room, stadium, cinema, pendant-lit dining table) with clear textured floors and rich backgrounds.",
-  "Tone: vivid, cinematic, witty, emotionally relatable, high retention. Do NOT cut the story short!",
-  "VARIABLE SCENE COUNT (5 to 9 scenes — choose the exact count that tells the complete story best, strictly staying UNDER 60 seconds when spoken!):",
-  "- Typical arc across 6 to 8 scenes: (1) Explosive Hook / Doorway or Morning Shock -> (2) First Reaction -> (3) Family / Friends Find Out -> (4) Public Chaos / Street or Cafe or Stadium -> (5) A New Character Arrives / Escalation -> (6) Unexpected Twist / Catch -> (7) Family/Table Climax -> (8) Punchy Closing Question ('Be honest—what would you do?').",
-  "- Total English word count across ALL scenes: 95 to 145 words (fast spoken pace = 38 to 56 seconds, strictly <= 60 seconds!).",
-  "- Every scene should change location, camera moment, or characters naturally so the animation stays rich and surprising from start to finish.",
-  "CRITICAL VISUAL RULES for image_prompts (array with the EXACT SAME length as scenes_en):",
-  "- Describe a concrete, detailed location, floor type, and which characters appear in each scene (e.g. 'apartment doorway with terrazzo floor, hero + billionaire friend with briefcase', 'sunny street with fruit stalls and bodyguards', 'warm pendant-lit dining room table with mom, dad, and hero').",
-  "- Strictly NO watermarks, NO logos.",
-  "Return ONLY valid JSON with this exact shape (scenes_tr, scenes_en, and image_prompts MUST have the same length between 5 and 9):",
+  "You write gripping, hilarious, cinematic 2nd-person ('You wake up...') multi-character 2D cartoon short story videos for the global 'What If? / Ya Öyle Olsaydı?' niche.",
+  "STRICT GLOBAL AUDIENCE RULE (CRITICAL — ZERO LOCAL/CITY NAMES!):",
+  "- NEVER mention ANY specific country, city, bridge, landmark, or local currency/food (NO Istanbul, NO Turkey, NO Bosphorus, NO New York, NO London, NO Paris, NO Tokyo, NO simit, NO TL, etc.) — even if the user's input mentions one, generalize it cleanly!",
+  "- Every viewer worldwide must immediately picture THEMSELVES inside the story! Always use universal everyday places: 'your bedroom', 'your apartment', 'your hometown', 'your neighborhood', 'downtown', 'the corner cafe', 'the city bridge', 'your family dining table', 'the local stadium'.",
+  "Visual format: expressive front-facing 2D cartoon ensemble cast (YOU plus whoever the story naturally needs: mom, dad, best friend, billionaire stranger, bodyguards, barista, boss, neighbors) across distinct detailed locations with clear textured floors and rich backgrounds.",
+  "SCENE COUNT & STORY INTEGRITY RULE (NEVER CRAMP INTO 5 SCENES!):",
+  "- ALWAYS write between 7 and 9 complete scenes (NEVER 5 scenes! Cramming into 5 scenes breaks pacing and ruins story meaning).",
+  "- Give every beat breathing room so the story flows naturally without skipping logic: (1) Explosive Hook -> (2) First Shock/Reaction -> (3) Family or Friends React -> (4) Public Escalation (street/cafe/work/stadium) -> (5) Complication or New Character Arrives -> (6) Unexpected Twist / Catch -> (7) Emotional/Dramatic Climax -> (8) Punchy Closing Question ('Be honest—what would you do?').",
+  "- Total English word count across ALL 7–9 scenes: 115 to 150 words (fast spoken narration = 44 to 58 seconds, strictly <= 60 seconds!).",
+  "- Every scene should move to a fresh detailed location or visual angle with concrete props and characters.",
+  "CRITICAL VISUAL RULES for image_prompts (array with the EXACT SAME length as scenes_en, 7 to 9 items):",
+  "- Describe a concrete, detailed location, floor type, and which characters appear in each scene (e.g. 'apartment doorway with terrazzo floor, hero + billionaire friend with briefcase', 'sunny street with fruit stalls and red carpet', 'warm pendant-lit dining room table with mom, dad, and hero').",
+  "- Strictly NO watermarks, NO logos, NO specific city landmarks.",
+  "Return ONLY valid JSON with this exact shape (scenes_tr, scenes_en, and image_prompts MUST have the same length between 7 and 9):",
   "{",
-  "  \"title\": \"Short Turkish title starting with 'Ya ...?' (max 70 chars)\",",
+  "  \"title\": \"Short global Turkish title starting with 'Ya ...?' (max 70 chars, NO city/country names)\",",
   "  \"category\": \"Para & Şans|Süper Güç|İnsan & Kural|Hayat & Kader|Özel\",",
   "  \"opening\": \"One punchy English 2nd-person hook sentence matching Scene 1\",",
-  "  \"scenes_tr\": [\"Scene 1 TR\", \"Scene 2 TR\", \"...\"],",
-  "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"...\"],",
-  "  \"image_prompts\": [\"Scene 1 visual\", \"Scene 2 visual\", \"...\"],",
-  "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
+  "  \"scenes_tr\": [\"Scene 1 TR\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
+  "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
+  "  \"image_prompts\": [\"Scene 1 visual\", \"Scene 2 visual\", \"... (7 to 9 items)\"],",
+  "  \"hook\": \"One crisp global English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One punchy question for comments followed by exactly 5 hashtags (#whatif ...)\"",
   "}"
 ].join("\n");
@@ -11277,10 +11348,10 @@ const whatifDailyCtrl = makeDailyNicheController({
   fnPrefix: "whatifDaily",
   backendChannel: "epoch",
   variableScenes: true,
-  buildBtnLabel: "Senaryoyu Oluştur ve Sahneleri Doldur (5–9 Sahne)",
+  buildBtnLabel: "Senaryoyu Oluştur ve Sahneleri Doldur (7–9 Sahne)",
   geminiSystem: WHATIF_DAILY_GEMINI_SYSTEM,
-  geminiPrefix: "What If Scenario Topic:",
-  todayPickedMsg: "Günün 'Ya Öyle Olsaydı?' senaryosu seçildi (Çok-Karakterli · Zengin Mekânlı 2D Çizgi Film). “Senaryoyu Oluştur ve Sahneleri Doldur” ile 5–9 sahnelik İngilizce hikâyeyi hemen doldurabilirsin.",
+  geminiPrefix: "What If Scenario Topic (Global audience, 7-9 scenes, NO city/country names):",
+  todayPickedMsg: "Günün 'Ya Öyle Olsaydı?' senaryosu seçildi (Global · Çok-Karakterli · 7–9 Sahne). “Senaryoyu Oluştur ve Sahneleri Doldur” ile sahneleri hemen doldurabilirsin.",
   buildLocal: buildLocalWhatIfFiveScenes
 });
 
