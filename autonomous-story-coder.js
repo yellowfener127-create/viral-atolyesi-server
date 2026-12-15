@@ -518,7 +518,7 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
       '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 0..410` clean backdrop for top captions; place ALL focal artwork in `y = 440..1780`.',
       '4. BOLD GRAPHIC-NOVEL COMMUNICATION STAGE: Start with overscan rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above + crisp halftone/comic panel borders or angled accent ribbons.',
       '5. TWO-PERSON DIALOGUE & PSYCHOLOGICAL CALLOUTS: Whenever people interact, use 1-2 expressive `<FrontCartoonPuppet ... />` characters (with distinct outfits/hair/glasses) grounded on a clear modern floor/desk/cafe table, PLUS animated comic speech bubbles, psychological callout arrows (e.g. "FRAMING", "MICRO-PAUSE", "ANCHOR", "TRUST CUE"), rising sound-wave bars, or word-meaning comparison cards!',
-      '6. ZERO GENERIC REPEAT SETTINGS: Match the EXACT situation in this sentence (boardroom pitch, coffee shop debate, text-message screen, negotiation table, job interview, street chat) with concrete props and continuous 30fps spring/sine motion.',
+      '6. ZERO GENERIC REPEAT SETTINGS & ZERO OVERLAP: Match the EXACT situation in this sentence (boardroom pitch, coffee shop debate, text-message screen, negotiation table, job interview, street chat) with concrete props and continuous 30fps spring/sine motion. NEVER let speech bubbles, callout badges, or arrows overlap character faces or each other; NEVER repeat generic circular X/check stamps.',
       '7. Keep code crisp and valid React JSX (~95-170 lines). Never put unescaped `<` or `>` in JSX text.',
       '',
       `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
@@ -542,7 +542,7 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
       '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 0..410` clean backdrop for top captions; place ALL focal artwork in `y = 440..1780`.',
       '4. BESPOKE SCIENTIFIC DIAGRAM & ANATOMY/NATURE CUTAWAY: Start with overscan rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above with subtle dot-grid or geometric light rings.',
       '5. SHOW THE REAL MECHANISM IN MOTION: Draw rich, layered scientific vector visuals matching the exact sentence — e.g. glowing neural synapse firing pulses along axons, cross-section brain/heart/spine/ear anatomy, acoustic waves bending through ocean thermoclines, planetary orbit/rotation mechanics, animated bar/curve graphs, cellular reactions, or clean minimalist human silhouette showing internal glowing organs! NEVER use cartoon comedy puppets here.',
-      '6. CONTINUOUS 30FPS DATA & MECHANISM MOTION: Animate travelling electrical pulses, oscillating wave paths, expanding concentric rings, rotating gears/orbits, smooth counter/meter bars, and labelled callout pointers (concise 1-2 word labels).',
+      '6. CONTINUOUS 30FPS DATA & MECHANISM MOTION (ZERO OVERLAP): Animate travelling electrical pulses, oscillating wave paths, expanding concentric rings, rotating gears/orbits, smooth counter/meter bars, and cleanly separated 1-2 word callout pointers that NEVER overlap the main diagram or each other. NEVER paste generic circular X/check stamps.',
       '7. Keep code crisp and valid React JSX (~95-170 lines). Never put unescaped `<` or `>` in JSX text.',
       '',
       `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
@@ -566,7 +566,7 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
       '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 0..410` clean backdrop for top captions; place ALL focal artwork in `y = 440..1780`.',
       '4. ARCHITECTURAL DRAFTING / PATENT-DRAWING AESTHETIC: Start with overscan rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above overlaid with subtle fine architectural drafting grid lines, dimension arrows (`<--- 42mm --->`), and a crisp animated era/year stamp pill (e.g. `1790s`, `1873`, `MODERN DAY`) when relevant.',
       '5. OBJECT MORPH & MECHANICAL ZOOM: Draw the EXACT everyday object/invention/habit in high vector detail — exploded mechanical layers, magnifying glass zoom lens revealing the hidden rivet/stitch/groove/mechanism, before-vs-after historical comparison, or period craftsmanship table with tools!',
-      '6. CONTINUOUS 30FPS DRAFTING MOTION: Animate stroke-dashoffset blueprint drawing lines, sweeping magnifying glass, sliding timeline marker, rotating gears/parts, and smooth callout pop-ins.',
+      '6. CONTINUOUS 30FPS DRAFTING MOTION (ZERO OVERLAP): Animate stroke-dashoffset blueprint drawing lines, sweeping magnifying glass, sliding timeline marker, rotating gears/parts, and cleanly separated callouts that NEVER overlap the main object or each other. NEVER paste generic circular X/check stamps.',
       '7. Keep code crisp and valid React JSX (~95-170 lines). Never put unescaped `<` or `>` in JSX text.',
       '',
       `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
@@ -589,7 +589,11 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
     '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` group directly inside the host\'s `1080x1920` SVG.',
     '4. FULL-BLEED PASTEL FLAT-VECTOR WORLD: Start with a full overscan background rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above. Use consistent warm dark outlines `stroke={INK}` (`strokeWidth="4"` to `4.5`, `strokeLinecap="round"`, `strokeLinejoin="round"`).',
     '5. CLEAR HEADROOM FOR TOP CAPTIONS: Keep `y = 0..410` clean sky/space/wall background! Place ALL main characters, planets, windows, desks, mountains, and focal artwork in `y = 440..1760` so top captions NEVER overlap artwork!',
-    '6. RICH, UNMISTAKABLE MYTH-VS-FACT VISUALS: Draw the EXACT concrete world & subjects of this sentence with charming layered 2D cartoon craft + bold animated `MYTH` (red X stamp) or `FACT` (green check badge) accents where appropriate! You may use `<PuppetCharacter ... />` AND/OR bespoke 2D vector scenes.',
+    '6. RICH, BESPOKE STORY VISUALS — STRICT ANTI-CLUTTER & ZERO-OVERLAP RULES:',
+    '   - Draw the EXACT concrete world & subjects of this sentence with charming layered 2D cartoon craft! You may use `<PuppetCharacter ... />` AND/OR bespoke 2D vector scenes.',
+    '   - STRICT BAN ON REPETITIVE STAMPS/BADGES: NEVER draw generic circular "MYTH" red-X stamps, green "FACT" checkmark circles, floating check/cross stickers, or repetitive UI icons on top of scenes! Express myth vs. reality purely through clever, unique physical scenes, environments, and storytelling objects.',
+    '   - STRICT ZERO-OVERLAP LAYOUT: Secondary elements (thought bubbles, clocks, calendars, labels, arrows) MUST NEVER overlap the main subject, tank/frame rim, character head, or another bubble — always place each element in its own dedicated clean negative space with generous breathing room!',
+    '   - SCENE-TO-SCENE VARIETY: Every scene MUST use a noticeably different camera framing or setting (e.g. wide room -> close-up detail -> laboratory experiment -> cutaway diagram -> historical flashback -> modern habitat) — NEVER repeat the same static container/bowl/box template across consecutive scenes!',
     '7. CONTINUOUS 30FPS ANIMATION: Animate smoothly using `t` (seconds), `progress` (0..1), and safe `spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } })`.',
     '8. Keep code concise, crisp, and syntactically valid React JSX (~80-150 lines). Never put unescaped `<` or `>` in text nodes.',
     '',
@@ -614,6 +618,7 @@ function buildSingleSceneRepairPrompt({ sceneIndex, sceneText, currentSnippet, d
     isWhatIf
       ? `- MANDATORY: Use \`<FrontCartoonPuppet character={CAST.<id>} ... />\` (available CAST keys: ${castKeys.join(', ') || 'hero'}) for EVERY human character! NEVER draw custom human bodies, faces, or floating arms manually! Draw a CLEAR textured floor/ground plane starting at y=${groundY} with baseboard/curb and ground shadows, PLUS rich architectural background details (windows/curtains, doors, furniture, wall clock/art, hanging lamp light cone, props). Keep character FACES in y=650..1120 so lower captions at y=1470..1760 NEVER touch any face!`
       : '- Keep `y = 0..410` clean sky/space/wall headroom for captions; keep focal art in `y = 440..1760`.',
+    '- NEVER draw repetitive circular "MYTH" X stamps or green "FACT" checkmark badges! Keep every secondary element (bubble, clock, calendar, label) cleanly separated with ZERO overlap over the main subject or other bubbles!',
     '- Full overscan background rect `x="-180" y="-180" width="1440" height="2280"`, clean `stroke={INK}` outlines, rich 30fps animation.',
     '- Prefix any helper constants/gradient IDs with `S' + sceneIndex + '_` / `s' + sceneIndex + '_`.',
     '',
@@ -645,9 +650,9 @@ async function runVertexVisionQa(keyframes, opts = {}) {
         isWhatIf
           ? '2. MANDATORY GROUNDED FLOOR & DETAILED ENVIRONMENT: Every scene MUST show a clearly defined textured floor/ground plane (wood planks, tiles, sidewalk, turf, carpet, rug) where characters stand with ground shadows, AND a rich detailed background (doors, windows, curtains, furniture, buildings, props, lamps — NEVER a plain empty wall or flat gradient!). Score <= 6 (FAIL) if a scene looks flat/empty or characters float without a floor!'
           : '2. ZERO broken/detached limbs, floating disconnected shapes, ugly scribbles, or blank/black frames.',
-        '3. ZERO broken/detached limbs, floating disconnected shapes, overlapping faces, or blank/black frames.',
-        '4. Captions readable, properly spaced, and NOT overlapping any character\'s face or eyes.',
-        '5. Balanced mobile 9:16 framing.',
+        '3. ZERO OVERLAPPING ELEMENTS & ZERO REPETITIVE BADGES (CRITICAL!): Score <= 6 (FAIL) if ANY floating sticker, circular "MYTH" X stamp, green "FACT" checkmark badge, thought bubble, clock, or label overlaps the main subject/bowl/character or overlaps another bubble! Also score <= 6 (FAIL) if generic "MYTH"/"FACT" circle badges are pasted onto scenes or if consecutive scenes repeat the exact same static container/layout.',
+        '4. ZERO broken/detached limbs, floating disconnected shapes, overlapping faces, or blank/black frames.',
+        '5. Captions readable, properly spaced, and NOT overlapping any character\'s face or eyes. Balanced mobile 9:16 framing.',
         '',
         'Frames in order:',
         ...keyframes.map((kf, idx) => `Frame ${idx + 1} (Scene ${kf.sceneIndex}): "${kf.text}"`),

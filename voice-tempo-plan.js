@@ -59,12 +59,12 @@ const EMOTION_TONES = Object.freeze({
 });
 
 const PACING_MODES = Object.freeze({
-  fast_hook: { label: 'Hiperaktif Kanca Girişi', speed: 1.19, pauseBefore: 0.0, pauseAfter: 0.03 },
-  accelerating_curiosity: { label: 'Heyecanla Hızlanan Tempo', speed: 1.20, pauseBefore: 0.0, pauseAfter: 0.03 },
-  steady_clear: { label: 'Canlı ve Hızlı Anlatım', speed: 1.15, pauseBefore: 0.0, pauseAfter: 0.04 },
-  slow_emphasis: { label: 'Dinamik ve Vurgulu Tempo', speed: 1.12, pauseBefore: 0.02, pauseAfter: 0.05 },
-  dramatic_pause_reveal: { label: 'Şaşırtıcı ve Heyecanlı Açılım', speed: 1.14, pauseBefore: 0.02, pauseAfter: 0.05 },
-  crisp_closer: { label: 'Enerjik ve Keskin Kapanış', speed: 1.17, pauseBefore: 0.02, pauseAfter: 0.03 }
+  fast_hook: { label: 'Canlı Kanca Girişi', speed: 1.08, pauseBefore: 0.0, pauseAfter: 0.04 },
+  accelerating_curiosity: { label: 'Akıcı Merak Temposu', speed: 1.09, pauseBefore: 0.0, pauseAfter: 0.04 },
+  steady_clear: { label: 'Net ve Akıcı Anlatım', speed: 1.06, pauseBefore: 0.0, pauseAfter: 0.05 },
+  slow_emphasis: { label: 'Dengeli ve Vurgulu Tempo', speed: 1.04, pauseBefore: 0.02, pauseAfter: 0.06 },
+  dramatic_pause_reveal: { label: 'Şaşırtıcı Açılım', speed: 1.05, pauseBefore: 0.02, pauseAfter: 0.06 },
+  crisp_closer: { label: 'Temiz ve Net Kapanış', speed: 1.07, pauseBefore: 0.02, pauseAfter: 0.04 }
 });
 
 const CHANNEL_BASELINES = Object.freeze({
@@ -838,35 +838,22 @@ function resolveSceneTtsDelivery(vtPlan, sceneIndex, baseSettings, opts) {
   ));
   const similarity = round2(clamp(v3.similarity_boost != null ? v3.similarity_boost : base.similarity_boost, 0.68, 0.92, 0.8));
 
-  // v3 modelde izinli [tag] ifadelerini kullan — ancak konuşma kelimeleri fallbackText ile %100
-  // birebir eşleşmiyorsa asıl senaryo metnini canlı v3 etiketiyle koru; yavaşlatıcı/karamsar etiketleri ayıkla.
-  const SLOW_GLOOMY_TAGS_RE = /\[(slowly|sighs|whispers|quietly|calm|serious|dramatic|reflective|thoughtful|pauses|short pause|long pause)\]/gi;
-  let text;
-  if (isV3 && seg.v3_tagged_text) {
-    let candTagged = String(seg.v3_tagged_text).trim();
-    if (energeticMode) {
-      candTagged = candTagged.replace(SLOW_GLOOMY_TAGS_RE, '[excited]').replace(/(\[excited\]\s*){2,}/gi, '[excited] ').trim();
-      if (!/^\[[a-z ]+\]/i.test(candTagged)) candTagged = `[excited] ${candTagged}`;
-    }
-    const cleanFallback = stripV3AudioTags(fallbackText);
-    if (!cleanFallback || spokenTokensMatchExactly(cleanFallback, stripV3AudioTags(candTagged))) {
-      text = candTagged;
-    } else {
-      const rawTags = Array.isArray(seg.v3_audio_tags) && seg.v3_audio_tags.length ? seg.v3_audio_tags : (v3.audio_tags || ['excited']);
-      text = enforceSafeV3Text('', cleanFallback, rawTags, seg.pacing_mode);
-    }
-  } else {
-    text = fallbackText || stripV3AudioTags(seg.v3_tagged_text || seg.clean_subtitle_text || '');
-  }
+  // Canlı ve bozulmasız doğal anlatım: v3'te Natural (0.5), cümle ortası tag kırılmaları tamamen temizlenir
+  const cleanText = stripV3AudioTags(fallbackText || seg.clean_subtitle_text || seg.v3_tagged_text || '')
+    .replace(/\s*[—–]+\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const safeSpeed = round2(clamp(livelySpeed, 1.03, 1.09, 1.06));
+  const safeStyle = round2(clamp(livelyStyle, 0.35, 0.55, 0.45));
 
   return {
-    text,
+    text: cleanText,
     voiceSettings: {
-      stability: livelyStability,
+      stability: isV3 ? 0.5 : livelyStability,
       similarity_boost: similarity,
-      style: livelyStyle,
+      style: safeStyle,
       use_speaker_boost: base.use_speaker_boost !== false,
-      speed: livelySpeed
+      speed: safeSpeed
     },
     emotion_tone: tone,
     pacing_mode: String(seg.pacing_mode || 'steady_clear'),
