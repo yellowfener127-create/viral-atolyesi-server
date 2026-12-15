@@ -1318,15 +1318,9 @@
           <div class="tf-msg" id="wfStatusMsg"></div>
         </div>
       </div>
+      <input type="hidden" id="reelChannel" value="epoch">
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
-        <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:280px;flex:1">Görüntü tarzı
-          <select class="tool-input" id="reelChannel" onchange="onReelChannelChange()">
-            <option value="epoch" selected>Epoch Lab — Efsaneler ve Gerçekler (2D Hikâye Animasyonu)</option>
-            <option value="chaos">Chaos Lab — dil, kelime ve iletişim sırları (2D Diyalog Çizgi Roman)</option>
-            <option value="therapy">Therapy Lab — her gün yeni bir bilgi / psikoloji (2D Bilimsel İnfografik)</option>
-          </select>
-        </label>
-        <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:260px;flex:1">Hedef Hesap &amp; Yayın Klasörü (5 Niş × 2 Hesap)
+        <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:280px;max-width:460px;flex:1">Hedef Hesap &amp; Yayın Klasörü (5 Niş × 2 Hesap)
           <select class="tool-input" id="reelTargetAccount"></select>
         </label>
       </div>
