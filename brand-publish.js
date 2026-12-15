@@ -105,12 +105,14 @@ function tokenKey(value) {
 }
 
 function youtubeFor(key) {
-  const own = readCredential(`YOUTUBE_${key}_REFRESH_TOKEN`);
+  const ch = typeof socialAccounts.getChannelByKey === 'function' ? socialAccounts.getChannelByKey(key) : null;
+  const chYt = ch && ch.youtube && ch.youtube.enabled ? ch.youtube : null;
+  const own = readCredential(`YOUTUBE_${key}_REFRESH_TOKEN`) || String((chYt && chYt.refreshToken) || '').trim();
   const shared = readCredential('YOUTUBE_REFRESH_TOKEN');
   const refreshToken = own || shared;
   if (!refreshToken) return { ready: false, via: 'missing', refreshToken: '', id: '', clientId: '', clientSecret: '' };
-  const ownClientId = readCredential(`YOUTUBE_${key}_CLIENT_ID`);
-  const ownClientSecret = readCredential(`YOUTUBE_${key}_CLIENT_SECRET`);
+  const ownClientId = readCredential(`YOUTUBE_${key}_CLIENT_ID`) || String((chYt && chYt.clientId) || '').trim();
+  const ownClientSecret = readCredential(`YOUTUBE_${key}_CLIENT_SECRET`) || String((chYt && chYt.clientSecret) || '').trim();
   return {
     ready: platformOn('youtube'),
     via: own ? 'brand' : 'fallback',

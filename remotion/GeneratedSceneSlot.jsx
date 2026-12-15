@@ -5,1281 +5,1539 @@ import { FrontCartoonPuppet } from './FrontCartoonPuppet.jsx';
 import { ClashSparks, STORY_GROUND_Y } from './ParametricSets.jsx';
 
 const INK = "#261D1A";
-const CAST = {};
+const CAST = {
+  "hero": {
+    "label": "YOU",
+    "skinColor": "#86EFAC",
+    "age": "teen",
+    "build": "slim",
+    "hairStyle": "none",
+    "hairColor": "#000000",
+    "headwear": "antennae",
+    "headwearColor": "#10B981",
+    "glasses": "none",
+    "facialHair": "none",
+    "earrings": false,
+    "outfit": "alien",
+    "topColor": "#6366F1",
+    "innerColor": "#4F46E5",
+    "bottomColor": "#4338CA",
+    "shoeColor": "#312E81",
+    "accentColor": "#A5B4FC",
+    "skirtDots": false
+  },
+  "teacher": {
+    "label": "TEACHER",
+    "skinColor": "#C084FC",
+    "age": "adult",
+    "build": "normal",
+    "hairStyle": "none",
+    "hairColor": "#000000",
+    "headwear": "antennae",
+    "headwearColor": "#9333EA",
+    "glasses": "round",
+    "facialHair": "none",
+    "earrings": false,
+    "outfit": "robe",
+    "topColor": "#F59E0B",
+    "innerColor": "#D97706",
+    "bottomColor": "#B45309",
+    "shoeColor": "#78350F",
+    "accentColor": "#FCD34D",
+    "skirtDots": false
+  },
+  "classmate_1": {
+    "label": "ZORB",
+    "skinColor": "#60A5FA",
+    "age": "teen",
+    "build": "stocky",
+    "hairStyle": "none",
+    "hairColor": "#000000",
+    "headwear": "antennae",
+    "headwearColor": "#2563EB",
+    "glasses": "none",
+    "facialHair": "none",
+    "earrings": false,
+    "outfit": "alien",
+    "topColor": "#EF4444",
+    "innerColor": "#DC2626",
+    "bottomColor": "#B91C1C",
+    "shoeColor": "#7F1D1D",
+    "accentColor": "#FCA5A5",
+    "skirtDots": false
+  },
+  "classmate_2": {
+    "label": "GLIP",
+    "skinColor": "#F472B6",
+    "age": "teen",
+    "build": "slim",
+    "hairStyle": "none",
+    "hairColor": "#000000",
+    "headwear": "antennae",
+    "headwearColor": "#DB2777",
+    "glasses": "none",
+    "facialHair": "none",
+    "earrings": false,
+    "outfit": "alien",
+    "topColor": "#10B981",
+    "innerColor": "#059669",
+    "bottomColor": "#047857",
+    "shoeColor": "#064E3B",
+    "accentColor": "#6EE7B7",
+    "skirtDots": false
+  }
+};
 
 // ================= SCENE 0 =================
 const Scene0 = ({ localFrame, fps, durationFrames, progress, t }) => {
-  // Palette: Sage Olive & Ochre
-  const S0_COLORS = {
-    bg: "#F4F6EE",
-    olive: "#4D7C0F",
-    ochre: "#CA8A04",
-    dark: "#292524"
-  };
+  // Animation variables
+  const floatY = Math.sin(t * 2.5) * 30;
+  const floatY2 = Math.cos(t * 1.8) * 40;
+  const floatY3 = Math.sin(t * 2.1 + 1) * 25;
+  const pulse = Math.sin(t * 4) * 0.15 + 0.85;
+  const slowDrift = (t * 15) % 1080;
 
-  // Custom spring easing to replace the missing spring() function
-  const easeOutElastic = (x) => {
-    if (x === 0) return 0;
-    if (x >= 1) return 1;
-    return Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
-  };
-
-  // Animations
-  const nameCallSpring = easeOutElastic(Math.max(0, Math.min(1, (progress - 0.2) / 0.15)));
-  const alertSpring = easeOutElastic(Math.max(0, Math.min(1, (progress - 0.4) / 0.2)));
-  
-  const floatY = Math.sin(t * Math.PI * 2) * 15;
-  const pulse = Math.sin(t * Math.PI * 6) * 0.1 + 1;
-  
-  // Sound waves animation
-  const wave1 = (t * 3) % 1;
-  const wave2 = (t * 3 + 0.33) % 1;
-  const wave3 = (t * 3 + 0.66) % 1;
+  // Stardust particles
+  const stardust = Array.from({ length: 25 }).map((_, i) => {
+    const x = (i * 87 + 13) % 1080;
+    const y = (i * 113 + 47) % 1350;
+    const size = (i % 3) + 2;
+    const twinkle = Math.sin(t * 3 + i) * 0.5 + 0.5;
+    return { x, y, size, twinkle };
+  });
 
   return (
-    <g>
+    <g id="scene0">
       <defs>
-        {/* Halftone Pattern for Graphic Novel Feel */}
-        <pattern id="s0_halftone" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="1.5" fill={S0_COLORS.dark} opacity="0.05" />
-          <circle cx="12" cy="12" r="1.5" fill={S0_COLORS.dark} opacity="0.05" />
-        </pattern>
-
-        {/* Overhead Pendant Lamp Cone */}
-        <linearGradient id="s0_lightCone" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={S0_COLORS.ochre} stopOpacity="0.4" />
-          <stop offset="100%" stopColor={S0_COLORS.ochre} stopOpacity="0.0" />
+        {/* Sky Gradients */}
+        <linearGradient id="s0_sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1E1B4B" />
+          <stop offset="50%" stopColor="#312E81" />
+          <stop offset="100%" stopColor="#7E22CE" />
         </linearGradient>
 
-        {/* Soft Vignette */}
-        <radialGradient id="s0_vignette" cx="50%" cy="50%" r="70%">
-          <stop offset="40%" stopColor={S0_COLORS.dark} stopOpacity="0" />
-          <stop offset="100%" stopColor={S0_COLORS.dark} stopOpacity="0.6" />
+        <radialGradient id="s0_sunGoldGlow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.8" />
+          <stop offset="50%" stopColor="#FBBF24" stopOpacity="0.3" />
+          <stop offset="100%" stopColor="#1E1B4B" stopOpacity="0" />
         </radialGradient>
+
+        <radialGradient id="s0_sunCyanGlow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.8" />
+          <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.3" />
+          <stop offset="100%" stopColor="#1E1B4B" stopOpacity="0" />
+        </radialGradient>
+
+        {/* Crystal Gradients */}
+        <linearGradient id="s0_crystal1" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#D946EF" />
+          <stop offset="100%" stopColor="#7E22CE" />
+        </linearGradient>
+        
+        <linearGradient id="s0_crystal2" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#312E81" />
+        </linearGradient>
+
+        {/* Ground Gradients */}
+        <linearGradient id="s0_ground" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#4C1D95" />
+          <stop offset="100%" stopColor="#2E1065" />
+        </linearGradient>
       </defs>
 
-      {/* Base Background */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill={S0_COLORS.bg} />
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s0_halftone)" />
+      {/* BACKGROUND SKY */}
+      <rect x="0" y="-180" width="1080" height="1530" fill="url(#s0_sky)" />
 
-      {/* Low-Angle Perspective Elements */}
-      <g opacity="0.8">
-        {/* Tall Pillar (Heroic Perspective) */}
-        <polygon points="150,2000 450,2000 380,440 220,440" fill={S0_COLORS.olive} />
-        <polygon points="450,2000 550,1900 450,440 380,440" fill={S0_COLORS.dark} opacity="0.2" />
+      {/* SWIRLING NEBULA CLOUDS */}
+      <g opacity="0.4">
+        <path
+          d={`M${-200 + slowDrift} 300 Q ${100 + slowDrift} 100, ${400 + slowDrift} 350 T ${1000 + slowDrift} 200 L 1080 -180 L -200 -180 Z`}
+          fill="#D946EF"
+          filter="blur(40px)"
+        />
+        <path
+          d={`M${-500 + slowDrift * 1.5} 800 Q ${-200 + slowDrift * 1.5} 600, ${100 + slowDrift * 1.5} 900 T ${800 + slowDrift * 1.5} 700 L 1080 -180 L -200 -180 Z`}
+          fill="#38BDF8"
+          filter="blur(50px)"
+          opacity="0.6"
+        />
+      </g>
+
+      {/* TWIN SUNS (Backlit Focal Aura) */}
+      <g transform="translate(250, 550)">
+        <circle cx="0" cy="0" r={250 * pulse} fill="url(#s0_sunGoldGlow)" />
+        <circle cx="0" cy="0" r="70" fill="#FBBF24" stroke={INK} strokeWidth="4" />
+      </g>
+      <g transform="translate(800, 400)">
+        <circle cx="0" cy="0" r={200 * pulse} fill="url(#s0_sunCyanGlow)" />
+        <circle cx="0" cy="0" r="50" fill="#38BDF8" stroke={INK} strokeWidth="4" />
+      </g>
+
+      {/* STARDUST */}
+      {stardust.map((star, i) => (
+        <circle
+          key={i}
+          cx={star.x}
+          cy={star.y}
+          r={star.size}
+          fill="#FFF"
+          opacity={star.twinkle}
+        />
+      ))}
+
+      {/* DISTANT FLOATING ISLANDS & CRYSTALS */}
+      <g transform={`translate(0, ${floatY2 * 0.3})`}>
+        <path d="M 150 850 Q 250 820 350 860 L 300 950 Q 200 980 150 850 Z" fill="#312E81" stroke={INK} strokeWidth="4" />
+        <polygon points="200,840 230,750 260,835" fill="url(#s0_crystal1)" stroke={INK} strokeWidth="3" />
+        <polygon points="250,845 280,780 300,850" fill="url(#s0_crystal2)" stroke={INK} strokeWidth="3" />
+      </g>
+
+      <g transform={`translate(0, ${floatY3 * 0.4})`}>
+        <path d="M 750 700 Q 850 670 950 720 L 900 800 Q 800 820 750 700 Z" fill="#312E81" stroke={INK} strokeWidth="4" />
+        <polygon points="800,705 830,600 860,710" fill="url(#s0_crystal2)" stroke={INK} strokeWidth="3" />
+        <polygon points="850,715 890,630 910,725" fill="url(#s0_crystal1)" stroke={INK} strokeWidth="3" />
+      </g>
+
+      {/* DYNAMIC SPLIT-STAGE BACKGROUND ARCHITECTURE */}
+      <g transform="translate(0, 0)">
+        <polygon points="0,1350 0,900 150,1100 200,1350" fill="#1E1B4B" stroke={INK} strokeWidth="5" />
+        <polygon points="1080,1350 1080,800 900,1050 850,1350" fill="#1E1B4B" stroke={INK} strokeWidth="5" />
+      </g>
+
+      {/* GROUND PLANE (y=1350 to 2100) */}
+      <g id="s0_ground_plane">
+        <rect x="0" y="1350" width="1080" height="750" fill="url(#s0_ground)" />
+        <line x1="0" y1="1350" x2="1080" y2="1350" stroke={INK} strokeWidth="6" />
         
-        {/* Angled Floor */}
-        <polygon points="-180,2000 1440,2000 1440,1500 -180,1700" fill={S0_COLORS.dark} opacity="0.08" />
-      </g>
-
-      {/* Overhead Pendant Lamp */}
-      <g transform="translate(720, 300)">
-        <rect x="-5" y="-300" width="10" height="150" fill={S0_COLORS.dark} />
-        <path d="M-60,150 L60,150 L80,200 L-80,200 Z" fill={S0_COLORS.dark} />
-        <polygon points="-60,200 60,200 600,1800 -600,1800" fill="url(#s0_lightCone)" />
-      </g>
-
-      {/* Main Character (Distracted then Alert) */}
-      <g transform={`translate(720, 1350) scale(1.6)`}>
-        {/* Inline Character Replacement */}
-        <g>
-          {/* Shoulders/Torso */}
-          <path d="M-70,150 C-70,40 70,40 70,150 Z" fill={S0_COLORS.olive} stroke={S0_COLORS.dark} strokeWidth="6" />
-          {/* Neck */}
-          <rect x="-15" y="20" width="30" height="40" fill="#E5B887" stroke={S0_COLORS.dark} strokeWidth="6" />
-          {/* Head */}
-          <circle cx="0" cy="-30" r="60" fill="#FFDCA8" stroke={S0_COLORS.dark} strokeWidth="6" />
-          {/* Hair */}
-          <path d="M-60,-30 C-60,-100 60,-100 60,-30 C40,-60 -40,-60 -60,-30 Z" fill={S0_COLORS.dark} />
+        {/* Ground Textures & Craters */}
+        <ellipse cx="200" cy="1450" rx="60" ry="20" fill="#2E1065" stroke={INK} strokeWidth="3" />
+        <ellipse cx="850" cy="1550" rx="90" ry="30" fill="#2E1065" stroke={INK} strokeWidth="3" />
+        <ellipse cx="400" cy="1650" rx="120" ry="40" fill="#2E1065" stroke={INK} strokeWidth="3" />
+        
+        {/* Glowing Neon Cracks */}
+        <g strokeLinecap="round" strokeLinejoin="round" fill="none">
+          <path d="M 100 1350 Q 150 1450 300 1480 T 500 1600" stroke="#D946EF" strokeWidth="8" opacity={pulse * 0.6} filter="blur(4px)" />
+          <path d="M 100 1350 Q 150 1450 300 1480 T 500 1600" stroke="#F0ABFC" strokeWidth="4" />
           
-          {/* Face */}
-          {progress > 0.35 ? (
-            <g>
-              {/* Surprised */}
-              <circle cx="-20" cy="-40" r="8" fill={S0_COLORS.dark} />
-              <circle cx="20" cy="-40" r="8" fill={S0_COLORS.dark} />
-              <ellipse cx="0" cy="-10" rx="12" ry="18" fill={S0_COLORS.dark} />
-              {/* Eyebrows raised */}
-              <path d="M-35,-60 Q-20,-70 -5,-60" fill="none" stroke={S0_COLORS.dark} strokeWidth="4" strokeLinecap="round" />
-              <path d="M5,-60 Q20,-70 35,-60" fill="none" stroke={S0_COLORS.dark} strokeWidth="4" strokeLinecap="round" />
-            </g>
-          ) : (
-            <g>
-              {/* Neutral */}
-              <circle cx="-20" cy="-35" r="5" fill={S0_COLORS.dark} />
-              <circle cx="20" cy="-35" r="5" fill={S0_COLORS.dark} />
-              <path d="M-15,-10 Q0,-5 15,-10" fill="none" stroke={S0_COLORS.dark} strokeWidth="4" strokeLinecap="round" />
-              {/* Eyebrows normal */}
-              <path d="M-35,-50 Q-20,-55 -5,-50" fill="none" stroke={S0_COLORS.dark} strokeWidth="4" strokeLinecap="round" />
-              <path d="M5,-50 Q20,-55 35,-50" fill="none" stroke={S0_COLORS.dark} strokeWidth="4" strokeLinecap="round" />
-            </g>
-          )}
-        </g>
-        
-        {/* Brain Wake-Up Alert (Psychological Callout) */}
-        <g transform={`translate(0, -280) scale(${alertSpring})`}>
-          {/* Radiating Alert Waves */}
-          <circle cx="0" cy="0" r={80 * wave1} fill="none" stroke={S0_COLORS.ochre} strokeWidth="6" opacity={1 - wave1} />
-          <circle cx="0" cy="0" r={80 * wave2} fill="none" stroke={S0_COLORS.ochre} strokeWidth="6" opacity={1 - wave2} />
-          
-          {/* Alert Icon */}
-          <polygon points="0,-60 20,-10 70,0 20,10 0,60 -20,10 -70,0 -20,-10" fill={S0_COLORS.ochre} />
-          <circle cx="0" cy="0" r="25" fill={S0_COLORS.bg} />
-          <text x="0" y="8" fontFamily="Impact, sans-serif" fontSize="28" fill={S0_COLORS.dark} textAnchor="middle">!</text>
+          <path d="M 950 1350 Q 900 1500 700 1550 T 600 1700" stroke="#38BDF8" strokeWidth="8" opacity={pulse * 0.6} filter="blur(4px)" />
+          <path d="M 950 1350 Q 900 1500 700 1550 T 600 1700" stroke="#BAE6FD" strokeWidth="4" />
         </g>
       </g>
 
-      {/* Comic Speech Bubble (The Name Call) */}
-      <g transform={`translate(250, ${900 + floatY}) scale(${nameCallSpring})`}>
-        <path d="M0,0 C-50,-100 150,-150 250,-100 C350,-50 300,50 200,100 C150,120 50,150 0,200 C20,120 -10,50 0,0 Z" fill={S0_COLORS.bg} stroke={S0_COLORS.dark} strokeWidth="8" />
-        <text x="140" y="-10" fontFamily="Impact, sans-serif" fontSize="65" fill={S0_COLORS.dark} textAnchor="middle" transform={`scale(${pulse})`}>
-          JOHN!
-        </text>
-        
-        {/* Sound Waves entering the bubble */}
-        <g transform="translate(280, 0)">
-          <rect x="0" y="-20" width="8" height="40" fill={S0_COLORS.olive} rx="4" transform={`scale(1, ${0.5 + Math.sin(t * 10) * 0.5})`} />
-          <rect x="15" y="-35" width="8" height="70" fill={S0_COLORS.olive} rx="4" transform={`scale(1, ${0.5 + Math.sin(t * 10 + 1) * 0.5})`} />
-          <rect x="30" y="-15" width="8" height="30" fill={S0_COLORS.olive} rx="4" transform={`scale(1, ${0.5 + Math.sin(t * 10 + 2) * 0.5})`} />
-        </g>
+      {/* FOREGROUND FLOATING CRYSTALS */}
+      <g transform={`translate(0, ${floatY2})`}>
+        <polygon points="-50,1600 50,1200 120,1600" fill="url(#s0_crystal1)" stroke={INK} strokeWidth="5" />
+        <polygon points="60,1600 100,1350 160,1600" fill="url(#s0_crystal2)" stroke={INK} strokeWidth="4" />
+      </g>
+      <g transform={`translate(0, ${floatY3})`}>
+        <polygon points="1100,1700 950,1150 880,1700" fill="url(#s0_crystal2)" stroke={INK} strokeWidth="5" />
+        <polygon points="920,1700 850,1400 800,1700" fill="url(#s0_crystal1)" stroke={INK} strokeWidth="4" />
       </g>
 
-      {/* Psychological Callout Box */}
-      <g transform={`translate(900, 750) scale(${alertSpring})`}>
-        <rect x="0" y="0" width="320" height="120" fill={S0_COLORS.dark} rx="15" />
-        <rect x="-8" y="-8" width="320" height="120" fill={S0_COLORS.olive} rx="15" stroke={S0_COLORS.bg} strokeWidth="4" />
-        <text x="160" y="45" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="24" fill={S0_COLORS.bg} textAnchor="middle" letterSpacing="2">
-          RETICULAR
-        </text>
-        <text x="160" y="80" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="24" fill={S0_COLORS.bg} textAnchor="middle" letterSpacing="2">
-          ACTIVATION
-        </text>
-        {/* Arrow pointing to head */}
-        <path d="M160,112 L160,200 L-50,300" fill="none" stroke={S0_COLORS.olive} strokeWidth="6" strokeDasharray="12,12" />
-        <polygon points="-50,300 -30,285 -40,275" fill={S0_COLORS.olive} />
-      </g>
+      {/* CHARACTER SHADOW */}
+      <ellipse 
+        cx="540" 
+        cy="1350" 
+        rx={85 - floatY * 0.6} 
+        ry={22 - floatY * 0.15} 
+        fill="rgba(20,14,11,0.4)" 
+      />
 
-      {/* Vignette Overlay */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s0_vignette)" pointerEvents="none" />
+      {/* MAIN CHARACTER (Floating) */}
+      <FrontCartoonPuppet 
+        character={CAST.hero} 
+        x={540} 
+        y={1350 + floatY} 
+        scale={1.12} 
+        facing={1} 
+        frame={localFrame} 
+        fps={fps} 
+        posture="standing" 
+        expression="happy" 
+        leftArm="raise" 
+        rightArm="raise" 
+        leftHeld="none" 
+        rightHeld="none" 
+        talking={false} 
+        emote="none" 
+      />
     </g>
   );
 };
 
 // ================= SCENE 1 =================
 const Scene1 = ({ localFrame, fps, durationFrames, progress, t }) => {
-  const S1_BG = "#F4F6EE";
-  const S1_OLIVE = "#4D7C0F";
-  const S1_OCHRE = "#CA8A04";
-  const S1_DARK = "#292524";
-
-  // Safe fallbacks to prevent NaN errors
-  const safeFrame = Number.isFinite(localFrame) ? localFrame : 0;
-  const safeFps = Number.isFinite(fps) && fps > 0 ? fps : 30;
-  const safeT = Number.isFinite(t) ? t : 0;
-
-  // Animation Springs & Timers
-  const filterReveal = spring({ 
-    frame: safeFrame - 15, 
-    fps: safeFps, 
-    config: { tension: 80, friction: 12 } 
-  });
-  
-  const pulse = Math.sin(safeT * 6) * 0.5 + 0.5;
-
-  // Generate chaotic noise waves
-  const renderNoiseWave = (yOffset, amplitude, frequency, color, opacity, speedMult = 1) => {
-    let path = `M -200 ${yOffset}`;
-    for (let x = -200; x <= 1280; x += 40) {
-      const y = yOffset + Math.sin((x + safeT * 200 * speedMult) * frequency) * amplitude;
-      path += ` L ${x} ${y}`;
-    }
-    return <path key={yOffset} d={path} fill="none" stroke={color} strokeWidth="8" opacity={opacity} strokeLinecap="round" />;
-  };
+  // Animations
+  const holoRotate = Math.sin(t * 1.5) * 10;
+  const holoPulse = 0.7 + Math.sin(t * 4) * 0.3;
+  const floatDesk1 = Math.sin(t * 2) * 12;
+  const floatDesk2 = Math.cos(t * 2.2) * 12;
+  const orb1Y = Math.sin(t * 1.8) * 20;
+  const orb2Y = Math.cos(t * 1.4) * 25;
+  const starTwinkle = 0.5 + Math.sin(t * 5) * 0.5;
 
   return (
-    <g id="scene1-cocktail-party">
+    <g id="scene1-space-school">
       <defs>
-        {/* Dramatic Warm Pendant Light Gradient */}
-        <linearGradient id="s1_light_cone" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={S1_OCHRE} stopOpacity="0.8" />
-          <stop offset="60%" stopColor={S1_OCHRE} stopOpacity="0.3" />
-          <stop offset="100%" stopColor={S1_OCHRE} stopOpacity="0" />
+        {/* Wall Gradient */}
+        <linearGradient id="S1_wallGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1E1B4B" />
+          <stop offset="100%" stopColor="#312E81" />
         </linearGradient>
 
-        {/* Halftone Noise Pattern */}
-        <pattern id="s1_halftone" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <circle cx="2" cy="2" r="2" fill={S1_DARK} opacity="0.15" />
-        </pattern>
+        {/* Floor Gradient */}
+        <linearGradient id="S1_floorGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#0F172A" />
+          <stop offset="100%" stopColor="#1E293B" />
+        </linearGradient>
 
-        <clipPath id="s1_cone_clip">
-          <polygon points="440,420 640,420 1080,1800 0,1800" />
-        </clipPath>
+        {/* Hologram Glow */}
+        <radialGradient id="S1_holoGlow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.6" />
+          <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.2" />
+          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+        </radialGradient>
+
+        {/* Warm Gold Aura */}
+        <radialGradient id="S1_goldAura" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.5" />
+          <stop offset="100%" stopColor="#FBBF24" stopOpacity="0" />
+        </radialGradient>
       </defs>
 
-      {/* Overscan Background */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill={S1_BG} />
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s1_halftone)" />
+      {/* BACKGROUND WALL */}
+      <rect x="0" y="-180" width="1080" height="1540" fill="url(#S1_wallGrad)" />
 
-      {/* Graphic Novel Angled Background Ribbons (The "Chaos") */}
-      <g transform={`translate(0, ${interpolate(filterReveal, [0, 1], [50, 0])})`}>
-        <path d="M-200,600 L1280,450 L1280,750 L-200,900 Z" fill={S1_DARK} opacity="0.05" />
-        <path d="M-200,1000 L1280,850 L1280,1150 L-200,1300 Z" fill={S1_OLIVE} opacity="0.1" />
-        
-        {/* Chaotic Noise Waves in Background */}
-        {renderNoiseWave(700, 60, 0.05, S1_DARK, 0.2, 1.5)}
-        {renderNoiseWave(850, 90, 0.03, S1_OLIVE, 0.3, -1.2)}
-        {renderNoiseWave(1100, 50, 0.07, S1_DARK, 0.15, 2)}
-        
-        {/* Background "NOISE" Typography */}
-        <text x="150" y="800" fontFamily="Impact, sans-serif" fontSize="120" fill={S1_DARK} opacity="0.1" transform="rotate(-6, 150, 800)">CHATTER</text>
-        <text x="750" y="1050" fontFamily="Impact, sans-serif" fontSize="140" fill={S1_DARK} opacity="0.1" transform="rotate(-6, 750, 1050)">NOISE</text>
-      </g>
+      {/* CENTER FOCAL AURA */}
+      <circle cx="540" cy="900" r="600" fill="url(#S1_holoGlow)" opacity={holoPulse * 0.8} />
 
-      {/* Dramatic Overhead Pendant Lamp (Starts below y=410) */}
-      <g id="s1_pendant_lamp">
-        <rect x="530" y="410" width="20" height="60" fill={S1_DARK} />
-        <path d="M480,470 L600,470 L560,420 L520,420 Z" fill={S1_DARK} />
-        {/* Light Cone */}
-        <polygon 
-          points="490,470 590,470 1180,1900 -100,1900" 
-          fill="url(#s1_light_cone)" 
-          opacity={interpolate(filterReveal, [0, 1], [0, 1]) * (0.8 + pulse * 0.2)} 
-        />
-      </g>
-
-      {/* The "Signal" Wave piercing through the noise, clipped to the light cone */}
-      <g clipPath="url(#s1_cone_clip)" opacity={filterReveal}>
-        <path 
-          d={`M 540 470 Q ${540 + Math.sin(safeT*10)*50} 1000 540 1500`} 
-          fill="none" 
-          stroke={S1_BG} 
-          strokeWidth="12" 
-          strokeDasharray="40 20"
-          strokeDashoffset={-safeT * 200}
-        />
-      </g>
-
-      {/* Ground / Cafe Table (Low Angle Heroic Perspective) */}
-      <path d="M-200,1600 L1280,1500 L1280,1920 L-200,1920 Z" fill={S1_DARK} />
-      <path d="M-200,1620 L1280,1520 L1280,1920 L-200,1920 Z" fill={S1_OLIVE} opacity="0.3" />
-
-      {/* Main Character (The Listener) */}
-      <g transform={`translate(540, 1650) scale(${1.6 + filterReveal * 0.1})`}>
-        <FrontCartoonPuppet 
-          t={safeT}
-          emotion={filterReveal > 0.5 ? "surprised" : "neutral"}
-          lookTarget={filterReveal > 0.5 ? { x: 0, y: -100 } : { x: 100, y: 0 }}
-          bodyType="athletic"
-          skinColor="#E5C298"
-          hairColor={S1_DARK}
-          hairStyle="fade"
-          shirtColor={S1_BG}
-          jacketColor={S1_OLIVE}
-        />
-      </g>
-
-      {/* Psychological Callouts & Comic Panels */}
-      <g transform={`translate(0, ${interpolate(filterReveal, [0, 1], [100, 0])})`} opacity={filterReveal}>
-        
-        {/* Callout 1: Cocktail Party Effect */}
-        <g transform="translate(100, 1300)">
-          <rect x="0" y="0" width="380" height="110" rx="12" fill={S1_DARK} stroke={S1_OCHRE} strokeWidth="6" />
-          <text x="190" y="45" fontFamily="Impact, sans-serif" fontSize="32" fill={S1_OCHRE} textAnchor="middle">COCKTAIL PARTY</text>
-          <text x="190" y="85" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="28" fill={S1_BG} textAnchor="middle">EFFECT ACTIVE</text>
-          {/* Arrow pointing to character */}
-          <path d="M 380 55 L 460 55 L 440 35 M 460 55 L 440 75" fill="none" stroke={S1_OCHRE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+      {/* FUTURISTIC CURVED WINDOW */}
+      <g transform="translate(0, -50)">
+        <path d="M 240 200 Q 540 100 840 200 L 880 800 Q 540 950 200 800 Z" fill="#020617" stroke={INK} strokeWidth="6" />
+        {/* Stars in window */}
+        <g opacity={starTwinkle}>
+          <circle cx="300" cy="300" r="3" fill="#FBBF24" />
+          <circle cx="450" cy="250" r="4" fill="#38BDF8" />
+          <circle cx="700" cy="350" r="2" fill="#FFF" />
+          <circle cx="800" cy="600" r="3" fill="#FBBF24" />
+          <circle cx="350" cy="650" r="4" fill="#38BDF8" />
+          <circle cx="550" cy="400" r="5" fill="#FFF" opacity="0.8" />
         </g>
-
-        {/* Callout 2: Signal Filtering */}
-        <g transform="translate(720, 1000)">
-          <path d="M0,20 L320,0 L340,80 L20,100 Z" fill={S1_OCHRE} />
-          <text x="170" y="65" fontFamily="Impact, sans-serif" fontSize="42" fill={S1_DARK} textAnchor="middle" transform="rotate(-3, 170, 65)">SIGNAL FILTERING</text>
-          {/* Target Reticle */}
-          <circle cx="300" cy="50" r="20" fill="none" stroke={S1_DARK} strokeWidth="4" strokeDasharray="6 4" transform={`rotate(${safeT*100} 300 50)`} />
-          <circle cx="300" cy="50" r="4" fill={S1_DARK} />
-        </g>
-
+        {/* Two Suns */}
+        <circle cx="650" cy="450" r="40" fill="#FBBF24" opacity="0.9" />
+        <circle cx="720" cy="500" r="25" fill="#38BDF8" opacity="0.8" />
+        {/* Window Panes */}
+        <path d="M 540 150 L 540 875" stroke={INK} strokeWidth="5" opacity="0.8" />
+        <path d="M 220 500 Q 540 600 860 500" stroke={INK} strokeWidth="5" opacity="0.8" />
       </g>
 
-      {/* Foreground Comic Border Overlay */}
-      <rect x="40" y="440" width="1000" height="1300" fill="none" stroke={S1_DARK} strokeWidth="16" />
-      <rect x="52" y="452" width="976" height="1276" fill="none" stroke={S1_BG} strokeWidth="4" />
+      {/* ALIEN CHALKBOARD (Left) */}
+      <g transform="translate(40, 450)">
+        <rect x="0" y="0" width="220" height="350" rx="15" fill="#0F172A" stroke={INK} strokeWidth="5" />
+        <rect x="10" y="10" width="200" height="330" rx="10" fill="none" stroke="#38BDF8" strokeWidth="2" opacity="0.5" />
+        {/* Glowing Math */}
+        <path d="M 40 60 Q 80 40 120 80 T 180 60" fill="none" stroke="#FBBF24" strokeWidth="3" />
+        <path d="M 50 120 L 150 120 M 100 90 L 100 150" fill="none" stroke="#38BDF8" strokeWidth="3" />
+        <circle cx="100" cy="220" r="30" fill="none" stroke="#FBBF24" strokeWidth="3" strokeDasharray="5,5" />
+        <circle cx="100" cy="220" r="10" fill="#38BDF8" />
+      </g>
+
+      {/* STAR ROUTE CHARTS (Right) */}
+      <g transform="translate(820, 450)">
+        <rect x="0" y="0" width="220" height="300" rx="15" fill="#0F172A" stroke={INK} strokeWidth="5" />
+        <path d="M 30 50 L 100 120 L 180 80 L 150 200 L 60 250 Z" fill="none" stroke="#38BDF8" strokeWidth="3" strokeDasharray="6,4" />
+        <circle cx="30" cy="50" r="6" fill="#FBBF24" />
+        <circle cx="100" cy="120" r="8" fill="#FBBF24" />
+        <circle cx="180" cy="80" r="5" fill="#FBBF24" />
+        <circle cx="150" cy="200" r="7" fill="#FBBF24" />
+        <circle cx="60" cy="250" r="9" fill="#FBBF24" />
+      </g>
+
+      {/* GROUND PLANE */}
+      <rect x="0" y="1360" width="1080" height="740" fill="url(#S1_floorGrad)" />
+      
+      {/* Perspective Grid Floor */}
+      <g opacity="0.4">
+        {/* Radiating lines */}
+        {[...Array(11)].map((_, i) => (
+          <line key={`v-${i}`} x1="540" y1="1360" x2={i * 216 - 540} y2="2100" stroke="#38BDF8" strokeWidth="3" />
+        ))}
+        {/* Horizontal perspective lines */}
+        {[0, 40, 100, 180, 280, 400, 550, 740].map((yOffset, i) => (
+          <line key={`h-${i}`} x1="0" y1={1360 + yOffset} x2="1080" y2={1360 + yOffset} stroke="#38BDF8" strokeWidth="3" />
+        ))}
+      </g>
+      
+      {/* Horizon Line */}
+      <line x1="0" y1="1360" x2="1080" y2="1360" stroke={INK} strokeWidth="6" />
+
+      {/* CENTER HOLOGRAPHIC PROJECTOR */}
+      <g transform="translate(540, 1360)">
+        {/* Projector Base */}
+        <path d="M -120 0 L 120 0 L 80 -40 L -80 -40 Z" fill="#475569" stroke={INK} strokeWidth="5" />
+        <path d="M -60 -40 L 60 -40 L 40 -60 L -40 -60 Z" fill="#94A3B8" stroke={INK} strokeWidth="4" />
+        <ellipse cx="0" cy="-60" rx="40" ry="10" fill="#38BDF8" opacity="0.8" />
+        
+        {/* Light Beam */}
+        <polygon points="-40,-60 40,-60 250,-500 -250,-500" fill="url(#S1_holoGlow)" opacity="0.5" />
+      </g>
+
+      {/* MASSIVE 3D MILKY WAY HOLOGRAM */}
+      <g transform={`translate(540, 900) rotate(${holoRotate}) scale(${1 + holoPulse * 0.05})`}>
+        <ellipse cx="0" cy="0" rx="350" ry="100" fill="none" stroke="#38BDF8" strokeWidth="4" opacity="0.6" />
+        <ellipse cx="0" cy="0" rx="250" ry="70" fill="none" stroke="#FBBF24" strokeWidth="3" opacity="0.8" />
+        <ellipse cx="0" cy="0" rx="150" ry="40" fill="none" stroke="#38BDF8" strokeWidth="5" opacity="0.9" />
+        <circle cx="0" cy="0" r="30" fill="#FBBF24" filter="blur(4px)" />
+        
+        {/* Galaxy Nodes */}
+        <circle cx="-250" cy="-20" r="12" fill="#38BDF8" />
+        <circle cx="180" cy="40" r="15" fill="#FBBF24" />
+        <circle cx="80" cy="-60" r="8" fill="#FFF" />
+        <circle cx="-120" cy="50" r="10" fill="#FFF" />
+      </g>
+
+      {/* HOVERING GLOWING ORBS */}
+      <g transform={`translate(200, ${700 + orb1Y})`}>
+        <circle cx="0" cy="0" r="40" fill="url(#S1_goldAura)" />
+        <circle cx="0" cy="0" r="15" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+      </g>
+      <g transform={`translate(880, ${600 + orb2Y})`}>
+        <circle cx="0" cy="0" r="35" fill="url(#S1_holoGlow)" />
+        <circle cx="0" cy="0" r="12" fill="#38BDF8" stroke={INK} strokeWidth="3" />
+      </g>
+
+      {/* CHARACTER SHADOWS */}
+      <ellipse cx="320" cy="1360" rx="80" ry="20" fill="rgba(20,14,11,0.4)" />
+      <ellipse cx="760" cy="1360" rx="80" ry="20" fill="rgba(20,14,11,0.4)" />
+
+      {/* CHARACTERS */}
+      <FrontCartoonPuppet 
+        character={CAST.teacher} 
+        x={320} 
+        y={1360} 
+        scale={1.02} 
+        facing={1} 
+        frame={localFrame} 
+        fps={fps} 
+        posture="standing" 
+        expression="happy" 
+        leftArm="point_up" 
+        rightArm="hips" 
+        leftHeld="none" 
+        rightHeld="none" 
+        talking={true} 
+        emote="none" 
+      />
+      
+      <FrontCartoonPuppet 
+        character={CAST.hero} 
+        x={760} 
+        y={1360} 
+        scale={1.02} 
+        facing={-1} 
+        frame={localFrame} 
+        fps={fps} 
+        posture="standing" 
+        expression="shocked" 
+        leftArm="down" 
+        rightArm="head_scratch" 
+        leftHeld="none" 
+        rightHeld="none" 
+        talking={false} 
+        emote="shock_lines" 
+      />
+
+      {/* FOREGROUND FLOATING DESKS */}
+      <g transform={`translate(150, ${1550 + floatDesk1})`}>
+        {/* Shadow */}
+        <ellipse cx="0" cy={100 - floatDesk1} rx="120" ry="25" fill="rgba(20,14,11,0.5)" />
+        {/* Desk Body */}
+        <path d="M -100 0 L 100 0 L 140 60 L -140 60 Z" fill="#64748B" stroke={INK} strokeWidth="5" />
+        <path d="M -140 60 L 140 60 L 120 100 L -120 100 Z" fill="#475569" stroke={INK} strokeWidth="5" />
+        {/* Glowing Edge */}
+        <line x1="-130" y1="60" x2="130" y2="60" stroke="#38BDF8" strokeWidth="4" opacity="0.8" />
+        {/* Holographic Screen on Desk */}
+        <rect x="-60" y="-80" width="120" height="70" rx="5" fill="#38BDF8" opacity="0.3" stroke="#38BDF8" strokeWidth="2" />
+      </g>
+
+      <g transform={`translate(930, ${1600 + floatDesk2})`}>
+        {/* Shadow */}
+        <ellipse cx="0" cy={100 - floatDesk2} rx="140" ry="30" fill="rgba(20,14,11,0.5)" />
+        {/* Desk Body */}
+        <path d="M -120 0 L 120 0 L 160 70 L -160 70 Z" fill="#64748B" stroke={INK} strokeWidth="5" />
+        <path d="M -160 70 L 160 70 L 140 110 L -140 110 Z" fill="#475569" stroke={INK} strokeWidth="5" />
+        {/* Glowing Edge */}
+        <line x1="-150" y1="70" x2="150" y2="70" stroke="#FBBF24" strokeWidth="4" opacity="0.8" />
+        {/* Holographic Screen on Desk */}
+        <rect x="-70" y="-90" width="140" height="80" rx="5" fill="#FBBF24" opacity="0.3" stroke="#FBBF24" strokeWidth="2" />
+      </g>
+
     </g>
   );
 };
 
 // ================= SCENE 2 =================
 const Scene2 = ({ localFrame, fps, durationFrames, progress, t }) => {
-  // Timing & Springs
-  const bubbleTrigger = 0.2;
-  const snapTrigger = 0.5;
-  
-  const bubbleScale = spring({
-    frame: localFrame - bubbleTrigger * durationFrames,
-    fps,
-    config: { tension: 180, damping: 12 }
-  });
-
-  const snapSpring = spring({
-    frame: localFrame - snapTrigger * durationFrames,
-    fps,
-    config: { tension: 250, damping: 15 }
-  });
-
-  const floatY = Math.sin(t * 3) * 15;
-  const lampSwing = Math.sin(t * 2) * 5;
-
-  // Colors
-  const cBg = "#F4F6EE";
-  const cOlive = "#4D7C0F";
-  const cOchre = "#CA8A04";
-  const cDark = "#292524";
+  // Animations
+  const slowPulse = Math.sin(t * 1.5) * 0.5 + 0.5;
+  const fastPulse = Math.sin(t * 4) * 0.5 + 0.5;
+  const floatY = Math.sin(t * 2) * 8;
+  const telescopeWobble = Math.sin(t * 0.8) * 1.5;
+  const earthRotate = (t * 15) % 360;
 
   return (
-    <g>
+    <g id="scene2">
       <defs>
-        <linearGradient id="S2_lightCone" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={cOchre} stopOpacity="0.6" />
-          <stop offset="100%" stopColor={cOchre} stopOpacity="0.0" />
+        {/* Sky Gradient */}
+        <linearGradient id="s2_sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#0B0914" />
+          <stop offset="50%" stopColor="#1E1B4B" />
+          <stop offset="100%" stopColor="#312E81" />
         </linearGradient>
-        <pattern id="S2_halftone" width="10" height="10" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="1.5" fill={cDark} opacity="0.1" />
-        </pattern>
-        <filter id="S2_dropShadow" x="-20%" y="-20%" width="150%" height="150%">
-          <feDropShadow dx="8" dy="8" stdDeviation="0" floodColor={cDark} floodOpacity="1" />
-        </filter>
+
+        {/* Floor Obsidian Gradient */}
+        <linearGradient id="s2_floor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#16143A" />
+          <stop offset="100%" stopColor="#0A091A" />
+        </linearGradient>
+
+        {/* Hologram Glow */}
+        <radialGradient id="s2_holo_glow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.8" />
+          <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.3" />
+          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+        </radialGradient>
+
+        {/* Backlit Focal Aura */}
+        <radialGradient id="s2_aura" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.25" />
+          <stop offset="100%" stopColor="#1E1B4B" stopOpacity="0" />
+        </radialGradient>
+
+        {/* Brass Gradient */}
+        <linearGradient id="s2_brass" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FBBF24" />
+          <stop offset="50%" stopColor="#B45309" />
+          <stop offset="100%" stopColor="#78350F" />
+        </linearGradient>
       </defs>
 
-      {/* Background & Overscan */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill={cBg} />
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#S2_halftone)" />
-
-      {/* Graphic Novel Angled Ribbons */}
-      <polygon points="-100,600 1200,400 1200,500 -100,700" fill={cOlive} opacity="0.2" />
-      <polygon points="-100,1400 1200,1200 1200,1250 -100,1450" fill={cOchre} opacity="0.2" />
-
-      {/* Dramatic Overhead Lighting (Pendant Lamp) */}
-      <g transform={`translate(${540}, ${350}) rotate(${lampSwing})`}>
-        {/* Wire */}
-        <line x1="0" y1="-500" x2="0" y2="0" stroke={cDark} strokeWidth="8" />
-        {/* Lamp Shade */}
-        <path d="M-60,0 L60,0 L120,80 L-120,80 Z" fill={cDark} />
-        <path d="M-120,80 L120,80 L100,100 L-100,100 Z" fill={cOlive} />
-        {/* Light Cone */}
-        <polygon points="0,100 -450,1400 450,1400" fill="url(#S2_lightCone)" style={{ mixBlendMode: 'multiply' }} />
-      </g>
-
-      {/* Low Angle Table (Heroic Perspective) */}
-      <polygon points="-100,1500 1180,1500 1280,1920 -200,1920" fill={cDark} />
-      <polygon points="-100,1500 1180,1500 1150,1540 -70,1540" fill={cOlive} />
-
-      {/* Characters */}
-      {/* Speaker (Left) */}
-      <g transform={`translate(280, 1350)`}>
-        <g transform={`translate(0, ${floatY * 0.5}) scale(1.8)`}>
-          <path d="M-40,100 C-40,30 40,30 40,100 Z" fill={cOlive} stroke={cDark} strokeWidth="3" />
-          <circle cx="0" cy="0" r="35" fill="#E2C5A9" stroke={cDark} strokeWidth="3" />
-          <circle cx="-12" cy="-5" r="4" fill={cDark} />
-          <circle cx="12" cy="-5" r="4" fill={cDark} />
-          {progress > bubbleTrigger ? (
-            <ellipse cx="0" cy="15" rx="8" ry="12" fill={cDark} />
-          ) : (
-            <path d="M-10,15 Q0,20 10,15" fill="none" stroke={cDark} strokeWidth="3" strokeLinecap="round" />
-          )}
-        </g>
-      </g>
-
-      {/* John (Right) - Snaps to attention */}
-      <g transform={`translate(800, 1350)`}>
-        {/* Radar / Attention Rings */}
-        {snapSpring > 0.01 && (
-          <g transform={`translate(0, -350)`}>
-            <circle cx="0" cy="0" r={50 + snapSpring * 150} fill="none" stroke={cOchre} strokeWidth={8 * (1 - snapSpring)} opacity={1 - snapSpring} />
-            <circle cx="0" cy="0" r={50 + snapSpring * 250} fill="none" stroke={cOchre} strokeWidth={4 * (1 - snapSpring)} opacity={1 - snapSpring} />
-          </g>
-        )}
-        
-        <g transform={`translate(0, ${-snapSpring * 40 + floatY * 0.8}) scale(${1.8 + snapSpring * 0.15})`}>
-          <path d="M-40,100 C-40,30 40,30 40,100 Z" fill={cOchre} stroke={cDark} strokeWidth="3" />
-          <circle cx="0" cy="0" r="35" fill="#D4A373" stroke={cDark} strokeWidth="3" />
-          <circle cx="-12" cy="-5" r={progress > snapTrigger ? 6 : 4} fill={cDark} />
-          <circle cx="12" cy="-5" r={progress > snapTrigger ? 6 : 4} fill={cDark} />
-          {progress > snapTrigger ? (
-            <circle cx="0" cy="15" r="10" fill={cDark} />
-          ) : (
-            <path d="M-10,15 Q0,20 10,15" fill="none" stroke={cDark} strokeWidth="3" strokeLinecap="round" />
-          )}
-        </g>
-        
-        {/* Psychological Callout Arrow */}
-        <g transform={`translate(150, ${-400 - snapSpring * 20}) scale(${snapSpring})`} filter="url(#S2_dropShadow)">
-          <path d="M0,0 L-60,40 L-20,50 L-30,100 L20,60 L-10,50 Z" fill={cOchre} stroke={cDark} strokeWidth="4" />
-          <rect x="10" y="-40" width="220" height="70" rx="8" fill={cBg} stroke={cDark} strokeWidth="5" />
-          <text x="120" y="5" fontFamily="Bangers, sans-serif" fontSize="32" fill={cDark} textAnchor="middle" fontWeight="bold">
-            FOCUS SNAP!
-          </text>
-        </g>
-      </g>
-
-      {/* Kinetic Speech Bubble */}
-      <g transform={`translate(450, 750) scale(${bubbleScale})`} filter="url(#S2_dropShadow)">
-        <path d="M-250,-100 L250,-100 L250,80 L-150,80 L-200,160 L-180,80 L-250,80 Z" fill="#FFFFFF" stroke={cDark} strokeWidth="6" />
-        <text x="0" y="-20" fontFamily="Bangers, sans-serif" fontSize="42" fill={cDark} textAnchor="middle">
-          "DO YOU AGREE,
-        </text>
-        <text x="0" y="40" fontFamily="Bangers, sans-serif" fontSize="58" fill={cOlive} textAnchor="middle" fontWeight="bold">
-          JOHN?"
-        </text>
-        {/* Highlight Box over 'JOHN' */}
-        {snapSpring > 0.1 && (
-          <rect x="-80" y="-10" width="160" height="60" fill="none" stroke={cOchre} strokeWidth="6" strokeDasharray="10 5" />
-        )}
-      </g>
-
-      {/* Soundwave Bars connecting them */}
-      <g transform="translate(480, 1100)">
-        {[0, 1, 2, 3, 4].map(i => {
-          const waveDelay = bubbleTrigger + i * 0.05;
-          const waveActive = progress > waveDelay ? 1 : 0;
-          const h = waveActive * (20 + Math.sin(t * 10 + i) * 30);
+      {/* BACKGROUND SKY & STARS */}
+      <rect x="0" y="-180" width="1080" height="1550" fill="url(#s2_sky)" />
+      
+      {/* Twinkling Stars */}
+      <g>
+        {[...Array(60)].map((_, i) => {
+          const x = (Math.sin(i * 73.1) * 0.5 + 0.5) * 1080;
+          const y = (Math.cos(i * 41.3) * 0.5 + 0.5) * 1200 - 100;
+          const r = (Math.sin(i * 11.7) * 0.5 + 0.5) * 3 + 1;
+          const twinkle = Math.sin(t * (2 + i % 3) + i) * 0.5 + 0.5;
           return (
-            <rect 
-              key={i}
-              x={i * 30} 
-              y={-h/2} 
-              width="15" 
-              height={h} 
-              fill={cDark} 
-              rx="7.5"
-              opacity={waveActive ? 0.8 : 0}
-            />
+            <circle key={i} cx={x} cy={y} r={r} fill="#38BDF8" opacity={0.3 + twinkle * 0.7} />
           );
         })}
       </g>
 
+      {/* OBSERVATORY DOME ARCHITECTURE */}
+      <path 
+        d="M 0 -180 L 200 -180 C 250 400 150 900 0 1370 Z" 
+        fill="#110F2A" stroke={INK} strokeWidth="5" 
+      />
+      <path 
+        d="M 1080 -180 L 880 -180 C 830 400 930 900 1080 1370 Z" 
+        fill="#110F2A" stroke={INK} strokeWidth="5" 
+      />
+      {/* Dome Ribs & Details */}
+      <path d="M 200 -180 C 250 400 150 900 0 1370" fill="none" stroke="#FBBF24" strokeWidth="8" opacity="0.6" />
+      <path d="M 880 -180 C 830 400 930 900 1080 1370" fill="none" stroke="#FBBF24" strokeWidth="8" opacity="0.6" />
+
+      {/* Focal Aura */}
+      <rect x="140" y="300" width="800" height="1070" fill="url(#s2_aura)" />
+
+      {/* GIANT BRASS TELESCOPE */}
+      <g transform={`translate(540, 1100) rotate(${-35 + telescopeWobble})`}>
+        {/* Base Mount */}
+        <path d="M -60 0 L 60 0 L 80 300 L -80 300 Z" fill="url(#s2_brass)" stroke={INK} strokeWidth="5" />
+        {/* Main Barrel */}
+        <rect x="-70" y="-600" width="140" height="600" fill="#1E1B4B" stroke={INK} strokeWidth="5" />
+        <rect x="-80" y="-650" width="160" height="50" fill="url(#s2_brass)" stroke={INK} strokeWidth="5" />
+        <rect x="-90" y="-750" width="180" height="100" fill="#110F2A" stroke={INK} strokeWidth="5" />
+        {/* Lens Glow */}
+        <ellipse cx="0" cy="-750" rx="90" ry="20" fill="#38BDF8" opacity={0.6 + slowPulse * 0.4} />
+        {/* Neon Accents */}
+        <line x1="-50" y1="-100" x2="-50" y2="-550" stroke="#38BDF8" strokeWidth="6" opacity="0.8" />
+        <line x1="50" y1="-100" x2="50" y2="-550" stroke="#38BDF8" strokeWidth="6" opacity="0.8" />
+      </g>
+
+      {/* GROUND PLANE (y=1370 to 2100) */}
+      <g id="s2_ground">
+        {/* Base Floor */}
+        <rect x="0" y="1370" width="1080" height="730" fill="url(#s2_floor)" />
+        {/* Horizon Line / Baseboard */}
+        <line x1="0" y1="1370" x2="1080" y2="1370" stroke={INK} strokeWidth="6" />
+        
+        {/* Perspective Grid (Obsidian Tiles) */}
+        <g stroke="#312E81" strokeWidth="3" opacity="0.5">
+          <line x1="0" y1="1420" x2="1080" y2="1420" />
+          <line x1="0" y1="1500" x2="1080" y2="1500" />
+          <line x1="0" y1="1620" x2="1080" y2="1620" />
+          <line x1="0" y1="1800" x2="1080" y2="1800" />
+          
+          <line x1="540" y1="1370" x2="540" y2="2100" />
+          <line x1="540" y1="1370" x2="100" y2="2100" />
+          <line x1="540" y1="1370" x2="980" y2="2100" />
+          <line x1="540" y1="1370" x2="-300" y2="2100" />
+          <line x1="540" y1="1370" x2="1380" y2="2100" />
+        </g>
+
+        {/* Floor Star Reflections */}
+        <g opacity="0.15">
+          {[...Array(20)].map((_, i) => {
+            const x = (Math.sin(i * 33.1) * 0.5 + 0.5) * 1080;
+            const y = 1370 + (Math.cos(i * 21.3) * 0.5 + 0.5) * 400;
+            return <circle key={`ref_${i}`} cx={x} cy={y} r="2" fill="#38BDF8" />;
+          })}
+        </g>
+      </g>
+
+      {/* MIDGROUND CONSOLE & HOLOGRAM */}
+      <g transform="translate(540, 1380)">
+        {/* Console Shadow */}
+        <ellipse cx="0" cy="20" rx="120" ry="25" fill="rgba(20,14,11,0.4)" />
+        {/* Console Base */}
+        <path d="M -80 0 L 80 0 L 100 -120 L -100 -120 Z" fill="#1E1B4B" stroke={INK} strokeWidth="5" />
+        <rect x="-110" y="-140" width="220" height="20" fill="url(#s2_brass)" stroke={INK} strokeWidth="5" />
+        {/* Control Panels */}
+        <rect x="-80" y="-110" width="40" height="20" fill="#312E81" stroke={INK} strokeWidth="3" />
+        <circle cx="-60" cy="-100" r="5" fill="#38BDF8" opacity={fastPulse} />
+        <rect x="40" y="-110" width="40" height="20" fill="#312E81" stroke={INK} strokeWidth="3" />
+        <circle cx="60" cy="-100" r="5" fill="#FBBF24" opacity={slowPulse} />
+        
+        {/* Hologram Projector */}
+        <ellipse cx="0" cy="-140" rx="40" ry="10" fill="#110F2A" stroke={INK} strokeWidth="4" />
+        <ellipse cx="0" cy="-140" rx="30" ry="5" fill="#38BDF8" opacity="0.8" />
+        
+        {/* Holographic Earth */}
+        <g transform={`translate(0, ${-240 + floatY})`}>
+          <circle cx="0" cy="0" r="120" fill="url(#s2_holo_glow)" />
+          <circle cx="0" cy="0" r="60" fill="#1E3A8A" stroke="#38BDF8" strokeWidth="3" opacity="0.9" />
+          {/* Continents (Simplified, rotating) */}
+          <g transform={`rotate(${earthRotate})`}>
+            <path d="M -20 -30 C 10 -40 30 -10 10 20 C -10 40 -40 10 -20 -30 Z" fill="#10B981" opacity="0.8" />
+            <path d="M 20 10 C 40 0 50 30 30 40 C 10 50 0 30 20 10 Z" fill="#10B981" opacity="0.8" />
+          </g>
+          {/* Scanlines */}
+          <line x1="-50" y1="-20" x2="50" y2="-20" stroke="#38BDF8" strokeWidth="2" opacity={0.3 + fastPulse * 0.3} />
+          <line x1="-55" y1="0" x2="55" y2="0" stroke="#38BDF8" strokeWidth="2" opacity={0.3 + fastPulse * 0.3} />
+          <line x1="-50" y1="20" x2="50" y2="20" stroke="#38BDF8" strokeWidth="2" opacity={0.3 + fastPulse * 0.3} />
+        </g>
+      </g>
+
+      {/* CHARACTERS & SHADOWS */}
+      {/* Hero Shadow */}
+      <ellipse cx={320} cy={1370} rx={60} ry={15} fill="rgba(20,14,11,0.4)" />
+      <FrontCartoonPuppet 
+        character={CAST.hero} 
+        x={320} 
+        y={1370} 
+        scale={1.02} 
+        facing={1} 
+        frame={localFrame} 
+        fps={fps} 
+        posture="standing" 
+        expression="shocked" 
+        leftArm="point_out" 
+        rightArm="chest" 
+        leftHeld="none" 
+        rightHeld="none" 
+        talking={false} 
+        emote="question" 
+      />
+
+      {/* Classmate Shadow */}
+      <ellipse cx={760} cy={1370} rx={60} ry={15} fill="rgba(20,14,11,0.4)" />
+      <FrontCartoonPuppet 
+        character={CAST.classmate_1} 
+        x={760} 
+        y={1370} 
+        scale={1.02} 
+        facing={-1} 
+        frame={localFrame} 
+        fps={fps} 
+        posture="standing" 
+        expression="happy" 
+        leftArm="raise" 
+        rightArm="down" 
+        leftHeld="none" 
+        rightHeld="none" 
+        talking={false} 
+        emote="none" 
+      />
+
+      {/* FOREGROUND OVERLAY / VIGNETTE */}
+      <rect x="0" y="-180" width="1080" height="2280" fill="none" stroke="#0B0914" strokeWidth="40" opacity="0.5" />
     </g>
   );
 };
 
 // ================= SCENE 3 =================
 const Scene3 = ({ localFrame, fps, durationFrames, progress, t }) => {
-  // Colors assigned: Sage Olive & Ochre (#F4F6EE, #4D7C0F, #CA8A04, #292524)
-  const S3_COLORS = {
-    bg: "#F4F6EE",
-    olive: "#4D7C0F",
-    ochre: "#CA8A04",
-    dark: "#292524",
-  };
+  // Animation calculations
+  const screenFlicker = 0.8 + Math.sin(t * 12) * 0.1;
+  const dataStreamOffset = (t * 60) % 200;
+  const zzzFloat1 = (t * 30) % 60;
+  const zzzFloat2 = ((t * 30) + 30) % 60;
+  const chairBob1 = Math.sin(t * 2.5) * 12;
+  const chairBob2 = Math.cos(t * 2.2) * 15;
+  const chairBob3 = Math.sin(t * 2.8 + 1) * 10;
 
-  // Ensure frame, fps, and t are finite numbers to prevent Remotion spring/SVG NaN errors
-  const currentFps = Number.isFinite(fps) && fps > 0 ? fps : 30;
-  const currentFrame = Number.isFinite(localFrame) 
-    ? localFrame 
-    : (Number.isFinite(t) ? Math.floor(t * currentFps) : 0);
-  const safeT = Number.isFinite(t) ? t : currentFrame / currentFps;
-
-  // Kinematic springs and interpolations
-  const entranceSpring = spring({ frame: currentFrame, fps: currentFps, config: { damping: 14, stiffness: 100 } });
-  const alertSpring = spring({ frame: currentFrame - 15, fps: currentFps, config: { damping: 10, stiffness: 120 } });
-  const calloutSpring = spring({ frame: currentFrame - 30, fps: currentFps, config: { damping: 12, stiffness: 90 } });
-
-  // Continuous motions
-  const lampSwing = Math.sin(safeT * 1.5) * 3;
-  const pulse = Math.sin(safeT * 6) * 0.5 + 0.5;
-  const ring1Scale = (safeT * 1.5) % 1;
-  const ring2Scale = (safeT * 1.5 + 0.33) % 1;
-  const ring3Scale = (safeT * 1.5 + 0.66) % 1;
-
-  // Low-angle perspective calculations
-  const floorY = 1400 + entranceSpring * 50;
-  
   return (
-    <g>
+    <g id="Scene3_Observatory">
       <defs>
-        {/* Halftone Pattern */}
-        <pattern id="s3_halftone" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="1.5" fill={S3_COLORS.dark} opacity="0.15" />
-          <circle cx="8" cy="8" r="1.5" fill={S3_COLORS.dark} opacity="0.15" />
-        </pattern>
+        {/* Screen Glow Gradient */}
+        <radialGradient id="s3_screenGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.8" />
+          <stop offset="70%" stopColor="#312E81" stopOpacity="0.4" />
+          <stop offset="100%" stopColor="#1E1B4B" stopOpacity="0" />
+        </radialGradient>
 
-        {/* Dramatic Warm Overhead Lamp Gradient */}
-        <linearGradient id="s3_cone_grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={S3_COLORS.ochre} stopOpacity="0.8" />
-          <stop offset="40%" stopColor={S3_COLORS.ochre} stopOpacity="0.3" />
-          <stop offset="100%" stopColor={S3_COLORS.ochre} stopOpacity="0" />
+        {/* Data Stream Gradient */}
+        <linearGradient id="s3_dataStream" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0" />
+          <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.8" />
+          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
         </linearGradient>
 
-        <radialGradient id="s3_vignette" cx="50%" cy="50%" r="75%">
-          <stop offset="40%" stopColor={S3_COLORS.dark} stopOpacity="0" />
-          <stop offset="100%" stopColor={S3_COLORS.dark} stopOpacity="0.8" />
-        </radialGradient>
+        {/* Metallic Floor Grating Pattern */}
+        <pattern id="s3_grating" width="80" height="80" patternUnits="userSpaceOnUse">
+          <rect width="80" height="80" fill="#1E1B4B" />
+          <path d="M0,40 L80,40 M40,0 L40,80" stroke="#312E81" strokeWidth="4" />
+          <circle cx="40" cy="40" r="6" fill="#38BDF8" opacity="0.6" />
+          <path d="M0,0 L80,80 M80,0 L0,80" stroke="#1E1B4B" strokeWidth="2" opacity="0.5" />
+        </pattern>
+
+        {/* Under-floor Glow Gradient */}
+        <linearGradient id="s3_floorGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.5" />
+          <stop offset="100%" stopColor="#1E1B4B" stopOpacity="0.1" />
+        </linearGradient>
       </defs>
 
-      {/* Background Overscan */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill={S3_COLORS.bg} />
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s3_halftone)" />
+      {/* BACKGROUND WALL */}
+      <rect x="-100" y="-180" width="1280" height="1530" fill="#1E1B4B" />
 
-      {/* Low Angle Architectural Elements (Tall Pillars) */}
-      <g transform={`translate(0, ${interpolate(entranceSpring, [0, 1], [100, 0])})`}>
-        <polygon points="-100,400 300,400 200,1920 -100,1920" fill={S3_COLORS.olive} opacity="0.2" />
-        <polygon points="1180,400 780,400 880,1920 1180,1920" fill={S3_COLORS.olive} opacity="0.2" />
-        
-        {/* Floor */}
-        <polygon points={`-180,1920 1260,1920 900,${floorY} 180,${floorY}`} fill={S3_COLORS.dark} opacity="0.1" />
+      {/* GLOWING DATA STREAMS (WALL) */}
+      <g opacity="0.6">
+        <line x1="150" y1="-180" x2="150" y2="1350" stroke="url(#s3_dataStream)" strokeWidth="8" strokeDasharray="100 100" strokeDashoffset={-dataStreamOffset} />
+        <line x1="930" y1="-180" x2="930" y2="1350" stroke="url(#s3_dataStream)" strokeWidth="12" strokeDasharray="150 150" strokeDashoffset={-dataStreamOffset * 1.5} />
+        <line x1="1050" y1="-180" x2="1050" y2="1350" stroke="url(#s3_dataStream)" strokeWidth="6" strokeDasharray="80 120" strokeDashoffset={-dataStreamOffset * 0.8} />
       </g>
 
-      {/* Dramatic Overhead Pendant Lamp */}
-      <g transform={`translate(540, 420) rotate(${lampSwing})`}>
-        {/* Wire */}
-        <line x1="0" y1="-420" x2="0" y2="0" stroke={S3_COLORS.dark} strokeWidth="6" />
-        {/* Lamp Shade */}
-        <path d="M -60 60 L -30 0 L 30 0 L 60 60 Z" fill={S3_COLORS.dark} />
-        {/* Bulb Glow */}
-        <circle cx="0" cy="65" r="15" fill={S3_COLORS.ochre} opacity={0.8 + pulse * 0.2} />
-        {/* Light Cone */}
-        <polygon points="0,65 -450,1400 450,1400" fill="url(#s3_cone_grad)" style={{ mixBlendMode: "screen" }} />
-      </g>
-
-      {/* Main Character (Heroic Low Angle Scale) */}
-      <g transform={`translate(540, 1450) scale(${interpolate(entranceSpring, [0, 1], [1.5, 1.8])})`}>
-        <FrontCartoonPuppet 
-          emotion={alertSpring > 0.5 ? "surprised" : "neutral"}
-          skinColor="#E8C396"
-          shirtColor={S3_COLORS.olive}
-          eyeLook="center"
-        />
-      </g>
-
-      {/* Vital Alert System - Psychological Visuals */}
-      <g transform={`translate(540, 920)`}>
-        {/* Radar / Alert Rings radiating from head */}
-        <circle cx="0" cy="0" r={ring1Scale * 350} fill="none" stroke={S3_COLORS.ochre} strokeWidth="8" opacity={(1 - ring1Scale) * alertSpring} strokeDasharray="20 10" />
-        <circle cx="0" cy="0" r={ring2Scale * 350} fill="none" stroke={S3_COLORS.ochre} strokeWidth="6" opacity={(1 - ring2Scale) * alertSpring} />
-        <circle cx="0" cy="0" r={ring3Scale * 350} fill="none" stroke={S3_COLORS.ochre} strokeWidth="4" opacity={(1 - ring3Scale) * alertSpring} />
-        
-        {/* Exclamation / Alert Badge */}
-        <g transform={`scale(${alertSpring}) translate(160, -180)`}>
-          <polygon points="0,-40 40,40 -40,40" fill={S3_COLORS.ochre} />
-          <text x="0" y="25" fontFamily="Impact, sans-serif" fontSize="60" fill={S3_COLORS.dark} textAnchor="middle">!</text>
+      {/* LEFT SIDE MONITOR (TRAFFIC) */}
+      <g transform="translate(-40, 380)">
+        {/* Mount */}
+        <rect x="120" y="-50" width="30" height="50" fill="#312E81" stroke={INK} strokeWidth="5" />
+        {/* Screen Frame */}
+        <rect x="0" y="0" width="260" height="320" rx="15" fill="#1E1B4B" stroke={INK} strokeWidth="8" />
+        {/* Screen Content */}
+        <rect x="15" y="15" width="230" height="290" rx="8" fill="#312E81" />
+        {/* Traffic Cars */}
+        <g transform={`translate(${Math.sin(t) * 5}, 0)`}>
+          <rect x="40" y="180" width="100" height="40" rx="10" fill="#FBBF24" stroke={INK} strokeWidth="4" />
+          <circle cx="120" cy="200" r="8" fill="#ef4444" opacity={screenFlicker} />
+          <rect x="120" y="100" width="120" height="45" rx="10" fill="#38BDF8" stroke={INK} strokeWidth="4" />
+          <circle cx="140" cy="122" r="8" fill="#FBBF24" opacity={screenFlicker} />
+          <rect x="30" y="240" width="140" height="50" rx="12" fill="#1E1B4B" stroke={INK} strokeWidth="4" />
+          <circle cx="150" cy="265" r="8" fill="#ef4444" opacity={screenFlicker} />
         </g>
+        {/* Screen Glare */}
+        <path d="M 15 15 L 150 15 L 50 305 L 15 305 Z" fill="#ffffff" opacity="0.05" />
       </g>
 
-      {/* Graphic Novel Callout 1: VITAL ALERT */}
-      <g transform={`translate(${interpolate(calloutSpring, [0, 1], [-400, 80])}, 750) rotate(-4)`}>
-        <rect x="0" y="0" width="340" height="70" fill={S3_COLORS.dark} rx="8" />
-        <rect x="-5" y="-5" width="340" height="70" fill={S3_COLORS.ochre} rx="8" stroke={S3_COLORS.dark} strokeWidth="4" />
-        <text x="170" y="45" fontFamily="Bangers, Impact, sans-serif" fontSize="38" fill={S3_COLORS.dark} textAnchor="middle" letterSpacing="2">
-          VITAL ALERT SYSTEM
-        </text>
+      {/* RIGHT SIDE MONITOR (TRAFFIC) */}
+      <g transform="translate(860, 380)">
+        {/* Mount */}
+        <rect x="110" y="-50" width="30" height="50" fill="#312E81" stroke={INK} strokeWidth="5" />
+        {/* Screen Frame */}
+        <rect x="0" y="0" width="260" height="320" rx="15" fill="#1E1B4B" stroke={INK} strokeWidth="8" />
+        {/* Screen Content */}
+        <rect x="15" y="15" width="230" height="290" rx="8" fill="#312E81" />
+        {/* Traffic Cars */}
+        <g transform={`translate(${Math.cos(t) * 5}, 0)`}>
+          <rect x="50" y="120" width="110" height="45" rx="10" fill="#FBBF24" stroke={INK} strokeWidth="4" />
+          <circle cx="70" cy="142" r="8" fill="#FBBF24" opacity={screenFlicker} />
+          <rect x="20" y="200" width="130" height="50" rx="12" fill="#38BDF8" stroke={INK} strokeWidth="4" />
+          <circle cx="40" cy="225" r="8" fill="#ef4444" opacity={screenFlicker} />
+        </g>
+        {/* Screen Glare */}
+        <path d="M 15 15 L 150 15 L 50 305 L 15 305 Z" fill="#ffffff" opacity="0.05" />
       </g>
 
-      {/* Graphic Novel Callout 2: PERSONAL CUE */}
-      <g transform={`translate(${interpolate(calloutSpring, [0, 1], [1200, 620])}, 1150) rotate(3)`}>
-        <rect x="0" y="0" width="320" height="70" fill={S3_COLORS.dark} rx="8" />
-        <rect x="5" y="-5" width="320" height="70" fill={S3_COLORS.olive} rx="8" stroke={S3_COLORS.dark} strokeWidth="4" />
-        <text x="160" y="45" fontFamily="Bangers, Impact, sans-serif" fontSize="38" fill={S3_COLORS.bg} textAnchor="middle" letterSpacing="2">
-          IDENTITY ANCHOR
-        </text>
+      {/* CENTRAL MONITOR (SLEEPING HUMAN) */}
+      <g transform="translate(240, 220)">
+        {/* Mounts */}
+        <rect x="150" y="-80" width="40" height="80" fill="#312E81" stroke={INK} strokeWidth="6" />
+        <rect x="410" y="-80" width="40" height="80" fill="#312E81" stroke={INK} strokeWidth="6" />
+        
+        {/* Main Screen Frame */}
+        <rect x="0" y="0" width="600" height="420" rx="25" fill="#1E1B4B" stroke={INK} strokeWidth="10" />
+        
+        {/* Screen Background */}
+        <rect x="20" y="20" width="560" height="380" rx="15" fill="#312E81" />
+        <rect x="20" y="20" width="560" height="380" rx="15" fill="url(#s3_screenGlow)" opacity={screenFlicker} />
+        
+        {/* Sleeping Human Scene */}
+        <g transform="translate(60, 100)">
+          {/* Bed Frame */}
+          <rect x="40" y="180" width="380" height="60" rx="10" fill="#1E1B4B" stroke={INK} strokeWidth="5" />
+          <rect x="20" y="130" width="40" height="110" rx="8" fill="#1E1B4B" stroke={INK} strokeWidth="5" />
+          {/* Pillow */}
+          <rect x="70" y="140" width="90" height="50" rx="20" fill="#ffffff" stroke={INK} strokeWidth="5" />
+          {/* Human Head */}
+          <circle cx="115" cy="155" r="35" fill="#fca5a5" stroke={INK} strokeWidth="5" />
+          {/* Closed Eye */}
+          <path d="M 100 155 Q 115 165 130 155" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+          {/* Blanket */}
+          <path d="M 80 180 Q 150 120 250 160 Q 350 150 420 180 L 420 240 L 80 240 Z" fill="#FBBF24" stroke={INK} strokeWidth="5" />
+          {/* Zzz Animations */}
+          <text x="130" y={120 - zzzFloat1} fontSize="35" fontWeight="bold" fill="#38BDF8" opacity={1 - zzzFloat1 / 60}>Z</text>
+          <text x="160" y={90 - zzzFloat2} fontSize="25" fontWeight="bold" fill="#38BDF8" opacity={1 - zzzFloat2 / 60}>z</text>
+        </g>
+        
+        {/* Screen Glare */}
+        <path d="M 20 20 L 300 20 L 100 400 L 20 400 Z" fill="#ffffff" opacity="0.05" />
       </g>
 
-      {/* Vignette Overlay for Dramatic Lighting */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s3_vignette)" pointerEvents="none" />
+      {/* METALLIC CONTROL DESK (Behind Characters) */}
+      <g transform="translate(140, 950)">
+        {/* Desk Base */}
+        <path d="M 100 400 L 150 0 L 650 0 L 700 400 Z" fill="#312E81" stroke={INK} strokeWidth="8" />
+        {/* Desk Top Panel */}
+        <path d="M 130 40 L 160 10 L 640 10 L 670 40 Z" fill="#1E1B4B" stroke={INK} strokeWidth="5" />
+        
+        {/* Flashing Buttons */}
+        <circle cx="200" cy="25" r="12" fill={Math.sin(t * 8) > 0 ? "#ef4444" : "#7f1d1d"} stroke={INK} strokeWidth="3" />
+        <circle cx="240" cy="25" r="12" fill={Math.cos(t * 6) > 0 ? "#22c55e" : "#14532d"} stroke={INK} strokeWidth="3" />
+        <circle cx="280" cy="25" r="12" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+        
+        <rect x="450" y="15" width="120" height="20" rx="5" fill="#38BDF8" stroke={INK} strokeWidth="3" opacity={screenFlicker} />
+        
+        {/* Desk Glowing Lines */}
+        <line x1="180" y1="100" x2="620" y2="100" stroke="#38BDF8" strokeWidth="4" opacity="0.5" />
+        <line x1="160" y1="200" x2="640" y2="200" stroke="#38BDF8" strokeWidth="4" opacity="0.5" />
+      </g>
+
+      {/* FLOATING ALIEN CHAIRS (Behind Characters) */}
+      <g transform={`translate(220, ${1150 + chairBob1})`}>
+        <path d="M -50 0 C -50 -60 50 -60 50 0 C 50 30 -50 30 -50 0" fill="#FBBF24" stroke={INK} strokeWidth="6" />
+        <rect x="-15" y="0" width="30" height="60" rx="10" fill="#312E81" stroke={INK} strokeWidth="5" />
+        <circle cx="0" cy="70" r="15" fill="#38BDF8" opacity="0.8" />
+      </g>
+      <g transform={`translate(540, ${1120 + chairBob2})`}>
+        <path d="M -50 0 C -50 -60 50 -60 50 0 C 50 30 -50 30 -50 0" fill="#FBBF24" stroke={INK} strokeWidth="6" />
+        <rect x="-15" y="0" width="30" height="60" rx="10" fill="#312E81" stroke={INK} strokeWidth="5" />
+        <circle cx="0" cy="70" r="15" fill="#38BDF8" opacity="0.8" />
+      </g>
+      <g transform={`translate(860, ${1160 + chairBob3})`}>
+        <path d="M -50 0 C -50 -60 50 -60 50 0 C 50 30 -50 30 -50 0" fill="#FBBF24" stroke={INK} strokeWidth="6" />
+        <rect x="-15" y="0" width="30" height="60" rx="10" fill="#312E81" stroke={INK} strokeWidth="5" />
+        <circle cx="0" cy="70" r="15" fill="#38BDF8" opacity="0.8" />
+      </g>
+
+      {/* GROUND PLANE & HORIZON (y = 1350) */}
+      <line x1="-100" y1="1350" x2="1180" y2="1350" stroke={INK} strokeWidth="8" />
+      <rect x="-100" y="1350" width="1280" height="750" fill="url(#s3_grating)" />
+      <rect x="-100" y="1350" width="1280" height="750" fill="url(#s3_floorGlow)" />
+
+      {/* GROUND CONTACT SHADOWS */}
+      <ellipse cx="220" cy="1350" rx="80" ry="15" fill="rgba(20,14,11,0.4)" />
+      <ellipse cx="540" cy="1350" rx="80" ry="15" fill="rgba(20,14,11,0.4)" />
+      <ellipse cx="860" cy="1350" rx="80" ry="15" fill="rgba(20,14,11,0.4)" />
+
+      {/* CHARACTERS */}
+      <FrontCartoonPuppet 
+        character={CAST.classmate_1} 
+        x={220} 
+        y={1350} 
+        scale={0.92} 
+        facing={1} 
+        frame={localFrame} 
+        fps={fps} 
+        posture="standing" 
+        expression="laugh" 
+        leftArm="point_out" 
+        rightArm="chest" 
+        leftHeld="none" 
+        rightHeld="none" 
+        talking={true} 
+        emote="none" 
+      />
       
-      {/* Comic Panel Border */}
-      <rect x="20" y="440" width="1040" height="1340" fill="none" stroke={S3_COLORS.dark} strokeWidth="12" />
-      <rect x="32" y="452" width="1016" height="1316" fill="none" stroke={S3_COLORS.ochre} strokeWidth="4" />
+      <FrontCartoonPuppet 
+        character={CAST.hero} 
+        x={540} 
+        y={1350} 
+        scale={0.92} 
+        facing={1} 
+        frame={localFrame} 
+        fps={fps} 
+        posture="standing" 
+        expression="laugh" 
+        leftArm="cover_mouth" 
+        rightArm="hips" 
+        leftHeld="none" 
+        rightHeld="none" 
+        talking={false} 
+        emote="none" 
+      />
+      
+      <FrontCartoonPuppet 
+        character={CAST.classmate_2} 
+        x={860} 
+        y={1350} 
+        scale={0.92} 
+        facing={-1} 
+        frame={localFrame} 
+        fps={fps} 
+        posture="standing" 
+        expression="laugh" 
+        leftArm="down" 
+        rightArm="point_out" 
+        leftHeld="none" 
+        rightHeld="none" 
+        talking={false} 
+        emote="none" 
+      />
+
+      {/* FOREGROUND ATMOSPHERE (Vignette / Glare) */}
+      <rect x="-100" y="-180" width="1280" height="2280" fill="url(#s3_screenGlow)" opacity="0.15" pointerEvents="none" />
     </g>
   );
 };
 
 // ================= SCENE 4 =================
 const Scene4 = ({ localFrame, fps, durationFrames, progress, t }) => {
-  // Colors
-  const S4_bg = "#F4F6EE";
-  const S4_olive = "#4D7C0F";
-  const S4_ochre = "#CA8A04";
-  const S4_dark = "#292524";
-
-  // Easing & Animations
-  const safeProgress = Number.isFinite(progress) ? progress : 0;
-  const easeOut = (val) => Math.sin(val * (Math.PI / 2));
-  const snapProgress = easeOut(Math.min(1, Math.max(0, (safeProgress - 0.2) / 0.15)));
-  const callout1 = easeOut(Math.min(1, Math.max(0, (safeProgress - 0.35) / 0.2)));
-  const callout2 = easeOut(Math.min(1, Math.max(0, (safeProgress - 0.5) / 0.2)));
-  
-  const lampSwing = Math.sin(safeProgress * Math.PI * 4) * 3;
-  const soundWavePulse = (safeProgress * 15) % 1;
-
-  // Listener head snap: starts looking down/away (25 deg), snaps to speaker (-15 deg)
-  const listenerHeadRot = 25 - (snapProgress * 40);
-  const listenerEyeState = snapProgress > 0.5 ? "wide" : "closed";
+  // Animations
+  const pulse = 0.7 + 0.3 * Math.sin(t * 4);
+  const fastPulse = 0.5 + 0.5 * Math.sin(t * 12);
+  const float1 = Math.sin(t * 2) * 15;
+  const float2 = Math.cos(t * 2.5) * 12;
+  const trafficMove = (t * 120) % 400;
+  const laserAngle1 = Math.sin(t * 3) * 30;
+  const laserAngle2 = Math.cos(t * 3.5) * 30;
 
   return (
-    <g id="Scene4_AttentionCapture">
+    <g id="scene4">
       <defs>
-        <pattern id="s4_halftone" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
-          <circle cx="10" cy="10" r="3" fill={S4_dark} opacity="0.1" />
-        </pattern>
-        <linearGradient id="s4_lightCone" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={S4_ochre} stopOpacity="0.6" />
-          <stop offset="100%" stopColor={S4_ochre} stopOpacity="0.0" />
+        <radialGradient id="s4_bg_glow" cx="50%" cy="50%" r="70%">
+          <stop offset="0%" stopColor="#312E81" />
+          <stop offset="100%" stopColor="#1E1B4B" />
+        </radialGradient>
+        <linearGradient id="s4_screen_grad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.2" />
+          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.05" />
         </linearGradient>
-        <linearGradient id="s4_bgGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={S4_bg} />
-          <stop offset="100%" stopColor="#E2E5D8" />
+        <linearGradient id="s4_floor_grad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#F8FAFC" />
+          <stop offset="100%" stopColor="#CBD5E1" />
         </linearGradient>
+        <linearGradient id="s4_laser" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.8" />
+          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+        </linearGradient>
+        
+        <clipPath id="s4_screen_clip">
+          <rect x="60" y="150" width="960" height="1100" rx="40" />
+        </clipPath>
+        <clipPath id="s4_panel1_clip">
+          <rect x="80" y="170" width="290" height="1060" rx="20" />
+        </clipPath>
+        <clipPath id="s4_panel2_clip">
+          <rect x="390" y="170" width="300" height="1060" rx="20" />
+        </clipPath>
+        <clipPath id="s4_panel3_clip">
+          <rect x="710" y="170" width="290" height="1060" rx="20" />
+        </clipPath>
       </defs>
 
-      {/* Background Overscan */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s4_bgGrad)" />
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s4_halftone)" />
+      {/* Deep Space / Observatory Wall */}
+      <rect x="0" y="-180" width="1080" height="1540" fill="url(#s4_bg_glow)" />
+      
+      {/* Tech Wall Details */}
+      <path d="M 0 100 L 1080 100 M 0 1300 L 1080 1300" stroke="#312E81" strokeWidth="10" fill="none" />
+      <circle cx="540" cy="700" r="650" stroke="#312E81" strokeWidth="4" fill="none" opacity="0.5" />
 
-      {/* Graphic Novel Angled Accent Ribbons */}
-      <polygon points="-180,1200 1260,800 1260,1000 -180,1400" fill={S4_olive} opacity="0.15" />
-      <polygon points="-180,1250 1260,850 1260,880 -180,1280" fill={S4_ochre} opacity="0.2" />
+      {/* Massive Curved Observation Screen */}
+      <rect x="50" y="140" width="980" height="1120" rx="50" fill="#1E1B4B" stroke={INK} strokeWidth="8" />
+      <rect x="60" y="150" width="960" height="1100" rx="40" fill="url(#s4_screen_grad)" />
 
-      {/* Dramatic Overhead Pendant Lamp (Hangs below y=410 caption safe zone) */}
-      <g transform={`translate(540, 420) rotate(${lampSwing})`}>
-        {/* Wire */}
-        <line x1="0" y1="-100" x2="0" y2="80" stroke={S4_dark} strokeWidth="8" />
-        {/* Lamp Shade */}
-        <path d="M-60,80 L60,80 L80,140 L-80,140 Z" fill={S4_dark} stroke={S4_ochre} strokeWidth="4" />
-        {/* Light Bulb Glow */}
-        <circle cx="0" cy="145" r="15" fill="#FFF" />
-        <circle cx="0" cy="145" r="25" fill={S4_ochre} opacity="0.5" />
-        {/* Light Cone */}
-        <polygon points="-70,140 70,140 400,1200 -400,1200" fill="url(#s4_lightCone)" />
+      {/* --- SCREEN PANEL 1: Cozy Corner Cafe --- */}
+      <g clipPath="url(#s4_panel1_clip)">
+        <rect x="80" y="170" width="290" height="1060" fill="#451A03" />
+        {/* Brick wall texture */}
+        <path d="M 80 400 L 370 400 M 80 450 L 370 450 M 80 500 L 370 500" stroke="#78350F" strokeWidth="4" />
+        {/* Window */}
+        <rect x="120" y="550" width="210" height="300" fill="#FEF3C7" stroke={INK} strokeWidth="5" />
+        <path d="M 225 550 L 225 850 M 120 700 L 330 700" stroke={INK} strokeWidth="5" />
+        {/* Awning */}
+        <path d="M 100 550 L 120 450 L 330 450 L 350 550 Z" fill="#FBBF24" stroke={INK} strokeWidth="5" />
+        <path d="M 100 550 Q 125 580 150 550 Q 175 580 200 550 Q 225 580 250 550 Q 275 580 300 550 Q 325 580 350 550" fill="#FBBF24" stroke={INK} strokeWidth="4" />
+        {/* Cafe Table & Coffee */}
+        <rect x="160" y="950" width="130" height="20" fill="#D97706" stroke={INK} strokeWidth="4" />
+        <rect x="215" y="970" width="20" height="150" fill="#92400E" stroke={INK} strokeWidth="4" />
+        <path d="M 200 920 C 200 950, 240 950, 240 920 Z" fill="#F8FAFC" stroke={INK} strokeWidth="3" />
+        <path d="M 210 900 Q 220 880 230 900" stroke="#F8FAFC" strokeWidth="3" fill="none" opacity={pulse} />
       </g>
+      <rect x="80" y="170" width="290" height="1060" rx="20" fill="none" stroke={INK} strokeWidth="6" />
 
-      {/* Low-Angle Heroic Desk/Table */}
-      <g transform="translate(0, 1450)">
-        <polygon points="0,0 1080,0 1200,470 -120,470" fill={S4_dark} />
-        <polygon points="0,0 1080,0 1080,20 0,20" fill={S4_ochre} />
-        {/* Desk reflection/highlight */}
-        <polygon points="100,20 980,20 1050,470 -50,470" fill="#FFF" opacity="0.05" />
+      {/* --- SCREEN PANEL 2: Rush-Hour Traffic & Stadium --- */}
+      <g clipPath="url(#s4_panel2_clip)">
+        <rect x="390" y="170" width="300" height="1060" fill="#1E293B" />
+        {/* Stadium in background */}
+        <path d="M 390 600 Q 540 500 690 600 L 690 750 L 390 750 Z" fill="#94A3B8" stroke={INK} strokeWidth="5" />
+        <path d="M 420 580 L 450 450 M 660 580 L 630 450" stroke={INK} strokeWidth="5" />
+        <circle cx="450" cy="450" r="20" fill="#FBBF24" opacity={pulse} />
+        <circle cx="630" cy="450" r="20" fill="#FBBF24" opacity={pulse} />
+        {/* Crowd specks */}
+        <g fill="#38BDF8" opacity="0.6">
+          <circle cx="450" cy="680" r="4" /><circle cx="480" cy="670" r="4" /><circle cx="510" cy="690" r="4" />
+          <circle cx="540" cy="660" r="4" /><circle cx="570" cy="680" r="4" /><circle cx="600" cy="670" r="4" />
+        </g>
+        {/* Highway */}
+        <path d="M 390 900 L 690 800 L 690 1100 L 390 1200 Z" fill="#334155" stroke={INK} strokeWidth="5" />
+        <path d="M 390 1050 L 690 950" stroke="#FBBF24" strokeWidth="6" strokeDasharray="20,20" />
+        {/* Moving Cars */}
+        <g transform={`translate(${trafficMove - 100}, ${-(trafficMove - 100) * 0.33})`}>
+          <rect x="450" y="980" width="60" height="30" rx="10" fill="#EF4444" stroke={INK} strokeWidth="4" />
+          <circle cx="465" cy="1010" r="8" fill="#0F172A" />
+          <circle cx="495" cy="1010" r="8" fill="#0F172A" />
+        </g>
+        <g transform={`translate(${200 - trafficMove}, ${(200 - trafficMove) * 0.33})`}>
+          <rect x="550" y="880" width="60" height="30" rx="10" fill="#38BDF8" stroke={INK} strokeWidth="4" />
+          <circle cx="565" cy="910" r="8" fill="#0F172A" />
+          <circle cx="595" cy="910" r="8" fill="#0F172A" />
+        </g>
       </g>
+      <rect x="390" y="170" width="300" height="1060" rx="20" fill="none" stroke={INK} strokeWidth="6" />
+
+      {/* --- SCREEN PANEL 3: Wild Neon Music --- */}
+      <g clipPath="url(#s4_panel3_clip)">
+        <rect x="710" y="170" width="290" height="1060" fill="#0F172A" />
+        {/* Stage */}
+        <path d="M 730 950 L 980 950 L 1000 1100 L 710 1100 Z" fill="#1E1B4B" stroke={INK} strokeWidth="5" />
+        {/* Speakers */}
+        <rect x="740" y="800" width="50" height="150" fill="#334155" stroke={INK} strokeWidth="4" />
+        <circle cx="765" cy="840" r="15" fill="#0F172A" />
+        <circle cx="765" cy="900" r="15" fill="#0F172A" />
+        <rect x="920" y="800" width="50" height="150" fill="#334155" stroke={INK} strokeWidth="4" />
+        <circle cx="945" cy="840" r="15" fill="#0F172A" />
+        <circle cx="945" cy="900" r="15" fill="#0F172A" />
+        {/* Lasers */}
+        <g transform="translate(855, 950)">
+          <polygon points="-10,0 10,0 150,-600 -150,-600" fill="url(#s4_laser)" transform={`rotate(${laserAngle1})`} />
+          <polygon points="-10,0 10,0 150,-600 -150,-600" fill="url(#s4_laser)" transform={`rotate(${laserAngle2 + 45})`} />
+        </g>
+        {/* DJ / Band silhouette */}
+        <path d="M 835 900 Q 855 870 875 900 L 885 950 L 825 950 Z" fill="#38BDF8" stroke={INK} strokeWidth="4" />
+        <circle cx="855" cy="860" r="20" fill="#FBBF24" stroke={INK} strokeWidth="4" />
+      </g>
+      <rect x="710" y="170" width="290" height="1060" rx="20" fill="none" stroke={INK} strokeWidth="6" />
+
+      {/* Screen UI Overlays */}
+      <rect x="500" y="1200" width="80" height="15" rx="7" fill="#38BDF8" opacity={fastPulse} />
+      <rect x="590" y="1200" width="15" height="15" rx="7" fill="#FBBF24" opacity={pulse} />
+      <rect x="615" y="1200" width="15" height="15" rx="7" fill="#EF4444" opacity={pulse} />
+
+      {/* Ground Plane (y=1360) */}
+      <rect x="0" y="1360" width="1080" height="560" fill="url(#s4_floor_grad)" />
+      <line x1="0" y1="1360" x2="1080" y2="1360" stroke={INK} strokeWidth="5" />
+      
+      {/* Futuristic Deck Perspective Lines */}
+      <path d="M 540 1360 L 540 1920 M 340 1360 L -100 1920 M 740 1360 L 1180 1920 M 140 1360 L -400 1920 M 940 1360 L 1480 1920" stroke="#94A3B8" strokeWidth="3" opacity="0.5" />
+      <path d="M 0 1460 L 1080 1460 M 0 1600 L 1080 1600 M 0 1780 L 1080 1780" stroke="#94A3B8" strokeWidth="3" opacity="0.3" />
+
+      {/* Ground Contact Shadows */}
+      <ellipse cx="220" cy="1360" rx="70" ry="15" fill="rgba(20,14,11,0.26)" />
+      <ellipse cx="540" cy="1360" rx="70" ry="15" fill="rgba(20,14,11,0.26)" />
+      <ellipse cx="860" cy="1360" rx="70" ry="15" fill="rgba(20,14,11,0.26)" />
 
       {/* Characters */}
-      {/* Speaker (Left) */}
-      <g transform="translate(280, 1480)">
-        <g transform="scale(1.6)">
-          <path d="M-40,0 L40,0 L50,150 L-50,150 Z" fill={S4_olive} />
-          <circle cx="0" cy="-40" r="30" fill="#D2B48C" />
-          <circle cx="10" cy="-45" r="3" fill={S4_dark} />
-          <path d="M5,-35 Q15,-25 20,-35" fill="none" stroke={S4_dark} strokeWidth="2" />
-        </g>
-        {/* Soundwaves from Speaker */}
-        <g transform="translate(120, -320)" opacity={Math.max(0, 1 - soundWavePulse)}>
-          <path d="M0,-20 Q30,0 0,20" fill="none" stroke={S4_ochre} strokeWidth="6" strokeLinecap="round" transform={`scale(${0.5 + soundWavePulse * 1})`} />
-          <path d="M15,-40 Q60,0 15,40" fill="none" stroke={S4_ochre} strokeWidth="6" strokeLinecap="round" transform={`scale(${0.5 + soundWavePulse * 1.5})`} />
-          <path d="M30,-60 Q90,0 30,60" fill="none" stroke={S4_ochre} strokeWidth="6" strokeLinecap="round" transform={`scale(${0.5 + soundWavePulse * 2})`} />
-        </g>
-      </g>
+      <FrontCartoonPuppet 
+        character={CAST.classmate_1} 
+        x={220} y={1360} scale={0.92} facing={1} 
+        frame={localFrame} fps={fps} 
+        posture="standing" expression="shocked" 
+        leftArm="head_scratch" rightArm="down" 
+        leftHeld="none" rightHeld="none" 
+        talking={false} emote="sweat" 
+      />
+      <FrontCartoonPuppet 
+        character={CAST.hero} 
+        x={540} y={1360} scale={0.92} facing={1} 
+        frame={localFrame} fps={fps} 
+        posture="standing" expression="happy" 
+        leftArm="chest" rightArm="point_out" 
+        leftHeld="none" rightHeld="none" 
+        talking={false} emote="music" 
+      />
+      <FrontCartoonPuppet 
+        character={CAST.classmate_2} 
+        x={860} y={1360} scale={0.92} facing={-1} 
+        frame={localFrame} fps={fps} 
+        posture="standing" expression="shocked" 
+        leftArm="cover_mouth" rightArm="down" 
+        leftHeld="none" rightHeld="none" 
+        talking={false} emote="shock_lines" 
+      />
 
-      {/* Listener (Right) */}
-      <g transform="translate(800, 1480)">
-        <g transform="scale(1.6)">
-          <path d="M-40,0 L40,0 L50,150 L-50,150 Z" fill="#FFF" stroke={S4_dark} strokeWidth="2" />
-          <g transform={`rotate(${listenerHeadRot}, 0, -40)`}>
-            <circle cx="0" cy="-40" r="30" fill="#FFC0CB" />
-            {listenerEyeState === "wide" ? (
-              <g>
-                <circle cx="-10" cy="-45" r="6" fill="#FFF" stroke={S4_dark} />
-                <circle cx="-10" cy="-45" r="2" fill={S4_dark} />
-                <circle cx="10" cy="-45" r="6" fill="#FFF" stroke={S4_dark} />
-                <circle cx="10" cy="-45" r="2" fill={S4_dark} />
-                <circle cx="0" cy="-30" r="5" fill={S4_dark} />
-              </g>
-            ) : (
-              <g>
-                <line x1="-15" y1="-45" x2="-5" y2="-45" stroke={S4_dark} strokeWidth="2" />
-                <line x1="5" y1="-45" x2="15" y2="-45" stroke={S4_dark} strokeWidth="2" />
-                <line x1="-5" y1="-30" x2="5" y2="-30" stroke={S4_dark} strokeWidth="2" />
-              </g>
-            )}
-          </g>
-        </g>
-        {/* Attention Snap Impact Lines */}
-        {snapProgress > 0.1 && snapProgress < 0.9 && (
-          <g transform="translate(0, -350)">
-            {[0, 45, 90, 135, 180, 225, 270, 315].map((angle, i) => (
-              <line 
-                key={i}
-                x1="60" y1="0" x2="120" y2="0" 
-                stroke={S4_ochre} strokeWidth="8" strokeLinecap="round"
-                transform={`rotate(${angle}) scale(${Math.max(0, 1 - Math.abs(snapProgress - 0.5) * 2)})`}
-              />
-            ))}
-          </g>
-        )}
+      {/* Floating Data Tablets */}
+      <g transform={`translate(120, ${1150 + float1})`}>
+        <rect x="0" y="0" width="80" height="110" rx="10" fill="#1E293B" stroke={INK} strokeWidth="4" transform="rotate(-15)" />
+        <rect x="10" y="10" width="60" height="90" rx="5" fill="#38BDF8" opacity="0.8" transform="rotate(-15)" />
+        <line x1="20" y1="30" x2="60" y2="30" stroke="#0F172A" strokeWidth="3" transform="rotate(-15)" />
+        <line x1="20" y1="50" x2="50" y2="50" stroke="#0F172A" strokeWidth="3" transform="rotate(-15)" />
       </g>
-
-      {/* Psychological Callouts & Graphic Novel UI */}
       
-      {/* Callout 1: ATTENTION SECURED */}
-      <g transform={`translate(750, ${850 - callout1 * 50})`} opacity={callout1}>
-        <rect x="-150" y="-40" width="300" height="80" rx="10" fill={S4_dark} stroke={S4_olive} strokeWidth="6" />
-        <polygon points="-20,40 20,40 0,70" fill={S4_dark} />
-        <text x="0" y="8" fill="#FFF" fontSize="28" fontFamily="Impact, sans-serif" textAnchor="middle" letterSpacing="2">
-          ATTENTION: SECURED
-        </text>
-        {/* Target Reticle */}
-        <circle cx="-110" cy="0" r="15" fill="none" stroke={S4_ochre} strokeWidth="4" />
-        <line x1="-130" y1="0" x2="-90" y2="0" stroke={S4_ochre} strokeWidth="4" />
-        <line x1="-110" y1="-20" x2="-110" y2="20" stroke={S4_ochre} strokeWidth="4" />
+      <g transform={`translate(920, ${1180 + float2})`}>
+        <rect x="0" y="0" width="90" height="70" rx="10" fill="#1E293B" stroke={INK} strokeWidth="4" transform="rotate(20)" />
+        <rect x="10" y="10" width="70" height="50" rx="5" fill="#FBBF24" opacity="0.8" transform="rotate(20)" />
+        <circle cx="45" cy="35" r="15" fill="#0F172A" transform="rotate(20)" />
       </g>
 
-      {/* Callout 2: EFFORTLESS FOCUS METER */}
-      <g transform={`translate(250, ${1000 - callout2 * 30})`} opacity={callout2}>
-        <rect x="-160" y="-50" width="320" height="100" fill="#FFF" stroke={S4_dark} strokeWidth="8" transform="skewX(-10)" />
-        <text x="-130" y="-10" fill={S4_dark} fontSize="24" fontFamily="Arial, sans-serif" fontWeight="bold">
-          EFFORTLESS FOCUS
-        </text>
-        {/* Progress Bar */}
-        <rect x="-130" y="10" width="260" height="20" fill={S4_bg} stroke={S4_dark} strokeWidth="4" />
-        <rect x="-130" y="10" width={Math.max(0, 260 * callout2)} height="20" fill={S4_olive} />
-      </g>
-
-      {/* Foreground Comic Panel Border */}
-      <rect x="0" y="0" width="1080" height="1920" fill="none" stroke={S4_dark} strokeWidth="24" />
+      {/* Foreground Observation Railing (y=1750 to 1920) */}
+      <path d="M -50 1800 Q 540 1700 1130 1800 L 1130 1920 L -50 1920 Z" fill="#1E1B4B" stroke={INK} strokeWidth="6" />
+      <path d="M -50 1820 Q 540 1720 1130 1820" fill="none" stroke="#38BDF8" strokeWidth="8" opacity={pulse} />
+      <rect x="200" y="1770" width="40" height="150" fill="#312E81" stroke={INK} strokeWidth="5" />
+      <rect x="520" y="1745" width="40" height="180" fill="#312E81" stroke={INK} strokeWidth="5" />
+      <rect x="840" y="1770" width="40" height="150" fill="#312E81" stroke={INK} strokeWidth="5" />
     </g>
   );
 };
 
 // ================= SCENE 5 =================
 const Scene5 = ({ localFrame, fps, durationFrames, progress, t }) => {
-  const S5_COLORS = {
-    bg: '#F4F6EE',
-    olive: '#4D7C0F',
-    ochre: '#CA8A04',
-    ink: '#292524'
-  };
-
-  // Safely handle time/progress to avoid NaN errors without relying on external spring/interpolate imports
-  const safeProgress = Number.isFinite(progress) ? progress : 0;
-  const safeT = Number.isFinite(t) ? t : 0;
-
-  const easeOutBack = (x) => {
-    const c1 = 1.70158;
-    const c3 = c1 + 1;
-    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
-  };
-
-  // Animations
-  const lampSwing = Math.sin(safeT * 2) * 2;
-  
-  const bubbleP = Math.min(1, Math.max(0, (safeProgress - 0.15) * 8));
-  const bubbleScale = bubbleP > 0 ? easeOutBack(bubbleP) : 0;
-
-  const calloutP = Math.min(1, Math.max(0, (safeProgress - 0.35) * 8));
-  const calloutSlide = calloutP > 0 ? easeOutBack(calloutP) : 0;
-
-  const puppetBob1 = Math.sin(safeT * 3) * 10;
-  const puppetBob2 = Math.cos(safeT * 4) * 8;
-  
-  const arrowX = 1200 - calloutSlide * 480;
-  const arrowOpacity = Math.min(1, calloutP * 2);
+  // Animation variables
+  const sunSetY = progress * 60;
+  const floatY1 = Math.sin(t * 1.5) * 15;
+  const floatY2 = Math.cos(t * 1.2) * 20;
+  const birdX1 = (t * 120) % 1500 - 200;
+  const birdX2 = ((t + 2) * 90) % 1500 - 200;
+  const vineSway = Math.sin(t * 2) * 3;
+  const pulse = 0.8 + Math.sin(t * 5) * 0.2;
 
   return (
-    <g>
+    <g id="scene5-alien-sunset">
       <defs>
-        {/* Graphic Novel Halftone Pattern */}
-        <pattern id="s5_halftone" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
-          <circle cx="12" cy="12" r="4" fill={S5_COLORS.olive} opacity="0.15" />
-        </pattern>
-        
-        {/* Dramatic Pendant Light Cone */}
-        <linearGradient id="s5_lightCone" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={S5_COLORS.ochre} stopOpacity="0.7" />
-          <stop offset="100%" stopColor={S5_COLORS.ochre} stopOpacity="0" />
+        {/* Sky Gradient */}
+        <linearGradient id="S5_skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1E1B4B" />
+          <stop offset="40%" stopColor="#312E81" />
+          <stop offset="70%" stopColor="#9D174D" />
+          <stop offset="100%" stopColor="#FBBF24" />
         </linearGradient>
 
-        {/* Vignette */}
-        <radialGradient id="s5_vignette" cx="50%" cy="50%" r="70%">
-          <stop offset="50%" stopColor={S5_COLORS.ink} stopOpacity="0" />
-          <stop offset="100%" stopColor={S5_COLORS.ink} stopOpacity="0.4" />
+        {/* Sun Gradients */}
+        <radialGradient id="S5_sun1Grad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FDE047" />
+          <stop offset="70%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#EA580C" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="S5_sun2Grad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="60%" stopColor="#0284C7" />
+          <stop offset="100%" stopColor="#0369A1" stopOpacity="0" />
+        </radialGradient>
+
+        {/* Mountain Gradient */}
+        <linearGradient id="S5_mountainGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#4C1D95" />
+          <stop offset="100%" stopColor="#1E1B4B" />
+        </linearGradient>
+
+        {/* Floor Gradient */}
+        <linearGradient id="S5_floorGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#D97706" />
+          <stop offset="100%" stopColor="#78350F" />
+        </linearGradient>
+
+        {/* Lantern Glow */}
+        <radialGradient id="S5_lanternGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FBBF24" stopOpacity={pulse} />
+          <stop offset="100%" stopColor="#FBBF24" stopOpacity="0" />
         </radialGradient>
       </defs>
 
-      {/* Overscan Background */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill={S5_COLORS.bg} />
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s5_halftone)" />
+      {/* Background Sky */}
+      <rect x="0" y="-180" width="1080" height="1530" fill="url(#S5_skyGrad)" />
 
-      {/* Angled Comic Panel Ribbons (Background) */}
-      <path d="M -180 600 L 1260 400 L 1260 450 L -180 650 Z" fill={S5_COLORS.olive} opacity="0.2" />
-      <path d="M -180 1600 L 1260 1400 L 1260 1480 L -180 1680 Z" fill={S5_COLORS.ochre} opacity="0.2" />
-
-      {/* Dramatic Overhead Pendant Lamp (Low Angle Perspective) */}
-      <g transform={`translate(540, -50) rotate(${lampSwing})`}>
-        {/* Cord */}
-        <rect x="-10" y="0" width="20" height="450" fill={S5_COLORS.ink} />
-        {/* Shade */}
-        <path d="M -80 450 L 80 450 L 140 550 L -140 550 Z" fill={S5_COLORS.ink} stroke={S5_COLORS.bg} strokeWidth="4" />
-        <path d="M -140 550 L 140 550 L 120 570 L -120 570 Z" fill={S5_COLORS.ochre} />
-        {/* Light Cone */}
-        <path d="M -120 570 L 120 570 L 600 2000 L -600 2000 Z" fill="url(#s5_lightCone)" style={{ mixBlendMode: 'overlay' }} />
+      {/* Twin Suns */}
+      <g transform={`translate(0, ${sunSetY})`}>
+        {/* Big Golden Sun */}
+        <circle cx="540" cy="1000" r="250" fill="url(#S5_sun1Grad)" />
+        <circle cx="540" cy="1000" r="120" fill="#FEF08A" />
+        {/* Smaller Blue Sun */}
+        <circle cx="320" cy="1100" r="150" fill="url(#S5_sun2Grad)" />
+        <circle cx="320" cy="1100" r="60" fill="#BAE6FD" />
       </g>
 
-      {/* Low-Angle Meeting Table */}
-      <g transform="translate(0, 1450)">
-        <path d="M -180 50 L 1260 -100 L 1260 500 L -180 500 Z" fill={S5_COLORS.ink} />
-        <path d="M -180 50 L 1260 -100 L 1260 -60 L -180 90 Z" fill={S5_COLORS.olive} stroke={S5_COLORS.bg} strokeWidth="4" />
+      {/* Distant Purple Mountains */}
+      <path
+        d="M0 1350 L0 1150 L150 1050 L300 1180 L450 1000 L650 1200 L800 1080 L950 1220 L1080 1100 L1080 1350 Z"
+        fill="url(#S5_mountainGrad)"
+        stroke={INK}
+        strokeWidth="4"
+      />
+
+      {/* Floating School Buildings */}
+      <g transform={`translate(0, ${floatY1})`}>
+        <path d="M 150 850 L 250 800 L 350 850 L 300 950 L 200 950 Z" fill="#312E81" stroke={INK} strokeWidth="4" />
+        <polygon points="200,950 300,950 250,1000" fill="#1E1B4B" stroke={INK} strokeWidth="4" />
+        <circle cx="250" cy="870" r="15" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+        <circle cx="220" cy="900" r="10" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+        <circle cx="280" cy="900" r="10" fill="#FBBF24" stroke={INK} strokeWidth="3" />
       </g>
+      <g transform={`translate(0, ${floatY2})`}>
+        <path d="M 750 750 L 880 700 L 1010 750 L 950 880 L 810 880 Z" fill="#312E81" stroke={INK} strokeWidth="4" />
+        <polygon points="810,880 950,880 880,950" fill="#1E1B4B" stroke={INK} strokeWidth="4" />
+        <rect x="850" y="780" width="60" height="40" rx="10" fill="#38BDF8" stroke={INK} strokeWidth="4" />
+        <rect x="830" y="830" width="40" height="30" rx="8" fill="#38BDF8" stroke={INK} strokeWidth="4" />
+        <rect x="890" y="830" width="40" height="30" rx="8" fill="#38BDF8" stroke={INK} strokeWidth="4" />
+      </g>
+
+      {/* Alien Birds */}
+      <g transform={`translate(${birdX1}, 650)`}>
+        <path d="M 0 0 Q 20 -20 40 0 Q 20 -10 0 0" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+        <path d="M 40 0 Q 60 -20 80 0 Q 60 -10 40 0" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+      </g>
+      <g transform={`translate(${birdX2}, 720) scale(0.7)`}>
+        <path d="M 0 0 Q 20 -20 40 0 Q 20 -10 0 0" fill="#38BDF8" stroke={INK} strokeWidth="3" />
+        <path d="M 40 0 Q 60 -20 80 0 Q 60 -10 40 0" fill="#38BDF8" stroke={INK} strokeWidth="3" />
+      </g>
+
+      {/* Balcony Railing (Midground) */}
+      <g transform="translate(0, 1220)">
+        <rect x="0" y="110" width="1080" height="20" fill="#4B5563" stroke={INK} strokeWidth="5" />
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <g key={`rail-${i}`} transform={`translate(${i * 135 + 30}, 0)`}>
+            <path d="M 20 110 C 20 40 80 40 80 110" fill="none" stroke="#6B7280" strokeWidth="8" />
+            <path d="M 20 110 C 20 40 80 40 80 110" fill="none" stroke={INK} strokeWidth="4" />
+            <rect x="40" y="20" width="20" height="90" fill="#9CA3AF" stroke={INK} strokeWidth="4" />
+            <circle cx="50" cy="20" r="15" fill="#FBBF24" stroke={INK} strokeWidth="4" />
+          </g>
+        ))}
+        <rect x="0" y="0" width="1080" height="30" fill="#1F2937" stroke={INK} strokeWidth="5" />
+      </g>
+
+      {/* Floor Plane */}
+      <g transform="translate(0, 1350)">
+        <rect x="0" y="0" width="1080" height="750" fill="url(#S5_floorGrad)" />
+        {/* Horizon Line */}
+        <line x1="0" y1="0" x2="1080" y2="0" stroke={INK} strokeWidth="6" />
+        {/* Perspective Tiles */}
+        <path d="M 540 0 L -200 750 M 540 0 L 200 750 M 540 0 L 540 750 M 540 0 L 880 750 M 540 0 L 1280 750" stroke="#B45309" strokeWidth="4" opacity="0.6" />
+        <line x1="0" y1="80" x2="1080" y2="80" stroke="#B45309" strokeWidth="3" opacity="0.6" />
+        <line x1="0" y1="200" x2="1080" y2="200" stroke="#B45309" strokeWidth="4" opacity="0.6" />
+        <line x1="0" y1="380" x2="1080" y2="380" stroke="#B45309" strokeWidth="5" opacity="0.6" />
+        <line x1="0" y1="620" x2="1080" y2="620" stroke="#B45309" strokeWidth="6" opacity="0.6" />
+      </g>
+
+      {/* Glowing Vines (Ceiling) */}
+      <g transform={`translate(${vineSway}, 0)`}>
+        <path d="M 100 -50 Q 150 150 80 300 T 120 500" fill="none" stroke="#064E3B" strokeWidth="12" />
+        <path d="M 100 -50 Q 150 150 80 300 T 120 500" fill="none" stroke={INK} strokeWidth="4" />
+        <circle cx="130" cy="150" r="12" fill="#38BDF8" stroke={INK} strokeWidth="3" />
+        <circle cx="90" cy="300" r="15" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+        
+        <path d="M 950 -50 Q 850 200 920 400 T 880 650" fill="none" stroke="#064E3B" strokeWidth="14" />
+        <path d="M 950 -50 Q 850 200 920 400 T 880 650" fill="none" stroke={INK} strokeWidth="4" />
+        <circle cx="880" cy="200" r="14" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+        <circle cx="910" cy="400" r="18" fill="#38BDF8" stroke={INK} strokeWidth="3" />
+      </g>
+
+      {/* Soft Glowing Lanterns on Balcony */}
+      <g transform="translate(150, 1150)">
+        <circle cx="0" cy="0" r="100" fill="url(#S5_lanternGlow)" />
+        <path d="M -20 20 L 20 20 L 30 -30 L -30 -30 Z" fill="#F59E0B" stroke={INK} strokeWidth="4" />
+        <path d="M -10 -30 L 0 -60 L 10 -30 Z" fill="#D97706" stroke={INK} strokeWidth="4" />
+      </g>
+      <g transform="translate(930, 1150)">
+        <circle cx="0" cy="0" r="100" fill="url(#S5_lanternGlow)" />
+        <path d="M -20 20 L 20 20 L 30 -30 L -30 -30 Z" fill="#F59E0B" stroke={INK} strokeWidth="4" />
+        <path d="M -10 -30 L 0 -60 L 10 -30 Z" fill="#D97706" stroke={INK} strokeWidth="4" />
+      </g>
+
+      {/* Character Shadows */}
+      <ellipse cx="220" cy="1350" rx="60" ry="15" fill="rgba(20,14,11,0.26)" />
+      <ellipse cx="540" cy="1350" rx="60" ry="15" fill="rgba(20,14,11,0.26)" />
+      <ellipse cx="860" cy="1350" rx="60" ry="15" fill="rgba(20,14,11,0.26)" />
 
       {/* Characters */}
-      {/* Left Puppet: Speaking */}
-      <g transform={`translate(280, ${1480 + puppetBob1})`}>
-        <FrontCartoonPuppet 
-          scale={1.7} 
-          emotion="talking" 
-          pose="presenting" 
-          primaryColor={S5_COLORS.olive} 
-          skinTone="#E2A878"
-        />
-      </g>
+      <FrontCartoonPuppet
+        character={CAST.classmate_1}
+        x={220}
+        y={1350}
+        scale={0.92}
+        facing={1}
+        frame={localFrame}
+        fps={fps}
+        posture="standing"
+        expression="closed_happy"
+        leftArm="shrug"
+        rightArm="shrug"
+        leftHeld="none"
+        rightHeld="none"
+        talking={false}
+        emote="none"
+      />
+      <FrontCartoonPuppet
+        character={CAST.hero}
+        x={540}
+        y={1350}
+        scale={0.92}
+        facing={1}
+        frame={localFrame}
+        fps={fps}
+        posture="standing"
+        expression="happy"
+        leftArm="hips"
+        rightArm="chest"
+        leftHeld="none"
+        rightHeld="none"
+        talking={false}
+        emote="heart"
+      />
+      <FrontCartoonPuppet
+        character={CAST.classmate_2}
+        x={860}
+        y={1350}
+        scale={0.92}
+        facing={-1}
+        frame={localFrame}
+        fps={fps}
+        posture="standing"
+        expression="smirk"
+        leftArm="down"
+        rightArm="hips"
+        leftHeld="none"
+        rightHeld="none"
+        talking={false}
+        emote="none"
+      />
 
-      {/* Right Puppet: Reacting / Attention Snapped */}
-      <g transform={`translate(820, ${1400 + puppetBob2})`}>
-        <FrontCartoonPuppet 
-          scale={1.6} 
-          emotion="surprised" 
-          pose="thinking" 
-          primaryColor={S5_COLORS.ochre} 
-          skinTone="#F1C27D"
-        />
-      </g>
-
-      {/* Comic Speech Bubble */}
-      <g transform={`translate(350, 850) scale(${bubbleScale})`} style={{ transformOrigin: 'bottom left' }}>
-        <path d="M 0 0 C -50 -150 250 -200 350 -100 C 400 -50 300 50 150 50 C 100 50 20 80 0 120 C 10 70 0 30 0 0 Z" 
-              fill={S5_COLORS.bg} 
-              stroke={S5_COLORS.ink} 
-              strokeWidth="8" 
-              strokeLinejoin="round" />
-        <text x="170" y="-60" fontFamily="Impact, sans-serif" fontSize="42" fill={S5_COLORS.ink} textAnchor="middle">
-          "DO YOU AGREE,
-        </text>
-        <text x="170" y="-10" fontFamily="Impact, sans-serif" fontSize="48" fill={S5_COLORS.ochre} textAnchor="middle" stroke={S5_COLORS.ink} strokeWidth="2">
-          JOHN?"
-        </text>
-      </g>
-
-      {/* Psychological Callout Arrow */}
-      <g transform={`translate(${arrowX}, 950)`} opacity={arrowOpacity}>
-        {/* Arrow Body */}
-        <path d="M 250 -30 L 50 -30 L 50 -60 L -20 0 L 50 60 L 50 30 L 250 30 Z" fill={S5_COLORS.olive} stroke={S5_COLORS.ink} strokeWidth="6" strokeLinejoin="round" />
-        {/* Callout Box */}
-        <rect x="60" y="-80" width="280" height="160" rx="12" fill={S5_COLORS.ink} stroke={S5_COLORS.bg} strokeWidth="6" />
-        <text x="200" y="-15" fontFamily="Impact, sans-serif" fontSize="36" fill={S5_COLORS.bg} textAnchor="middle">
-          ATTENTION
-        </text>
-        <text x="200" y="35" fontFamily="Impact, sans-serif" fontSize="46" fill={S5_COLORS.ochre} textAnchor="middle">
-          SNAP!
-        </text>
-        
-        {/* Action Lines around the target's head */}
-        <g transform="translate(-120, 150)" stroke={S5_COLORS.ochre} strokeWidth="8" strokeLinecap="round">
-          <line x1="-60" y1="-60" x2="-30" y2="-30" />
-          <line x1="0" y1="-80" x2="0" y2="-40" />
-          <line x1="60" y1="-60" x2="30" y2="-30" />
-        </g>
-      </g>
-
-      {/* Foreground Comic Panel Border */}
-      <rect x="40" y="440" width="1000" height="1300" fill="none" stroke={S5_COLORS.ink} strokeWidth="12" />
-      <rect x="52" y="452" width="976" height="1276" fill="none" stroke={S5_COLORS.bg} strokeWidth="4" />
-
-      {/* Global Vignette */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s5_vignette)" pointerEvents="none" />
+      {/* Foreground Vignette / Framing */}
+      <rect x="0" y="-180" width="1080" height="2280" fill="none" stroke="#1E1B4B" strokeWidth="40" opacity="0.3" />
     </g>
   );
 };
 
 // ================= SCENE 6 =================
 const Scene6 = ({ localFrame, fps, durationFrames, progress, t }) => {
-  // Animation springs and interpolations
-  const popIn = spring({ frame: localFrame, fps, config: { tension: 180, damping: 14 } });
-  const bubblePop = spring({ frame: localFrame - 15, fps, config: { tension: 220, damping: 15 } });
-  const calloutPop = spring({ frame: localFrame - 30, fps, config: { tension: 200, damping: 12 } });
-  
-  const meterFill = interpolate(progress, [0.4, 0.85], [0, 340], { extrapolateRight: 'clamp', extrapolateLeft: 'clamp' });
-  const floatY = Math.sin(t * 4) * 8;
-  const lampSwing = Math.sin(t * 2) * 3;
-
-  // Colors
-  const S6_SAGE = "#4D7C0F";
-  const S6_OCHRE = "#CA8A04";
-  const S6_INK = "#292524";
-  const S6_BASE = "#F4F6EE";
+  // Animations
+  const earthPulse = 1 + Math.sin(t * 3) * 0.15;
+  const scooterFloat = Math.sin(t * 2.5) * 12;
+  const dustDrift1 = (t * 15) % 1080;
+  const dustDrift2 = -(t * 10) % 1080;
+  const starTwinkle1 = 0.5 + Math.sin(t * 4) * 0.5;
+  const starTwinkle2 = 0.5 + Math.cos(t * 3) * 0.5;
 
   return (
-    <g>
+    <g id="Scene6">
       <defs>
-        {/* Halftone Pattern for Graphic Novel Feel */}
-        <pattern id="s6_halftone" width="24" height="24" patternUnits="userSpaceOnUse">
-          <circle cx="12" cy="12" r="3.5" fill={S6_SAGE} opacity="0.15" />
-        </pattern>
-        
-        {/* Dramatic Warm Overhead Lamp Cone */}
-        <linearGradient id="s6_lightCone" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={S6_OCHRE} stopOpacity="0.7" />
-          <stop offset="100%" stopColor={S6_OCHRE} stopOpacity="0" />
+        {/* Sky Gradient: Midnight Indigo */}
+        <linearGradient id="S6_skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1E1B4B" />
+          <stop offset="60%" stopColor="#312E81" />
+          <stop offset="100%" stopColor="#4338CA" />
         </linearGradient>
 
-        {/* Soft Vignette */}
-        <radialGradient id="s6_vignette" cx="50%" cy="50%" r="75%">
-          <stop offset="40%" stopColor={S6_INK} stopOpacity="0" />
-          <stop offset="100%" stopColor={S6_INK} stopOpacity="0.85" />
+        {/* Earth Glow: Bright Blue */}
+        <radialGradient id="S6_earthGlow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="1" />
+          <stop offset="30%" stopColor="#38BDF8" stopOpacity="0.8" />
+          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
         </radialGradient>
 
-        {/* Rapport Meter Gradient */}
-        <linearGradient id="s6_meterGrad" x1="0" y1="1" x2="0" y2="0">
-          <stop offset="0%" stopColor={S6_SAGE} />
-          <stop offset="100%" stopColor={S6_OCHRE} />
+        {/* Focal Aura: Warm Gold / Blue mix behind character */}
+        <radialGradient id="S6_focalAura" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.4" />
+          <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#1E1B4B" stopOpacity="0" />
+        </radialGradient>
+
+        {/* Ground Gradient: Purple Grass */}
+        <linearGradient id="S6_groundGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#312E81" />
+          <stop offset="40%" stopColor="#1E1B4B" />
+          <stop offset="100%" stopColor="#0F0E26" />
+        </linearGradient>
+
+        {/* Crystal Gradient */}
+        <linearGradient id="S6_crystalGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#312E81" />
         </linearGradient>
       </defs>
 
-      {/* Background Base & Halftone */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill={S6_BASE} />
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s6_halftone)" />
+      {/* BACKGROUND SKY */}
+      <rect x="0" y="-180" width="1080" height="1520" fill="url(#S6_skyGrad)" />
 
-      {/* Graphic Novel Angled Accent Ribbons */}
-      <g transform={`translate(0, ${interpolate(popIn, [0, 1], [200, 0])})`}>
-        <polygon points="-180,1800 1260,1400 1260,2100 -180,2100" fill={S6_SAGE} opacity="0.1" />
-        <polygon points="-180,1950 1260,1650 1260,2100 -180,2100" fill={S6_INK} opacity="0.05" />
-      </g>
-
-      {/* Heroic Low-Angle Environment (Tall Cafe Table) */}
-      <g transform="translate(540, 1550)">
-        {/* Pedestal Base */}
-        <rect x="-40" y="0" width="80" height="400" fill={S6_INK} />
-        {/* Table Underside (Perspective) */}
-        <polygon points="-350,0 350,0 450,80 -450,80" fill={S6_SAGE} stroke={S6_INK} strokeWidth="8" strokeLinejoin="round" />
-        {/* Table Edge */}
-        <polygon points="-450,80 450,80 450,110 -450,110" fill={S6_INK} />
-      </g>
-
-      {/* Characters */}
-      {/* Left Character: Speaking, gesturing */}
-      <g transform={`translate(280, 1580) scale(${1.6 + floatY * 0.002})`}>
-        <g transform="translate(0, -180)">
-          {/* Body */}
-          <path d="M-50,180 L-40,40 C-40,0 40,0 40,40 L50,180 Z" fill={S6_SAGE} stroke={S6_INK} strokeWidth="6" />
-          {/* Head */}
-          <circle cx="0" cy="-20" r="45" fill={S6_BASE} stroke={S6_INK} strokeWidth="6" />
-          {/* Face */}
-          <circle cx="-15" cy="-25" r="4" fill={S6_INK} />
-          <circle cx="15" cy="-25" r="4" fill={S6_INK} />
-          <path d="M-15,-5 Q0,10 15,-5" fill="none" stroke={S6_INK} strokeWidth="4" strokeLinecap="round" />
-          {/* Arm gesturing */}
-          <path d="M40,60 Q90,80 100,30" fill="none" stroke={S6_SAGE} strokeWidth="16" strokeLinecap="round" />
+      {/* VAST STARRY COSMOS */}
+      <g id="S6_Stars">
+        {/* Static Stars */}
+        {[...Array(40)].map((_, i) => (
+          <circle key={`star_s_${i}`} cx={Math.random() * 1080} cy={Math.random() * 1200 - 100} r={Math.random() * 2 + 1} fill="#FBBF24" opacity={0.6} />
+        ))}
+        {/* Twinkling Stars 1 */}
+        <g opacity={starTwinkle1}>
+          {[...Array(20)].map((_, i) => (
+            <circle key={`star_t1_${i}`} cx={Math.random() * 1080} cy={Math.random() * 1200 - 100} r={Math.random() * 3 + 1} fill="#38BDF8" />
+          ))}
         </g>
-      </g>
-
-      {/* Right Character: Listening, reacting positively */}
-      <g transform={`translate(800, 1580) scale(${1.6 - floatY * 0.002})`}>
-        <g transform="translate(0, -180)">
-          {/* Body */}
-          <path d="M-50,180 L-40,40 C-40,0 40,0 40,40 L50,180 Z" fill={S6_OCHRE} stroke={S6_INK} strokeWidth="6" />
-          {/* Head */}
-          <circle cx="0" cy="-20" r="45" fill={S6_BASE} stroke={S6_INK} strokeWidth="6" />
-          {/* Face */}
-          <circle cx="-15" cy="-25" r="4" fill={S6_INK} />
-          <circle cx="15" cy="-25" r="4" fill={S6_INK} />
-          <path d="M-15,-10 Q0,-5 15,-10" fill="none" stroke={S6_INK} strokeWidth="4" strokeLinecap="round" />
-        </g>
-      </g>
-
-      {/* Dramatic Overhead Pendant Lamp & Cone */}
-      <g transform={`translate(540, 420) rotate(${lampSwing})`}>
-        {/* Wire */}
-        <line x1="0" y1="-500" x2="0" y2="0" stroke={S6_INK} strokeWidth="8" />
-        {/* Lamp Shade */}
-        <path d="M-80,80 L80,80 L40,0 L-40,0 Z" fill={S6_INK} />
-        <path d="M-80,80 L80,80 L90,95 L-90,95 Z" fill={S6_OCHRE} />
-        {/* Light Cone */}
-        <polygon points="-80,95 80,95 600,1200 -600,1200" fill="url(#s6_lightCone)" style={{ mixBlendMode: 'overlay' }} />
-      </g>
-
-      {/* Vignette Overlay */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s6_vignette)" pointerEvents="none" />
-
-      {/* Kinetic Comic Elements: Speech Bubble */}
-      <g transform={`translate(380, 850) scale(${bubblePop})`} style={{ transformOrigin: 'bottom left' }}>
-        {/* Bubble Tail */}
-        <polygon points="0,120 -80,220 40,120" fill={S6_BASE} stroke={S6_INK} strokeWidth="6" strokeLinejoin="round" />
-        {/* Bubble Body */}
-        <rect x="-120" y="-80" width="420" height="200" rx="30" fill={S6_BASE} stroke={S6_INK} strokeWidth="8" />
-        {/* Text */}
-        <text x="90" y="-10" fontFamily="Impact, sans-serif" fontSize="48" fill={S6_INK} textAnchor="middle">
-          "THAT MAKES SENSE,
-        </text>
-        {/* Highlighted Name */}
-        <rect x="-20" y="10" width="220" height="60" fill={S6_OCHRE} rx="10" transform="rotate(-2)" />
-        <text x="90" y="55" fontFamily="Impact, sans-serif" fontSize="56" fill={S6_BASE} textAnchor="middle" transform="rotate(-2)">
-          ALEX."
-        </text>
-      </g>
-
-      {/* Psychological Callout: Trust Cue */}
-      <g transform={`translate(680, 780) scale(${calloutPop})`} style={{ transformOrigin: 'center' }}>
-        <path d="M0,0 L-100,80 L-60,90 Z" fill={S6_SAGE} />
-        <rect x="0" y="-40" width="240" height="70" fill={S6_INK} rx="8" transform="rotate(4)" />
-        <text x="120" y="5" fontFamily="Arial, sans-serif" fontWeight="900" fontSize="32" fill={S6_BASE} textAnchor="middle" transform="rotate(4)">
-          TRUST CUE ACTIVATED
-        </text>
-      </g>
-
-      {/* Rapport Meter (Right Side) */}
-      <g transform={`translate(920, 850) scale(${popIn})`}>
-        {/* Meter Background */}
-        <rect x="0" y="0" width="80" height="360" fill={S6_BASE} stroke={S6_INK} strokeWidth="8" rx="40" />
-        {/* Meter Fill (Animated) */}
-        <g transform="translate(0, 350) scale(1, -1)">
-          <rect x="10" y="10" width="60" height={meterFill} fill="url(#s6_meterGrad)" rx="30" />
-        </g>
-        {/* Meter Overlay Lines */}
-        <line x1="0" y1="90" x2="80" y2="90" stroke={S6_INK} strokeWidth="6" opacity="0.3" />
-        <line x1="0" y1="180" x2="80" y2="180" stroke={S6_INK} strokeWidth="6" opacity="0.3" />
-        <line x1="0" y1="270" x2="80" y2="270" stroke={S6_INK} strokeWidth="6" opacity="0.3" />
-        
-        {/* Label */}
-        <rect x="-40" y="-60" width="160" height="50" fill={S6_SAGE} stroke={S6_INK} strokeWidth="6" rx="10" />
-        <text x="40" y="-25" fontFamily="Impact, sans-serif" fontSize="32" fill={S6_BASE} textAnchor="middle">
-          RAPPORT
-        </text>
-      </g>
-
-    </g>
-  );
-};
-
-// ================= SCENE 7 =================
-const Scene7 = ({ localFrame, fps, durationFrames, progress, t }) => {
-  // Ensure safe numeric values to prevent NaN errors
-  const safeT = Number.isFinite(t) ? t : 0;
-  const safeProgress = Number.isFinite(progress) ? progress : 0;
-
-  // Helper for spring animations
-  const s7_spring = (p, delay = 0, tension = 10) => {
-    const adjustedP = Math.max(0, Math.min(1, (p - delay) / (1 - delay)));
-    return 1 - Math.exp(-tension * adjustedP) * Math.cos(tension * adjustedP);
-  };
-
-  // Animation values
-  const s7_bubblePop = s7_spring(safeProgress, 0.15, 12);
-  const s7_calloutPop = s7_spring(safeProgress, 0.35, 10);
-  const s7_stampPop = s7_spring(safeProgress, 0.6, 15);
-  const s7_lightPulse = 0.85 + Math.sin(safeT * 5) * 0.15;
-  const s7_waveAnim = (safeT * 10) % 20;
-
-  // Colors
-  const C_SAGE = "#F4F6EE";
-  const C_OLIVE = "#4D7C0F";
-  const C_OCHRE = "#CA8A04";
-  const C_INK = "#292524";
-  const C_SKIN = "#FDBA74";
-
-  return (
-    <g id="Scene7_SweetestSound">
-      <defs>
-        {/* Halftone Pattern */}
-        <pattern id="s7_halftone" x="0" y="0" width="8" height="8" patternUnits="userSpaceOnUse">
-          <circle cx="4" cy="4" r="2.5" fill={C_INK} opacity="0.1" />
-        </pattern>
-
-        {/* Light Cone Gradient */}
-        <linearGradient id="s7_lightGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={C_OCHRE} stopOpacity="0.6" />
-          <stop offset="100%" stopColor={C_OCHRE} stopOpacity="0.0" />
-        </linearGradient>
-
-        {/* Glow Filter */}
-        <filter id="s7_glow" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="15" result="blur" />
-          <feComposite in="SourceGraphic" in2="blur" operator="over" />
-        </filter>
-      </defs>
-
-      {/* Overscan Background */}
-      <rect x="-180" y="-180" width="1440" height="2280" fill={C_SAGE} />
-      <rect x="-180" y="-180" width="1440" height="2280" fill="url(#s7_halftone)" />
-
-      {/* Graphic Novel Angled Ribbon */}
-      <polygon 
-        points="-180,1200 1260,800 1260,2100 -180,2100" 
-        fill={C_OLIVE} 
-        opacity="0.15" 
-      />
-      <polygon 
-        points="-180,1000 1260,600 1260,650 -180,1050" 
-        fill={C_INK} 
-      />
-
-      {/* Environment: Low Angle Desk */}
-      <path 
-        d="M -100 1650 L 1180 1550 L 1180 1920 L -100 1920 Z" 
-        fill={C_OLIVE} 
-        stroke={C_INK}
-        strokeWidth="8"
-      />
-      <path 
-        d="M -100 1650 L 1180 1550 L 1180 1580 L -100 1680 Z" 
-        fill={C_SAGE} 
-        stroke={C_INK}
-        strokeWidth="6"
-      />
-
-      {/* Pendant Lamp (Hanging from top, mostly in focal area) */}
-      <g transform="translate(540, 350)">
-        <line x1="0" y1="-350" x2="0" y2="50" stroke={C_INK} strokeWidth="6" />
-        <path d="M -60 50 L 60 50 L 80 120 L -80 120 Z" fill={C_INK} />
-        <path d="M -40 120 L 40 120 L 50 140 L -50 140 Z" fill={C_OCHRE} />
-        
-        {/* Dramatic Light Cone */}
-        <polygon 
-          points="-40,140 40,140 450,1300 -450,1300" 
-          fill="url(#s7_lightGrad)" 
-          opacity={s7_lightPulse}
-          style={{ mixBlendMode: "hard-light" }}
-        />
-      </g>
-
-      {/* Characters */}
-      {/* Left Character: Speaker */}
-      <g transform="translate(280, 1600) scale(1.6)">
-        <circle cx="0" cy="-80" r="35" fill={C_SKIN} stroke={C_INK} strokeWidth="4" />
-        <path d="M -40 -40 L 40 -40 L 50 60 L -50 60 Z" fill={C_INK} stroke={C_INK} strokeWidth="4" strokeLinejoin="round" />
-        <circle cx="-12" cy="-85" r="4" fill={C_INK} />
-        <circle cx="12" cy="-85" r="4" fill={C_INK} />
-        <path d="M -10 -70 Q 0 -60 10 -70" fill="none" stroke={C_INK} strokeWidth="3" />
-      </g>
-
-      {/* Right Character: Listener (Glowing/Reacting) */}
-      <g transform="translate(800, 1580) scale(1.6)">
-        <circle cx="0" cy="-80" r="35" fill={C_SKIN} stroke={C_INK} strokeWidth="4" />
-        <path d="M -35 -40 L 35 -40 L 40 60 L -40 60 Z" fill={C_OLIVE} stroke={C_INK} strokeWidth="4" strokeLinejoin="round" />
-        <circle cx="-12" cy="-85" r="4" fill={C_INK} />
-        <circle cx="12" cy="-85" r="4" fill={C_INK} />
-        <path d="M -15 -70 Q 0 -50 15 -70" fill="none" stroke={C_INK} strokeWidth="3" />
-        
-        {/* Sound Waves hitting ear */}
-        <g transform="translate(-60, -80)" opacity={Math.max(0, s7_calloutPop)}>
-          {[0, 1, 2].map((i) => (
-            <path 
-              key={i}
-              d={`M ${-i * 15} ${-20 + i * 5} Q ${20 - i * 10} 0 ${-i * 15} ${20 - i * 5}`}
-              fill="none"
-              stroke={C_OCHRE}
-              strokeWidth="4"
-              strokeLinecap="round"
-              opacity={Math.max(0, Math.min(1, 1 - (s7_waveAnim + i * 5) / 20))}
-              transform={`translate(${s7_waveAnim + i * 5}, 0)`}
-            />
+        {/* Twinkling Stars 2 */}
+        <g opacity={starTwinkle2}>
+          {[...Array(20)].map((_, i) => (
+            <circle key={`star_t2_${i}`} cx={Math.random() * 1080} cy={Math.random() * 1200 - 100} r={Math.random() * 2.5 + 1} fill="#FFFFFF" />
           ))}
         </g>
       </g>
 
-      {/* UI: Speech Bubble (Graphic Novel Style) */}
-      <g transform={`translate(280, 850) scale(${Math.max(0, s7_bubblePop)})`}>
-        <path 
-          d="M -150 -60 L 150 -60 L 150 60 L 40 60 L 0 120 L -20 60 L -150 60 Z" 
-          fill={C_SAGE} 
-          stroke={C_INK} 
-          strokeWidth="6" 
-          strokeLinejoin="round"
-        />
-        <text 
-          x="0" 
-          y="-10" 
-          fontFamily="Impact, sans-serif" 
-          fontSize="36" 
-          fill={C_INK} 
-          textAnchor="middle"
-        >
-          "EXACTLY RIGHT,
-        </text>
-        <text 
-          x="0" 
-          y="35" 
-          fontFamily="Impact, sans-serif" 
-          fontSize="42" 
-          fill={C_OLIVE} 
-          textAnchor="middle"
-        >
-          DAVID."
-        </text>
+      {/* SWIRLING COSMIC DUST */}
+      <g opacity="0.3">
+        <path d="M-200,400 Q300,200 800,500 T1280,300" fill="none" stroke="#38BDF8" strokeWidth="80" filter="blur(40px)" transform={`translate(${dustDrift1}, 0)`} />
+        <path d="M-1280,400 Q-780,200 -280,500 T200,300" fill="none" stroke="#38BDF8" strokeWidth="80" filter="blur(40px)" transform={`translate(${dustDrift1}, 0)`} />
+        
+        <path d="M-200,800 Q400,1000 900,700 T1280,900" fill="none" stroke="#FBBF24" strokeWidth="60" filter="blur(30px)" transform={`translate(${dustDrift2}, 0)`} />
+        <path d="M-1280,800 Q-680,1000 -180,700 T200,900" fill="none" stroke="#FBBF24" strokeWidth="60" filter="blur(30px)" transform={`translate(${dustDrift2}, 0)`} />
       </g>
 
-      {/* UI: Psychological Callout */}
-      <g transform={`translate(880, 920) scale(${Math.max(0, s7_calloutPop)})`}>
-        <rect 
-          x="-140" 
-          y="-40" 
-          width="280" 
-          height="80" 
-          rx="10" 
-          fill={C_INK} 
-          transform="rotate(-5)"
-        />
-        <text 
-          x="0" 
-          y="10" 
-          fontFamily="Arial, sans-serif" 
-          fontWeight="900" 
-          fontSize="28" 
-          fill={C_OCHRE} 
-          textAnchor="middle"
-          transform="rotate(-5)"
-          letterSpacing="2"
-        >
-          DOPAMINE HIT
-        </text>
-        {/* Callout Arrow */}
-        <path 
-          d="M -50 40 Q -80 120 -100 160 L -120 140 L -110 190 L -60 180 L -80 160 Q -60 120 -30 45" 
-          fill={C_INK} 
-        />
+      {/* DISTANT EARTH (Bright Blue Dot) */}
+      <g transform={`translate(850, 450) scale(${earthPulse})`}>
+        <circle cx="0" cy="0" r="120" fill="url(#S6_earthGlow)" />
+        <circle cx="0" cy="0" r="15" fill="#FFFFFF" />
+        <circle cx="0" cy="0" r="18" fill="none" stroke="#38BDF8" strokeWidth="4" opacity="0.8" />
       </g>
 
-      {/* UI: "USE WISELY" Graphic Stamp */}
-      <g transform={`translate(540, 1350) scale(${Math.max(0, s7_stampPop)}) rotate(${Math.sin(safeT * 3) * 2 - 10})`}>
-        <rect 
-          x="-180" 
-          y="-50" 
-          width="360" 
-          height="100" 
-          fill={C_OCHRE} 
-          stroke={C_INK} 
-          strokeWidth="8" 
-          rx="8"
-          filter="url(#s7_glow)"
-        />
-        <rect 
-          x="-170" 
-          y="-40" 
-          width="340" 
-          height="80" 
-          fill="none" 
-          stroke={C_INK} 
-          strokeWidth="3" 
-          strokeDasharray="10 5"
-          rx="4"
-        />
-        <text 
-          x="0" 
-          y="18" 
-          fontFamily="Impact, sans-serif" 
-          fontSize="52" 
-          fill={C_INK} 
-          textAnchor="middle"
-          letterSpacing="4"
-        >
-          USE WISELY
-        </text>
+      {/* FLOATING ISLAND ROCKS IN BACKGROUND */}
+      <g fill="#1E1B4B" stroke={INK} strokeWidth="4">
+        <path d="M100,200 Q150,180 200,220 Q180,280 120,260 Z" />
+        <path d="M800,150 Q880,120 920,180 Q850,220 780,190 Z" />
+        <path d="M950,850 Q1020,820 1080,880 L1080,950 Q980,920 920,880 Z" />
+      </g>
+
+      {/* FOCAL AURA BEHIND CHARACTER */}
+      <circle cx="540" cy="1000" r="600" fill="url(#S6_focalAura)" />
+
+      {/* GROUND PLANE (y=1340 to 2100) */}
+      <g id="S6_Ground">
+        {/* Base Ground */}
+        <rect x="0" y="1340" width="1080" height="760" fill="url(#S6_groundGrad)" stroke={INK} strokeWidth="5" />
+        
+        {/* Horizon Cliff Edge Details */}
+        <path d="M0,1340 Q100,1330 250,1345 T500,1335 T800,1345 T1080,1335" fill="none" stroke={INK} strokeWidth="5" />
+        
+        {/* Purple Grass Texture Lines */}
+        <g stroke="#4338CA" strokeWidth="3" strokeLinecap="round" opacity="0.5">
+          {[...Array(30)].map((_, i) => {
+            const gx = (i * 47) % 1080;
+            const gy = 1360 + (i * 23) % 600;
+            return <path key={`grass_${i}`} d={`M${gx},${gy} Q${gx+10},${gy-15} ${gx+20},${gy}`} />;
+          })}
+        </g>
+
+        {/* Glowing Alien Flowers */}
+        {[
+          { x: 150, y: 1450, s: 1 },
+          { x: 850, y: 1550, s: 1.2 },
+          { x: 300, y: 1650, s: 0.8 },
+          { x: 950, y: 1400, s: 0.9 }
+        ].map((fl, i) => (
+          <g key={`flower_${i}`} transform={`translate(${fl.x}, ${fl.y}) scale(${fl.s})`}>
+            <path d="M0,0 Q-20,-30 0,-50 Q20,-30 0,0" fill="#312E81" stroke={INK} strokeWidth="3" />
+            <path d="M0,0 Q-40,-10 -50,10 Q-20,20 0,0" fill="#312E81" stroke={INK} strokeWidth="3" />
+            <path d="M0,0 Q40,-10 50,10 Q20,20 0,0" fill="#312E81" stroke={INK} strokeWidth="3" />
+            <circle cx="0" cy="-10" r="12" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+            <circle cx="0" cy="-10" r="6" fill="#FFFFFF" opacity={starTwinkle1} />
+          </g>
+        ))}
+
+        {/* Crystal Shards */}
+        <g stroke={INK} strokeWidth="4" strokeLinejoin="round">
+          {/* Left Crystal Cluster */}
+          <g transform="translate(80, 1380)">
+            <polygon points="0,0 -20,-80 10,-100 30,-60" fill="url(#S6_crystalGrad)" />
+            <polygon points="10,-100 30,-60 50,-90 40,-120" fill="#38BDF8" />
+            <polygon points="0,0 30,-60 50,10" fill="#1E1B4B" />
+          </g>
+          {/* Right Crystal Cluster */}
+          <g transform="translate(920, 1480) scale(1.3)">
+            <polygon points="0,0 -15,-60 5,-80 20,-40" fill="url(#S6_crystalGrad)" />
+            <polygon points="5,-80 20,-40 35,-70 25,-90" fill="#38BDF8" />
+            <polygon points="0,0 20,-40 30,10" fill="#1E1B4B" />
+          </g>
+        </g>
+      </g>
+
+      {/* HOVER-SCOOTER (Parked on the left) */}
+      <g id="S6_Scooter">
+        {/* Scooter Shadow */}
+        <ellipse cx="250" cy="1380" rx="120" ry="25" fill="rgba(20,14,11,0.4)" />
+        
+        {/* Scooter Body */}
+        <g transform={`translate(250, ${1320 + scooterFloat})`}>
+          {/* Engine Glow */}
+          <ellipse cx="-80" cy="20" rx="30" ry="10" fill="#38BDF8" opacity={0.8 + Math.sin(t*5)*0.2} />
+          
+          {/* Main Chassis */}
+          <path d="M-100,0 C-120,-20 -50,-50 0,-50 C80,-50 120,-10 100,20 C80,40 -80,40 -100,0 Z" fill="#312E81" stroke={INK} strokeWidth="5" />
+          
+          {/* Seat */}
+          <path d="M-40,-50 Q0,-70 40,-50 L30,-30 L-30,-30 Z" fill="#1E1B4B" stroke={INK} strokeWidth="4" />
+          
+          {/* Handlebars */}
+          <path d="M60,-40 L80,-90 L100,-100" fill="none" stroke={INK} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="100" cy="-100" r="8" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+          
+          {/* Front Headlight */}
+          <path d="M100,0 Q120,10 100,20 Z" fill="#FBBF24" stroke={INK} strokeWidth="3" />
+          <polygon points="110,10 250,-30 250,50" fill="#FBBF24" opacity="0.15" />
+        </g>
+      </g>
+
+      {/* CHARACTER CONTACT SHADOW */}
+      <ellipse cx="540" cy="1340" rx="110" ry="22" fill="rgba(20,14,11,0.4)" />
+
+      {/* MAIN CHARACTER */}
+      <FrontCartoonPuppet 
+        character={CAST.hero} 
+        x={540} 
+        y={1340} 
+        scale={1.12} 
+        facing={1} 
+        frame={localFrame} 
+        fps={fps} 
+        posture="standing" 
+        expression="smirk" 
+        leftArm="point_out" 
+        rightArm="hips" 
+        leftHeld="none" 
+        rightHeld="none" 
+        talking={true} 
+        emote="question" 
+      />
+
+      {/* FOREGROUND SILHOUETTE ELEMENTS (Crisp framing) */}
+      <g fill="#0F0E26" stroke={INK} strokeWidth="5">
+        {/* Left foreground rock/plant */}
+        <path d="M-20,2100 L-20,1700 Q50,1650 100,1750 Q180,1800 150,1950 L200,2100 Z" />
+        <path d="M50,1700 Q80,1600 120,1650 Q100,1720 80,1750 Z" />
+        
+        {/* Right foreground rock/plant */}
+        <path d="M1100,2100 L1100,1600 Q1000,1550 950,1680 Q850,1750 900,1900 L800,2100 Z" />
+        <path d="M1020,1620 Q980,1500 920,1550 Q950,1650 980,1680 Z" />
       </g>
     </g>
   );
 };
 
-export const SCENE_RENDERERS = [Scene0, Scene1, Scene2, Scene3, Scene4, Scene5, Scene6, Scene7];
+export const SCENE_RENDERERS = [Scene0, Scene1, Scene2, Scene3, Scene4, Scene5, Scene6];
