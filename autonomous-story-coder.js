@@ -237,7 +237,7 @@ async function getVertexAuth(saPathOverride) {
 async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, timeoutMs = 120000 }) {
   const candidates = Array.isArray(models) && models.length
     ? models
-    : ['gemini-2.5-pro', 'gemini-2.5-flash'];
+    : ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
   const vertexAuth = await getVertexAuth().catch(() => null);
   const keyPool = []
     .concat(Array.isArray(apiKeys) ? apiKeys : [])
@@ -255,7 +255,7 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
   const keysToTry = vertexAuth ? [''] : keyPool;
   for (const modelId of candidates) {
     const genCfg = { maxOutputTokens: Math.max(24576, Number(maxOutputTokens) || 24576), temperature };
-    if (/3\.1-pro|2\.5-pro|2\.5-flash|3-flash/i.test(modelId)) {
+    if (/3\.8-flash|3\.1-pro|3-flash|2\.5-pro|2\.5-flash/i.test(modelId)) {
       genCfg.thinkingConfig = { thinkingBudget: 4096 };
     }
     if (jsonMode) genCfg.responseMimeType = 'application/json';
@@ -426,7 +426,7 @@ async function planStoryCastAndSets({ topic, fact = '', timedScenes = [], apiKey
     maxOutputTokens: 16384,
     temperature: 0.4,
     apiKey,
-    models: ['gemini-2.5-flash', 'gemini-2.5-pro']
+    models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']
   });
 
   const parsed = JSON.parse(stripCodeFences(res.text));
@@ -691,7 +691,7 @@ async function runVertexVisionQa(keyframes, opts = {}) {
     maxOutputTokens: 4096,
     temperature: 0.2,
     apiKey: opts.apiKey || '',
-    models: ['gemini-2.5-flash', 'gemini-2.5-pro']
+    models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']
   });
 
   const parsed = JSON.parse(stripCodeFences(text));
