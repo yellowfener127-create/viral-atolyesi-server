@@ -782,6 +782,45 @@ function saveVoiceTempoPlan(dir, plan) {
 }
 
 /**
+ * ElevenLabs TTS'in sembol, sayı aralığı, para birimi, kısaltma ve noktalama işaretlerini
+ * bozulmadan, doğal insan spikeri gibi akıcı okumasını sağlar.
+ */
+function normalizeTextForElevenLabs(raw) {
+  let s = stripV3AudioTags(String(raw || ''));
+  if (!s) return '';
+  s = s
+    // Em-dash / en-dash / double hyphen -> doğal virgül nefesi
+    .replace(/\s*[—–]+\s*/g, ', ')
+    .replace(/\s+--\s+/g, ', ')
+    // Yüzde aralıkları ve tekil yüzdeler (%18-35, 18-35%, %40, 40%)
+    .replace(/%(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/g, '$1 to $2 percent')
+    .replace(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)%/g, '$1 to $2 percent')
+    .replace(/%(\d+(?:\.\d+)?)/g, '$1 percent')
+    .replace(/(\d+(?:\.\d+)?)%/g, '$1 percent')
+    // Dolar kısaltmaları ($5M, $2.5B, $50K, $100)
+    .replace(/\$(\d+(?:,\d{3})*(?:\.\d+)?)\s*B\b/gi, '$1 billion dollars')
+    .replace(/\$(\d+(?:,\d{3})*(?:\.\d+)?)\s*M\b/gi, '$1 million dollars')
+    .replace(/\$(\d+(?:,\d{3})*(?:\.\d+)?)\s*K\b/gi, '$1 thousand dollars')
+    .replace(/\$(\d+(?:,\d{3})*(?:\.\d+)?)/g, '$1 dollars')
+    // Sayı aralıkları (18-35 -> 18 to 35)
+    .replace(/\b(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\b/g, '$1 to $2')
+    // Yaygın kısaltmalar ve semboller
+    .replace(/\bvs\.?\b/gi, 'versus')
+    .replace(/\be\.g\.?/gi, 'for example')
+    .replace(/\bi\.e\.?/gi, 'that is')
+    .replace(/\betc\.?/gi, 'and so on')
+    .replace(/\s*&\s*/g, ' and ')
+    // Fazla noktalama ve boşluk temizliği
+    .replace(/([!?]){2,}/g, '$1')
+    .replace(/\.{2,}/g, '.')
+    .replace(/,\s*,+/g, ', ')
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s;
+}
+
+/**
  * Sahnenin ses/tempo planını gerçek ElevenLabs TTS çağrısı için canlı, ritmik ve
  * tekdüzelikten uzak ses parametrelerine ve modele uyumlu konuşma metnine dönüştürür.
  */
@@ -795,7 +834,7 @@ function resolveSceneTtsDelivery(vtPlan, sceneIndex, baseSettings, opts) {
   const seg = segs.find((s) => Number(s && s.index) === sceneIndex) || segs[sceneIndex] || null;
   const modelId = String(options.modelId || '').toLowerCase();
   const isV3 = modelId.includes('v3');
-  const fallbackText = String(options.fallbackText || '').trim();
+  const fallbackText = normalizeTextForElevenLabs(options.fallbackText || '');
 
   if (!seg) {
     return {
@@ -838,11 +877,8 @@ function resolveSceneTtsDelivery(vtPlan, sceneIndex, baseSettings, opts) {
   ));
   const similarity = round2(clamp(v3.similarity_boost != null ? v3.similarity_boost : base.similarity_boost, 0.68, 0.92, 0.8));
 
-  // Canlı ve bozulmasız doğal anlatım: v3'te Natural (0.5), cümle ortası tag kırılmaları tamamen temizlenir
-  const cleanText = stripV3AudioTags(fallbackText || seg.clean_subtitle_text || seg.v3_tagged_text || '')
-    .replace(/\s*[—–]+\s*/g, ', ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  // Canlı ve bozulmasız doğal anlatım: v3'te Natural (0.5), semboller/sayılar TTS için doğal okunur hale getirilir
+  const cleanText = normalizeTextForElevenLabs(fallbackText || seg.clean_subtitle_text || seg.v3_tagged_text || '');
   const safeSpeed = round2(clamp(livelySpeed, 1.03, 1.09, 1.06));
   const safeStyle = round2(clamp(livelyStyle, 0.35, 0.55, 0.45));
 
@@ -871,6 +907,7 @@ module.exports = {
   SEGMENT_DETAIL_SCHEMA,
   snapV3Stability,
   stripV3AudioTags,
+  normalizeTextForElevenLabs,
   extractInputSegments,
   buildRuleBasedSegment,
   generateVoiceTempoPlan,

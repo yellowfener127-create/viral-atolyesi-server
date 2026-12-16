@@ -947,13 +947,13 @@ async function produceRecipe(opts, config, deps) {
       const isWhatIfNiche = resolvedVisualStyle === 'whatif_front_cartoon';
       const isAutonomous2DStoryNiche = Boolean(
         opts.autonomous2d !== false &&
-        (autonomousStoryCoder.findVertexServiceAccountPath() || opts.geminiKey)
+        (autonomousStoryCoder.findVertexServiceAccountPath() || opts.geminiKey || (Array.isArray(opts.geminiKeys) && opts.geminiKeys.length > 0))
       );
 
       if (isAutonomous2DStoryNiche && Array.isArray(plan && plan.scenes) && plan.scenes.length) {
         try {
-          const targetAccKey = String((opts && (opts.targetAccount || opts.target_account)) || '').trim().toUpperCase();
-          console.log(`[belgesel] Otonom 2D Çizgi Film Motoru (Gemini 3.1 Pro + Vision QA) başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey || selected}, stil=${resolvedVisualStyle})...`);
+          const targetAccKey = String((opts && (opts.targetAccount || opts.target_account)) || selected || 'EPOCH').trim().toUpperCase();
+          console.log(`[belgesel] Otonom 2.5D Stüdyo Animasyon Motoru ($0 Ücretsiz Gemini + Vision QA) başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey}, stil=${resolvedVisualStyle})...`);
           const autoScenes = plan.scenes.map((sc, idx) => {
             const aud = Array.isArray(sceneAudio) && sceneAudio[idx] ? sceneAudio[idx] : null;
             return {
@@ -971,6 +971,7 @@ async function produceRecipe(opts, config, deps) {
             fact: String((plan && plan.fact) || (opts && opts.fact) || '').trim(),
             scenes: autoScenes,
             channelLabel,
+            targetAccount: targetAccKey,
             nicheId: effectiveNiche || selected,
             visualStyle: resolvedVisualStyle,
             lang: language || (opts && opts.lang) || 'en',

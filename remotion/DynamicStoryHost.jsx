@@ -16,21 +16,38 @@ const DynamicTopCaptions = ({
   const t = localFrame / fps;
   const isWhatIf = visualStyle === 'whatif_front_cartoon';
 
-  // Group into crisp 3-word punchy chunks for What-If style or 5-word chunks for storybook
-  const chunkSize = isWhatIf ? 3 : 5;
+  // Smart 1-2 word punchy chunks ("Neden Ki?" 2.5D studio cadence) or 2-3 word chunks for What-If
   const chunks = [];
-  for (let i = 0; i < words.length; i += chunkSize) {
-    const slice = words.slice(i, i + chunkSize);
+  let i = 0;
+  while (i < words.length) {
+    const w0 = words[i];
+    const text0 = String(w0 && w0.word ? w0.word : '').trim();
+    const w1 = words[i + 1];
+    const text1 = String(w1 && w1.word ? w1.word : '').trim();
+    const w2 = words[i + 2];
+    const text2 = String(w2 && w2.word ? w2.word : '').trim();
+
+    let take = 1;
+    if (isWhatIf) {
+      if (w1 && text0.length + text1.length <= 16) take = 2;
+      if (take === 2 && w2 && text0.length + text1.length + text2.length <= 19) take = 3;
+    } else {
+      // Punchy 1-2 word studio captions: 1 long word (>= 9 chars) alone, otherwise 2 words if combined <= 15 chars
+      if (w1 && text0.length < 9 && (text0.length + text1.length) <= 15) take = 2;
+    }
+
+    const slice = words.slice(i, i + take);
     chunks.push({
       words: slice,
       start: Number(slice[0].start) || 0,
       end: Number(slice[slice.length - 1].end) || 1
     });
+    i += take;
   }
 
   let activeChunk = chunks[0];
-  for (let i = 0; i < chunks.length; i++) {
-    if (t >= chunks[i].start - 0.08) activeChunk = chunks[i];
+  for (let c = 0; c < chunks.length; c++) {
+    if (t >= chunks[c].start - 0.07) activeChunk = chunks[c];
   }
   if (!activeChunk) return null;
 
@@ -38,9 +55,9 @@ const DynamicTopCaptions = ({
     <div
       style={{
         position: 'absolute',
-        top: isWhatIf ? 1470 : 156,
-        left: 56,
-        right: 56,
+        top: isWhatIf ? 1455 : 1345,
+        left: 52,
+        right: 52,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -74,32 +91,32 @@ const DynamicTopCaptions = ({
           flexWrap: 'wrap',
           justifyContent: 'center',
           alignItems: 'center',
-          gap: isWhatIf ? '12px 30px' : '14px 26px'
+          gap: isWhatIf ? '12px 26px' : '12px 28px'
         }}
       >
         {activeChunk.words.map((w, idx) => {
-          const isSpokenNow = t >= ((Number(w.start) || 0) - 0.05) && t <= ((Number(w.end) || 0) + 0.16);
+          const isSpokenNow = t >= ((Number(w.start) || 0) - 0.05) && t <= ((Number(w.end) || 0) + 0.15);
           const lit = isSpokenNow || Boolean(w.highlight && t >= (Number(w.start) || 0) - 0.05);
           return (
             <span
               key={`${w.word}-${idx}`}
               style={{
                 fontFamily: "'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif",
-                fontSize: isWhatIf ? 64 : 58,
+                fontSize: isWhatIf ? 66 : 74,
                 fontWeight: 900,
-                lineHeight: 1.16,
-                letterSpacing: '0.01em',
+                lineHeight: 1.12,
+                letterSpacing: '0.015em',
                 color: lit ? '#FACC15' : '#FFFFFF',
-                WebkitTextStroke: isWhatIf ? '4.5px #1E1613' : '3.5px #3D2E27',
+                WebkitTextStroke: isWhatIf ? '5px #1E1613' : '5.5px #141024',
                 paintOrder: 'stroke fill',
                 textShadow: isWhatIf
                   ? '0 7px 0 rgba(20, 14, 11, 0.96), 0 14px 28px rgba(0, 0, 0, 0.45)'
-                  : '0 6px 0 rgba(61, 46, 39, 0.92), 0 12px 24px rgba(30, 20, 15, 0.34)',
-                transform: isSpokenNow ? 'scale(1.06)' : 'scale(1)',
+                  : '0 8px 0 rgba(20, 16, 36, 0.96), 0 16px 32px rgba(0, 0, 0, 0.42)',
+                transform: isSpokenNow ? 'scale(1.08)' : 'scale(1)',
                 display: 'inline-block'
               }}
             >
-              {String(w.word || '').replace(/—/g, ' — ')}
+              {String(w.word || '').replace(/[—–]/g, ' ').trim()}
             </span>
           );
         })}

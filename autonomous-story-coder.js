@@ -234,6 +234,8 @@ async function getVertexAuth(saPathOverride) {
   return { token: json.access_token, projectId: sa.project_id };
 }
 
+const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(ms) || 0)));
+
 async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, timeoutMs = 120000 }) {
   const candidates = Array.isArray(models) && models.length
     ? models
@@ -264,52 +266,62 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
       generationConfig: genCfg
     });
 
-    for (const activeKey of keysToTry) {
-      try {
-        let res;
-        if (vertexAuth) {
-          const url = `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(vertexAuth.projectId)}/locations/global/publishers/google/models/${encodeURIComponent(modelId)}:generateContent`;
-          res = await fetch(url, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${vertexAuth.token}`,
-              'Content-Type': 'application/json'
-            },
-            body,
-            signal: AbortSignal.timeout(timeoutMs)
-          });
-        } else {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
-          res = await fetch(url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': activeKey
-            },
-            body,
-            signal: AbortSignal.timeout(timeoutMs)
-          });
-        }
+    for (let ki = 0; ki < keysToTry.length; ki++) {
+      const activeKey = keysToTry[ki];
+      const maxAttempts = (!vertexAuth && keysToTry.length === 1) ? 2 : 1;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          let res;
+          if (vertexAuth) {
+            const url = `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(vertexAuth.projectId)}/locations/global/publishers/google/models/${encodeURIComponent(modelId)}:generateContent`;
+            res = await fetch(url, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${vertexAuth.token}`,
+                'Content-Type': 'application/json'
+              },
+              body,
+              signal: AbortSignal.timeout(timeoutMs)
+            });
+          } else {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
+            res = await fetch(url, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': activeKey
+              },
+              body,
+              signal: AbortSignal.timeout(timeoutMs)
+            });
+          }
 
-        const rawText = await res.text();
-        if (!res.ok) {
-          lastErr = `${modelId} HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 220)}`;
+          const rawText = await res.text();
+          if (!res.ok) {
+            lastErr = `${modelId} HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 220)}`;
+            console.warn(`[autonomous-2d] ${lastErr}`);
+            if (res.status === 429 || res.status === 503) {
+              const waitMs = attempt < maxAttempts ? 10000 : 4000;
+              console.log(`[autonomous-2d] Ücretsiz API hız limiti/yoğunluk (${res.status}) -> ${Math.round(waitMs / 1000)} sn bekleniyor...`);
+              await sleepMs(waitMs);
+              continue;
+            }
+            break;
+          }
+          const data = JSON.parse(rawText);
+          const outParts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+          const text = Array.isArray(outParts)
+            ? outParts.filter((p) => p && typeof p.text === 'string' && !p.thought).map((p) => p.text).join('')
+            : '';
+          if (!text.trim()) {
+            lastErr = `${modelId} returned empty text`;
+            break;
+          }
+          return { text, model: modelId };
+        } catch (err) {
+          lastErr = `${modelId}: ${String(err && err.message || err).slice(0, 180)}`;
           console.warn(`[autonomous-2d] ${lastErr}`);
-          continue;
         }
-        const data = JSON.parse(rawText);
-        const outParts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-        const text = Array.isArray(outParts)
-          ? outParts.filter((p) => p && typeof p.text === 'string' && !p.thought).map((p) => p.text).join('')
-          : '';
-        if (!text.trim()) {
-          lastErr = `${modelId} returned empty text`;
-          continue;
-        }
-        return { text, model: modelId };
-      } catch (err) {
-        lastErr = `${modelId}: ${String(err && err.message || err).slice(0, 180)}`;
-        console.warn(`[autonomous-2d] ${lastErr}`);
       }
     }
   }
@@ -335,8 +347,8 @@ function validateSceneSnippetSafety(code, sceneIndex, visualStyle = 'storybook_p
   if (!new RegExp(`(?:const|function)\\s+${fnName}\\b`).test(src)) {
     errors.push(`Missing required \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => ...\` definition.`);
   }
-  if (visualStyle === 'whatif_front_cartoon' && !/<FrontCartoonPuppet\b/.test(src)) {
-    errors.push(`${fnName} MUST render <FrontCartoonPuppet /> as the hero character — NEVER draw custom human bodies/arms manually!`);
+  if (visualStyle === 'whatif_front_cartoon' && !/<(?:FrontCartoonPuppet|MascotPuppet)\b/.test(src)) {
+    errors.push(`${fnName} MUST render <FrontCartoonPuppet /> or <MascotPuppet /> as the hero character — NEVER draw custom human bodies/arms manually!`);
   }
   const forbidden = [
     { re: /\brequire\s*\(/, msg: 'Forbidden require()' },
@@ -353,17 +365,21 @@ function validateSceneSnippetSafety(code, sceneIndex, visualStyle = 'storybook_p
   return { ok: errors.length === 0, errors };
 }
 
-function assembleGeneratedSceneSlot(sceneSnippets, castMap = null) {
+function assembleGeneratedSceneSlot(sceneSnippets, castMap = null, hostAccountKey = 'EPOCH') {
   const names = sceneSnippets.map((_, idx) => `Scene${idx}`);
   const safeCast = castMap && typeof castMap === 'object' ? castMap : {};
+  const normAccount = String(hostAccountKey || 'EPOCH').trim().toUpperCase() || 'EPOCH';
   return [
     "import React from 'react';",
     "import { interpolate, spring } from 'remotion';",
     "import { PuppetCharacter } from './PuppetCharacter.jsx';",
     "import { FrontCartoonPuppet } from './FrontCartoonPuppet.jsx';",
     "import { ClashSparks, STORY_GROUND_Y } from './ParametricSets.jsx';",
+    "import { ACCOUNT_MASCOTS, getMascotForAccount, CastShadow, StudioBackdrop25D, PresentationBoard, ComicBurst, SpeechBubble, FloatingParticles, MascotPuppet } from './Studio25DKit.jsx';",
     '',
     'const INK = "#261D1A";',
+    `const HOST_ACCOUNT = ${JSON.stringify(normAccount)};`,
+    'const HOST_MASCOT = getMascotForAccount(HOST_ACCOUNT);',
     `const CAST = ${JSON.stringify(safeCast, null, 2)};`,
     '',
     ...sceneSnippets.map((snippet, idx) => `// ================= SCENE ${idx} =================\n${snippet.trim()}\n`),
@@ -372,7 +388,7 @@ function assembleGeneratedSceneSlot(sceneSnippets, castMap = null) {
   ].join('\n');
 }
 
-async function planStoryCastAndSets({ topic, fact = '', timedScenes = [], apiKey = '' }) {
+async function planStoryCastAndSets({ topic, fact = '', timedScenes = [], apiKey = '', apiKeys = null }) {
   const sceneListText = timedScenes
     .map((s) => `Scene ${s.index} (index=${s.index}): "${s.text}"`)
     .join('\n');
@@ -426,6 +442,7 @@ async function planStoryCastAndSets({ topic, fact = '', timedScenes = [], apiKey
     maxOutputTokens: 16384,
     temperature: 0.4,
     apiKey,
+    apiKeys,
     models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']
   });
 
@@ -459,22 +476,35 @@ async function planStoryCastAndSets({ topic, fact = '', timedScenes = [], apiKey
   };
 }
 
-function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneText, allScenesSummary, visualStyle = 'storybook_pastel', castMap = null, sceneBlueprint = null, visualFingerprint = null }) {
+function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneText, allScenesSummary, visualStyle = 'storybook_pastel', castMap = null, sceneBlueprint = null, visualFingerprint = null, hostAccountKey = 'EPOCH' }) {
   const fnName = `Scene${sceneIndex}`;
+  const normAccount = String(hostAccountKey || 'EPOCH').trim().toUpperCase() || 'EPOCH';
   const fpBlock = visualFingerprint && visualFingerprint.directive ? `\n${visualFingerprint.directive}\n` : '';
+  const studioKitSpec = [
+    `2.5D STUDIO ANIMATION KIT & LOCKED ACCOUNT HOST MASCOT (ACCOUNT=${normAccount} — ALREADY IN SCOPE, DO NOT IMPORT!):`,
+    `- \`HOST_MASCOT\`: This account's unique signature hoodie/jacket host character. ALWAYS feature \`<MascotPuppet character={HOST_MASCOT} x={...} y={1340} scale={0.96} frame={localFrame} fps={fps} expression="..." leftArm="..." rightArm="..." leftHeld="..." rightHeld="..." talking={true} />\` in host/presenter scenes AND story reaction scenes so viewers immediately recognize this channel's mascot while every background/location changes!`,
+    '- `<CastShadow x={...} y={...} rx={...} ry={...} skewX={-24} opacity={0.28} />`: Directional 2.5D cast floor shadow under EVERY character, furniture piece, lamp, or prop!',
+    '- `<StudioBackdrop25D wallTop="#..." wallBottom="#..." floorColor="#..." tileColor="#..." groundY={1290} accentColor="#..." />`: Paneled studio wall + perspective tiled floor for presenter/data/reveal scenes.',
+    '- `<PresentationBoard x={465} y={470} width={545} height={540} frame={localFrame} fps={fps} borderColor="#FACC15" title="SHORT TITLE" subtitle="OPTIONAL">{/* animated counters, split tables, diagrams, flying bills inside */}</PresentationBoard>`: Signature yellow-bordered interactive 2.5D presentation board with wall shadow.',
+    '- `<ComicBurst x={...} y={...} text="ACHOO!" fill="#FACC15" textColor="#1E1613" frame={localFrame} fps={fps} />`: Punchy comic sound/stat starburst!',
+    '- `<SpeechBubble x={...} y={...} width={...} height={...} text="..." tail="left|right|bottom" />` & `<FloatingParticles frame={localFrame} count={14} color="#FDE047" />`: Crisp comic speech bubbles and ambient drifting particles.',
+    '- TWO ALTERNATING SCENE MODES (KEEP THE VIDEO DYNAMIC!): Alternate smoothly across the story between (A) **2.5D Studio Presentation** (`StudioBackdrop25D` + `PresentationBoard` with live animated numbers/charts + `MascotPuppet` pointing/reacting on the left) AND (B) **Rich Bespoke 2.5D Story Environments** (family living room with sofa & floor lamp, sunny doorway & crowd, cozy bedroom, lab cutaway, street cafe, historical workshop) with directional `CastShadow`s, props, and `HOST_MASCOT` + bespoke side characters (`FrontCartoonPuppet`)!',
+    '- LOWER-MIDDLE GIANT CAPTION SAFE ZONE: Punchy 1-2 word giant captions render at `y = 1345..1640`. Keep character FACES in `y = 640..1120`, `PresentationBoard` in `y = 440..1080`, and top-left badge clear at `y = 48..120`!'
+  ].join('\n');
+
   if (visualStyle === 'whatif_front_cartoon') {
     const bp = sceneBlueprint || {};
     const groundY = Math.max(1310, Math.min(1400, Number(bp.groundY) || 1355));
     const castKeys = castMap && typeof castMap === 'object' ? Object.keys(castMap) : [];
     const castBlock = castKeys.length
-      ? `LOCKED STORY CAST IN SCOPE (\`CAST\` object is ALREADY defined in this file — pass \`character={CAST.<id>}\`!):\n${castKeys.map((k) => `  - CAST.${k} (${castMap[k].label || k}): outfit=${castMap[k].outfit}, hair=${castMap[k].hairStyle}, headwear=${castMap[k].headwear || 'none'}, age=${castMap[k].age || 'adult'}`).join('\n')}`
+      ? `LOCKED STORY CAST IN SCOPE (\`CAST\` object is ALREADY defined in this file — pass \`character={CAST.<id>}\`, and \`HOST_MASCOT\` is also available as account ${normAccount}'s signature host!):\n${castKeys.map((k) => `  - CAST.${k} (${castMap[k].label || k}): outfit=${castMap[k].outfit}, hair=${castMap[k].hairStyle}, headwear=${castMap[k].headwear || 'none'}, age=${castMap[k].age || 'adult'}`).join('\n')}`
       : '';
     const bpChars = Array.isArray(bp.characters) && bp.characters.length
-      ? bp.characters.map((c) => `  - <FrontCartoonPuppet character={CAST.${c.id}} x={${Math.round(Number(c.x) || 540)}} y={${Math.round(Number(c.y) || groundY)}} scale={${Number(c.scale) || 1.0}} facing={${c.facing === -1 ? -1 : 1}} frame={localFrame} fps={fps} posture="${c.posture || 'standing'}" expression="${c.expression || 'neutral'}" leftArm="${c.leftArm || 'down'}" rightArm="${c.rightArm || 'down'}" leftHeld="${c.leftHeld || 'none'}" rightHeld="${c.rightHeld || 'none'}"${c.itemText ? ` itemText="${String(c.itemText).replace(/"/g, '')}"` : ''}${c.phoneText ? ` phoneText="${String(c.phoneText).replace(/"/g, '')}"` : ''} talking={${Boolean(c.talking)}} emote="${c.emote || 'none'}" />`).join('\n')
-      : `  - <FrontCartoonPuppet character={CAST.${castKeys[0] || 'hero'}} x={540} y={${groundY}} scale={1.08} frame={localFrame} fps={fps} expression="shocked" />`;
+      ? bp.characters.map((c) => `  - <MascotPuppet character={CAST.${c.id}} x={${Math.round(Number(c.x) || 540)}} y={${Math.round(Number(c.y) || groundY)}} scale={${Number(c.scale) || 1.0}} facing={${c.facing === -1 ? -1 : 1}} frame={localFrame} fps={fps} posture="${c.posture || 'standing'}" expression="${c.expression || 'neutral'}" leftArm="${c.leftArm || 'down'}" rightArm="${c.rightArm || 'down'}" leftHeld="${c.leftHeld || 'none'}" rightHeld="${c.rightHeld || 'none'}"${c.itemText ? ` itemText="${String(c.itemText).replace(/"/g, '')}"` : ''}${c.phoneText ? ` phoneText="${String(c.phoneText).replace(/"/g, '')}"` : ''} talking={${Boolean(c.talking)}} emote="${c.emote || 'none'}" />`).join('\n')
+      : `  - <MascotPuppet character={HOST_MASCOT} x={540} y={${groundY}} scale={1.08} frame={localFrame} fps={fps} expression="shocked" />`;
 
     return [
-      `You are a Lead 2D Cartoon Background Painter & Animator crafting ONE ultra-detailed, vibrant SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "What If?" cartoon short film.`,
+      `You are a Lead 2.5D Cartoon Background Painter & Animator crafting ONE ultra-detailed, vibrant SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "What If?" cartoon short film.`,
       '',
       `WHAT-IF TOPIC: ${topic}`,
       fact ? `STORY PREMISE: ${fact}` : '',
@@ -487,28 +517,28 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
       '',
       'SCENE BLUEPRINT (FOLLOW THIS WORLD & STAGING CAREFULLY):',
       `- LOCATION: ${bp.location || 'Detailed everyday interior or street matching the narration'}`,
-      `- MANDATORY DISTINCT FLOOR / GROUND PLANE (groundY = ${groundY}): ${bp.groundStyle || 'Textured wood plank floor or patterned tile floor with baseboard and contact shadows'}`,
+      `- MANDATORY DISTINCT FLOOR / GROUND PLANE (groundY = ${groundY}): ${bp.groundStyle || 'Textured wood plank floor or patterned tile floor with baseboard and directional cast shadows'}`,
       `- LIGHTING & ATMOSPHERE: ${bp.lightingMood || 'Warm directional light cone + rich ambient depth'}`,
       `- REQUIRED BACKGROUND ARCHITECTURE & PROPS (DRAW ALL OF THESE WITH CARE!): ${Array.isArray(bp.backgroundDetails) && bp.backgroundDetails.length ? bp.backgroundDetails.join('; ') : 'Windows with curtains, doorway/walls with trim, furniture, wall clock/art, hanging lamp, table/foreground props'}`,
       `- CHARACTERS IN THIS SCENE (USE THESE EXACT \`CAST.<id>\` PUPPETS!):\n${bpChars}`,
       '',
       'STRICT VISUAL & TECHNICAL RULES:',
       `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix any helper constants/gradient IDs with \`S${sceneIndex}_\` / \`s${sceneIndex}_\`).`,
-      '2. Do NOT write `import` or `export` statements — `React`, `interpolate`, `spring`, `FrontCartoonPuppet`, `PuppetCharacter`, `ClashSparks`, `STORY_GROUND_Y`, `CAST`, and `INK` ("#261D1A") are ALREADY in scope!',
+      '2. Do NOT write `import` or `export` statements — `React`, `interpolate`, `spring`, `MascotPuppet`, `FrontCartoonPuppet`, `PuppetCharacter`, `CastShadow`, `StudioBackdrop25D`, `PresentationBoard`, `ComicBurst`, `SpeechBubble`, `FloatingParticles`, `ClashSparks`, `STORY_GROUND_Y`, `HOST_MASCOT`, `CAST`, and `INK` ("#261D1A") are ALREADY in scope!',
       '3. Do NOT render captions, channel badge, hook banner, or an outer `<svg>`! Return a `<g>` group directly inside the host\'s `1080x1920` SVG.',
-      '4. MANDATORY GROUNDED FLOOR PLANE (NEVER FLOAT CHARACTERS ON A FLAT GRADIENT!):\n' +
-        `   - Always draw a rich architectural wall/sky backdrop from y=-180 to y=${groundY}, a crisp baseboard/curb/horizon line at y=${groundY} with \`stroke={INK}\` (\`strokeWidth="5"\`), and a DETAILED textured floor/ground plane from y=${groundY} down to y=2100 (wood plank lines & grain, speckled terrazzo tiles, perspective sidewalk curb & red carpet, mowed turf stripes, checkered tiles, or patterned rug)!\n` +
-        '   - Draw soft elliptical ground contact shadows (`fill="rgba(20,14,11,0.26)"`) right under every character\'s feet and furniture!',
+      '4. MANDATORY GROUNDED FLOOR PLANE + 2.5D CAST SHADOWS (NEVER FLOAT CHARACTERS ON A FLAT GRADIENT!):\n' +
+        `   - Always draw a rich architectural wall/sky backdrop from y=-180 to y=${groundY}, a crisp baseboard/curb/horizon line at y=${groundY} with \`stroke={INK}\` (\`strokeWidth="5"\`), and a DETAILED textured floor/ground plane from y=${groundY} down to y=2100!\n` +
+        '   - Use `<MascotPuppet ... />` (which includes automatic directional `<CastShadow />`) and place `<CastShadow />` under furniture & props!',
       '5. BACKGROUND DETAIL MUST RIVAL THE CHARACTERS (ZERO PLAIN/EMPTY WALLS!):\n' +
-        '   - Paint rich, bold-outlined (`stroke={INK}`, `strokeWidth="4"` to `4.5`) 2D cartoon environments: multi-pane windows with curtains & outdoor skyline, open doorways showing depth into another room, framed wall paintings & wall clocks, hanging pendant lamps casting warm SVG `<radialGradient>` / `<linearGradient>` light cones, bookshelves/sofas/counters/fruit-stalls/stadium-stands/tables loaded with clearly drawn story props!\n' +
-        '   - If there is a table/counter in front of seated characters, draw the characters FIRST, then draw the foreground table + props (cash stacks, briefcase, coffee cups, documents, food) in front of their lower torso so depth looks 100% authentic!',
+        '   - Paint rich, bold-outlined (`stroke={INK}`, `strokeWidth="4"` to `4.5`) 2.5D cartoon environments: multi-pane windows with curtains & outdoor skyline, open doorways showing depth, framed wall paintings & clocks, hanging pendant lamps casting warm light cones, sofas/counters/tables/props, plus `<ComicBurst />` or `<SpeechBubble />` for punchy story moments!\n' +
+        '   - If there is a table/counter in front of seated characters, draw the characters FIRST, then draw the foreground table + props in front of their lower torso.',
       '6. MULTI-CHARACTER CAST CONSISTENCY:\n' +
-        '   - ALWAYS render EVERY character in this scene using `<FrontCartoonPuppet character={CAST.<id>} ... />`! NEVER hand-draw custom human bodies, faces, or arms!\n' +
+        '   - ALWAYS render EVERY character in this scene using `<MascotPuppet character={CAST.<id>} ... />` or `<FrontCartoonPuppet character={CAST.<id>} ... />`! NEVER hand-draw custom human bodies, faces, or arms!\n' +
         '   - Check every `CAST.<id>` you reference exists in the `CAST` list above. Animate expressions/arms/walk/talking smoothly over `progress` or `t`!',
       '7. SAFE ZONES (CRITICAL!):\n' +
-        '   - Lower-area impact captions render at `y = 1470..1760` over the floor foreground. Keep character FACES in `y = 650..1120` (standing on `y = 1320..1385`) so captions NEVER touch any character\'s face!\n' +
-        '   - Scene 0 has a top hook banner at `y = 158..270`, and all scenes have a small top-left badge at `y = 56..115`; keep upper wall/sky/ceiling clean there so nothing important is covered.',
-      '8. CONTINUOUS 30FPS ANIMATION: Animate smoothly with `t`, `progress`, and `spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } })` (gently swaying pendant lamp & light beam, drifting clouds/cars/city lights outside window, floating dust motes, pulsing neon/screen glow, expressive character gestures & mid-scene reactions).',
+        '   - Lower-area impact captions render at `y = 1455..1750` over the floor foreground. Keep character FACES in `y = 640..1120` (standing on `y = 1320..1385`) so captions NEVER touch any character\'s face!\n' +
+        '   - Scene 0 has a top hook banner at `y = 158..270`, and all scenes have a small top-left badge at `y = 56..115`; keep upper wall/sky/ceiling clean there.',
+      '8. CONTINUOUS 30FPS ANIMATION: Animate smoothly with `t`, `progress`, and `spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } })` (plus `<FloatingParticles />` for atmospheric depth).',
       '9. Keep code clean, rich, and syntactically valid React JSX (~110-200 lines). Never put unescaped `<` or `>` inside JSX text.',
       '',
       `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
@@ -517,23 +547,24 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
 
   if (visualStyle === 'kinetic_dialogue_comic') {
     return [
-      `You are a Modern Editorial Graphic-Novel & Communication Psychology Animator crafting ONE punchy SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "Chaos / Signal" short video about speech cues, persuasion, and hidden communication dynamics.`,
+      `You are a Modern 2.5D Graphic-Novel & Communication Psychology Animator crafting ONE punchy SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "${normAccount}" short video about speech cues, persuasion, and hidden communication dynamics.`,
       '',
       `VIDEO TOPIC: ${topic}`,
       fact ? `CORE INSIGHT: ${fact}` : '',
       `STORY ARC CONTEXT:\n${allScenesSummary}`,
       fpBlock,
+      studioKitSpec,
+      '',
       `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
       `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
       '',
-      'DISTINCT VISUAL IDENTITY (KINETIC DIALOGUE COMIC — COMPLETELY DIFFERENT FROM PASTEL STORYBOOKS!):',
+      'DISTINCT VISUAL IDENTITY (2.5D KINETIC DIALOGUE COMIC):',
       `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix helper constants/gradient IDs with \`S${sceneIndex}_\` / \`s${sceneIndex}_\`).`,
-      '2. Do NOT write `import` or `export` — `React`, `interpolate`, `spring`, `FrontCartoonPuppet`, `PuppetCharacter`, `ClashSparks`, `STORY_GROUND_Y`, and `INK` are ALREADY in scope!',
-      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 0..410` clean backdrop for top captions; place ALL focal artwork in `y = 440..1780`.',
-      '4. BOLD GRAPHIC-NOVEL COMMUNICATION STAGE: Start with overscan rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above + crisp halftone/comic panel borders or angled accent ribbons.',
-      '5. TWO-PERSON DIALOGUE & PSYCHOLOGICAL CALLOUTS: Whenever people interact, use 1-2 expressive `<FrontCartoonPuppet ... />` characters (with distinct outfits/hair/glasses) grounded on a clear modern floor/desk/cafe table, PLUS animated comic speech bubbles, psychological callout arrows (e.g. "FRAMING", "MICRO-PAUSE", "ANCHOR", "TRUST CUE"), rising sound-wave bars, or word-meaning comparison cards!',
-      '6. ZERO GENERIC REPEAT SETTINGS & ZERO OVERLAP: Match the EXACT situation in this sentence (boardroom pitch, coffee shop debate, text-message screen, negotiation table, job interview, street chat) with concrete props and continuous 30fps spring/sine motion. NEVER let speech bubbles, callout badges, or arrows overlap character faces or each other; NEVER repeat generic circular X/check stamps.',
-      '7. Keep code crisp and valid React JSX (~95-170 lines). Never put unescaped `<` or `>` in JSX text.',
+      '2. Do NOT write `import` or `export` — `React`, `interpolate`, `spring`, `HOST_MASCOT`, `MascotPuppet`, `FrontCartoonPuppet`, `PuppetCharacter`, `CastShadow`, `StudioBackdrop25D`, `PresentationBoard`, `ComicBurst`, `SpeechBubble`, `FloatingParticles`, `ClashSparks`, `STORY_GROUND_Y`, and `INK` are ALREADY in scope!',
+      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 1345..1640` free of character faces/text for lower-middle giant captions.',
+      '4. BOLD 2.5D COMMUNICATION STAGE: Alternate between (a) `<StudioBackdrop25D />` + `<PresentationBoard />` comparing phrases/stats while `<MascotPuppet character={HOST_MASCOT} ... />` explains, and (b) vibrant everyday dialogue scenes (cafe, boardroom, street, sofa, text screen) with `<MascotPuppet character={HOST_MASCOT} ... />` + a second `<FrontCartoonPuppet />`, `<SpeechBubble />`, `<ComicBurst />`, and directional `<CastShadow />`!',
+      '5. ZERO GENERIC REPEAT SETTINGS & ZERO OVERLAP: Match the EXACT situation in this sentence with concrete props and continuous 30fps spring/sine motion. NEVER let speech bubbles or callouts overlap character faces or each other; NEVER draw generic circular X/check stamps.',
+      '6. Keep code crisp and valid React JSX (~100-180 lines). Never put unescaped `<` or `>` in JSX text.',
       '',
       `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
     ].filter(Boolean).join('\n');
@@ -541,23 +572,24 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
 
   if (visualStyle === 'editorial_science_motion') {
     return [
-      `You are a Kurzgesagt / Vox-style Scientific Motion Designer crafting ONE ultra-clean animated editorial infographic SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "Therapy / Neuro" science & psychology short video.`,
+      `You are a 2.5D Explainer & Scientific Motion Designer crafting ONE ultra-clean animated SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "${normAccount}" science & psychology short video.`,
       '',
       `VIDEO TOPIC: ${topic}`,
       fact ? `SCIENCE FACT: ${fact}` : '',
       `STORY ARC CONTEXT:\n${allScenesSummary}`,
       fpBlock,
+      studioKitSpec,
+      '',
       `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
       `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
       '',
-      'DISTINCT VISUAL IDENTITY (EDITORIAL SCIENCE MOTION — ZERO CARTOON PUPPETS, PURE SCIENTIFIC MECHANISM!):',
+      'DISTINCT VISUAL IDENTITY (2.5D STUDIO SCIENCE EXPLAINER):',
       `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix helper constants/gradient IDs with \`S${sceneIndex}_\` / \`s${sceneIndex}_\`).`,
-      '2. Do NOT write `import` or `export` — `React`, `interpolate`, `spring`, `ClashSparks`, `STORY_GROUND_Y`, and `INK` are ALREADY in scope!',
-      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 0..410` clean backdrop for top captions; place ALL focal artwork in `y = 440..1780`.',
-      '4. BESPOKE SCIENTIFIC DIAGRAM & ANATOMY/NATURE CUTAWAY: Start with overscan rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above with subtle dot-grid or geometric light rings.',
-      '5. SHOW THE REAL MECHANISM + ZERO STICK FIGURES: Draw rich, layered scientific vector visuals matching the exact sentence — e.g. glowing neural synapse firing pulses, cross-section brain/heart/ear anatomy, attention filter funnel, acoustic waves, planetary orbits, or animated graphs! If ANY human character appears in the scene, you MUST use `<FrontCartoonPuppet x={...} y={1360} scale={0.95} frame={localFrame} fps={fps} ... />` — NEVER hand-draw stick-figure humans with rectangles/circles!',
-      '6. RICH ENVIRONMENT, TEXTURED GROUND & LABEL PADDING (ZERO FLAT EMPTY SPACE!): Always draw a grounded floor/road/desk/horizon (`y ≈ 1340..1920` with texture, shadows, or subtle grid), layered background depth (soft gradients, architectural/room/city details with windows/trees/clouds), and ensure text inside ANY label/pill box has at least 24px horizontal padding so text NEVER touches box borders. Never paste generic circular X/check stamps.',
-      '7. Keep code crisp and valid React JSX (~95-170 lines). Never put unescaped `<` or `>` in JSX text.',
+      '2. Do NOT write `import` or `export` — `React`, `interpolate`, `spring`, `HOST_MASCOT`, `MascotPuppet`, `FrontCartoonPuppet`, `CastShadow`, `StudioBackdrop25D`, `PresentationBoard`, `ComicBurst`, `SpeechBubble`, `FloatingParticles`, `ClashSparks`, `STORY_GROUND_Y`, and `INK` are ALREADY in scope!',
+      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 1345..1640` free of character faces/text for lower-middle giant captions.',
+      '4. ALTERNATE BETWEEN STUDIO DATA BOARD & SCIENTIFIC STORY WORLD: For data/study/stat sentences, render `<StudioBackdrop25D />` + `<PresentationBoard />` (animated numbers, curves, brain/body diagrams) with `<MascotPuppet character={HOST_MASCOT} x={235} y={1330} scale={0.94} ... />` presenting; for mechanism/everyday sentences, paint rich 2.5D anatomy cutaways, cozy bedroom/street/lab scenes with `<MascotPuppet character={HOST_MASCOT} ... />`, `<ComicBurst />`, and directional `<CastShadow />`!',
+      '5. ZERO STICK FIGURES & CLEAN PADDING: NEVER hand-draw stick-figure humans — ALWAYS use `<MascotPuppet />` or `<FrontCartoonPuppet />` for any human. Ensure text inside any box has generous padding and NEVER touches borders. Never paste generic circular X/check stamps.',
+      '6. Keep code crisp and valid React JSX (~100-180 lines). Never put unescaped `<` or `>` in JSX text.',
       '',
       `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
     ].filter(Boolean).join('\n');
@@ -565,51 +597,53 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
 
   if (visualStyle === 'blueprint_timeline_evolution') {
     return [
-      `You are a Design Historian & Architectural Blueprint Animator crafting ONE detailed technical-evolution SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "Origin / Chrono" short video revealing the hidden origin of everyday objects and habits.`,
+      `You are a 2.5D Design Historian & Explainer Animator crafting ONE detailed SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "${normAccount}" short video revealing the hidden origin of everyday objects and habits.`,
       '',
       `VIDEO TOPIC: ${topic}`,
       fact ? `ORIGIN FACT: ${fact}` : '',
       `STORY ARC CONTEXT:\n${allScenesSummary}`,
       fpBlock,
+      studioKitSpec,
+      '',
       `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
       `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
       '',
-      'DISTINCT VISUAL IDENTITY (BLUEPRINT & TIMELINE EVOLUTION — TECHNICAL DESIGN DOCUMENTARY!):',
+      'DISTINCT VISUAL IDENTITY (2.5D STUDIO DESIGN & TIMELINE EVOLUTION):',
       `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix helper constants/gradient IDs with \`S${sceneIndex}_\` / \`s${sceneIndex}_\`).`,
-      '2. Do NOT write `import` or `export` — `React`, `interpolate`, `spring`, `PuppetCharacter`, `ClashSparks`, `STORY_GROUND_Y`, and `INK` are ALREADY in scope!',
-      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 0..410` clean backdrop for top captions; place ALL focal artwork in `y = 440..1780`.',
-      '4. ARCHITECTURAL DRAFTING / PATENT-DRAWING AESTHETIC: Start with overscan rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above overlaid with subtle fine architectural drafting grid lines, dimension arrows (`<--- 42mm --->`), and a crisp animated era/year stamp pill (e.g. `1790s`, `1873`, `MODERN DAY`) when relevant.',
-      '5. OBJECT MORPH & MECHANICAL ZOOM: Draw the EXACT everyday object/invention/habit in high vector detail — exploded mechanical layers, magnifying glass zoom lens revealing the hidden rivet/stitch/groove/mechanism, before-vs-after historical comparison, or period craftsmanship table with tools!',
-      '6. CONTINUOUS 30FPS DRAFTING MOTION (ZERO OVERLAP): Animate stroke-dashoffset blueprint drawing lines, sweeping magnifying glass, sliding timeline marker, rotating gears/parts, and cleanly separated callouts that NEVER overlap the main object or each other. NEVER paste generic circular X/check stamps.',
-      '7. Keep code crisp and valid React JSX (~95-170 lines). Never put unescaped `<` or `>` in JSX text.',
+      '2. Do NOT write `import` or `export` — `React`, `interpolate`, `spring`, `HOST_MASCOT`, `MascotPuppet`, `FrontCartoonPuppet`, `PuppetCharacter`, `CastShadow`, `StudioBackdrop25D`, `PresentationBoard`, `ComicBurst`, `SpeechBubble`, `FloatingParticles`, `ClashSparks`, `STORY_GROUND_Y`, and `INK` are ALREADY in scope!',
+      '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` directly. Keep `y = 1345..1640` free of character faces/text for lower-middle giant captions.',
+      '4. STUDIO BOARD + HISTORICAL WORKSHOP ALTERNATION: Use `<StudioBackdrop25D />` + `<PresentationBoard />` (with year stamps like `1873`, blueprint diagrams, exploded object views, before/after splits) hosted by `<MascotPuppet character={HOST_MASCOT} ... />` on presenter beats, and rich 2.5D historical/everyday environments (craftsman workshop, vintage street, modern desk close-up) with directional `<CastShadow />` on story beats!',
+      '5. CONTINUOUS 30FPS MOTION (ZERO OVERLAP): Animate blueprint lines, magnifying zoom, sliding timeline markers, rotating gears, and expressive mascot gestures. NEVER overlap labels with the main object; NEVER paste generic circular X/check stamps.',
+      '6. Keep code crisp and valid React JSX (~100-180 lines). Never put unescaped `<` or `>` in JSX text.',
       '',
       `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
     ].filter(Boolean).join('\n');
   }
 
   return [
-    `You are a master 2D Flat-Vector Cartoon Animator crafting ONE complete SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "Myths vs Facts" storybook short film.`,
+    `You are a master 2.5D Studio Cartoon Animator crafting ONE complete SVG scene (\`${fnName}\`) for a vertical 1080x1920 30fps "${normAccount}" "Myths vs Facts" explainer short film.`,
     '',
     `VIDEO TOPIC: ${topic}`,
     fact ? `FACT: ${fact}` : '',
     `STORY ARC CONTEXT:\n${allScenesSummary}`,
     fpBlock,
+    studioKitSpec,
+    '',
     `YOUR ASSIGNED SCENE: Scene ${sceneIndex + 1} of ${totalScenes}`,
     `SPOKEN NARRATION FOR THIS SCENE: "${sceneText}"`,
     '',
     'EXACT VISUAL & TECHNICAL SPECIFICATION (STRICT):',
-    `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (plus any small local helper constants if needed, prefixed with \`S${sceneIndex}_\` so zero name collisions occur across scenes).`,
-    '2. Do NOT write `import` or `export` statements — `React`, `interpolate`, `spring`, `PuppetCharacter`, `ClashSparks`, `STORY_GROUND_Y` (1520), and `INK` ("#4A3B32") are ALREADY in scope!',
+    `1. Write ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (prefix any helper constants/gradient IDs with \`S${sceneIndex}_\` / \`s${sceneIndex}_\`).`,
+    '2. Do NOT write `import` or `export` statements — `React`, `interpolate`, `spring`, `HOST_MASCOT`, `MascotPuppet`, `FrontCartoonPuppet`, `PuppetCharacter`, `CastShadow`, `StudioBackdrop25D`, `PresentationBoard`, `ComicBurst`, `SpeechBubble`, `FloatingParticles`, `ClashSparks`, `STORY_GROUND_Y`, and `INK` are ALREADY in scope!',
     '3. Do NOT render captions, channel badge, or an outer `<svg>`! Return a `<g>` group directly inside the host\'s `1080x1920` SVG.',
-    '4. FULL-BLEED PASTEL FLAT-VECTOR WORLD: Start with a full overscan background rect `x="-180" y="-180" width="1440" height="2280"` using the ASSIGNED COLOR PALETTE FAMILY above. Use consistent warm dark outlines `stroke={INK}` (`strokeWidth="4"` to `4.5`, `strokeLinecap="round"`, `strokeLinejoin="round"`).',
-    '5. CLEAR HEADROOM FOR TOP CAPTIONS: Keep `y = 0..410` clean sky/space/wall background! Place ALL main characters, planets, windows, desks, mountains, and focal artwork in `y = 440..1760` so top captions NEVER overlap artwork!',
-    '6. RICH, BESPOKE STORY VISUALS — STRICT ANTI-CLUTTER & ZERO-OVERLAP RULES:',
-    '   - Draw the EXACT concrete world & subjects of this sentence with charming layered 2D cartoon craft! You may use `<PuppetCharacter ... />` AND/OR bespoke 2D vector scenes.',
-    '   - STRICT BAN ON REPETITIVE STAMPS/BADGES: NEVER draw generic circular "MYTH" red-X stamps, green "FACT" checkmark circles, floating check/cross stickers, or repetitive UI icons on top of scenes! Express myth vs. reality purely through clever, unique physical scenes, environments, and storytelling objects.',
-    '   - STRICT ZERO-OVERLAP LAYOUT: Secondary elements (thought bubbles, clocks, calendars, labels, arrows) MUST NEVER overlap the main subject, tank/frame rim, character head, or another bubble — always place each element in its own dedicated clean negative space with generous breathing room!',
-    '   - SCENE-TO-SCENE VARIETY: Every scene MUST use a noticeably different camera framing or setting (e.g. wide room -> close-up detail -> laboratory experiment -> cutaway diagram -> historical flashback -> modern habitat) — NEVER repeat the same static container/bowl/box template across consecutive scenes!',
+    '4. ALTERNATE STUDIO PRESENTATION BOARD & BESPOKE 2.5D STORY WORLDS: Use `<StudioBackdrop25D />` + `<PresentationBoard />` (animated stats, study dates, myth-vs-reality diagrams) with `<MascotPuppet character={HOST_MASCOT} ... />` presenting on reveal beats, AND paint rich, changing 2.5D story environments (sunny doorway, cozy room, lab, ocean, ancient city, cutaway close-up) with directional `<CastShadow />`, `<ComicBurst />`, and `<SpeechBubble />` on narrative beats!',
+    '5. LOWER-MIDDLE CAPTION SAFE ZONE: Giant 1-2 word captions render at `y = 1345..1640`. Keep character FACES in `y = 640..1120` and `PresentationBoard` in `y = 440..1080` so captions NEVER touch faces or board text!',
+    '6. STRICT ANTI-CLUTTER & ZERO-OVERLAP RULES:',
+    '   - STRICT BAN ON REPETITIVE STAMPS/BADGES: NEVER draw generic circular "MYTH" red-X stamps, green "FACT" checkmark circles, or floating check/cross stickers! Express myth vs. reality through clever physical scenes and clean PresentationBoard visuals.',
+    '   - ZERO CRUDE STICK FIGURES: ALWAYS use `<MascotPuppet />` or `<FrontCartoonPuppet />` for any human character.',
+    '   - SCENE-TO-SCENE VARIETY: Every scene MUST change location/framing — NEVER repeat the same static template across consecutive scenes!',
     '7. CONTINUOUS 30FPS ANIMATION: Animate smoothly using `t` (seconds), `progress` (0..1), and safe `spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } })`.',
-    '8. Keep code concise, crisp, and syntactically valid React JSX (~80-150 lines). Never put unescaped `<` or `>` in text nodes.',
+    '8. Keep code concise, crisp, and syntactically valid React JSX (~100-180 lines). Never put unescaped `<` or `>` in text nodes.',
     '',
     `Return ONLY the clean JSX code defining \`const ${fnName} = ...\` (no prose).`
   ].filter(Boolean).join('\n');
@@ -630,8 +664,8 @@ function buildSingleSceneRepairPrompt({ sceneIndex, sceneText, currentSnippet, d
     'RULES:',
     `- Return ONLY \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => { ... return (<g>...</g>); };\` (no imports, no exports, no outer <svg>).`,
     isWhatIf
-      ? `- MANDATORY: Use \`<FrontCartoonPuppet character={CAST.<id>} ... />\` (available CAST keys: ${castKeys.join(', ') || 'hero'}) for EVERY human character! NEVER draw custom human bodies, faces, or floating arms manually! Draw a CLEAR textured floor/ground plane starting at y=${groundY} with baseboard/curb and ground shadows, PLUS rich architectural background details (windows/curtains, doors, furniture, wall clock/art, hanging lamp light cone, props). Keep character FACES in y=650..1120 so lower captions at y=1470..1760 NEVER touch any face!`
-      : '- Keep `y = 0..410` clean sky/space/wall headroom for captions; keep focal art in `y = 440..1760`.',
+      ? `- MANDATORY: Use \`<MascotPuppet character={CAST.<id>} ... />\` or \`<FrontCartoonPuppet character={CAST.<id>} ... />\` (available CAST keys: ${castKeys.join(', ') || 'hero'}) for EVERY human character! NEVER draw custom human bodies, faces, or floating arms manually! Draw a CLEAR textured floor/ground plane starting at y=${groundY} with baseboard/curb and directional \`<CastShadow />\`, PLUS rich architectural background details. Keep character FACES in y=640..1120 so lower captions at y=1455..1750 NEVER touch any face!`
+      : '- Available 2.5D Studio Kit in scope: `HOST_MASCOT`, `MascotPuppet`, `FrontCartoonPuppet`, `StudioBackdrop25D`, `PresentationBoard`, `CastShadow`, `ComicBurst`, `SpeechBubble`, `FloatingParticles`. Keep character FACES in `y = 640..1120` and `PresentationBoard` in `y = 440..1080` so lower-middle giant captions at `y = 1345..1640` NEVER touch faces or board text!',
     '- NEVER draw repetitive circular "MYTH" X stamps or green "FACT" checkmark badges! Keep every secondary element (bubble, clock, calendar, label) cleanly separated with ZERO overlap over the main subject or other bubbles!',
     '- Full overscan background rect `x="-180" y="-180" width="1440" height="2280"`, clean `stroke={INK}` outlines, rich 30fps animation.',
     '- Prefix any helper constants/gradient IDs with `S' + sceneIndex + '_` / `s' + sceneIndex + '_`.',
@@ -691,6 +725,7 @@ async function runVertexVisionQa(keyframes, opts = {}) {
     maxOutputTokens: 4096,
     temperature: 0.2,
     apiKey: opts.apiKey || '',
+    apiKeys: opts.apiKeys || null,
     models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']
   });
 
@@ -709,6 +744,7 @@ async function generateAndRenderAutonomous2DStory({
   fact = '',
   scenes = [],
   channelLabel = 'EPOCH LAB',
+  targetAccount = '',
   nicheId = '',
   visualStyle = 'storybook_pastel',
   lang = 'tr',
@@ -717,7 +753,8 @@ async function generateAndRenderAutonomous2DStory({
   outputVideoPath,
   narrationPath = '',
   maxQaRounds = 2,
-  apiKey = ''
+  apiKey = '',
+  apiKeys = null
 }) {
   fs.mkdirSync(jobDir, { recursive: true });
   const bundler = require('@remotion/bundler');
@@ -725,12 +762,13 @@ async function generateAndRenderAutonomous2DStory({
   const avail = remotionRenderer.checkRemotionAvailability();
   const browserExecutable = avail.browserExecutable || undefined;
   const resolvedStyle = visualStyle || resolveVisualStyleForNiche(nicheId || channelLabel);
+  const hostAccountKey = String(targetAccount || channelLabel || nicheId || 'EPOCH').trim().split(/\s+/)[0].toUpperCase() || 'EPOCH';
   const visualFingerprint = pickUniqueVideoVisualFingerprint({
     nicheId: nicheId || resolvedStyle,
     visualStyle: resolvedStyle,
     topic
   });
-  console.log(`[autonomous-2d] Visual Fingerprint (${visualFingerprint.bucketKey}): palette=${visualFingerprint.paletteId}, lighting=${visualFingerprint.lightingId}, comp=${visualFingerprint.compositionId}`);
+  console.log(`[autonomous-2d] Visual Fingerprint (${visualFingerprint.bucketKey} · host=${hostAccountKey}): palette=${visualFingerprint.paletteId}, lighting=${visualFingerprint.lightingId}, comp=${visualFingerprint.compositionId}`);
   try {
     fs.writeFileSync(path.join(jobDir, 'visual_fingerprint.json'), JSON.stringify(visualFingerprint, null, 2), 'utf8');
   } catch {}
@@ -761,9 +799,9 @@ async function generateAndRenderAutonomous2DStory({
   let castMap = null;
   let sceneBlueprints = [];
   if (visualStyle === 'whatif_front_cartoon') {
-    console.log(`\n[autonomous-2d] STEP 0: Planning multi-character cast & detailed set blueprints for ${timedScenes.length} scenes...`);
+    console.log(`\n[autonomous-2d] STEP 0: Planning multi-character cast & detailed set blueprints for ${timedScenes.length} scenes (host=${hostAccountKey})...`);
     try {
-      const bpResult = await planStoryCastAndSets({ topic, fact, timedScenes, apiKey });
+      const bpResult = await planStoryCastAndSets({ topic, fact, timedScenes, apiKey, apiKeys });
       castMap = bpResult.cast;
       sceneBlueprints = bpResult.sceneBlueprints;
       const castNames = Object.keys(castMap || {});
@@ -803,13 +841,15 @@ async function generateAndRenderAutonomous2DStory({
     }
   }
 
-  const inputProps = { fps, totalFrames, channelLabel, visualStyle, topic, scenes: timedScenes };
+  const inputProps = { fps, totalFrames, channelLabel, visualStyle: resolvedStyle, topic, scenes: timedScenes };
   const getSceneBp = (idx) => sceneBlueprints.find((b) => Number(b.sceneIndex) === idx) || sceneBlueprints[idx] || null;
 
-  // STEP 1: Generate all scenes in safe batches of 4 via Gemini 3.1 Pro
-  console.log(`\n[autonomous-2d] STEP 1: Generating ${timedScenes.length} bespoke 2D scenes (${visualStyle}) in batches via Gemini 3.1 Pro for "${topic}"...`);
+  // STEP 1: Patient sequential scene generation (BATCH_SIZE = 1 + 4.5s cooldown) for $0 free AI Studio keys
+  const isPaidVertex = Boolean(findVertexServiceAccountPath());
+  const interSceneDelayMs = isPaidVertex ? 0 : 4500;
+  console.log(`\n[autonomous-2d] STEP 1: Generating ${timedScenes.length} bespoke 2.5D studio scenes (${resolvedStyle}, host=${hostAccountKey}) patiently (${isPaidVertex ? 'Vertex' : '$0 Free AI Studio · 4.5s aralık'}) for "${topic}"...`);
   const sceneSnippets = new Array(timedScenes.length).fill('');
-  const BATCH_SIZE = 2;
+  const BATCH_SIZE = isPaidVertex ? 2 : 1;
   for (let start = 0; start < timedScenes.length; start += BATCH_SIZE) {
     const batch = timedScenes.slice(start, start + BATCH_SIZE);
     await Promise.all(
@@ -824,19 +864,24 @@ async function generateAndRenderAutonomous2DStory({
           visualStyle: resolvedStyle,
           castMap,
           sceneBlueprint: getSceneBp(sc.index),
-          visualFingerprint
+          visualFingerprint,
+          hostAccountKey
         });
         const res = await callGeminiModel({
           parts: [{ text: prompt }],
           maxOutputTokens: 16384,
           temperature: 0.45,
-          apiKey
+          apiKey,
+          apiKeys
         });
         const snippet = stripCodeFences(res.text);
         sceneSnippets[sc.index] = snippet;
         console.log(`[autonomous-2d]   Scene ${sc.index} generated (${snippet.length} chars via ${res.model})`);
       })
     );
+    if (interSceneDelayMs > 0 && start + BATCH_SIZE < timedScenes.length) {
+      await sleepMs(interSceneDelayMs);
+    }
   }
 
   let bestBundle = null;
@@ -857,7 +902,7 @@ async function generateAndRenderAutonomous2DStory({
     for (let cTry = 1; cTry <= 3; cTry++) {
       // Check each snippet safety independently
       for (let i = 0; i < sceneSnippets.length; i++) {
-        const sCheck = validateSceneSnippetSafety(sceneSnippets[i], i, visualStyle);
+        const sCheck = validateSceneSnippetSafety(sceneSnippets[i], i, resolvedStyle);
         if (!sCheck.ok) {
           console.warn(`[autonomous-2d] Round ${round} Scene ${i} safety fix: ${sCheck.errors.join('; ')}`);
           const rep = await callGeminiModel({
@@ -867,20 +912,22 @@ async function generateAndRenderAutonomous2DStory({
                 sceneText: timedScenes[i].text,
                 currentSnippet: sceneSnippets[i],
                 compileError: sCheck.errors.join('; '),
-                visualStyle,
+                visualStyle: resolvedStyle,
                 castMap,
                 sceneBlueprint: getSceneBp(i)
               })
             }],
             maxOutputTokens: 16384,
             temperature: 0.25,
-            apiKey
+            apiKey,
+            apiKeys
           });
           sceneSnippets[i] = stripCodeFences(rep.text);
+          if (interSceneDelayMs > 0) await sleepMs(3000);
         }
       }
 
-      const assembled = assembleGeneratedSceneSlot(sceneSnippets, castMap);
+      const assembled = assembleGeneratedSceneSlot(sceneSnippets, castMap, hostAccountKey);
       fs.writeFileSync(GENERATED_SLOT_PATH, assembled, 'utf8');
       fs.writeFileSync(path.join(jobDir, `GeneratedSceneSlot_r${round}_t${cTry}.jsx`), assembled, 'utf8');
 
@@ -924,7 +971,7 @@ async function generateAndRenderAutonomous2DStory({
         const badIdxList = m && Number(m[1]) < sceneSnippets.length
           ? [Number(m[1])]
           : sceneSnippets.map((_, idx) => idx);
-        await Promise.all(badIdxList.map(async (bi) => {
+        for (const bi of badIdxList) {
           const rep = await callGeminiModel({
             parts: [{
               text: buildSingleSceneRepairPrompt({
@@ -932,23 +979,25 @@ async function generateAndRenderAutonomous2DStory({
                 sceneText: timedScenes[bi].text,
                 currentSnippet: sceneSnippets[bi],
                 compileError: errText,
-                visualStyle,
+                visualStyle: resolvedStyle,
                 castMap,
                 sceneBlueprint: getSceneBp(bi)
               })
             }],
             maxOutputTokens: 16384,
             temperature: 0.25,
-            apiKey
+            apiKey,
+            apiKeys
           });
           sceneSnippets[bi] = stripCodeFences(rep.text);
-        }));
+          if (interSceneDelayMs > 0) await sleepMs(3000);
+        }
       }
     }
 
-    // STEP 2: Live Gemini 3.1 Pro Vision QA Audit!
-    console.log(`[autonomous-2d] Round ${round}: Running Gemini 3.1 Pro Multimodal Vision QA on ${keyframes.length} stills...`);
-    const vQa = await runVertexVisionQa(keyframes, { apiKey, visualStyle });
+    // STEP 2: Live Gemini Multimodal Vision QA Audit!
+    console.log(`[autonomous-2d] Round ${round}: Running Gemini Multimodal Vision QA on ${keyframes.length} stills...`);
+    const vQa = await runVertexVisionQa(keyframes, { apiKey, apiKeys, visualStyle: resolvedStyle });
     lastVisionQa = vQa;
     qaHistory.push({ round, passed: vQa.passed, averageScore: vQa.averageScore, frames: vQa.frames, roundDir });
     console.log(`[autonomous-2d] Round ${round} VISION QA (${vQa.model}): passed=${vQa.passed}, avg=${vQa.averageScore}/10`);
@@ -959,7 +1008,7 @@ async function generateAndRenderAutonomous2DStory({
 
     if (vQa.averageScore >= bestScore) {
       bestScore = vQa.averageScore;
-      bestAssembled = assembleGeneratedSceneSlot(sceneSnippets, castMap);
+      bestAssembled = assembleGeneratedSceneSlot(sceneSnippets, castMap, hostAccountKey);
       bestBundle = compiledServeUrl;
       bestComposition = compiledComp;
     }
@@ -986,18 +1035,22 @@ async function generateAndRenderAutonomous2DStory({
                 currentSnippet: sceneSnippets[si],
                 defects: Array.isArray(f.defects) ? f.defects : [],
                 codeFix: String(f.code_fix || ''),
-                visualStyle,
+                visualStyle: resolvedStyle,
                 castMap,
                 sceneBlueprint: getSceneBp(si)
               })
             }],
             maxOutputTokens: 16384,
             temperature: 0.3,
-            apiKey
+            apiKey,
+            apiKeys
           });
           sceneSnippets[si] = stripCodeFences(rep.text);
           console.log(`[autonomous-2d]   Scene ${si} repaired (${sceneSnippets[si].length} chars)`);
         }));
+        if (interSceneDelayMs > 0 && fsIdx + BATCH_SIZE < failingFrames.length) {
+          await sleepMs(interSceneDelayMs);
+        }
       }
     }
   }

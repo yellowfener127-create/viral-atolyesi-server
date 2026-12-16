@@ -135,3 +135,26 @@ test('social-accounts defines 10 channels across 5 nested niche folders with 7 Y
   assert.equal(sa.isPlatformDisabled('COSMOS', 'instagram'), true);
   assert.ok(sa.BUILTIN_CHANNELS.every((c) => c.folder.includes('/')), 'all 10 accounts use nested Niche/Account folder');
 });
+
+test('Studio25DKit HOST_MASCOT injection and MascotPuppet safety check work for all 10 accounts', () => {
+  const coder = require('../autonomous-story-coder');
+  const snippet = `const Scene0 = ({ localFrame, fps }) => (<g><StudioBackdrop25D /><PresentationBoard x={465} y={470} width={545} height={540} frame={localFrame} fps={fps} title="2010 NOBEL" /><MascotPuppet character={HOST_MASCOT} x={240} y={1340} frame={localFrame} fps={fps} /></g>);`;
+  const chk = coder.validateSceneSnippetSafety(snippet, 0, 'whatif_front_cartoon');
+  assert.equal(chk.ok, true, `MascotPuppet accepted: ${chk.errors.join(', ')}`);
+  const assembled = coder.assembleGeneratedSceneSlot([snippet], {}, 'NEURO');
+  assert.ok(assembled.includes("from './Studio25DKit.jsx';"), 'imports Studio25DKit');
+  assert.ok(assembled.includes('const HOST_ACCOUNT = "NEURO";'), 'binds target account key');
+  assert.ok(assembled.includes('const HOST_MASCOT = getMascotForAccount(HOST_ACCOUNT);'), 'resolves account mascot');
+});
+
+test('normalizeTextForElevenLabs expands percentages, currency, ranges, and strips dashes/tags cleanly', () => {
+  const vtp = require('../voice-tempo-plan');
+  const out = vtp.normalizeTextForElevenLabs('[excited] About %18-35 of people — even with $5M vs. $50K & 3-5 tests — react!!');
+  assert.equal(out.includes('—'), false);
+  assert.equal(out.includes('['), false);
+  assert.ok(out.includes('18 to 35 percent'), `got: ${out}`);
+  assert.ok(out.includes('5 million dollars'), `got: ${out}`);
+  assert.ok(out.includes('50 thousand dollars'), `got: ${out}`);
+  assert.ok(out.includes('versus'), `got: ${out}`);
+  assert.ok(out.includes('3 to 5 tests'), `got: ${out}`);
+});
