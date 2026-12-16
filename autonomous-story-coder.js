@@ -236,7 +236,7 @@ async function getVertexAuth(saPathOverride) {
 
 const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(ms) || 0)));
 
-async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, timeoutMs = 120000 }) {
+async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, keyOffset = 0, timeoutMs = 120000 }) {
   const candidates = Array.isArray(models) && models.length
     ? models
     : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
@@ -256,6 +256,8 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
   let lastErr = '';
   const keysToTry = vertexAuth ? [''] : keyPool;
   const deadKeys = new Set();
+  const offset = keysToTry.length > 1 ? (Math.abs(Number(keyOffset) || 0) % keysToTry.length) : 0;
+
   for (const modelId of candidates) {
     const genCfg = { maxOutputTokens: Math.max(24576, Number(maxOutputTokens) || 24576), temperature };
     if (/3\.8-flash|3\.6-flash|3\.1-pro|3-flash|2\.5-pro|2\.5-flash/i.test(modelId)) {
@@ -267,11 +269,12 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
       generationConfig: genCfg
     });
 
-    for (let ki = 0; ki < keysToTry.length; ki++) {
+    for (let step = 0; step < keysToTry.length; step++) {
+      const ki = (offset + step) % keysToTry.length;
       const activeKey = keysToTry[ki];
       if (!vertexAuth && deadKeys.has(activeKey)) continue;
       const keyTag = vertexAuth ? 'vertex' : `key#${ki + 1}(...${activeKey.slice(-4)})`;
-      const maxAttempts = !vertexAuth ? 3 : 1;
+      const maxAttempts = vertexAuth ? 1 : (keysToTry.length > 1 ? 1 : 2);
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
           let res;
@@ -309,10 +312,15 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
               break;
             }
             if (res.status === 429 || res.status === 503) {
-              const waitMs = attempt === 1 ? 4000 : 8000;
-              console.log(`[autonomous-2d] Ücretsiz API hız limiti/yoğunluk (${res.status}) [${keyTag}] -> ${Math.round(waitMs / 1000)} sn bekleniyor...`);
-              await sleepMs(waitMs);
-              continue;
+              const retryMatch = rawText.match(/retry in\s+(\d+(?:\.\d+)?)\s*s/i);
+              const suggestedMs = retryMatch ? Math.min(22000, Math.ceil(Number(retryMatch[1]) * 1000) + 500) : 0;
+              if (attempt < maxAttempts) {
+                const waitMs = suggestedMs || (res.status === 429 ? 10000 : 5000);
+                console.log(`[autonomous-2d] Ücretsiz API hız limiti/yoğunluk (${res.status}) [${keyTag}] -> ${Math.round(waitMs / 1000)} sn bekleniyor...`);
+                await sleepMs(waitMs);
+                continue;
+              }
+              break;
             }
             break;
           }
@@ -852,10 +860,14 @@ async function generateAndRenderAutonomous2DStory({
   const inputProps = { fps, totalFrames, channelLabel, visualStyle: resolvedStyle, topic, scenes: timedScenes };
   const getSceneBp = (idx) => sceneBlueprints.find((b) => Number(b.sceneIndex) === idx) || sceneBlueprints[idx] || null;
 
-  // STEP 1: Patient sequential scene generation (BATCH_SIZE = 1 + 4.5s cooldown) for $0 free AI Studio keys
+  // STEP 1: Patient sequential scene generation (BATCH_SIZE = 1) for $0 free AI Studio keys
   const isPaidVertex = Boolean(findVertexServiceAccountPath());
-  const interSceneDelayMs = isPaidVertex ? 0 : 4500;
-  console.log(`\n[autonomous-2d] STEP 1: Generating ${timedScenes.length} bespoke 2.5D studio scenes (${resolvedStyle}, host=${hostAccountKey}) patiently (${isPaidVertex ? 'Vertex' : '$0 Free AI Studio · 4.5s aralık'}) for "${topic}"...`);
+  const freeKeyCount = []
+    .concat(Array.isArray(apiKeys) ? apiKeys : [])
+    .concat(String(apiKey || '').split(/[\s,;]+/))
+    .filter((k, idx, arr) => String(k || '').trim().length >= 15 && arr.indexOf(k) === idx).length;
+  const interSceneDelayMs = isPaidVertex ? 0 : (freeKeyCount > 1 ? 3000 : 10000);
+  console.log(`\n[autonomous-2d] STEP 1: Generating ${timedScenes.length} bespoke 2.5D studio scenes (${resolvedStyle}, host=${hostAccountKey}) patiently (${isPaidVertex ? 'Vertex' : `$0 Free AI Studio · ${Math.round(interSceneDelayMs / 1000)}s aralık · ${Math.max(1, freeKeyCount)} anahtar`}) for "${topic}"...`);
   const sceneSnippets = new Array(timedScenes.length).fill('');
   const BATCH_SIZE = isPaidVertex ? 2 : 1;
   for (let start = 0; start < timedScenes.length; start += BATCH_SIZE) {
@@ -880,7 +892,8 @@ async function generateAndRenderAutonomous2DStory({
           maxOutputTokens: 16384,
           temperature: 0.45,
           apiKey,
-          apiKeys
+          apiKeys,
+          keyOffset: sc.index
         });
         const snippet = stripCodeFences(res.text);
         sceneSnippets[sc.index] = snippet;
