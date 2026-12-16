@@ -114,12 +114,15 @@ const RenderSceneLayer = ({ sceneIndex, scene, localFrame, fps, opacity }) => {
   const progress = Math.max(0, Math.min(1, safeLocalF / durF));
   const t = safeLocalF / fps;
 
-  // Smooth safe-overscan camera motion varied subtly per scene index
-  const camStartScale = sceneIndex % 2 === 0 ? 1.01 : 1.09;
-  const camEndScale = sceneIndex % 2 === 0 ? 1.09 : 1.01;
+  // Smooth safe-overscan camera motion (uses optional Gemini focal zoom if provided, else gentle 1.01<->1.07)
+  const cam = (scene && scene.camera) || {};
+  const camStartScale = Number.isFinite(Number(cam.startScale)) ? Math.max(1.0, Math.min(1.25, Number(cam.startScale))) : (sceneIndex % 2 === 0 ? 1.01 : 1.07);
+  const camEndScale = Number.isFinite(Number(cam.endScale)) ? Math.max(1.0, Math.min(1.25, Number(cam.endScale))) : (sceneIndex % 2 === 0 ? 1.07 : 1.01);
   const curScale = interpolate(progress, [0, 1], [camStartScale, camEndScale]);
   const panDir = sceneIndex % 2 === 0 ? 1 : -1;
-  const curPanX = interpolate(progress, [0, 1], [-14 * panDir, 14 * panDir]);
+  const curPanX = interpolate(progress, [0, 1], [-10 * panDir, 10 * panDir]);
+  const originX = Number.isFinite(Number(cam.focusX)) ? `${Math.max(20, Math.min(80, Number(cam.focusX)))}%` : '50%';
+  const originY = Number.isFinite(Number(cam.focusY)) ? `${Math.max(20, Math.min(80, Number(cam.focusY)))}%` : '60%';
 
   const SceneComp = Array.isArray(SCENE_RENDERERS) && SCENE_RENDERERS[sceneIndex]
     ? SCENE_RENDERERS[sceneIndex]
@@ -135,7 +138,7 @@ const RenderSceneLayer = ({ sceneIndex, scene, localFrame, fps, opacity }) => {
           position: 'absolute',
           inset: 0,
           transform: `translate3d(${curPanX.toFixed(1)}px, 0px, 0) scale(${curScale.toFixed(4)})`,
-          transformOrigin: '50% 60%'
+          transformOrigin: `${originX} ${originY}`
         }}
       >
         <rect x="-180" y="-180" width="1440" height="2280" fill="#ECE2D0" />

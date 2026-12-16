@@ -12387,6 +12387,10 @@ function rollAutoVariationSeed(fromButton) {
 function formatVariationLine(data) {
   const v = (data && data.variation) || (data && data.documentary && data.documentary.variation) || null;
   if (!v) return "";
+  if (v.render_mode === "autonomous_2d_story") {
+    const qaScore = v.autonomous_2d_qa && v.autonomous_2d_qa.bestScore != null ? (" · Vision QA: " + v.autonomous_2d_qa.bestScore + "/10") : "";
+    return "Otonom 2D Animasyon" + qaScore;
+  }
   if (v.summary) return String(v.summary);
   if (v.seed) return "#" + v.seed;
   return "";
