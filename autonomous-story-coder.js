@@ -234,22 +234,29 @@ async function getVertexAuth(saPathOverride) {
   return { token: json.access_token, projectId: sa.project_id };
 }
 
-async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 8192, temperature = 0.45, apiKey = '', models = null, timeoutMs = 120000 }) {
+async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, timeoutMs = 120000 }) {
   const candidates = Array.isArray(models) && models.length
     ? models
-    : ['gemini-2.5-flash', 'gemini-2.5-pro'];
+    : ['gemini-2.5-pro', 'gemini-2.5-flash'];
   const vertexAuth = await getVertexAuth().catch(() => null);
-  const directKey = String(apiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+  const keyPool = []
+    .concat(Array.isArray(apiKeys) ? apiKeys : [])
+    .concat(String(apiKey || '').split(/[\s,;]+/))
+    .concat(String(process.env.GEMINI_API_KEYS || '').split(/[\s,;]+/))
+    .concat([process.env.GEMINI_API_KEY || '', process.env.GOOGLE_API_KEY || ''])
+    .map((k) => String(k || '').trim())
+    .filter((k, idx, arr) => /^AIza[0-9A-Za-z_-]{20,}$/.test(k) && arr.indexOf(k) === idx);
 
-  if (!vertexAuth && !directKey) {
+  if (!vertexAuth && !keyPool.length) {
     throw new Error('Ne Vertex AI service account (keys/*.json) ne de GEMINI_API_KEY bulundu.');
   }
 
   let lastErr = '';
+  const keysToTry = vertexAuth ? [''] : keyPool;
   for (const modelId of candidates) {
-    const genCfg = { maxOutputTokens: Math.max(16384, Number(maxOutputTokens) || 16384), temperature };
-    if (/3\.1-pro|2\.5-pro/i.test(modelId)) {
-      genCfg.thinkingConfig = { thinkingBudget: 2048 };
+    const genCfg = { maxOutputTokens: Math.max(24576, Number(maxOutputTokens) || 24576), temperature };
+    if (/3\.1-pro|2\.5-pro|2\.5-flash|3-flash/i.test(modelId)) {
+      genCfg.thinkingConfig = { thinkingBudget: 4096 };
     }
     if (jsonMode) genCfg.responseMimeType = 'application/json';
     const body = JSON.stringify({
@@ -257,51 +264,53 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 8192
       generationConfig: genCfg
     });
 
-    try {
-      let res;
-      if (vertexAuth) {
-        const url = `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(vertexAuth.projectId)}/locations/global/publishers/google/models/${encodeURIComponent(modelId)}:generateContent`;
-        res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${vertexAuth.token}`,
-            'Content-Type': 'application/json'
-          },
-          body,
-          signal: AbortSignal.timeout(timeoutMs)
-        });
-      } else {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
-        res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': directKey
-          },
-          body,
-          signal: AbortSignal.timeout(timeoutMs)
-        });
-      }
+    for (const activeKey of keysToTry) {
+      try {
+        let res;
+        if (vertexAuth) {
+          const url = `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(vertexAuth.projectId)}/locations/global/publishers/google/models/${encodeURIComponent(modelId)}:generateContent`;
+          res = await fetch(url, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${vertexAuth.token}`,
+              'Content-Type': 'application/json'
+            },
+            body,
+            signal: AbortSignal.timeout(timeoutMs)
+          });
+        } else {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
+          res = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': activeKey
+            },
+            body,
+            signal: AbortSignal.timeout(timeoutMs)
+          });
+        }
 
-      const rawText = await res.text();
-      if (!res.ok) {
-        lastErr = `${modelId} HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 220)}`;
+        const rawText = await res.text();
+        if (!res.ok) {
+          lastErr = `${modelId} HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 220)}`;
+          console.warn(`[autonomous-2d] ${lastErr}`);
+          continue;
+        }
+        const data = JSON.parse(rawText);
+        const outParts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+        const text = Array.isArray(outParts)
+          ? outParts.filter((p) => p && typeof p.text === 'string' && !p.thought).map((p) => p.text).join('')
+          : '';
+        if (!text.trim()) {
+          lastErr = `${modelId} returned empty text`;
+          continue;
+        }
+        return { text, model: modelId };
+      } catch (err) {
+        lastErr = `${modelId}: ${String(err && err.message || err).slice(0, 180)}`;
         console.warn(`[autonomous-2d] ${lastErr}`);
-        continue;
       }
-      const data = JSON.parse(rawText);
-      const outParts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-      const text = Array.isArray(outParts)
-        ? outParts.filter((p) => p && typeof p.text === 'string' && !p.thought).map((p) => p.text).join('')
-        : '';
-      if (!text.trim()) {
-        lastErr = `${modelId} returned empty text`;
-        continue;
-      }
-      return { text, model: modelId };
-    } catch (err) {
-      lastErr = `${modelId}: ${String(err && err.message || err).slice(0, 180)}`;
-      console.warn(`[autonomous-2d] ${lastErr}`);
     }
   }
   throw new Error(`Gemini çağrısı başarısız: ${lastErr}`);
@@ -800,7 +809,7 @@ async function generateAndRenderAutonomous2DStory({
   // STEP 1: Generate all scenes in safe batches of 4 via Gemini 3.1 Pro
   console.log(`\n[autonomous-2d] STEP 1: Generating ${timedScenes.length} bespoke 2D scenes (${visualStyle}) in batches via Gemini 3.1 Pro for "${topic}"...`);
   const sceneSnippets = new Array(timedScenes.length).fill('');
-  const BATCH_SIZE = 4;
+  const BATCH_SIZE = 2;
   for (let start = 0; start < timedScenes.length; start += BATCH_SIZE) {
     const batch = timedScenes.slice(start, start + BATCH_SIZE);
     await Promise.all(
