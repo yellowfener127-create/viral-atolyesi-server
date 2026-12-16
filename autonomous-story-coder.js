@@ -169,6 +169,11 @@ function b64Url(input) {
 }
 
 function findVertexServiceAccountPath() {
+  // Vertex AI ücretli faturalandırma yaptığı için varsayılan olarak KAPALI;
+  // yalnızca ENABLE_VERTEX_AI=1 açıkça verilirse kullanılır.
+  if (String(process.env.ENABLE_VERTEX_AI || '').trim() !== '1') {
+    return '';
+  }
   if (process.env.GOOGLE_APPLICATION_CREDENTIALS && fs.existsSync(process.env.GOOGLE_APPLICATION_CREDENTIALS)) {
     return process.env.GOOGLE_APPLICATION_CREDENTIALS;
   }
@@ -232,7 +237,7 @@ async function getVertexAuth(saPathOverride) {
 async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 8192, temperature = 0.45, apiKey = '', models = null, timeoutMs = 120000 }) {
   const candidates = Array.isArray(models) && models.length
     ? models
-    : ['gemini-3.1-pro-preview', 'gemini-3-flash-preview'];
+    : ['gemini-2.5-flash', 'gemini-2.5-pro'];
   const vertexAuth = await getVertexAuth().catch(() => null);
   const directKey = String(apiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
 
@@ -412,7 +417,7 @@ async function planStoryCastAndSets({ topic, fact = '', timedScenes = [], apiKey
     maxOutputTokens: 16384,
     temperature: 0.4,
     apiKey,
-    models: ['gemini-3.1-pro-preview', 'gemini-3-flash-preview']
+    models: ['gemini-2.5-flash', 'gemini-2.5-pro']
   });
 
   const parsed = JSON.parse(stripCodeFences(res.text));
@@ -677,7 +682,7 @@ async function runVertexVisionQa(keyframes, opts = {}) {
     maxOutputTokens: 4096,
     temperature: 0.2,
     apiKey: opts.apiKey || '',
-    models: ['gemini-3.1-pro-preview', 'gemini-3-flash-preview']
+    models: ['gemini-2.5-flash', 'gemini-2.5-pro']
   });
 
   const parsed = JSON.parse(stripCodeFences(text));
