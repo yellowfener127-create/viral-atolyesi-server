@@ -978,7 +978,8 @@ async function produceRecipe(opts, config, deps) {
             jobDir: path.join(dir, 'autonomous_2d'),
             outputVideoPath: joined,
             maxQaRounds: 2,
-            apiKey: opts.geminiKey || ''
+            apiKey: opts.geminiKey || '',
+            apiKeys: Array.isArray(opts.geminiKeys) ? opts.geminiKeys : []
           });
           if (fs.existsSync(joined)) {
             renderedFullStoryboard = true;

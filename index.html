@@ -4307,6 +4307,7 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           hook_mode: getV2VisualOptions().hook_mode,
           storyboard: item.storyboard || undefined,
           gemini_api_key: keys[i],
+          gemini_api_keys: keys,
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
           brand: wikiBrand(item.channel),
@@ -5698,6 +5699,7 @@ async function runDocumentary() {
           render_mode: getSelectedRenderMode(),
           visual_storyboard: true,
           gemini_api_key: keys[i],
+          gemini_api_keys: keys,
           elevenlabs_api_key: docElevenKeySaved()
         })
       });
@@ -11977,6 +11979,7 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           storyboard: item.storyboard || undefined,
           voice_tempo_plan_data: item.voiceTempoPlan || undefined,
           gemini_api_key: keys[i],
+          gemini_api_keys: keys,
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
           brand: wikiBrand(item.channel),

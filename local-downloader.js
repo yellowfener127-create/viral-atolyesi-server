@@ -2627,6 +2627,7 @@ app.post('/voice-compilation', async (req, res) => {
       hooks,
       shuffle,
       geminiKey: String(req.body?.gemini_api_key || req.body?.geminiApiKey || '').trim(),
+      geminiKeys: Array.isArray(req.body?.gemini_api_keys) ? req.body.gemini_api_keys : [],
       elevenKey: String(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey || '').trim(),
       outFile: mixed
     });
@@ -3411,6 +3412,7 @@ app.post('/documentary', async (req, res) => {
       musicMood: String(req.body?.music_mood || ''),
       redditId: String(req.body?.reddit_id || req.body?.redditId || '').trim(),
       geminiKey: String(req.body?.gemini_api_key || req.body?.geminiApiKey || '').trim(),
+      geminiKeys: Array.isArray(req.body?.gemini_api_keys) ? req.body.gemini_api_keys : [],
       elevenKey: docKeys.resolveElevenKey(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey),
       narrator: brandNarration ? brandNarration.narrator : documentaryFactory.documentaryVoiceFromRequest(req.body).id,
       voiceSettings: brandNarration ? brandNarration.voiceSettings : null,

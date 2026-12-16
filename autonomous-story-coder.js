@@ -245,7 +245,7 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
     .concat(String(process.env.GEMINI_API_KEYS || '').split(/[\s,;]+/))
     .concat([process.env.GEMINI_API_KEY || '', process.env.GOOGLE_API_KEY || ''])
     .map((k) => String(k || '').trim())
-    .filter((k, idx, arr) => /^AIza[0-9A-Za-z_-]{20,}$/.test(k) && arr.indexOf(k) === idx);
+    .filter((k, idx, arr) => k.length >= 15 && arr.indexOf(k) === idx);
 
   if (!vertexAuth && !keyPool.length) {
     throw new Error('Ne Vertex AI service account (keys/*.json) ne de GEMINI_API_KEY bulundu.');
