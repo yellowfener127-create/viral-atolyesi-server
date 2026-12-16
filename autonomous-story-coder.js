@@ -239,7 +239,7 @@ const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0,
 async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, timeoutMs = 120000 }) {
   const candidates = Array.isArray(models) && models.length
     ? models
-    : ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
+    : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
   const vertexAuth = await getVertexAuth().catch(() => null);
   const keyPool = []
     .concat(Array.isArray(apiKeys) ? apiKeys : [])
@@ -255,9 +255,10 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
 
   let lastErr = '';
   const keysToTry = vertexAuth ? [''] : keyPool;
+  const deadKeys = new Set();
   for (const modelId of candidates) {
     const genCfg = { maxOutputTokens: Math.max(24576, Number(maxOutputTokens) || 24576), temperature };
-    if (/3\.8-flash|3\.1-pro|3-flash|2\.5-pro|2\.5-flash/i.test(modelId)) {
+    if (/3\.8-flash|3\.6-flash|3\.1-pro|3-flash|2\.5-pro|2\.5-flash/i.test(modelId)) {
       genCfg.thinkingConfig = { thinkingBudget: 4096 };
     }
     if (jsonMode) genCfg.responseMimeType = 'application/json';
@@ -268,7 +269,9 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
 
     for (let ki = 0; ki < keysToTry.length; ki++) {
       const activeKey = keysToTry[ki];
-      const maxAttempts = (!vertexAuth && keysToTry.length === 1) ? 2 : 1;
+      if (!vertexAuth && deadKeys.has(activeKey)) continue;
+      const keyTag = vertexAuth ? 'vertex' : `key#${ki + 1}(...${activeKey.slice(-4)})`;
+      const maxAttempts = !vertexAuth ? 3 : 1;
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
           let res;
@@ -298,11 +301,16 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
 
           const rawText = await res.text();
           if (!res.ok) {
-            lastErr = `${modelId} HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 220)}`;
+            lastErr = `${modelId} [${keyTag}] HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 220)}`;
             console.warn(`[autonomous-2d] ${lastErr}`);
+            if (res.status === 403 && /free tier is not available|API_KEY_INVALID|permission/i.test(rawText)) {
+              deadKeys.add(activeKey);
+              console.warn(`[autonomous-2d] ${keyTag} projesinde ücretsiz katman kapalı/geçersiz -> bu anahtar atlanıyor.`);
+              break;
+            }
             if (res.status === 429 || res.status === 503) {
-              const waitMs = attempt < maxAttempts ? 10000 : 4000;
-              console.log(`[autonomous-2d] Ücretsiz API hız limiti/yoğunluk (${res.status}) -> ${Math.round(waitMs / 1000)} sn bekleniyor...`);
+              const waitMs = attempt === 1 ? 4000 : 8000;
+              console.log(`[autonomous-2d] Ücretsiz API hız limiti/yoğunluk (${res.status}) [${keyTag}] -> ${Math.round(waitMs / 1000)} sn bekleniyor...`);
               await sleepMs(waitMs);
               continue;
             }
@@ -314,12 +322,12 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
             ? outParts.filter((p) => p && typeof p.text === 'string' && !p.thought).map((p) => p.text).join('')
             : '';
           if (!text.trim()) {
-            lastErr = `${modelId} returned empty text`;
+            lastErr = `${modelId} [${keyTag}] returned empty text`;
             break;
           }
           return { text, model: modelId };
         } catch (err) {
-          lastErr = `${modelId}: ${String(err && err.message || err).slice(0, 180)}`;
+          lastErr = `${modelId} [${keyTag}]: ${String(err && err.message || err).slice(0, 180)}`;
           console.warn(`[autonomous-2d] ${lastErr}`);
         }
       }
@@ -443,7 +451,7 @@ async function planStoryCastAndSets({ topic, fact = '', timedScenes = [], apiKey
     temperature: 0.4,
     apiKey,
     apiKeys,
-    models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']
+    models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']
   });
 
   const parsed = JSON.parse(stripCodeFences(res.text));
@@ -726,7 +734,7 @@ async function runVertexVisionQa(keyframes, opts = {}) {
     temperature: 0.2,
     apiKey: opts.apiKey || '',
     apiKeys: opts.apiKeys || null,
-    models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']
+    models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']
   });
 
   const parsed = JSON.parse(stripCodeFences(text));
