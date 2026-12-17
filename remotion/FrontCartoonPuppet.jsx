@@ -235,6 +235,17 @@ const HeldItem = ({ kind, t, phoneText, phoneBg, itemText, side }) => {
       </g>
     );
   }
+  if (kind === 'gamepad') {
+    return (
+      <g transform="translate(0, -8)">
+        <rect x="-42" y="-20" width="84" height="40" rx="18" fill="#1E293B" stroke={INK} strokeWidth="4.2" />
+        <path d="M -24 -6 V 6 M -30 0 H -18" stroke="#E2E8F0" strokeWidth="4.5" strokeLinecap="round" />
+        <circle cx="16" cy="-5" r="4.2" fill="#38BDF8" />
+        <circle cx="26" cy="3" r="4.2" fill="#F43F5E" />
+        <circle cx="16" cy="8" r="4.2" fill="#4ADE80" />
+      </g>
+    );
+  }
   return null;
 };
 
@@ -523,6 +534,9 @@ const armGeometry = (side, mode, t, phase) => {
     case 'head_scratch': ex = sx + side * 50; ey = sy - 10; hx = side * 46; hy = -362 + Math.sin(t * 9) * 4; break;
     case 'clap': ex = sx + side * 40; ey = sy + 40; hx = side * 8 + Math.sin(t * 10) * 4 * side; hy = sy + 58; break;
     case 'shrug': ex = sx + side * 54; ey = sy + 40; hx = sx + side * 78; hy = sy + 20; break;
+    case 'cover_ears': ex = sx + side * 66; ey = sy - 58; hx = side * 82; hy = -332 + Math.sin(t * 8 + phase) * 3; break;
+    case 'gamepad': ex = sx + side * 42; ey = sy + 54; hx = side * 40; hy = sy + 72 + Math.sin(t * 11 + phase) * 3; break;
+    case 'arms_up_shock': ex = sx + side * 68; ey = sy - 56; hx = sx + side * 82; hy = -356 + Math.sin(t * 10 + phase) * 6; break;
     case 'down': default: ex = sx + side * 26; ey = sy + 64 + Math.sin(t * 2 + phase) * 2; hx = sx + side * 14; hy = sy + 122 + Math.sin(t * 2 + phase) * 2; break;
   }
   return { sx, sy, ex, ey, hx, hy };
@@ -530,7 +544,7 @@ const armGeometry = (side, mode, t, phase) => {
 
 const Arm = ({ side, mode, held, p, t, sleeveColor, skin }) => {
   const g = armGeometry(side, mode, t, side > 0 ? 0 : 1.5);
-  const heldKind = (held && held !== 'none') ? held : (mode === 'hold_phone' ? 'phone' : 'none');
+  const heldKind = (held && held !== 'none') ? held : (mode === 'hold_phone' ? 'phone' : (mode === 'gamepad' && side > 0 ? 'gamepad' : 'none'));
   return (
     <g>
       <path d={`M ${g.sx} ${g.sy} Q ${g.ex} ${g.ey} ${g.hx} ${g.hy}`} fill="none" stroke={INK} strokeWidth="34" strokeLinecap="round" />
@@ -718,9 +732,9 @@ export const FrontCartoonPuppet = (rawProps) => {
           <ellipse cx={-33 - swing} cy={tbY + legH - 6} rx="24" ry="12" fill={p.shoeColor} stroke={INK} strokeWidth={SW} />
           <ellipse cx={33 + swing} cy={tbY + legH - 6} rx="24" ry="12" fill={p.shoeColor} stroke={INK} strokeWidth={SW} />
 
-          {/* arms behind torso (non-cover modes) */}
-          {p.leftArm !== 'cover_mouth' && p.leftArm !== 'chest' && p.leftArm !== 'clap' && <Arm side={-1} mode={p.leftArm} held={p.leftHeld} p={p} t={t} sleeveColor={sleeve} skin={spiderLike ? '#DC2626' : skin} />}
-          {p.rightArm !== 'cover_mouth' && p.rightArm !== 'chest' && p.rightArm !== 'clap' && <Arm side={1} mode={p.rightArm} held={p.rightHeld} p={p} t={t} sleeveColor={sleeve} skin={spiderLike ? '#DC2626' : skin} />}
+          {/* arms behind torso (non-foreground modes) */}
+          {!['cover_mouth', 'chest', 'clap', 'gamepad'].includes(p.leftArm) && <Arm side={-1} mode={p.leftArm} held={p.leftHeld} p={p} t={t} sleeveColor={sleeve} skin={spiderLike ? '#DC2626' : skin} />}
+          {!['cover_mouth', 'chest', 'clap', 'gamepad'].includes(p.rightArm) && <Arm side={1} mode={p.rightArm} held={p.rightHeld} p={p} t={t} sleeveColor={sleeve} skin={spiderLike ? '#DC2626' : skin} />}
 
           <Torso p={p} tbY={tbY} girth={girth} />
 
@@ -763,8 +777,8 @@ export const FrontCartoonPuppet = (rawProps) => {
 
         {/* foreground arms */}
         <g transform={`scale(1, ${bodyK})`}>
-          {(p.leftArm === 'cover_mouth' || p.leftArm === 'chest' || p.leftArm === 'clap') && <Arm side={-1} mode={p.leftArm} held={p.leftHeld} p={p} t={t} sleeveColor={sleeve} skin={spiderLike ? '#DC2626' : skin} />}
-          {(p.rightArm === 'cover_mouth' || p.rightArm === 'chest' || p.rightArm === 'clap') && <Arm side={1} mode={p.rightArm} held={p.rightHeld} p={p} t={t} sleeveColor={sleeve} skin={spiderLike ? '#DC2626' : skin} />}
+          {['cover_mouth', 'chest', 'clap', 'gamepad'].includes(p.leftArm) && <Arm side={-1} mode={p.leftArm} held={p.leftHeld} p={p} t={t} sleeveColor={sleeve} skin={spiderLike ? '#DC2626' : skin} />}
+          {['cover_mouth', 'chest', 'clap', 'gamepad'].includes(p.rightArm) && <Arm side={1} mode={p.rightArm} held={p.rightHeld} p={p} t={t} sleeveColor={sleeve} skin={spiderLike ? '#DC2626' : skin} />}
         </g>
       </g>
 

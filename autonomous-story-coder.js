@@ -1160,6 +1160,7 @@ module.exports = {
   recordVideoVisualFingerprint,
   findVertexServiceAccountPath,
   callGeminiModel,
+  stripCodeFences,
   validateSceneSnippetSafety,
   assembleGeneratedSceneSlot,
   planStoryCastAndSets,

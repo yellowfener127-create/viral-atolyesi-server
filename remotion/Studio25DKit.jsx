@@ -424,23 +424,26 @@ export const ComicBurst = ({ x = 540, y = 480, text = 'WAIT!', fill = '#FACC15',
 };
 
 /**
- * Temiz Konuşma Balonu (karakterin üstünde, yüzü kapatmaz).
+ * Temiz Konuşma Balonu (karakterin üstünde, ekran kenarından taşmaz ve yüzü kapatmaz).
  */
-export const SpeechBubble = ({ x = 540, y = 520, text = '', color = '#4338CA', tailDir = 'left', localFrame = 0, fps = 30 }) => {
+export const SpeechBubble = ({ x = 540, y = 520, text = '', color = '#4338CA', tailDir = 'left', localFrame = 0, frame = null, fps = 30 }) => {
   if (!text) return null;
-  const pop = spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } });
+  const f = frame != null ? Number(frame) : Number(localFrame) || 0;
+  const pop = spring({ frame: Math.max(0, f), fps, config: { damping: 14 } });
   const sc = interpolate(pop, [0, 1], [0.7, 1]);
-  const clean = String(text).slice(0, 28);
-  const w = Math.max(240, clean.length * 19 + 76);
-  const h = 92;
+  const clean = String(text).replace(/\s+/g, ' ').trim().slice(0, 34);
+  const w = Math.min(540, Math.max(240, clean.length * 18 + 74));
+  const h = 88;
+  const clampedX = Math.max(w / 2 + 54, Math.min(1026 - w / 2, Number(x) || 540));
+  const clampedY = Math.max(150, Math.min(790, Number(y) || 520));
   const tailX = tailDir === 'right' ? w * 0.22 : -w * 0.22;
   return (
-    <g transform={`translate(${x}, ${y}) scale(${sc.toFixed(4)})`}>
+    <g transform={`translate(${clampedX}, ${clampedY}) scale(${sc.toFixed(4)})`}>
       <rect x={-w / 2 - 8} y={-h / 2 + 10} width={w} height={h} rx="24" fill="#141024" opacity="0.20" />
       <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="22" fill="#FFFFFF" stroke={INK} strokeWidth="5" />
-      <polygon points={`${tailX - 16},${h / 2 - 2} ${tailX + 14},${h / 2 - 2} ${tailX - 18},${h / 2 + 32}`} fill="#FFFFFF" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+      <polygon points={`${tailX - 16},${h / 2 - 2} ${tailX + 14},${h / 2 - 2} ${tailX - 18},${h / 2 + 30}`} fill="#FFFFFF" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
       <rect x={tailX - 20} y={h / 2 - 10} width="40" height="12" fill="#FFFFFF" />
-      <text x="0" y="10" textAnchor="middle" fill={color} fontSize="30" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
+      <text x="0" y="10" textAnchor="middle" fill={color} fontSize={clean.length > 24 ? '25' : '29'} fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
         {clean}
       </text>
     </g>
@@ -501,11 +504,20 @@ export const FloatingParticles = ({ kind = 'dust', color = '#FEF08A', frame = nu
 };
 
 /**
- * Otomatik 2.5D Yönlü Gölge Atan Marka Maskotu.
+ * Otomatik 2.5D/3D Yönlü Silüet Zemin Gölgesi Atan Marka Maskotu.
+ * Referans videolardaki gibi karakterin arkasından/yanından zemine gerçekçi silüet gölge düşürür.
  */
-export const MascotPuppet = ({ x = 540, y = 1480, scale = 1.08, shadow = true, ...rest }) => (
+export const MascotPuppet = ({ x = 540, y = 1480, scale = 1.08, shadow = true, shadowSkew = -42, ...rest }) => (
   <g>
-    {shadow ? <CastShadow x={x - 28 * scale} y={y + 8} rx={110 * scale} ry={24 * scale} skew={-34} opacity={0.26} /> : null}
+    {shadow ? (
+      <g transform={`translate(${x}, ${y + 6}) skewX(${shadowSkew}) scale(${scale.toFixed(3)}, ${(scale * 0.28).toFixed(3)})`} opacity="0.22" pointerEvents="none">
+        <ellipse cx="0" cy="-12" rx="108" ry="26" fill="#141024" />
+        <rect x="-52" y="-110" width="38" height="104" rx="14" fill="#141024" />
+        <rect x="14" y="-110" width="38" height="104" rx="14" fill="#141024" />
+        <rect x="-72" y="-250" width="144" height="148" rx="34" fill="#141024" />
+        <circle cx="0" cy="-330" r="76" fill="#141024" />
+      </g>
+    ) : null}
     <FrontCartoonPuppet x={x} y={y} scale={scale} {...rest} />
   </g>
 );

@@ -18,6 +18,7 @@ const visualStoryboard = require('./visual-storyboard');
 const aiSvgGenerator = require('./ai-svg-generator');
 const aiStickerGenerator = require('./ai-sticker-generator');
 const autonomousStoryCoder = require('./autonomous-story-coder');
+const directorEngine = require('./director-engine');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
@@ -691,35 +692,40 @@ async function produceRecipe(opts, config, deps) {
   const isStoryboardRender = (renderMode === 'storyboard_anim' || isRemotionRender) && Boolean(builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length);
   let builtArtDirection = null;
   if (isStoryboardRender) {
-    try {
-      builtArtDirection = await artDirector.directVisualArt({
-        topic: subject,
-        scenes: plan.scenes,
-        storyboard: builtStoryboard,
-        channel: selected,
-        lang: language,
-        variationSeed: opts.variationSeed || `${selected}-${Date.now()}`,
-        enforceUnique: true,
-        recordUnique: true,
-        apiKey: opts.geminiKey,
-        askJson: deps.askGeminiJson
-      });
-      artDirector.saveArtDirection(dir, builtArtDirection);
-      // Yedek storyboard motorunun da dinamik paleti kullanması için visual_theme alanını güncelle
-      if (builtArtDirection && builtArtDirection.palette) {
-        const pal = builtArtDirection.palette;
-        builtStoryboard.visual_theme = Object.assign({}, builtStoryboard.visual_theme || {}, {
-          bg_color: pal.bg_primary,
-          accent_color: pal.accent_primary,
-          secondary_color: pal.accent_secondary,
-          text_color: pal.text_primary
-        });
-      }
-      console.log(`[belgesel] görsel sanat yönetmeni hazır (tema=${builtArtDirection.theme_preset}, doku=${builtArtDirection.palette.bg_texture}, kaynak=${builtArtDirection.source})`);
-    } catch (err) {
-      const msg = String(err && err.message || 'sanat yönetmeni').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 140);
-      console.warn(`[belgesel] sanat yönetmeni atlandı, yerel dinamik tema kullanılıyor: ${msg}`);
+    const useDirectorPrimary = opts.director3d !== false && isRemotionRender;
+    if (useDirectorPrimary) {
       builtArtDirection = artDirector.buildLocalArtDirection({ topic: subject, scenes: plan.scenes, storyboard: builtStoryboard, channel: selected });
+      artDirector.saveArtDirection(dir, builtArtDirection);
+    } else {
+      try {
+        builtArtDirection = await artDirector.directVisualArt({
+          topic: subject,
+          scenes: plan.scenes,
+          storyboard: builtStoryboard,
+          channel: selected,
+          lang: language,
+          variationSeed: opts.variationSeed || `${selected}-${Date.now()}`,
+          enforceUnique: true,
+          recordUnique: true,
+          apiKey: opts.geminiKey,
+          askJson: deps.askGeminiJson
+        });
+        artDirector.saveArtDirection(dir, builtArtDirection);
+        if (builtArtDirection && builtArtDirection.palette) {
+          const pal = builtArtDirection.palette;
+          builtStoryboard.visual_theme = Object.assign({}, builtStoryboard.visual_theme || {}, {
+            bg_color: pal.bg_primary,
+            accent_color: pal.accent_primary,
+            secondary_color: pal.accent_secondary,
+            text_color: pal.text_primary
+          });
+        }
+        console.log(`[belgesel] görsel sanat yönetmeni hazır (tema=${builtArtDirection.theme_preset}, doku=${builtArtDirection.palette.bg_texture}, kaynak=${builtArtDirection.source})`);
+      } catch (err) {
+        const msg = String(err && err.message || 'sanat yönetmeni').replace(/AIza[0-9A-Za-z_-]+/g, 'AIzaREDACTED').slice(0, 140);
+        console.warn(`[belgesel] sanat yönetmeni atlandı, yerel dinamik tema kullanılıyor: ${msg}`);
+        builtArtDirection = artDirector.buildLocalArtDirection({ topic: subject, scenes: plan.scenes, storyboard: builtStoryboard, channel: selected });
+      }
     }
   }
   const needsPerson = !vectorPlan && !isStoryboardRender && selected !== 'therapy' && selected !== 'chaos' && clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
@@ -940,32 +946,77 @@ async function produceRecipe(opts, config, deps) {
 
   const joined = path.join(dir, 'joined.mp4');
   let renderedFullStoryboard = false;
+  let directorSfxTrackPath = '';
   if (isRemotionRender) {
     try {
       const effectiveNiche = String((opts && (opts.nicheId || opts.niche)) || (builtStoryboard && builtStoryboard.niche_id) || selected || '').trim().toLowerCase();
       const resolvedVisualStyle = autonomousStoryCoder.resolveVisualStyleForNiche(effectiveNiche);
       const isWhatIfNiche = resolvedVisualStyle === 'whatif_front_cartoon';
+      const targetAccKey = String((opts && (opts.targetAccount || opts.target_account)) || selected || 'EPOCH').trim().toUpperCase();
+      const autoScenes = Array.isArray(plan && plan.scenes)
+        ? plan.scenes.map((sc, idx) => {
+          const aud = Array.isArray(sceneAudio) && sceneAudio[idx] ? sceneAudio[idx] : null;
+          return {
+            text: String((sc && sc.narration) || '').trim(),
+            durationSec: aud && Number(aud.duration) > 0.5 ? Number(aud.duration) : undefined,
+            words: aud && Array.isArray(aud.words) && aud.words.length ? aud.words : undefined
+          };
+        })
+        : [];
+      const channelLabel = remotionRenderer.resolveChannelRecLabel(
+        targetAccKey || effectiveNiche || selected,
+        opts.channelRecLabel || opts.pageLabel
+      ) || (isWhatIfNiche ? 'WHAT IF LAB' : 'EPOCH LAB');
+
+      // 1. BİRİNCİL MOTOR: Master 3D/2.5D Yönetmen Motoru (Önbellekli DirectorStageVideo + SFX)
+      if (opts.director3d !== false && autoScenes.length) {
+        try {
+          console.log(`[belgesel] Master 3D/2.5D Yönetmen Motoru başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey}, sahne=${autoScenes.length})...`);
+          const dirRes = await directorEngine.renderDirectorStageVideo({
+            topic: subject || (plan && plan.title) || '',
+            fact: String((plan && plan.fact) || (opts && opts.fact) || '').trim(),
+            scenes: autoScenes,
+            channelLabel,
+            targetAccount: targetAccKey,
+            nicheId: effectiveNiche || selected,
+            fps: remotionRenderer.FPS || 30,
+            jobDir: path.join(dir, 'director_3d'),
+            outputVideoPath: joined,
+            maxQaRounds: 1,
+            apiKey: opts.geminiKey || '',
+            apiKeys: Array.isArray(opts.geminiKeys) ? opts.geminiKeys : [],
+            ffmpegBin
+          });
+          if (fs.existsSync(joined)) {
+            renderedFullStoryboard = true;
+            directorSfxTrackPath = dirRes.sfxTrackPath || '';
+            appliedVariation.remotion_used = true;
+            appliedVariation.render_mode = 'director_3d_stage';
+            appliedVariation.director_3d_qa = {
+              passed: dirRes.qaPassed,
+              bestScore: dirRes.bestScore,
+              sfxCount: dirRes.sfxCount,
+              model: dirRes.directorModel
+            };
+            appliedVariation.animated_rendered = autoScenes.length;
+            appliedVariation.animated_fallbacks = 0;
+            job.writeJson(dir, 'variation.json', appliedVariation);
+            console.log(`[belgesel] Master 3D/2.5D Film tamamlandı (QA=${dirRes.bestScore}/10, SFX=${dirRes.sfxCount}, süre=${dirRes.durationSec}s)`);
+          }
+        } catch (dirErr) {
+          console.warn(`[belgesel] Master 3D Yönetmen yedeğe düşüyor: ${String(dirErr && dirErr.message || dirErr).slice(0, 180)}`);
+        }
+      }
+
       const isAutonomous2DStoryNiche = Boolean(
+        !renderedFullStoryboard &&
         opts.autonomous2d !== false &&
         (autonomousStoryCoder.findVertexServiceAccountPath() || opts.geminiKey || (Array.isArray(opts.geminiKeys) && opts.geminiKeys.length > 0))
       );
 
-      if (isAutonomous2DStoryNiche && Array.isArray(plan && plan.scenes) && plan.scenes.length) {
+      if (isAutonomous2DStoryNiche && autoScenes.length) {
         try {
-          const targetAccKey = String((opts && (opts.targetAccount || opts.target_account)) || selected || 'EPOCH').trim().toUpperCase();
           console.log(`[belgesel] Otonom 2.5D Stüdyo Animasyon Motoru ($0 Ücretsiz Gemini + Vision QA) başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey}, stil=${resolvedVisualStyle})...`);
-          const autoScenes = plan.scenes.map((sc, idx) => {
-            const aud = Array.isArray(sceneAudio) && sceneAudio[idx] ? sceneAudio[idx] : null;
-            return {
-              text: String((sc && sc.narration) || '').trim(),
-              durationSec: aud && Number(aud.duration) > 0.5 ? Number(aud.duration) : undefined,
-              words: aud && Array.isArray(aud.words) && aud.words.length ? aud.words : undefined
-            };
-          });
-          const channelLabel = remotionRenderer.resolveChannelRecLabel(
-            targetAccKey || effectiveNiche || selected,
-            opts.channelRecLabel || opts.pageLabel
-          ) || (isWhatIfNiche ? 'WHAT IF LAB' : 'EPOCH LAB');
           const autoRes = await autonomousStoryCoder.generateAndRenderAutonomous2DStory({
             topic: subject || (plan && plan.title) || '',
             fact: String((plan && plan.fact) || (opts && opts.fact) || '').trim(),
@@ -1309,7 +1360,22 @@ async function produceRecipe(opts, config, deps) {
   const mixed = path.join(dir, 'mixed.mp4');
   await deps.mixMusicBed(ffmpegBin, ffprobe, graded, music.file, mixed, { volume: config.music_bed_level });
   let current = mixed;
-  if (reelCut && config.sfx === 'on') {
+  if (directorSfxTrackPath && fs.existsSync(directorSfxTrackPath)) {
+    const withSfx = path.join(dir, 'mixed-director-sfx.mp4');
+    try {
+      await ffmpeg(ffmpegBin, [
+        '-y', '-i', mixed, '-i', directorSfxTrackPath,
+        '-filter_complex', '[1:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=0.82[s];[0:a][s]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]',
+        '-map', '0:v:0', '-map', '[a]',
+        '-c:v', 'copy', '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '192k', '-movflags', '+faststart',
+        withSfx
+      ]);
+      current = withSfx;
+      console.log('[belgesel] Zaman-senkron stüdyo SFX izi mikslendi');
+    } catch (err) {
+      console.warn('[belgesel] director sfx miksajı atlandı');
+    }
+  } else if (reelCut && config.sfx === 'on') {
     const sfxDir = path.join(__dirname, 'assets', 'sfx');
     const sfxFile = fs.existsSync(sfxDir)
       ? fs.readdirSync(sfxDir).filter((name) => /\.(wav|mp3|ogg|m4a)$/i.test(name)).map((name) => path.join(sfxDir, name))[0]
