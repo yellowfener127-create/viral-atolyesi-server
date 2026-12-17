@@ -235,11 +235,12 @@ async function getVertexAuth(saPathOverride) {
 }
 
 const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(ms) || 0)));
+const DEAD_GEMINI_KEYS = new Set();
 
-async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, keyOffset = 0, timeoutMs = 120000 }) {
+async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, keyOffset = 0, timeoutMs = 45000 }) {
   const candidates = Array.isArray(models) && models.length
     ? models
-    : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
+    : ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
   const vertexAuth = await getVertexAuth().catch(() => null);
   const keyPool = []
     .concat(Array.isArray(apiKeys) ? apiKeys : [])
@@ -255,7 +256,6 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
 
   let lastErr = '';
   const keysToTry = vertexAuth ? [''] : keyPool;
-  const deadKeys = new Set();
   const offset = keysToTry.length > 1 ? (Math.abs(Number(keyOffset) || 0) % keysToTry.length) : 0;
 
   for (const modelId of candidates) {
@@ -272,7 +272,7 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
     for (let step = 0; step < keysToTry.length; step++) {
       const ki = (offset + step) % keysToTry.length;
       const activeKey = keysToTry[ki];
-      if (!vertexAuth && deadKeys.has(activeKey)) continue;
+      if (!vertexAuth && DEAD_GEMINI_KEYS.has(activeKey)) continue;
       const keyTag = vertexAuth ? 'vertex' : `key#${ki + 1}(...${activeKey.slice(-4)})`;
       const maxAttempts = vertexAuth ? 1 : (keysToTry.length > 1 ? 1 : 2);
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -307,8 +307,8 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
             lastErr = `${modelId} [${keyTag}] HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 220)}`;
             console.warn(`[autonomous-2d] ${lastErr}`);
             if (res.status === 403 && /free tier is not available|API_KEY_INVALID|permission/i.test(rawText)) {
-              deadKeys.add(activeKey);
-              console.warn(`[autonomous-2d] ${keyTag} projesinde ücretsiz katman kapalı/geçersiz -> bu anahtar atlanıyor.`);
+              DEAD_GEMINI_KEYS.add(activeKey);
+              console.warn(`[autonomous-2d] ${keyTag} projesinde ücretsiz katman kapalı/geçersiz -> bu anahtar devre dışı bırakıldı.`);
               break;
             }
             if (res.status === 429 || res.status === 503) {
@@ -370,6 +370,7 @@ function validateSceneSnippetSafety(code, sceneIndex, visualStyle = 'storybook_p
     { re: /\brequire\s*\(/, msg: 'Forbidden require()' },
     { re: /\beval\s*\(/, msg: 'Forbidden eval()' },
     { re: /\bnew\s+Function\b/, msg: 'Forbidden new Function' },
+    { re: /\bnew\s+(?:PuppetCharacter|FrontCartoonPuppet|MascotPuppet|PresentationBoard|SpeechBubble|ComicBurst|StudioBackdrop25D|CastShadow|FloatingParticles)\b/, msg: 'React components must be rendered as JSX (<MascotPuppet ... />), NEVER called with `new`' },
     { re: /\bfetch\s*\(/, msg: 'Forbidden fetch()' },
     { re: /\b(?:window|document|globalThis|process)\s*(?:\.|\[)/, msg: 'Forbidden DOM/Node global access' },
     { re: /<img\b/i, msg: 'Forbidden <img> tag — pure SVG only' },
@@ -989,9 +990,21 @@ async function generateAndRenderAutonomous2DStory({
         console.warn(`[autonomous-2d] Round ${round} compile/render error (try ${cTry}/3): ${errText.slice(0, 240)}`);
         if (cTry === 3) throw err;
         const m = errText.match(/Scene(\d+)/);
-        const badIdxList = m && Number(m[1]) < sceneSnippets.length
+        let badIdxList = m && Number(m[1]) < sceneSnippets.length
           ? [Number(m[1])]
-          : sceneSnippets.map((_, idx) => idx);
+          : [];
+        if (!badIdxList.length) {
+          const ctorMatch = errText.match(/([A-Za-z0-9_]+)\s+is not a constructor/);
+          if (ctorMatch && ctorMatch[1]) {
+            const badRe = new RegExp(`\\bnew\\s+${ctorMatch[1]}\\b`);
+            badIdxList = sceneSnippets
+              .map((snip, idx) => (badRe.test(String(snip || '')) ? idx : -1))
+              .filter((idx) => idx >= 0);
+          }
+        }
+        if (!badIdxList.length) {
+          badIdxList = sceneSnippets.map((_, idx) => idx);
+        }
         for (const bi of badIdxList) {
           const rep = await callGeminiModel({
             parts: [{
