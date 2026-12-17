@@ -6,7 +6,7 @@ import { StudioBoardWidget } from './StudioBoardWidgets.jsx';
 import { HeroPropRenderer } from './HeroPropLibrary.jsx';
 
 const INK = '#1E1816';
-const TRANSITION_FRAMES = 7;
+const TRANSITION_FRAMES = 6;
 
 /* -------------------------------------------------------------------------- */
 /*  Alt-Orta 1-2 Kelimelik Dev Kalın Konturlu Altyazılar ("Neden Ki?" Tarzı)   */
@@ -43,13 +43,13 @@ const PunchyDirectorCaptions = ({ words = [], localFrame = 0, fps = 30, speakerL
     <div
       style={{
         position: 'absolute',
-        top: 1345,
+        top: 1710,
         left: 52,
         right: 52,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: 14,
+        gap: 10,
         zIndex: 25,
         pointerEvents: 'none'
       }}
@@ -82,9 +82,9 @@ const PunchyDirectorCaptions = ({ words = [], localFrame = 0, fps = 30, speakerL
               key={`${w.word}-${idx}`}
               style={{
                 fontFamily: "'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif",
-                fontSize: 76,
+                fontSize: 70,
                 fontWeight: 900,
-                lineHeight: 1.12,
+                lineHeight: 1.08,
                 letterSpacing: '0.015em',
                 color: lit ? '#FACC15' : '#FFFFFF',
                 WebkitTextStroke: '5.5px #141024',
@@ -125,44 +125,42 @@ const DirectorSceneLayer = ({
   // 1) Sinematik Kamera Hareketi + Punch-In Zoom + Camera Shake
   const cam = (scene && scene.camera) || {};
   const move = String(cam.move || (sceneIndex % 2 === 0 ? 'push_in' : 'pull_out'));
-  let baseScale = 1.04;
+  let baseScale = 1.03;
   let panX = 0;
   let panY = 0;
 
   if (move === 'push_in') {
-    baseScale = interpolate(progress, [0, 1], [1.01, 1.09]);
+    baseScale = interpolate(progress, [0, 1], [1.01, 1.08]);
     panX = interpolate(progress, [0, 1], [-8, 8]);
   } else if (move === 'pull_out') {
-    baseScale = interpolate(progress, [0, 1], [1.10, 1.01]);
+    baseScale = interpolate(progress, [0, 1], [1.08, 1.01]);
     panX = interpolate(progress, [0, 1], [8, -8]);
   } else if (move === 'pan_left') {
-    baseScale = 1.07;
-    panX = interpolate(progress, [0, 1], [28, -28]);
+    baseScale = 1.06;
+    panX = interpolate(progress, [0, 1], [24, -24]);
   } else if (move === 'pan_right') {
-    baseScale = 1.07;
-    panX = interpolate(progress, [0, 1], [-28, 28]);
+    baseScale = 1.06;
+    panX = interpolate(progress, [0, 1], [-24, 24]);
   } else if (move === 'whip_zoom_in' || move === 'dramatic_close') {
     const whip = spring({ frame: f, fps, config: { damping: 14, stiffness: 120 } });
-    baseScale = interpolate(whip, [0, 1], [1.01, 1.13]);
+    baseScale = interpolate(whip, [0, 1], [1.01, 1.11]);
   } else if (move === 'tilt_up') {
-    baseScale = 1.07;
-    panY = interpolate(progress, [0, 1], [22, -16]);
-  } else if (move === 'orbit_parallax') {
     baseScale = 1.06;
-    panX = Math.sin(progress * Math.PI * 1.5) * 26;
+    panY = interpolate(progress, [0, 1], [18, -14]);
+  } else if (move === 'orbit_parallax') {
+    baseScale = 1.05;
+    panX = Math.sin(progress * Math.PI * 1.5) * 22;
   }
 
-  // Punch-in zoom anı
   let punchScale = 0;
   if (cam.punchZoomAtSec != null && Number.isFinite(Number(cam.punchZoomAtSec))) {
     const pt = Number(cam.punchZoomAtSec);
     const dt = t - pt;
     if (dt >= 0 && dt <= 1.2) {
-      punchScale = Math.sin((dt / 1.2) * Math.PI) * 0.11;
+      punchScale = Math.sin((dt / 1.2) * Math.PI) * 0.09;
     }
   }
 
-  // Camera shake (sarsılma) anı
   let shakeX = 0;
   let shakeY = 0;
   let shakeRot = 0;
@@ -178,7 +176,6 @@ const DirectorSceneLayer = ({
     }
   }
 
-  // Impact flash alpha
   let flashAlpha = 0;
   const overlays = (scene && scene.overlays) || {};
   if (overlays.flashAtSec != null && Number.isFinite(Number(overlays.flashAtSec))) {
@@ -188,24 +185,54 @@ const DirectorSceneLayer = ({
     }
   }
 
-  const finalScale = Math.max(1.0, Math.min(1.24, baseScale + punchScale));
-  const focusX = Number.isFinite(Number(cam.focusX)) ? `${Math.max(20, Math.min(80, Number(cam.focusX)))}%` : '50%';
-  const focusY = Number.isFinite(Number(cam.focusY)) ? `${Math.max(20, Math.min(80, Number(cam.focusY)))}%` : '52%';
+  const finalScale = Math.max(1.0, Math.min(1.20, baseScale + punchScale));
+  const focusX = Number.isFinite(Number(cam.focusX)) ? `${Math.max(25, Math.min(75, Number(cam.focusX)))}%` : '50%';
+  const focusY = Number.isFinite(Number(cam.focusY)) ? `${Math.max(25, Math.min(75, Number(cam.focusY)))}%` : '55%';
 
-  // 3D Parallax kaymaları
   const bgOffsetX = -panX * 0.45;
   const midOffsetX = -panX * 0.95;
   const fgOffsetX = -panX * 1.35;
 
-  // Gerçek kelime-senkron konuşma durumu
   const words = Array.isArray(scene && scene.words) ? scene.words : [];
   const isSpeakingNow = words.some((w) => t >= ((Number(w.start) || 0) - 0.04) && t <= ((Number(w.end) || 0) + 0.04));
 
   const hostMascot = getMascotForAccount(hostAccount || 'EPOCH');
   const actors = Array.isArray(scene && scene.actors) ? scene.actors : [];
   const hasBoard = Boolean(scene && scene.board && scene.board.mode);
+  const effectiveBoard = hasBoard && overlays.topBanner
+    ? { ...scene.board, badge: '' }
+    : (hasBoard ? scene.board : null);
+
   const heroProp = (scene && scene.heroProp) || null;
   const customSpec = heroProp && heroProp.customKey && customSvgProps ? customSvgProps[heroProp.customKey] : (heroProp && heroProp.customSvg ? heroProp.customSvg : null);
+  const hasHeroProp = Boolean(heroProp && (heroProp.id || customSpec));
+  const hasBubble = Boolean(overlays.speechBubble);
+
+  // Sıfır-çakışma prop yerleşimi
+  const propX = Number.isFinite(Number(heroProp && heroProp.x))
+    ? Number(heroProp.x)
+    : (hasBoard ? 790 : (hasBubble ? 675 : 540));
+  const propY = Number.isFinite(Number(heroProp && heroProp.y))
+    ? Number(heroProp.y)
+    : (hasBoard ? 1085 : 485);
+  const propScale = Number.isFinite(Number(heroProp && heroProp.scale))
+    ? Number(heroProp.scale)
+    : (hasBoard ? 0.86 : 1.04);
+
+  // Sıfır-çakışma ComicBurst yerleşimi (tahtayı veya propu asla kapatmaz)
+  const burstX = hasBoard
+    ? (hasHeroProp ? 490 : 750)
+    : (hasHeroProp ? 270 : 540);
+  const burstY = hasBoard ? 895 : (hasHeroProp ? 375 : 455);
+  const burstScale = hasBoard || hasHeroProp ? 0.76 : 0.86;
+
+  // Sağ kenardan asla kesilmeyen dinamik boyutlu statCallout
+  const statText = String(overlays.statCallout || '').slice(0, 14);
+  const statFontSize = statText.length <= 5 ? 74 : (statText.length <= 8 ? 58 : 46);
+  const statHalfW = statText.length * statFontSize * 0.34;
+  const rawStatX = Number(overlays.statX) || (hasBoard ? 780 : 835);
+  const statX = Math.max(115 + statHalfW, Math.min(1010 - statHalfW, rawStatX));
+  const statY = Number(overlays.statY) || (hasBoard ? 895 : 295);
 
   return (
     <div style={{ position: 'absolute', inset: 0, opacity, transform: transTransform || undefined, overflow: 'hidden' }}>
@@ -220,7 +247,6 @@ const DirectorSceneLayer = ({
           transformOrigin: `${focusX} ${focusY}`
         }}
       >
-        {/* 1. 3D/2.5D Parallax Arka Plan Dünyası */}
         <World3DEnvironment
           envId={scene && scene.environment}
           palette={scene && scene.palette}
@@ -230,25 +256,23 @@ const DirectorSceneLayer = ({
           fgOffsetX={fgOffsetX}
         />
 
-        {/* 2. Stüdyo Sunum Tahtası (Varsa güvenli üst-orta y=215..710 bandında) */}
-        {hasBoard ? (
+        {effectiveBoard ? (
           <g transform={`translate(${(midOffsetX * 0.6).toFixed(1)}, 0)`}>
-            <StudioBoardWidget board={scene.board} localFrame={f} fps={fps} progress={progress} />
+            <StudioBoardWidget board={effectiveBoard} localFrame={f} fps={fps} progress={progress} />
           </g>
         ) : null}
 
-        {/* 3. Kahraman Nesne / Özel SVG (Tahta yoksa üst-orta sahnede, tahta varsa alt-sağ/sol dengeli) */}
-        {heroProp && (heroProp.id || customSpec) ? (
+        {hasHeroProp ? (
           <g transform={`translate(${(midOffsetX * 0.85).toFixed(1)}, 0)`}>
             <HeroPropRenderer
               propId={heroProp.id}
               customSvg={customSpec}
-              x={Number(heroProp.x) || (hasBoard ? 780 : 540)}
-              y={Number(heroProp.y) || (hasBoard ? 980 : 610)}
-              scale={Number(heroProp.scale) || (hasBoard ? 0.82 : 1.18)}
+              x={propX}
+              y={propY}
+              scale={propScale}
               label={heroProp.label || ''}
               accentColor={heroProp.accentColor || '#FACC15'}
-              shadowY={hasBoard ? 1318 : 1318}
+              shadowY={1555}
               localFrame={f}
               fps={fps}
               progress={progress}
@@ -257,25 +281,25 @@ const DirectorSceneLayer = ({
           </g>
         ) : null}
 
-        {/* 4. Oyuncular (Kilitli Hesap Maskotu + Konuya Özel Yan Karakterler) */}
+        {/* Oyuncular (Büyük "Neden Ki?" referans kadrajı: y=1645, scale=1.22) */}
         <g transform={`translate(${fgOffsetX.toFixed(1)}, 0)`}>
           {actors.map((act, idx) => {
             const isHost = act.isHost !== false && (!act.castId || act.castId === 'host');
             const charSpec = isHost
               ? hostMascot
               : ((castMap && act.castId && castMap[act.castId]) || act.character || hostMascot);
-            const targetX = Math.max(150, Math.min(930, Number(act.x) || 540));
-            const targetY = Math.max(1180, Math.min(1360, Number(act.y) || 1320));
-            const actScale = Math.max(0.72, Math.min(1.18, Number(act.scale) || 0.96));
+            const targetX = Math.max(155, Math.min(925, Number(act.x) || 540));
+            const targetY = Math.max(1420, Math.min(1685, Number(act.y) || 1645));
+            const actScale = Math.max(0.84, Math.min(1.34, Number(act.scale) || 1.22));
             const enterAnim = String(act.enterAnim || 'pop_in');
 
             let dx = 0;
             let dy = 0;
             let scMul = 1;
             const ent = spring({ frame: Math.max(0, f - idx * 3), fps, config: { damping: 13, stiffness: 150 } });
-            if (enterAnim === 'slide_up') dy = interpolate(ent, [0, 1], [180, 0]);
+            if (enterAnim === 'slide_up') dy = interpolate(ent, [0, 1], [190, 0]);
             else if (enterAnim === 'walk_in') dx = interpolate(ent, [0, 1], [targetX < 540 ? -240 : 240, 0]);
-            else if (enterAnim === 'pop_in') scMul = interpolate(ent, [0, 1], [0.76, 1]);
+            else if (enterAnim === 'pop_in') scMul = interpolate(ent, [0, 1], [0.78, 1]);
 
             const curExpression = (act.midExpression && progress >= 0.48)
               ? act.midExpression
@@ -307,7 +331,6 @@ const DirectorSceneLayer = ({
           })}
         </g>
 
-        {/* 5. Hava & Atmosfer Parçacıkları + Yıldırım / Flaş */}
         <WeatherOverlayFx
           weatherFx={scene && scene.weatherFx}
           t={t}
@@ -315,47 +338,44 @@ const DirectorSceneLayer = ({
           flashAlpha={flashAlpha}
         />
 
-        {/* 6. Çizgi Roman Patlama Balonu & İstatistik Damgası & Güvenli Konuşma Balonu */}
-        {overlays.statCallout ? (() => {
-          const sx = Number(overlays.statX) || (hasBoard ? 780 : 835);
-          const sy = Number(overlays.statY) || (hasBoard ? 890 : 340);
-          return (
-            <g transform={`translate(${sx}, ${sy})`}>
-              <text
-                x="0"
-                y="0"
-                textAnchor="middle"
-                fill="#FACC15"
-                stroke={INK}
-                strokeWidth="12"
-                paintOrder="stroke fill"
-                fontSize="78"
-                fontWeight="900"
-                fontFamily="'Segoe UI', Arial, sans-serif"
-              >
-                {String(overlays.statCallout).slice(0, 14)}
-              </text>
-            </g>
-          );
-        })() : null}
+        {statText ? (
+          <g transform={`translate(${statX.toFixed(1)}, ${statY.toFixed(1)})`}>
+            <text
+              x="0"
+              y="0"
+              textAnchor="middle"
+              fill="#FACC15"
+              stroke={INK}
+              strokeWidth="12"
+              paintOrder="stroke fill"
+              fontSize={statFontSize}
+              fontWeight="900"
+              fontFamily="'Segoe UI', Arial, sans-serif"
+            >
+              {statText}
+            </text>
+          </g>
+        ) : null}
 
         {overlays.comicBurst ? (
           <ComicBurst
-            x={Math.max(250, Math.min(830, Number(overlays.burstX) || 540))}
-            y={Math.max(260, Math.min(760, Number(overlays.burstY) || 440))}
+            x={Number(overlays.burstX) || burstX}
+            y={Number(overlays.burstY) || burstY}
             text={overlays.comicBurst}
             fill={overlays.burstFill || '#FACC15'}
             textColor={overlays.burstTextColor || '#FFFFFF'}
-            scale={0.86}
+            scale={burstScale}
             localFrame={Math.max(0, f - Math.round((Number(overlays.burstAtSec) || 0) * fps))}
             fps={fps}
           />
         ) : null}
 
         {overlays.speechBubble ? (() => {
-          const lead = actors[0] || { x: 540, y: 1320, scale: 0.96 };
-          const bx = Number(overlays.bubbleX) || Number(lead.x) || 540;
-          const by = Math.min(770, (Number(lead.y) || 1320) - 465 * (Number(lead.scale) || 0.96));
+          const lead = actors[0] || { x: 290, y: 1645, scale: 1.22 };
+          const leadY = Math.max(1420, Math.min(1685, Number(lead.y) || 1645));
+          const leadScale = Math.max(0.84, Math.min(1.34, Number(lead.scale) || 1.22));
+          const bx = Number(overlays.bubbleX) || Math.max(190, Math.min(890, Number(lead.x) || 290));
+          const by = Math.max(820, Math.min(1035, leadY - 490 * leadScale));
           return (
             <SpeechBubble
               x={bx}
@@ -394,8 +414,7 @@ export const DEFAULT_DIRECTOR_STAGE_PROPS = {
       weatherFx: 'lightning_storm',
       transitionIn: 'crossfade',
       camera: { move: 'push_in', shakeAtSec: 0.6, punchZoomAtSec: 1.8 },
-      heroProp: { id: 'skyscraper_lightning_rod', x: 640, y: 580, scale: 1.15 },
-      actors: [{ isHost: true, x: 280, y: 1320, scale: 0.96, expression: 'shocked', rightArm: 'point_up', enterAnim: 'slide_up' }],
+      actors: [{ isHost: true, x: 280, y: 1645, scale: 1.22, expression: 'shocked', rightArm: 'point_up', enterAnim: 'slide_up' }],
       overlays: { topBanner: 'LIGHTNING MYTH!', comicBurst: 'ZAP!', flashAtSec: 0.55 },
       words: [{ word: 'Lightning', start: 0.1, end: 0.8 }, { word: 'strikes', start: 0.85, end: 1.5 }]
     }
@@ -403,7 +422,7 @@ export const DEFAULT_DIRECTOR_STAGE_PROPS = {
 };
 
 /* -------------------------------------------------------------------------- */
-/*  Ana Remotion Kompozisyonu: DirectorStageVideo                            */
+/*  Ana Remotion Kompozisyonu: DirectorStageVideo (2-Yönlü Jilet Geçişler)   */
 /* -------------------------------------------------------------------------- */
 export const DirectorStageVideo = (props) => {
   const frame = useCurrentFrame();
@@ -430,21 +449,31 @@ export const DirectorStageVideo = (props) => {
 
   let curOpacity = 1;
   let curTrans = '';
+  let prevOpacity = 1;
+  let prevTrans = '';
+
   if (inTrans) {
     if (trType === 'whip_left') {
       curTrans = `translate3d(${((1 - trProgress) * 1080).toFixed(1)}px, 0, 0)`;
+      prevTrans = `translate3d(${(-trProgress * 1080).toFixed(1)}px, 0, 0)`;
     } else if (trType === 'whip_right') {
       curTrans = `translate3d(${(-(1 - trProgress) * 1080).toFixed(1)}px, 0, 0)`;
+      prevTrans = `translate3d(${(trProgress * 1080).toFixed(1)}px, 0, 0)`;
     } else if (trType === 'slide_up') {
       curTrans = `translate3d(0, ${((1 - trProgress) * 1920).toFixed(1)}px, 0)`;
+      prevTrans = `translate3d(0, ${(-trProgress * 360).toFixed(1)}px, 0)`;
+      prevOpacity = 1 - trProgress;
     } else if (trType === 'zoom_punch') {
-      const z = interpolate(trProgress, [0, 1], [1.22, 1]);
+      const z = interpolate(trProgress, [0, 1], [1.18, 1]);
       curOpacity = trProgress;
       curTrans = `scale(${z.toFixed(4)})`;
+      prevOpacity = 1 - trProgress;
     } else if (trType === 'flash_cut') {
       curOpacity = trProgress > 0.35 ? 1 : 0;
+      prevOpacity = trProgress > 0.35 ? 0 : 1;
     } else {
       curOpacity = trProgress;
+      prevOpacity = 1 - trProgress;
     }
   }
 
@@ -461,7 +490,8 @@ export const DirectorStageVideo = (props) => {
           hostAccount={hostAccount}
           castMap={castMap}
           customSvgProps={customSvgProps}
-          opacity={1}
+          opacity={prevOpacity}
+          transTransform={prevTrans}
         />
       ) : null}
 
@@ -478,7 +508,7 @@ export const DirectorStageVideo = (props) => {
       />
 
       {inTrans && trType === 'flash_cut' && trProgress < 0.65 ? (
-        <div style={{ position: 'absolute', inset: 0, backgroundColor: '#FFFFFF', opacity: (1 - trProgress / 0.65) * 0.8, pointerEvents: 'none', zIndex: 18 }} />
+        <div style={{ position: 'absolute', inset: 0, backgroundColor: '#FFFFFF', opacity: (1 - trProgress / 0.65) * 0.78, pointerEvents: 'none', zIndex: 18 }} />
       ) : null}
 
       {/* Üst Sol Kanal Rozeti */}
@@ -486,8 +516,8 @@ export const DirectorStageVideo = (props) => {
         <div
           style={{
             position: 'absolute',
-            top: 52,
-            left: 48,
+            top: 44,
+            left: 44,
             padding: '9px 22px',
             borderRadius: 999,
             backgroundColor: '#FFFFFF',
@@ -505,12 +535,12 @@ export const DirectorStageVideo = (props) => {
         </div>
       ) : null}
 
-      {/* Opsiyonel Üst Sarı Eylem Şeridi */}
+      {/* Opsiyonel Üst Sarı Eylem Şeridi (tahta y=215'ten tamamen ayrı üst konumda) */}
       {topBanner ? (
         <div
           style={{
             position: 'absolute',
-            top: 132,
+            top: 112,
             left: 56,
             right: 56,
             display: 'flex',
@@ -521,13 +551,13 @@ export const DirectorStageVideo = (props) => {
         >
           <div
             style={{
-              padding: '12px 30px',
-              borderRadius: 20,
+              padding: '10px 28px',
+              borderRadius: 18,
               backgroundColor: '#FACC15',
-              border: '5px solid #1E1816',
-              boxShadow: '0 8px 0 rgba(20, 16, 24, 0.94)',
+              border: '4.5px solid #1E1816',
+              boxShadow: '0 7px 0 rgba(20, 16, 24, 0.94)',
               fontFamily: "'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif",
-              fontSize: 38,
+              fontSize: 34,
               fontWeight: 900,
               letterSpacing: '0.03em',
               color: '#1E1816',

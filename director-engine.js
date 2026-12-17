@@ -22,6 +22,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const remotionRenderer = require('./remotion-renderer');
 const coder = require('./autonomous-story-coder');
 const qa = require('./story-animation-qa');
@@ -172,34 +173,162 @@ function guessWeatherFromEnv(envId, sceneText, allowMoney) {
   return 'floating_dust';
 }
 
-function spaceActorsCleanly(rawActors, { hasBoard, heroPropX }) {
+const NATURAL_SKIN_TONES = ['#F6D8C4', '#F3CFB6', '#E8B896', '#D9A066', '#C98B63', '#8D5524'];
+const VALID_HAIR_STYLES = new Set(['short', 'spiky', 'buzz', 'curly', 'long', 'bob', 'ponytail', 'bun', 'elder_balding', 'none']);
+const VALID_OUTFITS = new Set(['tee', 'hoodie', 'jacket', 'suit', 'cardigan', 'cardigan_skirt', 'blouse_skirt', 'dress', 'robe', 'coat', 'jersey', 'apron', 'spider', 'alien']);
+const VALID_GLASSES = new Set(['none', 'round', 'square', 'sunglasses']);
+const VALID_FACIAL_HAIR = new Set(['none', 'mustache', 'beard', 'goatee', 'stubble']);
+const VALID_HEADWEAR = new Set(['none', 'hijab', 'cap', 'beanie', 'tophat', 'chef', 'crown', 'headband', 'hardhat', 'police_cap', 'antennae', 'spider_mask']);
+
+function isLightWallHex(hex) {
+  const m = String(hex || '').trim().match(/^#([0-9a-f]{6})$/i);
+  if (!m) return true;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  // Açık gri/duvar beyazı (ör. #F4F6EE) veya yeşilimsi/mavimsi gri ise insan teni değildir
+  const isNeutralBright = r > 228 && g > 228 && b > 220 && Math.abs(r - b) < 22;
+  const isTooCold = b > r + 10 || g > r + 12;
+  return isNeutralBright || isTooCold;
+}
+
+function normalizeCastCharacter(rawChar, idx = 0) {
+  const c = rawChar && typeof rawChar === 'object' ? rawChar : {};
+  const rawHair = String(c.hairStyle || '').trim().toLowerCase();
+  let hairStyle;
+  if (VALID_HAIR_STYLES.has(rawHair)) {
+    hairStyle = rawHair;
+  } else if (/messy|curly|wavy|afro|fluffy/.test(rawHair)) {
+    hairStyle = 'curly';
+  } else if (/long|braid|tied/.test(rawHair)) {
+    hairStyle = 'long';
+  } else if (/pony/.test(rawHair)) {
+    hairStyle = 'ponytail';
+  } else if (/bun/.test(rawHair)) {
+    hairStyle = 'bun';
+  } else if (/bob|shoulder/.test(rawHair)) {
+    hairStyle = 'bob';
+  } else if (/spik/.test(rawHair)) {
+    hairStyle = 'spiky';
+  } else if (/buzz|crew/.test(rawHair)) {
+    hairStyle = 'buzz';
+  } else if (/bald_elder|balding|reced/.test(rawHair)) {
+    hairStyle = 'elder_balding';
+  } else if (/slick|part|short|classic|neat/.test(rawHair)) {
+    hairStyle = 'short';
+  } else {
+    hairStyle = ['short', 'bob', 'curly', 'long', 'spiky'][Math.abs(idx) % 5];
+  }
+
+  const rawOutfit = String(c.outfit || '').trim().toLowerCase();
+  let outfit;
+  if (VALID_OUTFITS.has(rawOutfit)) {
+    outfit = rawOutfit;
+  } else if (/formal|business|exec|tux|office|blazer/.test(rawOutfit)) {
+    outfit = 'suit';
+  } else if (/casual|everyday|street/.test(rawOutfit)) {
+    outfit = idx % 2 === 0 ? 'hoodie' : 'jacket';
+  } else if (/dress|gown/.test(rawOutfit)) {
+    outfit = 'dress';
+  } else if (/cardigan/.test(rawOutfit)) {
+    outfit = 'cardigan';
+  } else if (/coat|trench/.test(rawOutfit)) {
+    outfit = 'coat';
+  } else if (/apron|chef|barista/.test(rawOutfit)) {
+    outfit = 'apron';
+  } else if (/jersey|sport/.test(rawOutfit)) {
+    outfit = 'jersey';
+  } else {
+    outfit = idx % 2 === 0 ? 'jacket' : 'hoodie';
+  }
+
+  let glasses = 'none';
+  if (c.glasses === true) {
+    glasses = 'round';
+  } else if (c.glasses && typeof c.glasses === 'string') {
+    const g = c.glasses.trim().toLowerCase();
+    if (VALID_GLASSES.has(g)) glasses = g;
+    else if (/true|yes|eye|read/.test(g)) glasses = 'round';
+  }
+
+  let facialHair = 'none';
+  if (c.facialHair && typeof c.facialHair === 'string') {
+    const fh = c.facialHair.trim().toLowerCase();
+    if (VALID_FACIAL_HAIR.has(fh)) facialHair = fh;
+    else if (/must/.test(fh)) facialHair = 'mustache';
+    else if (/beard/.test(fh)) facialHair = 'beard';
+  }
+
+  const rawHeadwear = String(c.headwear || 'none').trim().toLowerCase();
+  const headwear = VALID_HEADWEAR.has(rawHeadwear) ? rawHeadwear : 'none';
+
+  const rawSkin = String(c.skinColor || '').trim();
+  const skinColor = (!/^#[0-9a-f]{6}$/i.test(rawSkin) || isLightWallHex(rawSkin))
+    ? NATURAL_SKIN_TONES[Math.abs(idx) % NATURAL_SKIN_TONES.length]
+    : rawSkin;
+
+  return {
+    ...c,
+    label: String(c.label || c.name || `CHAR ${idx + 1}`).slice(0, 18),
+    skinColor,
+    age: ['child', 'teen', 'adult', 'elder'].includes(c.age) ? c.age : 'adult',
+    build: ['slim', 'normal', 'stocky'].includes(c.build) ? c.build : 'normal',
+    hairStyle,
+    hairColor: /^#[0-9a-f]{6}$/i.test(String(c.hairColor || '')) ? c.hairColor : ['#2B1F1B', '#4A3228', '#7C2D12', '#1E293B'][Math.abs(idx) % 4],
+    headwear,
+    headwearColor: /^#[0-9a-f]{6}$/i.test(String(c.headwearColor || '')) ? c.headwearColor : '#B84A39',
+    glasses,
+    facialHair,
+    outfit,
+    topColor: /^#[0-9a-f]{6}$/i.test(String(c.topColor || '')) ? c.topColor : ['#0284C7', '#EA580C', '#10B981', '#9F1239'][Math.abs(idx) % 4],
+    innerColor: /^#[0-9a-f]{6}$/i.test(String(c.innerColor || '')) ? c.innerColor : '#F8FAFC',
+    bottomColor: /^#[0-9a-f]{6}$/i.test(String(c.bottomColor || '')) ? c.bottomColor : '#1E293B',
+    shoeColor: /^#[0-9a-f]{6}$/i.test(String(c.shoeColor || '')) ? c.shoeColor : '#F8FAFC',
+    accentColor: /^#[0-9a-f]{6}$/i.test(String(c.accentColor || '')) ? c.accentColor : '#FACC15'
+  };
+}
+
+function spaceActorsCleanly(rawActors, { hasBoard, heroPropX, env = '', hasHeroProp = false }) {
   const list = Array.isArray(rawActors) && rawActors.length
     ? rawActors.slice(0, 4)
     : [{ isHost: true, expression: 'curious', rightArm: 'point_up', enterAnim: 'slide_up' }];
 
   const count = list.length;
+  const isSofa = env === 'cozy_living_room';
   let slots;
   if (count === 1) {
-    slots = [hasBoard ? 245 : (heroPropX && heroPropX > 500 ? 270 : 540)];
+    slots = [isSofa ? 350 : (hasBoard ? 275 : (hasHeroProp && (heroPropX == null || heroPropX > 480) ? 290 : 540))];
   } else if (count === 2) {
-    slots = [300, 780];
+    slots = isSofa ? [345, 735] : [295, 785];
   } else if (count === 3) {
-    slots = [220, 540, 860];
+    slots = [215, 540, 865];
   } else {
-    slots = [180, 420, 660, 900];
+    slots = [170, 415, 665, 910];
   }
 
   return list.map((a, idx) => {
-    const scale = count === 1 ? (hasBoard ? 0.94 : 1.0) : (count === 2 ? 0.92 : (count === 3 ? 0.84 : 0.78));
+    const defScale = count === 1
+      ? (hasBoard ? 1.20 : 1.24)
+      : (count === 2 ? (isSofa ? 1.12 : 1.16) : (count === 3 ? 1.02 : 0.90));
+    const defY = isSofa ? 1605 : 1645;
+    const rawY = Number(a.y);
+    const safeY = Number.isFinite(rawY) && rawY >= 1480 && rawY <= 1685 ? rawY : defY;
+    const rawScale = Number(a.scale);
+    const safeScale = Number.isFinite(rawScale) && rawScale >= 0.85 && rawScale <= 1.35 ? rawScale : defScale;
+    const normInlineChar = a.character && typeof a.character === 'object'
+      ? normalizeCastCharacter(a.character, idx + 1)
+      : undefined;
+
     return {
       isHost: idx === 0 ? (a.isHost !== false) : Boolean(a.isHost),
       castId: a.castId || (idx === 0 ? 'host' : `side_${idx}`),
-      character: a.character && typeof a.character === 'object' ? a.character : undefined,
-      x: Number.isFinite(Number(a.x)) && count === 1 ? Math.max(190, Math.min(890, Number(a.x))) : slots[idx],
-      y: Math.max(1220, Math.min(1345, Number(a.y) || 1320)),
-      scale: Number.isFinite(Number(a.scale)) ? Math.max(0.72, Math.min(1.12, Number(a.scale))) : scale,
+      character: normInlineChar,
+      x: slots[idx],
+      y: safeY,
+      scale: safeScale,
       facing: a.facing === -1 ? -1 : 1,
-      posture: a.posture === 'seated' ? 'seated' : 'standing',
+      posture: isSofa || a.posture === 'seated' ? 'seated' : 'standing',
       expression: String(a.expression || (idx === 0 ? 'happy' : 'neutral')),
       midExpression: a.midExpression ? String(a.midExpression) : undefined,
       leftArm: String(a.leftArm || 'down'),
@@ -215,14 +344,37 @@ function spaceActorsCleanly(rawActors, { hasBoard, heroPropX }) {
   });
 }
 
+function pickPaletteForVideo(topic, visualFingerprint) {
+  const fpMap = {
+    warm_terracotta: 3,
+    nordic_slate: 5,
+    mint_botanical: 1,
+    sunset_amber: 3,
+    deep_indigo_gold: 0,
+    editorial_ivory_crimson: 4,
+    coastal_teal_sand: 1,
+    sage_ochre: 1,
+    lavender_dusk: 0,
+    cobalt_blueprint: 2
+  };
+  if (visualFingerprint && visualFingerprint.paletteId && fpMap[visualFingerprint.paletteId] !== undefined) {
+    return STUDIO_PALETTES[fpMap[visualFingerprint.paletteId]];
+  }
+  const digest = crypto.createHash('sha256').update(String(topic || 'default')).digest();
+  return STUDIO_PALETTES[digest.readUInt32BE(0) % STUDIO_PALETTES.length];
+}
+
 function sanitizeAndEnforceDirectorPlan(rawPlan, { topic = '', timedScenes = [], hostAccount = 'EPOCH', visualFingerprint = null } = {}) {
   const moneyAllowed = isMoneyTopic(topic);
   const rawScenes = Array.isArray(rawPlan && rawPlan.scenes) ? rawPlan.scenes : [];
-  const rawCast = rawPlan && rawPlan.castMap && typeof rawPlan.castMap === 'object' ? rawPlan.castMap : {};
+  const rawCastIn = rawPlan && rawPlan.castMap && typeof rawPlan.castMap === 'object' ? rawPlan.castMap : {};
+  const castMap = {};
+  Object.keys(rawCastIn).forEach((k, idx) => {
+    castMap[k] = normalizeCastCharacter(rawCastIn[k], idx);
+  });
 
-  // Palet seçimi (videolar arası benzersizlik)
-  const palSeed = Math.abs(String(topic || '').split('').reduce((a, c) => a * 33 + c.charCodeAt(0), 17));
-  const defaultPalette = STUDIO_PALETTES[palSeed % STUDIO_PALETTES.length];
+  // SHA-256 + visualFingerprint tabanlı gerçek palet seçimi (asla sürekli mora kilitlenmez)
+  const defaultPalette = pickPaletteForVideo(topic, visualFingerprint);
 
   let prevEnv = '';
   let studioUsedCount = 0;
@@ -259,10 +411,18 @@ function sanitizeAndEnforceDirectorPlan(rawPlan, { topic = '', timedScenes = [],
     }
     prevEnv = env;
 
+    const rawOv = (raw.overlays && typeof raw.overlays === 'object') ? raw.overlays : {};
+    const topBannerText = idx === timedScenes.length - 1 && !rawOv.topBanner
+      ? 'WRITE IN COMMENTS!'
+      : (rawOv.topBanner ? String(rawOv.topBanner).slice(0, 32) : '');
+
     // Board sadece studio_stage veya veri/karşılaştırma sahnelerinde açılır (max 3 sahne)
     let board = null;
     if (raw.board && typeof raw.board === 'object' && BOARD_MODES.includes(raw.board.mode) && (env === 'studio_stage' || env === 'split_comparison_stage' || idx === timedScenes.length - 1)) {
       board = Object.assign({}, raw.board);
+      if (topBannerText && board.badge) {
+        board.badge = '';
+      }
       if (board.mode !== 'split_counter') {
         delete board.counterFrom;
         delete board.counterTo;
@@ -282,14 +442,15 @@ function sanitizeAndEnforceDirectorPlan(rawPlan, { topic = '', timedScenes = [],
       weatherFx = guessWeatherFromEnv(env, ts.text, false);
     }
 
-    // Hero Prop (İç mekan veya çoklu aktör varken otomatik uçan nesne ekleme; stormy_skyline içinde zaten kule var!)
+    const hasBubble = Boolean(rawOv.speechBubble);
+
+    // Hero Prop (İç mekan veya çoklu aktör varken otomatik uçan nesne ekleme; sıfır-çakışma y=485 bandı!)
     const indoorEnvs = new Set(['cozy_living_room', 'cafe_interior', 'bedroom_night', 'classroom_hall', 'office_boardroom']);
     const actorCount = Array.isArray(raw.actors) ? raw.actors.length : 1;
     let heroProp = null;
     if (raw.heroProp && typeof raw.heroProp === 'object') {
       const pid = String(raw.heroProp.id || '');
       if (env === 'stormy_skyline' && pid === 'skyscraper_lightning_rod') {
-        // stormy_skyline zaten merkez paratonerli gökdelene sahip: gereksiz çift kule bindirme
         heroProp = null;
       } else if (pid === 'custom' || HERO_PROP_IDS.includes(pid)) {
         heroProp = {
@@ -298,24 +459,31 @@ function sanitizeAndEnforceDirectorPlan(rawPlan, { topic = '', timedScenes = [],
           customName: pid === 'custom' ? String(raw.heroProp.customName || ts.text.slice(0, 40)) : undefined,
           label: String(raw.heroProp.label || '').slice(0, 18),
           accentColor: raw.heroProp.accentColor || '#FACC15',
-          x: Number.isFinite(Number(raw.heroProp.x)) ? Number(raw.heroProp.x) : (board ? 780 : 620),
-          y: Number.isFinite(Number(raw.heroProp.y)) ? Number(raw.heroProp.y) : (board ? 990 : 600),
-          scale: Number.isFinite(Number(raw.heroProp.scale)) ? Number(raw.heroProp.scale) : (board ? 0.80 : 1.15)
+          x: board ? 790 : (hasBubble ? 675 : 540),
+          y: board ? 1085 : (env === 'cafe_interior' ? 645 : 535),
+          scale: board ? 0.86 : 1.04
         };
       }
     } else if (!board && !indoorEnvs.has(env) && actorCount <= 1 && env !== 'stormy_skyline') {
       heroProp = {
         id: guessPropFromText(combinedText, idx),
-        x: 640,
-        y: 590,
-        scale: 1.12
+        x: hasBubble ? 675 : 540,
+        y: env === 'cafe_interior' ? 645 : 535,
+        scale: 1.04
       };
     }
 
-    // Actors
+    // Actors + Çift ampul ikonu tekilleştirme
     const actors = spaceActorsCleanly(raw.actors, {
       hasBoard: Boolean(board),
-      heroPropX: heroProp ? heroProp.x : null
+      heroPropX: heroProp ? heroProp.x : null,
+      env,
+      hasHeroProp: Boolean(heroProp)
+    }).map((act) => {
+      if (heroProp && heroProp.id === 'lightbulb_idea' && act.emote === 'eureka_bulb') {
+        return { ...act, emote: 'none' };
+      }
+      return act;
     });
 
     // Camera
@@ -323,7 +491,7 @@ function sanitizeAndEnforceDirectorPlan(rawPlan, { topic = '', timedScenes = [],
     const camera = {
       move: CAMERA_MOVES.includes(rawCam.move) ? rawCam.move : CAMERA_MOVES[idx % CAMERA_MOVES.length],
       focusX: Number.isFinite(Number(rawCam.focusX)) ? Number(rawCam.focusX) : 50,
-      focusY: Number.isFinite(Number(rawCam.focusY)) ? Number(rawCam.focusY) : 50,
+      focusY: Number.isFinite(Number(rawCam.focusY)) ? Number(rawCam.focusY) : 54,
       shakeAtSec: Number.isFinite(Number(rawCam.shakeAtSec)) ? Number(rawCam.shakeAtSec) : (weatherFx === 'lightning_storm' ? 0.45 : null),
       shakeIntensity: Number.isFinite(Number(rawCam.shakeIntensity)) ? Number(rawCam.shakeIntensity) : 1.0,
       punchZoomAtSec: Number.isFinite(Number(rawCam.punchZoomAtSec)) ? Number(rawCam.punchZoomAtSec) : (idx % 2 === 0 ? 1.4 : null)
@@ -333,17 +501,20 @@ function sanitizeAndEnforceDirectorPlan(rawPlan, { topic = '', timedScenes = [],
       ? 'crossfade'
       : (TRANSITIONS.includes(raw.transitionIn) ? raw.transitionIn : TRANSITIONS[(idx % (TRANSITIONS.length - 1)) + 1]);
 
-    const rawOv = (raw.overlays && typeof raw.overlays === 'object') ? raw.overlays : {};
+    // Sıfır-çakışma ComicBurst & Stat konumları
+    const safeBurstX = board ? (heroProp ? 490 : 750) : (heroProp ? 270 : 540);
+    const safeBurstY = board ? 895 : (heroProp ? 375 : 455);
+
     const overlays = {
-      topBanner: idx === timedScenes.length - 1 && !rawOv.topBanner ? 'WRITE IN COMMENTS!' : (rawOv.topBanner ? String(rawOv.topBanner).slice(0, 32) : ''),
+      topBanner: topBannerText,
       statCallout: rawOv.statCallout ? String(rawOv.statCallout).slice(0, 14) : '',
       statX: Number(rawOv.statX) || (board ? 780 : 835),
-      statY: Number(rawOv.statY) || (board ? 890 : 340),
+      statY: Number(rawOv.statY) || (board ? 895 : 295),
       comicBurst: rawOv.comicBurst ? String(rawOv.comicBurst).slice(0, 14) : '',
       burstFill: rawOv.burstFill || '#FACC15',
       burstTextColor: rawOv.burstTextColor || '#FFFFFF',
-      burstX: Number(rawOv.burstX) || 540,
-      burstY: Number(rawOv.burstY) || (board ? 780 : 420),
+      burstX: safeBurstX,
+      burstY: safeBurstY,
       burstAtSec: Number(rawOv.burstAtSec) || 0.45,
       speechBubble: rawOv.speechBubble ? String(rawOv.speechBubble).slice(0, 34) : '',
       bubbleColor: rawOv.bubbleColor || '#312E81',
@@ -354,11 +525,9 @@ function sanitizeAndEnforceDirectorPlan(rawPlan, { topic = '', timedScenes = [],
     // Sahne başlangıç saniyesi üzerinden SFX cues üret / normalize et
     const sceneStartSec = (Number(ts.startFrame) || 0) / 30;
     const rawCues = Array.isArray(raw.sfxCues) ? raw.sfxCues : [];
-    const seenAt = new Set();
     if (idx > 0) {
       const trSfx = transitionIn === 'flash_cut' ? 'boom' : (transitionIn === 'zoom_punch' ? 'swish_up' : 'whoosh');
       allSfxCues.push({ name: trSfx, atSec: Number(sceneStartSec.toFixed(3)), volume: 0.28 });
-      seenAt.add('start');
     }
     if (weatherFx === 'lightning_storm') {
       allSfxCues.push({ name: 'thunder', atSec: Number((sceneStartSec + 0.42).toFixed(3)), volume: 0.34 });
@@ -398,7 +567,7 @@ function sanitizeAndEnforceDirectorPlan(rawPlan, { topic = '', timedScenes = [],
 
   return {
     hostAccount: String(hostAccount || 'EPOCH').trim().toUpperCase() || 'EPOCH',
-    castMap: rawCast,
+    castMap,
     scenes,
     sfxCues: allSfxCues.slice(0, 26),
     visualFingerprint
@@ -435,7 +604,7 @@ async function planDirectorFilm({ topic, fact = '', timedScenes = [], nicheId = 
     '  - `{ "mode": "versus_split", "leftTitle": "MYTH", "leftItems": ["...","..."], "rightTitle": "REALITY", "rightItems": ["...","..."] }`',
     `- heroProp: \`{ "id": "<from list OR 'custom'>", "customName": "<only if id=='custom': vivid description of bespoke object to draw>", "label": "SHORT LABEL" }\``,
     `  BUILT-IN heroProp IDs: ${HERO_PROP_IDS.join(', ')}`,
-    `- actors: array of 1-3 characters in the scene. Actor 0 is usually \`{ "isHost": true, "expression": "curious|happy|shocked|worried|smirk|laugh|closed_happy", "midExpression": "...", "leftArm": "down|wave|point_up|cover_ears|arms_up_shock|shrug|hips", "rightArm": "down|point_up|point_out|hold_phone|cover_mouth|gamepad", "enterAnim": "slide_up|pop_in|walk_in", "emote": "none|shock_lines|question|exclaim|sweat|eureka_bulb" }\`. For additional side characters, set \`isHost: false\`, \`castId: "scientist"|"mom"|"friend"...\`, and define them inside top-level \`castMap\` with FrontCartoonPuppet traits (\`skinColor\`, \`hairStyle\`, \`hairColor\`, \`outfit\`, \`topColor\`, \`bottomColor\`, \`glasses\`, \`facialHair\`).`,
+    `- actors: array of 1-3 characters in the scene. Actor 0 is usually \`{ "isHost": true, "expression": "curious|happy|shocked|worried|smirk|laugh|closed_happy", "midExpression": "...", "leftArm": "down|wave|point_up|cover_ears|arms_up_shock|shrug|hips", "rightArm": "down|point_up|point_out|hold_phone|cover_mouth|gamepad", "enterAnim": "slide_up|pop_in|walk_in", "emote": "none|shock_lines|question|exclaim|sweat|eureka_bulb" }\`. For additional side characters, set \`isHost: false\`, \`castId: "scientist"|"mom"|"friend"...\`, and define them inside top-level \`castMap\` using ONLY valid traits: \`skinColor\` ("#F6D8C4"|"#F3CFB6"|"#E8B896"|"#D9A066"|"#8D5524"), \`hairStyle\` ("short"|"spiky"|"buzz"|"curly"|"long"|"bob"|"ponytail"|"bun"|"elder_balding"), \`hairColor\` (hex), \`outfit\` ("hoodie"|"jacket"|"suit"|"tee"|"cardigan"|"dress"|"coat"|"apron"|"jersey"), \`topColor\` (hex), \`bottomColor\` (hex), \`glasses\` ("none"|"round"|"square"|"sunglasses"), \`facialHair\` ("none"|"mustache"|"beard"|"goatee"|"stubble").`,
     `- overlays: \`{ "topBanner": "<optional short uppercase CTA on Scene 0 or final scene>", "statCallout": "<optional short stat like '25x' or '1873'>", "comicBurst": "<optional punchy 1-2 word burst like 'ZAP!' or 'WAIT!'>", "speechBubble": "<optional short line <= 28 chars>", "flashAtSec": <number or null> }\``,
     `- sfxCues: array of 1-2 timing cues inside scene: \`{ "name": "${sfxSynth.SFX_CATALOG.join('|')}", "atSec": 0.4 }\``,
     '',
@@ -739,6 +908,8 @@ module.exports = {
   HERO_PROP_IDS,
   BOARD_MODES,
   isMoneyTopic,
+  normalizeCastCharacter,
+  pickPaletteForVideo,
   guessEnvironmentFromText,
   guessPropFromText,
   sanitizeAndEnforceDirectorPlan,

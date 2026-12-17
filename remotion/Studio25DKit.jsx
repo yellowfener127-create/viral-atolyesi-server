@@ -435,7 +435,7 @@ export const SpeechBubble = ({ x = 540, y = 520, text = '', color = '#4338CA', t
   const w = Math.min(540, Math.max(240, clean.length * 18 + 74));
   const h = 88;
   const clampedX = Math.max(w / 2 + 54, Math.min(1026 - w / 2, Number(x) || 540));
-  const clampedY = Math.max(150, Math.min(790, Number(y) || 520));
+  const clampedY = Math.max(150, Math.min(1080, Number(y) || 520));
   const tailX = tailDir === 'right' ? w * 0.22 : -w * 0.22;
   return (
     <g transform={`translate(${clampedX}, ${clampedY}) scale(${sc.toFixed(4)})`}>

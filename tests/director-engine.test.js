@@ -88,3 +88,98 @@ test('directorEngine exposes complete 16 worlds, 24 hero props, and 6 board mode
   assert.equal(directorEngine.HERO_PROP_IDS.length, 24);
   assert.equal(directorEngine.BOARD_MODES.length, 6);
 });
+
+test('normalizeCastCharacter maps invalid Gemini enums and wall-white skin colors to valid FrontCartoonPuppet traits', () => {
+  const messy = directorEngine.normalizeCastCharacter({
+    name: 'Friend',
+    hairStyle: 'messy',
+    outfit: 'formal',
+    glasses: true,
+    facialHair: 'clean_shaven',
+    skinColor: '#F4F6EE',
+  }, 1);
+  assert.equal(messy.hairStyle, 'curly');
+  assert.equal(messy.outfit, 'suit');
+  assert.equal(messy.glasses, 'round');
+  assert.equal(messy.facialHair, 'none');
+  assert.notEqual(messy.skinColor.toUpperCase(), '#F4F6EE');
+
+  const slicked = directorEngine.normalizeCastCharacter({
+    hairStyle: 'slicked',
+    outfit: 'casual',
+    glasses: 'false',
+  }, 2);
+  assert.equal(slicked.hairStyle, 'short');
+  assert.ok(['hoodie', 'jacket'].includes(slicked.outfit));
+  assert.equal(slicked.glasses, 'none');
+
+  const longCurly = directorEngine.normalizeCastCharacter({
+    hairStyle: 'long_curly',
+  }, 3);
+  assert.equal(longCurly.hairStyle, 'curly');
+});
+
+test('pickPaletteForVideo produces distinct studio wall colors across different long topics', () => {
+  const p1 = directorEngine.pickPaletteForVideo('Saying why did you do that makes people build walls instantly.');
+  const p2 = directorEngine.pickPaletteForVideo('Why astronauts cannot feel gravity inside an orbiting space station.');
+  const p3 = directorEngine.pickPaletteForVideo('How ancient Roman concrete actually heals its own cracks over centuries.');
+  const p4 = directorEngine.pickPaletteForVideo('What if you woke up tomorrow morning unable to tell a single lie?');
+  const uniqueWalls = new Set([p1.wall, p2.wall, p3.wall, p4.wall]);
+  assert.ok(uniqueWalls.size >= 2, `Expected distinct studio walls, got: ${[p1.wall, p2.wall, p3.wall, p4.wall].join(', ')}`);
+});
+
+test('sanitizeAndEnforceDirectorPlan deduplicates topBanner/board.badge and lightbulb_idea/eureka_bulb', () => {
+  const rawPlan = {
+    hostAccount: 'SIGNAL',
+    castMap: {
+      SIGNAL_HOST: { role: 'host', skinColor: '#F2C19E', hairStyle: 'short', outfit: 'hoodie' },
+      SPEAKER_B: { role: 'friend', hairStyle: 'messy', outfit: 'formal', glasses: true, skinColor: '#F4F6EE' },
+    },
+    scenes: [
+      {
+        sceneIndex: 0,
+        environment: 'studio_stage',
+        board: { mode: 'headline_question', badge: 'COMMENT', title: 'Why did you do that?' },
+        heroProp: { id: 'lightbulb_idea', x: 820, y: 485, scale: 0.9, label: 'CURIOSITY' },
+        overlays: {
+          topBanner: 'COMMENT BELOW',
+          comicBurst: 'SPARK!',
+          statCallout: '0% BLAME',
+        },
+        actors: [
+          {
+            characterId: 'SIGNAL_HOST',
+            x: 340,
+            y: 1320,
+            pose: 'idea_point',
+            expression: 'curious',
+            emote: 'eureka_bulb',
+            speech: 'Instead of why, ask what.',
+          },
+          {
+            characterId: 'SPEAKER_B',
+            x: 740,
+            y: 1320,
+            pose: 'defensive_arms',
+            expression: 'worried',
+            speech: 'I felt attacked immediately.',
+          },
+        ],
+      },
+    ],
+  };
+
+  const out = directorEngine.sanitizeAndEnforceDirectorPlan(rawPlan, {
+    topic: 'Saying why did you do that makes people build walls instantly.',
+    timedScenes: [{ sceneIndex: 0, startSec: 0, endSec: 4.5, spokenText: 'Saying why did you do that makes people build walls instantly.' }],
+    hostAccount: 'SIGNAL',
+  });
+
+  const s0 = out.scenes[0];
+  assert.ok(s0.board, 'Expected board to be kept for studio_stage');
+  assert.equal(s0.board.badge, '');
+  assert.equal(s0.actors[0].emote, 'none');
+  assert.equal(out.castMap.SPEAKER_B.hairStyle, 'curly');
+  assert.equal(out.castMap.SPEAKER_B.outfit, 'suit');
+  assert.notEqual(out.castMap.SPEAKER_B.skinColor.toUpperCase(), '#F4F6EE');
+});

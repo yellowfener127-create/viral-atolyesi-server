@@ -3,7 +3,7 @@ import { interpolate } from 'remotion';
 import { StudioBackdrop25D, CastShadow } from './Studio25DKit.jsx';
 
 const INK = '#1E1816';
-const GROUND_Y = 1320;
+export const GROUND_Y = 1560;
 
 export const ENVIRONMENT_IDS = [
   'studio_stage',
@@ -53,10 +53,23 @@ function pCol(palette, key) {
   return (palette && palette[key]) || DEFAULT_PALETTE[key];
 }
 
+const PerspectiveFloorLines = ({ groundY = GROUND_Y, color = '#1E1816', opacity = 0.22 }) => (
+  <g pointerEvents="none">
+    {[0.25, 0.58].map((r, i) => {
+      const yLine = groundY + (2000 - groundY) * r;
+      return <line key={`fh${i}`} x1="-220" y1={yLine} x2="1300" y2={yLine} stroke={color} strokeWidth="3.2" opacity={opacity} />;
+    })}
+    {[-80, 180, 440, 700, 960, 1180].map((xTop, i) => {
+      const xBot = 540 + (xTop - 540) * 1.65;
+      return <line key={`fv${i}`} x1={xTop} y1={groundY} x2={xBot} y2="2120" stroke={color} strokeWidth="3.2" opacity={opacity * 0.9} />;
+    })}
+  </g>
+);
+
 /* -------------------------------------------------------------------------- */
 /*  Hava & Atmosfer Efekt Katmanı (Yıldırım, Yağmur, Güneş Huzmesi, Damlacık)  */
 /* -------------------------------------------------------------------------- */
-export const WeatherOverlayFx = ({ weatherFx = 'floating_dust', t = 0, localFrame = 0, flashAlpha = 0 }) => {
+export const WeatherOverlayFx = ({ weatherFx = 'floating_dust', t = 0, flashAlpha = 0 }) => {
   const mode = String(weatherFx || 'floating_dust').toLowerCase();
   if (mode === 'none') return null;
 
@@ -69,52 +82,17 @@ export const WeatherOverlayFx = ({ weatherFx = 'floating_dust', t = 0, localFram
       <g pointerEvents="none">
         {showBolt ? (
           <g transform={`translate(${boltShift.toFixed(0)}, 0)`}>
-            <polyline
-              points="540,-100 470,180 560,260 440,560 510,630 410,920"
-              fill="none"
-              stroke="#93C5FD"
-              strokeWidth="22"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity="0.45"
-            />
-            <polyline
-              points="540,-100 470,180 560,260 440,560 510,630 410,920"
-              fill="none"
-              stroke="#FEF08A"
-              strokeWidth="9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <polyline
-              points="560,260 660,410 610,520"
-              fill="none"
-              stroke="#FEF08A"
-              strokeWidth="6"
-              strokeLinecap="round"
-            />
+            <polyline points="540,-100 470,180 560,260 440,560 510,630 410,920" fill="none" stroke="#93C5FD" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round" opacity="0.45" />
+            <polyline points="540,-100 470,180 560,260 440,560 510,630 410,920" fill="none" stroke="#FEF08A" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+            <polyline points="560,260 660,410 610,520" fill="none" stroke="#FEF08A" strokeWidth="6" strokeLinecap="round" />
           </g>
         ) : null}
         {rainDrops.map((i) => {
           const rx = ((i * 137 + t * 180) % 1180) - 40;
           const ry = ((i * 211 + t * 920) % 2040) - 100;
-          return (
-            <line
-              key={i}
-              x1={rx}
-              y1={ry}
-              x2={rx - 18}
-              y2={ry + 68}
-              stroke="#BAE6FD"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              opacity="0.38"
-            />
-          );
+          return <line key={i} x1={rx} y1={ry} x2={rx - 18} y2={ry + 68} stroke="#BAE6FD" strokeWidth="3.5" strokeLinecap="round" opacity="0.38" />;
         })}
-        {flashAlpha > 0.02 ? (
-          <rect x="-200" y="-200" width="1480" height="2320" fill="#E0F2FE" opacity={flashAlpha * 0.45} />
-        ) : null}
+        {flashAlpha > 0.02 ? <rect x="-200" y="-200" width="1480" height="2320" fill="#E0F2FE" opacity={flashAlpha * 0.45} /> : null}
       </g>
     );
   }
@@ -123,8 +101,8 @@ export const WeatherOverlayFx = ({ weatherFx = 'floating_dust', t = 0, localFram
     const sway = Math.sin(t * 1.4) * 24;
     return (
       <g pointerEvents="none">
-        <polygon points={`${960 + sway},-140 ${1220 + sway},-140 520,1880 120,1880`} fill="#FEF3C7" opacity="0.16" />
-        <polygon points={`${660 + sway * 0.6},-140 ${840 + sway * 0.6},-140 240,1880 -20,1880`} fill="#FDE68A" opacity="0.12" />
+        <polygon points={`${960 + sway},-140 ${1220 + sway},-140 520,1920 120,1920`} fill="#FEF3C7" opacity="0.16" />
+        <polygon points={`${660 + sway * 0.6},-140 ${840 + sway * 0.6},-140 240,1920 -20,1920`} fill="#FDE68A" opacity="0.12" />
       </g>
     );
   }
@@ -138,10 +116,7 @@ export const WeatherOverlayFx = ({ weatherFx = 'floating_dust', t = 0, localFram
         {pts.map((i) => {
           const ang = -0.6 + (i / 15) * 1.2;
           const dist = (60 + (i % 4) * 55) * spread;
-          const cx = 540 + Math.cos(ang) * dist;
-          const cy = 960 + Math.sin(ang) * dist * 0.65;
-          const r = 6 + (i % 3) * 4;
-          return <circle key={i} cx={cx} cy={cy} r={r} fill="#E0F2FE" stroke={INK} strokeWidth="2.8" />;
+          return <circle key={i} cx={540 + Math.cos(ang) * dist} cy={1120 + Math.sin(ang) * dist * 0.65} r={6 + (i % 3) * 4} fill="#E0F2FE" stroke={INK} strokeWidth="2.8" />;
         })}
       </g>
     );
@@ -154,21 +129,20 @@ export const WeatherOverlayFx = ({ weatherFx = 'floating_dust', t = 0, localFram
         {items.map((i) => {
           const bx = 90 + ((i * 179) % 900) + Math.sin(t * 2 + i) * 16;
           const by = 1860 - ((i * 230 + t * (90 + (i % 3) * 30)) % 1920);
-          const r = 10 + (i % 4) * 6;
-          return <circle key={i} cx={bx} cy={by} r={r} fill="#E0F2FE" stroke={INK} strokeWidth="3" opacity="0.65" />;
+          return <circle key={i} cx={bx} cy={by} r={10 + (i % 4) * 6} fill="#E0F2FE" stroke={INK} strokeWidth="3" opacity="0.65" />;
         })}
       </g>
     );
   }
 
   if (mode === 'sparks_electric') {
-    const items = Array.from({ length: 10 }, (_, i) => i);
+    const items = Array.from({ length: 8 }, (_, i) => i);
     return (
       <g pointerEvents="none">
         {items.map((i) => {
-          const sx = 120 + ((i * 197) % 840);
-          const sy = 260 + ((i * 151) % 980) + Math.sin(t * 4 + i) * 18;
-          const sc = 0.7 + Math.abs(Math.sin(t * 7 + i)) * 0.6;
+          const sx = i % 2 === 0 ? (95 + ((i * 97) % 160)) : (825 + ((i * 113) % 165));
+          const sy = 260 + ((i * 171) % 920) + Math.sin(t * 4 + i) * 16;
+          const sc = 0.65 + Math.abs(Math.sin(t * 7 + i)) * 0.5;
           return (
             <polygon
               key={i}
@@ -177,7 +151,7 @@ export const WeatherOverlayFx = ({ weatherFx = 'floating_dust', t = 0, localFram
               stroke={INK}
               strokeWidth="2.2"
               transform={`translate(${sx}, ${sy}) scale(${sc.toFixed(2)})`}
-              opacity="0.85"
+              opacity="0.82"
             />
           );
         })}
@@ -186,28 +160,15 @@ export const WeatherOverlayFx = ({ weatherFx = 'floating_dust', t = 0, localFram
   }
 
   if (mode === 'zzz_sleep') {
-    const items = [0, 1, 2, 3];
     return (
       <g pointerEvents="none">
-        {items.map((i) => {
+        {[0, 1, 2, 3].map((i) => {
           const p = (t * 0.45 + i * 0.25) % 1;
           const zx = 610 + Math.sin(p * 4) * 28 + i * 32;
-          const zy = 960 - p * 380;
+          const zy = 1080 - p * 380;
           const op = interpolate(p, [0, 0.2, 0.8, 1], [0, 1, 0.9, 0]);
           return (
-            <text
-              key={i}
-              x={zx}
-              y={zy}
-              fill="#93C5FD"
-              stroke={INK}
-              strokeWidth="4.5"
-              paintOrder="stroke fill"
-              fontSize={34 + i * 8}
-              fontWeight="900"
-              opacity={op}
-              fontFamily="'Segoe UI', Arial, sans-serif"
-            >
+            <text key={i} x={zx} y={zy} fill="#93C5FD" stroke={INK} strokeWidth="4.5" paintOrder="stroke fill" fontSize={34 + i * 8} fontWeight="900" opacity={op} fontFamily="'Segoe UI', Arial, sans-serif">
               Z
             </text>
           );
@@ -218,37 +179,22 @@ export const WeatherOverlayFx = ({ weatherFx = 'floating_dust', t = 0, localFram
 
   if (mode === 'confetti') {
     const cols = ['#FACC15', '#38BDF8', '#F43F5E', '#4ADE80', '#A78BFA'];
-    const items = Array.from({ length: 14 }, (_, i) => i);
     return (
       <g pointerEvents="none">
-        {items.map((i) => {
+        {Array.from({ length: 14 }, (_, i) => {
           const cx = 60 + ((i * 173) % 960) + Math.sin(t * 2.5 + i) * 20;
           const cy = ((i * 190 + t * (130 + (i % 3) * 40)) % 1920) - 60;
           const rot = (t * 140 + i * 45) % 360;
-          return (
-            <rect
-              key={i}
-              x="-10"
-              y="-6"
-              width="20"
-              height="12"
-              rx="3"
-              fill={cols[i % cols.length]}
-              stroke={INK}
-              strokeWidth="2.5"
-              transform={`translate(${cx}, ${cy}) rotate(${rot.toFixed(0)})`}
-            />
-          );
+          return <rect key={i} x="-10" y="-6" width="20" height="12" rx="3" fill={cols[i % cols.length]} stroke={INK} strokeWidth="2.5" transform={`translate(${cx}, ${cy}) rotate(${rot.toFixed(0)})`} />;
         })}
       </g>
     );
   }
 
   if (mode === 'money_rain') {
-    const items = Array.from({ length: 7 }, (_, i) => i);
     return (
       <g pointerEvents="none">
-        {items.map((i) => {
+        {Array.from({ length: 7 }, (_, i) => {
           const bx = i % 2 === 0 ? (90 + (i * 47) % 140) : (840 + (i * 53) % 140);
           const by = ((i * 290 + t * 90) % 1920) - 60;
           const rot = Math.sin(t * 2.4 + i) * 16;
@@ -265,31 +211,28 @@ export const WeatherOverlayFx = ({ weatherFx = 'floating_dust', t = 0, localFram
   }
 
   // Default: floating_dust / stars_nebula
-  const dust = Array.from({ length: 9 }, (_, i) => i);
   const col = mode === 'stars_nebula' ? '#FFFFFF' : '#FEF08A';
   return (
     <g pointerEvents="none">
-      {dust.map((i) => {
+      {Array.from({ length: 9 }, (_, i) => {
         const dx = 90 + ((i * 211) % 900);
         const dy = 1800 - ((i * 260 + t * (28 + (i % 3) * 12)) % 1680);
         const r = mode === 'stars_nebula' ? (3 + (i % 3) * 2) : (4 + (i % 3) * 3);
-        const op = 0.22 + (i % 3) * 0.14;
-        return <circle key={i} cx={dx} cy={dy} r={r} fill={col} opacity={op} />;
+        return <circle key={i} cx={dx} cy={dy} r={r} fill={col} opacity={0.20 + (i % 3) * 0.12} />;
       })}
     </g>
   );
 };
 
 /* -------------------------------------------------------------------------- */
-/*  16 Adet 3D / 2.5D Cel-Shaded Dünya Seti (3 Katmanlı Parallax)             */
+/*  16 Adet Tam-Kadraj Cel-Shaded 3D/2.5D Dünya Seti (GROUND_Y = 1560)        */
 /* -------------------------------------------------------------------------- */
 export const World3DEnvironment = ({
   envId = 'studio_stage',
   palette = null,
   t = 0,
   bgOffsetX = 0,
-  midOffsetX = 0,
-  fgOffsetX = 0
+  midOffsetX = 0
 }) => {
   const id = ENVIRONMENT_IDS.includes(envId) ? envId : 'studio_stage';
 
@@ -304,7 +247,7 @@ export const World3DEnvironment = ({
             floorColor={pCol(palette, 'floor')}
             floorLineColor={pCol(palette, 'floorLine')}
             groundY={GROUND_Y}
-            wallTopY={260}
+            wallTopY={250}
             sunbeam
             t={t}
           />
@@ -317,11 +260,11 @@ export const World3DEnvironment = ({
     const cloudDrift = Math.sin(t * 0.6) * 26;
     const winGlow = 0.72 + Math.sin(t * 4) * 0.18;
     const towers = [
-      { x: 40, w: 170, h: 680, col: '#1E293B', shade: '#0F172A' },
-      { x: 230, w: 190, h: 820, col: '#28354A', shade: '#172033' },
-      { x: 455, w: 185, h: 960, col: '#334155', shade: '#1E293B', spire: true },
-      { x: 675, w: 180, h: 760, col: '#263348', shade: '#151E2E' },
-      { x: 880, w: 175, h: 640, col: '#1E293B', shade: '#0F172A' }
+      { x: 40, w: 170, h: 860, col: '#1E293B', shade: '#0F172A' },
+      { x: 230, w: 190, h: 1020, col: '#28354A', shade: '#172033' },
+      { x: 455, w: 185, h: 1180, col: '#334155', shade: '#1E293B', spire: true },
+      { x: 675, w: 180, h: 950, col: '#263348', shade: '#151E2E' },
+      { x: 880, w: 175, h: 810, col: '#1E293B', shade: '#0F172A' }
     ];
     return (
       <g>
@@ -332,7 +275,6 @@ export const World3DEnvironment = ({
             <stop offset="100%" stopColor="#3A506B" />
           </linearGradient>
         </defs>
-        {/* BG: Fırtınalı gökyüzü + dev bulutlar */}
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="url(#w_storm_sky)" />
           <g transform={`translate(${cloudDrift.toFixed(1)}, 0)`}>
@@ -340,7 +282,6 @@ export const World3DEnvironment = ({
             <path d="M 40 330 Q 220 250 400 310 Q 590 220 790 300 Q 980 240 1140 330 L 1140 430 L 40 430 Z" fill="#334155" stroke={INK} strokeWidth="4" opacity="0.88" />
           </g>
         </g>
-        {/* MID: 3D Gökdelenler, paratoner kulesi ve ıslak asfalt/çatı zemini */}
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
           {towers.map((tw, idx) => {
             const topY = GROUND_Y - tw.h;
@@ -352,29 +293,19 @@ export const World3DEnvironment = ({
                     <circle cx={tw.x + tw.w / 2} cy={topY - 195} r="14" fill="#FACC15" stroke={INK} strokeWidth="4" />
                   </g>
                 ) : null}
-                {/* Ana cephe */}
                 <rect x={tw.x} y={topY} width={tw.w} height={tw.h} fill={tw.col} stroke={INK} strokeWidth="4.5" />
-                {/* 3D Sağ yan gölge yüzeyi */}
-                <polygon
-                  points={`${tw.x + tw.w},${topY} ${tw.x + tw.w + 34},${topY + 26} ${tw.x + tw.w + 34},${GROUND_Y} ${tw.x + tw.w},${GROUND_Y}`}
-                  fill={tw.shade}
-                  stroke={INK}
-                  strokeWidth="4"
-                />
-                {/* Sıcak ışıklı pencereler */}
-                {[0, 1, 2, 3, 4, 5].map((r) => (
+                <polygon points={`${tw.x + tw.w},${topY} ${tw.x + tw.w + 34},${topY + 26} ${tw.x + tw.w + 34},${GROUND_Y} ${tw.x + tw.w},${GROUND_Y}`} fill={tw.shade} stroke={INK} strokeWidth="4" />
+                {[0, 1, 2, 3, 4, 5, 6].map((r) => (
                   <g key={r}>
-                    <rect x={tw.x + 26} y={topY + 42 + r * 86} width="46" height="46" rx="5" fill={(r + idx) % 2 === 0 ? '#FDE047' : '#0F172A'} opacity={(r + idx) % 2 === 0 ? winGlow : 0.7} stroke={INK} strokeWidth="3" />
-                    <rect x={tw.x + tw.w - 72} y={topY + 42 + r * 86} width="46" height="46" rx="5" fill={(r + idx) % 3 === 0 ? '#FDE047' : '#0F172A'} opacity={(r + idx) % 3 === 0 ? winGlow : 0.7} stroke={INK} strokeWidth="3" />
+                    <rect x={tw.x + 26} y={topY + 42 + r * 92} width="46" height="46" rx="5" fill={(r + idx) % 2 === 0 ? '#FDE047' : '#0F172A'} opacity={(r + idx) % 2 === 0 ? winGlow : 0.7} stroke={INK} strokeWidth="3" />
+                    <rect x={tw.x + tw.w - 72} y={topY + 42 + r * 92} width="46" height="46" rx="5" fill={(r + idx) % 3 === 0 ? '#FDE047' : '#0F172A'} opacity={(r + idx) % 3 === 0 ? winGlow : 0.7} stroke={INK} strokeWidth="3" />
                   </g>
                 ))}
               </g>
             );
           })}
-          {/* Perspektifli şehir/sokak zemini */}
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#172033" stroke={INK} strokeWidth="5" />
-          <line x1="-220" y1={GROUND_Y + 140} x2="1300" y2={GROUND_Y + 140} stroke="#334155" strokeWidth="4" strokeDasharray="48 36" />
-          <line x1="-220" y1={GROUND_Y + 380} x2="1300" y2={GROUND_Y + 380} stroke="#334155" strokeWidth="4" />
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#172033" stroke={INK} strokeWidth="5" />
+          <PerspectiveFloorLines groundY={GROUND_Y} color="#475569" opacity={0.45} />
         </g>
       </g>
     );
@@ -392,42 +323,39 @@ export const World3DEnvironment = ({
         </defs>
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="#FCE7C8" />
-          <rect x="-220" y="240" width="1520" height={GROUND_Y - 240} fill="#F9D89C" stroke={INK} strokeWidth="4" />
-          {/* Pencere + gökyüzü */}
-          <rect x="90" y="540" width="230" height="280" rx="8" fill="#BAE6FD" stroke="#FFFFFF" strokeWidth="14" />
-          <rect x="90" y="540" width="230" height="280" rx="8" fill="none" stroke={INK} strokeWidth="4.5" />
-          <line x1="205" y1="540" x2="205" y2="820" stroke={INK} strokeWidth="4" />
-          <line x1="90" y1="680" x2="320" y2="680" stroke={INK} strokeWidth="4" />
-          {/* Tablo */}
-          <rect x="440" y="390" width="220" height="160" rx="8" fill="#FFFFFF" stroke="#92400E" strokeWidth="12" />
-          <rect x="440" y="390" width="220" height="160" rx="8" fill="none" stroke={INK} strokeWidth="4" />
-          <circle cx="510" cy="460" r="28" fill="#FBBF24" />
-          <path d="M 460 525 L 540 465 L 635 525 Z" fill="#10B981" />
+          <rect x="-220" y="220" width="1520" height={GROUND_Y - 220} fill="#F9D89C" stroke={INK} strokeWidth="4" />
+          {/* Üst-sol köşeye güvenli alınan tablo (merkez propsla asla çakışmaz) */}
+          <rect x="65" y="280" width="220" height="160" rx="8" fill="#FFFFFF" stroke="#92400E" strokeWidth="12" />
+          <rect x="65" y="280" width="220" height="160" rx="8" fill="none" stroke={INK} strokeWidth="4" />
+          <circle cx="135" cy="350" r="28" fill="#FBBF24" />
+          <path d="M 85 415 L 165 355 L 260 415 Z" fill="#10B981" />
+          {/* Sağ üst pencere */}
+          <rect x="775" y="280" width="230" height="260" rx="8" fill="#BAE6FD" stroke="#FFFFFF" strokeWidth="14" />
+          <rect x="775" y="280" width="230" height="260" rx="8" fill="none" stroke={INK} strokeWidth="4.5" />
+          <line x1="890" y1="280" x2="890" y2="540" stroke={INK} strokeWidth="4" />
+          <line x1="775" y1="410" x2="1005" y2="410" stroke={INK} strokeWidth="4" />
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          {/* Zemindeki halı & parke */}
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#E8997B" stroke={INK} strokeWidth="5" />
-          <polygon points="80,1360 1000,1360 1120,1740 -40,1740" fill="#FDE68A" stroke={INK} strokeWidth="4.5" opacity="0.88" />
-          {/* 3D Zemin lambası + duvar gölgesi */}
-          <g transform="translate(880, 0)">
-            <polygon points="-24,780 95,900 95,1320 -24,1320" fill="#1E1816" opacity="0.16" />
-            <rect x="-10" y="830" width="20" height="490" fill="#334155" stroke={INK} strokeWidth="4" />
-            <ellipse cx="0" cy="1320" rx="54" ry="16" fill="#475569" stroke={INK} strokeWidth="4" />
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#E8997B" stroke={INK} strokeWidth="5" />
+          <PerspectiveFloorLines groundY={GROUND_Y} color="#9A3412" opacity={0.22} />
+          <polygon points="80,1595 1000,1595 1140,1890 -60,1890" fill="#FDE68A" stroke={INK} strokeWidth="4.5" opacity="0.88" />
+          {/* 3D Zemin lambası sağ kenar */}
+          <g transform="translate(940, 220)">
+            <polygon points="-24,780 95,900 95,1340 -24,1340" fill="#1E1816" opacity="0.16" />
+            <rect x="-10" y="830" width="20" height="510" fill="#334155" stroke={INK} strokeWidth="4" />
+            <ellipse cx="0" cy="1340" rx="54" ry="16" fill="#475569" stroke={INK} strokeWidth="4" />
             <polygon points="-58,835 58,835 42,730 -42,730" fill="#FEF08A" stroke={INK} strokeWidth="4.5" strokeLinejoin="round" />
-            <polygon points="-42,835 42,835 160,1320 -160,1320" fill="url(#w_lamp_glow)" opacity={lampFlicker + 0.55} />
+            <polygon points="-42,835 42,835 160,1340 -160,1340" fill="url(#w_lamp_glow)" opacity={lampFlicker + 0.55} />
           </g>
-          {/* 3D Mavi/Turkuaz Koltuk */}
-          <g transform="translate(540, 1290)">
-            <CastShadow x={-20} y={40} rx={360} ry={34} skew={-26} opacity={0.22} />
-            {/* Koltuk sırtlığı */}
-            <rect x="-320" y="-230" width="640" height="150" rx="28" fill="#0284C7" stroke={INK} strokeWidth="5" />
-            {/* Oturma minderleri */}
-            <rect x="-310" y="-100" width="310" height="82" rx="18" fill="#38BDF8" stroke={INK} strokeWidth="4.5" />
-            <rect x="0" y="-100" width="310" height="82" rx="18" fill="#38BDF8" stroke={INK} strokeWidth="4.5" />
-            {/* Alt baza + kolçaklar */}
-            <rect x="-320" y="-28" width="640" height="46" rx="10" fill="#0369A1" stroke={INK} strokeWidth="4.5" />
-            <rect x="-360" y="-150" width="76" height="172" rx="24" fill="#0284C7" stroke={INK} strokeWidth="5" />
-            <rect x="284" y="-150" width="76" height="172" rx="24" fill="#0284C7" stroke={INK} strokeWidth="5" />
+          {/* Geniş 3D Mavi/Turkuaz Koltuk (karakterler tam minder üstüne oturur, kolçağa basmaz) */}
+          <g transform="translate(540, 1525)">
+            <CastShadow x={-20} y={42} rx={400} ry={34} skew={-26} opacity={0.22} />
+            <rect x="-360" y="-230" width="720" height="150" rx="28" fill="#0284C7" stroke={INK} strokeWidth="5" />
+            <rect x="-350" y="-100" width="350" height="82" rx="18" fill="#38BDF8" stroke={INK} strokeWidth="4.5" />
+            <rect x="0" y="-100" width="350" height="82" rx="18" fill="#38BDF8" stroke={INK} strokeWidth="4.5" />
+            <rect x="-360" y="-28" width="720" height="46" rx="10" fill="#0369A1" stroke={INK} strokeWidth="4.5" />
+            <rect x="-415" y="-155" width="76" height="176" rx="24" fill="#0284C7" stroke={INK} strokeWidth="5" />
+            <rect x="339" y="-155" width="76" height="176" rx="24" fill="#0284C7" stroke={INK} strokeWidth="5" />
           </g>
         </g>
       </g>
@@ -439,11 +367,9 @@ export const World3DEnvironment = ({
       <g>
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="#FEF3C7" />
-          {/* Bina cephesi + saçak */}
           <rect x="-220" y="120" width="1520" height={GROUND_Y - 120} fill="#FDE68A" stroke={INK} strokeWidth="4.5" />
           <rect x="-220" y="40" width="1520" height="84" fill="#78350F" stroke={INK} strokeWidth="4.5" />
-          {/* Üst & yan pencereler */}
-          {[[60, 220], [820, 220], [60, 760], [820, 760]].map(([wx, wy], i) => (
+          {[[60, 220], [820, 220], [60, 920], [820, 920]].map(([wx, wy], i) => (
             <g key={i}>
               <rect x={wx} y={wy} width="200" height="290" fill="#BAE6FD" stroke="#FFFFFF" strokeWidth="14" />
               <rect x={wx} y={wy} width="200" height="290" fill="none" stroke={INK} strokeWidth="4.5" />
@@ -452,22 +378,16 @@ export const World3DEnvironment = ({
           ))}
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          {/* Karanlık giriş kapısı + duvara düşen sert 3D tente gölgesi */}
-          <rect x="380" y="640" width="320" height={GROUND_Y - 640} fill="#FFFFFF" stroke={INK} strokeWidth="5" />
-          <rect x="405" y="665" width="270" height={GROUND_Y - 665} fill="#1E182B" stroke={INK} strokeWidth="4" />
-          {/* Tente gölgesi */}
-          <polygon points="340,665 740,665 560,775 260,775" fill="#141024" opacity="0.32" />
-          {/* Kırmızı 3D Tente */}
-          <polygon points="340,565 740,565 770,665 310,665" fill="#EF4444" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+          <rect x="380" y="820" width="320" height={GROUND_Y - 820} fill="#FFFFFF" stroke={INK} strokeWidth="5" />
+          <rect x="405" y="845" width="270" height={GROUND_Y - 845} fill="#1E182B" stroke={INK} strokeWidth="4" />
+          <polygon points="340,845 740,845 560,955 260,955" fill="#141024" opacity="0.32" />
+          <polygon points="340,745 740,745 770,845 310,845" fill="#EF4444" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
           {[370, 460, 550, 640].map((sx, idx) => (
-            <rect key={idx} x={sx} y="568" width="44" height="94" fill="#FCA5A5" opacity="0.45" />
+            <rect key={idx} x={sx} y="748" width="44" height="94" fill="#FCA5A5" opacity="0.45" />
           ))}
-          {/* Perspektif kaldırım karoları */}
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#CBD5E1" stroke={INK} strokeWidth="5" />
-          <polygon points="380,1320 700,1320 420,1920 -100,1920" fill="#64748B" opacity="0.32" />
-          {[-100, 180, 460, 740, 1020].map((lx, idx) => (
-            <line key={idx} x1={lx} y1={GROUND_Y} x2={540 + (lx - 540) * 1.6} y2="2120" stroke="#94A3B8" strokeWidth="3.5" />
-          ))}
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#CBD5E1" stroke={INK} strokeWidth="5" />
+          <polygon points="380,1560 700,1560 420,2060 -100,2060" fill="#64748B" opacity="0.30" />
+          <PerspectiveFloorLines groundY={GROUND_Y} color="#64748B" opacity={0.45} />
         </g>
       </g>
     );
@@ -479,30 +399,23 @@ export const World3DEnvironment = ({
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="#1E1B4B" />
           <rect x="-220" y="210" width="1520" height={GROUND_Y - 210} fill="#312E81" stroke={INK} strokeWidth="4.5" />
-          {/* Ay ışıklı pencere */}
-          <rect x="110" y="310" width="240" height="300" rx="12" fill="#0F172A" stroke="#475569" strokeWidth="12" />
-          <circle cx="270" cy="400" r="38" fill="#FEF08A" />
-          <circle cx="255" cy="390" r="34" fill="#0F172A" />
-          {/* Duvar gölgesi */}
-          <polygon points="620,420 1050,620 1050,1320 620,1320" fill="#0F172A" opacity="0.32" />
+          <rect x="80" y="270" width="230" height="280" rx="12" fill="#0F172A" stroke="#475569" strokeWidth="12" />
+          <circle cx="235" cy="355" r="36" fill="#FEF08A" />
+          <circle cx="220" cy="345" r="32" fill="#0F172A" />
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          {/* Yatak sol taraf */}
-          <rect x="-120" y="880" width="520" height="440" rx="18" fill="#451A03" stroke={INK} strokeWidth="5" />
-          <rect x="-100" y="1020" width="540" height="240" rx="20" fill="#93C5FD" stroke={INK} strokeWidth="5" />
-          <rect x="140" y="960" width="220" height="90" rx="24" fill="#E0F2FE" stroke={INK} strokeWidth="4.5" />
-          {/* 3D Komodin sağ taraf + Abajur + Telefon */}
-          <rect x="650" y="980" width="330" height="340" rx="12" fill="#78350F" stroke={INK} strokeWidth="5" />
-          <polygon points="980,980 1030,1010 1030,1320 980,1320" fill="#451A03" stroke={INK} strokeWidth="4.5" />
-          <rect x="690" y="1040" width="250" height="90" rx="8" fill="#92400E" stroke={INK} strokeWidth="3.5" />
-          {/* Abajur */}
-          <rect x="755" y="860" width="44" height="120" rx="8" fill="#94A3B8" stroke={INK} strokeWidth="4" />
-          <polygon points="690,860 864,860 842,710 712,710" fill="#FEF9C3" stroke={INK} strokeWidth="4.5" />
-          {/* Parlayan Telefon */}
-          <rect x="850" y="936" width="82" height="46" rx="8" fill="#1E293B" stroke={INK} strokeWidth="4" transform="rotate(-12 890 958)" />
-          <rect x="858" y="942" width="66" height="34" rx="4" fill="#38BDF8" transform="rotate(-12 890 958)" />
-          {/* Ahşap zemin */}
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#3F2E21" stroke={INK} strokeWidth="5" />
+          <rect x="-120" y="1120" width="520" height="440" rx="18" fill="#451A03" stroke={INK} strokeWidth="5" />
+          <rect x="-100" y="1260" width="540" height="240" rx="20" fill="#93C5FD" stroke={INK} strokeWidth="5" />
+          <rect x="140" y="1200" width="220" height="90" rx="24" fill="#E0F2FE" stroke={INK} strokeWidth="4.5" />
+          <rect x="650" y="1220" width="330" height="340" rx="12" fill="#78350F" stroke={INK} strokeWidth="5" />
+          <polygon points="980,1220 1030,1250 1030,1560 980,1560" fill="#451A03" stroke={INK} strokeWidth="4.5" />
+          <rect x="690" y="1280" width="250" height="90" rx="8" fill="#92400E" stroke={INK} strokeWidth="3.5" />
+          <rect x="755" y="1100" width="44" height="120" rx="8" fill="#94A3B8" stroke={INK} strokeWidth="4" />
+          <polygon points="690,1100 864,1100 842,950 712,950" fill="#FEF9C3" stroke={INK} strokeWidth="4.5" />
+          <rect x="850" y="1176" width="82" height="46" rx="8" fill="#1E293B" stroke={INK} strokeWidth="4" transform="rotate(-12 890 1198)" />
+          <rect x="858" y="1182" width="66" height="34" rx="4" fill="#38BDF8" transform="rotate(-12 890 1198)" />
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#3F2E21" stroke={INK} strokeWidth="5" />
+          <PerspectiveFloorLines groundY={GROUND_Y} color="#1C120B" opacity={0.45} />
         </g>
       </g>
     );
@@ -510,25 +423,22 @@ export const World3DEnvironment = ({
 
   if (id === 'anatomy_tunnel') {
     const pulse = Math.sin(t * 3.5) * 14;
-    const rings = [0, 1, 2, 3, 4, 5, 6];
     const cols = ['#881337', '#9F1239', '#BE123C', '#E11D48', '#F43F5E', '#FB7185', '#FDA4AF'];
     return (
       <g>
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="#4C0519" />
-          {rings.map((rIdx) => {
-            const sc = 1.35 - rIdx * 0.16 + Math.sin(t * 2 + rIdx * 0.4) * 0.02;
+          {[0, 1, 2, 3, 4, 5, 6].map((rIdx) => {
+            const sc = 1.45 - rIdx * 0.16 + Math.sin(t * 2 + rIdx * 0.4) * 0.02;
             return (
-              <g key={rIdx} transform={`translate(540, 860) scale(${sc.toFixed(3)})`}>
-                <circle cx="0" cy="0" r="640" fill={cols[rIdx % cols.length]} stroke={INK} strokeWidth="4" opacity="0.92" />
+              <g key={rIdx} transform={`translate(540, 960) scale(${sc.toFixed(3)})`}>
+                <circle cx="0" cy="0" r="660" fill={cols[rIdx % cols.length]} stroke={INK} strokeWidth="4" opacity="0.92" />
               </g>
             );
           })}
-          {/* Derinlik merkezi */}
-          <circle cx="540" cy="860" r={160 + pulse * 0.4} fill="#2A0310" stroke={INK} strokeWidth="5" />
+          <circle cx="540" cy="960" r={160 + pulse * 0.4} fill="#2A0310" stroke={INK} strokeWidth="5" />
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          {/* Üst damak / sinir köprüsü */}
           <path d={`M 260 220 Q 540 ${410 + pulse} 820 220 L 820 450 Q 540 ${520 + pulse} 260 450 Z`} fill="#FB7185" stroke={INK} strokeWidth="5" />
           <path d={`M 505 ${440 + pulse * 0.5} L 575 ${440 + pulse * 0.5} L 560 ${620 + pulse} Q 540 ${660 + pulse} 520 ${620 + pulse} Z`} fill="#E11D48" stroke={INK} strokeWidth="5" />
         </g>
@@ -542,28 +452,21 @@ export const World3DEnvironment = ({
       <g>
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="#ECFEFF" />
-          <rect x="-220" y="240" width="1520" height={GROUND_Y - 240} fill="#CFFAFE" stroke={INK} strokeWidth="4.5" />
-          {/* Laboratuvar ekranı */}
-          <rect x="610" y="420" width="380" height="250" rx="16" fill="#0F172A" stroke="#334155" strokeWidth="10" />
-          <polyline
-            points="645,560 700,510 755,585 820,475 885,550 950,505"
-            fill="none"
-            stroke="#22D3EE"
-            strokeWidth="7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {/* Raf & deney şişeleri */}
-          <rect x="90" y="540" width="390" height="22" rx="6" fill="#64748B" stroke={INK} strokeWidth="4" />
-          <rect x="130" y="420" width="60" height="120" rx="14" fill="#38BDF8" stroke={INK} strokeWidth="4" />
-          <circle cx="160" cy={500 - bubbleRise * 0.6} r="7" fill="#FFFFFF" />
-          <rect x="230" y="445" width="54" height="95" rx="12" fill="#A855F7" stroke={INK} strokeWidth="4" />
-          <polygon points="350,415 390,415 430,540 310,540" fill="#4ADE80" stroke={INK} strokeWidth="4" />
+          <rect x="-220" y="210" width="1520" height={GROUND_Y - 210} fill="#CFFAFE" stroke={INK} strokeWidth="4.5" />
+          {/* Sağ üst monitör & sol üst raf: merkez üst alan (x=360..700) prop için tertemiz! */}
+          <rect x="720" y="260" width="300" height="190" rx="16" fill="#0F172A" stroke="#334155" strokeWidth="10" />
+          <polyline points="745,380 790,340 835,395 885,310 940,365 990,330" fill="none" stroke="#22D3EE" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="65" y="385" width="290" height="20" rx="6" fill="#64748B" stroke={INK} strokeWidth="4" />
+          <rect x="95" y="280" width="52" height="105" rx="12" fill="#38BDF8" stroke={INK} strokeWidth="4" />
+          <circle cx="121" cy={350 - bubbleRise * 0.5} r="6" fill="#FFFFFF" />
+          <rect x="175" y="300" width="48" height="85" rx="10" fill="#A855F7" stroke={INK} strokeWidth="4" />
+          <polygon points="275,278 308,278 338,385 245,385" fill="#4ADE80" stroke={INK} strokeWidth="4" />
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#94A3B8" stroke={INK} strokeWidth="5" />
-          <rect x="80" y="1140" width="920" height="180" rx="12" fill="#F8FAFC" stroke={INK} strokeWidth="5" />
-          <rect x="80" y="1140" width="920" height="36" rx="8" fill="#0EA5E9" stroke={INK} strokeWidth="4.5" />
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#94A3B8" stroke={INK} strokeWidth="5" />
+          <PerspectiveFloorLines groundY={GROUND_Y} color="#475569" opacity={0.4} />
+          <rect x="70" y="1385" width="940" height="175" rx="12" fill="#F8FAFC" stroke={INK} strokeWidth="5" />
+          <rect x="70" y="1385" width="940" height="36" rx="8" fill="#0EA5E9" stroke={INK} strokeWidth="4.5" />
         </g>
       </g>
     );
@@ -574,23 +477,20 @@ export const World3DEnvironment = ({
       <g>
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="#FEF3C7" />
-          <rect x="-220" y="210" width="1520" height={GROUND_Y - 210} fill="#D97706" stroke={INK} strokeWidth="4.5" opacity="0.25" />
           <rect x="-220" y="210" width="1520" height={GROUND_Y - 210} fill="#FDE68A" stroke={INK} strokeWidth="4.5" />
-          {/* Kemerli atölye penceresi */}
-          <path d="M 110 720 L 110 410 A 140 140 0 0 1 390 410 L 390 720 Z" fill="#BAE6FD" stroke="#78350F" strokeWidth="14" />
-          <path d="M 110 720 L 110 410 A 140 140 0 0 1 390 410 L 390 720 Z" fill="none" stroke={INK} strokeWidth="4.5" />
-          {/* Duvara iğneli taslak kağıdı */}
-          <rect x="640" y="390" width="320" height="230" rx="8" fill="#1D4ED8" stroke="#FFFFFF" strokeWidth="10" />
-          <rect x="640" y="390" width="320" height="230" rx="8" fill="none" stroke={INK} strokeWidth="4" />
-          <circle cx="800" cy="505" r="64" fill="none" stroke="#93C5FD" strokeWidth="4" strokeDasharray="8 6" />
-          <line x1="690" y1="505" x2="910" y2="505" stroke="#93C5FD" strokeWidth="3.5" />
+          <path d="M 75 680 L 75 410 A 130 130 0 0 1 335 410 L 335 680 Z" fill="#BAE6FD" stroke="#78350F" strokeWidth="14" />
+          <path d="M 75 680 L 75 410 A 130 130 0 0 1 335 410 L 335 680 Z" fill="none" stroke={INK} strokeWidth="4.5" />
+          <rect x="710" y="310" width="300" height="210" rx="8" fill="#1D4ED8" stroke="#FFFFFF" strokeWidth="10" />
+          <rect x="710" y="310" width="300" height="210" rx="8" fill="none" stroke={INK} strokeWidth="4" />
+          <circle cx="860" cy="415" r="58" fill="none" stroke="#93C5FD" strokeWidth="4" strokeDasharray="8 6" />
+          <line x1="760" y1="415" x2="960" y2="415" stroke="#93C5FD" strokeWidth="3.5" />
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#92400E" stroke={INK} strokeWidth="5" />
-          {/* Ahşap usta masası */}
-          <rect x="110" y="1140" width="860" height="44" rx="8" fill="#B45309" stroke={INK} strokeWidth="5" />
-          <rect x="160" y="1184" width="48" height="136" fill="#78350F" stroke={INK} strokeWidth="4.5" />
-          <rect x="872" y="1184" width="48" height="136" fill="#78350F" stroke={INK} strokeWidth="4.5" />
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#92400E" stroke={INK} strokeWidth="5" />
+          <PerspectiveFloorLines groundY={GROUND_Y} color="#451A03" opacity={0.42} />
+          <rect x="100" y="1385" width="880" height="44" rx="8" fill="#B45309" stroke={INK} strokeWidth="5" />
+          <rect x="150" y="1429" width="48" height="131" fill="#78350F" stroke={INK} strokeWidth="4.5" />
+          <rect x="882" y="1429" width="48" height="131" fill="#78350F" stroke={INK} strokeWidth="4.5" />
         </g>
       </g>
     );
@@ -602,21 +502,22 @@ export const World3DEnvironment = ({
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="#FFF7ED" />
           <rect x="-220" y="210" width="1520" height={GROUND_Y - 210} fill="#FFEDD5" stroke={INK} strokeWidth="4.5" />
-          {/* Büyük vitrin penceresi */}
-          <rect x="70" y="340" width="480" height="580" rx="14" fill="#BAE6FD" stroke="#78350F" strokeWidth="14" />
-          <rect x="70" y="340" width="480" height="580" rx="14" fill="none" stroke={INK} strokeWidth="4.5" />
-          {/* Menü tahtası */}
-          <rect x="620" y="350" width="380" height="270" rx="10" fill="#1E293B" stroke="#92400E" strokeWidth="14" />
-          <rect x="620" y="350" width="380" height="270" rx="10" fill="none" stroke={INK} strokeWidth="4" />
-          <text x="810" y="420" textAnchor="middle" fill="#FACC15" fontSize="34" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">COFFEE MENU</text>
-          <line x1="670" y1="455" x2="950" y2="455" stroke="#475569" strokeWidth="4" />
-          <line x1="670" y1="510" x2="910" y2="510" stroke="#475569" strokeWidth="4" />
-          <line x1="670" y1="565" x2="930" y2="565" stroke="#475569" strokeWidth="4" />
+          {/* Sol vitrin + Sağ üst menü: ortadaki kahve fincanıyla çakışmaz! */}
+          <rect x="60" y="270" width="330" height="460" rx="14" fill="#BAE6FD" stroke="#78350F" strokeWidth="14" />
+          <rect x="60" y="270" width="330" height="460" rx="14" fill="none" stroke={INK} strokeWidth="4.5" />
+          <rect x="680" y="265" width="330" height="225" rx="10" fill="#1E293B" stroke="#92400E" strokeWidth="14" />
+          <rect x="680" y="265" width="330" height="225" rx="10" fill="none" stroke={INK} strokeWidth="4" />
+          <text x="845" y="328" textAnchor="middle" fill="#FACC15" fontSize="30" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">COFFEE MENU</text>
+          <line x1="720" y1="365" x2="970" y2="365" stroke="#475569" strokeWidth="4" />
+          <line x1="720" y1="415" x2="940" y2="415" stroke="#475569" strokeWidth="4" />
+          <line x1="720" y1="460" x2="955" y2="460" stroke="#475569" strokeWidth="4" />
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#B45309" stroke={INK} strokeWidth="5" />
-          <rect x="610" y="1060" width="450" height="260" rx="10" fill="#78350F" stroke={INK} strokeWidth="5" />
-          <rect x="590" y="1032" width="490" height="36" rx="8" fill="#FDE68A" stroke={INK} strokeWidth="4.5" />
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#B45309" stroke={INK} strokeWidth="5" />
+          <PerspectiveFloorLines groundY={GROUND_Y} color="#78350F" opacity={0.35} />
+          {/* Alçak bar tezgahı: karakterlerin arkasında temiz kalır */}
+          <rect x="60" y="1380" width="960" height="180" rx="10" fill="#78350F" stroke={INK} strokeWidth="5" />
+          <rect x="45" y="1354" width="990" height="34" rx="8" fill="#FDE68A" stroke={INK} strokeWidth="4.5" />
         </g>
       </g>
     );
@@ -635,12 +536,12 @@ export const World3DEnvironment = ({
         </defs>
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="url(#w_ocean_bg)" />
-          <polygon points={`${180 + rayDrift},-160 ${440 + rayDrift},-160 220,1600 -40,1600`} fill="#E0F2FE" opacity="0.14" />
-          <polygon points={`${660 - rayDrift},-160 ${920 - rayDrift},-160 1020,1600 720,1600`} fill="#BAE6FD" opacity="0.11" />
+          <polygon points={`${180 + rayDrift},-160 ${440 + rayDrift},-160 220,1700 -40,1700`} fill="#E0F2FE" opacity="0.14" />
+          <polygon points={`${660 - rayDrift},-160 ${920 - rayDrift},-160 1020,1700 720,1700`} fill="#BAE6FD" opacity="0.11" />
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          <path d="M -220 1350 Q 140 1260 440 1340 Q 760 1250 1300 1350 L 1300 2120 L -220 2120 Z" fill="#1E3A5F" stroke={INK} strokeWidth="5" />
-          <path d="M -220 1430 Q 240 1370 580 1440 Q 920 1360 1300 1440 L 1300 2120 L -220 2120 Z" fill="#0F172A" stroke={INK} strokeWidth="4.5" />
+          <path d="M -220 1540 Q 140 1470 440 1535 Q 760 1465 1300 1540 L 1300 2120 L -220 2120 Z" fill="#1E3A5F" stroke={INK} strokeWidth="5" />
+          <path d="M -220 1630 Q 240 1580 580 1635 Q 920 1575 1300 1635 L 1300 2120 L -220 2120 Z" fill="#0F172A" stroke={INK} strokeWidth="4.5" />
         </g>
       </g>
     );
@@ -666,16 +567,14 @@ export const World3DEnvironment = ({
           ))}
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, ${floatY.toFixed(1)})`}>
-          {/* 3D Halkalı Gezegen */}
-          <g transform="translate(800, 440) rotate(-18)">
-            <ellipse cx="0" cy="0" rx="210" ry="52" fill="none" stroke="#FDE047" strokeWidth="18" opacity="0.82" />
-            <circle cx="0" cy="0" r="108" fill="#F97316" stroke={INK} strokeWidth="5" />
-            <path d="M -30 -104 A 108 108 0 0 1 70 84 A 96 108 0 0 0 -30 -104 Z" fill="#C2410C" opacity="0.55" />
-            <path d="M -204 8 A 210 52 0 0 0 204 8" fill="none" stroke="#FACC15" strokeWidth="18" />
+          <g transform="translate(820, 380) rotate(-18)">
+            <ellipse cx="0" cy="0" rx="195" ry="48" fill="none" stroke="#FDE047" strokeWidth="16" opacity="0.82" />
+            <circle cx="0" cy="0" r="98" fill="#F97316" stroke={INK} strokeWidth="5" />
+            <path d="M -28 -94 A 98 98 0 0 1 64 76 A 88 98 0 0 0 -28 -94 Z" fill="#C2410C" opacity="0.55" />
+            <path d="M -189 8 A 195 48 0 0 0 189 8" fill="none" stroke="#FACC15" strokeWidth="16" />
           </g>
         </g>
-        {/* Ön gezegen yüzeyi */}
-        <path d="M -220 1360 Q 540 1230 1300 1360 L 1300 2120 L -220 2120 Z" fill="#312E81" stroke={INK} strokeWidth="5" />
+        <path d="M -220 1560 Q 540 1445 1300 1560 L 1300 2120 L -220 2120 Z" fill="#312E81" stroke={INK} strokeWidth="5" />
       </g>
     );
   }
@@ -685,17 +584,17 @@ export const World3DEnvironment = ({
       <g>
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="#E2E8F0" />
-          {/* Cam ofis duvarı & şehir silüeti */}
-          <rect x="60" y="240" width="960" height="720" rx="12" fill="#BAE6FD" stroke="#334155" strokeWidth="14" />
-          <rect x="140" y="540" width="160" height="420" fill="#64748B" opacity="0.45" />
-          <rect x="360" y="420" width="180" height="540" fill="#475569" opacity="0.45" />
-          <rect x="610" y="490" width="170" height="470" fill="#64748B" opacity="0.45" />
-          <line x1="540" y1="240" x2="540" y2="960" stroke="#334155" strokeWidth="10" />
+          <rect x="60" y="220" width="960" height="900" rx="12" fill="#BAE6FD" stroke="#334155" strokeWidth="14" />
+          <rect x="140" y="640" width="160" height="480" fill="#64748B" opacity="0.45" />
+          <rect x="360" y="520" width="180" height="600" fill="#475569" opacity="0.45" />
+          <rect x="610" y="590" width="170" height="530" fill="#64748B" opacity="0.45" />
+          <line x1="540" y1="220" x2="540" y2="1120" stroke="#334155" strokeWidth="10" />
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#475569" stroke={INK} strokeWidth="5" />
-          <rect x="120" y="1140" width="840" height="180" rx="14" fill="#92400E" stroke={INK} strokeWidth="5" />
-          <rect x="100" y="1116" width="880" height="36" rx="10" fill="#B45309" stroke={INK} strokeWidth="4.5" />
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#475569" stroke={INK} strokeWidth="5" />
+          <PerspectiveFloorLines groundY={GROUND_Y} color="#1E293B" opacity={0.45} />
+          <rect x="110" y="1400" width="860" height="160" rx="14" fill="#92400E" stroke={INK} strokeWidth="5" />
+          <rect x="92" y="1378" width="896" height="34" rx="10" fill="#B45309" stroke={INK} strokeWidth="4.5" />
         </g>
       </g>
     );
@@ -708,23 +607,22 @@ export const World3DEnvironment = ({
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="#BAE6FD" />
           <circle cx="880" cy="280" r="88" fill="#FEF08A" stroke={INK} strokeWidth="4.5" />
-          <path d="M -220 1120 Q 180 940 560 1080 Q 920 920 1300 1100 L 1300 1400 L -220 1400 Z" fill="#4ADE80" stroke={INK} strokeWidth="4.5" />
+          <path d="M -220 1320 Q 180 1140 560 1280 Q 920 1120 1300 1300 L 1300 1620 L -220 1620 Z" fill="#4ADE80" stroke={INK} strokeWidth="4.5" />
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          {/* 3D Ağaçlar + zemin gölgeleri */}
-          {[140, 920].map((tx, idx) => (
+          {[120, 950].map((tx, idx) => (
             <g key={idx}>
               <CastShadow x={tx - 50} y={GROUND_Y + 24} rx={120} ry={22} skew={-38} opacity={0.22} />
-              <rect x={tx - 24} y="880" width="48" height="440" fill="#78350F" stroke={INK} strokeWidth="4.5" />
-              <g transform={`translate(${tx}, 820) rotate(${(sway * (idx === 0 ? 0.25 : -0.25)).toFixed(2)})`}>
+              <rect x={tx - 24} y="1020" width="48" height="540" fill="#78350F" stroke={INK} strokeWidth="4.5" />
+              <g transform={`translate(${tx}, 960) rotate(${(sway * (idx === 0 ? 0.25 : -0.25)).toFixed(2)})`}>
                 <circle cx="0" cy="-40" r="120" fill="#16A34A" stroke={INK} strokeWidth="5" />
                 <circle cx="-65" cy="20" r="82" fill="#22C55E" stroke={INK} strokeWidth="4.5" />
                 <circle cx="68" cy="18" r="86" fill="#15803D" stroke={INK} strokeWidth="4.5" />
               </g>
             </g>
           ))}
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#22C55E" stroke={INK} strokeWidth="5" />
-          <polygon points="440,1320 640,1320 820,2020 260,2020" fill="#FDE68A" stroke={INK} strokeWidth="4" />
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#22C55E" stroke={INK} strokeWidth="5" />
+          <polygon points="440,1560 640,1560 820,2120 260,2120" fill="#FDE68A" stroke={INK} strokeWidth="4" />
         </g>
       </g>
     );
@@ -742,12 +640,13 @@ export const World3DEnvironment = ({
         </defs>
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="url(#w_sunset_sky)" />
-          <circle cx="540" cy="680" r="170" fill="#FEF08A" opacity="0.88" />
-          <path d="M -220 1200 L -220 900 L 20 900 L 20 760 L 180 760 L 180 960 L 360 960 L 360 800 L 520 800 L 520 950 L 720 950 L 720 740 L 900 740 L 900 940 L 1300 940 L 1300 1200 Z" fill="#1E1B4B" opacity="0.65" />
+          <circle cx="540" cy="780" r="175" fill="#FEF08A" opacity="0.88" />
+          <path d="M -220 1400 L -220 1100 L 20 1100 L 20 960 L 180 960 L 180 1160 L 360 1160 L 360 1000 L 520 1000 L 520 1150 L 720 1150 L 720 940 L 900 940 L 900 1140 L 1300 1140 L 1300 1400 Z" fill="#1E1B4B" opacity="0.65" />
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          <rect x="-220" y="1140" width="1520" height="180" fill="#475569" stroke={INK} strokeWidth="5" />
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#334155" stroke={INK} strokeWidth="5" />
+          <rect x="-220" y="1380" width="1520" height="180" fill="#475569" stroke={INK} strokeWidth="5" />
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#334155" stroke={INK} strokeWidth="5" />
+          <PerspectiveFloorLines groundY={GROUND_Y} color="#1E293B" opacity={0.45} />
         </g>
       </g>
     );
@@ -760,18 +659,17 @@ export const World3DEnvironment = ({
         <g transform={`translate(${bgOffsetX.toFixed(1)}, 0)`}>
           <rect x="-220" y="-200" width="1520" height="2320" fill="#F5F5F4" />
           <rect x="-220" y="210" width="1520" height={GROUND_Y - 210} fill="#FEF9C3" stroke={INK} strokeWidth="4.5" />
-          {/* Kara tahta */}
-          <rect x="110" y="340" width="660" height="390" rx="12" fill="#064E3B" stroke="#92400E" strokeWidth="16" />
-          <rect x="110" y="340" width="660" height="390" rx="12" fill="none" stroke={INK} strokeWidth="4.5" />
-          {/* Duvar saati */}
-          <g transform="translate(900, 440)">
+          <rect x="85" y="280" width="660" height="390" rx="12" fill="#064E3B" stroke="#92400E" strokeWidth="16" />
+          <rect x="85" y="280" width="660" height="390" rx="12" fill="none" stroke={INK} strokeWidth="4.5" />
+          <g transform="translate(900, 390)">
             <circle cx="0" cy="0" r="68" fill="#FFFFFF" stroke={INK} strokeWidth="6" />
             <line x1="0" y1="0" x2="0" y2="-40" stroke={INK} strokeWidth="6" strokeLinecap="round" transform={`rotate(${(secAngle * 0.2).toFixed(1)})`} />
             <line x1="0" y1="0" x2="34" y2="0" stroke="#DC2626" strokeWidth="4" strokeLinecap="round" transform={`rotate(${secAngle.toFixed(1)})`} />
           </g>
         </g>
         <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-          <rect x="-220" y={GROUND_Y} width="1520" height="820" fill="#D97706" stroke={INK} strokeWidth="5" opacity="0.72" />
+          <rect x="-220" y={GROUND_Y} width="1520" height="580" fill="#D97706" stroke={INK} strokeWidth="5" opacity="0.72" />
+          <PerspectiveFloorLines groundY={GROUND_Y} color="#78350F" opacity={0.35} />
         </g>
       </g>
     );
@@ -786,8 +684,9 @@ export const World3DEnvironment = ({
         <line x1="540" y1="-200" x2="540" y2={GROUND_Y} stroke={INK} strokeWidth="8" />
       </g>
       <g transform={`translate(${midOffsetX.toFixed(1)}, 0)`}>
-        <rect x="-220" y={GROUND_Y} width="760" height="820" fill="#FCA5A5" stroke={INK} strokeWidth="5" />
-        <rect x="540" y={GROUND_Y} width="760" height="820" fill="#93C5FD" stroke={INK} strokeWidth="5" />
+        <rect x="-220" y={GROUND_Y} width="760" height="580" fill="#FCA5A5" stroke={INK} strokeWidth="5" />
+        <rect x="540" y={GROUND_Y} width="760" height="580" fill="#93C5FD" stroke={INK} strokeWidth="5" />
+        <PerspectiveFloorLines groundY={GROUND_Y} color="#1E293B" opacity={0.28} />
       </g>
     </g>
   );

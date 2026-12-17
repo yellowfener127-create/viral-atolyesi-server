@@ -81,7 +81,21 @@ export function sanitizeCustomSvgSpec(spec) {
   return { title: String(spec.title || '').slice(0, 22), shapes };
 }
 
-export const CustomSvgPropRenderer = ({ spec, x = 540, y = 660, scale = 1, localFrame = 0, fps = 30, t = 0 }) => {
+const PropBacking = ({ x, y, scale, shadowY }) => {
+  const isFloating = y < 1340;
+  if (isFloating) {
+    return (
+      <g pointerEvents="none">
+        <circle cx={x} cy={y} r={168 * scale} fill="#FFFFFF" opacity="0.14" />
+        <CastShadow x={x - 10 * scale} y={y + 148 * scale} rx={88 * scale} ry={14 * scale} skew={-18} opacity={0.14} />
+      </g>
+    );
+  }
+  const shY = shadowY != null ? shadowY : (y + 165 * scale);
+  return <CastShadow x={x - 16 * scale} y={shY} rx={112 * scale} ry={22 * scale} skew={-30} opacity={0.22} />;
+};
+
+export const CustomSvgPropRenderer = ({ spec, x = 540, y = 660, scale = 1, shadowY = null, localFrame = 0, fps = 30, t = 0 }) => {
   const safe = sanitizeCustomSvgSpec(spec);
   if (!safe) return null;
   const pop = spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 12, stiffness: 150 } });
@@ -89,7 +103,7 @@ export const CustomSvgPropRenderer = ({ spec, x = 540, y = 660, scale = 1, local
   const bob = Math.sin(t * 2.6) * 8;
   return (
     <g>
-      <CastShadow x={x} y={y + 165 * scale} rx={110 * scale} ry={22 * scale} opacity={0.2} />
+      <PropBacking x={x} y={y} scale={scale} shadowY={shadowY} />
       <g transform={`translate(${x}, ${(y + bob).toFixed(1)}) scale(${sc.toFixed(4)})`}>
         {safe.shapes.map((s, idx) => {
           const common = {
@@ -127,22 +141,21 @@ export const HeroPropRenderer = ({
   t = 0
 }) => {
   if (propId === 'custom' && customSvg) {
-    return <CustomSvgPropRenderer spec={customSvg} x={x} y={y} scale={scale} localFrame={localFrame} fps={fps} t={t} />;
+    return <CustomSvgPropRenderer spec={customSvg} x={x} y={y} scale={scale} shadowY={shadowY} localFrame={localFrame} fps={fps} t={t} />;
   }
   const id = HERO_PROP_IDS.includes(propId) ? propId : (customSvg ? 'custom' : 'lightbulb_idea');
   if (id === 'custom') {
-    return <CustomSvgPropRenderer spec={customSvg} x={x} y={y} scale={scale} localFrame={localFrame} fps={fps} t={t} />;
+    return <CustomSvgPropRenderer spec={customSvg} x={x} y={y} scale={scale} shadowY={shadowY} localFrame={localFrame} fps={fps} t={t} />;
   }
 
   const pop = spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 12, stiffness: 155 } });
   const sc = scale * interpolate(pop, [0, 1], [0.55, 1]);
   const bob = Math.sin(t * 2.5) * 7;
   const pulse = 1 + Math.sin(t * 5) * 0.04;
-  const shY = shadowY != null ? shadowY : (y + 165 * scale);
 
   return (
     <g>
-      <CastShadow x={x - 16 * scale} y={shY} rx={112 * scale} ry={22 * scale} skew={-30} opacity={0.22} />
+      <PropBacking x={x} y={y} scale={scale} shadowY={shadowY} />
       <g transform={`translate(${x}, ${(y + bob).toFixed(1)}) scale(${sc.toFixed(4)})`}>
         {id === 'skyscraper_lightning_rod' ? (() => {
           const strikeOn = ((t * 1.3) % 1.2) < 0.35;
