@@ -4065,14 +4065,14 @@ function wikiBrand(channel) {
 }
 
 async function waitDocumentaryIdle() {
-  for (let i = 0; i < 800; i++) {
+  for (let i = 0; i < 3600; i++) {
     const res = await fetch(LOCAL_API + "/documentary-active");
     const data = await res.json().catch(() => ({}));
     if (!data.running) return;
     paintReelProgress(data.percent || 4, data.label || "Üretim sürüyor");
     await new Promise((resolve) => setTimeout(resolve, 1500));
   }
-  throw new Error("Üretim kilidi açılmadı.");
+  throw new Error("Üretim kilidi açılmadı (90 dk sınırı aşıldı).");
 }
 
 async function refineWikiDraft(id) {

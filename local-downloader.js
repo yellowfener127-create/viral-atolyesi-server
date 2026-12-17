@@ -3337,7 +3337,7 @@ async function frameReelToBrand(inFile, brand, _hookText, captionText, coverSour
 }
 
 app.post('/documentary', async (req, res) => {
-  res.setTimeout(25 * 60 * 1000);
+  res.setTimeout(90 * 60 * 1000);
   const storyText = String(req.body?.story_text || req.body?.storyText || '').trim();
   const scriptScenes = Array.isArray(req.body?.script_scenes) ? req.body.script_scenes : null;
   const topic = String(req.body?.topic || '').replace(/\s+/g, ' ').trim();
@@ -3483,7 +3483,7 @@ app.post('/documentary', async (req, res) => {
 });
 
 app.post('/documentary-resume', async (req, res) => {
-  res.setTimeout(25 * 60 * 1000);
+  res.setTimeout(90 * 60 * 1000);
   const id = path.basename(String(req.body?.job || ''));
   if (!/^[A-Za-z0-9_-]+$/.test(id)) return res.status(400).json({ error: 'İş adı geçersiz.' });
   const dir = path.join(JOBS_ROOT, id);
