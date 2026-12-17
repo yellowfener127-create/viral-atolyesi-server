@@ -359,12 +359,16 @@ function validateSceneSnippetSafety(code, sceneIndex, visualStyle = 'storybook_p
   const errors = [];
   const src = String(code || '');
   const fnName = `Scene${sceneIndex}`;
+  const isStudioBoardScene = visualStyle !== 'whatif_front_cartoon' && (sceneIndex === 1 || sceneIndex === 4);
   if (src.length < 250) errors.push(`${fnName} is too short (< 250 chars).`);
   if (!new RegExp(`(?:const|function)\\s+${fnName}\\b`).test(src)) {
     errors.push(`Missing required \`const ${fnName} = ({ localFrame, fps, durationFrames, progress, t }) => ...\` definition.`);
   }
   if (visualStyle === 'whatif_front_cartoon' && !/<(?:FrontCartoonPuppet|MascotPuppet)\b/.test(src)) {
     errors.push(`${fnName} MUST render <FrontCartoonPuppet /> or <MascotPuppet /> as the hero character — NEVER draw custom human bodies/arms manually!`);
+  }
+  if (!isStudioBoardScene && /<(?:StudioBackdrop25D|PresentationBoard)\b/.test(src)) {
+    errors.push(`${fnName} MUST draw a BESPOKE full-bleed 2.5D story environment (sky/room/street/city/lab/nature) — do NOT use <StudioBackdrop25D /> or <PresentationBoard /> on Scene ${sceneIndex + 1}!`);
   }
   const forbidden = [
     { re: /\brequire\s*\(/, msg: 'Forbidden require()' },
@@ -497,17 +501,28 @@ function buildSingleScenePrompt({ topic, fact, sceneIndex, totalScenes, sceneTex
   const fnName = `Scene${sceneIndex}`;
   const normAccount = String(hostAccountKey || 'EPOCH').trim().toUpperCase() || 'EPOCH';
   const fpBlock = visualFingerprint && visualFingerprint.directive ? `\n${visualFingerprint.directive}\n` : '';
-  const studioKitSpec = [
-    `2.5D STUDIO ANIMATION KIT & LOCKED ACCOUNT HOST MASCOT (ACCOUNT=${normAccount} — ALREADY IN SCOPE, DO NOT IMPORT!):`,
-    `- \`HOST_MASCOT\`: This account's unique signature hoodie/jacket host character. ALWAYS feature \`<MascotPuppet character={HOST_MASCOT} x={...} y={1340} scale={0.96} frame={localFrame} fps={fps} expression="..." leftArm="..." rightArm="..." leftHeld="..." rightHeld="..." talking={true} />\` in host/presenter scenes AND story reaction scenes so viewers immediately recognize this channel's mascot while every background/location changes!`,
-    '- `<CastShadow x={...} y={...} rx={...} ry={...} skewX={-24} opacity={0.28} />`: Directional 2.5D cast floor shadow under EVERY character, furniture piece, lamp, or prop!',
-    '- `<StudioBackdrop25D wallTop="#..." wallBottom="#..." floorColor="#..." tileColor="#..." groundY={1290} accentColor="#..." />`: Paneled studio wall + perspective tiled floor for presenter/data/reveal scenes.',
-    '- `<PresentationBoard x={465} y={470} width={545} height={540} frame={localFrame} fps={fps} borderColor="#FACC15" title="SHORT TITLE" subtitle="OPTIONAL">{/* animated counters, split tables, diagrams, flying bills inside */}</PresentationBoard>`: Signature yellow-bordered interactive 2.5D presentation board with wall shadow.',
-    '- `<ComicBurst x={...} y={...} text="ACHOO!" fill="#FACC15" textColor="#1E1613" frame={localFrame} fps={fps} />`: Punchy comic sound/stat starburst!',
-    '- `<SpeechBubble x={...} y={...} width={...} height={...} text="..." tail="left|right|bottom" />` & `<FloatingParticles frame={localFrame} count={14} color="#FDE047" />`: Crisp comic speech bubbles and ambient drifting particles.',
-    '- TWO ALTERNATING SCENE MODES (KEEP THE VIDEO DYNAMIC!): Alternate smoothly across the story between (A) **2.5D Studio Presentation** (`StudioBackdrop25D` + `PresentationBoard` with live animated numbers/charts + `MascotPuppet` pointing/reacting on the left) AND (B) **Rich Bespoke 2.5D Story Environments** (family living room with sofa & floor lamp, sunny doorway & crowd, cozy bedroom, lab cutaway, street cafe, historical workshop) with directional `CastShadow`s, props, and `HOST_MASCOT` + bespoke side characters (`FrontCartoonPuppet`)!',
-    '- LOWER-MIDDLE GIANT CAPTION SAFE ZONE: Punchy 1-2 word giant captions render at `y = 1345..1640`. Keep character FACES in `y = 640..1120`, `PresentationBoard` in `y = 440..1080`, and top-left badge clear at `y = 48..120`!'
-  ].join('\n');
+  const isStudioBoardScene = visualStyle !== 'whatif_front_cartoon' && (sceneIndex === 1 || sceneIndex === 4);
+  const studioKitSpec = isStudioBoardScene
+    ? [
+        `SCENE ROLE FOR SCENE ${sceneIndex + 1}: **2.5D STUDIO PRESENTATION BOARD SCENE** (ACCOUNT=${normAccount})`,
+        `- Render \`<StudioBackdrop25D wallTop="#..." floorColor="#..." groundY={1320} t={t} />\` using the ASSIGNED COLOR PALETTE FAMILY above (NEVER leave default purple if the palette specifies another color!).`,
+        `- Render ONE centered \`<PresentationBoard x={120} y={230} width={840} height={510} localFrame={localFrame} fps={fps} progress={progress} borderColor="#FACC15" title="SHORT UPPERCASE TITLE" subtitle="optional">\`,`,
+        `  IMPORTANT BOARD COORDINATES: (x, y) is the TOP-LEFT corner, and ALL children inside \`<PresentationBoard>\` use LOCAL coordinates \`0..840\` (x) and \`120..490\` (y)! NEVER use screen coordinates like x=500,y=600 inside children or they will be clipped!`,
+        `  Pass \`counterFrom={0} counterTo={25} counterSuffix="x / YR"\` ONLY when animating a real number; omit \`counterTo\` when drawing a custom diagram/chart inside!`,
+        `- Place \`<MascotPuppet character={HOST_MASCOT} x={240} y={1320} scale={0.95} frame={localFrame} fps={fps} expression="..." rightArm="point_up" talking={true} />\` standing cleanly below the board on the left or right.`,
+        `- NEVER place \`<SpeechBubble>\` over the mascot's face! If used, put \`<SpeechBubble>\` cleanly above the head (\`y <= 820\`) or to the side with ZERO face overlap.`,
+        `- Use \`<FloatingParticles kind="dust" color="#FEF08A" t={t} count={6} />\` ONLY for subtle light dust (NEVER use \`kind="bills"\` unless the topic is literally about money!).`,
+        `- LOWER-MIDDLE CAPTION SAFE ZONE: Giant 1-2 word captions render at \`y = 1345..1640\`. Keep character FACES in \`y = 820..1160\` and board in \`y = 230..740\`.`
+      ].join('\n')
+    : [
+        `SCENE ROLE FOR SCENE ${sceneIndex + 1}: **BESPOKE FULL-BLEED 2.5D STORY ENVIRONMENT SCENE** (ACCOUNT=${normAccount})`,
+        `- STRICT RULE: Do NOT use \`<StudioBackdrop25D />\` or \`<PresentationBoard />\` in this scene! Paint a 100% custom, vibrant, full-bleed 2.5D cartoon world matching THIS EXACT SENTENCE!`,
+        `- Paint rich architectural/natural backgrounds from \`y = -180\` to \`groundY\` (~1320) — e.g. stormy night skyline with tall skyscrapers & glowing lightning bolts, sunny neighborhood street with pastel buildings & sunbeams, cozy living room with sofa & floor lamp, science cutaway close-up, historical workshop, cafe, or nature landscape — PLUS a detailed textured floor/ground plane from \`groundY\` to \`y = 2120\`!`,
+        `- Feature this account's locked mascot \`<MascotPuppet character={HOST_MASCOT} x={...} y={1320} scale={0.96} frame={localFrame} fps={fps} expression="..." leftArm="..." rightArm="..." talking={true} />\` reacting inside this real world (and add side characters via \`<FrontCartoonPuppet ... />\` when the story involves other people).`,
+        `- Add directional \`<CastShadow x={...} y={...} rx={...} ry={...} />\` under furniture/props, \`<ComicBurst x={...} y={360} text="ZAP!" fill="#FACC15" textColor="#1E1613" localFrame={localFrame} fps={fps} />\` for punchy beats, and \`<FloatingParticles kind="dust" t={t} count={6} />\` (NEVER \`kind="bills"\` unless the topic is about money!).`,
+        `- ZERO FACE OVERLAP: NEVER place \`<SpeechBubble>\`, \`<ComicBurst>\`, or particles over any character's face/eyes!`,
+        `- LOWER-MIDDLE CAPTION SAFE ZONE: Giant 1-2 word captions render at \`y = 1345..1640\`. Keep main action & character faces in \`y = 220..1240\`.`
+      ].join('\n');
 
   if (visualStyle === 'whatif_front_cartoon') {
     const bp = sceneBlueprint || {};
@@ -712,9 +727,9 @@ async function runVertexVisionQa(keyframes, opts = {}) {
         'You are a strict 2D Cartoon Animation Art Director auditing rendered 1080x1920 keyframes.',
         'Inspect EACH attached frame carefully for:',
         '1. Clear, unmistakable, charming 2D cartoon flat-vector illustration matching that scene\'s spoken line (clean dark outlines, rich full-bleed environment, textured ground/floor, and atmospheric lighting — NEVER flat empty walls or empty bottom 35%!).',
-        '2. ZERO CRUDE STICK-FIGURE HUMANS: If a human appears, it MUST be a clean proportional `<FrontCartoonPuppet />` or `<PuppetCharacter />` — score <= 6 (FAIL) if you see crude hand-drawn rectangle/circle stick-figure humans, empty flat-color floors, or text touching/overflowing label box borders!',
-        '3. ZERO OVERLAPPING ELEMENTS & ZERO REPETITIVE BADGES (CRITICAL!): Score <= 6 (FAIL) if ANY floating sticker, circular "MYTH" X stamp, green "FACT" checkmark badge, thought bubble, clock, or label overlaps the main subject/bowl/character or overlaps another bubble! Also score <= 6 (FAIL) if generic "MYTH"/"FACT" circle badges are pasted onto scenes or if consecutive scenes repeat the exact same static container/layout.',
-        '4. ZERO broken/detached limbs, floating disconnected shapes, overlapping faces, or blank/black frames.',
+        '2. ZERO OFF-TOPIC PROPS & ZERO BROKEN BOARDS (CRITICAL!): Score <= 4 (FAIL) if you see unrelated floating props (like green dollar bills in a science/nature video!), a meaningless giant orange "0" on a board, or graphics/text spilling OUTSIDE or clipped off a PresentationBoard!',
+        '3. ZERO OVERLAPPING ELEMENTS & ZERO REPETITIVE BACKDROPS (CRITICAL!): Score <= 4 (FAIL) if ANY speech bubble, dollar bill, particle, or badge covers a character\'s face/eyes! Score <= 5 (FAIL) if 3+ scenes repeat the exact same purple paneled studio wall instead of painting rich bespoke environments (skyscrapers, streets, rooms, labs, nature)!',
+        '4. ZERO CRUDE STICK-FIGURE HUMANS: If a human appears, it MUST be a clean proportional `<MascotPuppet />` or `<FrontCartoonPuppet />` — score <= 6 (FAIL) for crude hand-drawn rectangle/circle stick figures or detached limbs.',
         '5. Captions readable, properly spaced, and NOT overlapping any character\'s face or eyes. Balanced mobile 9:16 framing.',
         '',
         'Frames in order:',

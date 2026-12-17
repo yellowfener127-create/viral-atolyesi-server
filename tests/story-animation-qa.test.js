@@ -136,12 +136,14 @@ test('social-accounts defines 10 channels across 5 nested niche folders with 7 Y
   assert.ok(sa.BUILTIN_CHANNELS.every((c) => c.folder.includes('/')), 'all 10 accounts use nested Niche/Account folder');
 });
 
-test('Studio25DKit HOST_MASCOT injection and MascotPuppet safety check work for all 10 accounts', () => {
+test('Studio25DKit HOST_MASCOT injection, bespoke scene lock, and MascotPuppet safety check work for all 10 accounts', () => {
   const coder = require('../autonomous-story-coder');
-  const snippet = `const Scene0 = ({ localFrame, fps }) => (<g><StudioBackdrop25D /><PresentationBoard x={465} y={470} width={545} height={540} frame={localFrame} fps={fps} title="2010 NOBEL" /><MascotPuppet character={HOST_MASCOT} x={240} y={1340} frame={localFrame} fps={fps} /></g>);`;
-  const chk = coder.validateSceneSnippetSafety(snippet, 0, 'whatif_front_cartoon');
-  assert.equal(chk.ok, true, `MascotPuppet accepted: ${chk.errors.join(', ')}`);
-  const assembled = coder.assembleGeneratedSceneSlot([snippet], {}, 'NEURO');
+  const studioBoardSnippet = `const Scene1 = ({ localFrame, fps }) => (<g><StudioBackdrop25D /><PresentationBoard x={120} y={240} width={840} height={500} localFrame={localFrame} fps={fps} title="2010 NOBEL" /><MascotPuppet character={HOST_MASCOT} x={240} y={1320} frame={localFrame} fps={fps} /></g>);`;
+  const bespokeSnippet = `const Scene0 = ({ localFrame, fps }) => (<g><rect x="-180" y="-180" width="1440" height="2280" fill="#0F172A" /><rect x="-180" y="1320" width="1440" height="800" fill="#1E293B" /><MascotPuppet character={HOST_MASCOT} x={540} y={1320} frame={localFrame} fps={fps} /></g>);`;
+  assert.equal(coder.validateSceneSnippetSafety(bespokeSnippet, 0, 'whatif_front_cartoon').ok, true, 'MascotPuppet accepted on Scene0');
+  assert.equal(coder.validateSceneSnippetSafety(studioBoardSnippet, 1, 'storybook_pastel').ok, true, 'StudioBackdrop25D allowed on Scene1');
+  assert.equal(coder.validateSceneSnippetSafety(studioBoardSnippet.replace('Scene1', 'Scene0'), 0, 'storybook_pastel').ok, false, 'StudioBackdrop25D blocked on Scene0 so bespoke environments are forced');
+  const assembled = coder.assembleGeneratedSceneSlot([bespokeSnippet, studioBoardSnippet], {}, 'NEURO');
   assert.ok(assembled.includes("from './Studio25DKit.jsx';"), 'imports Studio25DKit');
   assert.ok(assembled.includes('const HOST_ACCOUNT = "NEURO";'), 'binds target account key');
   assert.ok(assembled.includes('const HOST_MASCOT = getMascotForAccount(HOST_ACCOUNT);'), 'resolves account mascot');

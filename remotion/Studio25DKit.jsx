@@ -209,31 +209,39 @@ export const CastShadow = ({ x = 540, y = 1480, rx = 115, ry = 26, skew = -32, o
 );
 
 /**
- * 2.5D Derinlikli Stüdyo / Oda / Dış Mekân Arka Planı (Perspektifli Karo Zemin + Panelli Duvar + Işık Huzmesi).
+ * 2.5D Derinlikli Stüdyo Arka Planı (Perspektifli Karo Zemin + Panelli Duvar + Işık Huzmesi).
+ * Hem wallColor hem wallTop/wallBottom, hem floorColor hem tileColor prop'larını destekler.
  */
 export const StudioBackdrop25D = ({
-  wallColor = '#735CDD',
-  panelColor = '#846EE8',
-  upperBg = '#DCD8E8',
-  floorColor = '#6652C7',
-  floorLineColor = '#4D3B9E',
-  groundY = 1460,
-  wallTopY = 310,
+  wallColor = '',
+  wallTop = '#5B4B9E',
+  wallBottom = '',
+  panelColor = '',
+  upperBg = '#E8E4F3',
+  floorColor = '#312E59',
+  floorLineColor = '',
+  tileColor = '',
+  accentColor = '',
+  groundY = 1320,
+  wallTopY = 260,
   panels = true,
   sunbeam = false,
   lampCone = false,
   t = 0
 }) => {
-  const beamPulse = 0.18 + Math.sin(t * 2.2) * 0.04;
+  const beamPulse = 0.16 + Math.sin(t * 2.2) * 0.04;
+  const mainWall = wallColor || wallTop || '#5B4B9E';
+  const mainPanel = panelColor || accentColor || wallBottom || '#6E5DB5';
+  const lineCol = floorLineColor || tileColor || '#4C4682';
   return (
     <g>
       <rect x="-180" y="-180" width="1440" height="2280" fill={upperBg} />
       {/* Ana duvar */}
-      <rect x="-180" y={wallTopY} width="1440" height={groundY - wallTopY} fill={wallColor} stroke={INK} strokeWidth="4" />
+      <rect x="-180" y={wallTopY} width="1440" height={groundY - wallTopY} fill={mainWall} stroke={INK} strokeWidth="4" />
       {/* Dikey stüdyo duvar panelleri */}
       {panels ? [110, 390, 690, 970].map((px, i) => (
         <g key={i}>
-          <rect x={px} y={wallTopY - 6} width="26" height={groundY - wallTopY + 6} fill={panelColor} stroke={INK} strokeWidth="3.5" />
+          <rect x={px} y={wallTopY - 6} width="26" height={groundY - wallTopY + 6} fill={mainPanel} stroke={INK} strokeWidth="3.5" opacity="0.88" />
           <rect x={px - 10} y={wallTopY} width="10" height={groundY - wallTopY} fill="#141024" opacity="0.14" />
         </g>
       )) : null}
@@ -241,11 +249,11 @@ export const StudioBackdrop25D = ({
       <rect x="-180" y={groundY} width="1440" height={2120 - groundY} fill={floorColor} stroke={INK} strokeWidth="4.5" />
       {[0.18, 0.42, 0.72].map((ratio, idx) => {
         const yLine = groundY + (1920 - groundY) * ratio;
-        return <line key={`h${idx}`} x1="-180" y1={yLine} x2="1260" y2={yLine} stroke={floorLineColor} strokeWidth="3.5" opacity="0.6" />;
+        return <line key={`h${idx}`} x1="-180" y1={yLine} x2="1260" y2={yLine} stroke={lineCol} strokeWidth="3.5" opacity="0.55" />;
       })}
       {[-120, 140, 400, 680, 940, 1200].map((xTop, idx) => {
         const xBot = 540 + (xTop - 540) * 1.55;
-        return <line key={`v${idx}`} x1={xTop} y1={groundY} x2={xBot} y2="2120" stroke={floorLineColor} strokeWidth="3.5" opacity="0.55" />;
+        return <line key={`v${idx}`} x1={xTop} y1={groundY} x2={xBot} y2="2120" stroke={lineCol} strokeWidth="3.5" opacity="0.5" />;
       })}
       {/* Üst duvar yumuşak ışık düşüşü */}
       {sunbeam ? (
@@ -265,12 +273,14 @@ export const StudioBackdrop25D = ({
 
 /**
  * Sarı Çerçeveli, Duvara Gerçek Gölge Atan Canlı Sunum Tahtası.
+ * DİKKAT: (x, y) sol-üst köşedir (varsayılan x=120, y=240, width=840, height=520).
+ * children tahtanın iç koordinatında (0..width, 0..height) güvenli clipPath içinde render edilir.
  */
 export const PresentationBoard = ({
-  x = 540,
-  y = 820,
+  x = 120,
+  y = 240,
   width = 840,
-  height = 540,
+  height = 520,
   title = '',
   subtitle = '',
   counterFrom = null,
@@ -282,61 +292,108 @@ export const PresentationBoard = ({
   borderColor = '#FACC15',
   accentColor = '#F97316',
   localFrame = 0,
+  frame = null,
   fps = 30,
   progress = 0,
   children = null
 }) => {
-  const pop = spring({ frame: Math.max(0, Number(localFrame) || 0), fps, config: { damping: 14 } });
-  const sc = interpolate(pop, [0, 1], [0.92, 1]);
-  const bx = -width / 2;
-  const by = -height / 2;
-  const hasCounter = Number.isFinite(Number(counterTo));
+  const f = frame != null ? Number(frame) : Number(localFrame) || 0;
+  const pop = spring({ frame: Math.max(0, f), fps, config: { damping: 14 } });
+  const sc = interpolate(pop, [0, 1], [0.94, 1]);
+  // Tahta ekran sınırlarının içine güvenli şekilde kilitlenir
+  const safeW = Math.max(360, Math.min(920, Number(width) || 840));
+  const safeH = Math.max(260, Math.min(620, Number(height) || 520));
+  const safeX = Math.max(70, Math.min(1010 - safeW, Number(x) || 120));
+  const safeY = Math.max(150, Math.min(960 - safeH, Number(y) || 240));
+  const cx = safeX + safeW / 2;
+  const cy = safeY + safeH / 2;
+  const clipId = `pb_clip_${Math.round(safeX)}_${Math.round(safeY)}_${Math.round(safeW)}`;
+
+  // KRİTİK FIX: counterTo null/undefined/'' iken Number(null)===0 yüzünden 0 çizme!
+  const hasCounter = counterTo !== null && counterTo !== undefined && counterTo !== '' && Number.isFinite(Number(counterTo));
   const curVal = hasCounter
-    ? Math.round(interpolate(Math.min(1, progress * 1.5), [0, 1], [Number(counterFrom) || 0, Number(counterTo)]))
+    ? Math.round(interpolate(Math.min(1, (Number(progress) || 0) * 1.5), [0, 1], [Number(counterFrom) || 0, Number(counterTo)]))
     : null;
   const formattedVal = curVal != null ? `${counterPrefix}${curVal.toLocaleString('en-US')}${counterSuffix}` : '';
+  const hasHeader = Boolean(title || subtitle);
 
   return (
-    <g transform={`translate(${x}, ${y}) scale(${sc.toFixed(4)})`}>
+    <g transform={`translate(${cx}, ${cy}) scale(${sc.toFixed(4)}) translate(${-safeW / 2}, ${-safeH / 2})`}>
+      <defs>
+        <clipPath id={clipId}>
+          <rect x="12" y="12" width={safeW - 24} height={safeH - 24} rx="14" />
+        </clipPath>
+      </defs>
       {/* Duvara düşen yumuşak 2.5D gölge */}
-      <rect x={bx - 26} y={by + 28} width={width} height={height} rx="22" fill="#141024" opacity="0.28" />
+      <rect x="-22" y="24" width={safeW} height={safeH} rx="22" fill="#141024" opacity="0.26" />
       {/* Sarı dış çerçeve + beyaz tahta */}
-      <rect x={bx} y={by} width={width} height={height} rx="20" fill="#F8FAFC" stroke={borderColor} strokeWidth="18" />
-      <rect x={bx - 9} y={by - 9} width={width + 18} height={height + 18} rx="26" fill="none" stroke={INK} strokeWidth="4.5" />
-      {leftColTitle || rightColTitle ? (
-        <g>
-          <line x1="0" y1={by + 24} x2="0" y2={by + height - 24} stroke="#CBD5E1" strokeWidth="4" />
-          <text x={-width / 4} y={by + 74} textAnchor="middle" fill="#4338CA" fontSize="34" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
-            {String(leftColTitle).slice(0, 18)}
-          </text>
-          <text x={width / 4} y={by + 74} textAnchor="middle" fill="#4338CA" fontSize="34" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
-            {String(rightColTitle).slice(0, 18)}
-          </text>
-          {hasCounter ? (
-            <text x={width / 4} y={by + 220} textAnchor="middle" fill={accentColor} stroke={INK} strokeWidth="4" paintOrder="stroke fill" fontSize="78" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
-              {formattedVal}
+      <rect x="0" y="0" width={safeW} height={safeH} rx="20" fill="#F8FAFC" stroke={borderColor} strokeWidth="16" />
+      <rect x="-8" y="-8" width={safeW + 16} height={safeH + 16} rx="26" fill="none" stroke={INK} strokeWidth="4.5" />
+
+      <g clipPath={`url(#${clipId})`}>
+        {leftColTitle || rightColTitle ? (
+          <g>
+            <line x1={safeW / 2} y1="24" x2={safeW / 2} y2={safeH - 24} stroke="#CBD5E1" strokeWidth="4" />
+            <text x={safeW * 0.25} y="74" textAnchor="middle" fill="#4338CA" fontSize="32" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
+              {String(leftColTitle).slice(0, 18)}
             </text>
-          ) : null}
-        </g>
-      ) : (
-        <g>
-          {hasCounter ? (
-            <text x="0" y={subtitle ? -10 : 28} textAnchor="middle" fill={accentColor} stroke={INK} strokeWidth="4" paintOrder="stroke fill" fontSize="104" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
-              {formattedVal}
+            <text x={safeW * 0.75} y="74" textAnchor="middle" fill="#4338CA" fontSize="32" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
+              {String(rightColTitle).slice(0, 18)}
             </text>
-          ) : title ? (
-            <text x="0" y={subtitle ? -18 : 16} textAnchor="middle" fill="#4338CA" fontSize={String(title).length > 18 ? '44' : '58'} fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
-              {String(title).slice(0, 32)}
-            </text>
-          ) : null}
-          {subtitle ? (
-            <text x="0" y={hasCounter ? 86 : 64} textAnchor="middle" fill="#475569" fontSize="34" fontWeight="800" fontFamily="'Segoe UI', Arial, sans-serif">
-              {String(subtitle).slice(0, 40)}
-            </text>
-          ) : null}
-        </g>
-      )}
-      {children}
+            {hasCounter ? (
+              <text x={safeW * 0.75} y="220" textAnchor="middle" fill={accentColor} stroke={INK} strokeWidth="4" paintOrder="stroke fill" fontSize="74" fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
+                {formattedVal}
+              </text>
+            ) : null}
+          </g>
+        ) : (
+          <g>
+            {title ? (
+              <text
+                x={safeW / 2}
+                y={children ? 64 : (hasCounter ? 90 : safeH * 0.44)}
+                textAnchor="middle"
+                fill="#1E293B"
+                fontSize={String(title).length > 22 ? '32' : '42'}
+                fontWeight="900"
+                fontFamily="'Segoe UI', Arial, sans-serif"
+              >
+                {String(title).slice(0, 34)}
+              </text>
+            ) : null}
+            {subtitle ? (
+              <text
+                x={safeW / 2}
+                y={children ? 104 : (hasCounter ? 132 : safeH * 0.58)}
+                textAnchor="middle"
+                fill="#475569"
+                fontSize="26"
+                fontWeight="800"
+                fontFamily="'Segoe UI', Arial, sans-serif"
+              >
+                {String(subtitle).slice(0, 44)}
+              </text>
+            ) : null}
+            {hasCounter ? (
+              <text
+                x={safeW / 2}
+                y={hasHeader ? safeH * 0.62 : safeH * 0.56}
+                textAnchor="middle"
+                fill={accentColor}
+                stroke={INK}
+                strokeWidth="4"
+                paintOrder="stroke fill"
+                fontSize="96"
+                fontWeight="900"
+                fontFamily="'Segoe UI', Arial, sans-serif"
+              >
+                {formattedVal}
+              </text>
+            ) : null}
+          </g>
+        )}
+        {children}
+      </g>
     </g>
   );
 };
@@ -391,37 +448,53 @@ export const SpeechBubble = ({ x = 540, y = 520, text = '', color = '#4338CA', t
 };
 
 /**
- * Uçuşan Parçacıklar (dolar banknotları, baloncuklar, Zzz, yıldızlar).
+ * Uçuşan Ortam Parçacıkları (varsayılan: 'dust' yumuşak ortam ışığı; isteğe bağlı: 'sparks', 'bubbles', 'zzz', 'stars', 'bills').
+ * ASLA varsayılan olarak dolar banknotu çizmez!
  */
-export const FloatingParticles = ({ kind = 'bills', t = 0, count = 7 }) => {
-  const items = Array.from({ length: count }, (_, i) => i);
+export const FloatingParticles = ({ kind = 'dust', color = '#FEF08A', frame = null, t = 0, count = 8 }) => {
+  const timeSec = frame != null ? (Number(frame) || 0) / 30 : (Number(t) || 0);
+  const safeCount = Math.max(1, Math.min(14, Number(count) || 8));
+  const items = Array.from({ length: safeCount }, (_, i) => i);
   return (
-    <g>
+    <g pointerEvents="none">
       {items.map((i) => {
         const px = 90 + ((i * 193) % 900);
-        const speed = 75 + (i % 3) * 35;
-        const py = ((i * 290 + t * speed) % 1980) - 100;
-        const rot = Math.sin(t * 2.4 + i) * 18;
+        const speed = 42 + (i % 3) * 24;
+        const py = ((i * 270 + timeSec * speed) % 1760) + 80;
+        const rot = Math.sin(timeSec * 2.2 + i) * 16;
         if (kind === 'bubbles') {
-          const r = 14 + (i % 3) * 8;
-          return <circle key={i} cx={px} cy={1900 - py} r={r} fill="#E0F2FE" stroke={INK} strokeWidth="3.5" opacity="0.85" />;
+          const r = 12 + (i % 3) * 7;
+          return <circle key={i} cx={px} cy={1840 - py} r={r} fill="#E0F2FE" stroke={INK} strokeWidth="3" opacity="0.72" />;
         }
         if (kind === 'zzz') {
           return (
-            <text key={i} x={px} y={1200 - (py % 650)} fill="#60A5FA" stroke={INK} strokeWidth="4" paintOrder="stroke fill" fontSize={36 + (i % 3) * 12} fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
+            <text key={i} x={px} y={1180 - (py % 600)} fill="#60A5FA" stroke={INK} strokeWidth="4" paintOrder="stroke fill" fontSize={34 + (i % 3) * 10} fontWeight="900" fontFamily="'Segoe UI', Arial, sans-serif">
               Z
             </text>
           );
         }
-        // Default: green cartoon dollar bills
-        return (
-          <g key={i} transform={`translate(${px}, ${py}) rotate(${rot.toFixed(1)})`}>
-            <rect x="-62" y="-32" width="124" height="64" rx="10" fill="#4ADE80" stroke={INK} strokeWidth="4.5" />
-            <rect x="-50" y="-22" width="100" height="44" rx="5" fill="#86EFAC" stroke={INK} strokeWidth="2.5" />
-            <circle cx="0" cy="0" r="16" fill="#4ADE80" stroke={INK} strokeWidth="3" />
-            <text x="0" y="7" textAnchor="middle" fill={INK} fontSize="22" fontWeight="900">$</text>
-          </g>
-        );
+        if (kind === 'sparks') {
+          const r = 5 + (i % 3) * 3;
+          return (
+            <g key={i} transform={`translate(${px}, ${1820 - py}) rotate(${rot.toFixed(1)})`} opacity="0.75">
+              <polygon points={`0,${-r * 2} ${r * 0.7},${-r * 0.7} ${r * 2},0 ${r * 0.7},${r * 0.7} 0,${r * 2} ${-r * 0.7},${r * 0.7} ${-r * 2},0 ${-r * 0.7},${-r * 0.7}`} fill={color} />
+            </g>
+          );
+        }
+        if (kind === 'bills') {
+          return (
+            <g key={i} transform={`translate(${px}, ${py}) rotate(${rot.toFixed(1)})`}>
+              <rect x="-56" y="-28" width="112" height="56" rx="10" fill="#4ADE80" stroke={INK} strokeWidth="4" />
+              <rect x="-44" y="-18" width="88" height="36" rx="5" fill="#86EFAC" stroke={INK} strokeWidth="2.5" />
+              <circle cx="0" cy="0" r="14" fill="#4ADE80" stroke={INK} strokeWidth="2.5" />
+              <text x="0" y="6" textAnchor="middle" fill={INK} fontSize="20" fontWeight="900">$</text>
+            </g>
+          );
+        }
+        // Default ('dust' / 'stars'): subtle floating ambient light motes (never blocks faces!)
+        const r = 5 + (i % 4) * 3;
+        const alpha = 0.24 + (i % 3) * 0.12;
+        return <circle key={i} cx={px} cy={1820 - py} r={r} fill={color} opacity={alpha} />;
       })}
     </g>
   );
