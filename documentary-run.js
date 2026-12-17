@@ -1441,8 +1441,8 @@ async function produceRecipe(opts, config, deps) {
   } : null;
   const reelIssues = [];
   if (reelReport && reelReport.watermark_detected) reelIssues.push('watermark');
-  if (reelReport && config.reel_variable_cuts !== false && cutStats.cv < 0.15) reelIssues.push('uniform_cadence');
-  if (reelReport && config.reel_variable_cuts !== false && cutStats.max > 3.05) reelIssues.push('max_shot_duration');
+  if (reelReport && !appliedVariation.remotion_used && config.reel_variable_cuts !== false && cutStats.cv < 0.15) reelIssues.push('uniform_cadence');
+  if (reelReport && !appliedVariation.remotion_used && config.reel_variable_cuts !== false && cutStats.max > 3.05) reelIssues.push('max_shot_duration');
   const baseDurationRange = (config.duration_range && config.duration_range[selected]) || [24, 70];
   const effectiveDurationRange = !usedIntroName
     ? [Math.min(baseDurationRange[0], 14), baseDurationRange[1]]
