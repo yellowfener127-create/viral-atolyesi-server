@@ -1415,7 +1415,10 @@
           <button type="button" class="tool-btn tf-btn-soft" id="v2ClaimsCheckBtn" onclick="runStudioClaimsCheck()" style="width:auto;padding:6px 12px;font-size:12px">Doğruluk uyarıları</button>
         </div>
         <div class="tool-result" id="v2ClaimsWarnBox" style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);font-size:12px;color:#fde68a;white-space:pre-wrap"></div>
-        <button class="tool-btn mcc-primary" type="button" id="reelQueueAddBtn" onclick="enqueueReelScenes()" style="margin-top:12px">Üret · Kuyruğa Ekle</button>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button class="tool-btn mcc-primary" type="button" id="reelQueueAddBtn" onclick="enqueueReelScenes('en')" style="flex:1;min-width:210px">Üret (İngilizce)</button>
+          <button class="tool-btn tf-btn-soft" type="button" id="reelQueueAddTrBtn" onclick="enqueueReelScenes('tr')" style="flex:1;min-width:190px;border-color:rgba(16,185,129,0.55);color:#6ee7b7">Türkçe Üret</button>
+        </div>
         <audio id="reelSceneAudio" controls style="display:none;width:100%;margin-top:10px"></audio>
         <div class="tool-result" id="reelSceneMsg" style="display:none;margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
         <div class="rq-box" id="reelQueueBox">
@@ -11747,9 +11750,10 @@ function markDailyFactUsedByNiche(niche, id, flag) {
   else if (typeof markTherapyFactUsed === "function") markTherapyFactUsed(id, flag);
 }
 
-function enqueueReelScenes() {
+async function enqueueReelScenes(forceLang) {
   if (typeof syncTherapyDailyScenesIntoPlan === "function") syncTherapyDailyScenesIntoPlan();
-  const lines = reelSceneLines();
+  const targetLang = forceLang === "tr" ? "tr" : "en";
+  let lines = reelSceneLines();
   if (lines.length < 4 || lines.length > 10 || lines.some((line) => !line)) {
     showReelSceneMsg("Kuyruğa eklemek için tüm sahne kutuları dolu olmalı.");
     return;
@@ -11759,11 +11763,48 @@ function enqueueReelScenes() {
     alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
     return;
   }
+
+  // Türkçe Üret seçildiyse: önce reelPlan.scenes_tr'yi kullan; yoksa Gemini ile hızlıca Türkçeye çevir
+  if (targetLang === "tr") {
+    const trList = (reelPlan && Array.isArray(reelPlan.scenes_tr))
+      ? reelPlan.scenes_tr.map((s) => String((s && s.narration) || s || "").trim()).filter(Boolean)
+      : [];
+    const trHasTurkish = trList.length === lines.length && /[çğıöşüÇĞİÖŞÜ]/.test(trList.join(" "));
+    if (trHasTurkish) {
+      lines = trList;
+    } else if (!/[çğıöşüÇĞİÖŞÜ]/.test(lines.join(" "))) {
+      const trBtn = document.getElementById("reelQueueAddTrBtn");
+      if (trBtn) { trBtn.disabled = true; trBtn.textContent = "Türkçeye çevriliyor…"; }
+      try {
+        const reply = await geminiGenerate(
+          keys[0],
+          "Translate each English narration line into natural, punchy, conversational spoken Turkish for a short video voiceover. Keep the exact same array length and never use em-dashes (—). Return ONLY a JSON string array.",
+          [{ role: "user", parts: [{ text: JSON.stringify(lines) }] }]
+        );
+        const parsed = tfParseJsonReply(reply);
+        if (Array.isArray(parsed) && parsed.length === lines.length) {
+          lines = parsed.map((s) => String(s || "").replace(/\s*[—–]+\s*/g, ", ").trim());
+        }
+      } catch (eTr) {
+        // Çeviri başarısız olursa mevcut metinle devam et
+      } finally {
+        if (trBtn) { trBtn.disabled = false; trBtn.textContent = "Türkçe Üret"; }
+      }
+    }
+  } else {
+    const enList = (reelPlan && Array.isArray(reelPlan.scenes_en))
+      ? reelPlan.scenes_en.map((s) => String((s && s.narration) || s || "").trim()).filter(Boolean)
+      : [];
+    if (enList.length === lines.length && /[çğıöşüÇĞİÖŞÜ]/.test(lines.join(" ")) && !/[çğıöşüÇĞİÖŞÜ]/.test(enList.join(" "))) {
+      lines = enList;
+    }
+  }
+
   const channel = String((document.getElementById("reelChannel") || {}).value || "epoch");
   const opening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
-  const storyRaw = String((document.getElementById("reelStory") || {}).value || "").trim();
+  const storyRaw = targetLang === "tr" ? lines.join(" ") : String((document.getElementById("reelStory") || {}).value || "").trim();
   const model = DEFAULT_ELEVENLABS_TTS_MODEL;
-  const sig = channel + "|" + opening + "|" + lines.join("||");
+  const sig = targetLang + "|" + channel + "|" + opening + "|" + lines.join("||");
   const dup = reelQueue.find((it) => it.sig === sig && (it.status === "queued" || isReelQueueItemActive(it)));
   if (dup) {
     showReelSceneMsg("Bu 5 sahneli video zaten #" + dup.order + " olarak kuyrukta. Yeni bilgi seçip bir sonrakini ekleyebilirsin.");
@@ -11798,6 +11839,7 @@ function enqueueReelScenes() {
   const item = {
     order: ++reelQueueSeq,
     sig: sig,
+    lang: targetLang,
     title: title,
     channel: channel,
     // İlk cümle zaten scenes[0] olduğu için opening ayrıca tekrar okunmaz
@@ -11864,7 +11906,7 @@ async function prepareReelQueueAutoPlans(item, keys) {
     : [];
   const joinedNarration = sceneLines.join(" ") || String(item.story || "");
   const topicText = (sceneLines[0] || String(item.story || "")).slice(0, 90);
-  const detectedLang = /[çğıöşüÇĞİÖŞÜ]/.test(joinedNarration) ? "tr" : "en";
+  const detectedLang = item.lang || (/[çğıöşüÇĞİÖŞÜ]/.test(joinedNarration) ? "tr" : "en");
   const keyList = Array.isArray(keys) && keys.length ? keys : [""];
 
   const needSb = !item.storyboard;
@@ -11962,7 +12004,7 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           tts_model: DEFAULT_ELEVENLABS_TTS_MODEL,
           script_scenes: item.scenes,
           music_mood: item.musicMood || "",
-          lang: "en",
+          lang: item.lang || "en",
           channel: item.channel,
           niche_id: item.dailyFactChannel || "",
           target_account: item.targetAccount || "",
@@ -12030,9 +12072,12 @@ async function produceReelQueueItem(item) {
     let hookText = "";
     let captionText = "";
     const spoken = item.scenes.map((scene, index) => (index + 1) + ". " + scene.narration).join("\n");
+    const langNote = item.lang === "tr"
+      ? "\nLANGUAGE: Write HOOK, CAPTION, and HASHTAGS in natural Turkish."
+      : "";
     const ask = (item.opening ? "Opening line:\n" + item.opening + "\n\n" : "") +
       "The spoken script:\n" + spoken +
-      "\nWrite the HOOK, the CAPTION sentences, and exactly 5 hashtags. Do not add any words after the caption emoji.";
+      "\nWrite the HOOK, the CAPTION sentences, and exactly 5 hashtags. Do not add any words after the caption emoji." + langNote;
     try {
       const reply = await geminiGenerate(keys[0], GEMINI_HOOK_SYSTEM, [{ role: "user", parts: [{ text: ask }] }]);
       const split = geminiSplitCopy(reply || "");
