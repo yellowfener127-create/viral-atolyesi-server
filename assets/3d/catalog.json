@@ -201,6 +201,38 @@
       "mood": "studio_showcase",
       "anchors": { "actorA": [-0.55, 0, 0.4], "actorB": [0.62, 0, 0.35], "heroProp": [0.62, 1.65, -0.1], "portalTarget": [0.0, 2.5, -1.8] },
       "cameraBounds": { "minX": -4.5, "maxX": 4.5, "minY": 0.45, "maxY": 5.4, "minZ": -1.5, "maxZ": 8.8 }
+    },
+    {
+      "id": "dining_room_3d",
+      "name": "Warm Family Dining Room 3D",
+      "niches": ["whatif", "chaos", "therapy"],
+      "mood": "warm_family",
+      "anchors": { "actorA": [-0.9, 0, 0.2], "actorB": [0.9, 0, 0.2], "heroProp": [0, 0.88, -0.1], "portalTarget": [0, 1.8, -1.5] },
+      "cameraBounds": { "minX": -4.2, "maxX": 4.2, "minY": 0.5, "maxY": 5.2, "minZ": -1.2, "maxZ": 8.6 }
+    },
+    {
+      "id": "cottage_fireplace_3d",
+      "name": "Rustic Stone Cottage & Hearth 3D",
+      "niches": ["whatif", "origins", "myths", "therapy"],
+      "mood": "hearth_glow",
+      "anchors": { "actorA": [-0.85, 0, 0.25], "actorB": [0.85, 0, 0.25], "heroProp": [0.1, 0, -1.1], "portalTarget": [0, 1.6, -1.6] },
+      "cameraBounds": { "minX": -4.2, "maxX": 4.2, "minY": 0.5, "maxY": 5.0, "minZ": -1.2, "maxZ": 8.5 }
+    },
+    {
+      "id": "village_path_exterior_3d",
+      "name": "Countryside Village Road & Cottage 3D",
+      "niches": ["whatif", "origins", "myths"],
+      "mood": "golden_countryside",
+      "anchors": { "actorA": [-0.75, 0, 0.55], "actorB": [0.75, 0, 0.35], "heroProp": [0.65, 0, -0.35], "portalTarget": [0, 1.9, -2.5] },
+      "cameraBounds": { "minX": -5.0, "maxX": 5.0, "minY": 0.5, "maxY": 6.4, "minZ": -1.6, "maxZ": 9.8 }
+    },
+    {
+      "id": "apartment_curb_3d",
+      "name": "Morning Apartment Curb & Street 3D",
+      "niches": ["whatif", "chaos", "origins"],
+      "mood": "morning_street",
+      "anchors": { "actorA": [-0.95, 0, 0.55], "actorB": [0.95, 0, 0.55], "heroProp": [0.4, 0, -0.95], "portalTarget": [0, 1.8, -1.8] },
+      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.5, "maxY": 6.0, "minZ": -1.4, "maxZ": 9.5 }
     }
   ],
   "props": [
@@ -263,7 +295,17 @@
     { "id": "planet_saturn_3d", "name": "Ringed Golden Saturn Planet", "category": "cosmos" },
     { "id": "camera_cinema_3d", "name": "Cinema Spotlight Camera", "category": "studio" },
     { "id": "gift_box_3d", "name": "Ribboned Mystery Gift Box", "category": "whatif" },
-    { "id": "fire_flame_3d", "name": "Flickering Stylized Flame", "category": "energy" }
+    { "id": "fire_flame_3d", "name": "Flickering Stylized Flame", "category": "energy" },
+    { "id": "dining_table_set_3d", "name": "Oak Family Dining Table & Chairs", "category": "story_furniture" },
+    { "id": "black_briefcase_3d", "name": "Black Leather Briefcase (Animated Lid)", "category": "story_object" },
+    { "id": "bank_deeds_papers_3d", "name": "Ten-Figure Bank Statements & Deeds", "category": "story_object" },
+    { "id": "luxury_sedan_3d", "name": "Obsidian Luxury Sedan (Opening Door)", "category": "story_vehicle" },
+    { "id": "old_rusty_car_3d", "name": "Beat-Up Old Family Car", "category": "story_vehicle" },
+    { "id": "horse_3d", "name": "Saddled Brown Trotting Horse", "category": "story_animal" },
+    { "id": "fireplace_hearth_3d", "name": "Crackling Stone Fireplace Hearth", "category": "story_furniture" },
+    { "id": "cooking_pot_stove_3d", "name": "Steaming Kitchen Stove & Stew Pot", "category": "story_furniture" },
+    { "id": "wooden_doorway_3d", "name": "Timber Doorway with Swinging Door", "category": "story_furniture" },
+    { "id": "grocery_shelf_coupons_3d", "name": "Supermarket Shelf & Discount Tags", "category": "story_furniture" }
   ],
   "cameraMoves": [
     { "id": "establishing_wide", "description": "Smooth wide push establishing full 3D environment and cast." },

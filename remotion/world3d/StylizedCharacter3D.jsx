@@ -32,28 +32,60 @@ export const StylizedCharacter3D = ({
   isHost = true,
   character = null,
   position = [0, 0, 0],
+  moveTo = null,
+  moveWindow = [0, 0.55],
   rotationY = 0,
+  toRotationY = null,
   headTurnY = 0,
   scale = 1,
   frame = 0,
   fps = 30,
+  durationFrames = 90,
   pose = 'neutral',
   expression = 'neutral',
   talking = false,
   walk = false,
+  heldItem = 'none',
+  ageRole = null,
   phoneText = 'ALERT +$5M'
 }) => {
   const baseSpec = isHost
     ? (ACCOUNT_MASCOTS[String(accountKey || 'EPOCH').toUpperCase()] || ACCOUNT_MASCOTS.EPOCH)
     : NEUTRAL_GUEST_CHAR;
   const spec = character ? { ...baseSpec, ...character } : baseSpec;
+  const effectiveAgeRole = ageRole || spec.ageRole || 'adult';
 
-  const t = Math.max(0, Number(frame) || 0) / Math.max(1, Number(fps) || 30);
+  const f = Math.max(0, Number(frame) || 0);
+  const durF = Math.max(15, Number(durationFrames) || 90);
+  const t = f / Math.max(1, Number(fps) || 30);
+
+  // Yol üzerinde yürüme enterpolasyonu (moveTo varsa moveWindow içinde kayar)
+  const prog = f / durF;
+  const mw0 = Array.isArray(moveWindow) ? Math.max(0, Math.min(0.95, Number(moveWindow[0]) || 0)) : 0;
+  const mw1 = Array.isArray(moveWindow) ? Math.max(mw0 + 0.05, Math.min(1, Number(moveWindow[1]) || 0.55)) : 0.55;
+  const hasMove = Array.isArray(moveTo) && moveTo.length >= 3;
+  const rawMoveT = hasMove ? Math.max(0, Math.min(1, (prog - mw0) / (mw1 - mw0))) : 0;
+  const smoothMoveT = rawMoveT < 0.5
+    ? 4 * rawMoveT * rawMoveT * rawMoveT
+    : 1 - Math.pow(-2 * rawMoveT + 2, 3) / 2;
+  const isMovingNow = hasMove && prog >= mw0 && prog < mw1;
+  const effPos = hasMove
+    ? [
+        (Number(position[0]) || 0) + ((Number(moveTo[0]) || 0) - (Number(position[0]) || 0)) * smoothMoveT,
+        (Number(position[1]) || 0) + ((Number(moveTo[1]) || 0) - (Number(position[1]) || 0)) * smoothMoveT,
+        (Number(position[2]) || 0) + ((Number(moveTo[2]) || 0) - (Number(position[2]) || 0)) * smoothMoveT
+      ]
+    : position;
+  const effRotY = (hasMove && toRotationY != null && Number.isFinite(Number(toRotationY)))
+    ? ((Number(rotationY) || 0) + (Number(toRotationY) - (Number(rotationY) || 0)) * smoothMoveT)
+    : rotationY;
+
+  const effScale = Number(scale || 1) * (effectiveAgeRole === 'child' ? 0.78 : 1);
   const breath = Math.sin(t * 2.8) * 0.015;
   const headIdle = Math.sin(t * 1.9) * 0.03;
 
-  // Deterministik göz kırpma (her ~3.6 saniyede kısa kırpma; mutlu ifadede göz kısma yapma)
-  const blinkMod = ((Number(frame) || 0) % 108);
+  // Deterministik göz kırpma
+  const blinkMod = (f % 108);
   const isBlinking = blinkMod >= 104;
   const eyeScaleY = isBlinking ? 0.08 : (expression === 'shocked' ? 1.15 : 1.0);
 
@@ -61,13 +93,17 @@ export const StylizedCharacter3D = ({
   const talkOpen = talking ? (0.35 + Math.abs(Math.sin(t * 18)) * 0.75) : (expression === 'shocked' ? 0.85 : 0.12);
 
   // Yürüme döngüsü
-  const walkSwing = walk ? Math.sin(t * 9.5) * 0.48 : 0;
-  const walkLift = walk ? Math.abs(Math.cos(t * 9.5)) * 0.04 : 0;
+  const isWalking = Boolean(walk) || isMovingNow;
+  const walkSwing = isWalking ? Math.sin(t * 9.5) * 0.48 : 0;
+  const walkLift = isWalking ? Math.abs(Math.cos(t * 9.5)) * 0.04 : 0;
 
   // Poz açılarını belirle [shoulderX, shoulderZ, elbowX]
   let lArmRot = [walkSwing * 0.7, 0.12, -0.18];
   let rArmRot = [-walkSwing * 0.7, -0.12, -0.18];
   let bodyTiltX = 0;
+  let lLegRotX = walkSwing;
+  let rLegRotX = -walkSwing;
+  let sitDropY = 0;
 
   if (pose === 'explain') {
     lArmRot = [-0.65 + Math.sin(t * 4) * 0.14, 0.35, -0.65];
@@ -75,6 +111,9 @@ export const StylizedCharacter3D = ({
   } else if (pose === 'point_up') {
     lArmRot = [0.1, 0.14, -0.2];
     rArmRot = [-2.35 + Math.sin(t * 5) * 0.06, -0.22, -0.25];
+  } else if (pose === 'point_target') {
+    lArmRot = [0.06, 0.14, -0.2];
+    rArmRot = [-1.42 + Math.sin(t * 4) * 0.06, -0.32, -0.22];
   } else if (pose === 'shock') {
     lArmRot = [-1.45, 0.48, -1.35];
     rArmRot = [-1.45, -0.48, -1.35];
@@ -91,6 +130,37 @@ export const StylizedCharacter3D = ({
   } else if (pose === 'hold_phone') {
     lArmRot = [0.08, 0.16, -0.22];
     rArmRot = [-1.18, -0.22, -0.78];
+  } else if (pose === 'place_on_table') {
+    const reach = Math.min(1, Math.sin(Math.min(1, prog * 1.4) * Math.PI * 0.5));
+    lArmRot = [-0.85 * reach, 0.18, -0.55];
+    rArmRot = [-1.15 * reach, -0.18, -0.65];
+    bodyTiltX = 0.16 * reach;
+  } else if (pose === 'hand_over') {
+    lArmRot = [0.08, 0.14, -0.2];
+    rArmRot = [-1.25 + Math.sin(t * 2.5) * 0.05, -0.14, -0.35];
+    bodyTiltX = 0.08;
+  } else if (pose === 'stir_pot') {
+    lArmRot = [-0.55, 0.2, -0.7];
+    rArmRot = [-1.05 + Math.sin(t * 7.5) * 0.16, -0.18 + Math.cos(t * 7.5) * 0.18, -0.65];
+    bodyTiltX = 0.08;
+  } else if (pose === 'guard_stance') {
+    lArmRot = [-0.42, -0.26, -0.75];
+    rArmRot = [-0.42, 0.26, -0.75];
+  } else if (pose === 'open_door') {
+    lArmRot = [0.08, 0.14, -0.2];
+    rArmRot = [-1.28, -0.38 + Math.sin(t * 2.4) * 0.18, -0.38];
+    bodyTiltX = 0.06;
+  } else if (pose === 'sit') {
+    lArmRot = [-0.55, 0.15, -0.65];
+    rArmRot = [-0.55, -0.15, -0.65];
+    lLegRotX = -1.35;
+    rLegRotX = -1.35;
+    sitDropY = -0.26;
+  } else if (pose === 'ride_horse') {
+    lArmRot = [-0.95, 0.16, -0.75];
+    rArmRot = [-0.95, -0.16, -0.75];
+    lLegRotX = -0.85;
+    rLegRotX = -0.85;
   }
 
   // Paylaşılan geometriler (performans için memoize)
@@ -118,7 +188,7 @@ export const StylizedCharacter3D = ({
   }, [pose, phoneText]);
 
   const skinColor = spec.skinColor || '#F3CFB6';
-  const hairColor = spec.hairColor || '#2B1F1B';
+  const hairColor = spec.hairColor || (effectiveAgeRole === 'elder' ? '#D1D5DB' : '#2B1F1B');
   const topColor = spec.topColor || '#0284C7';
   const innerColor = spec.innerColor || '#F8FAFC';
   const bottomColor = spec.bottomColor || '#1E293B';
@@ -129,22 +199,23 @@ export const StylizedCharacter3D = ({
   const headwear = spec.headwear || 'none';
   const headwearColor = spec.headwearColor || '#E2E8F0';
   const glasses = spec.glasses || 'none';
+  const effectiveHeld = heldItem || 'none';
 
   const eyeBrowRotL = expression === 'angry' ? -0.22 : (expression === 'worried' || expression === 'curious' ? 0.18 : 0.04);
   const eyeBrowRotR = -eyeBrowRotL;
 
   return (
-    <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
+    <group position={effPos} rotation={[0, effRotY, 0]} scale={effScale}>
       {/* Zemin Temas Gölge Halkası (gerçek directional shadow'a ek yumuşak AO) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]} receiveShadow>
         <circleGeometry args={[0.38, 24]} />
         <meshBasicMaterial color="#090D16" transparent opacity={0.28} />
       </mesh>
 
-      {/* Ana İskelet Grubu (nefes/yürüyüş hafif kalkışı) */}
-      <group position={[0, walkLift, 0]}>
+      {/* Ana İskelet Grubu (nefes/yürüyüş/oturuş) */}
+      <group position={[0, walkLift + sitDropY, 0]}>
         {/* SOL BACAK & AYAKKABI (kalça y = 0.72) */}
-        <group position={[-0.135, 0.72, 0]} rotation={[walkSwing, 0, 0]}>
+        <group position={[-0.135, 0.72, 0]} rotation={[lLegRotX, 0, 0]}>
           <mesh position={[0, -0.31, 0]} castShadow receiveShadow>
             <capsuleGeometry args={[0.085, 0.42, 6, 12]} />
             <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
@@ -160,7 +231,7 @@ export const StylizedCharacter3D = ({
         </group>
 
         {/* SAĞ BACAK & AYAKKABI */}
-        <group position={[0.135, 0.72, 0]} rotation={[-walkSwing, 0, 0]}>
+        <group position={[0.135, 0.72, 0]} rotation={[rLegRotX, 0, 0]}>
           <mesh position={[0, -0.31, 0]} castShadow receiveShadow>
             <capsuleGeometry args={[0.085, 0.42, 6, 12]} />
             <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
@@ -187,7 +258,7 @@ export const StylizedCharacter3D = ({
             <meshStandardMaterial color={topColor} roughness={0.58} metalness={0.06} />
           </mesh>
 
-          {/* İç Tişört / Ceket / Hoodie / Kravat Detayı */}
+          {/* İç Tişört / Ceket / Hoodie / Kravat / Mutfak Önlüğü Detayı */}
           {outfit === 'jacket' || outfit === 'suit' || outfit === 'cardigan' ? (
             <group position={[0, 0.30, 0.13]}>
               <mesh position={[0, 0.01, 0.01]} castShadow>
@@ -206,6 +277,25 @@ export const StylizedCharacter3D = ({
                   <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.18} />
                 </mesh>
               ) : null}
+            </group>
+          ) : outfit === 'apron' ? (
+            <group position={[0, 0.12, 0.155]}>
+              <mesh position={[0, 0.06, 0]} castShadow>
+                <boxGeometry args={[0.38, 0.56, 0.04]} />
+                <meshStandardMaterial color="#FEF3C7" roughness={0.8} />
+              </mesh>
+              <mesh position={[0, 0.16, 0.022]} castShadow>
+                <boxGeometry args={[0.22, 0.12, 0.02]} />
+                <meshStandardMaterial color="#F59E0B" roughness={0.75} />
+              </mesh>
+              <mesh position={[-0.12, 0.42, -0.01]}>
+                <boxGeometry args={[0.045, 0.22, 0.03]} />
+                <meshStandardMaterial color="#FEF3C7" roughness={0.8} />
+              </mesh>
+              <mesh position={[0.12, 0.42, -0.01]}>
+                <boxGeometry args={[0.045, 0.22, 0.03]} />
+                <meshStandardMaterial color="#FEF3C7" roughness={0.8} />
+              </mesh>
             </group>
           ) : (
             /* Hoodie ön cep + kapüşon yakası */
@@ -270,6 +360,40 @@ export const StylizedCharacter3D = ({
                 <sphereGeometry args={[0.068, 12, 12]} />
                 <meshStandardMaterial color={skinColor} roughness={0.55} />
               </mesh>
+              {/* ELDE TAŞINAN ÖYKÜ EŞYALARI */}
+              {effectiveHeld === 'briefcase' ? (
+                <group position={[0, -0.40, 0.04]} rotation={[0, Math.PI / 2, 0]}>
+                  <mesh castShadow><boxGeometry args={[0.38, 0.28, 0.11]} /><meshStandardMaterial color="#1E293B" roughness={0.35} /></mesh>
+                  <mesh position={[0, 0.16, 0]}><torusGeometry args={[0.07, 0.016, 6, 14, Math.PI]} /><meshStandardMaterial color="#CBD5E1" metalness={0.8} roughness={0.2} /></mesh>
+                </group>
+              ) : null}
+              {effectiveHeld === 'paper' ? (
+                <mesh position={[0, -0.32, 0.12]} rotation={[0.35, 0, 0]} castShadow>
+                  <boxGeometry args={[0.24, 0.30, 0.02]} /><meshStandardMaterial color="#FFFBEB" roughness={0.7} />
+                </mesh>
+              ) : null}
+              {effectiveHeld === 'ladle' ? (
+                <group position={[0, -0.34, 0.18]} rotation={[1.1, 0, 0]}>
+                  <mesh castShadow><cylinderGeometry args={[0.018, 0.018, 0.48, 8]} /><meshStandardMaterial color="#92400E" roughness={0.75} /></mesh>
+                  <mesh position={[0, -0.26, 0.02]} castShadow><sphereGeometry args={[0.065, 10, 10]} /><meshStandardMaterial color="#78350F" roughness={0.7} /></mesh>
+                </group>
+              ) : null}
+              {effectiveHeld === 'cup' ? (
+                <mesh position={[0, -0.30, 0.08]} castShadow>
+                  <cylinderGeometry args={[0.065, 0.055, 0.13, 12]} /><meshStandardMaterial color="#F8FAFC" roughness={0.35} />
+                </mesh>
+              ) : null}
+              {effectiveHeld === 'lantern' ? (
+                <group position={[0, -0.36, 0.06]}>
+                  <mesh castShadow><cylinderGeometry args={[0.07, 0.07, 0.16, 10]} /><meshStandardMaterial color="#FACC15" emissive="#F59E0B" emissiveIntensity={1.6} /></mesh>
+                  <pointLight color="#FDE047" intensity={1.2} distance={3.2} />
+                </group>
+              ) : null}
+              {effectiveHeld === 'bag' ? (
+                <mesh position={[0, -0.38, 0.02]} castShadow>
+                  <boxGeometry args={[0.24, 0.30, 0.16]} /><meshStandardMaterial color="#D97706" roughness={0.8} />
+                </mesh>
+              ) : null}
             </group>
           </group>
 
@@ -385,10 +509,16 @@ export const StylizedCharacter3D = ({
                     : <boxGeometry args={[0.15, 0.018, 0.02]} />}
                   <meshStandardMaterial color="#0F172A" roughness={0.25} metalness={0.75} />
                 </mesh>
-                {glasses === 'square' ? (
+                {glasses === 'square' || glasses === 'sunglasses' ? (
                   <group position={[-0.11, 0, 0]}>
                     <mesh geometry={geo.glassesLens}>
-                      <meshStandardMaterial color="#E0F2FE" transparent opacity={0.18} roughness={0.05} metalness={0.4} />
+                      <meshStandardMaterial
+                        color={glasses === 'sunglasses' ? '#090D16' : '#E0F2FE'}
+                        transparent
+                        opacity={glasses === 'sunglasses' ? 0.94 : 0.18}
+                        roughness={0.05}
+                        metalness={glasses === 'sunglasses' ? 0.85 : 0.4}
+                      />
                     </mesh>
                     <mesh position={[0, -0.065, 0]}><boxGeometry args={[0.15, 0.016, 0.02]} /><meshStandardMaterial color="#0F172A" metalness={0.75} roughness={0.25} /></mesh>
                     <mesh position={[-0.07, 0, 0]}><boxGeometry args={[0.016, 0.13, 0.02]} /><meshStandardMaterial color="#0F172A" metalness={0.75} roughness={0.25} /></mesh>
@@ -401,10 +531,16 @@ export const StylizedCharacter3D = ({
                     : <boxGeometry args={[0.15, 0.018, 0.02]} />}
                   <meshStandardMaterial color="#0F172A" roughness={0.25} metalness={0.75} />
                 </mesh>
-                {glasses === 'square' ? (
+                {glasses === 'square' || glasses === 'sunglasses' ? (
                   <group position={[0.11, 0, 0]}>
                     <mesh geometry={geo.glassesLens}>
-                      <meshStandardMaterial color="#E0F2FE" transparent opacity={0.18} roughness={0.05} metalness={0.4} />
+                      <meshStandardMaterial
+                        color={glasses === 'sunglasses' ? '#090D16' : '#E0F2FE'}
+                        transparent
+                        opacity={glasses === 'sunglasses' ? 0.94 : 0.18}
+                        roughness={0.05}
+                        metalness={glasses === 'sunglasses' ? 0.85 : 0.4}
+                      />
                     </mesh>
                     <mesh position={[0, -0.065, 0]}><boxGeometry args={[0.15, 0.016, 0.02]} /><meshStandardMaterial color="#0F172A" metalness={0.75} roughness={0.25} /></mesh>
                     <mesh position={[-0.07, 0, 0]}><boxGeometry args={[0.016, 0.13, 0.02]} /><meshStandardMaterial color="#0F172A" metalness={0.75} roughness={0.25} /></mesh>
@@ -419,7 +555,7 @@ export const StylizedCharacter3D = ({
             ) : null}
 
             {/* 3D SAÇ STİLLERİ */}
-            {hairStyle !== 'none' ? (
+            {hairStyle !== 'none' && headwear !== 'headscarf' ? (
               <group>
                 <mesh geometry={geo.hairTop} position={[0, 0.21, -0.02]} castShadow>
                   <meshStandardMaterial color={hairColor} roughness={0.72} />
@@ -500,6 +636,26 @@ export const StylizedCharacter3D = ({
                 <mesh position={[0, -0.05, 0.28]} rotation={[0.12, 0, 0]} castShadow>
                   <boxGeometry args={[0.42, 0.035, 0.26]} />
                   <meshStandardMaterial color={headwearColor} roughness={0.68} />
+                </mesh>
+              </group>
+            ) : null}
+            {headwear === 'headscarf' ? (
+              <group position={[0, 0.06, -0.02]}>
+                <mesh position={[0, 0.16, 0]} scale={[1.14, 0.78, 1.14]} castShadow>
+                  <sphereGeometry args={[0.31, 16, 12]} />
+                  <meshStandardMaterial color={headwearColor || '#FB7185'} roughness={0.78} />
+                </mesh>
+                <mesh position={[-0.27, -0.06, 0]} castShadow>
+                  <boxGeometry args={[0.11, 0.40, 0.36]} />
+                  <meshStandardMaterial color={headwearColor || '#FB7185'} roughness={0.78} />
+                </mesh>
+                <mesh position={[0.27, -0.06, 0]} castShadow>
+                  <boxGeometry args={[0.11, 0.40, 0.36]} />
+                  <meshStandardMaterial color={headwearColor || '#FB7185'} roughness={0.78} />
+                </mesh>
+                <mesh position={[0, -0.06, -0.22]} castShadow>
+                  <boxGeometry args={[0.58, 0.44, 0.15]} />
+                  <meshStandardMaterial color={headwearColor || '#FB7185'} roughness={0.78} />
                 </mesh>
               </group>
             ) : null}

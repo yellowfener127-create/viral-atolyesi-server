@@ -228,14 +228,27 @@ export const World3DVideo = (props) => {
   const t = localFrame / Math.max(1, fps);
   const isSpeakingNow = words.length === 0 || words.some((w) => t >= ((Number(w.start) || 0) - 0.04) && t <= ((Number(w.end) || 0) + 0.06));
 
-  const actors = Array.isArray(activeScene.actors) ? activeScene.actors : [];
+  const actors = (Array.isArray(activeScene.actors) ? activeScene.actors : []).slice(0, 4);
   const leadActor = actors[0] || { position: [0, 0, 0.3] };
   const leadPos = Array.isArray(leadActor.position) ? leadActor.position : [0, 0, 0.3];
+  const scenePropsList = (Array.isArray(activeScene.props) ? activeScene.props : []).slice(0, 6);
   const heroProp = activeScene.heroProp || null;
-  const propPos = (heroProp && Array.isArray(heroProp.position)) ? heroProp.position : [0.55, 1.8, -0.2];
-  const customSpec = heroProp && heroProp.customKey
-    ? customBlueprints[heroProp.customKey]
-    : (heroProp && heroProp.customSpec ? heroProp.customSpec : null);
+  const allPropsToRender = scenePropsList.length
+    ? scenePropsList
+    : (heroProp && (heroProp.id || heroProp.customSpec) ? [heroProp] : []);
+  const primaryProp = allPropsToRender[0] || heroProp || null;
+  const propPos = (primaryProp && Array.isArray(primaryProp.position)) ? primaryProp.position : [0.55, 1.8, -0.2];
+
+  const actorXs = actors.map((a) => (Array.isArray(a.position) ? Number(a.position[0]) || 0 : 0));
+  const propXs = allPropsToRender.map((pr) => (Array.isArray(pr.position) ? Number(pr.position[0]) || 0 : 0));
+  const allXs = actorXs.concat(propXs);
+  const minX = allXs.length ? Math.min(...allXs) : -0.6;
+  const maxX = allXs.length ? Math.max(...allXs) : 0.6;
+  const stageCenter = (minX + maxX) * 0.5;
+  const stageSpan = Math.max(1.2, maxX - minX);
+  const hasLargeProp = allPropsToRender.some((pr) => (
+    pr.id === 'luxury_sedan_3d' || pr.id === 'old_rusty_car_3d' || pr.id === 'horse_3d' || pr.id === 'dining_table_set_3d'
+  ));
 
   const camSpec = activeScene.camera || {};
   const worldBounds = WORLD_BOUNDS_MAP[activeScene.worldId] || WORLD_BOUNDS_MAP.office_boardroom_3d;
@@ -271,6 +284,9 @@ export const World3DVideo = (props) => {
           portalTarget={activeScene.portalTarget || [leadPos[0], 1.72, leadPos[2]]}
           actorFocus={[leadPos[0], 1.38, leadPos[2]]}
           propFocus={propPos}
+          stageCenter={stageCenter}
+          stageSpan={stageSpan}
+          hasLargeProp={hasLargeProp}
           worldBounds={worldBounds}
           localFrame={localFrame}
           durationFrames={durF}
@@ -295,33 +311,52 @@ export const World3DVideo = (props) => {
               isHost={isHost}
               character={customChar}
               position={act.position || [0, 0, 0.3]}
+              moveTo={act.moveTo || null}
+              moveWindow={act.moveWindow || [0, 0.55]}
               rotationY={Number(act.rotationY) || 0}
+              toRotationY={act.toRotationY != null ? Number(act.toRotationY) : null}
               headTurnY={Number(act.headTurnY) || 0}
               scale={Number(act.scale) || 1.0}
               frame={localFrame}
               fps={fps}
+              durationFrames={durF}
               pose={act.pose || 'neutral'}
               expression={act.expression || 'neutral'}
               talking={act.talking !== false && act.speaks !== false && isSpeakingNow}
               walk={Boolean(act.walk)}
+              heldItem={act.heldItem || 'none'}
+              ageRole={act.ageRole || null}
               phoneText={act.phoneText || '+$5,000,000'}
             />
           );
         })}
 
-        {heroProp && (heroProp.id || customSpec) ? (
-          <HeroProp3D
-            propId={heroProp.id || 'lightbulb_glow'}
-            customSpec={customSpec}
-            label={heroProp.label || ''}
-            subtitle={heroProp.subtitle || ''}
-            accentColor={heroProp.accentColor || '#FACC15'}
-            position={propPos}
-            scale={Number(heroProp.scale) || 1.0}
-            frame={localFrame}
-            fps={fps}
-          />
-        ) : null}
+        {allPropsToRender.map((rp, idx) => {
+          const rpCustom = rp.customKey
+            ? customBlueprints[rp.customKey]
+            : (rp.customSpec || null);
+          if (!rp.id && !rpCustom) return null;
+          return (
+            <HeroProp3D
+              key={`prop-${idx}-${rp.id || rp.customKey || 'x'}`}
+              propId={rp.id || 'lightbulb_glow'}
+              customSpec={rpCustom}
+              label={rp.label || ''}
+              subtitle={rp.subtitle || ''}
+              accentColor={rp.accentColor || '#FACC15'}
+              position={rp.position || [0.55, 1.8, -0.2]}
+              moveTo={rp.moveTo || null}
+              moveWindow={rp.moveWindow || [0, 0.6]}
+              rotationY={Number(rp.rotationY) || 0}
+              animAction={rp.animAction || 'none'}
+              placement={rp.placement || 'floating'}
+              scale={Number(rp.scale) || 1.0}
+              frame={localFrame}
+              fps={fps}
+              durationFrames={durF}
+            />
+          );
+        })}
       </ThreeCanvas>
 
       {/* Portal Dalış Geçiş Parlaması */}

@@ -9,10 +9,10 @@ const world3dCatalog = require('../world3d-catalog');
 const world3dDirector = require('../world3d-director');
 const autonomousCoder = require('../autonomous-story-coder');
 
-test('world3d-catalog exposes Phase 2 25 3D worlds, 60 props, camera moves, and portal transitions', () => {
+test('world3d-catalog exposes Phase 3 29 3D worlds, 70 props, camera moves, and portal transitions', () => {
   const cat = world3dCatalog.getCatalog();
-  assert.equal(cat.worlds.length, 25);
-  assert.equal(cat.props.length, 60);
+  assert.equal(cat.worlds.length, 29);
+  assert.equal(cat.props.length, 70);
   assert.equal(cat.cameraMoves.length, 12);
   assert.equal(cat.portalTransitions.length, 5);
 
@@ -82,8 +82,8 @@ test('saveCustomBlueprint, loadCustomBlueprint, deleteCustomBlueprint, listGlbMo
     assert.equal(glbs[0].id, 'custom_rocket');
 
     const summary = world3dCatalog.buildCatalogSummaryForPrompt({ blueprintsDir: dir, modelsDir });
-    assert.equal(summary.worlds.length, 25);
-    assert.equal(summary.props.length, 60);
+    assert.equal(summary.worlds.length, 29);
+    assert.equal(summary.props.length, 70);
     assert.equal(summary.cameraMoves.length, 12);
     assert.ok(summary.savedCustomBlueprints.some((s) => s.startsWith('viking_helmet_3d')));
     assert.ok(summary.glbModels.some((s) => s.startsWith('custom_rocket')));
@@ -139,13 +139,58 @@ test('sanitizeWorld3DPlan deduplicates adjacent worlds, enforces money_rain lock
   const moneyPlan = world3dDirector.sanitizeWorld3DPlan(
     { scenes: [{ sceneIndex: 0, worldId: 'luxury_mansion_3d', vfx: 'money_rain', heroProp: { id: 'cash_stack_3d' } }] },
     {
-      topic: 'What if $5 million landed in your bank account?',
-      timedScenes: [{ startFrame: 0, durationFrames: 90, spokenText: 'Five million dollars landed at 7 AM.', words: [] }],
+      topic: 'What if money rain fell from the sky at 7 AM?',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, spokenText: 'Money rain poured over five million dollars at 7 AM.', words: [] }],
       nicheId: 'whatif',
       hostAccount: 'COSMOS'
     }
   );
   assert.equal(moneyPlan.scenes[0].vfx, 'money_rain');
+});
+
+test('sanitizeWorld3DPlan choreographs literal multi-character story scenes and keeps heavy props grounded at y=0', () => {
+  const storyScenes = [
+    { startFrame: 0, durationFrames: 90, text: 'Your mom smiles by the doorway as your dad places a black briefcase on the dining table.', words: [] },
+    { startFrame: 90, durationFrames: 90, text: 'Outside your apartment door, two suited bodyguards open a gleaming luxury car for your dad.', words: [] },
+    { startFrame: 180, durationFrames: 90, text: 'A traveler rides his horse along the village road toward a cottage.', words: [] },
+    { startFrame: 270, durationFrames: 90, text: 'Inside beside the crackling fireplace, an elder aunt is cooking stew in a pot.', words: [] }
+  ];
+
+  // Test even if raw Gemini tries to float a luxury car at y=2.5 or trigger money_rain on billionaire mention
+  const messy = {
+    scenes: [
+      { sceneIndex: 0, vfx: 'money_rain' },
+      { sceneIndex: 1, worldId: 'apartment_curb_3d', props: [{ id: 'luxury_sedan_3d', position: [0, 2.5, 0] }] }
+    ]
+  };
+  const plan = world3dDirector.sanitizeWorld3DPlan(messy, {
+    topic: 'What if your dad was a secret billionaire?',
+    timedScenes: storyScenes,
+    nicheId: 'whatif',
+    hostAccount: 'COSMOS'
+  });
+
+  assert.equal(plan.scenes[0].vfx === 'money_rain', false, 'money_rain blocked unless cash literally rains');
+  assert.equal(plan.scenes[0].worldId, 'dining_room_3d');
+  assert.ok(plan.scenes[0].actors.some((a) => a.castId === 'DAD' && a.pose === 'place_on_table'));
+  assert.ok(plan.scenes[0].actors.some((a) => a.castId === 'MOM'));
+  assert.ok(plan.scenes[0].props.some((p) => p.id === 'dining_table_set_3d' && p.position[1] === 0));
+  assert.ok(plan.scenes[0].props.some((p) => p.id === 'black_briefcase_3d' && p.placement === 'tabletop'));
+
+  assert.equal(plan.scenes[1].worldId, 'apartment_curb_3d');
+  assert.equal(plan.scenes[1].actors.length, 4);
+  const sedan = plan.scenes[1].props.find((p) => p.id === 'luxury_sedan_3d');
+  assert.ok(sedan, 'luxury_sedan_3d present');
+  assert.equal(sedan.position[1], 0, 'luxury_sedan_3d must never float in the sky');
+
+  assert.equal(plan.scenes[2].worldId, 'village_path_exterior_3d');
+  const horse = plan.scenes[2].props.find((p) => p.id === 'horse_3d');
+  assert.ok(horse && horse.position[1] === 0, 'horse_3d must stand cleanly at y=0');
+
+  assert.equal(plan.scenes[3].worldId, 'cottage_fireplace_3d');
+  assert.ok(plan.scenes[3].actors.some((a) => a.castId === 'ELDER_AUNT' && a.pose === 'stir_pot' && a.heldItem === 'ladle'));
+  assert.ok(plan.scenes[3].props.some((p) => p.id === 'fireplace_hearth_3d' && p.position[1] === 0));
+  assert.ok(plan.scenes[3].props.some((p) => p.id === 'cooking_pot_stove_3d' && p.position[1] === 0));
 });
 
 test('autonomous-story-coder model cooldown prioritizes gemini-3-flash-preview and avoids 503 cooled models', () => {

@@ -74,24 +74,59 @@ export const HeroProp3D = ({
   subtitle = '',
   accentColor = '#FACC15',
   position = [0, 1.85, 0],
+  moveTo = null,
+  moveWindow = [0, 0.6],
+  rotationY = 0,
+  animAction = 'none',
+  placement = 'floating',
   scale = 1,
   frame = 0,
-  fps = 30
+  fps = 30,
+  durationFrames = 90
 }) => {
+  const f = Math.max(0, Number(frame) || 0);
+  const durF = Math.max(15, Number(durationFrames) || 90);
+  const t = f / Math.max(1, Number(fps) || 30);
+
+  const prog = f / durF;
+  const mw0 = Array.isArray(moveWindow) ? Math.max(0, Math.min(0.95, Number(moveWindow[0]) || 0)) : 0;
+  const mw1 = Array.isArray(moveWindow) ? Math.max(mw0 + 0.05, Math.min(1, Number(moveWindow[1]) || 0.6)) : 0.6;
+  const hasMove = Array.isArray(moveTo) && moveTo.length >= 3;
+  const rawMoveT = hasMove ? Math.max(0, Math.min(1, (prog - mw0) / (mw1 - mw0))) : 0;
+  const smoothMoveT = rawMoveT < 0.5
+    ? 4 * rawMoveT * rawMoveT * rawMoveT
+    : 1 - Math.pow(-2 * rawMoveT + 2, 3) / 2;
+  const arcLift = (hasMove && placement === 'tabletop') ? Math.sin(smoothMoveT * Math.PI) * 0.14 : 0;
+  const effPos = hasMove
+    ? [
+        (Number(position[0]) || 0) + ((Number(moveTo[0]) || 0) - (Number(position[0]) || 0)) * smoothMoveT,
+        (Number(position[1]) || 0) + ((Number(moveTo[1]) || 0) - (Number(position[1]) || 0)) * smoothMoveT + arcLift,
+        (Number(position[2]) || 0) + ((Number(moveTo[2]) || 0) - (Number(position[2]) || 0)) * smoothMoveT
+      ]
+    : position;
+
   if (propId === 'custom' && customSpec) {
-    return <CustomBlueprintProp3D spec={customSpec} position={position} scale={scale} frame={frame} fps={fps} />;
+    return <CustomBlueprintProp3D spec={customSpec} position={effPos} scale={scale} frame={frame} fps={fps} />;
   }
 
-  const t = Math.max(0, Number(frame) || 0) / Math.max(1, Number(fps) || 30);
   const pop = easeOutBack(Math.min(1, t / 0.4));
-  const bob = Math.sin(t * 2.5) * 0.06;
-  const sc = scale * (0.45 + 0.55 * pop);
+  const bob = placement === 'floating' ? Math.sin(t * 2.5) * 0.06 : 0;
+  const sc = placement === 'ground' ? scale : scale * (0.45 + 0.55 * pop);
 
   const brickTex = useMemo(() => (propId === 'defense_brick_wall' || propId === 'great_wall_section_3d' ? getBrickWallTexture('#DC2626', '#E2E8F0', 2, 1) : null), [propId]);
   const stoneBrickTex = useMemo(() => (propId === 'great_wall_section_3d' ? getBrickWallTexture('#94A3B8', '#64748B', 2, 1) : null), [propId]);
   const cityTowerTex = useMemo(() => (propId === 'lightning_rod_tower' ? getBrickWallTexture('#334155', '#60A5FA', 2, 4) : null), [propId]);
   const phoneTex = useMemo(() => {
-    if (propId !== 'smartphone_alert' && propId !== 'hospital_monitor_3d') return null;
+    if (propId !== 'smartphone_alert' && propId !== 'hospital_monitor_3d' && propId !== 'bank_deeds_papers_3d') return null;
+    if (propId === 'bank_deeds_papers_3d') {
+      return getScreenDisplayTexture({
+        badge: 'PROPERTY DEED & BANK',
+        title: label || '$1,400,000,000',
+        subtitle: subtitle || 'VERIFIED TRUST · FULL OWNERSHIP',
+        bgColor: '#FEF3C7',
+        accentColor: '#B45309'
+      });
+    }
     return getScreenDisplayTexture({
       badge: propId === 'hospital_monitor_3d' ? 'VITALS' : 'ALERT',
       title: label || (propId === 'hospital_monitor_3d' ? '98 BPM' : '+$5,000,000'),
@@ -102,7 +137,7 @@ export const HeroProp3D = ({
   }, [propId, label, subtitle, accentColor]);
 
   const roundedShieldGeo = useMemo(() => (propId === 'shield_metallic' ? new RoundedBoxGeometry(0.92, 1.08, 0.16, 4, 0.12) : null), [propId]);
-  const p = [position[0], position[1] + bob, position[2]];
+  const p = [effPos[0], effPos[1] + bob, effPos[2]];
 
   /* ---- FAZ 1: 15 ÇEKİRDEK PROP ---- */
   if (propId === 'defense_brick_wall') {
@@ -251,10 +286,11 @@ export const HeroProp3D = ({
   if (propId === 'heart_pulsing_3d') {
     const beat = 1 + Math.pow(Math.max(0, Math.sin(t * 6.5)), 4) * 0.16;
     return (
-      <group position={p} rotation={[0, t * 0.5, 0]} scale={sc * beat}>
-        <mesh position={[-0.16, 0.12, 0]} castShadow><sphereGeometry args={[0.25, 16, 16]} /><meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} /></mesh>
-        <mesh position={[0.16, 0.12, 0]} castShadow><sphereGeometry args={[0.25, 16, 16]} /><meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} /></mesh>
-        <mesh position={[0, -0.14, 0]} rotation={[Math.PI, 0, 0]} castShadow><coneGeometry args={[0.36, 0.52, 16]} /><meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} /></mesh>
+      <group position={p} rotation={[0, Math.sin(t * 0.8) * 0.25, 0]} scale={sc * beat}>
+        <mesh position={[-0.17, 0.12, 0]} castShadow><sphereGeometry args={[0.24, 18, 16]} /><meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} /></mesh>
+        <mesh position={[0.17, 0.12, 0]} castShadow><sphereGeometry args={[0.24, 18, 16]} /><meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} /></mesh>
+        <mesh position={[0, 0.04, 0]} scale={[1.15, 0.85, 0.9]} castShadow><sphereGeometry args={[0.24, 16, 14]} /><meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} /></mesh>
+        <mesh position={[0, -0.14, 0]} rotation={[Math.PI, 0, 0]} scale={[1, 1, 0.62]} castShadow><coneGeometry args={[0.37, 0.44, 20]} /><meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} /></mesh>
       </group>
     );
   }
@@ -648,6 +684,259 @@ export const HeroProp3D = ({
       </group>
     );
   }
+  /* ---- FAZ 3: 10 YENİ YERLEŞİK HİKÂYE & AKSİYON PROPU (SAHNE EYLEMLERİ İÇİN) ---- */
+  if (propId === 'dining_table_set_3d') {
+    return (
+      <group position={effPos} rotation={[0, rotationY, 0]} scale={scale}>
+        {/* Yemek Masası Tablası (y = 0.86) */}
+        <mesh position={[0, 0.82, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.15, 0.08, 1.15]} />
+          <meshStandardMaterial color="#92400E" roughness={0.55} />
+        </mesh>
+        {[[-0.92, -0.45], [0.92, -0.45], [-0.92, 0.45], [0.92, 0.45]].map(([lx, lz], i) => (
+          <mesh key={i} position={[lx, 0.40, lz]} castShadow>
+            <boxGeometry args={[0.10, 0.80, 0.10]} />
+            <meshStandardMaterial color="#78350F" roughness={0.65} />
+          </mesh>
+        ))}
+        {/* Tabaklar + Masa Lambası */}
+        {[-0.55, 0.55].map((px, i) => (
+          <mesh key={i} position={[px, 0.87, 0.18]} castShadow>
+            <cylinderGeometry args={[0.18, 0.16, 0.03, 16]} />
+            <meshStandardMaterial color="#F8FAFC" roughness={0.3} />
+          </mesh>
+        ))}
+        {/* İki Sandalye */}
+        {[-1.32, 1.32].map((cx, i) => (
+          <group key={i} position={[cx, 0, 0]}>
+            <mesh position={[0, 0.45, 0]} castShadow><boxGeometry args={[0.45, 0.06, 0.45]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
+            <mesh position={[cx < 0 ? -0.19 : 0.19, 0.72, 0]} castShadow><boxGeometry args={[0.06, 0.54, 0.44]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
+            <mesh position={[0, 0.22, 0]} castShadow><boxGeometry args={[0.38, 0.44, 0.38]} /><meshStandardMaterial color="#451A03" roughness={0.75} /></mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
+  if (propId === 'black_briefcase_3d') {
+    const lidAngle = animAction === 'open_lid' ? -Math.min(1.65, t * 2.4) : 0;
+    return (
+      <group position={p} rotation={[0, rotationY, 0]} scale={sc}>
+        {/* Alt Kasa */}
+        <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.68, 0.12, 0.46]} />
+          <meshStandardMaterial color="#0F172A" roughness={0.35} metalness={0.25} />
+        </mesh>
+        {/* İçi Parlayan Belgeler */}
+        {animAction === 'open_lid' ? (
+          <mesh position={[0, 0.145, 0]}>
+            <boxGeometry args={[0.56, 0.03, 0.36]} />
+            <meshStandardMaterial color="#FEF3C7" emissive="#FDE047" emissiveIntensity={0.45} />
+          </mesh>
+        ) : null}
+        {/* Menteşeli Üst Kapak */}
+        <group position={[0, 0.14, -0.22]} rotation={[lidAngle, 0, 0]}>
+          <mesh position={[0, 0.04, 0.22]} castShadow>
+            <boxGeometry args={[0.68, 0.07, 0.46]} />
+            <meshStandardMaterial color="#1E293B" roughness={0.32} metalness={0.3} />
+          </mesh>
+          {/* Altın Kilitler */}
+          {[-0.2, 0.2].map((kx, i) => (
+            <mesh key={i} position={[kx, 0.04, 0.455]}>
+              <boxGeometry args={[0.07, 0.05, 0.025]} />
+              <meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} />
+            </mesh>
+          ))}
+        </group>
+        {/* Çanta Sapı */}
+        <mesh position={[0, 0.10, 0.27]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.09, 0.02, 8, 16, Math.PI]} />
+          <meshStandardMaterial color="#94A3B8" metalness={0.85} roughness={0.2} />
+        </mesh>
+      </group>
+    );
+  }
+  if (propId === 'bank_deeds_papers_3d') {
+    const slideX = animAction === 'slide_out' ? Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.5) * 0.22 : 0;
+    return (
+      <group position={[p[0] + slideX, p[1], p[2]]} rotation={[0, rotationY, 0]} scale={sc}>
+        <mesh position={[0, 0.03, 0]} castShadow><boxGeometry args={[0.64, 0.04, 0.48]} /><meshStandardMaterial color="#FDE68A" roughness={0.75} /></mesh>
+        <mesh position={[0.04, 0.06, 0.02]} rotation={[-Math.PI / 2, 0, -0.08]}>
+          <planeGeometry args={[0.56, 0.42]} />
+          <meshBasicMaterial map={phoneTex} />
+        </mesh>
+        <mesh position={[0.20, 0.07, 0.12]}>
+          <cylinderGeometry args={[0.055, 0.055, 0.02, 16]} />
+          <meshStandardMaterial color="#DC2626" roughness={0.35} />
+        </mesh>
+      </group>
+    );
+  }
+  if (propId === 'luxury_sedan_3d' || propId === 'old_rusty_car_3d') {
+    const isLux = propId === 'luxury_sedan_3d';
+    const bodyCol = isLux ? '#0F172A' : '#4B6B68';
+    const roofCol = isLux ? '#1E293B' : '#57534E';
+    const doorSwing = (isLux && animAction === 'door_open') ? Math.min(0.95, t * 1.9) : 0;
+    const tiltZ = isLux ? 0 : -0.035;
+    return (
+      <group position={effPos} rotation={[0, rotationY, tiltZ]} scale={scale}>
+        {/* Alt Şasi Gövdesi */}
+        <mesh position={[0, 0.46, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.55, 0.48, 1.18]} />
+          <meshStandardMaterial color={bodyCol} metalness={isLux ? 0.78 : 0.2} roughness={isLux ? 0.18 : 0.85} />
+        </mesh>
+        {/* Kabin + Tavan */}
+        <mesh position={[-0.12, 0.86, 0]} castShadow>
+          <boxGeometry args={[1.38, 0.42, 1.04]} />
+          <meshStandardMaterial color={roofCol} metalness={isLux ? 0.75 : 0.2} roughness={isLux ? 0.2 : 0.8} />
+        </mesh>
+        {/* Ön ve Yan Camlar */}
+        <mesh position={[-0.12, 0.86, 0]}><boxGeometry args={[1.41, 0.29, 1.06]} /><meshStandardMaterial color={isLux ? '#38BDF8' : '#94A3B8'} metalness={0.5} roughness={0.12} opacity={0.85} transparent /></mesh>
+        {/* Açılan Arka Yolcu Kapısı (Sağ/Ön Yüz) */}
+        {isLux ? (
+          <group position={[-0.45, 0.48, 0.60]} rotation={[0, -doorSwing, 0]}>
+            <mesh position={[0.35, 0, 0]} castShadow>
+              <boxGeometry args={[0.72, 0.44, 0.06]} />
+              <meshStandardMaterial color="#1E293B" metalness={0.78} roughness={0.18} />
+            </mesh>
+            <mesh position={[0.58, 0.06, 0.04]}><boxGeometry args={[0.14, 0.04, 0.02]} /><meshStandardMaterial color="#E2E8F0" metalness={0.9} /></mesh>
+          </group>
+        ) : null}
+        {/* Farlar & Krom Şerit */}
+        <mesh position={[0, 0.68, 0.60]}><boxGeometry args={[2.56, 0.055, 0.02]} /><meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.18} /></mesh>
+        <mesh position={[0, 0.68, -0.60]}><boxGeometry args={[2.56, 0.055, 0.02]} /><meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.18} /></mesh>
+        {[-0.36, 0.36].map((fz, i) => (
+          <mesh key={i} position={[1.28, 0.48, fz]}>
+            <boxGeometry args={[0.04, 0.14, 0.24]} />
+            <meshStandardMaterial color={isLux ? '#E0F2FE' : '#FDE047'} emissive={isLux ? '#BAE6FD' : '#FACC15'} emissiveIntensity={isLux ? 1.8 : 0.7} />
+          </mesh>
+        ))}
+        {/* 4 Tekerlek + Jantlar */}
+        {[[-0.78, -0.58], [0.78, -0.58], [-0.78, 0.58], [0.78, 0.58]].map(([wx, wz], i) => (
+          <group key={i} position={[wx, 0.24, wz]}>
+            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.24, 0.24, 0.18, 18]} /><meshStandardMaterial color="#090D16" roughness={0.85} /></mesh>
+            <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.13, 0.13, 0.19, 12]} /><meshStandardMaterial color={isLux ? '#E2E8F0' : '#78716C'} metalness={0.8} roughness={0.25} /></mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
+  if (propId === 'horse_3d') {
+    const isTrotting = animAction === 'trot_in' || animAction === 'trot';
+    const legSwing = isTrotting ? Math.sin(t * 9.5) * 0.42 : Math.sin(t * 2.2) * 0.06;
+    const bobH = isTrotting ? Math.abs(Math.cos(t * 9.5)) * 0.06 : Math.sin(t * 2.2) * 0.02;
+    return (
+      <group position={[effPos[0], effPos[1] + bobH, effPos[2]]} rotation={[0, rotationY, 0]} scale={scale}>
+        {/* Gövde */}
+        <mesh position={[0, 1.05, 0]} scale={[1.65, 0.85, 0.85]} castShadow receiveShadow>
+          <capsuleGeometry args={[0.32, 0.65, 8, 14]} />
+          <meshStandardMaterial color="#78350F" roughness={0.72} />
+        </mesh>
+        {/* Eyer */}
+        <mesh position={[0, 1.32, 0]} castShadow><boxGeometry args={[0.48, 0.14, 0.56]} /><meshStandardMaterial color="#451A03" roughness={0.65} /></mesh>
+        {/* Boyun & Baş */}
+        <group position={[0.62, 1.36, 0]} rotation={[0, 0, -0.45 + Math.sin(t * 2.5) * 0.06]}>
+          <mesh position={[0, 0.25, 0]} castShadow><capsuleGeometry args={[0.18, 0.44, 6, 12]} /><meshStandardMaterial color="#78350F" roughness={0.72} /></mesh>
+          {/* Yele */}
+          <mesh position={[-0.14, 0.28, 0]}><boxGeometry args={[0.10, 0.50, 0.08]} /><meshStandardMaterial color="#1C1917" roughness={0.85} /></mesh>
+          {/* Kafa + Burun */}
+          <mesh position={[0.16, 0.52, 0]} rotation={[0, 0, -0.75]} castShadow><boxGeometry args={[0.24, 0.44, 0.22]} /><meshStandardMaterial color="#92400E" roughness={0.72} /></mesh>
+          {[-0.08, 0.08].map((ez, i) => (
+            <mesh key={i} position={[0.04, 0.66, ez]}><coneGeometry args={[0.045, 0.14, 8]} /><meshStandardMaterial color="#78350F" roughness={0.72} /></mesh>
+          ))}
+        </group>
+        {/* Kuyruk */}
+        <mesh position={[-0.78, 1.05, 0]} rotation={[0, 0, 0.55 + Math.sin(t * 4) * 0.15]} castShadow>
+          <capsuleGeometry args={[0.08, 0.48, 6, 10]} /><meshStandardMaterial color="#1C1917" roughness={0.85} />
+        </mesh>
+        {/* 4 Bacak */}
+        {[[-0.45, -0.18, legSwing], [-0.45, 0.18, -legSwing], [0.45, -0.18, -legSwing], [0.45, 0.18, legSwing]].map(([lx, lz, rot], i) => (
+          <group key={i} position={[lx, 0.88, lz]} rotation={[0, 0, rot]}>
+            <mesh position={[0, -0.42, 0]} castShadow><cylinderGeometry args={[0.075, 0.06, 0.82, 10]} /><meshStandardMaterial color="#78350F" roughness={0.75} /></mesh>
+            <mesh position={[0, -0.84, 0]}><cylinderGeometry args={[0.07, 0.075, 0.09, 10]} /><meshStandardMaterial color="#1C1917" roughness={0.6} /></mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
+  if (propId === 'fireplace_hearth_3d') {
+    const flick = 1 + Math.sin(t * 16) * 0.14;
+    return (
+      <group position={effPos} rotation={[0, rotationY, 0]} scale={scale}>
+        {/* Taş Şömine Gövdesi */}
+        <mesh position={[0, 1.45, -0.1]} castShadow receiveShadow><boxGeometry args={[1.65, 2.9, 0.65]} /><meshStandardMaterial color="#64748B" roughness={0.88} /></mesh>
+        {/* Ahşap Şömine Rafı */}
+        <mesh position={[0, 1.28, 0.25]} castShadow><boxGeometry args={[1.82, 0.12, 0.34]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
+        {/* Ateş Ocağı Boşluğu + Odunlar */}
+        <mesh position={[0, 0.58, 0.12]}><boxGeometry args={[1.05, 0.96, 0.32]} /><meshStandardMaterial color="#0F172A" roughness={0.95} /></mesh>
+        {[-0.18, 0.16].map((ox, i) => (
+          <mesh key={i} position={[ox, 0.22, 0.18]} rotation={[0, i ? 0.35 : -0.35, Math.PI / 2]}><cylinderGeometry args={[0.07, 0.07, 0.56, 8]} /><meshStandardMaterial color="#451A03" roughness={0.9} /></mesh>
+        ))}
+        {/* Dans Eden Alevler + Sıcak Işık */}
+        <mesh position={[0, 0.45, 0.18]} scale={[1, flick, 1]}><coneGeometry args={[0.24, 0.54, 12]} /><meshStandardMaterial color="#F97316" emissive="#EA580C" emissiveIntensity={1.8} /></mesh>
+        <mesh position={[-0.12, 0.40, 0.20]} scale={[1, 1.15 - (flick - 1), 1]}><coneGeometry args={[0.14, 0.38, 10]} /><meshStandardMaterial color="#FACC15" emissive="#FDE047" emissiveIntensity={2.2} /></mesh>
+        <pointLight position={[0, 0.72, 0.85]} color="#FB923C" intensity={2.4 * flick} distance={5.5} />
+      </group>
+    );
+  }
+  if (propId === 'cooking_pot_stove_3d') {
+    return (
+      <group position={effPos} rotation={[0, rotationY, 0]} scale={scale}>
+        {/* Mutfak Tezgahı / Ocak */}
+        <mesh position={[0, 0.45, 0]} castShadow receiveShadow><boxGeometry args={[1.18, 0.90, 0.76]} /><meshStandardMaterial color="#92400E" roughness={0.75} /></mesh>
+        <mesh position={[0, 0.92, 0]} castShadow><boxGeometry args={[1.24, 0.08, 0.82]} /><meshStandardMaterial color="#CBD5E1" roughness={0.45} /></mesh>
+        {/* Sıcak Ocak Halkası */}
+        <mesh position={[0, 0.97, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.26, 0.025, 8, 22]} /><meshStandardMaterial color="#EF4444" emissive="#DC2626" emissiveIntensity={1.5} /></mesh>
+        {/* Büyük Tencere & İçinde Çorba/Yemek */}
+        <mesh position={[0, 1.16, 0]} castShadow><cylinderGeometry args={[0.28, 0.25, 0.36, 18]} /><meshStandardMaterial color="#334155" metalness={0.65} roughness={0.32} /></mesh>
+        <mesh position={[0, 1.32, 0]}><cylinderGeometry args={[0.25, 0.25, 0.03, 16]} /><meshStandardMaterial color="#F59E0B" roughness={0.25} /></mesh>
+        {/* Yükselen Buhar Halkaları */}
+        {[0, 1, 2].map((i) => {
+          const lift = ((t * 0.65 + i * 0.33) % 1);
+          return (
+            <mesh key={i} position={[Math.sin(t * 2 + i) * 0.05, 1.42 + lift * 0.55, 0]}>
+              <sphereGeometry args={[0.08 + lift * 0.05, 8, 8]} />
+              <meshStandardMaterial color="#FFFFFF" transparent opacity={0.45 * (1 - lift)} />
+            </mesh>
+          );
+        })}
+      </group>
+    );
+  }
+  if (propId === 'wooden_doorway_3d') {
+    const openAng = animAction === 'door_open' ? Math.min(1.15, t * 1.8) : 0.45;
+    return (
+      <group position={effPos} rotation={[0, rotationY, 0]} scale={scale}>
+        {/* Kapı Kasası */}
+        <mesh position={[-0.58, 1.25, 0]} castShadow><boxGeometry args={[0.14, 2.5, 0.24]} /><meshStandardMaterial color="#78350F" roughness={0.75} /></mesh>
+        <mesh position={[0.58, 1.25, 0]} castShadow><boxGeometry args={[0.14, 2.5, 0.24]} /><meshStandardMaterial color="#78350F" roughness={0.75} /></mesh>
+        <mesh position={[0, 2.52, 0]} castShadow><boxGeometry args={[1.30, 0.16, 0.26]} /><meshStandardMaterial color="#78350F" roughness={0.75} /></mesh>
+        {/* Menteşeli Ahşap Kapı Kanadı */}
+        <group position={[-0.50, 1.22, 0]} rotation={[0, -openAng, 0]}>
+          <mesh position={[0.50, 0, 0]} castShadow><boxGeometry args={[1.0, 2.38, 0.09]} /><meshStandardMaterial color="#92400E" roughness={0.68} /></mesh>
+          <mesh position={[0.88, -0.05, 0.07]}><sphereGeometry args={[0.05, 10, 10]} /><meshStandardMaterial color="#FACC15" metalness={0.85} /></mesh>
+        </group>
+      </group>
+    );
+  }
+  if (propId === 'grocery_shelf_coupons_3d') {
+    return (
+      <group position={effPos} rotation={[0, rotationY, 0]} scale={scale}>
+        <mesh position={[0, 1.15, 0]} castShadow><boxGeometry args={[1.85, 2.3, 0.56]} /><meshStandardMaterial color="#CBD5E1" roughness={0.55} /></mesh>
+        {[0.55, 1.15, 1.75].map((sy, r) => (
+          <group key={r} position={[0, sy, 0.12]}>
+            {[-0.58, -0.20, 0.20, 0.58].map((bx, c) => (
+              <mesh key={c} position={[bx, 0.18, 0.04]} castShadow>
+                <boxGeometry args={[0.26, 0.30, 0.22]} />
+                <meshStandardMaterial color={['#EF4444', '#22C55E', '#38BDF8', '#F59E0B'][(r + c) % 4]} roughness={0.5} />
+              </mesh>
+            ))}
+            <mesh position={[0, -0.02, 0.20]}><boxGeometry args={[1.76, 0.08, 0.03]} /><meshStandardMaterial color="#FACC15" /></mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
+
   if (propId === 'gift_box_3d') {
     return (
       <group position={p} rotation={[0.15, t * 0.85, 0]} scale={sc}>

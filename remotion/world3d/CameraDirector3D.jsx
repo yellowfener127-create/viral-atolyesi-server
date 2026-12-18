@@ -38,6 +38,9 @@ export const CameraRig3D = ({
   portalTarget = [0, 1.72, 0.3],
   actorFocus = [0, 1.35, 0.2],
   propFocus = [0.65, 1.85, -0.2],
+  stageCenter = 0,
+  stageSpan = 1.6,
+  hasLargeProp = false,
   worldBounds = DEFAULT_BOUNDS,
   localFrame = 0,
   durationFrames = 90,
@@ -150,6 +153,19 @@ export const CameraRig3D = ({
     posZ = 5.45;
     lookX = posX * 0.65;
     lookY = 1.38;
+  }
+
+  // 9:16 Dikey Çerçeve Koruması: karakterlerin veya büyük 3D objelerin kenardan kesilmesini önle
+  const centerClamped = clamp(Number(stageCenter) || 0, -0.45, 0.45);
+  if (move === 'dolly_push_in' || move === 'whip_pan_target' || move === 'over_the_shoulder') {
+    lookX = clamp(lookX, centerClamped - 0.35, centerClamped + 0.35);
+    posX = clamp(posX, centerClamped - 0.45, centerClamped + 0.45);
+  }
+  if (stageSpan > 1.55 || hasLargeProp) {
+    const extraPull = Math.min(2.35, Math.max(0.65, (Number(stageSpan) - 1.35) * 0.65 + (hasLargeProp ? 0.65 : 0)));
+    posZ += extraPull;
+    lookX = lerp(lookX, centerClamped, 0.72);
+    posX = lerp(posX, centerClamped, 0.65);
   }
 
   // Kamera Sarsıntısı (yıldırım / çarpma anı)

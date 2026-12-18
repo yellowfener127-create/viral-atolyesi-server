@@ -969,6 +969,7 @@ async function produceRecipe(opts, config, deps) {
           const aud = Array.isArray(sceneAudio) && sceneAudio[idx] ? sceneAudio[idx] : null;
           return {
             text: String((sc && sc.narration) || '').trim(),
+            visualHint: String((sc && (sc.image_prompt || sc.visual_prompt)) || '').trim(),
             durationSec: aud && Number(aud.duration) > 0.5 ? Number(aud.duration) : undefined,
             words: aud && Array.isArray(aud.words) && aud.words.length ? aud.words : undefined
           };
