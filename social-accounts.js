@@ -539,7 +539,8 @@ async function testFacebookConnection(input, options = {}) {
 
 const YOUTUBE_OAUTH_SCOPES = Object.freeze([
   'https://www.googleapis.com/auth/youtube.upload',
-  'https://www.googleapis.com/auth/youtube.readonly'
+  'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/yt-analytics.readonly'
 ]);
 
 function cleanOAuthCredential(raw) {
@@ -800,22 +801,28 @@ async function exchangeYouTubeAuthCode(input = {}, options = {}) {
   };
 }
 
-async function testYouTubeConnection(input = {}, options = {}) {
+async function getYouTubeAccessToken(input = {}, options = {}) {
   const storePath = options.storePath || DEFAULT_STORE_PATH;
   const envPath = options.envPath || DEFAULT_ENV_PATH;
   const useProcessEnv = options.useProcessEnv !== false;
-  const doFetch = options.fetchImpl || fetch;
   const key = normalizeBrandKey(input && input.key);
 
+  const channels = listAccounts({ storePath, envPath, useProcessEnv }).channels;
+  const channel = key ? (channels.find((c) => c.key === key) || null) : null;
+
   let refreshToken = cleanOAuthCredential(input && input.refreshToken);
-  if (!refreshToken && key) {
-    const found = listAccounts({ storePath, envPath, useProcessEnv }).channels.find((c) => c.key === key);
-    if (found && found.youtube && found.youtube.refreshToken) {
-      refreshToken = cleanOAuthCredential(found.youtube.refreshToken);
-    }
+  if (!refreshToken && channel && channel.youtube && channel.youtube.refreshToken) {
+    refreshToken = cleanOAuthCredential(channel.youtube.refreshToken);
   }
   if (!refreshToken) {
-    return { ok: false, invalidGrant: false, invalidClient: false, error: 'Önce YouTube OAuth Refresh Token gir veya "YouTube Yeniden Bağla (OAuth)" ile bağla.' };
+    return {
+      ok: false,
+      key,
+      channel,
+      invalidGrant: false,
+      invalidClient: false,
+      error: 'Önce YouTube OAuth Refresh Token gir veya "YouTube Yeniden Bağla (OAuth)" ile bağla.'
+    };
   }
 
   const creds = getYouTubeOAuthCredentials({
@@ -828,7 +835,14 @@ async function testYouTubeConnection(input = {}, options = {}) {
     redirectUri: options.redirectUri
   });
   if (!creds.configured) {
-    return { ok: false, invalidGrant: false, invalidClient: false, error: 'YOUTUBE_CLIENT_ID veya YOUTUBE_CLIENT_SECRET eksik. Yukarıdaki YouTube OAuth Uygulama Ayarları bölümünden girip kaydet.' };
+    return {
+      ok: false,
+      key,
+      channel,
+      invalidGrant: false,
+      invalidClient: false,
+      error: 'YOUTUBE_CLIENT_ID veya YOUTUBE_CLIENT_SECRET eksik. Yukarıdaki YouTube OAuth Uygulama Ayarları bölümünden girip kaydet.'
+    };
   }
 
   const client = createYouTubeOAuthClient({
@@ -851,6 +865,8 @@ async function testYouTubeConnection(input = {}, options = {}) {
     const invalidClient = /invalid_client/i.test(detail);
     return {
       ok: false,
+      key,
+      channel,
       invalidGrant,
       invalidClient,
       credentialSource: creds.source,
@@ -863,10 +879,33 @@ async function testYouTubeConnection(input = {}, options = {}) {
   }
 
   if (!accessToken) {
-    return { ok: false, invalidGrant: false, invalidClient: false, error: 'YouTube access token alınamadı.' };
+    return { ok: false, key, channel, invalidGrant: false, invalidClient: false, error: 'YouTube access token alınamadı.' };
   }
 
-  const info = await fetchYouTubeChannelInfo(accessToken, doFetch);
+  return {
+    ok: true,
+    accessToken,
+    key,
+    channel,
+    creds
+  };
+}
+
+async function testYouTubeConnection(input = {}, options = {}) {
+  const doFetch = options.fetchImpl || fetch;
+  const tok = await getYouTubeAccessToken(input, options);
+  if (!tok.ok) {
+    const out = {
+      ok: false,
+      invalidGrant: Boolean(tok.invalidGrant),
+      invalidClient: Boolean(tok.invalidClient),
+      error: tok.error
+    };
+    if (tok.credentialSource) out.credentialSource = tok.credentialSource;
+    return out;
+  }
+
+  const info = await fetchYouTubeChannelInfo(tok.accessToken, doFetch);
   const channelTitle = (info && info.channelTitle) || '';
   const channelId = (info && info.channelId) || '';
   const label = channelTitle ? `${channelTitle}${channelId ? ` (${channelId})` : ''}` : 'YouTube OAuth geçerli';
@@ -874,7 +913,7 @@ async function testYouTubeConnection(input = {}, options = {}) {
     ok: true,
     channelId,
     channelTitle,
-    credentialSource: creds.source,
+    credentialSource: tok.creds.source,
     summary: `Bağlandı: ${label} · Refresh token aktif.`
   };
 }
@@ -937,5 +976,6 @@ module.exports = {
   saveYouTubeOAuthApp,
   buildYouTubeAuthUrl,
   exchangeYouTubeAuthCode,
+  getYouTubeAccessToken,
   testYouTubeConnection
 };

@@ -53,7 +53,8 @@ test('buildYouTubeAuthUrl builds offline consent URL with required scopes and st
     assert.equal(capturedOpts.opts.include_granted_scopes, true);
     assert.deepEqual(capturedOpts.opts.scope, [
       'https://www.googleapis.com/auth/youtube.upload',
-      'https://www.googleapis.com/auth/youtube.readonly'
+      'https://www.googleapis.com/auth/youtube.readonly',
+      'https://www.googleapis.com/auth/yt-analytics.readonly'
     ]);
     assert.equal(capturedOpts.opts.state, 'csrf_state_123');
   } finally {

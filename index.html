@@ -671,7 +671,56 @@
   .acc-card-msg{font-size:12px;min-height:16px;color:var(--muted)}
   .acc-card-msg.ok{color:#34d399}
   .acc-card-msg.err{display:block;background:transparent;border:0;padding:0;margin-bottom:0;color:#fda4af}
-  @media (max-width:980px){#brandVoiceRows,#reelBrandVoiceRows{grid-template-columns:1fr !important}#page-reel .mcc-tabs{grid-template-columns:1fr 1fr}.acc-fields,.acc-add-grid{grid-template-columns:1fr}}
+  .acc-plat-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .acc-an-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:9px;border:1px solid #334155;background:rgba(30,41,59,.88);color:#e2e8f0;font-size:11.5px;font-weight:600;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .15s ease;white-space:nowrap}
+  .acc-an-btn:hover{transform:translateY(-1px);color:#fff}
+  .acc-an-btn.yt{border-color:rgba(239,68,68,.45);background:rgba(127,29,29,.28);color:#fecaca}
+  .acc-an-btn.yt:hover{border-color:#ef4444;background:rgba(185,28,28,.42)}
+  .acc-an-btn.ig{border-color:rgba(236,72,153,.45);background:rgba(131,24,67,.28);color:#fbcfe8}
+  .acc-an-btn.ig:hover{border-color:#ec4899;background:rgba(190,24,93,.42)}
+  .acc-an-btn.fb{border-color:rgba(59,130,246,.45);background:rgba(30,58,138,.32);color:#bfdbfe}
+  .acc-an-btn.fb:hover{border-color:#3b82f6;background:rgba(37,99,235,.45)}
+  /* Son 5 Video Analizi Modalı */
+  .acc-an-backdrop{position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,.78);backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:20px}
+  .acc-an-backdrop[hidden]{display:none}
+  .acc-an-modal{width:min(1080px,100%);max-height:92vh;background:#0f172a;border:1px solid #334155;border-radius:18px;box-shadow:0 24px 64px rgba(0,0,0,.65);display:flex;flex-direction:column;overflow:hidden}
+  .acc-an-head{padding:16px 20px;border-bottom:1px solid rgba(148,163,184,.16);background:rgba(15,23,42,.95);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .acc-an-title{font-family:'Fraunces',serif;font-size:20px;font-weight:600;color:#f8fafc;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .acc-an-sub{font-size:12px;color:#94a3b8;margin-top:3px}
+  .acc-an-body{padding:18px 20px;overflow:auto;display:grid;gap:14px}
+  .acc-an-notice{padding:12px 14px;border-radius:12px;font-size:12.5px;line-height:1.48;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .acc-an-notice.warn{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.42);color:#fde68a}
+  .acc-an-notice.info{background:rgba(56,189,248,.11);border:1px solid rgba(56,189,248,.35);color:#bae6fd}
+  .acc-an-notice.err{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.42);color:#fecaca}
+  .acc-an-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  .acc-an-kpi{padding:11px 12px;border-radius:12px;background:rgba(15,23,42,.9);border:1px solid rgba(148,163,184,.18);display:flex;flex-direction:column;gap:4px}
+  .acc-an-kpi-lbl{font-size:11px;color:#94a3b8}
+  .acc-an-kpi-val{font-size:18px;font-weight:700;color:#f8fafc;font-variant-numeric:tabular-nums}
+  .acc-an-kpi-sub{font-size:11px;color:#cbd5e1}
+  .acc-an-list{display:grid;gap:12px}
+  .acc-an-vid{padding:14px;border-radius:14px;background:rgba(17,24,39,.85);border:1px solid rgba(148,163,184,.18);display:grid;gap:12px}
+  .acc-an-vid-top{display:grid;grid-template-columns:136px 1fr;gap:14px;align-items:start}
+  .acc-an-thumb{position:relative;display:block;width:136px;height:186px;border-radius:10px;overflow:hidden;background:#020617;border:1px solid rgba(148,163,184,.2)}
+  .acc-an-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .acc-an-dur{position:absolute;right:6px;bottom:6px;padding:2px 6px;border-radius:6px;background:rgba(2,6,23,.82);color:#f8fafc;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums}
+  .acc-an-badge{position:absolute;left:6px;top:6px;padding:2px 7px;border-radius:6px;background:rgba(15,23,42,.85);color:#cbd5e1;font-size:10px;font-weight:700}
+  .acc-an-vtitle{font-size:15px;font-weight:600;color:#f8fafc;line-height:1.35;margin-bottom:4px}
+  .acc-an-vmeta{font-size:11.5px;color:#94a3b8;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .acc-an-vmeta a{color:#60a5fa;text-decoration:none}
+  .acc-an-vmeta a:hover{text-decoration:underline}
+  .acc-an-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  .acc-an-m{padding:8px 9px;border-radius:10px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.14)}
+  .acc-an-m-l{font-size:10.5px;color:#94a3b8;margin-bottom:2px}
+  .acc-an-m-v{font-size:14.5px;font-weight:700;color:#f8fafc;font-variant-numeric:tabular-nums}
+  .acc-an-m-s{font-size:10.5px;color:#cbd5e1;margin-top:2px}
+  .acc-an-vid-bot{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;align-items:stretch}
+  .acc-an-box{padding:10px 12px;border-radius:11px;background:rgba(2,6,23,.55);border:1px solid rgba(148,163,184,.14);display:flex;flex-direction:column;gap:8px}
+  .acc-an-box-h{font-size:11.5px;font-weight:600;color:#cbd5e1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .acc-an-countries{display:grid;gap:6px}
+  .acc-an-crow{display:grid;grid-template-columns:minmax(100px,1.2fr) 1.6fr auto;gap:8px;align-items:center;font-size:11.5px;color:#e2e8f0}
+  .acc-an-cbar{height:7px;border-radius:999px;background:rgba(51,65,85,.7);overflow:hidden}
+  .acc-an-cbar>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#818cf8)}
+  @media (max-width:980px){#brandVoiceRows,#reelBrandVoiceRows{grid-template-columns:1fr !important}#page-reel .mcc-tabs{grid-template-columns:1fr 1fr}.acc-fields,.acc-add-grid{grid-template-columns:1fr}.acc-an-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.acc-an-vid-top,.acc-an-vid-bot{grid-template-columns:1fr}.acc-an-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -1754,6 +1803,24 @@
 </div>
 </div>
 </div>
+</div>
+
+<div class="acc-an-backdrop" id="accAnalyticsModal" hidden onclick="if(event.target===this) closeSocialAnalytics()">
+  <div class="acc-an-modal" role="dialog" aria-modal="true" aria-labelledby="accAnTitle">
+    <div class="acc-an-head">
+      <div>
+        <div class="acc-an-title" id="accAnTitle">Son 5 Video Analizi</div>
+        <div class="acc-an-sub" id="accAnSub">Yükleniyor…</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button type="button" class="tool-btn tf-btn-soft" style="width:auto;padding:7px 12px;font-size:12px" id="accAnRefreshBtn" onclick="refreshSocialAnalytics()">↻ Yenile</button>
+        <button type="button" class="tool-btn tf-btn-soft" style="width:auto;padding:7px 12px;font-size:12px" onclick="closeSocialAnalytics()">✕ Kapat</button>
+      </div>
+    </div>
+    <div class="acc-an-body" id="accAnBody">
+      <div class="tool-desc">Veriler hazırlanıyor…</div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -12630,7 +12697,10 @@ function renderSocialAccounts(channels, meta) {
         "<div class=\"acc-plat" + (ig.enabled ? "" : " off") + "\" id=\"accRow-" + k + "-instagram\">" +
           "<div class=\"acc-plat-head\">" +
             "<span class=\"acc-plat-name\"><span class=\"acc-plat-dot" + (ig.enabled ? " on" : "") + "\" id=\"accDot-" + k + "-instagram\"></span>Instagram</span>" +
-            "<label class=\"acc-switch\"><input type=\"checkbox\" id=\"acc-" + k + "-ig-enabled\"" + (ig.enabled ? " checked" : "") + " onchange=\"onSocialToggleChange('" + k + "','instagram',this)\" /> <span id=\"accState-" + k + "-instagram\">" + (ig.enabled ? "Aktif" : "Pasif") + "</span></label>" +
+            "<div class=\"acc-plat-actions\">" +
+              "<button type=\"button\" class=\"acc-an-btn ig\" onclick=\"openSocialAnalytics('" + k + "','instagram')\">📊 Son 5 Video Analizi</button>" +
+              "<label class=\"acc-switch\"><input type=\"checkbox\" id=\"acc-" + k + "-ig-enabled\"" + (ig.enabled ? " checked" : "") + " onchange=\"onSocialToggleChange('" + k + "','instagram',this)\" /> <span id=\"accState-" + k + "-instagram\">" + (ig.enabled ? "Aktif" : "Pasif") + "</span></label>" +
+            "</div>" +
           "</div>" +
           "<div class=\"acc-fields\">" +
             "<label class=\"acc-field\">Hesap Adı" +
@@ -12653,7 +12723,10 @@ function renderSocialAccounts(channels, meta) {
         "<div class=\"acc-plat" + (yt.enabled ? "" : " off") + "\" id=\"accRow-" + k + "-youtube\">" +
           "<div class=\"acc-plat-head\">" +
             "<span class=\"acc-plat-name\"><span class=\"acc-plat-dot" + (yt.enabled ? " on" : "") + "\" id=\"accDot-" + k + "-youtube\"></span>YouTube</span>" +
-            "<label class=\"acc-switch\"><input type=\"checkbox\" id=\"acc-" + k + "-yt-enabled\"" + (yt.enabled ? " checked" : "") + " onchange=\"onSocialToggleChange('" + k + "','youtube',this)\" /> <span id=\"accState-" + k + "-youtube\">" + (yt.enabled ? "Aktif" : "Pasif") + "</span></label>" +
+            "<div class=\"acc-plat-actions\">" +
+              "<button type=\"button\" class=\"acc-an-btn yt\" onclick=\"openSocialAnalytics('" + k + "','youtube')\">📊 Son 5 Video Analizi</button>" +
+              "<label class=\"acc-switch\"><input type=\"checkbox\" id=\"acc-" + k + "-yt-enabled\"" + (yt.enabled ? " checked" : "") + " onchange=\"onSocialToggleChange('" + k + "','youtube',this)\" /> <span id=\"accState-" + k + "-youtube\">" + (yt.enabled ? "Aktif" : "Pasif") + "</span></label>" +
+            "</div>" +
           "</div>" +
           "<div class=\"acc-fields\">" +
             "<label class=\"acc-field\">Kanal Adı" +
@@ -12696,7 +12769,10 @@ function renderSocialAccounts(channels, meta) {
         "<div class=\"acc-plat" + (fb.enabled ? "" : " off") + "\" id=\"accRow-" + k + "-facebook\">" +
           "<div class=\"acc-plat-head\">" +
             "<span class=\"acc-plat-name\"><span class=\"acc-plat-dot" + (fb.enabled ? " on" : "") + "\" id=\"accDot-" + k + "-facebook\"></span>Facebook</span>" +
-            "<label class=\"acc-switch\"><input type=\"checkbox\" id=\"acc-" + k + "-fb-enabled\"" + (fb.enabled ? " checked" : "") + " onchange=\"onSocialToggleChange('" + k + "','facebook',this)\" /> <span id=\"accState-" + k + "-facebook\">" + (fb.enabled ? "Aktif" : "Pasif") + "</span></label>" +
+            "<div class=\"acc-plat-actions\">" +
+              "<button type=\"button\" class=\"acc-an-btn fb\" onclick=\"openSocialAnalytics('" + k + "','facebook')\">📊 Son 5 Video Analizi</button>" +
+              "<label class=\"acc-switch\"><input type=\"checkbox\" id=\"acc-" + k + "-fb-enabled\"" + (fb.enabled ? " checked" : "") + " onchange=\"onSocialToggleChange('" + k + "','facebook',this)\" /> <span id=\"accState-" + k + "-facebook\">" + (fb.enabled ? "Aktif" : "Pasif") + "</span></label>" +
+            "</div>" +
           "</div>" +
           "<div class=\"acc-fields\">" +
             "<label class=\"acc-field\">Sayfa Adı" +
@@ -12869,7 +12945,6 @@ async function testSocialFacebook(key) {
     if (btn) { btn.disabled = false; btn.textContent = "Bağlantıyı Test Et"; }
   }
 }
-
 let ytOAuthPollTimer = null;
 let ytOAuthHandledByMsg = false;
 
@@ -12895,6 +12970,10 @@ function ensureYouTubeOAuthMessageListener() {
       }
       if (key) {
         setAccCardMsg(key, "✓ YouTube OAuth yenilendi (" + label + ") ve anında aktif edildi.", "ok");
+      }
+      var anModal = document.getElementById("accAnalyticsModal");
+      if (anModal && !anModal.hidden && activeSocialAnalytics && activeSocialAnalytics.key === key && activeSocialAnalytics.platform === "youtube") {
+        openSocialAnalytics(key, "youtube", true);
       }
     } else {
       const out = document.getElementById("accYtTestRes-" + key);
@@ -13046,6 +13125,329 @@ async function testSocialYouTube(key) {
     if (out) { out.textContent = "Hata: " + ((e && e.message) ? e.message : String(e)); out.className = "acc-test-res err"; }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "Bağlantıyı Test Et"; }
+  }
+}
+
+let activeSocialAnalytics = { key: "", platform: "" };
+
+function fmtAnalyticsNum(val) {
+  if (val == null || val === "") return "—";
+  var n = Number(val);
+  if (!isFinite(n)) return "—";
+  if (Math.abs(n) >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+  if (Math.abs(n) >= 10000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "B";
+  return Math.round(n).toLocaleString("tr-TR");
+}
+
+function fmtAnalyticsSec(sec) {
+  if (sec == null || sec === "" || !isFinite(Number(sec))) return "—";
+  var s = Math.max(0, Number(sec));
+  if (s >= 60) {
+    var m = Math.floor(s / 60);
+    var rem = (s - m * 60).toFixed(1).replace(/\.0$/, "");
+    return m + "d " + rem + "s";
+  }
+  return s.toFixed(1).replace(/\.0$/, "") + " sn";
+}
+
+function fmtAnalyticsDate(iso) {
+  if (!iso) return "";
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function platformDisplayLabel(plat) {
+  if (plat === "youtube") return "YouTube";
+  if (plat === "instagram") return "Instagram";
+  if (plat === "facebook") return "Facebook";
+  return String(plat || "").toUpperCase();
+}
+
+function closeSocialAnalytics() {
+  var modal = document.getElementById("accAnalyticsModal");
+  if (modal) modal.hidden = true;
+}
+
+function refreshSocialAnalytics() {
+  if (activeSocialAnalytics && activeSocialAnalytics.key && activeSocialAnalytics.platform) {
+    openSocialAnalytics(activeSocialAnalytics.key, activeSocialAnalytics.platform, true);
+  }
+}
+
+document.addEventListener("keydown", function (ev) {
+  if (ev && ev.key === "Escape") {
+    var modal = document.getElementById("accAnalyticsModal");
+    if (modal && !modal.hidden) closeSocialAnalytics();
+  }
+});
+
+function collectSocialAnalyticsCredentials(key, platform) {
+  var val = function (id) {
+    var el = document.getElementById(id);
+    return el ? String(el.value || "").trim() : "";
+  };
+  if (platform === "youtube") {
+    return {
+      refreshToken: val("acc-" + key + "-yt-token"),
+      clientId: val("acc-" + key + "-yt-client-id") || val("accYtGlobalClientId"),
+      clientSecret: val("acc-" + key + "-yt-client-secret") || val("accYtGlobalClientSecret")
+    };
+  }
+  if (platform === "instagram") {
+    return {
+      accountId: val("acc-" + key + "-ig-id"),
+      token: val("acc-" + key + "-ig-token")
+    };
+  }
+  if (platform === "facebook") {
+    return {
+      pageId: val("acc-" + key + "-fb-id"),
+      token: val("acc-" + key + "-fb-token")
+    };
+  }
+  return {};
+}
+
+function renderAnalyticsRetentionSvg(video) {
+  var pts = Array.isArray(video && video.retentionCurve) ? video.retentionCurve : [];
+  if (!pts.length) {
+    var avgStr = video && video.avgWatchSec != null ? fmtAnalyticsSec(video.avgWatchSec) : "Veri yok";
+    var note = video && video.dropOffSource === "avg_watch"
+      ? "Platform saniye bazlı kaydırma eğrisi sunmuyor; ortalama izlenme süresi: <strong>" + accEsc(avgStr) + "</strong>"
+      : "Bu video için henüz tutma (retention) eğrisi oluşmadı.";
+    return "<div class=\"acc-an-box\">" +
+      "<div class=\"acc-an-box-h\"><span>📈 İzleyici Elde Tutma / Kaydırma Eğrisi</span></div>" +
+      "<div style=\"font-size:12px;color:#94a3b8;padding:12px 0\">" + note + "</div>" +
+    "</div>";
+  }
+
+  var w = 360;
+  var h = 112;
+  var padL = 28;
+  var padR = 10;
+  var padT = 14;
+  var padB = 22;
+  var plotW = w - padL - padR;
+  var plotH = h - padT - padB;
+  var maxPct = 100;
+  for (var i = 0; i < pts.length; i++) {
+    if (Number(pts[i].pct) > maxPct) maxPct = Math.min(180, Math.ceil(Number(pts[i].pct) / 20) * 20);
+  }
+
+  var coords = [];
+  for (var j = 0; j < pts.length; j++) {
+    var rx = Math.max(0, Math.min(1, Number(pts[j].ratio) || 0));
+    var pv = Math.max(0, Number(pts[j].pct) || 0);
+    var px = padL + rx * plotW;
+    var py = padT + (1 - Math.min(maxPct, pv) / maxPct) * plotH;
+    coords.push({ x: px, y: py, ratio: rx, sec: pts[j].sec, pct: pv });
+  }
+
+  var linePts = coords.map(function (c) { return c.x.toFixed(1) + "," + c.y.toFixed(1); }).join(" ");
+  var areaPts = padL.toFixed(1) + "," + (padT + plotH).toFixed(1) + " " + linePts + " " + (padL + plotW).toFixed(1) + "," + (padT + plotH).toFixed(1);
+  var y50 = (padT + (1 - 50 / maxPct) * plotH).toFixed(1);
+
+  var markerHtml = "";
+  var dur = Number(video.durationSec) || 0;
+  if (video.dropOffSec != null && dur > 0) {
+    var dropRatio = Math.max(0, Math.min(1, Number(video.dropOffSec) / dur));
+    var dx = padL + dropRatio * plotW;
+    var lblAnchor = dropRatio > 0.68 ? "end" : "start";
+    var lblX = dropRatio > 0.68 ? (dx - 4) : (dx + 4);
+    markerHtml += "<line x1=\"" + dx.toFixed(1) + "\" y1=\"" + padT + "\" x2=\"" + dx.toFixed(1) + "\" y2=\"" + (padT + plotH) + "\" stroke=\"#f87171\" stroke-width=\"1.5\" stroke-dasharray=\"3,3\" />";
+    markerHtml += "<text x=\"" + lblX.toFixed(1) + "\" y=\"" + (padT + 10) + "\" text-anchor=\"" + lblAnchor + "\" fill=\"#fca5a5\" font-size=\"9.5\" font-weight=\"700\">Kaydırma: " + accEsc(fmtAnalyticsSec(video.dropOffSec)) + "</text>";
+  }
+  if (video.avgWatchSec != null && dur > 0 && Number(video.avgWatchSec) > 0) {
+    var avgRatio = Math.max(0, Math.min(1, Number(video.avgWatchSec) / dur));
+    var ax = padL + avgRatio * plotW;
+    markerHtml += "<line x1=\"" + ax.toFixed(1) + "\" y1=\"" + (padT + plotH - 18) + "\" x2=\"" + ax.toFixed(1) + "\" y2=\"" + (padT + plotH) + "\" stroke=\"#fbbf24\" stroke-width=\"2\" />";
+  }
+
+  var gradId = "anRetGrad_" + String(video.id || "v").replace(/[^a-zA-Z0-9_-]/g, "");
+  var hookInfo = video.hook3sPct != null ? ("İlk 3 sn tutma: %" + video.hook3sPct) : "";
+  var dropNote = video.dropOffSec != null
+    ? ("Sert düşüş: " + fmtAnalyticsSec(video.dropOffSec) + (video.dropOffDropPct != null ? (" (-%" + video.dropOffDropPct + ")") : ""))
+    : "";
+
+  return "<div class=\"acc-an-box\">" +
+    "<div class=\"acc-an-box-h\"><span>📈 İzleyici Elde Tutma / Kaydırma Eğrisi</span><span style=\"color:#94a3b8;font-weight:500\">" + accEsc([hookInfo, dropNote].filter(Boolean).join(" · ")) + "</span></div>" +
+    "<svg viewBox=\"0 0 " + w + " " + h + "\" style=\"width:100%;height:auto;display:block\">" +
+      "<defs><linearGradient id=\"" + gradId + "\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#38bdf8\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#38bdf8\" stop-opacity=\"0.03\"/></linearGradient></defs>" +
+      "<line x1=\"" + padL + "\" y1=\"" + y50 + "\" x2=\"" + (padL + plotW) + "\" y2=\"" + y50 + "\" stroke=\"rgba(148,163,184,0.22)\" stroke-dasharray=\"2,3\" />" +
+      "<text x=\"2\" y=\"" + (Number(y50) + 3).toFixed(1) + "\" fill=\"#64748b\" font-size=\"8.5\">%50</text>" +
+      "<text x=\"2\" y=\"" + (padT + 6) + "\" fill=\"#64748b\" font-size=\"8.5\">%" + maxPct + "</text>" +
+      "<polygon points=\"" + areaPts + "\" fill=\"url(#" + gradId + ")\" />" +
+      "<polyline fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"2.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" points=\"" + linePts + "\" />" +
+      markerHtml +
+      "<text x=\"" + padL + "\" y=\"" + (h - 5) + "\" fill=\"#64748b\" font-size=\"8.5\">0 sn</text>" +
+      "<text x=\"" + (padL + plotW) + "\" y=\"" + (h - 5) + "\" text-anchor=\"end\" fill=\"#64748b\" font-size=\"8.5\">" + (dur > 0 ? accEsc(dur + " sn") : "%100") + "</text>" +
+    "</svg>" +
+  "</div>";
+}
+
+function renderAnalyticsCountriesHtml(countries, titleText) {
+  var rows = Array.isArray(countries) ? countries : [];
+  if (!rows.length) {
+    return "<div class=\"acc-an-box\">" +
+      "<div class=\"acc-an-box-h\"><span>🌍 " + accEsc(titleText || "Ülke Dağılımı") + "</span></div>" +
+      "<div style=\"font-size:12px;color:#94a3b8;padding:12px 0\">Ülke dağılımı verisi henüz oluşmadı veya API kapsamı dışında.</div>" +
+    "</div>";
+  }
+  var maxShare = Math.max(1, Number(rows[0].sharePct) || 1);
+  return "<div class=\"acc-an-box\">" +
+    "<div class=\"acc-an-box-h\"><span>🌍 " + accEsc(titleText || "Ülke Dağılımı") + "</span></div>" +
+    "<div class=\"acc-an-countries\">" +
+      rows.slice(0, 5).map(function (c) {
+        var barW = Math.max(6, Math.min(100, ((Number(c.sharePct) || 0) / maxShare) * 100));
+        return "<div class=\"acc-an-crow\">" +
+          "<span style=\"white-space:nowrap;overflow:hidden;text-overflow:ellipsis\">" + accEsc((c.flag || "") + " " + (c.name || c.code)) + "</span>" +
+          "<div class=\"acc-an-cbar\"><span style=\"width:" + barW.toFixed(1) + "%\"></span></div>" +
+          "<span style=\"font-variant-numeric:tabular-nums;color:#cbd5e1;white-space:nowrap\">%" + accEsc(String(c.sharePct != null ? c.sharePct : 0)) + " <span style=\"color:#64748b\">(" + accEsc(fmtAnalyticsNum(c.views)) + ")</span></span>" +
+        "</div>";
+      }).join("") +
+    "</div>" +
+  "</div>";
+}
+
+async function openSocialAnalytics(key, platform, forceRefresh) {
+  activeSocialAnalytics = { key: key, platform: platform };
+  var modal = document.getElementById("accAnalyticsModal");
+  var titleEl = document.getElementById("accAnTitle");
+  var subEl = document.getElementById("accAnSub");
+  var bodyEl = document.getElementById("accAnBody");
+  var refreshBtn = document.getElementById("accAnRefreshBtn");
+
+  var ch = (socialAccountsCache || []).find(function (c) { return c.key === key; }) || {};
+  var chName = ch.name || key;
+  if (titleEl) titleEl.innerHTML = accEsc(chName) + " <span class=\"tf-pill custom\">" + accEsc(platformDisplayLabel(platform)) + "</span> · Son 5 Video Analizi";
+  if (subEl) subEl.textContent = "Veriler çekiliyor…";
+  if (bodyEl) bodyEl.innerHTML = "<div class=\"acc-an-notice info\">📊 " + accEsc(platformDisplayLabel(platform)) + " API üzerinden son 5 video, izleyici kaydırma saniyesi, abone/takipçi getirisi ve ülke dağılımı alınıyor…</div>";
+  if (modal) modal.hidden = false;
+  if (refreshBtn) refreshBtn.disabled = true;
+
+  try {
+    var res = await fetch(LOCAL_API + "/api/social-accounts/" + encodeURIComponent(key) + "/analytics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        platform: platform,
+        limit: 5,
+        forceRefresh: Boolean(forceRefresh),
+        credentials: collectSocialAnalyticsCredentials(key, platform)
+      })
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok || !data.ok) {
+      throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+    }
+
+    var acc = data.account || {};
+    var sum = data.summary || {};
+    var videos = Array.isArray(data.videos) ? data.videos : [];
+    var fetchedStr = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+
+    if (subEl) {
+      var parts = [];
+      if (acc.title) parts.push(acc.title);
+      if (acc.handle) parts.push(acc.handle);
+      if (acc.followersCount != null) parts.push(fmtAnalyticsNum(acc.followersCount) + (platform === "youtube" ? " abone" : " takipçi"));
+      if (fetchedStr) parts.push("Güncelleme: " + fetchedStr + (data.cached ? " (önbellek)" : ""));
+      subEl.textContent = parts.join(" · ");
+    }
+
+    var html = "";
+    if (data.analyticsNotice && data.analyticsNotice.message) {
+      var nLevel = data.analyticsNotice.level === "warn" ? "warn" : "info";
+      var actionBtn = "";
+      if (data.analyticsNotice.needsReauth && platform === "youtube") {
+        actionBtn = "<button type=\"button\" class=\"tool-btn mcc-primary\" style=\"width:auto;padding:7px 13px;font-size:12px\" onclick=\"reconnectSocialYouTube('" + accEsc(key) + "')\">🔑 YouTube Analytics İzniyle Yeniden Bağla</button>";
+      } else if (data.analyticsNotice.apiDisabled && data.analyticsNotice.consoleUrl) {
+        actionBtn = "<a class=\"tool-btn mcc-primary\" style=\"width:auto;padding:7px 13px;font-size:12px;text-decoration:none\" href=\"" + accEsc(data.analyticsNotice.consoleUrl) + "\" target=\"_blank\" rel=\"noopener\">↗ YouTube Analytics API'yi Aç</a>";
+      }
+      html += "<div class=\"acc-an-notice " + nLevel + "\"><span>" + accEsc(data.analyticsNotice.message) + "</span>" + actionBtn + "</div>";
+    }
+
+    var topCountriesLine = (Array.isArray(sum.topCountries) && sum.topCountries.length)
+      ? sum.topCountries.slice(0, 3).map(function (c) { return (c.flag || "") + " " + (c.code || c.name) + " %" + c.sharePct; }).join(" · ")
+      : "Veri yok";
+
+    var netSubStr = sum.netSubscribers != null
+      ? ((sum.netSubscribers > 0 ? "+" : "") + fmtAnalyticsNum(sum.netSubscribers))
+      : "—";
+    var subDetailStr = (sum.subscribersGained != null && sum.subscribersGained !== sum.netSubscribers)
+      ? ("+" + fmtAnalyticsNum(sum.subscribersGained) + " kazanılan")
+      : (platform === "youtube" ? "Son 5 videodan gelen" : "Gelen takipçi");
+
+    html += "<div class=\"acc-an-kpis\">" +
+      "<div class=\"acc-an-kpi\"><div class=\"acc-an-kpi-lbl\">Toplam İzlenme (Son " + videos.length + ")</div><div class=\"acc-an-kpi-val\">" + accEsc(fmtAnalyticsNum(sum.totalViews)) + "</div><div class=\"acc-an-kpi-sub\">Video başı ort: " + accEsc(fmtAnalyticsNum(videos.length ? sum.totalViews / videos.length : 0)) + "</div></div>" +
+      "<div class=\"acc-an-kpi\"><div class=\"acc-an-kpi-lbl\">Beğeni &amp; Yorum</div><div class=\"acc-an-kpi-val\">" + accEsc(fmtAnalyticsNum(sum.totalLikes)) + "</div><div class=\"acc-an-kpi-sub\">" + accEsc(fmtAnalyticsNum(sum.totalComments)) + " yorum" + (sum.totalShares ? (" · " + accEsc(fmtAnalyticsNum(sum.totalShares)) + " paylaşım") : "") + "</div></div>" +
+      "<div class=\"acc-an-kpi\"><div class=\"acc-an-kpi-lbl\">Gelen " + (platform === "youtube" ? "Abone" : "Takipçi") + "</div><div class=\"acc-an-kpi-val\" style=\"color:" + (Number(sum.netSubscribers) > 0 ? "#34d399" : "#f8fafc") + "\">" + accEsc(netSubStr) + "</div><div class=\"acc-an-kpi-sub\">" + accEsc(subDetailStr) + "</div></div>" +
+      "<div class=\"acc-an-kpi\"><div class=\"acc-an-kpi-lbl\">Ort. Kaydırma / İzlenme</div><div class=\"acc-an-kpi-val\" style=\"color:#fca5a5\">" + accEsc(fmtAnalyticsSec(sum.avgDropOffSec != null ? sum.avgDropOffSec : sum.avgWatchSec)) + "</div><div class=\"acc-an-kpi-sub\">Ort. izlenme: " + accEsc(fmtAnalyticsSec(sum.avgWatchSec)) + (sum.avgWatchPct != null ? (" (%" + sum.avgWatchPct + ")") : "") + "</div></div>" +
+      "<div class=\"acc-an-kpi\"><div class=\"acc-an-kpi-lbl\">Başlıca Ülkeler" + (sum.countryScope === "account" ? " (Hesap)" : "") + "</div><div class=\"acc-an-kpi-val\" style=\"font-size:13.5px;line-height:1.35\">" + accEsc(topCountriesLine) + "</div><div class=\"acc-an-kpi-sub\">En çok izleyen pazarlar</div></div>" +
+    "</div>";
+
+    if (!videos.length) {
+      html += "<div class=\"tool-desc\">Bu hesapta listelenecek video henüz bulunamadı.</div>";
+    } else {
+      if (sum.countryScope === "account" && Array.isArray(sum.topCountries) && sum.topCountries.length) {
+        html += renderAnalyticsCountriesHtml(sum.topCountries, "Hesap Geneli Ülke Dağılımı");
+      }
+      html += "<div class=\"acc-an-list\">" + videos.map(function (v, idx) {
+        var dropLabel = v.dropOffSec != null ? fmtAnalyticsSec(v.dropOffSec) : "—";
+        var dropSub = v.dropOffSource === "retention_curve" && v.dropOffDropPct != null
+          ? ("-%" + v.dropOffDropPct + " düşüş" + (v.hook3sPct != null ? (" · 3s: %" + v.hook3sPct) : ""))
+          : (v.dropOffSource === "avg_watch" ? "Ort. izlenme noktası" : "Veri yok");
+        var subVal = v.netSubscribers != null
+          ? ((v.netSubscribers > 0 ? "+" : "") + fmtAnalyticsNum(v.netSubscribers))
+          : "—";
+        var watchVal = v.avgWatchSec != null ? fmtAnalyticsSec(v.avgWatchSec) : "—";
+        var watchSub = v.avgWatchPct != null ? ("%" + v.avgWatchPct + " tamamlanma") : (v.saves != null ? (fmtAnalyticsNum(v.saves) + " kayıt") : "");
+        var thumbHtml = v.thumbnail
+          ? "<img src=\"" + accEsc(v.thumbnail) + "\" alt=\"Video kapağı\" loading=\"lazy\" />"
+          : "<div style=\"width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#475569;font-size:12px\">Kapak Yok</div>";
+
+        var botHtml = (v.countries && v.countries.length)
+          ? ("<div class=\"acc-an-vid-bot\">" + renderAnalyticsRetentionSvg(v) + renderAnalyticsCountriesHtml(v.countries, "Bu Videonun Ülkeleri") + "</div>")
+          : renderAnalyticsRetentionSvg(v);
+
+        return "<article class=\"acc-an-vid\">" +
+          "<div class=\"acc-an-vid-top\">" +
+            "<a class=\"acc-an-thumb\" href=\"" + accEsc(v.url || "#") + "\" target=\"_blank\" rel=\"noopener\">" +
+              thumbHtml +
+              "<span class=\"acc-an-badge\">#" + (idx + 1) + (v.isShort ? " · Short/Reels" : "") + "</span>" +
+              (v.durationSec ? "<span class=\"acc-an-dur\">" + accEsc(fmtAnalyticsSec(v.durationSec)) + "</span>" : "") +
+            "</a>" +
+            "<div>" +
+              "<div class=\"acc-an-vtitle\">" + accEsc(v.title || "(Başlıksız Video)") + "</div>" +
+              "<div class=\"acc-an-vmeta\">" +
+                (v.publishedAt ? ("<span>📅 " + accEsc(fmtAnalyticsDate(v.publishedAt)) + "</span>") : "") +
+                (v.reach != null ? ("<span>👥 Erişim: " + accEsc(fmtAnalyticsNum(v.reach)) + "</span>") : "") +
+                (v.url ? ("<a href=\"" + accEsc(v.url) + "\" target=\"_blank\" rel=\"noopener\">Videoyu Aç ↗</a>") : "") +
+              "</div>" +
+              "<div class=\"acc-an-metrics\">" +
+                "<div class=\"acc-an-m\"><div class=\"acc-an-m-l\">Görüntülenme</div><div class=\"acc-an-m-v\">" + accEsc(fmtAnalyticsNum(v.views)) + "</div></div>" +
+                "<div class=\"acc-an-m\"><div class=\"acc-an-m-l\">Beğeni</div><div class=\"acc-an-m-v\">" + accEsc(fmtAnalyticsNum(v.likes)) + "</div></div>" +
+                "<div class=\"acc-an-m\"><div class=\"acc-an-m-l\">Yorum</div><div class=\"acc-an-m-v\">" + accEsc(fmtAnalyticsNum(v.comments)) + "</div></div>" +
+                "<div class=\"acc-an-m\"><div class=\"acc-an-m-l\">Gelen " + (platform === "youtube" ? "Abone" : "Takipçi") + "</div><div class=\"acc-an-m-v\" style=\"color:" + (Number(v.netSubscribers) > 0 ? "#34d399" : "#f8fafc") + "\">" + accEsc(subVal) + "</div></div>" +
+                "<div class=\"acc-an-m\"><div class=\"acc-an-m-l\">Ort. İzlenme</div><div class=\"acc-an-m-v\">" + accEsc(watchVal) + "</div>" + (watchSub ? ("<div class=\"acc-an-m-s\">" + accEsc(watchSub) + "</div>") : "") + "</div>" +
+                "<div class=\"acc-an-m\"><div class=\"acc-an-m-l\">Kaydırma Anı</div><div class=\"acc-an-m-v\" style=\"color:#fca5a5\">" + accEsc(dropLabel) + "</div><div class=\"acc-an-m-s\">" + accEsc(dropSub) + "</div></div>" +
+              "</div>" +
+            "</div>" +
+          "</div>" +
+          botHtml +
+        "</article>";
+      }).join("") + "</div>";
+    }
+
+    if (bodyEl) bodyEl.innerHTML = html;
+  } catch (e) {
+    if (subEl) subEl.textContent = "Analiz alınamadı";
+    if (bodyEl) {
+      bodyEl.innerHTML = "<div class=\"acc-an-notice err\"><span>Hata: " + accEsc((e && e.message) ? e.message : String(e)) + "</span></div>";
+    }
+  } finally {
+    if (refreshBtn) refreshBtn.disabled = false;
   }
 }
 

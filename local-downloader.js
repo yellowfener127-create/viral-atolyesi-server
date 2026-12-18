@@ -47,6 +47,7 @@ const { stampDay } = require('./documentary-job');
 const publishQueue = require('./publish-queue');
 const profileCover = require('./profile-cover');
 const socialAccounts = require('./social-accounts');
+const socialAnalytics = require('./social-analytics');
 const wikiPages = require('./wikipedia-page');
 const historyPages = require('./history-page');
 const historyCrawl = require('./history-crawl');
@@ -2226,6 +2227,25 @@ app.post('/api/social-accounts/test-youtube', async (req, res) => {
     res.json(result);
   } catch (e) {
     res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
+app.post('/api/social-accounts/:key/analytics', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const result = await socialAnalytics.getChannelPlatformAnalytics({
+      key: req.params.key,
+      platform: body.platform,
+      limit: Number(body.limit) || 5,
+      forceRefresh: Boolean(body.forceRefresh),
+      credentials: body.credentials || {}
+    });
+    if (!result || !result.ok) {
+      return res.status(400).json(result || { ok: false, error: 'Analiz verisi alınamadı.' });
+    }
+    return res.json(result);
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
   }
 });
 
