@@ -46,6 +46,7 @@ test('sanitizeCustomBlueprint clamps invalid dimensions, normalizes colors, and 
   });
 
   assert.equal(safe.id, 'giant_demo');
+  assert.equal(safe.placement, 'floating');
   assert.equal(safe.scale, 2.4);
   assert.equal(safe.parts.length, 28);
   assert.equal(safe.parts[0].shape, 'sphere');
@@ -56,6 +57,26 @@ test('sanitizeCustomBlueprint clamps invalid dimensions, normalizes colors, and 
   assert.equal(safe.parts[0].emissive, '#FF00FF');
   assert.equal(safe.parts[0].emissiveIntensity, 4.0);
   assert.equal(safe.parts[0].anim, 'spin');
+
+  const groundedBp = world3dCatalog.sanitizeCustomBlueprint({
+    id: 'village_campfire',
+    name: 'Village Campfire',
+    placement: 'ground',
+    lightColor: '#fb923c',
+    lightIntensity: 2.0,
+    parts: [
+      { shape: 'cylinder', pos: [0, 0.1, 0], size: [0.2, 0.6, 0.2], color: '#573B26', anim: 'none' },
+      { shape: 'cone', pos: [0, 0.4, 0], size: [0.35, 0.6, 0.35], color: '#F97316', anim: 'flicker' },
+      { shape: 'sphere', pos: [0, 0.8, 0], size: [0.15, 0.15, 0.15], color: '#FFFFFF', anim: 'steam_rise' }
+    ]
+  });
+  assert.equal(groundedBp.placement, 'ground');
+  assert.equal(groundedBp.floatBob, false);
+  assert.equal(groundedBp.spinSpeed, 0);
+  assert.equal(groundedBp.lightColor, '#FB923C');
+  assert.equal(groundedBp.lightIntensity, 2.0);
+  assert.equal(groundedBp.parts[1].anim, 'flicker');
+  assert.equal(groundedBp.parts[2].anim, 'steam_rise');
 });
 
 test('saveCustomBlueprint, loadCustomBlueprint, deleteCustomBlueprint, listGlbModels, and buildCatalogSummaryForPrompt work cleanly', () => {
@@ -191,6 +212,29 @@ test('sanitizeWorld3DPlan choreographs literal multi-character story scenes and 
   assert.ok(plan.scenes[3].actors.some((a) => a.castId === 'ELDER_AUNT' && a.pose === 'stir_pot' && a.heldItem === 'ladle'));
   assert.ok(plan.scenes[3].props.some((p) => p.id === 'fireplace_hearth_3d' && p.position[1] === 0));
   assert.ok(plan.scenes[3].props.some((p) => p.id === 'cooking_pot_stove_3d' && p.position[1] === 0));
+
+  const customGroundPlan = world3dDirector.sanitizeWorld3DPlan({
+    customBlueprints: {
+      village_campfire: {
+        id: 'village_campfire',
+        name: 'Campfire',
+        placement: 'ground',
+        parts: [{ shape: 'cone', pos: [0, 0.4, 0], size: [0.3, 0.6, 0.3], color: '#F97316', anim: 'flicker' }]
+      }
+    },
+    scenes: [
+      { sceneIndex: 0, worldId: 'village_path_exterior_3d', props: [{ id: 'custom', customKey: 'village_campfire', position: [0.5, 2.4, -0.8] }] }
+    ]
+  }, {
+    topic: 'Campfire by the village cottage',
+    timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'A warm campfire crackles outside.', words: [] }],
+    nicheId: 'whatif',
+    hostAccount: 'COSMOS'
+  });
+  const cfProp = customGroundPlan.scenes[0].props.find((p) => p.customKey === 'village_campfire');
+  assert.ok(cfProp, 'custom blueprint attached');
+  assert.equal(cfProp.placement, 'ground');
+  assert.equal(cfProp.position[1], 0, 'custom grounded blueprint must snap to y=0');
 });
 
 test('autonomous-story-coder model cooldown prioritizes gemini-3-flash-preview and avoids 503 cooled models', () => {
@@ -247,6 +291,7 @@ test('DirectorStageVideo safely guards null heroProp and documentary-run + local
   assert.match(pubHtml, /id="page-world3d"/);
   assert.match(pubHtml, /id="reelCameraPrompt"/);
   assert.match(pubHtml, /loadWorld3DCatalog/);
+  assert.match(pubHtml, /STORY_3D_DIRECTOR_HINT/);
 
   const scripts = [...pubHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length >= 1);

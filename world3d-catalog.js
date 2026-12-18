@@ -12,7 +12,8 @@ const BLUEPRINTS_DIR = path.join(__dirname, 'assets', '3d', 'blueprints');
 const MODELS_DIR = path.join(__dirname, 'public', 'assets', '3d', 'models');
 
 const VALID_PART_SHAPES = new Set(['roundedBox', 'box', 'sphere', 'cylinder', 'capsule', 'cone', 'torus']);
-const VALID_PART_ANIMS = new Set(['none', 'spin', 'bob', 'pulse', 'swing']);
+const VALID_PART_ANIMS = new Set(['none', 'spin', 'bob', 'pulse', 'swing', 'flicker', 'steam_rise', 'open_lid', 'wheel_spin', 'trot']);
+const VALID_PLACEMENTS = new Set(['ground', 'tabletop', 'floating']);
 
 function getCatalog() {
   const raw = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
@@ -98,12 +99,24 @@ function sanitizeCustomBlueprint(spec) {
 
   if (!parts.length) return null;
 
+  const rawPlacement = String(spec.placement || '').trim().toLowerCase();
+  const placement = VALID_PLACEMENTS.has(rawPlacement)
+    ? rawPlacement
+    : (spec.floatBob === false && Number(spec.spinSpeed || 0) === 0 ? 'ground' : 'floating');
+  const isGroundedOrTable = placement === 'ground' || placement === 'tabletop';
+  const floatBob = isGroundedOrTable ? false : (spec.floatBob !== false);
+  const spinSpeed = isGroundedOrTable ? 0 : clampNum(spec.spinSpeed, -3.0, 3.0, 0.35);
+  const lightColor = spec.lightColor ? sanitizeHexColor(spec.lightColor, '') : '';
+  const lightIntensity = lightColor ? clampNum(spec.lightIntensity, 0, 3.0, 1.5) : 0;
+
   return {
     id: sanitizeBlueprintId(spec.id || spec.name || 'custom_prop'),
     name: String(spec.name || 'Custom 3D Object').replace(/[\r\n]+/g, ' ').trim().slice(0, 64),
+    placement,
     scale: clampNum(spec.scale, 0.3, 2.4, 1.0),
-    floatBob: spec.floatBob !== false,
-    spinSpeed: clampNum(spec.spinSpeed, -3.0, 3.0, 0.35),
+    floatBob,
+    spinSpeed,
+    ...(lightColor ? { lightColor, lightIntensity } : {}),
     parts
   };
 }

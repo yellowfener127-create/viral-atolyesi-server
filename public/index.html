@@ -7445,6 +7445,13 @@ const THERAPY_DAILY_FACTS = [
   }
 ];
 
+const STORY_3D_DIRECTOR_HINT = [
+  "3D STORYTELLING VISUAL MICRO-DESCRIPTION FORMAT (CRITICAL FOR AUTOMATIC 3D SCENE BUILDING):",
+  "- In image_prompts[], describe every beat in crisp visual shorthand: \"[LOCATION] | [WHO + PHYSICAL ACTION + GROUNDED OBJECTS]\".",
+  "- Examples: \"dining_room_3d | Dad places black briefcase onto oak dining table while mom watches from doorway\", \"village_path_exterior_3d | Traveler dismounts brown horse beside stone cottage\", \"cottage_fireplace_3d | Elder aunt stirs steaming stew pot beside crackling fireplace\".",
+  "- Any new concrete prop you name clearly in 2-4 words (e.g. wooden chest, village campfire, piano, stone well, bicycle, sailboat) will be auto-sculpted in 3D on the fly and placed firmly on the floor/table!"
+].join("\n");
+
 const THERAPY_DAILY_GEMINI_SYSTEM = [
   "You write gripping, actable 3D animated short-film stories for the 'Therapy Lab / Neuro' channel (style: vivid everyday storytelling with physical character actions, relatable scenes, and visual brain/science sequences).",
   "CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact topic and premise. Never drift off-topic or replace the core fact; dramatize a relatable mini-story around that exact subject.",
@@ -7470,7 +7477,8 @@ const THERAPY_DAILY_GEMINI_SYSTEM = [
   "  \"image_prompts\": [\"Scene 1 2.5D animated visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One engaging English question followed by exactly 5 relevant hashtags\"",
-  "}"
+  "}",
+  STORY_3D_DIRECTOR_HINT
 ].join("\n");
 
 let tfSelectedId = "";
@@ -8862,7 +8870,8 @@ const CHAOS_DAILY_GEMINI_SYSTEM = [
   "  \"image_prompts\": [\"Scene 1 2.5D comic dialogue visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One engaging English question followed by exactly 5 relevant hashtags\"",
-  "}"
+  "}",
+  STORY_3D_DIRECTOR_HINT
 ].join("\n");
 
 let cfSelectedId = "";
@@ -10083,7 +10092,8 @@ const ORIGINS_DAILY_GEMINI_SYSTEM = [
   "  \"image_prompts\": [\"Scene 1 2.5D origin visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One engaging English question followed by exactly 5 relevant hashtags\"",
-  "}"
+  "}",
+  STORY_3D_DIRECTOR_HINT
 ].join("\n");
 
 /* ============================================================
@@ -10727,7 +10737,8 @@ const MYTHS_DAILY_GEMINI_SYSTEM = [
   "  \"image_prompts\": [\"Scene 1 2.5D animated visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One engaging English question followed by exactly 5 relevant hashtags\"",
-  "}"
+  "}",
+  STORY_3D_DIRECTOR_HINT
 ].join("\n");
 
 let activeDailyNiche = "therapy";
@@ -11700,7 +11711,8 @@ const WHATIF_DAILY_GEMINI_SYSTEM = [
   "  \"image_prompts\": [\"Scene 1 visual\", \"Scene 2 visual\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp global English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One punchy question for comments followed by exactly 5 hashtags (#whatif ...)\"",
-  "}"
+  "}",
+  STORY_3D_DIRECTOR_HINT
 ].join("\n");
 
 function buildLocalWhatIfFiveScenes(topicText) {

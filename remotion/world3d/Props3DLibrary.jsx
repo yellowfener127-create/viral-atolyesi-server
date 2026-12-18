@@ -12,26 +12,63 @@ function easeOutBack(x) {
 /**
  * Gemini veya kullanıcı tarafından üretilen JSON blok/geometri tariflerini gerçek 3D objeye dönüştürür.
  */
-export const CustomBlueprintProp3D = ({ spec, position = [0, 1.8, 0], scale = 1, frame = 0, fps = 30 }) => {
+export const CustomBlueprintProp3D = ({
+  spec,
+  position = [0, 1.8, 0],
+  placement = null,
+  rotationY = 0,
+  animAction = 'none',
+  scale = 1,
+  frame = 0,
+  fps = 30
+}) => {
   if (!spec || !Array.isArray(spec.parts) || !spec.parts.length) return null;
   const t = Math.max(0, Number(frame) || 0) / Math.max(1, Number(fps) || 30);
-  const pop = easeOutBack(Math.min(1, t / 0.45));
-  const bob = spec.floatBob !== false ? Math.sin(t * 2.4) * 0.08 : 0;
-  const rotY = Number(spec.spinSpeed || 0) * t;
+  const effPlacement = placement || spec.placement || 'floating';
+  const isAnchored = effPlacement === 'ground' || effPlacement === 'tabletop';
+  const pop = isAnchored ? 1 : easeOutBack(Math.min(1, t / 0.45));
+  const bob = (!isAnchored && spec.floatBob !== false) ? Math.sin(t * 2.4) * 0.08 : 0;
+  const rotY = isAnchored ? Number(rotationY || 0) : (Number(rotationY || 0) + Number(spec.spinSpeed || 0) * t);
   const finalScale = scale * (Number(spec.scale) || 1) * (0.4 + 0.6 * pop);
 
   return (
     <group position={[position[0], position[1] + bob, position[2]]} rotation={[0, rotY, 0]} scale={finalScale}>
+      {spec.lightColor && Number(spec.lightIntensity) > 0 ? (
+        <pointLight position={[0, 0.65, 0.45]} color={spec.lightColor} intensity={Number(spec.lightIntensity)} distance={5.2} />
+      ) : null}
       {spec.parts.map((part, idx) => {
         const s = part.size || [0.4, 0.4, 0.4];
         const anim = part.anim || 'none';
         const pRot = [...(part.rot || [0, 0, 0])];
         const pPos = [...(part.pos || [0, 0, 0])];
-        let pScale = 1;
+        let pScale = [1, 1, 1];
+        let effOpacity = part.opacity != null ? part.opacity : 1;
+
         if (anim === 'spin') pRot[1] += t * 2.2;
         else if (anim === 'bob') pPos[1] += Math.sin(t * 3.2 + idx) * 0.07;
-        else if (anim === 'pulse') pScale = 1 + Math.sin(t * 5 + idx) * 0.08;
-        else if (anim === 'swing') pRot[2] += Math.sin(t * 3.5 + idx) * 0.2;
+        else if (anim === 'pulse') {
+          const ps = 1 + Math.sin(t * 5 + idx) * 0.08;
+          pScale = [ps, ps, ps];
+        } else if (anim === 'swing') pRot[2] += Math.sin(t * 3.5 + idx) * 0.2;
+        else if (anim === 'flicker') {
+          const fy = 1 + Math.sin(t * 16 + idx * 1.7) * 0.18;
+          const fx = 1 + Math.cos(t * 13 + idx) * 0.08;
+          pScale = [fx, fy, fx];
+        } else if (anim === 'steam_rise') {
+          const lift = (t * 0.65 + idx * 0.28) % 1;
+          pPos[1] += lift * 0.58;
+          pPos[0] += Math.sin(t * 2.5 + idx) * 0.05;
+          const scSteam = 0.8 + lift * 0.55;
+          pScale = [scSteam, scSteam, scSteam];
+          effOpacity = effOpacity * (1 - lift);
+        } else if (anim === 'open_lid') {
+          const lidActive = animAction === 'none' || animAction === 'open_lid' || animAction === 'door_open';
+          if (lidActive) pRot[0] -= Math.min(1.4, t * 2.1);
+        } else if (anim === 'wheel_spin') {
+          pRot[2] -= t * 4.5;
+        } else if (anim === 'trot') {
+          pRot[2] += Math.sin(t * 9.0 + idx * Math.PI) * 0.35;
+        }
 
         return (
           <mesh key={idx} position={pPos} rotation={pRot} scale={pScale} castShadow receiveShadow>
@@ -54,8 +91,8 @@ export const CustomBlueprintProp3D = ({ spec, position = [0, 1.8, 0], scale = 1,
               metalness={part.metalness != null ? part.metalness : 0.15}
               emissive={part.emissive || '#000000'}
               emissiveIntensity={part.emissiveIntensity || 0}
-              transparent={(part.opacity || 1) < 1}
-              opacity={part.opacity != null ? part.opacity : 1}
+              transparent={effOpacity < 1}
+              opacity={effOpacity}
             />
           </mesh>
         );
@@ -106,7 +143,18 @@ export const HeroProp3D = ({
     : position;
 
   if (propId === 'custom' && customSpec) {
-    return <CustomBlueprintProp3D spec={customSpec} position={effPos} scale={scale} frame={frame} fps={fps} />;
+    return (
+      <CustomBlueprintProp3D
+        spec={customSpec}
+        position={effPos}
+        placement={placement}
+        rotationY={rotationY}
+        animAction={animAction}
+        scale={scale}
+        frame={frame}
+        fps={fps}
+      />
+    );
   }
 
   const pop = easeOutBack(Math.min(1, t / 0.4));

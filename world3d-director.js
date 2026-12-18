@@ -214,12 +214,15 @@ function sanitizePropEntry(rawProp, validPropIds, customBlueprints, hasTableInSc
   if (!rawProp || typeof rawProp !== 'object') return null;
   const pid = String(rawProp.id || '').trim();
   const cKey = rawProp.customKey ? world3dCatalog.sanitizeBlueprintId(rawProp.customKey) : '';
-  const isCustom = pid === 'custom' && cKey && customBlueprints[cKey];
+  const customBp = cKey ? customBlueprints[cKey] : null;
+  const isCustom = pid === 'custom' && Boolean(customBp);
   if (!isCustom && !validPropIds.has(pid)) return null;
 
-  const isGround = GROUNDED_PROP_IDS.has(pid) || String(rawProp.placement || '').toLowerCase() === 'ground';
-  const isTabletop = !isGround && (TABLETOP_PROP_IDS.has(pid) || String(rawProp.placement || '').toLowerCase() === 'tabletop');
-  const placement = isGround ? 'ground' : (isTabletop ? 'tabletop' : (String(rawProp.placement || 'floating').toLowerCase()));
+  const bpPlace = customBp && customBp.placement ? String(customBp.placement).toLowerCase() : '';
+  const reqPlace = String(rawProp.placement || bpPlace || '').toLowerCase();
+  const isGround = GROUNDED_PROP_IDS.has(pid) || reqPlace === 'ground';
+  const isTabletop = !isGround && (TABLETOP_PROP_IDS.has(pid) || reqPlace === 'tabletop');
+  const placement = isGround ? 'ground' : (isTabletop ? 'tabletop' : (reqPlace || 'floating'));
 
   const defPos = isGround
     ? [0, 0, -0.35]
@@ -684,6 +687,12 @@ async function planWorld3DFilm({
     `  * Heavy ground objects/vehicles/furniture/animals (${Array.from(GROUNDED_PROP_IDS).join(', ')}) MUST have placement="ground" and y=0 (NEVER float a car, horse, table, stove, or fireplace in mid-air!).`,
     `  * Handheld/tabletop objects (${Array.from(TABLETOP_PROP_IDS).join(', ')}) MUST have placement="tabletop" and y=0.90 when placed on a table, and animate naturally with moveTo & animAction ("open_lid", "slide_out", "door_open", "trot_in").`,
     `  * NEVER use vfx="money_rain" unless bills are literally raining through the air! Use sunbeams/floating_dust/none for normal dialogue scenes.`,
+    `- HOW TO BUILD STORY-GRADE CUSTOM 3D PROPS (OUR 10-PROP RECIPE — USE WHENEVER AN OBJECT IS NOT IN THE 70 BUILT-IN PROPS!):`,
+    `  * Any missing object (campfire, wooden treasure chest, bicycle, piano, stone well, cat, wooden boat, market cart, etc.) can be built in "customBlueprints" using 8-18 clean sculpted parts (roundedBox/box/sphere/cylinder/capsule/cone/torus) built UPWARD from y=0 so its base rests on the floor or table!`,
+    `  * For grounded/tabletop custom props set "placement": "ground" (or "tabletop"), "floatBob": false, "spinSpeed": 0, optional "lightColor": "#FB923C", "lightIntensity": 1.8, and use part anims: "none" | "flicker" (fire flames) | "steam_rise" (rising soup/tea steam) | "open_lid" (chest/box lid) | "wheel_spin" (bike/cart wheels) | "trot" (animal legs) | "swing" | "spin" | "bob" | "pulse".`,
+    `  * Example Grounded Prop ("village_campfire"): { "id": "village_campfire", "name": "Village Campfire", "placement": "ground", "floatBob": false, "spinSpeed": 0, "lightColor": "#FB923C", "lightIntensity": 2.0, "parts": [{ "shape": "cylinder", "pos": [0,0.08,0], "size": [0.14,0.6,0.14], "rot": [0,0.3,1.57], "color": "#573B26" }, { "shape": "cone", "pos": [0,0.38,0], "size": [0.34,0.6,0.34], "color": "#F97316", "emissive": "#EA580C", "emissiveIntensity": 1.8, "anim": "flicker" }] }`,
+    `  * Example Tabletop Prop ("wooden_chest"): { "id": "wooden_chest", "name": "Oak Chest", "placement": "tabletop", "floatBob": false, "spinSpeed": 0, "parts": [{ "shape": "box", "pos": [0,0.16,0], "size": [0.64,0.28,0.42], "color": "#78350F" }, { "shape": "box", "pos": [0,0.32,-0.18], "size": [0.64,0.12,0.42], "color": "#92400E", "anim": "open_lid" }] }`,
+    `  * Reference custom objects in scenes[].props with: { "id": "custom", "customKey": "village_campfire", "placement": "ground", "position": [0.6, 0, -0.8] }.`,
     ``,
     `TOPIC: "${topic}"`,
     fact ? `FACT/ESSENCE: "${fact}"` : '',
@@ -750,10 +759,11 @@ async function generateSingleCustomBlueprint({
   if (!cleanPrompt) throw new Error('3D obje açıklaması boş olamaz.');
 
   const ask = [
-    `Build a sculpted stylized 3D object blueprint (8 to 20 clean Three.js geometry parts, Roblox/Toy-3D hybrid style) for: "${cleanPrompt}".`,
+    `Build a sculpted stylized 3D object blueprint (8 to 20 clean Three.js geometry parts, Roblox/Toy-3D hybrid style, assembled UPWARD cleanly from y=0 base) for: "${cleanPrompt}".`,
     name ? `Desired object id/name: "${name}".` : '',
-    `Return ONLY valid JSON: { "id": "snake_case_id", "name": "Human Readable Title", "scale": 1.0, "floatBob": true, "spinSpeed": 0.45, "parts": [ { "shape": "roundedBox|box|sphere|cylinder|capsule|cone|torus", "pos": [x,y,z], "size": [w,h,d], "rot": [rx,ry,rz], "color": "#HEX", "metalness": 0.0-1.0, "roughness": 0.1-1.0, "emissive": "#HEX_OR_EMPTY", "emissiveIntensity": 0-2, "anim": "none|spin|bob|pulse|swing" } ] }`,
-    `Keep all part positions within [-0.8, 0.8] and part sizes within [0.08, 1.4] so the assembled 3D model is tight and cohesive.`
+    `If this is furniture, a vehicle, stove, fireplace, animal, or building element set "placement": "ground", "floatBob": false, "spinSpeed": 0; if it sits on a desk/table set "placement": "tabletop", "floatBob": false, "spinSpeed": 0; only abstract/floating icons use "placement": "floating".`,
+    `Return ONLY valid JSON: { "id": "snake_case_id", "name": "Human Readable Title", "placement": "ground|tabletop|floating", "scale": 1.0, "floatBob": false, "spinSpeed": 0, "lightColor": "#HEX_OR_EMPTY", "lightIntensity": 0, "parts": [ { "shape": "roundedBox|box|sphere|cylinder|capsule|cone|torus", "pos": [x,y,z], "size": [w,h,d], "rot": [rx,ry,rz], "color": "#HEX", "metalness": 0.0-1.0, "roughness": 0.1-1.0, "emissive": "#HEX_OR_EMPTY", "emissiveIntensity": 0-2, "anim": "none|spin|bob|pulse|swing|flicker|steam_rise|open_lid|wheel_spin|trot" } ] }`,
+    `Keep part sizes within [0.06, 2.2] and grounded part base y >= 0 so the assembled 3D model rests naturally without floating or exploding.`
   ].filter(Boolean).join('\n');
 
   const res = await coder.callGeminiModel({
