@@ -299,3 +299,168 @@ test('DirectorStageVideo safely guards null heroProp and documentary-run + local
     new vm.Script(scripts[i][1], { filename: `inline_${i}.js` });
   }
 });
+
+test('resolveSceneCollisions3D pushes actors out of dining tables, vehicles, desks, custom blueprints, blocks doorway walk-through, and maintains actor spacing', () => {
+  const customBps = {
+    big_crate: {
+      id: 'big_crate',
+      placement: 'ground',
+      scale: 1.0,
+      parts: [{ shape: 'box', pos: [0, 0.5, 0], size: [1.2, 1.0, 1.0], color: '#78350F' }]
+    }
+  };
+
+  // 1) Actors spawned inside dining_table_set_3d and overlapping each other
+  const tableRes = world3dDirector.resolveSceneCollisions3D(
+    [
+      { isHost: true, castId: 'host', position: [0, 0, -0.25], moveTo: null },
+      { isHost: false, castId: 'DAD', position: [0.1, 0, -0.25], moveTo: null }
+    ],
+    [{ id: 'dining_table_set_3d', placement: 'ground', position: [0, 0, -0.25], scale: 1.0 }],
+    'dining_room_3d',
+    customBps
+  );
+  for (const a of tableRes) {
+    const insideTable = Math.abs(a.position[0]) < 1.38 + 0.30 && Math.abs(a.position[2] - (-0.25)) < 0.52 + 0.30;
+    assert.equal(insideTable, false, `Actor ${a.castId} must be outside dining table`);
+  }
+  const distTable = Math.hypot(tableRes[1].position[0] - tableRes[0].position[0], tableRes[1].position[2] - tableRes[0].position[2]);
+  assert.ok(distTable >= 0.74, `Actors must stay separated (got ${distTable.toFixed(2)})`);
+
+  // 2) Built-in office desk obstacle pushes actor cleanly out
+  const deskRes = world3dDirector.resolveSceneCollisions3D(
+    [{ isHost: true, castId: 'host', position: [0, 0, -1.7], moveTo: null }],
+    [],
+    'office_boardroom_3d',
+    {}
+  );
+  assert.ok(deskRes[0].position[2] >= -0.70, `Actor must be pushed clear of office desk (got z=${deskRes[0].position[2]})`);
+
+  // 3) Path-crossing guard prevents walking through wooden_doorway_3d
+  const doorRes = world3dDirector.resolveSceneCollisions3D(
+    [{ isHost: true, castId: 'host', position: [1.25, 0, -0.2], moveTo: [1.25, 0, -2.5] }],
+    [{ id: 'wooden_doorway_3d', placement: 'ground', position: [1.25, 0, -1.95], scale: 0.95 }],
+    'village_path_exterior_3d',
+    {}
+  );
+  assert.ok(doorRes[0].moveTo === null || doorRes[0].moveTo[2] > -1.35, `Actor must never walk through doorway (got ${JSON.stringify(doorRes[0].moveTo)})`);
+
+  // 4) Custom grounded blueprint AABB collision & luxury_sedan_3d collision
+  const carCrateRes = world3dDirector.resolveSceneCollisions3D(
+    [
+      { isHost: true, castId: 'host', position: [0.2, 0, -1.35], moveTo: null },
+      { isHost: false, castId: 'DAD', position: [-1.4, 0, -0.6], moveTo: null }
+    ],
+    [
+      { id: 'luxury_sedan_3d', placement: 'ground', position: [0.22, 0, -1.35], scale: 1.0 },
+      { id: 'custom', customKey: 'big_crate', placement: 'ground', position: [-1.4, 0, -0.6], scale: 1.0 }
+    ],
+    'apartment_curb_3d',
+    customBps
+  );
+  const insideCar = Math.abs(carCrateRes[0].position[0] - 0.22) < 1.34 + 0.25 && Math.abs(carCrateRes[0].position[2] - (-1.35)) < 0.72 + 0.25;
+  assert.equal(insideCar, false, 'Actor must not spawn inside luxury_sedan_3d');
+  const insideCrate = Math.abs(carCrateRes[1].position[0] - (-1.4)) < 0.6 + 0.25 && Math.abs(carCrateRes[1].position[2] - (-0.6)) < 0.5 + 0.25;
+  assert.equal(insideCrate, false, 'Actor must not spawn inside custom grounded blueprint');
+});
+
+test('hasDirectDialogueCue & strict talking gate silence actors during off-screen narration', () => {
+  assert.equal(world3dDirector.hasDirectDialogueCue('Your dad places a black briefcase on the dining table.'), false);
+  assert.equal(world3dDirector.hasDirectDialogueCue('Dad says "We are rich now!"'), true);
+  assert.equal(world3dDirector.hasDirectDialogueCue('Patron sana gülümseyerek soruyor: hazırsın değil mi?'), true);
+
+  const narrPlan = world3dDirector.sanitizeWorld3DPlan(
+    { scenes: [{ sceneIndex: 0, worldId: 'office_boardroom_3d', actors: [{ isHost: true, talking: true, speaks: true }] }] },
+    {
+      topic: 'Why people react defensively',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'Your boss watches you closely across the desk.', words: [] }],
+      nicheId: 'chaos',
+      hostAccount: 'CHAOS'
+    }
+  );
+  assert.equal(narrPlan.scenes[0].actors.every((a) => a.talking === false), true, 'All actors must stay silent during narration');
+
+  const dlgPlan = world3dDirector.sanitizeWorld3DPlan(
+    { scenes: [{ sceneIndex: 0, worldId: 'office_boardroom_3d', actors: [{ isHost: true, talking: true, speaks: true }] }] },
+    {
+      topic: 'Direct speech scene',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'Your boss says "Take a seat and listen."', words: [] }],
+      nicheId: 'chaos',
+      hostAccount: 'CHAOS'
+    }
+  );
+  assert.equal(dlgPlan.scenes[0].actors[0].talking, true, 'Actor may talk when direct dialogue cue exists');
+});
+
+test('bindUniversalNarrationEntities catches vehicles, objects, guest characters, and poses across EN & TR niches', () => {
+  // EN Chaos niche (boss + coffee + proposal)
+  const chaosPlan = world3dDirector.sanitizeWorld3DPlan(
+    { scenes: [{ sceneIndex: 0, worldId: 'office_boardroom_3d', actors: [{ isHost: true, position: [0, 0, -1.7] }], props: [] }] },
+    {
+      topic: 'Workplace psychology',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'Your boss places a coffee cup on the desk and hands you the proposal.', words: [] }],
+      nicheId: 'chaos',
+      hostAccount: 'SIGNAL'
+    }
+  );
+  assert.ok(chaosPlan.scenes[0].actors.some((a) => a.castId === 'BOSS'), 'BOSS auto-cast in chaos niche');
+  assert.ok(chaosPlan.scenes[0].actors.some((a) => a.pose === 'place_on_table'), 'place_on_table pose bound from verb');
+  assert.ok(chaosPlan.scenes[0].props.some((p) => p.id === 'coffee_cup_steam' && p.placement === 'tabletop' && p.scale <= 0.5));
+  assert.ok(chaosPlan.scenes[0].props.some((p) => p.id === 'bank_deeds_papers_3d' && p.placement === 'tabletop'));
+
+  // TR WhatIf sports car grounded at y=0
+  const trPlan = world3dDirector.sanitizeWorld3DPlan(
+    { scenes: [{ sceneIndex: 0, worldId: 'city_street_park_3d', props: [] }] },
+    {
+      topic: 'Ya bir sabah spor araba ile uyansaydın?',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'Kapının önünde kırmızı bir spor araba duruyordu ve arkadaşın şok oldu.', words: [] }],
+      nicheId: 'whatif',
+      hostAccount: 'COSMOS'
+    }
+  );
+  const sportsCar = trPlan.scenes[0].props.find((p) => p.id === 'luxury_sports_car_3d');
+  assert.ok(sportsCar, 'TR sports car auto-bound');
+  assert.equal(sportsCar.placement, 'ground');
+  assert.equal(sportsCar.position[1], 0);
+  assert.ok(trPlan.scenes[0].actors.some((a) => a.castId === 'FRIEND'), 'TR friend auto-cast');
+
+  // EN Myths & Therapy props
+  const mythPlan = world3dDirector.sanitizeWorld3DPlan(
+    { scenes: [{ sceneIndex: 0, worldId: 'museum_gallery_3d', props: [] }] },
+    {
+      topic: 'Viking myths',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'Historians studied a viking helmet and a sword inside the museum.', words: [] }],
+      nicheId: 'myths',
+      hostAccount: 'EPOCH'
+    }
+  );
+  assert.ok(mythPlan.scenes[0].props.some((p) => p.id === 'viking_helmet_3d'));
+  assert.ok(mythPlan.scenes[0].props.some((p) => p.id === 'sword_medieval_3d'));
+
+  // Dining room does not duplicate wooden_doorway_3d
+  const diningPlan = world3dDirector.sanitizeWorld3DPlan(
+    { scenes: [{ sceneIndex: 0, worldId: 'dining_room_3d' }] },
+    {
+      topic: 'Secret billionaire dad',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'Your mom smiles by the doorway as your dad places a black briefcase on the dining table.', words: [] }],
+      nicheId: 'whatif',
+      hostAccount: 'COSMOS'
+    }
+  );
+  assert.equal(diningPlan.scenes[0].props.some((p) => p.id === 'wooden_doorway_3d'), false, 'dining_room_3d already has built-in doorway arch');
+  const dad = diningPlan.scenes[0].actors.find((a) => a.castId === 'DAD');
+  assert.ok(dad && dad.heldItem === 'none', 'No duplicate held briefcase while black_briefcase_3d is animated onto the table');
+});
+
+test('CameraDirector3D uses closer 9:16 portrait distances and World3DVideo strictly gates talking', () => {
+  const camSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'CameraDirector3D.jsx'), 'utf8');
+  assert.match(camSrc, /let posZ = 4\.45;/);
+  assert.match(camSrc, /Math\.min\(1\.55,\s*spanPull \+ propPull\)/);
+  assert.doesNotMatch(camSrc, /lerp\(6\.9,\s*5\.7/);
+
+  const w3dSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'World3DVideo.jsx'), 'utf8');
+  assert.match(w3dSrc, /talking=\{Boolean\(act\.talking\) && isSpeakingNow\}/);
+
+  const charSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'StylizedCharacter3D.jsx'), 'utf8');
+  assert.match(charSrc, /rotation=\{\[lArmRot\[0\],\s*0,\s*lArmRot\[1\]\]\}/);
+});

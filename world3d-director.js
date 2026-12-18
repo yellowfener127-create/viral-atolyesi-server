@@ -39,13 +39,14 @@ const NICHE_WORLD_POOLS = Object.freeze({
 const VALID_VFX = new Set(['none', 'floating_dust', 'sunbeams', 'neural_pulses', 'sparks', 'bubbles', 'lightning_storm', 'money_rain', 'confetti']);
 const VALID_POSES = new Set([
   'neutral', 'explain', 'point_up', 'point_target', 'shock', 'defensive', 'thinking', 'wave', 'hold_phone',
-  'place_on_table', 'hand_over', 'stir_pot', 'sit', 'guard_stance', 'open_door', 'ride_horse'
+  'place_on_table', 'hand_over', 'pick_up', 'stir_pot', 'sit', 'guard_stance', 'open_door', 'ride_horse'
 ]);
 const VALID_EXPRESSIONS = new Set(['neutral', 'happy', 'shocked', 'worried', 'curious', 'angry']);
 const VALID_HELD_ITEMS = new Set(['none', 'briefcase', 'paper', 'ladle', 'lantern', 'cup', 'bag']);
 
 const GROUNDED_PROP_IDS = new Set([
   'luxury_sedan_3d',
+  'luxury_sports_car_3d',
   'old_rusty_car_3d',
   'car_3d',
   'horse_3d',
@@ -60,6 +61,33 @@ const GROUNDED_PROP_IDS = new Set([
   'tree_oak_3d',
   'lightning_rod_tower'
 ]);
+
+const WORLD_OBSTACLES_3D = Object.freeze({
+  office_boardroom_3d: [{ cx: 0, cz: -1.7, halfW: 2.25, halfD: 0.68, kind: 'desk' }],
+  cozy_living_room_3d: [{ cx: 0, cz: -2.0, halfW: 2.15, halfD: 0.65, kind: 'sofa' }],
+  cafe_interior_3d: [{ cx: 0, cz: -2.1, halfW: 2.75, halfD: 0.56, kind: 'counter' }],
+  science_lab_3d: [{ cx: 0, cz: -2.1, halfW: 2.95, halfD: 0.56, kind: 'bench' }],
+  museum_gallery_3d: [{ cx: 0, cz: -0.4, halfW: 0.64, halfD: 0.64, kind: 'pedestal' }],
+  hospital_room_3d: [{ cx: 0, cz: -2.0, halfW: 1.75, halfD: 0.86, kind: 'bed' }],
+  bedroom_night_3d: [{ cx: 0, cz: -2.0, halfW: 1.75, halfD: 0.96, kind: 'bed' }],
+  historic_workshop_3d: [{ cx: 0, cz: -2.0, halfW: 2.65, halfD: 0.62, kind: 'workbench' }],
+  airplane_cabin_3d: [{ cx: 0, cz: -1.8, halfW: 2.25, halfD: 0.52, kind: 'seats' }],
+  factory_floor_3d: [{ cx: 0, cz: -2.0, halfW: 3.6, halfD: 0.62, kind: 'conveyor' }]
+});
+
+const PROP_FOOTPRINTS_3D = Object.freeze({
+  dining_table_set_3d: { halfW: 1.38, halfD: 0.52 },
+  luxury_sedan_3d: { halfW: 1.34, halfD: 0.72 },
+  old_rusty_car_3d: { halfW: 1.32, halfD: 0.68 },
+  luxury_sports_car_3d: { halfW: 0.95, halfD: 0.52 },
+  horse_3d: { halfW: 0.88, halfD: 0.44 },
+  fireplace_hearth_3d: { halfW: 0.96, halfD: 0.45 },
+  cooking_pot_stove_3d: { halfW: 0.66, halfD: 0.46 },
+  wooden_doorway_3d: { halfW: 0.78, halfD: 0.68 },
+  grocery_shelf_coupons_3d: { halfW: 0.98, halfD: 0.36 },
+  great_wall_section_3d: { halfW: 0.68, halfD: 0.36 },
+  lightning_rod_tower: { halfW: 0.44, halfD: 0.44 }
+});
 
 const TABLETOP_PROP_IDS = new Set([
   'black_briefcase_3d',
@@ -85,6 +113,346 @@ function isMoneyTopic(text) {
 
 function explicitMoneyRainCue(text) {
   return /\b(money rain|cash rain|raining cash|raining money|shower of bills|bills fall|throwing cash|para yağ|paralar uçuş)\b/i.test(String(text || ''));
+}
+
+function hasDirectDialogueCue(text) {
+  const s = String(text || '');
+  if (!s.trim()) return false;
+  if (/["“”«»]/.test(s)) return true;
+  return /\b(says|asks|whispers|shouts|explains his rule|explains her rule|tells you|replied|answered|speaks|calls out|diyor|dedi|soruyor|sordu|fısıldıyor|bağırıyor|açıklıyor|cevap veriyor|anlatıyor|söylüyor)\b/i.test(s);
+}
+
+function buildObstacleBoxes3D(props = [], worldId = '', customBlueprints = {}) {
+  const boxes = [];
+  const staticObs = WORLD_OBSTACLES_3D[worldId] || [];
+  for (const o of staticObs) {
+    boxes.push({
+      minX: o.cx - o.halfW,
+      maxX: o.cx + o.halfW,
+      minZ: o.cz - o.halfD,
+      maxZ: o.cz + o.halfD,
+      kind: o.kind || 'world_obstacle'
+    });
+  }
+
+  for (const p of (Array.isArray(props) ? props : [])) {
+    if (!p || !Array.isArray(p.position)) continue;
+    const isGround = p.placement === 'ground' || GROUNDED_PROP_IDS.has(p.id);
+    if (!isGround) continue;
+    const px = Number(p.position[0]) || 0;
+    const pz = Number(p.position[2]) || 0;
+    const sc = Math.max(0.55, Math.min(1.8, Number(p.scale) || 1.0));
+    const rot = Number(p.rotationY) || 0;
+    const cos = Math.abs(Math.cos(rot));
+    const sin = Math.abs(Math.sin(rot));
+
+    let fp = PROP_FOOTPRINTS_3D[p.id] || null;
+    if (!fp && p.id === 'custom' && p.customKey && customBlueprints && customBlueprints[p.customKey]) {
+      const bp = customBlueprints[p.customKey];
+      const parts = Array.isArray(bp.parts) ? bp.parts : [];
+      if (parts.length) {
+        let minPx = Infinity, maxPx = -Infinity, minPz = Infinity, maxPz = -Infinity;
+        for (const pt of parts) {
+          const pos = Array.isArray(pt.pos) ? pt.pos : [0, 0, 0];
+          const sz = Array.isArray(pt.size) ? pt.size : [0.4, 0.4, 0.4];
+          minPx = Math.min(minPx, (Number(pos[0]) || 0) - (Number(sz[0]) || 0.4) * 0.5);
+          maxPx = Math.max(maxPx, (Number(pos[0]) || 0) + (Number(sz[0]) || 0.4) * 0.5);
+          minPz = Math.min(minPz, (Number(pos[2]) || 0) - (Number(sz[2]) || 0.4) * 0.5);
+          maxPz = Math.max(maxPz, (Number(pos[2]) || 0) + (Number(sz[2]) || 0.4) * 0.5);
+        }
+        const bpScale = Number(bp.scale) || 1.0;
+        fp = {
+          halfW: Math.max(0.28, (maxPx - minPx) * 0.5 * bpScale),
+          halfD: Math.max(0.28, (maxPz - minPz) * 0.5 * bpScale)
+        };
+      }
+    }
+    if (!fp) fp = { halfW: 0.48, halfD: 0.42 };
+
+    const effHalfW = (fp.halfW * cos + fp.halfD * sin) * sc;
+    const effHalfD = (fp.halfW * sin + fp.halfD * cos) * sc;
+    boxes.push({
+      minX: px - effHalfW,
+      maxX: px + effHalfW,
+      minZ: pz - effHalfD,
+      maxZ: pz + effHalfD,
+      kind: p.id || 'prop'
+    });
+  }
+  return boxes;
+}
+
+function clampActorXZ(pos) {
+  pos[0] = Math.max(-2.4, Math.min(2.4, Number(pos[0].toFixed(2))));
+  pos[1] = 0;
+  pos[2] = Math.max(-2.6, Math.min(1.35, Number(pos[2].toFixed(2))));
+  return pos;
+}
+
+function pushPointOutsideBoxes(pt, boxes, radius = 0.34) {
+  const out = [Number(pt[0]) || 0, 0, Number(pt[2]) || 0];
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false;
+    for (const b of boxes) {
+      const eMinX = b.minX - radius;
+      const eMaxX = b.maxX + radius;
+      const eMinZ = b.minZ - radius;
+      const eMaxZ = b.maxZ + radius;
+      if (out[0] > eMinX && out[0] < eMaxX && out[2] > eMinZ && out[2] < eMaxZ) {
+        const dLeft = out[0] - eMinX;
+        const dRight = eMaxX - out[0];
+        const dBack = out[2] - eMinZ;
+        const dFront = eMaxZ - out[2];
+        const candidates = [
+          { d: dFront, x: out[0], z: eMaxZ, valid: eMaxZ <= 1.35 },
+          { d: dBack, x: out[0], z: eMinZ, valid: eMinZ >= -2.6 },
+          { d: dLeft, x: eMinX, z: out[2], valid: eMinX >= -2.4 },
+          { d: dRight, x: eMaxX, z: out[2], valid: eMaxX <= 2.4 }
+        ].filter((c) => c.valid).sort((a, c) => a.d - c.d);
+        if (candidates.length) {
+          out[0] = candidates[0].x;
+          out[2] = candidates[0].z;
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  return clampActorXZ(out);
+}
+
+function pointInsideAnyBox(x, z, boxes, radius = 0.30) {
+  return boxes.some((b) => (
+    x > b.minX - radius && x < b.maxX + radius && z > b.minZ - radius && z < b.maxZ + radius
+  ));
+}
+
+function resolveSceneCollisions3D(actors = [], props = [], worldId = '', customBlueprints = {}) {
+  if (!Array.isArray(actors) || !actors.length) return [];
+  const ACTOR_RADIUS = 0.34;
+  const MIN_ACTOR_DIST = 0.76;
+  const boxes = buildObstacleBoxes3D(props, worldId, customBlueprints);
+
+  // 1) Push start position & moveTo cleanly outside solid furniture/vehicle/doorway AABBs
+  const resolved = actors.map((act) => {
+    const pos = pushPointOutsideBoxes(act.position || [0, 0, 0.35], boxes, ACTOR_RADIUS);
+    let moveTo = null;
+    if (Array.isArray(act.moveTo) && act.moveTo.length >= 3) {
+      moveTo = pushPointOutsideBoxes(act.moveTo, boxes, ACTOR_RADIUS);
+      // Path-crossing guard: sample 5 intermediate points along [pos -> moveTo]
+      let blockedT = -1;
+      for (const sT of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+        const sx = pos[0] + (moveTo[0] - pos[0]) * sT;
+        const sz = pos[2] + (moveTo[2] - pos[2]) * sT;
+        if (pointInsideAnyBox(sx, sz, boxes, ACTOR_RADIUS - 0.04)) {
+          blockedT = Math.max(0, sT - 0.16);
+          break;
+        }
+      }
+      if (blockedT >= 0) {
+        if (blockedT < 0.08) {
+          moveTo = null;
+        } else {
+          moveTo = clampActorXZ([
+            pos[0] + (moveTo[0] - pos[0]) * blockedT,
+            0,
+            pos[2] + (moveTo[2] - pos[2]) * blockedT
+          ]);
+        }
+      }
+    }
+    return { ...act, position: pos, moveTo };
+  });
+
+  // 2) Relax actor-to-actor separation (4 iterations) for start position and moveTo
+  const separatePass = (getPt, setPt) => {
+    for (let iter = 0; iter < 4; iter++) {
+      for (let i = 0; i < resolved.length; i++) {
+        const pi = getPt(resolved[i]);
+        if (!pi) continue;
+        for (let j = i + 1; j < resolved.length; j++) {
+          const pj = getPt(resolved[j]);
+          if (!pj) continue;
+          let dx = pj[0] - pi[0];
+          let dz = pj[2] - pi[2];
+          let dist = Math.hypot(dx, dz);
+          if (dist < MIN_ACTOR_DIST) {
+            if (dist < 0.001) {
+              dx = 1;
+              dz = 0;
+              dist = 1;
+            }
+            const push = (MIN_ACTOR_DIST - dist) * 0.52;
+            const nx = dx / dist;
+            const nz = dz / dist;
+            setPt(resolved[i], pushPointOutsideBoxes([pi[0] - nx * push, 0, pi[2] - nz * push], boxes, ACTOR_RADIUS));
+            setPt(resolved[j], pushPointOutsideBoxes([pj[0] + nx * push, 0, pj[2] + nz * push], boxes, ACTOR_RADIUS));
+          }
+        }
+      }
+    }
+  };
+
+  separatePass((a) => a.position, (a, pt) => { a.position = pt; });
+  separatePass((a) => a.moveTo, (a, pt) => { a.moveTo = pt; });
+
+  return resolved;
+}
+
+const UNIVERSAL_PROP_RULES = [
+  { re: /\b(luxury car|gleaming car|sedan|limo|limousine)\b|lüks araba|siyah araba|makam arac/i, id: 'luxury_sedan_3d', ground: true, scale: 1.0, pos: [0.48, 0, -0.78], rotY: -0.26, animAction: 'door_open' },
+  { re: /\b(sports car|supercar|ferrari|lamborghini)\b|spor araba|süper araba/i, id: 'luxury_sports_car_3d', ground: true, scale: 1.0, pos: [0.65, 0, -0.82], rotY: -0.28 },
+  { re: /\b(rusty car|old car|beat-up car|broken car)\b|eski araba|paslı araba|hurda araba/i, id: 'old_rusty_car_3d', ground: true, scale: 0.94, pos: [0.58, 0, -0.92], rotY: -0.18 },
+  { re: /\b(horse|stallion|mare|saddle|dismount)\b|atını|atından|atıyla|\bat\b/i, id: 'horse_3d', ground: true, scale: 1.0, pos: [-0.88, 0, -0.52], rotY: 0.34, animAction: 'trot_in' },
+  { re: /\b(ship|boat|vessel|sail|viking ship)\b|gemi|tekne|yelkenli/i, id: 'ship_sailing_3d', ground: false, scale: 0.95, pos: [0.62, 1.72, -0.55] },
+  { re: /\b(airplane|plane|jet|flight|aircraft|pinhole)\b|uçak|kabin/i, id: 'airplane_window_pinhole_3d', ground: false, scale: 0.95, pos: [0.62, 1.72, -0.45] },
+  { re: /\b(rocket|spaceship|launch|mars)\b|roket|uzay aracı/i, id: 'rocket_3d', ground: false, scale: 0.95, pos: [0.68, 1.78, -0.48] },
+  { re: /\b(ufo|alien|flying saucer)\b|uzaylı|uçan daire/i, id: 'ufo_saucer_3d', ground: false, scale: 0.95, pos: [0.55, 2.02, -0.52] },
+  { re: /\b(dining table|family table|dinner table)\b|yemek masası|aile masası/i, id: 'dining_table_set_3d', ground: true, scale: 1.0, pos: [0, 0, -0.25] },
+  { re: /\b(fireplace|hearth)\b|şömine/i, id: 'fireplace_hearth_3d', ground: true, scale: 0.96, pos: [-0.25, 0, -2.05] },
+  { re: /\b(stove|stew|soup|cooking pot|pot of)\b|tencere|ocak|çorba|yemek piş/i, id: 'cooking_pot_stove_3d', ground: true, scale: 0.96, pos: [1.18, 0, -0.95], rotY: -0.25 },
+  { re: /\b(doorway|front door|wooden door|opens the door|kapıyı aç)\b|kapıdan|ahşap kapı/i, id: 'wooden_doorway_3d', ground: true, scale: 0.95, pos: [1.25, 0, -1.95], rotY: -0.28, animAction: 'door_open' },
+  { re: /\b(grocery|supermarket|shelf|coupon|coupons)\b|market raf|indirim|kupon/i, id: 'grocery_shelf_coupons_3d', ground: true, scale: 0.94, pos: [0.95, 0, -1.45] },
+  { re: /\b(briefcase|suitcase)\b|siyah çanta|evrak çantası|\bçanta/i, id: 'black_briefcase_3d', tabletop: true, scale: 0.95, pos: [0, 0.89, -0.22] },
+  { re: /\b(deed|deeds|bank statement|proposal|contract|document|papers)\b|tapu|döküm|sözleşme|belge|teklif/i, id: 'bank_deeds_papers_3d', tabletop: true, scale: 0.92, pos: [0.35, 0.89, -0.14] },
+  { re: /\b(coffee|espresso|latte|mug|cup of)\b|kahve|espresso|fincan/i, id: 'coffee_cup_steam', tabletop: true, scale: 0.92, pos: [0.42, 0.89, -0.18] },
+  { re: /\b(phone|smartphone|notification|text message|alert)\b|telefon|bildirim|mesaj/i, id: 'smartphone_alert', tabletop: true, scale: 0.92, pos: [0.58, 1.65, -0.25] },
+  { re: /\b(clock|alarm|countdown|midnight)\b|saat|zamanlayıcı/i, id: 'clock_floating', ground: false, scale: 0.92, pos: [0.64, 1.85, -0.35] },
+  { re: /\b(goldfish)\b|japon balığı/i, id: 'goldfish_bowl_3d', tabletop: true, scale: 0.95, pos: [0.58, 1.62, -0.28] },
+  { re: /\b(viking|horned helmet|helmet)\b|miğfer|viking/i, id: 'viking_helmet_3d', ground: false, scale: 0.95, pos: [0.60, 1.82, -0.28] },
+  { re: /\b(great wall)\b|çin seddi/i, id: 'great_wall_section_3d', ground: true, scale: 1.0, pos: [0.65, 0, -1.25] },
+  { re: /\b(whale)\b|balina/i, id: 'whale_3d', ground: false, scale: 1.0, pos: [0.45, 1.82, -0.55] },
+  { re: /\b(brain|neuron|amygdala|mind)\b|beyin|sinir|hafıza/i, id: 'glowing_brain', ground: false, scale: 0.94, pos: [0.60, 1.88, -0.35] },
+  { re: /\b(heart|heartbeat|pulse)\b|kalp|nabız/i, id: 'heart_pulsing_3d', ground: false, scale: 0.92, pos: [0.58, 1.85, -0.30] },
+  { re: /\b(dna|helix|gene|genetic)\b|genetik|sarmal/i, id: 'dna_helix_3d', ground: false, scale: 0.95, pos: [0.62, 1.82, -0.35] },
+  { re: /\b(football|soccer)\b|futbol|topu/i, id: 'football_ball_3d', ground: false, scale: 0.92, pos: [0.56, 1.62, -0.22] },
+  { re: /\b(trophy|champion|award)\b|kupa|şampiyon|ödül/i, id: 'trophy_gold_3d', ground: false, scale: 0.95, pos: [0.60, 1.78, -0.25] },
+  { re: /\b(crown|king|queen|royal)\b|taç|kral|kraliçe/i, id: 'crown_gold_3d', ground: false, scale: 0.95, pos: [0.58, 1.92, -0.25] },
+  { re: /\b(diamond|gem|jewel)\b|elmas|mücevher/i, id: 'diamond_gem_3d', ground: false, scale: 0.92, pos: [0.58, 1.84, -0.25] },
+  { re: /\b(microscope)\b|mikroskop/i, id: 'microscope_3d', tabletop: true, scale: 0.95, pos: [0.56, 1.72, -0.25] },
+  { re: /\b(telescope)\b|teleskop/i, id: 'telescope_3d', tabletop: true, scale: 0.95, pos: [0.58, 1.72, -0.25] },
+  { re: /\b(volcano|lava|eruption)\b|volkan|yanardağ|lav/i, id: 'volcano_3d', ground: false, scale: 0.96, pos: [0.62, 1.75, -0.45] },
+  { re: /\b(pyramid|pharaoh|egypt)\b|piramit|firavun/i, id: 'pyramid_3d', ground: false, scale: 0.96, pos: [0.62, 1.78, -0.45] },
+  { re: /\b(sword|blade|knight)\b|kılıç|şövalye/i, id: 'sword_medieval_3d', ground: false, scale: 0.95, pos: [0.60, 1.80, -0.28] },
+  { re: /\b(master key|golden key|\bkey\b)\b|anahtar/i, id: 'key_gold_3d', ground: false, scale: 0.92, pos: [0.58, 1.82, -0.24] },
+  { re: /\b(padlock|lock)\b|kilit|asma kilit/i, id: 'lock_padlock_3d', ground: false, scale: 0.92, pos: [0.58, 1.82, -0.24] },
+  { re: /\b(book|encyclopedia|notebook)\b|kitap|ansiklopedi|defter/i, id: 'book_open_3d', tabletop: true, scale: 0.92, pos: [0.52, 1.72, -0.24] },
+  { re: /\b(gift|present)\b|hediye|paket/i, id: 'gift_box_3d', tabletop: true, scale: 0.92, pos: [0.54, 1.66, -0.22] },
+  { re: /\b(shield|protect|armor)\b|kalkan|zırh/i, id: 'shield_metallic', ground: false, scale: 0.92, pos: [0.58, 1.78, -0.25] },
+  { re: /\b(brick wall|defensive wall|defense wall)\b|savunma duvarı|tuğla duvar/i, id: 'defense_brick_wall', ground: false, scale: 0.92, pos: [0.58, 1.72, -0.35] }
+];
+
+const UNIVERSAL_GUEST_RULES = [
+  { re: /\b(boss|manager|ceo|executive)\b|patron|müdür|yönetici/i, id: 'BOSS', traits: { outfit: 'suit', topColor: '#1E293B', hairStyle: 'short', hairColor: '#334155', glasses: 'square', accentColor: '#EF4444' } },
+  { re: /\b(doctor|surgeon|nurse|physician)\b|doktor|cerrah|hemşire/i, id: 'DOCTOR', traits: { outfit: 'jacket', topColor: '#F8FAFC', innerColor: '#0EA5E9', hairStyle: 'short', hairColor: '#1F2937', glasses: 'round' } },
+  { re: /\b(scientist|researcher|biologist|chemist)\b|bilim insanı|araştırmacı/i, id: 'SCIENTIST', traits: { outfit: 'jacket', topColor: '#E2E8F0', innerColor: '#0D9488', hairStyle: 'curly', hairColor: '#4B5563', glasses: 'round' } },
+  { re: /\b(teacher|professor|mentor)\b|öğretmen|profesör/i, id: 'PROFESSOR', traits: { outfit: 'cardigan', topColor: '#7C2D12', hairStyle: 'short', hairColor: '#9CA3AF', glasses: 'round', ageRole: 'elder' } },
+  { re: /\b(dad|father)\b|baba/i, id: 'DAD', traits: { outfit: 'jacket', topColor: '#334155', hairStyle: 'short', hairColor: '#4B5563', glasses: 'round', ageRole: 'adult' } },
+  { re: /\b(mom|mother)\b|anne/i, id: 'MOM', traits: { outfit: 'cardigan', topColor: '#E11D48', hairStyle: 'bob', hairColor: '#3F2E26', headwear: 'headscarf', headwearColor: '#FDA4AF' } },
+  { re: /\b(aunt|grandma|grandmother|elderly woman)\b|teyze|nine|babaanne|anneanne/i, id: 'ELDER_AUNT', traits: { outfit: 'apron', topColor: '#9F1239', hairStyle: 'bob', hairColor: '#E5E7EB', headwear: 'headscarf', headwearColor: '#FDE68A', glasses: 'round', ageRole: 'elder' } },
+  { re: /\b(bodyguard|guard|security)\b|koruma|güvenlik/i, id: 'BODYGUARD_1', traits: { outfit: 'suit', topColor: '#0F172A', hairStyle: 'buzz', glasses: 'sunglasses', accentColor: '#E2E8F0' } },
+  { re: /\b(friend|buddy|bestie|coworker|colleague|stranger|partner)\b|arkadaş|kanka|iş arkadaşı|yabancı/i, id: 'FRIEND', traits: { outfit: 'hoodie', topColor: '#2563EB', hairStyle: 'short', hairColor: '#451A03' } }
+];
+
+function bindUniversalNarrationEntities({ sceneText = '', worldId = '', actors = [], props = [], castMap = {}, hasTableInScene = false, validPropIds = null, customBlueprints = {} }) {
+  const s = String(sceneText || '');
+  const nextProps = Array.isArray(props) ? props.slice() : [];
+  const nextActors = Array.isArray(actors) ? actors.slice() : [];
+  const hasDeskInWorld = worldId === 'office_boardroom_3d' || worldId === 'cafe_interior_3d' || worldId === 'science_lab_3d' || worldId === 'historic_workshop_3d';
+  const anchorTable = hasTableInScene || hasDeskInWorld;
+
+  // 1) Guarantee mentioned vehicles, furniture, and key story props exist
+  const hasCustom = nextProps.some((p) => p && p.id === 'custom');
+  for (const rule of UNIVERSAL_PROP_RULES) {
+    if (nextProps.length >= 6) break;
+    if (!rule.re.test(s)) continue;
+    if (validPropIds && !validPropIds.has(rule.id)) continue;
+    const alreadyExists = nextProps.some((p) => p && p.id === rule.id);
+    // Avoid duplicating a similar vehicle/car prop if Gemini already put another car
+    const carGroup = new Set(['luxury_sedan_3d', 'luxury_sports_car_3d', 'old_rusty_car_3d']);
+    const similarCarExists = carGroup.has(rule.id) && nextProps.some((p) => p && carGroup.has(p.id));
+    if (alreadyExists || similarCarExists) continue;
+    // Skip spawning a duplicate wooden doorway inside dining_room_3d (already has built-in doorway arch!)
+    if (rule.id === 'wooden_doorway_3d' && worldId === 'dining_room_3d') continue;
+    // Skip adding a generic floating prop if Gemini already authored a custom blueprint specifically for this scene
+    if (!rule.ground && !rule.tabletop && hasCustom && nextProps.length >= 2) continue;
+
+    const pos = rule.pos.slice();
+    let propScale = rule.scale || 0.95;
+    if (rule.ground) pos[1] = 0;
+    else if (rule.tabletop && anchorTable) {
+      if (rule.id === 'coffee_cup_steam') propScale = 0.42;
+      const existingTableCount = nextProps.filter((p) => p && p.placement === 'tabletop').length;
+      const tabletopSlotsX = [-0.52, 0.12, 0.62, -0.22, 0.38];
+      pos[0] = tabletopSlotsX[existingTableCount % tabletopSlotsX.length];
+      if (hasTableInScene) pos[1] = 0.89;
+      else if (hasDeskInWorld) {
+        pos[1] = worldId === 'office_boardroom_3d' ? 0.89 : 1.22;
+        pos[2] = worldId === 'office_boardroom_3d' ? -1.62 : -1.95;
+      }
+    }
+
+    nextProps.push({
+      id: rule.id,
+      label: '',
+      subtitle: '',
+      accentColor: '#FACC15',
+      position: pos,
+      moveTo: null,
+      moveWindow: [0, 0.58],
+      rotationY: rule.rotY || 0,
+      animAction: rule.animAction || 'none',
+      placement: rule.ground ? 'ground' : (rule.tabletop && anchorTable ? 'tabletop' : 'floating'),
+      scale: propScale
+    });
+  }
+
+  // 2) Guarantee mentioned guest character appears if scene only has 1 actor
+  if (nextActors.length < 2) {
+    for (const g of UNIVERSAL_GUEST_RULES) {
+      if (!g.re.test(s)) continue;
+      if (nextActors.some((a) => a.castId === g.id)) break;
+      if (!castMap[g.id]) castMap[g.id] = normalizeCastTraits(g.traits, nextActors.length + 1);
+      const hostPos = (nextActors[0] && nextActors[0].position) || [-0.65, 0, 0.35];
+      if (nextActors[0]) {
+        nextActors[0].position = [Math.min(-0.62, hostPos[0]), 0, hostPos[2]];
+        nextActors[0].rotationY = 0.28;
+      }
+      nextActors.push({
+        isHost: false,
+        castId: g.id,
+        position: [0.68, 0, hostPos[2]],
+        moveTo: null,
+        moveWindow: [0, 0.55],
+        rotationY: -0.28,
+        toRotationY: null,
+        pose: 'neutral',
+        expression: 'curious',
+        talking: false,
+        walk: false,
+        heldItem: 'none',
+        ageRole: g.traits.ageRole || null,
+        phoneText: ''
+      });
+      break;
+    }
+  }
+
+  // 3) Universal verb-to-pose binding when acting character still has generic neutral/explain pose
+  const actingTarget = nextActors.find((a) => !a.isHost) || nextActors[0];
+  if (actingTarget && (actingTarget.pose === 'neutral' || actingTarget.pose === 'explain')) {
+    if (/\b(places|puts down|sets down|placed|sets a)\b|masaya koy|koyar|bırakır/i.test(s)) actingTarget.pose = 'place_on_table';
+    else if (/\b(slides|hands you|hands over|hands him|hands her|offers)\b|uzatır|verir/i.test(s)) actingTarget.pose = 'hand_over';
+    else if (/\b(opens the door|opens door|push open)\b|kapıyı aç/i.test(s)) actingTarget.pose = 'open_door';
+    else if (/\b(stirs|cooks|cooking|simmers)\b|karıştırır|pişirir|yemek hazırl/i.test(s)) actingTarget.pose = 'stir_pot';
+    else if (/\b(checks phone|on your phone|notification pops)\b|telefona bak|bildirim gel/i.test(s)) actingTarget.pose = 'hold_phone';
+    else if (/\b(picks up|grabs|lifts)\b|alır|kaldırır/i.test(s)) actingTarget.pose = 'pick_up';
+    else if (/\b(waves|waving)\b|el sallar/i.test(s)) actingTarget.pose = 'wave';
+    else if (/\b(sits down|seated)\b|oturur|oturmuş/i.test(s)) actingTarget.pose = 'sit';
+    else if (/\b(shocked|stunned|freezes)\b|şok olur|şaşırır/i.test(s)) actingTarget.pose = 'shock';
+  }
+
+  return { actors: nextActors, props: nextProps, customBlueprints };
 }
 
 function normalizeCastTraits(raw = {}, idx = 0) {
@@ -267,14 +635,15 @@ function buildNarrativeAutoChoreography({ text, worldId, hasRawActors, hasRawPro
     const isReveal = /statement|deed|prank|laugh|explain|rule|lamp|grounded|furious/.test(s);
     autoProps.push({
       id: 'dining_table_set_3d',
-      position: [0, 0, -0.3],
+      position: [0, 0, -0.25],
       placement: 'ground',
       scale: 1.0
     });
     autoProps.push({
       id: 'black_briefcase_3d',
-      position: isReveal ? [-0.08, 0.90, -0.18] : [-0.88, 1.06, 0.15],
-      moveTo: [-0.08, 0.90, -0.18],
+      position: isReveal ? [-0.22, 0.89, -0.25] : [-0.45, 1.12, -0.78],
+      moveTo: isReveal ? null : [0, 0.89, -0.22],
+      moveWindow: [0.04, 0.48],
       placement: 'tabletop',
       animAction: isReveal ? 'open_lid' : 'none',
       scale: 0.95
@@ -282,8 +651,9 @@ function buildNarrativeAutoChoreography({ text, worldId, hasRawActors, hasRawPro
     if (isReveal) {
       autoProps.push({
         id: 'bank_deeds_papers_3d',
-        position: [0.35, 0.90, -0.1],
-        moveTo: [0.55, 0.90, -0.05],
+        position: [0.15, 0.89, -0.22],
+        moveTo: [0.42, 0.89, -0.08],
+        moveWindow: [0.06, 0.52],
         placement: 'tabletop',
         animAction: 'slide_out',
         label: '$1,400,000,000',
@@ -298,22 +668,21 @@ function buildNarrativeAutoChoreography({ text, worldId, hasRawActors, hasRawPro
       castMap.MOM = normalizeCastTraits({ outfit: 'cardigan', topColor: '#E11D48', hairStyle: 'bob', hairColor: '#3F2E26', eyewear: 'none', headwear: 'headscarf', headwearColor: '#FDA4AF' }, 2);
     }
     autoActors.push(
-      { isHost: false, castId: 'DAD', position: [-0.88, 0, 0.25], rotationY: 0.35, pose: isReveal ? 'explain' : 'place_on_table', heldItem: isReveal ? 'paper' : 'briefcase', expression: isReveal ? 'serious' : 'neutral', talking: true },
-      { isHost: true, castId: 'host', position: [0.88, 0, 0.28], rotationY: -0.32, pose: isReveal ? 'shock' : 'thinking', expression: isReveal ? 'shocked' : 'curious', talking: false }
+      { isHost: false, castId: 'DAD', position: [-0.58, 0, -1.16], rotationY: 0.14, pose: isReveal ? 'hand_over' : 'place_on_table', heldItem: 'none', expression: isReveal ? 'curious' : 'neutral', talking: false },
+      { isHost: true, castId: 'host', position: [0.62, 0, -1.14], rotationY: -0.18, pose: isReveal ? 'shock' : 'thinking', expression: isReveal ? 'shocked' : 'curious', talking: false }
     );
     if (/mom|doorway|anne|family/.test(s)) {
-      autoActors.push({ isHost: false, castId: 'MOM', position: [0.05, 0, -1.55], rotationY: 0, pose: 'wave', expression: 'happy', talking: false });
+      autoActors.push({ isHost: false, castId: 'MOM', position: [1.55, 0, -2.05], rotationY: -0.28, pose: 'wave', expression: 'happy', talking: false });
     }
     suggestedCam = isReveal ? 'dolly_push_in' : 'establishing_wide';
   }
-  // 2) Sabah kapı önü / 2 koruma / Lüks siyah araba
+  // 2) Sabah kapı önü / 2 koruma / Lüks araba (araba engelsiz orta-arka planda!)
   else if (/(bodyguard|luxury car|gleaming.*car|outside your apartment|koruma|lüks araba|apartman)/.test(s)) {
     suggestedWorld = 'apartment_curb_3d';
     autoProps.push({
       id: 'luxury_sedan_3d',
-      position: [-0.65, 0, -1.25],
-      moveTo: [0.05, 0, -1.15],
-      rotationY: 0.14,
+      position: [0.22, 0, -1.35],
+      rotationY: -0.22,
       placement: 'ground',
       animAction: 'door_open',
       scale: 1.05
@@ -328,10 +697,10 @@ function buildNarrativeAutoChoreography({ text, worldId, hasRawActors, hasRawPro
       castMap.BODYGUARD_2 = normalizeCastTraits({ outfit: 'suit', topColor: '#0F172A', hairStyle: 'short', glasses: 'sunglasses', accentColor: '#E2E8F0' }, 3);
     }
     autoActors.push(
-      { isHost: true, castId: 'host', position: [-1.05, 0, 0.55], rotationY: 0.28, pose: 'shock', expression: 'shocked', talking: false },
-      { isHost: false, castId: 'DAD', position: [-0.35, 0, 0.18], moveTo: [-0.15, 0, -0.25], rotationY: 0.2, pose: 'explain', expression: 'happy', talking: true },
-      { isHost: false, castId: 'BODYGUARD_1', position: [0.42, 0, -0.15], rotationY: -0.22, pose: 'open_door', expression: 'neutral', talking: false },
-      { isHost: false, castId: 'BODYGUARD_2', position: [1.05, 0, 0.25], rotationY: -0.32, pose: 'guard_stance', expression: 'neutral', talking: false }
+      { isHost: true, castId: 'host', position: [-1.42, 0, 0.45], rotationY: 0.34, pose: 'shock', expression: 'shocked', talking: false },
+      { isHost: false, castId: 'DAD', position: [-0.66, 0, 0.12], rotationY: 0.28, pose: 'explain', expression: 'happy', talking: false },
+      { isHost: false, castId: 'BODYGUARD_1', position: [1.38, 0, -0.02], rotationY: -0.45, pose: 'open_door', expression: 'neutral', talking: false },
+      { isHost: false, castId: 'BODYGUARD_2', position: [1.62, 0, 0.72], rotationY: -0.35, pose: 'guard_stance', expression: 'neutral', talking: false }
     );
     suggestedCam = 'establishing_wide';
   }
@@ -349,27 +718,27 @@ function buildNarrativeAutoChoreography({ text, worldId, hasRawActors, hasRawPro
       castMap.DAD = normalizeCastTraits({ outfit: 'cardigan', topColor: '#64748B', hairStyle: 'short', glasses: 'round' }, 1);
     }
     autoActors.push(
-      { isHost: true, castId: 'host', position: [-0.9, 0, 0.45], rotationY: 0.25, pose: 'thinking', expression: 'curious', talking: true },
+      { isHost: true, castId: 'host', position: [-0.95, 0, 0.48], rotationY: 0.25, pose: 'thinking', expression: 'curious', talking: false },
       { isHost: false, castId: 'DAD', position: [-0.15, 0, 0.35], rotationY: -0.15, pose: 'explain', heldItem: isCar ? 'none' : 'bag', expression: 'worried', talking: false }
     );
     suggestedCam = 'orbit_right';
   }
-  // 4) Atıyla köye geliş & eve giriş
+  // 4) Atıyla köye geliş & eve giriş (at kafası kadrajda, aktör kapı dışında güvenle durur!)
   else if (/(horse|rider|saddle|dismount|atını|atından|köy evine|atıyla)/.test(s)) {
     suggestedWorld = 'village_path_exterior_3d';
     autoProps.push({
       id: 'horse_3d',
-      position: [-1.15, 0, -0.45],
-      moveTo: [-0.55, 0, -0.45],
-      rotationY: 0.35,
+      position: [-0.95, 0, -0.95],
+      moveTo: [-0.72, 0, -0.95],
+      rotationY: -0.35,
       placement: 'ground',
       animAction: 'trot_in',
-      scale: 1.0
+      scale: 0.85
     });
     autoProps.push({
       id: 'wooden_doorway_3d',
-      position: [1.35, 0, -2.0],
-      rotationY: -0.3,
+      position: [1.18, 0, -1.95],
+      rotationY: -0.26,
       placement: 'ground',
       animAction: 'door_open',
       scale: 0.95
@@ -377,22 +746,22 @@ function buildNarrativeAutoChoreography({ text, worldId, hasRawActors, hasRawPro
     autoActors.push({
       isHost: true,
       castId: 'host',
-      position: [0.25, 0, 0.35],
-      moveTo: [0.85, 0, -0.15],
-      rotationY: -0.25,
-      pose: 'explain',
+      position: [0.65, 0, 0.45],
+      moveTo: [0.78, 0, -0.58],
+      rotationY: -0.35,
+      pose: 'open_door',
       heldItem: 'lantern',
       expression: 'curious',
-      talking: true
+      talking: false
     });
-    suggestedCam = 'tracking_walk';
+    suggestedCam = 'establishing_wide';
   }
   // 5) Evin içi, şömine ve yemek hazırlayan yaşlı teyze
   else if (/(fireplace|hearth|elder|aunt|grandma|cooking|stew|pot|şömine|teyze|yemek hazırl|çorba)/.test(s)) {
     suggestedWorld = 'cottage_fireplace_3d';
     autoProps.push(
-      { id: 'fireplace_hearth_3d', position: [-0.08, 0, -1.95], rotationY: 0, placement: 'ground', scale: 0.96 },
-      { id: 'cooking_pot_stove_3d', position: [1.15, 0, -0.85], rotationY: -0.25, placement: 'ground', scale: 0.96 }
+      { id: 'fireplace_hearth_3d', position: [-0.25, 0, -2.05], rotationY: 0, placement: 'ground', scale: 0.96 },
+      { id: 'cooking_pot_stove_3d', position: [1.18, 0, -0.95], rotationY: -0.25, placement: 'ground', scale: 0.96 }
     );
     if (!castMap.ELDER_AUNT) {
       castMap.ELDER_AUNT = normalizeCastTraits({
@@ -407,8 +776,8 @@ function buildNarrativeAutoChoreography({ text, worldId, hasRawActors, hasRawPro
       }, 4);
     }
     autoActors.push(
-      { isHost: false, castId: 'ELDER_AUNT', position: [0.75, 0, -0.15], rotationY: 0.28, pose: 'stir_pot', heldItem: 'ladle', expression: 'happy', talking: false },
-      { isHost: true, castId: 'host', position: [-0.92, 0, 0.42], rotationY: 0.32, pose: 'wave', expression: 'curious', talking: true }
+      { isHost: false, castId: 'ELDER_AUNT', position: [0.52, 0, -0.35], rotationY: 0.55, pose: 'stir_pot', heldItem: 'ladle', expression: 'happy', talking: false },
+      { isHost: true, castId: 'host', position: [-0.95, 0, 0.42], rotationY: 0.32, pose: 'wave', expression: 'curious', talking: false }
     );
     suggestedCam = 'establishing_wide';
   }
@@ -463,8 +832,9 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
 
   const scenes = timedScenes.map((ts, idx) => {
     const raw = rawScenes[idx] || {};
-    const sceneText = `${ts.text || ''} ${ts.visualHint || ''}`.trim();
+    const sceneText = `${ts.text || ts.spokenText || ''} ${ts.visualHint || ''}`.trim();
     const combined = `${topic} ${sceneText}`;
+    const sceneHasDialogue = hasDirectDialogueCue(sceneText);
 
     const hasRawActors = Array.isArray(raw.actors) && raw.actors.length > 0;
     const hasRawProps = (Array.isArray(raw.props) && raw.props.length > 0) || Boolean(raw.heroProp && raw.heroProp.id);
@@ -513,7 +883,8 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       : (choreo.actors && choreo.actors.length ? choreo.actors.slice(0, 4) : (hasRawActors ? raw.actors.slice(0, 4) : [{ isHost: true, pose: idx === 0 ? 'explain' : 'neutral', expression: 'curious' }]));
 
     const actorCount = chosenRawActors.length;
-    const actors = chosenRawActors.map((a, aIdx) => {
+    let dialogueAssigned = false;
+    const rawActorsSanitized = chosenRawActors.map((a, aIdx) => {
       const isHost = a.isHost !== false && (!a.castId || a.castId === 'host' || a.castId === hostAccount);
       const castId = isHost ? 'host' : String(a.castId || `GUEST_${aIdx + 1}`);
       if (!isHost && !castMap[castId]) {
@@ -536,6 +907,16 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
         moveTo[1] = 0;
       }
 
+      // Katı Konuşma Kapısı: Anlatım (off-screen voiceover) sırasında ağızlar KAPALI kalır!
+      let isTalking = false;
+      if (Boolean(a.forceTalking) && !dialogueAssigned) {
+        isTalking = true;
+        dialogueAssigned = true;
+      } else if (!dialogueAssigned && sceneHasDialogue && (a.talking === true || a.speaks === true)) {
+        isTalking = true;
+        dialogueAssigned = true;
+      }
+
       const defRot = actorCount === 1 ? 0.18 : (pos[0] < -0.1 ? 0.28 : (pos[0] > 0.1 ? -0.28 : 0.04));
       return {
         isHost,
@@ -545,9 +926,10 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
         moveWindow: Array.isArray(a.moveWindow) && a.moveWindow.length >= 2 ? a.moveWindow : [0, 0.55],
         rotationY: Number.isFinite(Number(a.rotationY)) ? Number(a.rotationY) : defRot,
         toRotationY: a.toRotationY != null && Number.isFinite(Number(a.toRotationY)) ? Number(a.toRotationY) : null,
+        headTurnY: a.headTurnY != null && Number.isFinite(Number(a.headTurnY)) ? Number(a.headTurnY) : null,
         pose: VALID_POSES.has(a.pose) ? a.pose : (aIdx === 0 ? 'explain' : 'neutral'),
         expression: VALID_EXPRESSIONS.has(a.expression) ? a.expression : 'curious',
-        talking: a.talking !== false && aIdx === 0,
+        talking: isTalking,
         walk: Boolean(a.walk),
         heldItem: VALID_HELD_ITEMS.has(a.heldItem) ? a.heldItem : 'none',
         ageRole: (a.ageRole === 'elder' || a.ageRole === 'child') ? a.ageRole : null,
@@ -571,11 +953,24 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
     }
 
     const hasTableInScene = rawPropInputs.some((rp) => rp && rp.id === 'dining_table_set_3d');
-    const props = [];
+    const rawPropsSanitized = [];
     rawPropInputs.slice(0, 6).forEach((rp, rpIdx) => {
       const cleanP = sanitizePropEntry(rp, validPropIds, customBlueprints, hasTableInScene, rpIdx);
-      if (cleanP) props.push(cleanP);
+      if (cleanP) rawPropsSanitized.push(cleanP);
     });
+
+    // Evrensel Anlatı-Nesne/Karakter/Eylem Bağlayıcısı (TÜM nişlerde TR & EN çalışır)
+    const bound = bindUniversalNarrationEntities({
+      sceneText,
+      worldId,
+      actors: rawActorsSanitized,
+      props: rawPropsSanitized,
+      castMap,
+      hasTableInScene,
+      validPropIds,
+      customBlueprints
+    });
+    const props = bound.props;
 
     if (!props.length) {
       const fallbackId = guessProp3DFromText(sceneText || combined, idx);
@@ -583,11 +978,51 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
         id: fallbackId,
         position: GROUNDED_PROP_IDS.has(fallbackId)
           ? [0.4, 0, -0.85]
-          : [actorCount >= 2 ? 0 : 0.55, 1.82, -0.25],
+          : [bound.actors.length >= 2 ? 0 : 0.55, 1.82, -0.25],
         scale: 0.95
       }, validPropIds, customBlueprints, hasTableInScene, 0);
       if (fallbackClean) props.push(fallbackClean);
     }
+
+    // Çift eşya engelleme & El-Obje hareket senkronu
+    const movingTableProp = props.find((pr) => pr.placement === 'tabletop' && Array.isArray(pr.moveTo));
+    const heldDuplicateMap = {
+      black_briefcase_3d: 'briefcase',
+      bank_deeds_papers_3d: 'paper',
+      coffee_cup_steam: 'cup'
+    };
+    const syncedActors = bound.actors.map((act) => {
+      let nextHeld = act.heldItem;
+      if (act.pose === 'place_on_table' && movingTableProp) {
+        if (heldDuplicateMap[movingTableProp.id] === nextHeld || nextHeld === 'briefcase') {
+          nextHeld = 'none';
+        }
+        movingTableProp.moveWindow = [0.04, 0.48];
+      } else if (act.pose === 'hand_over' && movingTableProp && heldDuplicateMap[movingTableProp.id] === nextHeld) {
+        nextHeld = 'none';
+        movingTableProp.moveWindow = [0.06, 0.52];
+      }
+      return { ...act, heldItem: nextHeld };
+    });
+
+    // Global 3D Çarpışma Önleme (masa/sandalye/araba/kapı/duvar içine spawn & geçme yasağı!)
+    const collidedActors = resolveSceneCollisions3D(syncedActors, props, worldId, customBlueprints);
+
+    // Otomatik bakış açısı (headTurnY): aksiyon propuna veya partnere hafif dönüş
+    const focusProp = props.find((pr) => pr.id !== 'dining_table_set_3d') || props[0] || null;
+    const actors = collidedActors.map((act, aIdx) => {
+      if (act.headTurnY != null && Number.isFinite(act.headTurnY)) return act;
+      const targetPt = (focusProp && Array.isArray(focusProp.position))
+        ? focusProp.position
+        : (collidedActors.length >= 2 ? collidedActors[(aIdx + 1) % collidedActors.length].position : null);
+      let turn = 0;
+      if (targetPt) {
+        const dx = (Number(targetPt[0]) || 0) - act.position[0];
+        const rawAngle = Math.max(-0.32, Math.min(0.32, dx * 0.22 - act.rotationY * 0.35));
+        turn = Number(rawAngle.toFixed(2));
+      }
+      return { ...act, headTurnY: turn };
+    });
 
     const heroProp = props[0] || null;
 
@@ -682,7 +1117,17 @@ async function planWorld3DFilm({
     `You are the Lead 3D Animated Film Director & Choreographer for a 1080x1920 narrative short film.`,
     `DO NOT build a boring 1-character TED-talk with floating icons! Instead, LITERALLY ACT OUT EVERY SENTENCE LIKE A PIXAR/ROBLOX SHORT FILM:`,
     `- Extract EVERY character mentioned in the narration into castMap (e.g. "DAD", "MOM", "BODYGUARD_1", "BODYGUARD_2", "ELDER_AUNT", "FRIEND", "STRANGER") with fitting outfits (suit, cardigan, apron), eyewear (round, square, sunglasses), headwear (none, cap, beanie, headscarf), and ageRole (adult, elder, child).`,
-    `- Place characters in the EXACT physical location from the sentence using up to 4 actors per scene with physical poses ("place_on_table", "hand_over", "stir_pot", "sit", "guard_stance", "open_door", "point_target", "shock", "wave", "explain") and held items ("briefcase", "paper", "ladle", "lantern", "cup", "bag") and walk paths ("moveTo": [x, 0, z]).`,
+    `- Place characters in the EXACT physical location from the sentence using up to 4 actors per scene with physical poses ("place_on_table", "hand_over", "pick_up", "stir_pot", "sit", "guard_stance", "open_door", "point_target", "shock", "wave", "explain") and held items ("briefcase", "paper", "ladle", "lantern", "cup", "bag") and walk paths ("moveTo": [x, 0, z]).`,
+    `- SILENT PANTOMIME & HAND-PROP SYNC RULES (CRITICAL!):`,
+    `  * Set "talking": false for ALL characters during off-screen narration! ONLY set "talking": true when that exact character is speaking direct quoted dialogue.`,
+    `  * Express actions with TWO-HAND BODY LANGUAGE synced to the prop: for "place_on_table", set actor "heldItem": "none" (NO duplicate briefcase in hand!) and animate the tabletop prop with "moveWindow": [0.04, 0.48] from near the actor's hands onto the table surface y=0.89.`,
+    `  * For "hand_over", animate the tabletop prop sliding toward the other character with "moveWindow": [0.06, 0.52].`,
+    `- ZERO-COLLISION & UNOBSTRUCTED FRAMING RULES (CRITICAL!):`,
+    `  * NEVER spawn an actor inside tables, chairs, desks, sofas, beds, counters, stoves, fireplaces, cars, horses, or doorways! Keep >= 0.85m distance between actors.`,
+    `  * For dining_table_set_3d at [0, 0, -0.25], place actors behind or cleanly flanking (e.g. [-0.58, 0, -1.16] and [0.62, 0, -1.14]).`,
+    `  * NEVER line up actors in a wall hiding a vehicle! Put cars/horses clearly visible unobstructed (e.g. [0.48, 0, -0.78]) and flank actors beside the open door.`,
+    `  * NEVER walk an actor through a doorway or furniture ("moveTo" stops cleanly in front of the door mat).`,
+    `  * Include EVERY literal vehicle, room, character, and object mentioned in EVERY sentence (never skip a mentioned car, horse, boss, doctor, or prop!).`,
     `- STRICT 3D PHYSICS PLACEMENT RULE (CRITICAL!):`,
     `  * Heavy ground objects/vehicles/furniture/animals (${Array.from(GROUNDED_PROP_IDS).join(', ')}) MUST have placement="ground" and y=0 (NEVER float a car, horse, table, stove, or fireplace in mid-air!).`,
     `  * Handheld/tabletop objects (${Array.from(TABLETOP_PROP_IDS).join(', ')}) MUST have placement="tabletop" and y=0.90 when placed on a table, and animate naturally with moveTo & animAction ("open_lid", "slide_out", "door_open", "trot_in").`,
@@ -954,6 +1399,11 @@ module.exports = {
   NICHE_WORLD_POOLS,
   GROUNDED_PROP_IDS,
   TABLETOP_PROP_IDS,
+  WORLD_OBSTACLES_3D,
+  PROP_FOOTPRINTS_3D,
+  hasDirectDialogueCue,
+  resolveSceneCollisions3D,
+  bindUniversalNarrationEntities,
   guessWorld3DFromText,
   guessProp3DFromText,
   sanitizeWorld3DPlan,

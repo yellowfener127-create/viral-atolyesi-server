@@ -268,17 +268,21 @@ export const HeroProp3D = ({
     );
   }
   if (propId === 'coffee_cup_steam') {
+    const isTable = placement === 'tabletop';
+    const yBase = isTable ? 0.37 : 0;
     return (
-      <group position={[position[0], position[1] + bob * 0.5, position[2]]} rotation={[0.15, t * 0.3, 0]} scale={sc}>
-        <mesh position={[0, -0.34, 0]} castShadow><cylinderGeometry args={[0.48, 0.32, 0.06, 24]} /><meshStandardMaterial color="#F8FAFC" roughness={0.28} /></mesh>
-        <mesh castShadow><cylinderGeometry args={[0.34, 0.25, 0.58, 22]} /><meshStandardMaterial color="#FFFFFF" roughness={0.24} /></mesh>
-        <mesh position={[0, 0.26, 0]}><cylinderGeometry args={[0.30, 0.30, 0.04, 22]} /><meshStandardMaterial color="#451A03" roughness={0.18} /></mesh>
-        <mesh position={[0.34, 0.02, 0]} rotation={[0, 0, -Math.PI / 2]}><torusGeometry args={[0.15, 0.038, 10, 18, Math.PI]} /><meshStandardMaterial color="#FFFFFF" roughness={0.25} /></mesh>
-        {[0, 1, 2].map((i) => {
-          const sy = 0.42 + ((t * 0.45 + i * 0.33) % 1) * 0.55;
-          const op = Math.max(0.05, 0.55 * (1 - ((t * 0.45 + i * 0.33) % 1)));
-          return <mesh key={i} position={[Math.sin(t * 2 + i) * 0.08, sy, 0]}><sphereGeometry args={[0.09 + i * 0.02, 10, 10]} /><meshStandardMaterial color="#F8FAFC" transparent opacity={op} roughness={1} /></mesh>;
-        })}
+      <group position={[position[0], position[1] + (isTable ? 0 : bob * 0.5), position[2]]} rotation={[isTable ? 0 : 0.15, isTable ? 0.25 : t * 0.3, 0]} scale={sc}>
+        <group position={[0, yBase, 0]}>
+          <mesh position={[0, -0.34, 0]} castShadow><cylinderGeometry args={[0.48, 0.32, 0.06, 24]} /><meshStandardMaterial color="#F8FAFC" roughness={0.28} /></mesh>
+          <mesh castShadow><cylinderGeometry args={[0.34, 0.25, 0.58, 22]} /><meshStandardMaterial color="#FFFFFF" roughness={0.24} /></mesh>
+          <mesh position={[0, 0.26, 0]}><cylinderGeometry args={[0.30, 0.30, 0.04, 22]} /><meshStandardMaterial color="#451A03" roughness={0.18} /></mesh>
+          <mesh position={[0.34, 0.02, 0]} rotation={[0, 0, -Math.PI / 2]}><torusGeometry args={[0.15, 0.038, 10, 18, Math.PI]} /><meshStandardMaterial color="#FFFFFF" roughness={0.25} /></mesh>
+          {[0, 1, 2].map((i) => {
+            const sy = 0.42 + ((t * 0.45 + i * 0.33) % 1) * 0.55;
+            const op = Math.max(0.05, 0.55 * (1 - ((t * 0.45 + i * 0.33) % 1)));
+            return <mesh key={i} position={[Math.sin(t * 2 + i) * 0.08, sy, 0]}><sphereGeometry args={[0.09 + i * 0.02, 10, 10]} /><meshStandardMaterial color="#F8FAFC" transparent opacity={op} roughness={1} /></mesh>;
+          })}
+        </group>
       </group>
     );
   }
@@ -563,13 +567,29 @@ export const HeroProp3D = ({
     );
   }
   if (propId === 'luxury_sports_car_3d') {
+    const isGroundedCar = placement === 'ground';
+    const carPos = isGroundedCar ? effPos : p;
+    const carRot = isGroundedCar ? [0, rotationY, 0] : [0.08, Math.sin(t * 0.9) * 0.3 + 0.4, 0];
+    const carScale = isGroundedCar ? scale * 1.45 : sc;
     return (
-      <group position={p} rotation={[0.08, Math.sin(t * 0.9) * 0.3 + 0.4, 0]} scale={sc}>
-        <mesh castShadow><boxGeometry args={[1.15, 0.28, 0.56]} /><meshStandardMaterial color="#DC2626" metalness={0.65} roughness={0.18} /></mesh>
-        <mesh position={[-0.08, 0.22, 0]} castShadow><boxGeometry args={[0.58, 0.22, 0.48]} /><meshStandardMaterial color="#0F172A" metalness={0.8} roughness={0.1} /></mesh>
-        {[[-0.36, -0.14, 0.28], [0.36, -0.14, 0.28], [-0.36, -0.14, -0.28], [0.36, -0.14, -0.28]].map((wp, i) => (
-          <mesh key={i} position={wp} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.13, 0.13, 0.08, 16]} /><meshStandardMaterial color="#111827" roughness={0.6} /></mesh>
-        ))}
+      <group position={carPos} rotation={carRot} scale={carScale}>
+        <group position={[0, isGroundedCar ? 0.27 : 0, 0]}>
+          <mesh castShadow receiveShadow><boxGeometry args={[1.15, 0.28, 0.56]} /><meshStandardMaterial color="#DC2626" metalness={0.62} roughness={0.20} /></mesh>
+          <mesh position={[-0.08, 0.22, 0]} castShadow><boxGeometry args={[0.58, 0.22, 0.48]} /><meshStandardMaterial color="#1E293B" metalness={0.75} roughness={0.14} /></mesh>
+          <mesh position={[-0.08, 0.22, 0]}><boxGeometry args={[0.60, 0.14, 0.50]} /><meshStandardMaterial color="#7DD3FC" metalness={0.45} roughness={0.12} opacity={0.85} transparent /></mesh>
+          {[-0.18, 0.18].map((fz, i) => (
+            <mesh key={i} position={[0.58, 0.02, fz]}>
+              <boxGeometry args={[0.03, 0.08, 0.14]} />
+              <meshStandardMaterial color="#FEF08A" emissive="#FEF08A" emissiveIntensity={1.8} />
+            </mesh>
+          ))}
+          {[[-0.36, -0.14, 0.28], [0.36, -0.14, 0.28], [-0.36, -0.14, -0.28], [0.36, -0.14, -0.28]].map((wp, i) => (
+            <group key={i} position={wp}>
+              <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.13, 0.13, 0.09, 16]} /><meshStandardMaterial color="#111827" roughness={0.75} /></mesh>
+              <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.075, 0.075, 0.095, 10]} /><meshStandardMaterial color="#E2E8F0" metalness={0.85} roughness={0.2} /></mesh>
+            </group>
+          ))}
+        </group>
       </group>
     );
   }
@@ -736,30 +756,30 @@ export const HeroProp3D = ({
   if (propId === 'dining_table_set_3d') {
     return (
       <group position={effPos} rotation={[0, rotationY, 0]} scale={scale}>
-        {/* Yemek Masası Tablası (y = 0.86) */}
+        {/* Yemek Masası Tablası (y = 0.86, kompakt derinlik = 0.94) */}
         <mesh position={[0, 0.82, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.15, 0.08, 1.15]} />
+          <boxGeometry args={[1.88, 0.08, 0.94]} />
           <meshStandardMaterial color="#92400E" roughness={0.55} />
         </mesh>
-        {[[-0.92, -0.45], [0.92, -0.45], [-0.92, 0.45], [0.92, 0.45]].map(([lx, lz], i) => (
+        {[[-0.78, -0.36], [0.78, -0.36], [-0.78, 0.36], [0.78, 0.36]].map(([lx, lz], i) => (
           <mesh key={i} position={[lx, 0.40, lz]} castShadow>
             <boxGeometry args={[0.10, 0.80, 0.10]} />
             <meshStandardMaterial color="#78350F" roughness={0.65} />
           </mesh>
         ))}
-        {/* Tabaklar + Masa Lambası */}
-        {[-0.55, 0.55].map((px, i) => (
-          <mesh key={i} position={[px, 0.87, 0.18]} castShadow>
-            <cylinderGeometry args={[0.18, 0.16, 0.03, 16]} />
+        {/* Tabaklar */}
+        {[-0.48, 0.48].map((px, i) => (
+          <mesh key={i} position={[px, 0.87, 0.16]} castShadow>
+            <cylinderGeometry args={[0.16, 0.14, 0.03, 16]} />
             <meshStandardMaterial color="#F8FAFC" roughness={0.3} />
           </mesh>
         ))}
-        {/* İki Sandalye */}
-        {[-1.32, 1.32].map((cx, i) => (
+        {/* İki Sandalye (yanlara temizce hizalı) */}
+        {[-1.12, 1.12].map((cx, i) => (
           <group key={i} position={[cx, 0, 0]}>
-            <mesh position={[0, 0.45, 0]} castShadow><boxGeometry args={[0.45, 0.06, 0.45]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
-            <mesh position={[cx < 0 ? -0.19 : 0.19, 0.72, 0]} castShadow><boxGeometry args={[0.06, 0.54, 0.44]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
-            <mesh position={[0, 0.22, 0]} castShadow><boxGeometry args={[0.38, 0.44, 0.38]} /><meshStandardMaterial color="#451A03" roughness={0.75} /></mesh>
+            <mesh position={[0, 0.45, 0]} castShadow><boxGeometry args={[0.42, 0.06, 0.42]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
+            <mesh position={[cx < 0 ? -0.18 : 0.18, 0.72, 0]} castShadow><boxGeometry args={[0.06, 0.54, 0.42]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
+            <mesh position={[0, 0.22, 0]} castShadow><boxGeometry args={[0.36, 0.44, 0.36]} /><meshStandardMaterial color="#451A03" roughness={0.75} /></mesh>
           </group>
         ))}
       </group>
@@ -821,8 +841,8 @@ export const HeroProp3D = ({
   }
   if (propId === 'luxury_sedan_3d' || propId === 'old_rusty_car_3d') {
     const isLux = propId === 'luxury_sedan_3d';
-    const bodyCol = isLux ? '#0F172A' : '#4B6B68';
-    const roofCol = isLux ? '#1E293B' : '#57534E';
+    const bodyCol = isLux ? '#2563EB' : '#4B6B68';
+    const roofCol = isLux ? '#3B82F6' : '#57534E';
     const doorSwing = (isLux && animAction === 'door_open') ? Math.min(0.95, t * 1.9) : 0;
     const tiltZ = isLux ? 0 : -0.035;
     return (
@@ -830,39 +850,51 @@ export const HeroProp3D = ({
         {/* Alt Şasi Gövdesi */}
         <mesh position={[0, 0.46, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.55, 0.48, 1.18]} />
-          <meshStandardMaterial color={bodyCol} metalness={isLux ? 0.78 : 0.2} roughness={isLux ? 0.18 : 0.85} />
+          <meshStandardMaterial color={bodyCol} metalness={isLux ? 0.52 : 0.2} roughness={isLux ? 0.24 : 0.85} />
         </mesh>
         {/* Kabin + Tavan */}
         <mesh position={[-0.12, 0.86, 0]} castShadow>
           <boxGeometry args={[1.38, 0.42, 1.04]} />
-          <meshStandardMaterial color={roofCol} metalness={isLux ? 0.75 : 0.2} roughness={isLux ? 0.2 : 0.8} />
+          <meshStandardMaterial color={roofCol} metalness={isLux ? 0.52 : 0.2} roughness={isLux ? 0.24 : 0.8} />
         </mesh>
         {/* Ön ve Yan Camlar */}
-        <mesh position={[-0.12, 0.86, 0]}><boxGeometry args={[1.41, 0.29, 1.06]} /><meshStandardMaterial color={isLux ? '#38BDF8' : '#94A3B8'} metalness={0.5} roughness={0.12} opacity={0.85} transparent /></mesh>
-        {/* Açılan Arka Yolcu Kapısı (Sağ/Ön Yüz) */}
+        <mesh position={[-0.12, 0.86, 0]}>
+          <boxGeometry args={[1.41, 0.29, 1.06]} />
+          <meshStandardMaterial color={isLux ? '#BAE6FD' : '#94A3B8'} metalness={0.45} roughness={0.10} opacity={0.9} transparent />
+        </mesh>
+        {/* Açılan Arka Yolcu Kapısı (Belirgin Çerçeve & Krom Kol) */}
         {isLux ? (
           <group position={[-0.45, 0.48, 0.60]} rotation={[0, -doorSwing, 0]}>
             <mesh position={[0.35, 0, 0]} castShadow>
               <boxGeometry args={[0.72, 0.44, 0.06]} />
-              <meshStandardMaterial color="#1E293B" metalness={0.78} roughness={0.18} />
+              <meshStandardMaterial color="#1D4ED8" metalness={0.55} roughness={0.22} />
             </mesh>
-            <mesh position={[0.58, 0.06, 0.04]}><boxGeometry args={[0.14, 0.04, 0.02]} /><meshStandardMaterial color="#E2E8F0" metalness={0.9} /></mesh>
+            <mesh position={[0.35, 0.22, 0]}><boxGeometry args={[0.74, 0.035, 0.075]} /><meshStandardMaterial color="#F1F5F9" metalness={0.9} roughness={0.16} /></mesh>
+            <mesh position={[0.35, -0.22, 0]}><boxGeometry args={[0.74, 0.035, 0.075]} /><meshStandardMaterial color="#F1F5F9" metalness={0.9} roughness={0.16} /></mesh>
+            <mesh position={[0.58, 0.06, 0.045]}><boxGeometry args={[0.16, 0.042, 0.024]} /><meshStandardMaterial color="#F1F5F9" metalness={0.92} roughness={0.15} /></mesh>
           </group>
         ) : null}
-        {/* Farlar & Krom Şerit */}
-        <mesh position={[0, 0.68, 0.60]}><boxGeometry args={[2.56, 0.055, 0.02]} /><meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.18} /></mesh>
-        <mesh position={[0, 0.68, -0.60]}><boxGeometry args={[2.56, 0.055, 0.02]} /><meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.18} /></mesh>
-        {[-0.36, 0.36].map((fz, i) => (
-          <mesh key={i} position={[1.28, 0.48, fz]}>
-            <boxGeometry args={[0.04, 0.14, 0.24]} />
-            <meshStandardMaterial color={isLux ? '#E0F2FE' : '#FDE047'} emissive={isLux ? '#BAE6FD' : '#FACC15'} emissiveIntensity={isLux ? 1.8 : 0.7} />
+        {/* Ön Tampon Krom Izgara */}
+        {isLux ? (
+          <mesh position={[1.29, 0.42, 0]}>
+            <boxGeometry args={[0.06, 0.22, 0.64]} />
+            <meshStandardMaterial color="#F1F5F9" metalness={0.92} roughness={0.16} />
+          </mesh>
+        ) : null}
+        {/* Krom Bel Şeridi & Farlar */}
+        <mesh position={[0, 0.68, 0.60]}><boxGeometry args={[2.56, 0.06, 0.024]} /><meshStandardMaterial color="#F1F5F9" metalness={0.92} roughness={0.16} /></mesh>
+        <mesh position={[0, 0.68, -0.60]}><boxGeometry args={[2.56, 0.06, 0.024]} /><meshStandardMaterial color="#F1F5F9" metalness={0.92} roughness={0.16} /></mesh>
+        {[-0.38, 0.38].map((fz, i) => (
+          <mesh key={i} position={[1.28, 0.50, fz]}>
+            <boxGeometry args={[0.05, 0.15, 0.26]} />
+            <meshStandardMaterial color={isLux ? '#FEF08A' : '#FDE047'} emissive={isLux ? '#FEF08A' : '#FACC15'} emissiveIntensity={isLux ? 2.2 : 0.7} />
           </mesh>
         ))}
         {/* 4 Tekerlek + Jantlar */}
         {[[-0.78, -0.58], [0.78, -0.58], [-0.78, 0.58], [0.78, 0.58]].map(([wx, wz], i) => (
           <group key={i} position={[wx, 0.24, wz]}>
             <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.24, 0.24, 0.18, 18]} /><meshStandardMaterial color="#090D16" roughness={0.85} /></mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.13, 0.13, 0.19, 12]} /><meshStandardMaterial color={isLux ? '#E2E8F0' : '#78716C'} metalness={0.8} roughness={0.25} /></mesh>
+            <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.135, 0.135, 0.195, 12]} /><meshStandardMaterial color={isLux ? '#F1F5F9' : '#78716C'} metalness={0.85} roughness={0.22} /></mesh>
           </group>
         ))}
       </group>
@@ -951,9 +983,14 @@ export const HeroProp3D = ({
     );
   }
   if (propId === 'wooden_doorway_3d') {
-    const openAng = animAction === 'door_open' ? Math.min(1.15, t * 1.8) : 0.45;
+    const openAng = animAction === 'door_open' ? Math.min(1.15, t * 1.6) : 0.35;
     return (
       <group position={effPos} rotation={[0, rotationY, 0]} scale={scale}>
+        {/* Kapı Eşiği Paspası (sınırı netleştirir) */}
+        <mesh position={[0, 0.015, 0.42]} receiveShadow>
+          <boxGeometry args={[1.08, 0.03, 0.62]} />
+          <meshStandardMaterial color="#B45309" roughness={0.92} />
+        </mesh>
         {/* Kapı Kasası */}
         <mesh position={[-0.58, 1.25, 0]} castShadow><boxGeometry args={[0.14, 2.5, 0.24]} /><meshStandardMaterial color="#78350F" roughness={0.75} /></mesh>
         <mesh position={[0.58, 1.25, 0]} castShadow><boxGeometry args={[0.14, 2.5, 0.24]} /><meshStandardMaterial color="#78350F" roughness={0.75} /></mesh>

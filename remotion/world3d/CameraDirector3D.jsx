@@ -67,105 +67,107 @@ export const CameraRig3D = ({
   const pz = Number(propFocus[2]) || -0.2;
 
   let posX = 0;
-  let posY = 1.65;
-  let posZ = 5.9;
+  let posY = 1.56;
+  let posZ = 4.45;
   let lookX = 0;
-  let lookY = 1.35;
+  let lookY = 1.26;
   let lookZ = 0;
-  let fov = 48;
+  let fov = 46;
   let rollZ = 0;
 
   if (move === 'establishing_wide') {
-    posX = lerp(-0.55, 0.35, ep);
-    posY = lerp(2.15, 1.72, ep);
-    posZ = lerp(6.9, 5.7, ep);
-    lookY = lerp(1.45, 1.35, ep);
+    posX = lerp(-0.42, 0.28, ep);
+    posY = lerp(1.82, 1.56, ep);
+    posZ = lerp(4.85, 4.25, ep);
+    lookY = lerp(1.28, 1.24, ep);
   } else if (move === 'dolly_push_in') {
-    posX = lerp(ax * 0.2, ax * 0.75, ep);
-    posY = lerp(1.75, ay + 0.22, ep);
-    posZ = lerp(6.2, 4.15, ep);
+    posX = lerp(ax * 0.2, ax * 0.65, ep);
+    posY = lerp(1.60, ay + 0.14, ep);
+    posZ = lerp(4.55, 3.35, ep);
     lookX = lerp(0, ax, ep);
-    lookY = lerp(1.35, ay + 0.15, ep);
+    lookY = lerp(1.26, ay + 0.08, ep);
     lookZ = az;
   } else if (move === 'crane_pull_reveal') {
-    posX = lerp(0.15, -0.35, ep);
-    posY = lerp(1.55, 2.15, ep);
-    posZ = lerp(4.4, 6.25, ep);
-    lookY = lerp(1.45, 1.38, ep);
+    posX = lerp(0.12, -0.28, ep);
+    posY = lerp(1.48, 1.88, ep);
+    posZ = lerp(3.75, 4.85, ep);
+    lookY = lerp(1.28, 1.24, ep);
   } else if (move === 'orbit_left') {
-    const ang = lerp(0.28, -0.42, ep);
-    const radius = 5.85;
+    const ang = lerp(0.24, -0.34, ep);
+    const radius = 4.45;
     posX = Math.sin(ang) * radius;
     posZ = Math.cos(ang) * radius;
-    posY = lerp(1.85, 1.62, ep);
-    lookY = 1.38;
+    posY = lerp(1.66, 1.50, ep);
+    lookY = 1.26;
   } else if (move === 'orbit_right') {
-    const ang = lerp(-0.32, 0.40, ep);
-    const radius = 5.85;
+    const ang = lerp(-0.26, 0.34, ep);
+    const radius = 4.45;
     posX = Math.sin(ang) * radius;
     posZ = Math.cos(ang) * radius;
-    posY = lerp(1.65, 1.92, ep);
-    lookY = 1.38;
+    posY = lerp(1.52, 1.72, ep);
+    lookY = 1.26;
   } else if (move === 'over_the_shoulder') {
-    posX = lerp(-1.55, -1.25, ep);
-    posY = 1.85;
-    posZ = lerp(3.8, 3.25, ep);
-    lookX = lerp(0.55, 0.70, ep);
-    lookY = 1.55;
-    lookZ = 0.2;
-    fov = 45;
+    posX = lerp(-1.05, -0.82, ep);
+    posY = 1.66;
+    posZ = lerp(4.25, 3.75, ep);
+    lookX = lerp(0.18, 0.32, ep);
+    lookY = 1.38;
+    lookZ = 0.1;
+    fov = 47;
   } else if (move === 'low_angle_hero') {
-    posX = lerp(-0.35, 0.35, ep);
-    posY = lerp(0.68, 0.85, ep);
-    posZ = lerp(5.4, 4.6, ep);
-    lookY = lerp(1.65, 1.85, ep);
-    fov = 50;
+    posX = lerp(-0.28, 0.28, ep);
+    posY = lerp(0.72, 0.88, ep);
+    posZ = lerp(4.35, 3.65, ep);
+    lookY = lerp(1.48, 1.58, ep);
+    fov = 48;
   } else if (move === 'top_down_table') {
-    posX = lerp(-0.4, 0.4, ep);
-    posY = lerp(4.1, 3.55, ep);
-    posZ = lerp(4.6, 3.85, ep);
-    lookY = 1.15;
-    lookZ = -0.3;
+    posX = lerp(-0.32, 0.32, ep);
+    posY = lerp(3.15, 2.75, ep);
+    posZ = lerp(3.65, 3.10, ep);
+    lookY = 1.02;
+    lookZ = -0.25;
   } else if (move === 'whip_pan_target') {
-    posX = lerp(ax, px * 0.85, ep);
-    posY = lerp(1.68, py + 0.08, ep);
-    posZ = lerp(5.6, 4.85, ep);
+    posX = lerp(ax, px * 0.78, ep);
+    posY = lerp(1.56, py + 0.06, ep);
+    posZ = lerp(4.35, 3.65, ep);
     lookX = lerp(ax, px, ep);
     lookY = lerp(ay, py, ep);
     lookZ = lerp(az, pz, ep);
   } else if (move === 'pov_first_person') {
-    posX = lerp(0.25, 0.0, ep);
-    posY = 1.65;
-    posZ = lerp(4.4, 3.1, ep);
+    posX = lerp(0.20, 0.0, ep);
+    posY = 1.56;
+    posZ = lerp(3.65, 2.75, ep);
     lookX = px * 0.75;
     lookY = py;
     lookZ = pz;
-    fov = lerp(46, 52, ep);
+    fov = lerp(46, 50, ep);
   } else if (move === 'dramatic_dutch') {
-    posX = lerp(-0.35, 0.25, ep);
-    posY = lerp(1.45, 1.65, ep);
-    posZ = lerp(5.6, 4.35, ep);
-    rollZ = lerp(-0.06, 0.07, ep);
-    fov = lerp(46, 52, ep);
+    posX = lerp(-0.28, 0.22, ep);
+    posY = lerp(1.42, 1.58, ep);
+    posZ = lerp(4.35, 3.50, ep);
+    rollZ = lerp(-0.05, 0.06, ep);
+    fov = lerp(46, 50, ep);
   } else if (move === 'tracking_walk') {
-    posX = lerp(-0.9, 0.9, ep);
-    posY = 1.65 + Math.sin(t * 9) * 0.025;
-    posZ = 5.45;
-    lookX = posX * 0.65;
-    lookY = 1.38;
+    posX = lerp(-0.65, 0.65, ep);
+    posY = 1.56 + Math.sin(t * 9) * 0.025;
+    posZ = 4.25;
+    lookX = posX * 0.6;
+    lookY = 1.26;
   }
 
   // 9:16 Dikey Çerçeve Koruması: karakterlerin veya büyük 3D objelerin kenardan kesilmesini önle
-  const centerClamped = clamp(Number(stageCenter) || 0, -0.45, 0.45);
+  const centerClamped = clamp(Number(stageCenter) || 0, -0.55, 0.55);
   if (move === 'dolly_push_in' || move === 'whip_pan_target' || move === 'over_the_shoulder') {
-    lookX = clamp(lookX, centerClamped - 0.35, centerClamped + 0.35);
-    posX = clamp(posX, centerClamped - 0.45, centerClamped + 0.45);
+    lookX = clamp(lookX, centerClamped - 0.30, centerClamped + 0.30);
+    posX = clamp(posX, centerClamped - 0.40, centerClamped + 0.40);
   }
-  if (stageSpan > 1.55 || hasLargeProp) {
-    const extraPull = Math.min(2.35, Math.max(0.65, (Number(stageSpan) - 1.35) * 0.65 + (hasLargeProp ? 0.65 : 0)));
+  if (stageSpan > 1.35 || hasLargeProp) {
+    const spanPull = Math.max(0, (Number(stageSpan) - 1.15) * 0.62);
+    const propPull = hasLargeProp ? 0.35 : 0;
+    const extraPull = Math.min(1.55, spanPull + propPull);
     posZ += extraPull;
-    lookX = lerp(lookX, centerClamped, 0.72);
-    posX = lerp(posX, centerClamped, 0.65);
+    lookX = lerp(lookX, centerClamped, 0.82);
+    posX = lerp(posX, centerClamped, 0.72);
   }
 
   // Kamera Sarsıntısı (yıldırım / çarpma anı)

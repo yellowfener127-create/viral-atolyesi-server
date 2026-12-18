@@ -240,14 +240,20 @@ export const World3DVideo = (props) => {
   const propPos = (primaryProp && Array.isArray(primaryProp.position)) ? primaryProp.position : [0.55, 1.8, -0.2];
 
   const actorXs = actors.map((a) => (Array.isArray(a.position) ? Number(a.position[0]) || 0 : 0));
-  const propXs = allPropsToRender.map((pr) => (Array.isArray(pr.position) ? Number(pr.position[0]) || 0 : 0));
-  const allXs = actorXs.concat(propXs);
+  const fgPropXs = allPropsToRender
+    .filter((pr) => Array.isArray(pr.position) && (Number(pr.position[2]) || 0) > -1.45)
+    .map((pr) => Number(pr.position[0]) || 0);
+  const allXs = actorXs.concat(fgPropXs);
   const minX = allXs.length ? Math.min(...allXs) : -0.6;
   const maxX = allXs.length ? Math.max(...allXs) : 0.6;
   const stageCenter = (minX + maxX) * 0.5;
   const stageSpan = Math.max(1.2, maxX - minX);
   const hasLargeProp = allPropsToRender.some((pr) => (
-    pr.id === 'luxury_sedan_3d' || pr.id === 'old_rusty_car_3d' || pr.id === 'horse_3d' || pr.id === 'dining_table_set_3d'
+    pr.id === 'luxury_sedan_3d'
+    || pr.id === 'old_rusty_car_3d'
+    || pr.id === 'luxury_sports_car_3d'
+    || pr.id === 'horse_3d'
+    || pr.id === 'dining_table_set_3d'
   ));
 
   const camSpec = activeScene.camera || {};
@@ -271,7 +277,7 @@ export const World3DVideo = (props) => {
         height={1920}
         dpr={1}
         shadows
-        camera={{ fov: 48, near: 0.1, far: 60, position: [0, 1.65, 5.9] }}
+        camera={{ fov: 46, near: 0.1, far: 60, position: [0, 1.56, 4.45] }}
         gl={{
           antialias: true,
           preserveDrawingBuffer: true,
@@ -322,7 +328,7 @@ export const World3DVideo = (props) => {
               durationFrames={durF}
               pose={act.pose || 'neutral'}
               expression={act.expression || 'neutral'}
-              talking={act.talking !== false && act.speaks !== false && isSpeakingNow}
+              talking={Boolean(act.talking) && isSpeakingNow}
               walk={Boolean(act.walk)}
               heldItem={act.heldItem || 'none'}
               ageRole={act.ageRole || null}

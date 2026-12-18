@@ -89,13 +89,19 @@ export const StylizedCharacter3D = ({
   const isBlinking = blinkMod >= 104;
   const eyeScaleY = isBlinking ? 0.08 : (expression === 'shocked' ? 1.15 : 1.0);
 
-  // Konuşma çene/ağız animasyonu
-  const talkOpen = talking ? (0.35 + Math.abs(Math.sin(t * 18)) * 0.75) : (expression === 'shocked' ? 0.85 : 0.12);
+  // Konuşma çene/ağız animasyonu (sessiz anlatımda ağız kapalı / ifadeli)
+  const talkOpen = talking ? (0.28 + Math.abs(Math.sin(t * 15)) * 0.62) : 0;
 
   // Yürüme döngüsü
   const isWalking = Boolean(walk) || isMovingNow;
   const walkSwing = isWalking ? Math.sin(t * 9.5) * 0.48 : 0;
   const walkLift = isWalking ? Math.abs(Math.cos(t * 9.5)) * 0.04 : 0;
+
+  const easeInOut = (x) => {
+    const v = Math.max(0, Math.min(1, x));
+    return v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2;
+  };
+  const lerpVal = (a, b, u) => a + (b - a) * u;
 
   // Poz açılarını belirle [shoulderX, shoulderZ, elbowX]
   let lArmRot = [walkSwing * 0.7, 0.12, -0.18];
@@ -131,25 +137,53 @@ export const StylizedCharacter3D = ({
     lArmRot = [0.08, 0.16, -0.22];
     rArmRot = [-1.18, -0.22, -0.78];
   } else if (pose === 'place_on_table') {
-    const reach = Math.min(1, Math.sin(Math.min(1, prog * 1.4) * Math.PI * 0.5));
-    lArmRot = [-0.85 * reach, 0.18, -0.55];
-    rArmRot = [-1.15 * reach, -0.18, -0.65];
-    bodyTiltX = 0.16 * reach;
+    if (prog < 0.48) {
+      const u = easeInOut((prog - 0.04) / 0.44);
+      lArmRot = [lerpVal(-1.25, -0.78, u), lerpVal(0.18, 0.22, u), lerpVal(-0.95, -0.22, u)];
+      rArmRot = [lerpVal(-1.25, -0.82, u), lerpVal(-0.18, -0.22, u), lerpVal(-0.95, -0.22, u)];
+      bodyTiltX = lerpVal(0.03, 0.22, u);
+    } else {
+      const u2 = easeInOut((prog - 0.48) / 0.28);
+      lArmRot = [lerpVal(-0.78, -0.65, u2), lerpVal(0.22, 0.30, u2), lerpVal(-0.22, -0.58, u2)];
+      rArmRot = [lerpVal(-0.82, -0.65, u2), lerpVal(-0.22, -0.30, u2), lerpVal(-0.22, -0.58, u2)];
+      bodyTiltX = lerpVal(0.22, 0.04, u2);
+    }
   } else if (pose === 'hand_over') {
+    const u = easeInOut((prog - 0.06) / 0.46);
     lArmRot = [0.08, 0.14, -0.2];
-    rArmRot = [-1.25 + Math.sin(t * 2.5) * 0.05, -0.14, -0.35];
-    bodyTiltX = 0.08;
+    rArmRot = [lerpVal(-0.85, -1.32, u), -0.14, lerpVal(-0.78, -0.18, u)];
+    bodyTiltX = lerpVal(0.02, 0.14, u);
+  } else if (pose === 'pick_up') {
+    if (prog < 0.42) {
+      const u = easeInOut(prog / 0.42);
+      lArmRot = [lerpVal(-0.35, -0.82, u), 0.18, lerpVal(-0.25, -0.18, u)];
+      rArmRot = [lerpVal(-0.35, -0.82, u), -0.18, lerpVal(-0.25, -0.18, u)];
+      bodyTiltX = lerpVal(0.0, 0.28, u);
+    } else {
+      const u2 = easeInOut((prog - 0.42) / 0.43);
+      lArmRot = [lerpVal(-0.82, -1.20, u2), 0.20, lerpVal(-0.18, -0.92, u2)];
+      rArmRot = [lerpVal(-0.82, -1.20, u2), -0.20, lerpVal(-0.18, -0.92, u2)];
+      bodyTiltX = lerpVal(0.28, 0.02, u2);
+    }
   } else if (pose === 'stir_pot') {
-    lArmRot = [-0.55, 0.2, -0.7];
-    rArmRot = [-1.05 + Math.sin(t * 7.5) * 0.16, -0.18 + Math.cos(t * 7.5) * 0.18, -0.65];
-    bodyTiltX = 0.08;
+    lArmRot = [-0.62, 0.18, -0.68];
+    rArmRot = [-1.08 + Math.sin(t * 6.5) * 0.14, -0.16 + Math.cos(t * 6.5) * 0.14, -0.58];
+    bodyTiltX = 0.09;
   } else if (pose === 'guard_stance') {
     lArmRot = [-0.42, -0.26, -0.75];
     rArmRot = [-0.42, 0.26, -0.75];
   } else if (pose === 'open_door') {
-    lArmRot = [0.08, 0.14, -0.2];
-    rArmRot = [-1.28, -0.38 + Math.sin(t * 2.4) * 0.18, -0.38];
-    bodyTiltX = 0.06;
+    if (prog < 0.35) {
+      const u = easeInOut(prog / 0.35);
+      lArmRot = [0.08, 0.14, -0.2];
+      rArmRot = [lerpVal(-0.35, -1.35, u), lerpVal(-0.16, -0.22, u), lerpVal(-0.25, -0.22, u)];
+      bodyTiltX = lerpVal(0.0, 0.10, u);
+    } else {
+      const u2 = easeInOut((prog - 0.35) / 0.40);
+      lArmRot = [0.08, 0.14, -0.2];
+      rArmRot = [lerpVal(-1.35, -1.12, u2), lerpVal(-0.22, -0.62, u2), lerpVal(-0.22, -0.45, u2)];
+      bodyTiltX = lerpVal(0.10, 0.04, u2);
+    }
   } else if (pose === 'sit') {
     lArmRot = [-0.55, 0.15, -0.65];
     rArmRot = [-0.55, -0.15, -0.65];
@@ -320,7 +354,7 @@ export const StylizedCharacter3D = ({
           )}
 
           {/* SOL EKLEMLİ KOL */}
-          <group position={[-0.33, 0.52, 0]} rotation={lArmRot}>
+          <group position={[-0.33, 0.52, 0]} rotation={[lArmRot[0], 0, lArmRot[1]]}>
             <mesh castShadow>
               <sphereGeometry args={[0.085, 12, 12]} />
               <meshStandardMaterial color={topColor} roughness={0.58} />
@@ -488,17 +522,45 @@ export const StylizedCharacter3D = ({
               <meshStandardMaterial color={hairColor} roughness={0.6} />
             </mesh>
 
-            {/* Ağız */}
-            <group position={[0, -0.145, 0.236]} scale={[1, talkOpen, 1]}>
-              <mesh>
-                <boxGeometry args={[0.11, 0.065, 0.025]} />
-                <meshStandardMaterial color="#581C1C" roughness={0.4} />
+            {/* Ağız (konuşmada hareketli, sessiz anlatımda ifadeli kapalı) */}
+            {talking ? (
+              <group position={[0, -0.145, 0.236]} scale={[1, talkOpen, 1]}>
+                <mesh>
+                  <boxGeometry args={[0.105, 0.062, 0.025]} />
+                  <meshStandardMaterial color="#581C1C" roughness={0.4} />
+                </mesh>
+                <mesh position={[0, -0.015, 0.008]}>
+                  <boxGeometry args={[0.068, 0.024, 0.02]} />
+                  <meshStandardMaterial color="#FB7185" roughness={0.5} />
+                </mesh>
+              </group>
+            ) : expression === 'shocked' ? (
+              <group position={[0, -0.148, 0.236]}>
+                <mesh>
+                  <boxGeometry args={[0.068, 0.052, 0.025]} />
+                  <meshStandardMaterial color="#581C1C" roughness={0.45} />
+                </mesh>
+                <mesh position={[0, -0.012, 0.008]}>
+                  <boxGeometry args={[0.044, 0.018, 0.018]} />
+                  <meshStandardMaterial color="#FB7185" roughness={0.55} />
+                </mesh>
+              </group>
+            ) : expression === 'happy' ? (
+              <mesh position={[0, -0.132, 0.238]} rotation={[0, 0, Math.PI]}>
+                <torusGeometry args={[0.046, 0.010, 8, 16, Math.PI]} />
+                <meshStandardMaterial color="#7C2D12" roughness={0.5} />
               </mesh>
-              <mesh position={[0, -0.015, 0.008]}>
-                <boxGeometry args={[0.07, 0.025, 0.02]} />
-                <meshStandardMaterial color="#FB7185" roughness={0.5} />
+            ) : expression === 'worried' || expression === 'angry' ? (
+              <mesh position={[0, -0.152, 0.238]} rotation={[0, 0, expression === 'angry' ? -0.12 : 0.10]}>
+                <boxGeometry args={[0.095, 0.016, 0.02]} />
+                <meshStandardMaterial color="#7C2D12" roughness={0.5} />
               </mesh>
-            </group>
+            ) : (
+              <mesh position={[0, -0.145, 0.238]}>
+                <boxGeometry args={[0.088, 0.015, 0.02]} />
+                <meshStandardMaterial color="#7C2D12" roughness={0.5} />
+              </mesh>
+            )}
 
             {/* 3D Gözlük */}
             {glasses !== 'none' ? (
