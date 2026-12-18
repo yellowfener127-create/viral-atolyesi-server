@@ -13339,6 +13339,26 @@ async function openSocialAnalytics(key, platform, forceRefresh) {
     });
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok || !data.ok) {
+      if (data && data.needsReauth && platform === "youtube") {
+        if (subEl) subEl.textContent = "YouTube analiz izni gerekli";
+        if (bodyEl) {
+          bodyEl.innerHTML = "<div class=\"acc-an-notice warn\">" +
+            "<span>" + accEsc(data.error || "YouTube analiz izni eksik.") + "</span>" +
+            "<button type=\"button\" class=\"tool-btn mcc-primary\" style=\"width:auto;padding:8px 14px;font-size:12.5px\" onclick=\"reconnectSocialYouTube('" + accEsc(key) + "')\">🔑 YouTube Analiz İzniyle Yeniden Bağla (OAuth)</button>" +
+          "</div>";
+        }
+        return;
+      }
+      if (data && data.apiDisabled && data.consoleUrl) {
+        if (subEl) subEl.textContent = "Google Cloud API kapalı";
+        if (bodyEl) {
+          bodyEl.innerHTML = "<div class=\"acc-an-notice warn\">" +
+            "<span>" + accEsc(data.error || "YouTube Data API v3 kapalı.") + "</span>" +
+            "<a class=\"tool-btn mcc-primary\" style=\"width:auto;padding:8px 14px;font-size:12.5px;text-decoration:none\" href=\"" + accEsc(data.consoleUrl) + "\" target=\"_blank\" rel=\"noopener\">↗ Google Cloud API'yi Aç</a>" +
+          "</div>";
+        }
+        return;
+      }
       throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
     }
 

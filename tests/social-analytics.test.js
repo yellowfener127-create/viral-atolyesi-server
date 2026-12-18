@@ -351,6 +351,34 @@ test('getChannelPlatformAnalytics parses Facebook video_reels retention graph an
   }
 });
 
+test('getChannelPlatformAnalytics flags needsReauth when YouTube channels endpoint fails due to insufficient scopes', async () => {
+  socialAnalytics.clearAnalyticsCache();
+  const { dir, storePath, envPath } = makeTempAccountsEnv();
+  try {
+    const fetchImpl = async (url) => {
+      if (url.includes('/youtube/v3/channels')) {
+        return mockRes(403, {
+          error: {
+            message: 'Request had insufficient authentication scopes.',
+            errors: [{ reason: 'insufficientPermissions' }]
+          }
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const res = await socialAnalytics.getChannelPlatformAnalytics(
+      { key: 'SIGNAL', platform: 'youtube', forceRefresh: true },
+      { storePath, envPath, useProcessEnv: false, oauthClientFactory: makeMockOAuthFactory(), fetchImpl }
+    );
+    assert.equal(res.ok, false);
+    assert.equal(res.needsReauth, true);
+    assert.equal(res.apiDisabled, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('local-downloader routes and synced Studio UI expose Son 5 Video Analizi buttons and modal cleanly', () => {
   const root = path.join(__dirname, '..');
   const serverSrc = fs.readFileSync(path.join(root, 'local-downloader.js'), 'utf8');

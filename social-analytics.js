@@ -299,6 +299,37 @@ function classifyYouTubeAnalyticsError(status, json) {
   };
 }
 
+function buildYouTubeDataError(key, status, json, fallbackPrefix) {
+  const errObj = (json && json.error) || {};
+  const msg = String(errObj.message || '');
+  const reasons = Array.isArray(errObj.errors) ? errObj.errors.map((e) => String(e.reason || '')).join(',') : '';
+  const joined = `${msg} ${reasons}`;
+
+  if (/SERVICE_DISABLED|accessNotConfigured|has not been used|is disabled/i.test(joined)) {
+    return {
+      ok: false,
+      key,
+      platform: 'youtube',
+      apiDisabled: true,
+      needsReauth: false,
+      consoleUrl: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com',
+      error: 'Google Cloud projesinde "YouTube Data API v3" etkin değil. Aşağıdaki bağlantıdan etkinleştirip "Yenile" butonuna bas.'
+    };
+  }
+  if (status === 401 || status === 403 || /insufficient|scope|permission|unauthorized|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(joined)) {
+    return {
+      ok: false,
+      key,
+      platform: 'youtube',
+      needsReauth: true,
+      apiDisabled: false,
+      error: 'Mevcut YouTube token’ı yalnızca video yükleme izniyle (youtube.upload) alınmış; kanal ve analiz okuma izinleri (youtube.readonly + yt-analytics.readonly) eksik. Aşağıdaki butonla YouTube’u tek tıkla yeniden bağladığında son 5 video, abone getirisi, kaydırma saniyesi ve ülke analizi otomatik yüklenecek.'
+    };
+  }
+  const errMsg = msg || `HTTP ${status}`;
+  return { ok: false, key, platform: 'youtube', error: `${fallbackPrefix}: ${errMsg}` };
+}
+
 function parseAnalyticsRows(json) {
   const headers = Array.isArray(json && json.columnHeaders)
     ? json.columnHeaders.map((h) => String(h && h.name || ''))
@@ -336,7 +367,13 @@ async function fetchYouTubeAnalytics({ key, channel, limit = 5, credentials = {}
     clientSecret: credentials.clientSecret
   }, options);
   if (!tokRes.ok) {
-    return { ok: false, key, platform: 'youtube', error: tokRes.error };
+    return {
+      ok: false,
+      key,
+      platform: 'youtube',
+      needsReauth: Boolean(tokRes.invalidGrant),
+      error: tokRes.error
+    };
   }
 
   const headers = { Authorization: `Bearer ${tokRes.accessToken}` };
@@ -345,9 +382,11 @@ async function fetchYouTubeAnalytics({ key, channel, limit = 5, credentials = {}
     'https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails,statistics&mine=true',
     { headers }
   );
-  if (!chRes.ok || !Array.isArray(chRes.json.items) || !chRes.json.items.length) {
-    const errMsg = (chRes.json && chRes.json.error && chRes.json.error.message) || `HTTP ${chRes.status}`;
-    return { ok: false, key, platform: 'youtube', error: `YouTube kanal bilgisi alınamadı: ${errMsg}` };
+  if (!chRes.ok) {
+    return buildYouTubeDataError(key, chRes.status, chRes.json, 'YouTube kanal bilgisi alınamadı');
+  }
+  if (!Array.isArray(chRes.json.items) || !chRes.json.items.length) {
+    return { ok: false, key, platform: 'youtube', error: 'Bu Google hesabında tanımlı YouTube kanalı bulunamadı.' };
   }
 
   const chItem = chRes.json.items[0];
@@ -385,8 +424,7 @@ async function fetchYouTubeAnalytics({ key, channel, limit = 5, credentials = {}
     { headers }
   );
   if (!plRes.ok) {
-    const errMsg = (plRes.json && plRes.json.error && plRes.json.error.message) || `HTTP ${plRes.status}`;
-    return { ok: false, key, platform: 'youtube', error: `Son videolar listelenemedi: ${errMsg}` };
+    return buildYouTubeDataError(key, plRes.status, plRes.json, 'Son videolar listelenemedi');
   }
 
   const videoIds = (Array.isArray(plRes.json.items) ? plRes.json.items : [])
@@ -415,8 +453,7 @@ async function fetchYouTubeAnalytics({ key, channel, limit = 5, credentials = {}
     { headers }
   );
   if (!vidRes.ok) {
-    const errMsg = (vidRes.json && vidRes.json.error && vidRes.json.error.message) || `HTTP ${vidRes.status}`;
-    return { ok: false, key, platform: 'youtube', error: `Video detayları alınamadı: ${errMsg}` };
+    return buildYouTubeDataError(key, vidRes.status, vidRes.json, 'Video detayları alınamadı');
   }
 
   const byId = new Map();
