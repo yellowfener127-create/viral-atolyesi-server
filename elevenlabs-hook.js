@@ -179,21 +179,50 @@ function spokenHookText(raw) {
   return text;
 }
 
-function readApiKey() {
-  const key = String(process.env.ELEVENLABS_API_KEY || process.env.XI_API_KEY || '').trim();
-  if (!key) {
+function parseSpeechKeyList(raw) {
+  return String(raw || '')
+    .split(/[\r\n,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function readApiKeys() {
+  const raw = `${process.env.ELEVENLABS_API_KEY || ''}\n${process.env.ELEVENLABS_API_KEYS || ''}\n${process.env.XI_API_KEY || ''}`;
+  const keys = parseSpeechKeyList(raw);
+  if (!keys.length) {
     throw new ElevenLabsHookError('ELEVENLABS_API_KEY .env içinde yok.');
   }
-  return key;
+  return keys;
+}
+
+function readApiKey() {
+  return readApiKeys()[0];
+}
+
+function resolveSpeechApiKeys(explicit, explicitList) {
+  const out = [];
+  const seen = new Set();
+  const pushValid = (val) => {
+    const k = String(val || '').trim();
+    if (!k) return;
+    if (k.length > 256 || !/^[A-Za-z0-9_-]+$/.test(k)) {
+      throw new ElevenLabsHookError('Belgesel ElevenLabs anahtarı geçersiz.');
+    }
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(k);
+    }
+  };
+  if (Array.isArray(explicitList)) explicitList.forEach(pushValid);
+  if (explicit) parseSpeechKeyList(explicit).forEach(pushValid);
+  if (!out.length) {
+    readApiKeys().forEach(pushValid);
+  }
+  return out;
 }
 
 function resolveSpeechApiKey(explicit) {
-  const given = String(explicit || '').trim();
-  if (!given) return readApiKey();
-  if (given.length > 256 || !/^[A-Za-z0-9_-]+$/.test(given)) {
-    throw new ElevenLabsHookError('Belgesel ElevenLabs anahtarı geçersiz.');
-  }
-  return given;
+  return resolveSpeechApiKeys(explicit)[0];
 }
 
 function resolveVoiceId(explicit) {
@@ -429,8 +458,101 @@ function isTransientNetworkError(err) {
   return /terminated|fetch failed|econnreset|etimedout|epipe|socket|other side closed|und_err|network|aborted|premature close/i.test(`${msg} ${code}`);
 }
 
-async function checkElevenCredits(apiKey, needed) {
-  const key = resolveSpeechApiKey(apiKey);
+function isQuotaOrAuthRotationError(status, detailText, detailStatus) {
+  const txt = `${detailText || ''} ${detailStatus || ''}`;
+  if (status === 401 || status === 402 || status === 429) return true;
+  return /quota|credits remaining|exceeds your quota|invalid_api_key|unauthorized|limit_exceeded/i.test(txt);
+}
+
+const NICHE_DEFAULT_VOICE_PREFS = Object.freeze({
+  myths: { names: ['George', 'Adam', 'Daniel', 'Brian', 'Arnold'], fallbackId: 'JBFqnCBsd6RMkjVDRZzb' },
+  chaos: { names: ['Josh', 'Liam', 'Charlie', 'Chris', 'Callum'], fallbackId: 'TxGEqnHWrfWFTfGW9XjX' },
+  therapy: { names: ['Rachel', 'Bella', 'Matilda', 'Sarah', 'Grace'], fallbackId: '21m00Tcm4TlvDq8ikWAM' },
+  origins: { names: ['Callum', 'Fin', 'Daniel', 'Dorothy', 'Michael'], fallbackId: 'N2lVS1w4EtoT3dr4eOWO' },
+  whatif: { names: ['Brian', 'Charlotte', 'Eric', 'Jessica', 'Liam'], fallbackId: 'nPczCjzI2devNBz1zQrb' }
+});
+
+const VOICES_CACHE = { at: 0, voices: [] };
+
+async function fetchElevenVoices(apiKeyOrList, opts = {}) {
+  const refresh = Boolean(opts && opts.refresh);
+  const now = Date.now();
+  if (!refresh && VOICES_CACHE.voices.length && (now - VOICES_CACHE.at) < 10 * 60 * 1000) {
+    return VOICES_CACHE.voices;
+  }
+  const keys = Array.isArray(apiKeyOrList)
+    ? resolveSpeechApiKeys('', apiKeyOrList)
+    : resolveSpeechApiKeys(apiKeyOrList);
+  let lastErr = null;
+  for (const key of keys) {
+    try {
+      const res = await fetch('https://api.elevenlabs.io/v1/voices', {
+        headers: { 'xi-api-key': key, Accept: 'application/json' },
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!res.ok) {
+        const detail = await readErrorBody(res);
+        lastErr = new ElevenLabsHookError(`ElevenLabs ${detail.status}: ${detail.text}`, { status: detail.status });
+        if (detail.status === 401 || detail.status === 403 || detail.status >= 500) continue;
+        throw lastErr;
+      }
+      const data = await res.json().catch(() => ({}));
+      const rawList = Array.isArray(data && data.voices) ? data.voices : [];
+      const mapped = rawList
+        .filter((v) => v && v.voice_id)
+        .map((v) => {
+          const cat = String(v.category || '').toLowerCase();
+          return {
+            voice_id: String(v.voice_id),
+            name: String(v.name || 'Voice'),
+            category: cat || 'premade',
+            isDefault: cat === 'premade' || cat === 'professional' || cat === 'high_quality' || cat === '',
+            labels: v.labels && typeof v.labels === 'object' ? v.labels : {},
+            preview_url: String(v.preview_url || ''),
+            description: String(v.description || '')
+          };
+        });
+      mapped.sort((a, b) => {
+        const aPre = a.category === 'premade' ? 0 : 1;
+        const bPre = b.category === 'premade' ? 0 : 1;
+        if (aPre !== bPre) return aPre - bPre;
+        return a.name.localeCompare(b.name);
+      });
+      if (mapped.length) {
+        VOICES_CACHE.at = Date.now();
+        VOICES_CACHE.voices = mapped;
+      }
+      return mapped;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (VOICES_CACHE.voices.length) return VOICES_CACHE.voices;
+  throw lastErr || new ElevenLabsHookError('ElevenLabs ses listesi alınamadı.');
+}
+
+function pickDefaultVoiceForNiche(nicheId, availableVoices) {
+  const nid = String(nicheId || 'myths').trim().toLowerCase();
+  const pref = NICHE_DEFAULT_VOICE_PREFS[nid] || NICHE_DEFAULT_VOICE_PREFS.myths;
+  const list = Array.isArray(availableVoices) ? availableVoices : [];
+  const premade = list.filter((v) => v && v.category === 'premade');
+  const pool = premade.length ? premade : list;
+
+  for (const targetName of pref.names) {
+    const found = pool.find((v) => String(v.name || '').toLowerCase().startsWith(targetName.toLowerCase()));
+    if (found) {
+      return { voice_id: found.voice_id, name: found.name, category: found.category, auto: true };
+    }
+  }
+  if (pool.length) {
+    const idxMap = { myths: 0, chaos: 1, therapy: 2, origins: 3, whatif: 4 };
+    const picked = pool[(idxMap[nid] || 0) % pool.length];
+    return { voice_id: picked.voice_id, name: picked.name, category: picked.category, auto: true };
+  }
+  return { voice_id: pref.fallbackId, name: pref.names[0], category: 'premade', auto: true };
+}
+
+async function checkSingleKeySubscription(key) {
   let res = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -447,20 +569,65 @@ async function checkElevenCredits(apiKey, needed) {
       }
       if (isTransientNetworkError(err)) {
         console.warn(`[elevenlabs] kredi ön-kontrolü ağ nedeniyle atlandı, TTS adımı devam ediyor: ${err && err.message}`);
-        return;
+        return { ok: true, skippedNetwork: true, key };
       }
       throw err;
     }
   }
-  if (!res) return;
-  if (res.status === 401) throw new ElevenLabsHookError('ElevenLabs anahtarı geçersiz.', { status: 401 });
-  if (!res.ok) return;
+  if (!res) return { ok: true, skippedNetwork: true, key };
+  if (res.status === 401) return { ok: false, status: 401, error: 'ElevenLabs anahtarı geçersiz.', key };
+  if (!res.ok) return { ok: true, status: res.status, key };
   const data = await res.json().catch(() => ({}));
   const limit = Number(data.character_limit);
   const used = Number(data.character_count);
-  if (Number.isFinite(limit) && Number.isFinite(used) && (limit - used) < Number(needed || 0)) {
+  const remaining = (Number.isFinite(limit) && Number.isFinite(used)) ? Math.max(0, limit - used) : null;
+  return {
+    ok: true,
+    status: 200,
+    key,
+    limit: Number.isFinite(limit) ? limit : null,
+    used: Number.isFinite(used) ? used : null,
+    remaining,
+    tier: String(data.tier || '')
+  };
+}
+
+async function checkElevenCredits(apiKeyOrList, needed) {
+  const keys = Array.isArray(apiKeyOrList)
+    ? resolveSpeechApiKeys('', apiKeyOrList)
+    : resolveSpeechApiKeys(apiKeyOrList);
+  const need = Number(needed || 0);
+  let sawInvalid = false;
+  let sawLowQuota = false;
+
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const info = await checkSingleKeySubscription(k);
+    if (!info.ok && info.status === 401) {
+      sawInvalid = true;
+      console.warn(`[elevenlabs] anahtar #${i + 1} (****${k.slice(-4)}) geçersiz (401) -> sonraki anahtar deneniyor.`);
+      continue;
+    }
+    if (info.remaining != null && info.remaining < need) {
+      sawLowQuota = true;
+      console.warn(`[elevenlabs] anahtar #${i + 1} (****${k.slice(-4)}) kalan=${info.remaining} < gereken=${need} -> sonraki anahtar deneniyor.`);
+      continue;
+    }
+    return {
+      apiKey: k,
+      remaining: info.remaining,
+      limit: info.limit,
+      used: info.used
+    };
+  }
+
+  if (sawLowQuota) {
     throw new ElevenLabsHookError('ElevenLabs karakter hakkı bu film için yetmiyor.', { status: 429 });
   }
+  if (sawInvalid) {
+    throw new ElevenLabsHookError('ElevenLabs anahtarı geçersiz.', { status: 401 });
+  }
+  return { apiKey: keys[0] || '' };
 }
 
 async function synthesizeSpeechAligned(input) {
@@ -473,7 +640,7 @@ async function synthesizeSpeechAligned(input) {
     if (apiText.length > MAX_SPEECH_CHARS) {
       throw new ElevenLabsHookError(`Sahne metni ${MAX_SPEECH_CHARS} karakterden uzun.`);
     }
-    const apiKey = resolveSpeechApiKey(opts.apiKey);
+    const apiKeys = resolveSpeechApiKeys(opts.apiKey, opts.apiKeys);
     const voiceId = String(opts.voiceId || '').trim();
     if (!/^[A-Za-z0-9]{10,40}$/.test(voiceId)) {
       throw new ElevenLabsHookError('Belgesel ses ID gelmedi. İstek .env sesine düşmez.');
@@ -488,71 +655,98 @@ async function synthesizeSpeechAligned(input) {
       await fs.promises.copyFile(cache.mp3, filePath);
       return { filePath, words: JSON.parse(fs.readFileSync(cache.json, 'utf8')), cached: true };
     }
-    const url = `${TTS_URL}/${encodeURIComponent(voiceId)}/with-timestamps?output_format=${OUTPUT_FORMAT}`;
+
     let lastError = null;
     const maxAttempts = 4;
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      let res;
-      let data;
-      try {
-        res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'xi-api-key': apiKey,
-            'Content-Type': 'application/json',
-            Accept: 'application/json'
-          },
-          body: JSON.stringify({
-            text: apiText,
-            model_id: modelId,
-            voice_settings: settings
-          }),
-          signal: AbortSignal.timeout(90000)
-        });
-        if (!res.ok) {
-          const detail = await readErrorBody(res);
-          console.warn(`[elevenlabs] http=${detail.status} detail.status=${detail.detailStatus || '-'} detail.message=${detail.detailMessage || detail.text} model_id=${modelId} anahtar=****${String(apiKey).slice(-4)}`);
-          const error = new ElevenLabsHookError(`ElevenLabs ${detail.status}: ${detail.text}`, {
-            status: detail.status,
-            detailStatus: detail.detailStatus,
-            detailMessage: detail.detailMessage
+    let activeVoiceId = voiceId;
+    let activeUrl = `${TTS_URL}/${encodeURIComponent(activeVoiceId)}/with-timestamps?output_format=${OUTPUT_FORMAT}`;
+    let data = null;
+
+    for (let keyIdx = 0; keyIdx < apiKeys.length; keyIdx++) {
+      const apiKey = apiKeys[keyIdx];
+      let rotated = false;
+      data = null;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        let res;
+        try {
+          res = await fetch(activeUrl, {
+            method: 'POST',
+            headers: {
+              'xi-api-key': apiKey,
+              'Content-Type': 'application/json',
+              Accept: 'application/json'
+            },
+            body: JSON.stringify({
+              text: apiText,
+              model_id: modelId,
+              voice_settings: settings
+            }),
+            signal: AbortSignal.timeout(90000)
           });
-          const retry = detail.status === 429 || detail.status >= 500;
-          const quota = /quota|credits remaining|exceeds your quota/i.test(detail.text);
-          if (!retry || quota || attempt === maxAttempts - 1) throw error;
-          await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
-          lastError = error;
-          continue;
+          if (!res.ok) {
+            const detail = await readErrorBody(res);
+            console.warn(`[elevenlabs] http=${detail.status} detail.status=${detail.detailStatus || '-'} detail.message=${detail.detailMessage || detail.text} model_id=${modelId} anahtar=****${String(apiKey).slice(-4)}`);
+            const error = new ElevenLabsHookError(`ElevenLabs ${detail.status}: ${detail.text}`, {
+              status: detail.status,
+              detailStatus: detail.detailStatus,
+              detailMessage: detail.detailMessage
+            });
+            const voiceMissing = detail.status === 404 || /voice_not_found|does not exist/i.test(`${detail.detailStatus} ${detail.text}`);
+            if (voiceMissing && activeVoiceId !== 'JBFqnCBsd6RMkjVDRZzb') {
+              activeVoiceId = 'JBFqnCBsd6RMkjVDRZzb';
+              activeUrl = `${TTS_URL}/${encodeURIComponent(activeVoiceId)}/with-timestamps?output_format=${OUTPUT_FORMAT}`;
+              console.warn(`[elevenlabs] ses ID (****${voiceId.slice(-4)}) bu hesapta yok -> varsayılan premade sese (George) geçiliyor.`);
+              continue;
+            }
+            const canRotateKey = keyIdx < apiKeys.length - 1 && isQuotaOrAuthRotationError(detail.status, detail.text, detail.detailStatus);
+            if (canRotateKey) {
+              console.warn(`[elevenlabs] anahtar #${keyIdx + 1} kota/yetki sınırı -> anahtar #${keyIdx + 2} deneniyor...`);
+              lastError = error;
+              rotated = true;
+              break;
+            }
+            const retry = detail.status === 429 || detail.status >= 500;
+            const quota = /quota|credits remaining|exceeds your quota/i.test(detail.text);
+            if (!retry || quota || attempt === maxAttempts - 1) throw error;
+            await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
+            lastError = error;
+            continue;
+          }
+          // res.json() stream okumasını da retry bloğu içinde tut — bağlantı ortada kesilirse (terminated) otomatik yeniden dener!
+          data = await res.json();
+          break;
+        } catch (err) {
+          if (err instanceof ElevenLabsHookError) throw err;
+          const msg = err && err.name === 'TimeoutError'
+            ? 'ElevenLabs 90 saniye içinde yanıt vermedi.'
+            : (err && err.message ? err.message : 'Ses üretilemedi.');
+          lastError = new ElevenLabsHookError(msg);
+          if (attempt < maxAttempts - 1 && isTransientNetworkError(err)) {
+            console.warn(`[elevenlabs] geçici ağ/akış kesintisi (deneme ${attempt + 1}/${maxAttempts}): ${msg}`);
+            await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
+            continue;
+          }
+          throw lastError;
         }
-        // res.json() stream okumasını da retry bloğu içinde tut — bağlantı ortada kesilirse (terminated) otomatik yeniden dener!
-        data = await res.json();
-      } catch (err) {
-        if (err instanceof ElevenLabsHookError) throw err;
-        const msg = err && err.name === 'TimeoutError'
-          ? 'ElevenLabs 90 saniye içinde yanıt vermedi.'
-          : (err && err.message ? err.message : 'Ses üretilemedi.');
-        lastError = new ElevenLabsHookError(msg);
-        if (attempt < maxAttempts - 1 && isTransientNetworkError(err)) {
-          console.warn(`[elevenlabs] geçici ağ/akış kesintisi (deneme ${attempt + 1}/${maxAttempts}): ${msg}`);
-          await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
-          continue;
-        }
-        throw lastError;
       }
-      const audio = Buffer.from(String((data && data.audio_base64) || ''), 'base64');
-      if (audio.length < 64) throw new ElevenLabsHookError('ElevenLabs boş bir ses dosyası döndürdü.');
-      await fs.promises.mkdir(outDir, { recursive: true });
-      await fs.promises.writeFile(filePath, audio);
-      const alignment = data.normalized_alignment || data.alignment || null;
-      const words = wordsFromAlignment(cleanText, alignment);
-      if (cache) {
-        await fs.promises.mkdir(cache.dir, { recursive: true });
-        await fs.promises.copyFile(filePath, cache.mp3);
-        await fs.promises.writeFile(cache.json, JSON.stringify(words));
-      }
-      return { filePath, words };
+      if (data) break;
+      if (!rotated) break;
     }
-    throw lastError || new ElevenLabsHookError('Ses üretilemedi.');
+
+    if (!data) throw lastError || new ElevenLabsHookError('Ses üretilemedi.');
+    const audio = Buffer.from(String((data && data.audio_base64) || ''), 'base64');
+    if (audio.length < 64) throw new ElevenLabsHookError('ElevenLabs boş bir ses dosyası döndürdü.');
+    await fs.promises.mkdir(outDir, { recursive: true });
+    await fs.promises.writeFile(filePath, audio);
+    const alignment = data.normalized_alignment || data.alignment || null;
+    const words = wordsFromAlignment(cleanText, alignment);
+    if (cache) {
+      await fs.promises.mkdir(cache.dir, { recursive: true });
+      await fs.promises.copyFile(filePath, cache.mp3);
+      await fs.promises.writeFile(cache.json, JSON.stringify(words));
+    }
+    return { filePath, words };
   } catch (err) {
     if (err instanceof ElevenLabsHookError) throw err;
     if (err && err.name === 'TimeoutError') {
@@ -567,6 +761,11 @@ module.exports = {
   synthesizeHookAligned,
   synthesizeSpeechAligned,
   checkElevenCredits,
+  checkSingleKeySubscription,
+  fetchElevenVoices,
+  pickDefaultVoiceForNiche,
+  resolveSpeechApiKeys,
+  NICHE_DEFAULT_VOICE_PREFS,
   wordsFromAlignment,
   spokenHookText,
   spokenTextForModel,

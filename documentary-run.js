@@ -280,9 +280,18 @@ async function produceRecipe(opts, config, deps) {
   let narratorVoice = deps.resolveDocVoice(opts.narrator);
   let voiceWarning = '';
   const documentaryKey = String(opts.elevenKey || '').trim();
+  const elevenKeyPool = []
+    .concat(Array.isArray(opts.elevenKeys) ? opts.elevenKeys : [])
+    .concat(documentaryKey ? [documentaryKey] : [])
+    .map((k) => String(k || '').trim())
+    .filter((k, idx, arr) => k && arr.indexOf(k) === idx);
+  let orderedElevenKeys = elevenKeyPool.slice();
   const chars = plan.scenes.reduce((sum, scene) => sum + String(scene.narration || '').length, 0);
   if (rank(from) <= rank('tts')) {
-    await deps.checkElevenCredits(documentaryKey, chars);
+    const creditCheck = await deps.checkElevenCredits(orderedElevenKeys.length ? orderedElevenKeys : documentaryKey, chars);
+    if (creditCheck && creditCheck.apiKey) {
+      orderedElevenKeys = [creditCheck.apiKey].concat(orderedElevenKeys.filter((k) => k !== creditCheck.apiKey));
+    }
   }
 
   const reelCut = Boolean(pastedStory || givenScenes);
@@ -296,7 +305,8 @@ async function produceRecipe(opts, config, deps) {
       fileName,
       voiceId: narratorVoice.id,
       voiceSettings: voiceSettings || voiceBase,
-      apiKey: documentaryKey,
+      apiKey: orderedElevenKeys[0] || documentaryKey,
+      apiKeys: orderedElevenKeys.length ? orderedElevenKeys : undefined,
       cache: true,
       modelId: activeTtsModel
     };

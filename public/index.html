@@ -1058,13 +1058,18 @@
     </div>
     <div class="tool-result" id="docVoicePreviewMsg" style="display:none;margin-top:8px;font-size:12px;color:var(--muted)"></div>
     <div style="margin-top:14px">
-      <div class="tool-title" style="font-size:14px">ElevenLabs API</div>
-      <div class="tool-desc">Yalnız belgesel anlatımı. Boş kaydedersen <code>.env</code> anahtarına döner.</div>
-      <input class="tool-input" type="password" id="docElevenKey" placeholder="sk_... ElevenLabs API key" autocomplete="off" spellcheck="false" />
-      <div class="mcc-row" style="margin-top:8px">
-        <button class="tool-btn" type="button" style="width:auto" id="docElevenSaveBtn" onclick="saveDocElevenKey()">Kaydet</button>
-        <button class="tool-btn" type="button" style="width:auto" onclick="clearDocElevenKey()">Kaydı sil</button>
+      <div class="tool-title" style="font-size:14px">ElevenLabs API Anahtar Havuzu (Çoklu Anahtar &amp; Otomatik Geçiş)</div>
+      <div class="tool-desc">Tekli veya alt alta birden fazla <code>sk_...</code> ElevenLabs API anahtarı ekle. Aktif anahtarın karakter kotası yetmezse sıradaki anahtara otomatik geçer; <code>.env</code> anahtarını değiştirmene gerek kalmaz.</div>
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-bottom:8px">
+        <input class="tool-input" id="docElevenLabel" maxlength="40" placeholder="Etiket (Hesap 1, Yedek 2)" autocomplete="off" />
+        <textarea class="tool-input" id="docElevenKey" rows="2" placeholder="sk_... ElevenLabs API key (veya alt alta birden fazla sk_... anahtarı)" autocomplete="off" spellcheck="false"></textarea>
       </div>
+      <div class="mcc-row" style="margin-top:8px">
+        <button class="tool-btn mcc-primary" type="button" style="width:auto" id="docElevenSaveBtn" onclick="saveDocElevenKey()">Listeye Ekle / Kaydet</button>
+        <button class="tool-btn tf-btn-soft" type="button" style="width:auto" onclick="refreshDocElevenStatus(true)">Kotaları Kontrol Et</button>
+        <button class="tool-btn" type="button" style="width:auto" onclick="clearDocElevenKey()">Aktif Anahtarı Sil</button>
+      </div>
+      <div id="docElevenKeyList" style="display:grid;gap:6px;margin-top:10px"></div>
       <div class="tool-result" id="docElevenStatus" style="display:block;margin-top:8px;font-size:12px;color:var(--muted)"></div>
     </div>
     <div class="auto-var-bar">
@@ -1103,6 +1108,30 @@
       <button type="button" class="mcc-tab" id="reelTabScript" onclick="showReelStep('script')">2 · Senaryo</button>
       <button type="button" class="mcc-tab" id="reelTabFrame" onclick="showReelStep('frame')">3 · Gemini</button>
       <button type="button" class="mcc-tab" id="reelTabMake" onclick="showReelStep('make')">4 · Üretim</button>
+    </div>
+    <div id="reelNicheVoiceBar" style="margin:10px 18px 0;padding:10px 14px;border-radius:10px;border:1px solid rgba(16,185,129,0.28);background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div style="font-size:12px;color:#e2e8f0">
+        <strong>🎙️ ElevenLabs Niş Sesi:</strong>
+        <span id="reelNicheVoiceSummary" style="color:#6ee7b7">Otomatik Default Ses (Yükleniyor…)</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="tool-btn tf-btn-soft" id="reelChangeElevenVoiceBtn" onclick="toggleElevenVoicePicker()" style="width:auto;padding:6px 12px;font-size:12px">🎙️ ElevenLabs Sesini Değiştir</button>
+        <button type="button" class="tool-btn" onclick="showPage('doc')" style="width:auto;padding:6px 12px;font-size:12px">🔑 ElevenLabs API Havuzu</button>
+      </div>
+    </div>
+    <div id="reelElevenVoicePicker" style="display:none;margin:10px 18px 0;padding:14px;border-radius:12px;border:1px solid rgba(56,189,248,0.35);background:rgba(15,23,42,0.88)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <div>
+          <strong style="font-size:13px;color:#f8fafc">ElevenLabs Ses Kütüphanesi (Default &amp; Hesap Sesleri)</strong>
+          <div style="font-size:11px;color:var(--muted)" id="reelElevenVoicePickerHint">Kayıtlı ElevenLabs API üzerinden erişilen tüm default sesler listelenir.</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="tf-mini-btn go" onclick="setActiveNicheElevenVoice('auto')">✨ Otomatik Default Seç</button>
+          <button type="button" class="tf-mini-btn" onclick="loadElevenVoicesCatalog(true)">↻ Listeyi Yenile</button>
+          <button type="button" class="tf-mini-btn del" onclick="toggleElevenVoicePicker(false)">Kapat</button>
+        </div>
+      </div>
+      <div id="reelElevenVoiceGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:320px;overflow:auto"></div>
     </div>
     <div class="mcc-panel active" id="reel-story">
       <div class="tf-card" id="therapyDailyCard">
@@ -3329,7 +3358,7 @@ function showPage(page) {
   if (typeof refreshLinkStatus === 'function') refreshLinkStatus();
   if (page === 'tools') refreshCrushLocalList();
   if (page === 'doc') { refreshDocElevenStatus(); refreshDocJobs(); }
-  if (page === 'reel') { showReelStep(reelStep); loadBrandVoices(); }
+  if (page === 'reel') { showReelStep(reelStep); loadBrandVoices(); if (typeof loadElevenVoicesCatalog === 'function') loadElevenVoicesCatalog(false); }
   if (page === 'voice') refreshVoiceElevenStatus();
   if (page === 'accounts') loadSocialAccounts();
   if (page === 'world3d') loadWorld3DCatalog();
@@ -5603,7 +5632,9 @@ const DOC_ELEVEN_KEY = "doc_elevenlabs_api_key";
 function docElevenKeySaved() {
   const input = document.getElementById("docElevenKey");
   const typed = String((input && input.value) || "").trim();
-  if (/^sk_[A-Za-z0-9_-]{16,240}$/.test(typed)) return typed;
+  const lines = typed.split(/[\r\n,;]+/).map((s) => s.trim()).filter(Boolean);
+  const valid = lines.find((k) => /^sk_[A-Za-z0-9_-]{16,240}$/.test(k));
+  if (valid) return valid;
   return "";
 }
 
@@ -5613,51 +5644,224 @@ function docElevenMask(key) {
   return value.slice(0, 3) + "…" + value.slice(-4);
 }
 
-async function refreshDocElevenStatus() {
+async function refreshDocElevenStatus(checkQuota) {
   const el = document.getElementById("docElevenStatus");
+  const listEl = document.getElementById("docElevenKeyList");
   const input = document.getElementById("docElevenKey");
   try { localStorage.removeItem(DOC_ELEVEN_KEY); } catch (e) {}
-  let mask = "";
+  let data = {};
   try {
-    const res = await fetch(LOCAL_API + "/documentary-keys");
-    const data = await res.json();
-    mask = data && data.elevenlabs ? data.elevenlabs : "";
+    const res = await fetch(LOCAL_API + "/documentary-keys" + (checkQuota ? "?checkQuota=1" : ""));
+    data = await res.json().catch(() => ({}));
   } catch (e) {}
+  const keys = Array.isArray(data.keys) ? data.keys : [];
+  const quotas = Array.isArray(data.quotas) ? data.quotas : [];
+  const mask = data && data.elevenlabs ? data.elevenlabs : "";
   if (input && document.activeElement !== input && !docElevenKeySaved()) input.value = "";
+  if (listEl) {
+    if (!keys.length) {
+      listEl.innerHTML = "<div style=\"font-size:12px;color:var(--muted)\">Henüz kayıtlı ElevenLabs anahtarı yok.</div>";
+    } else {
+      listEl.innerHTML = keys.map((k, idx) => {
+        const q = quotas.find((x) => x.mask === k.mask);
+        let qText = "";
+        if (q) {
+          if (!q.ok) qText = " · Geçersiz/Hata";
+          else if (q.remaining != null && q.limit != null) qText = " · Kalan: " + q.remaining + " / " + q.limit + " kr.";
+        }
+        const badge = k.active
+          ? "<span class=\"pill\" style=\"background:rgba(16,185,129,0.16);border-color:rgba(16,185,129,0.45);color:#6ee7b7\">Aktif</span>"
+          : "<button type=\"button\" class=\"tf-mini-btn go\" onclick=\"activateDocElevenKey('" + accEsc(k.id) + "')\">Aktif Et</button>";
+        return "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.2);background:rgba(15,23,42,0.5);font-size:12px\">"
+          + "<div><strong style=\"color:#f8fafc\">" + accEsc(k.label || ("Anahtar " + (idx + 1))) + "</strong> <code style=\"color:#93c5fd\">" + accEsc(k.mask) + "</code><span style=\"color:#94a3b8\">" + accEsc(qText) + "</span></div>"
+          + "<div style=\"display:flex;gap:6px;align-items:center\">" + badge
+          + "<button type=\"button\" class=\"tf-mini-btn del\" onclick=\"removeDocElevenKey('" + accEsc(k.id) + "')\">Sil</button></div>"
+          + "</div>";
+      }).join("");
+    }
+  }
   if (!el) return;
-  el.textContent = mask
-    ? ("Kayıtlı: " + mask + ". İsteklerde anahtar taşınmaz.")
+  el.textContent = keys.length
+    ? ("Havuzda " + keys.length + " ElevenLabs anahtarı kayıtlı (Aktif: " + (mask || "-") + "). Kota bitince otomatik sıradakine geçer.")
     : "Kayıtlı anahtar yok. Belgesel .env içindeki ELEVENLABS_API_KEY ile gider.";
 }
 
 async function saveDocElevenKey() {
   const input = document.getElementById("docElevenKey");
-  const key = String((input && input.value) || "").trim();
-  if (key && !/^sk_[A-Za-z0-9_-]{16,240}$/.test(key)) {
-    alert("Anahtar biçimi geçersiz. sk_ ile başlayan ElevenLabs anahtarını yapıştır.");
+  const labelEl = document.getElementById("docElevenLabel");
+  const raw = String((input && input.value) || "").trim();
+  const label = String((labelEl && labelEl.value) || "").trim();
+  const lines = raw.split(/[\r\n,;]+/).map((s) => s.trim()).filter(Boolean);
+  if (raw && lines.some((k) => !/^sk_[A-Za-z0-9_-]{16,240}$/.test(k))) {
+    alert("Anahtar biçimi geçersiz. Her satıra sk_ ile başlayan ElevenLabs anahtarını yapıştır.");
     return;
   }
   try {
     const res = await fetch(LOCAL_API + "/documentary-keys", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ elevenlabs: key })
+      body: JSON.stringify({ elevenlabs: raw, label })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Kaydedilemedi");
     try { localStorage.removeItem(DOC_ELEVEN_KEY); } catch (e) {}
     if (input) input.value = "";
+    if (labelEl) labelEl.value = "";
   } catch (e) {
     alert(e && e.message ? e.message : "Anahtar sunucuya kaydedilemedi.");
     return;
   }
-  refreshDocElevenStatus();
+  await refreshDocElevenStatus(false);
+  if (typeof loadElevenVoicesCatalog === "function") loadElevenVoicesCatalog(true);
+}
+
+async function activateDocElevenKey(id) {
+  try {
+    const res = await fetch(LOCAL_API + "/documentary-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "activate", id })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Aktif edilemedi");
+    await refreshDocElevenStatus(false);
+  } catch (e) {
+    alert(e && e.message ? e.message : "Aktif edilemedi.");
+  }
+}
+
+async function removeDocElevenKey(id) {
+  try {
+    const res = await fetch(LOCAL_API + "/documentary-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "remove", id })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Silinemedi");
+    await refreshDocElevenStatus(false);
+  } catch (e) {
+    alert(e && e.message ? e.message : "Silinemedi.");
+  }
 }
 
 function clearDocElevenKey() {
   const input = document.getElementById("docElevenKey");
   if (input) input.value = "";
   return saveDocElevenKey();
+}
+
+let elevenVoicesCatalogState = { voices: [], nicheAssignments: {}, hasKey: false };
+
+function currentReelNicheId() {
+  const fromPlan = (typeof reelPlan !== "undefined" && reelPlan && reelPlan.dailyFactChannel) ? String(reelPlan.dailyFactChannel).trim().toLowerCase() : "";
+  if (fromPlan) return fromPlan;
+  if (typeof activeDailyNiche !== "undefined" && activeDailyNiche) return String(activeDailyNiche).trim().toLowerCase();
+  const chEl = document.getElementById("reelChannel");
+  const ch = chEl ? String(chEl.value || "epoch").toLowerCase() : "epoch";
+  if (ch === "epoch") return "myths";
+  return ch;
+}
+
+function updateReelNicheVoiceSummary() {
+  const sumEl = document.getElementById("reelNicheVoiceSummary");
+  if (!sumEl) return;
+  const nid = currentReelNicheId();
+  const assign = (elevenVoicesCatalogState.nicheAssignments || {})[nid];
+  if (assign) {
+    sumEl.textContent = assign.name + (assign.isAuto ? " (Otomatik Default)" : " (Özel Seçim)") + " · [" + nid.toUpperCase() + "]";
+  } else {
+    sumEl.textContent = "Otomatik Default Ses · [" + nid.toUpperCase() + "]";
+  }
+}
+
+async function loadElevenVoicesCatalog(refresh) {
+  try {
+    const res = await fetch(LOCAL_API + "/api/elevenlabs/voices" + (refresh ? "?refresh=1" : ""));
+    const data = await res.json().catch(() => ({}));
+    elevenVoicesCatalogState = {
+      voices: Array.isArray(data.voices) ? data.voices : [],
+      nicheAssignments: data.nicheAssignments || {},
+      hasKey: Boolean(data.hasKey),
+      error: data.error || ""
+    };
+  } catch (e) {
+    elevenVoicesCatalogState.error = e && e.message ? e.message : String(e);
+  }
+  updateReelNicheVoiceSummary();
+  renderElevenVoicePickerGrid();
+}
+
+function toggleElevenVoicePicker(forceState) {
+  const box = document.getElementById("reelElevenVoicePicker");
+  if (!box) return;
+  const nextOpen = typeof forceState === "boolean" ? forceState : (box.style.display === "none" || !box.style.display);
+  box.style.display = nextOpen ? "block" : "none";
+  if (nextOpen) {
+    loadElevenVoicesCatalog(!elevenVoicesCatalogState.voices.length);
+  }
+}
+
+let elevenVoicePreviewPlayer = null;
+function playElevenSampleUrl(url) {
+  if (!url) return;
+  if (elevenVoicePreviewPlayer) {
+    try { elevenVoicePreviewPlayer.pause(); } catch (e) {}
+  }
+  elevenVoicePreviewPlayer = new Audio(url);
+  elevenVoicePreviewPlayer.play().catch(() => {});
+}
+
+function renderElevenVoicePickerGrid() {
+  const grid = document.getElementById("reelElevenVoiceGrid");
+  const hint = document.getElementById("reelElevenVoicePickerHint");
+  if (!grid) return;
+  const nid = currentReelNicheId();
+  const assign = (elevenVoicesCatalogState.nicheAssignments || {})[nid] || {};
+  const activeVoiceId = assign.voiceId || "";
+  const voices = elevenVoicesCatalogState.voices || [];
+  if (hint) {
+    hint.textContent = voices.length
+      ? ("Şu anki niş: " + nid.toUpperCase() + " · Toplam " + voices.length + " ElevenLabs sesi listelendi.")
+      : (elevenVoicesCatalogState.error || "Önce Belgesel sayfasından ElevenLabs API anahtarı ekle; default sesler otomatik çekilir.");
+  }
+  if (!voices.length) {
+    grid.innerHTML = "<div style=\"grid-column:1/-1;color:#94a3b8;font-size:12px\">ElevenLabs ses listesi boş. Sağ üstteki 'ElevenLabs API Havuzu'ndan sk_... anahtarı ekledikten sonra Yenile'ye bas.</div>";
+    return;
+  }
+  grid.innerHTML = voices.map((v) => {
+    const isSel = v.voice_id === activeVoiceId;
+    const lbls = v.labels ? Object.values(v.labels).filter(Boolean).slice(0, 3).join(" · ") : "";
+    const border = isSel ? "rgba(16,185,129,0.7)" : "rgba(148,163,184,0.2)";
+    const bg = isSel ? "rgba(16,185,129,0.12)" : "rgba(15,23,42,0.55)";
+    return "<div style=\"padding:10px;border-radius:10px;border:1px solid " + border + ";background:" + bg + ";display:flex;flex-direction:column;gap:6px;justify-content:space-between\">"
+      + "<div><div style=\"display:flex;justify-content:space-between;align-items:center;gap:4px\"><strong style=\"font-size:12px;color:#f8fafc\">" + accEsc(v.name) + "</strong>"
+      + "<span style=\"font-size:10px;color:#7dd3fc\">" + accEsc(v.category || "premade") + "</span></div>"
+      + (lbls ? "<div style=\"font-size:11px;color:#94a3b8;margin-top:2px\">" + accEsc(lbls) + "</div>" : "")
+      + "</div>"
+      + "<div style=\"display:flex;gap:6px;align-items:center;margin-top:4px\">"
+      + (v.preview_url ? "<button type=\"button\" class=\"tf-mini-btn\" onclick=\"playElevenSampleUrl('" + accEsc(v.preview_url) + "')\">▶ Dinle</button>" : "")
+      + "<button type=\"button\" class=\"tf-mini-btn " + (isSel ? "go" : "") + "\" style=\"flex:1\" onclick=\"setActiveNicheElevenVoice('" + accEsc(v.voice_id) + "')\">" + (isSel ? "✓ Seçili" : "Bu Niş İçin Seç") + "</button>"
+      + "</div></div>";
+  }).join("");
+}
+
+async function setActiveNicheElevenVoice(voiceId) {
+  const nid = currentReelNicheId();
+  try {
+    const res = await fetch(LOCAL_API + "/api/elevenlabs/niche-voice", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nicheId: nid, voiceId: voiceId === "auto" ? "auto" : voiceId, auto: voiceId === "auto" })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || ("HTTP " + res.status));
+    elevenVoicesCatalogState.nicheAssignments = data.nicheAssignments || elevenVoicesCatalogState.nicheAssignments;
+    updateReelNicheVoiceSummary();
+    renderElevenVoicePickerGrid();
+  } catch (e) {
+    alert("Niş sesi değiştirilemedi: " + ((e && e.message) ? e.message : String(e)));
+  }
 }
 
 async function refreshDocJobs() {

@@ -56,7 +56,8 @@ const historyCrawl = require('./history-crawl');
 const reelQuality = require('./reel-quality');
 const scriptRefine = require('./script-refine');
 const { narrationForBrand, BrandProfileError, readSavedVoices, writeSavedVoice, brandVoiceId } = require('./config/brandProfiles');
-const { synthesizeSpeechAligned, ElevenLabsHookError } = require('./elevenlabs-hook');
+const elevenHook = require('./elevenlabs-hook');
+const { synthesizeSpeechAligned, ElevenLabsHookError } = elevenHook;
 
 const app = express();
 app.use((req, res, next) => {
@@ -2812,10 +2813,12 @@ app.post('/documentary-topic', async (req, res) => {
 
 app.post('/documentary-voice-preview', async (req, res) => {
   try {
+    const elevenKeys = docKeys.resolveElevenKeys(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey, req.body?.elevenlabs_api_keys);
     const info = await documentaryFactory.previewDocumentaryVoice({
       narrator: String(req.body?.voice_id || req.body?.voiceId || '').trim(),
       lang: req.body?.lang,
-      elevenKey: docKeys.resolveElevenKey(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey),
+      elevenKey: elevenKeys[0] || '',
+      elevenKeys,
       ffmpegPath: 'ffmpeg',
       ffprobePath: 'ffprobe'
     });
@@ -2832,15 +2835,112 @@ app.post('/documentary-voice-preview', async (req, res) => {
   }
 });
 
-app.get('/documentary-keys', (req, res) => {
-  res.json(docKeys.publicKeys());
+app.get('/documentary-keys', async (req, res) => {
+  const snapshot = docKeys.publicKeys();
+  if (req.query && req.query.checkQuota === '1') {
+    try {
+      const rawKeys = docKeys.resolveElevenKeys();
+      const quotas = await Promise.all(rawKeys.map(async (k) => {
+        try {
+          const info = await elevenHook.checkSingleKeySubscription(k);
+          return {
+            mask: docKeys.maskKey(k),
+            ok: info.ok !== false,
+            status: info.status || 200,
+            remaining: info.remaining,
+            limit: info.limit,
+            used: info.used,
+            tier: info.tier || ''
+          };
+        } catch (err) {
+          return { mask: docKeys.maskKey(k), ok: false, error: err && err.message ? err.message : String(err) };
+        }
+      }));
+      snapshot.quotas = quotas;
+    } catch {}
+  }
+  res.json(snapshot);
 });
 
 app.post('/documentary-keys', (req, res) => {
   try {
-    return res.json(docKeys.saveElevenKey(req.body && req.body.elevenlabs));
+    const body = req.body || {};
+    const action = String(body.action || '').trim().toLowerCase();
+    if (action === 'activate') {
+      return res.json(docKeys.setActiveElevenKey(body.id || body.key || ''));
+    }
+    if (action === 'remove' || action === 'delete') {
+      return res.json(docKeys.removeElevenKey(body.id || body.key || ''));
+    }
+    return res.json(docKeys.saveElevenKey(body.elevenlabs, body.label));
   } catch (err) {
     return res.status(err && err.statusCode ? err.statusCode : 400).json({ error: err && err.message ? err.message : 'Anahtar kaydedilemedi.' });
+  }
+});
+
+function buildNicheVoiceAssignments(voices) {
+  const saved = docKeys.getNicheVoices();
+  const assignments = {};
+  const list = Array.isArray(voices) ? voices : [];
+  ['myths', 'chaos', 'therapy', 'origins', 'whatif'].forEach((nid) => {
+    const savedId = saved[nid] || '';
+    const autoPick = elevenHook.pickDefaultVoiceForNiche(nid, list);
+    const activeId = savedId || autoPick.voice_id;
+    const match = list.find((v) => v.voice_id === activeId);
+    assignments[nid] = {
+      nicheId: nid,
+      voiceId: activeId,
+      name: match ? match.name : (savedId ? `Özel (${savedId.slice(0, 6)}…)` : autoPick.name),
+      category: match ? match.category : 'premade',
+      isAuto: !savedId,
+      autoVoiceId: autoPick.voice_id,
+      autoVoiceName: autoPick.name
+    };
+  });
+  return assignments;
+}
+
+app.get('/api/elevenlabs/voices', async (req, res) => {
+  try {
+    const refresh = req.query && req.query.refresh === '1';
+    const keys = docKeys.resolveElevenKeys();
+    const voices = keys.length ? await elevenHook.fetchElevenVoices(keys, { refresh }) : [];
+    const nicheAssignments = buildNicheVoiceAssignments(voices);
+    return res.json({
+      ok: true,
+      voices,
+      nicheAssignments,
+      savedNicheVoices: docKeys.getNicheVoices(),
+      hasKey: keys.length > 0
+    });
+  } catch (err) {
+    const fallbackAssignments = buildNicheVoiceAssignments([]);
+    return res.status(err && err.statusCode ? err.statusCode : 500).json({
+      ok: false,
+      error: err && err.message ? err.message : 'ElevenLabs sesleri alınamadı.',
+      voices: [],
+      nicheAssignments: fallbackAssignments
+    });
+  }
+});
+
+app.post('/api/elevenlabs/niche-voice', async (req, res) => {
+  try {
+    const nicheId = String(req.body?.nicheId || req.body?.niche_id || '').trim().toLowerCase();
+    const voiceId = req.body?.auto === true ? 'auto' : String(req.body?.voiceId || req.body?.voice_id || '').trim();
+    const savedNicheVoices = docKeys.setNicheVoice(nicheId, voiceId);
+    const keys = docKeys.resolveElevenKeys();
+    const voices = keys.length ? await elevenHook.fetchElevenVoices(keys).catch(() => []) : [];
+    return res.json({
+      ok: true,
+      savedNicheVoices,
+      nicheAssignments: buildNicheVoiceAssignments(voices)
+    });
+  } catch (err) {
+    return res.status(err && err.statusCode ? err.statusCode : 400).json({
+      ok: false,
+      error: err && err.message ? err.message : 'Niş sesi kaydedilemedi.'
+    });
   }
 });
 
@@ -2906,7 +3006,7 @@ app.post('/api/voice-script', async (req, res) => {
       text: req.body?.text,
       modelId: req.body?.modelId || req.body?.model_id || 'eleven_v3'
     });
-    const explicit = docKeys.resolveElevenKey(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey);
+    const explicitKeys = docKeys.resolveElevenKeys(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey, req.body?.elevenlabs_api_keys);
     const isV3Preview = String(plan.modelId || '').toLowerCase().includes('v3');
     const previewVoiceSettings = Object.assign({}, plan.voiceSettings, {
       speed: Math.min(1.20, Math.max(1.16, Number(plan.voiceSettings && plan.voiceSettings.speed) || 1.16)),
@@ -2921,7 +3021,8 @@ app.post('/api/voice-script', async (req, res) => {
       voiceId: plan.voiceId,
       modelId: plan.modelId,
       voiceSettings: previewVoiceSettings,
-      apiKey: explicit || undefined,
+      apiKey: explicitKeys[0] || undefined,
+      apiKeys: explicitKeys.length ? explicitKeys : undefined,
       outDir: path.join(__dirname, 'output', 'brand-speech'),
       fileName: `${plan.brand}_${Date.now()}.mp3`
     });
@@ -3470,11 +3571,24 @@ app.post('/documentary', async (req, res) => {
   }
   let producedOk = false;
   try {
+    const resolvedNicheId = String(req.body?.niche_id || req.body?.nicheId || (targetAccountObj && targetAccountObj.nicheId) || '').trim().toLowerCase();
+    const elevenKeys = docKeys.resolveElevenKeys(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey, req.body?.elevenlabs_api_keys);
+    const explicitReqVoice = String(req.body?.voice_id || req.body?.voiceId || '').trim();
+    const savedNicheVoices = docKeys.getNicheVoices();
+    let resolvedNarrator = brandNarration ? brandNarration.narrator : documentaryFactory.documentaryVoiceFromRequest(req.body).id;
+    if (!explicitReqVoice && resolvedNicheId) {
+      if (savedNicheVoices[resolvedNicheId]) {
+        resolvedNarrator = savedNicheVoices[resolvedNicheId];
+      } else {
+        const cachedVoices = elevenKeys.length ? await elevenHook.fetchElevenVoices(elevenKeys).catch(() => []) : [];
+        resolvedNarrator = elevenHook.pickDefaultVoiceForNiche(resolvedNicheId, cachedVoices).voice_id;
+      }
+    }
     const info = await documentaryFactory.produceDocumentary({
       topic: topic || storyText.slice(0, 90),
       lang,
       channel,
-      nicheId: String(req.body?.niche_id || req.body?.nicheId || (targetAccountObj && targetAccountObj.nicheId) || '').trim(),
+      nicheId: resolvedNicheId,
       targetAccount: targetAccountObj ? targetAccountObj.key : targetAccountRaw,
       channelRecLabel: targetAccountObj ? targetAccountObj.name : undefined,
       cameraPrompt: String(req.body?.camera_prompt || req.body?.cameraPrompt || '').trim(),
@@ -3486,8 +3600,9 @@ app.post('/documentary', async (req, res) => {
       redditId: String(req.body?.reddit_id || req.body?.redditId || '').trim(),
       geminiKey: String(req.body?.gemini_api_key || req.body?.geminiApiKey || '').trim(),
       geminiKeys: Array.isArray(req.body?.gemini_api_keys) ? req.body.gemini_api_keys : [],
-      elevenKey: docKeys.resolveElevenKey(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey),
-      narrator: brandNarration ? brandNarration.narrator : documentaryFactory.documentaryVoiceFromRequest(req.body).id,
+      elevenKey: elevenKeys[0] || '',
+      elevenKeys,
+      narrator: resolvedNarrator,
       voiceSettings: brandNarration ? brandNarration.voiceSettings : null,
       ttsModel: brandNarration ? brandNarration.modelId : requestedTtsModel,
       authorDraft: authorDraft,

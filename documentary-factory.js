@@ -1814,7 +1814,7 @@ async function trimPreviewAudio(ffmpegPath, ffprobePath, sourceFile, destFile) {
   await runFfmpeg(ffmpegPath || 'ffmpeg', args);
 }
 
-async function previewDocumentaryVoice({ narrator, lang, elevenKey, ffmpegPath, ffprobePath }) {
+async function previewDocumentaryVoice({ narrator, lang, elevenKey, elevenKeys, ffmpegPath, ffprobePath }) {
   const voice = resolveDocVoice(narrator);
   if (voice.choice === 'random') {
     throw new DocumentaryError('5 saniye dinlemek için listeden tek bir anlatıcı seç.', 400);
@@ -1835,7 +1835,8 @@ async function previewDocumentaryVoice({ narrator, lang, elevenKey, ffmpegPath, 
       fileName: 'preview.mp3',
       voiceId: voice.id,
       voiceSettings: DOC_VOICE_SETTINGS,
-      apiKey: documentaryKey
+      apiKey: documentaryKey,
+      apiKeys: Array.isArray(elevenKeys) ? elevenKeys : undefined
     });
     const trimmed = path.join(tmpDir, 'preview_5s.mp3');
     await trimPreviewAudio(ffmpegPath, ffprobePath, speech.filePath, trimmed);
