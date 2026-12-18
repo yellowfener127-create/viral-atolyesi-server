@@ -1,0 +1,109 @@
+{
+  "version": "1.0.0",
+  "style": "sculpted_stylized_3d",
+  "worlds": [
+    {
+      "id": "office_boardroom_3d",
+      "name": "Executive Office / Boardroom 3D",
+      "niches": ["chaos", "whatif", "myths"],
+      "mood": "crisp_daylight",
+      "anchors": {
+        "actorA": [-0.85, 0, 0.35],
+        "actorB": [0.85, 0, 0.35],
+        "heroProp": [0.0, 1.85, -0.25],
+        "portalTarget": [-0.85, 1.62, 0.35]
+      },
+      "cameraBounds": { "minX": -4.2, "maxX": 4.2, "minY": 0.45, "maxY": 5.2, "minZ": -1.5, "maxZ": 8.5 }
+    },
+    {
+      "id": "cafe_interior_3d",
+      "name": "Warm Sunlit Cafe 3D",
+      "niches": ["chaos", "therapy", "whatif"],
+      "mood": "golden_morning",
+      "anchors": {
+        "actorA": [-0.8, 0, 0.4],
+        "actorB": [0.8, 0, 0.4],
+        "heroProp": [0.0, 1.65, -0.4],
+        "portalTarget": [0.0, 1.95, -0.9]
+      },
+      "cameraBounds": { "minX": -4.0, "maxX": 4.0, "minY": 0.45, "maxY": 4.8, "minZ": -1.2, "maxZ": 8.2 }
+    },
+    {
+      "id": "brain_neural_tunnel_3d",
+      "name": "3D Neural Synapse Tunnel",
+      "niches": ["therapy", "chaos", "myths"],
+      "mood": "electric_cosmic",
+      "anchors": {
+        "actorA": [-0.95, 0, 0.3],
+        "actorB": [0.95, 0, 0.3],
+        "heroProp": [0.0, 1.95, -0.5],
+        "portalTarget": [0.0, 1.95, -1.6]
+      },
+      "cameraBounds": { "minX": -4.5, "maxX": 4.5, "minY": 0.35, "maxY": 5.5, "minZ": -2.5, "maxZ": 9.0 }
+    },
+    {
+      "id": "stormy_skyline_3d",
+      "name": "Stormy Rooftop Skyline 3D",
+      "niches": ["myths", "whatif", "origins"],
+      "mood": "thunderstorm_dramatic",
+      "anchors": {
+        "actorA": [-0.75, 0, 0.55],
+        "actorB": [0.75, 0, 0.55],
+        "heroProp": [0.9, 1.7, -0.6],
+        "portalTarget": [0.9, 2.2, -0.8]
+      },
+      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.5, "maxY": 6.5, "minZ": -2.0, "maxZ": 9.5 }
+    },
+    {
+      "id": "modern_studio_3d",
+      "name": "Modern Fluted Presentation Studio 3D",
+      "niches": ["chaos", "therapy", "myths", "origins", "whatif"],
+      "mood": "studio_showcase",
+      "anchors": {
+        "actorA": [-0.85, 0, 0.45],
+        "actorB": [0.85, 0, 0.45],
+        "heroProp": [0.8, 1.65, -0.15],
+        "portalTarget": [0.0, 2.5, -1.8]
+      },
+      "cameraBounds": { "minX": -4.5, "maxX": 4.5, "minY": 0.45, "maxY": 5.4, "minZ": -1.5, "maxZ": 8.8 }
+    }
+  ],
+  "props": [
+    { "id": "defense_brick_wall", "name": "Rising Brick Defense Wall", "category": "psychology" },
+    { "id": "glowing_brain", "name": "Pulsing 3D Brain & Synapses", "category": "neuroscience" },
+    { "id": "shield_metallic", "name": "Steel & Gold Defense Shield", "category": "defense" },
+    { "id": "lightbulb_glow", "name": "Emissive Glass Lightbulb Idea", "category": "insight" },
+    { "id": "smartphone_alert", "name": "3D Glowing Smartphone Notification", "category": "modern" },
+    { "id": "clock_floating", "name": "Analog Countdown Clock", "category": "time" },
+    { "id": "coffee_cup_steam", "name": "Ceramic Espresso Cup & Steam", "category": "everyday" },
+    { "id": "cash_stack_3d", "name": "3D Stacked Dollar Bills", "category": "wealth" },
+    { "id": "lightning_rod_tower", "name": "Mini Skyscraper & Lightning Rod", "category": "science" },
+    { "id": "scale_balance_3d", "name": "Brass & Gold Balance Scale", "category": "comparison" },
+    { "id": "megaphone_3d", "name": "Studio Megaphone & Sound Rings", "category": "communication" },
+    { "id": "heart_pulsing_3d", "name": "Beating Stylized 3D Heart", "category": "biology" },
+    { "id": "whale_3d", "name": "Stylized Deep Sea Whale", "category": "ocean" },
+    { "id": "trophy_gold_3d", "name": "Championship Golden Trophy", "category": "achievement" },
+    { "id": "rocket_3d", "name": "Launching Space Rocket", "category": "cosmos" }
+  ],
+  "cameraMoves": [
+    { "id": "establishing_wide", "description": "Smooth wide push establishing full 3D environment and cast." },
+    { "id": "dolly_push_in", "description": "Slow cinematic forward push toward speaker or focal prop." },
+    { "id": "crane_pull_reveal", "description": "Sweeping pull-back & slight rise revealing entire room/skyline." },
+    { "id": "orbit_left", "description": "Curved 3D arc orbiting left around subject with depth parallax." },
+    { "id": "orbit_right", "description": "Curved 3D arc orbiting right around subject with depth parallax." },
+    { "id": "over_the_shoulder", "description": "Dialogue angle looking past Actor A's shoulder toward Actor B." },
+    { "id": "low_angle_hero", "description": "Heroic low camera looking upward for power, wealth, or skyscrapers." },
+    { "id": "top_down_table", "description": "Elevated 50-degree look down onto scene center/prop." },
+    { "id": "whip_pan_target", "description": "Brisk lateral glide shifting focus toward the hero prop." },
+    { "id": "pov_first_person", "description": "Tight first-person glance toward notification, object, or horizon." },
+    { "id": "dramatic_dutch", "description": "Subtle tilted tension framing with impact micro-shake." },
+    { "id": "tracking_walk", "description": "Parallel lateral tracking glide following walking movement." }
+  ],
+  "portalTransitions": [
+    { "id": "dive_into_head", "description": "Zooms rapidly into actor forehead before cutting inside brain/mind world." },
+    { "id": "dive_into_screen", "description": "Zooms physically into phone/studio monitor screen into next world." },
+    { "id": "dive_into_window", "description": "Flies toward window/horizon into an exterior scene." },
+    { "id": "whip_spin_360", "description": "Brisk camera whip yaw transition." },
+    { "id": "cut_punch", "description": "Clean cinematic cut with subtle lens punch." }
+  ]
+}
