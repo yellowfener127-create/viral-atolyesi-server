@@ -40,6 +40,7 @@ export const CameraRig3D = ({
   propFocus = [0.65, 1.85, -0.2],
   stageCenter = 0,
   stageSpan = 1.6,
+  actorBounds = null,
   hasLargeProp = false,
   worldBounds = DEFAULT_BOUNDS,
   localFrame = 0,
@@ -168,6 +169,25 @@ export const CameraRig3D = ({
     posZ += extraPull;
     lookX = lerp(lookX, centerClamped, 0.82);
     posX = lerp(posX, centerClamped, 0.72);
+  }
+
+  // Kesin 9:16 Perspektif Frustum Koruması: hiçbir karakter kenardan kesilmez!
+  if (actorBounds && Number(actorBounds.count) > 0) {
+    const halfSpan = Math.max(0.56, (Number(actorBounds.maxX) - Number(actorBounds.minX)) * 0.5 + 0.46);
+    const tanHalfV = Math.tan(((Number(fov) || 46) * Math.PI) / 360);
+    const aspect = 9 / 16;
+    const neededDist = halfSpan / Math.max(0.15, tanHalfV * aspect);
+    const minSafeZ = Math.min(7.4, (Number(actorBounds.maxZ) || 0.3) + neededDist);
+    const aCenterX = clamp(Number(actorBounds.centerX) || 0, -0.75, 0.75);
+    if (Number(actorBounds.count) >= 2) {
+      lookX = lerp(lookX, aCenterX, 0.75);
+      posX = lerp(posX, aCenterX, 0.65);
+    }
+    if (posZ < minSafeZ) {
+      posZ = minSafeZ;
+      lookX = lerp(lookX, aCenterX, 0.88);
+      posX = lerp(posX, aCenterX, 0.80);
+    }
   }
 
   // Kamera Sarsıntısı (yıldırım / çarpma anı)

@@ -240,6 +240,21 @@ export const World3DVideo = (props) => {
   const propPos = (primaryProp && Array.isArray(primaryProp.position)) ? primaryProp.position : [0.55, 1.8, -0.2];
 
   const actorXs = actors.map((a) => (Array.isArray(a.position) ? Number(a.position[0]) || 0 : 0));
+  const allActorPts = [];
+  actors.forEach((a) => {
+    if (Array.isArray(a.position)) allActorPts.push(a.position);
+    if (Array.isArray(a.moveTo)) allActorPts.push(a.moveTo);
+  });
+  const actorMinX = allActorPts.length ? Math.min(...allActorPts.map((p) => Number(p[0]) || 0)) : -0.4;
+  const actorMaxX = allActorPts.length ? Math.max(...allActorPts.map((p) => Number(p[0]) || 0)) : 0.4;
+  const actorMaxZ = allActorPts.length ? Math.max(...allActorPts.map((p) => Number(p[2]) || 0)) : 0.3;
+  const actorBounds = {
+    minX: actorMinX,
+    maxX: actorMaxX,
+    centerX: (actorMinX + actorMaxX) * 0.5,
+    maxZ: actorMaxZ,
+    count: actors.length
+  };
   const fgPropXs = allPropsToRender
     .filter((pr) => Array.isArray(pr.position) && (Number(pr.position[2]) || 0) > -1.45)
     .map((pr) => Number(pr.position[0]) || 0);
@@ -292,6 +307,7 @@ export const World3DVideo = (props) => {
           propFocus={propPos}
           stageCenter={stageCenter}
           stageSpan={stageSpan}
+          actorBounds={actorBounds}
           hasLargeProp={hasLargeProp}
           worldBounds={worldBounds}
           localFrame={localFrame}

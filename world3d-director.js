@@ -62,6 +62,67 @@ const GROUNDED_PROP_IDS = new Set([
   'lightning_rod_tower'
 ]);
 
+const INDOOR_WORLD_IDS = new Set([
+  'dining_room_3d',
+  'cozy_living_room_3d',
+  'bedroom_night_3d',
+  'cafe_interior_3d',
+  'office_boardroom_3d',
+  'hospital_room_3d',
+  'science_lab_3d',
+  'museum_gallery_3d',
+  'historic_workshop_3d',
+  'airplane_cabin_3d',
+  'factory_floor_3d',
+  'luxury_mansion_3d',
+  'bank_vault_3d',
+  'cottage_fireplace_3d',
+  'modern_studio_3d',
+  'split_comparison_stage_3d'
+]);
+
+const OUTDOOR_ONLY_PROP_IDS = new Set([
+  'horse_3d',
+  'luxury_sedan_3d',
+  'luxury_sports_car_3d',
+  'old_rusty_car_3d',
+  'car_3d',
+  'lightning_rod_tower',
+  'great_wall_section_3d',
+  'windmill_3d',
+  'tree_oak_3d',
+  'ship_sailing_3d',
+  'rocket_3d',
+  'ufo_saucer_3d'
+]);
+
+const PROP_MAX_SCALE_ANCHORED = Object.freeze({
+  coffee_cup_steam: 0.32,
+  smartphone_alert: 0.34,
+  cash_stack_3d: 0.54,
+  gold_coin_stack_3d: 0.54,
+  red_alarm_siren_3d: 0.54,
+  clock_floating: 0.48,
+  vintage_pocket_watch_3d: 0.48,
+  bank_deeds_papers_3d: 0.85,
+  black_briefcase_3d: 0.90,
+  book_open_3d: 0.55,
+  patent_scroll_3d: 0.55,
+  gift_box_3d: 0.55,
+  goldfish_bowl_3d: 0.62,
+  microscope_3d: 0.65,
+  telescope_3d: 0.65,
+  scale_balance_3d: 0.68
+});
+
+const PROP_MAX_SCALE_FLOATING = Object.freeze({
+  coffee_cup_steam: 0.48,
+  smartphone_alert: 0.52,
+  cash_stack_3d: 0.68,
+  gold_coin_stack_3d: 0.68,
+  red_alarm_siren_3d: 0.65
+});
+
 const WORLD_OBSTACLES_3D = Object.freeze({
   office_boardroom_3d: [{ cx: 0, cz: -1.7, halfW: 2.25, halfD: 0.68, kind: 'desk' }],
   cozy_living_room_3d: [{ cx: 0, cz: -2.0, halfW: 2.15, halfD: 0.65, kind: 'sofa' }],
@@ -296,16 +357,191 @@ function resolveSceneCollisions3D(actors = [], props = [], worldId = '', customB
   separatePass((a) => a.position, (a, pt) => { a.position = pt; });
   separatePass((a) => a.moveTo, (a, pt) => { a.moveTo = pt; });
 
+  // 3) 9:16 Dikey Kadraj Kompaktlık Dengelemesi (2 aktörün çok açılıp kenardan kesilmesini önler)
+  if (resolved.length === 2) {
+    const a0 = resolved[0];
+    const a1 = resolved[1];
+    const span = Math.abs(a1.position[0] - a0.position[0]);
+    if (span > 1.75) {
+      const sign = a1.position[0] >= a0.position[0] ? 1 : -1;
+      const midZ0 = a0.position[2];
+      const midZ1 = a1.position[2];
+      const cand0 = [-0.82 * sign, 0, midZ0];
+      const cand1 = [0.82 * sign, 0, midZ1];
+      if (!pointInsideAnyBox(cand0[0], cand0[2], boxes, ACTOR_RADIUS) && !pointInsideAnyBox(cand1[0], cand1[2], boxes, ACTOR_RADIUS)) {
+        a0.position = clampActorXZ(cand0);
+        a1.position = clampActorXZ(cand1);
+      }
+    }
+  }
+
   return resolved;
+}
+
+function isFurniturePropEntry(p, customBlueprints = {}) {
+  if (!p) return false;
+  if (GROUNDED_PROP_IDS.has(p.id)) return true;
+  if (p.id === 'custom' && p.customKey && customBlueprints && customBlueprints[p.customKey]) {
+    const bp = customBlueprints[p.customKey];
+    if (bp.placement === 'ground' || /table|desk|bed|sofa|counter|mirror|hearth|stove|door|shelf/i.test(`${p.customKey} ${bp.name || ''}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function resolvePropPlacements3D(actors = [], props = [], worldId = '', customBlueprints = {}) {
+  const isIndoor = INDOOR_WORLD_IDS.has(worldId);
+  const nextProps = [];
+  for (const p of (Array.isArray(props) ? props : [])) {
+    if (!p) continue;
+    // 1) İç mekân / dış mekân fizik kilidi
+    if (isIndoor && OUTDOOR_ONLY_PROP_IDS.has(p.id)) continue;
+    const copy = {
+      ...p,
+      position: Array.isArray(p.position) ? p.position.slice() : [0, 0, -0.35],
+      moveTo: Array.isArray(p.moveTo) ? p.moveTo.slice() : null
+    };
+    // 2) Gerçek metrik ölçek tavanı (Gemini dahil tüm proplara zorunlu)
+    const isAnchored = copy.placement === 'tabletop' || copy.placement === 'ground';
+    const maxMap = isAnchored ? PROP_MAX_SCALE_ANCHORED : PROP_MAX_SCALE_FLOATING;
+    if (maxMap[copy.id] != null && copy.scale > maxMap[copy.id]) {
+      copy.scale = maxMap[copy.id];
+    }
+    nextProps.push(copy);
+  }
+
+  const movableIndices = [];
+  nextProps.forEach((p, i) => {
+    if (!isFurniturePropEntry(p, customBlueprints)) movableIndices.push(i);
+  });
+
+  // 3) Prop-Prop çakışma ayırıcı (ör. kafedeki iki kahve fincanının birleşmesini önler!)
+  for (let pass = 0; pass < 3; pass++) {
+    for (let ii = 0; ii < movableIndices.length; ii++) {
+      for (let jj = ii + 1; jj < movableIndices.length; jj++) {
+        const pA = nextProps[movableIndices[ii]];
+        const pB = nextProps[movableIndices[jj]];
+        const dx = (Number(pB.position[0]) || 0) - (Number(pA.position[0]) || 0);
+        const dy = Math.abs((Number(pB.position[1]) || 0) - (Number(pA.position[1]) || 0));
+        const dz = (Number(pB.position[2]) || 0) - (Number(pA.position[2]) || 0);
+        const distXZ = Math.hypot(dx, dz);
+        const minGap = (pA.id === 'coffee_cup_steam' && pB.id === 'coffee_cup_steam') ? 0.42 : 0.44;
+        if (distXZ < minGap && dy < 0.45) {
+          const shift = Math.max(0.24, (minGap - distXZ) * 0.55);
+          const dirX = Math.abs(dx) < 0.01 ? 1 : (dx >= 0 ? 1 : -1);
+          pA.position[0] = Number(Math.max(-1.05, Math.min(1.05, pA.position[0] - dirX * shift)).toFixed(2));
+          pB.position[0] = Number(Math.max(-1.05, Math.min(1.05, pB.position[0] + dirX * shift)).toFixed(2));
+        }
+      }
+    }
+  }
+
+    // 4) Prop-Aktör yüz/gövde örtüşme koruyucusu (yüzün/göğsün önüne geçen propu yana kaydır!)
+  // Masaüstü küçük objeler (py <= 1.05, bel hizası) yüzü kapatmaz — masadan dışarı havaya fırlatma!
+  for (const idx of movableIndices) {
+    const p = nextProps[idx];
+    if (p.id === 'black_briefcase_3d' || p.id === 'bank_deeds_papers_3d') continue;
+    const isTabletop = p.placement === 'tabletop';
+    const py = Number(p.position[1]) || 0;
+    const pz = Number(p.position[2]) || 0;
+    if (isTabletop && p.id === 'coffee_cup_steam' && py <= 1.05) continue;
+    if (py < (isTabletop ? 0.85 : 0.68) || py > 2.18) continue;
+
+    for (const act of (Array.isArray(actors) ? actors : [])) {
+      const ax = Number(act.position && act.position[0]) || 0;
+      const az = Number(act.position && act.position[2]) || 0;
+      const blocksActor = Math.abs(p.position[0] - ax) < 0.48 && pz > az - 0.15;
+      if (!blocksActor) continue;
+
+      // Çarpışmayan en temiz yanı bul (+0.58 / -0.58)
+      const sideRight = Number(Math.max(-1.05, Math.min(1.05, ax + 0.58)).toFixed(2));
+      const sideLeft = Number(Math.max(-1.05, Math.min(1.05, ax - 0.58)).toFixed(2));
+      const clearOfOthers = (cx) => actors.every((other) => other === act || Math.abs(cx - (Number(other.position && other.position[0]) || 0)) >= 0.44);
+      const rightScore = (clearOfOthers(sideRight) ? 10 : 0) - Math.abs(sideRight);
+      const leftScore = (clearOfOthers(sideLeft) ? 10 : 0) - Math.abs(sideLeft);
+      const chosenX = rightScore >= leftScore ? sideRight : sideLeft;
+      p.position[0] = chosenX;
+      if (isTabletop && p.id === 'smartphone_alert') {
+        p.position[1] = Math.min(0.92, p.position[1]);
+        p.scale = Math.min(0.34, p.scale);
+      } else if (!isTabletop && p.position[2] > az + 0.05) {
+        p.position[2] = Number((az - 0.18).toFixed(2));
+      }
+      if (Array.isArray(p.moveTo)) {
+        p.moveTo[0] = chosenX;
+      }
+    }
+  }
+
+  return nextProps;
+}
+
+function validateWorld3DSceneGeometry(scene, customBlueprints = {}) {
+  const issues = [];
+  let repairedCount = 0;
+  if (!scene || typeof scene !== 'object') return { ok: false, issues: ['missing_scene'], repairedCount: 0 };
+
+  const worldId = String(scene.worldId || '');
+  const isIndoor = INDOOR_WORLD_IDS.has(worldId);
+
+  // 1) İç mekânda dış mekân dev obje kontrolü
+  const beforeLen = (scene.props || []).length;
+  if (isIndoor) {
+    scene.props = (scene.props || []).filter((p) => {
+      if (p && OUTDOOR_ONLY_PROP_IDS.has(p.id)) {
+        issues.push(`indoor_outdoor_prop:${p.id}`);
+        return false;
+      }
+      return true;
+    });
+    repairedCount += beforeLen - scene.props.length;
+  }
+
+  // 2) Prop ölçek tavanı kontrolü
+  for (const p of (scene.props || [])) {
+    if (!p) continue;
+    const isAnchored = p.placement === 'tabletop' || p.placement === 'ground';
+    const maxMap = isAnchored ? PROP_MAX_SCALE_ANCHORED : PROP_MAX_SCALE_FLOATING;
+    if (maxMap[p.id] != null && p.scale > maxMap[p.id]) {
+      issues.push(`oversized_prop:${p.id}:${p.scale}`);
+      p.scale = maxMap[p.id];
+      repairedCount += 1;
+    }
+    if (p.placement === 'ground' && p.position[1] !== 0) {
+      issues.push(`floating_ground_prop:${p.id}`);
+      p.position[1] = 0;
+      repairedCount += 1;
+    }
+  }
+
+  // 3) Çarpışma + Yüz örtüşme + Prop-Prop ayırma yeniden doğrula
+  const beforePropsSnap = JSON.stringify((scene.props || []).map((p) => p.position));
+  scene.actors = resolveSceneCollisions3D(scene.actors || [], scene.props || [], worldId, customBlueprints);
+  scene.props = resolvePropPlacements3D(scene.actors || [], scene.props || [], worldId, customBlueprints);
+  if (JSON.stringify((scene.props || []).map((p) => p.position)) !== beforePropsSnap) {
+    issues.push('prop_overlap_or_occlusion_repaired');
+    repairedCount += 1;
+  }
+
+  // 4) Aktör sayısı ve konuşma tutarlılığı
+  const talkingActors = (scene.actors || []).filter((a) => a.talking);
+  if (talkingActors.length > 1) {
+    issues.push(`multi_talking:${talkingActors.length}`);
+    talkingActors.slice(1).forEach((a) => { a.talking = false; repairedCount += 1; });
+  }
+
+  scene.heroProp = (scene.props && scene.props[0]) || null;
+  return { ok: repairedCount === 0, issues, repairedCount };
 }
 
 const UNIVERSAL_PROP_RULES = [
   { re: /\b(luxury car|gleaming car|sedan|limo|limousine)\b|lüks araba|siyah araba|makam arac/i, id: 'luxury_sedan_3d', ground: true, scale: 1.0, pos: [0.48, 0, -0.78], rotY: -0.26, animAction: 'door_open' },
   { re: /\b(sports car|supercar|ferrari|lamborghini)\b|spor araba|süper araba/i, id: 'luxury_sports_car_3d', ground: true, scale: 1.0, pos: [0.65, 0, -0.82], rotY: -0.28 },
   { re: /\b(rusty car|old car|beat-up car|broken car)\b|eski araba|paslı araba|hurda araba/i, id: 'old_rusty_car_3d', ground: true, scale: 0.94, pos: [0.58, 0, -0.92], rotY: -0.18 },
-  { re: /\b(horse|stallion|mare|saddle|dismount)\b|atını|atından|atıyla|\bat\b/i, id: 'horse_3d', ground: true, scale: 1.0, pos: [-0.88, 0, -0.52], rotY: 0.34, animAction: 'trot_in' },
+  { re: /(?:^|[^\p{L}])(horse|stallion|mare|atını|atından|atıyla|ata bin|binici)(?:$|[^\p{L}])/iu, id: 'horse_3d', ground: true, scale: 1.0, pos: [-0.88, 0, -0.52], rotY: 0.34, animAction: 'trot_in' },
   { re: /\b(ship|boat|vessel|sail|viking ship)\b|gemi|tekne|yelkenli/i, id: 'ship_sailing_3d', ground: false, scale: 0.95, pos: [0.62, 1.72, -0.55] },
-  { re: /\b(airplane|plane|jet|flight|aircraft|pinhole)\b|uçak|kabin/i, id: 'airplane_window_pinhole_3d', ground: false, scale: 0.95, pos: [0.62, 1.72, -0.45] },
+  { re: /pinhole|iğne deliği|uçak pencere/i, id: 'airplane_window_pinhole_3d', ground: false, scale: 0.95, pos: [0.62, 1.72, -0.45] },
   { re: /\b(rocket|spaceship|launch|mars)\b|roket|uzay aracı/i, id: 'rocket_3d', ground: false, scale: 0.95, pos: [0.68, 1.78, -0.48] },
   { re: /\b(ufo|alien|flying saucer)\b|uzaylı|uçan daire/i, id: 'ufo_saucer_3d', ground: false, scale: 0.95, pos: [0.55, 2.02, -0.52] },
   { re: /\b(dining table|family table|dinner table)\b|yemek masası|aile masası/i, id: 'dining_table_set_3d', ground: true, scale: 1.0, pos: [0, 0, -0.25] },
@@ -316,8 +552,8 @@ const UNIVERSAL_PROP_RULES = [
   { re: /\b(briefcase|suitcase)\b|siyah çanta|evrak çantası|\bçanta/i, id: 'black_briefcase_3d', tabletop: true, scale: 0.95, pos: [0, 0.89, -0.22] },
   { re: /\b(deed|deeds|bank statement|proposal|contract|document|papers)\b|tapu|döküm|sözleşme|belge|teklif/i, id: 'bank_deeds_papers_3d', tabletop: true, scale: 0.92, pos: [0.35, 0.89, -0.14] },
   { re: /\b(coffee|espresso|latte|mug|cup of)\b|kahve|espresso|fincan/i, id: 'coffee_cup_steam', tabletop: true, scale: 0.92, pos: [0.42, 0.89, -0.18] },
-  { re: /\b(phone|smartphone|notification|text message|alert)\b|telefon|bildirim|mesaj/i, id: 'smartphone_alert', tabletop: true, scale: 0.92, pos: [0.58, 1.65, -0.25] },
-  { re: /\b(clock|alarm|countdown|midnight)\b|saat|zamanlayıcı/i, id: 'clock_floating', ground: false, scale: 0.92, pos: [0.64, 1.85, -0.35] },
+  { re: /\b(smartphone|cell phone|phone screen|phone rings)\b|telefonun çal|telefonunu aç|akıllı telefon/i, id: 'smartphone_alert', tabletop: true, scale: 0.34, pos: [0.58, 0.89, -0.25] },
+  { re: /\b(alarm clock|wall clock|countdown|clock)\b|duvar saati|çalar saat|geri sayım/i, id: 'clock_floating', ground: false, scale: 0.48, pos: [0.64, 1.85, -0.35] },
   { re: /\b(goldfish)\b|japon balığı/i, id: 'goldfish_bowl_3d', tabletop: true, scale: 0.95, pos: [0.58, 1.62, -0.28] },
   { re: /\b(viking|horned helmet|helmet)\b|miğfer|viking/i, id: 'viking_helmet_3d', ground: false, scale: 0.95, pos: [0.60, 1.82, -0.28] },
   { re: /\b(great wall)\b|çin seddi/i, id: 'great_wall_section_3d', ground: true, scale: 1.0, pos: [0.65, 0, -1.25] },
@@ -354,57 +590,60 @@ const UNIVERSAL_GUEST_RULES = [
   { re: /\b(friend|buddy|bestie|coworker|colleague|stranger|partner)\b|arkadaş|kanka|iş arkadaşı|yabancı/i, id: 'FRIEND', traits: { outfit: 'hoodie', topColor: '#2563EB', hairStyle: 'short', hairColor: '#451A03' } }
 ];
 
-function bindUniversalNarrationEntities({ sceneText = '', worldId = '', actors = [], props = [], castMap = {}, hasTableInScene = false, validPropIds = null, customBlueprints = {} }) {
+function bindUniversalNarrationEntities({ sceneText = '', worldId = '', actors = [], props = [], castMap = {}, hasTableInScene = false, hadRawProps = false, validPropIds = null, customBlueprints = {} }) {
   const s = String(sceneText || '');
   const nextProps = Array.isArray(props) ? props.slice() : [];
   const nextActors = Array.isArray(actors) ? actors.slice() : [];
   const hasDeskInWorld = worldId === 'office_boardroom_3d' || worldId === 'cafe_interior_3d' || worldId === 'science_lab_3d' || worldId === 'historic_workshop_3d';
   const anchorTable = hasTableInScene || hasDeskInWorld;
+  const isIndoor = INDOOR_WORLD_IDS.has(worldId);
 
-  // 1) Guarantee mentioned vehicles, furniture, and key story props exist
+  // 1) Sadece Gemini prop vermediyse (boşsa) anlatıdan eksik objeleri tamamla! (Gemini'nin sahnesini ezme!)
   const hasCustom = nextProps.some((p) => p && p.id === 'custom');
-  for (const rule of UNIVERSAL_PROP_RULES) {
-    if (nextProps.length >= 6) break;
-    if (!rule.re.test(s)) continue;
-    if (validPropIds && !validPropIds.has(rule.id)) continue;
-    const alreadyExists = nextProps.some((p) => p && p.id === rule.id);
-    // Avoid duplicating a similar vehicle/car prop if Gemini already put another car
-    const carGroup = new Set(['luxury_sedan_3d', 'luxury_sports_car_3d', 'old_rusty_car_3d']);
-    const similarCarExists = carGroup.has(rule.id) && nextProps.some((p) => p && carGroup.has(p.id));
-    if (alreadyExists || similarCarExists) continue;
-    // Skip spawning a duplicate wooden doorway inside dining_room_3d (already has built-in doorway arch!)
-    if (rule.id === 'wooden_doorway_3d' && worldId === 'dining_room_3d') continue;
-    // Skip adding a generic floating prop if Gemini already authored a custom blueprint specifically for this scene
-    if (!rule.ground && !rule.tabletop && hasCustom && nextProps.length >= 2) continue;
+  if (!hadRawProps) {
+    for (const rule of UNIVERSAL_PROP_RULES) {
+      if (nextProps.length >= 6) break;
+      if (!rule.re.test(s)) continue;
+      if (validPropIds && !validPropIds.has(rule.id)) continue;
+      if (isIndoor && OUTDOOR_ONLY_PROP_IDS.has(rule.id)) continue;
+      const alreadyExists = nextProps.some((p) => p && p.id === rule.id);
+      const carGroup = new Set(['luxury_sedan_3d', 'luxury_sports_car_3d', 'old_rusty_car_3d']);
+      const similarCarExists = carGroup.has(rule.id) && nextProps.some((p) => p && carGroup.has(p.id));
+      if (alreadyExists || similarCarExists) continue;
+      if (rule.id === 'wooden_doorway_3d' && worldId === 'dining_room_3d') continue;
+      if (!rule.ground && !rule.tabletop && hasCustom && nextProps.length >= 2) continue;
 
-    const pos = rule.pos.slice();
-    let propScale = rule.scale || 0.95;
-    if (rule.ground) pos[1] = 0;
-    else if (rule.tabletop && anchorTable) {
-      if (rule.id === 'coffee_cup_steam') propScale = 0.42;
-      const existingTableCount = nextProps.filter((p) => p && p.placement === 'tabletop').length;
-      const tabletopSlotsX = [-0.52, 0.12, 0.62, -0.22, 0.38];
-      pos[0] = tabletopSlotsX[existingTableCount % tabletopSlotsX.length];
-      if (hasTableInScene) pos[1] = 0.89;
-      else if (hasDeskInWorld) {
-        pos[1] = worldId === 'office_boardroom_3d' ? 0.89 : 1.22;
-        pos[2] = worldId === 'office_boardroom_3d' ? -1.62 : -1.95;
+      const pos = rule.pos.slice();
+      const maxAnchored = PROP_MAX_SCALE_ANCHORED[rule.id];
+      let propScale = rule.scale || 0.95;
+      const willBeTabletop = Boolean(rule.tabletop && anchorTable);
+      if (rule.ground) pos[1] = 0;
+      else if (willBeTabletop) {
+        if (maxAnchored != null) propScale = Math.min(propScale, maxAnchored);
+        const existingTableCount = nextProps.filter((p) => p && p.placement === 'tabletop').length;
+        const tabletopSlotsX = [-0.52, 0.12, 0.62, -0.22, 0.38];
+        pos[0] = tabletopSlotsX[existingTableCount % tabletopSlotsX.length];
+        if (hasTableInScene) pos[1] = 0.89;
+        else if (hasDeskInWorld) {
+          pos[1] = worldId === 'office_boardroom_3d' ? 0.89 : 1.22;
+          pos[2] = worldId === 'office_boardroom_3d' ? -1.62 : -1.95;
+        }
       }
-    }
 
-    nextProps.push({
-      id: rule.id,
-      label: '',
-      subtitle: '',
-      accentColor: '#FACC15',
-      position: pos,
-      moveTo: null,
-      moveWindow: [0, 0.58],
-      rotationY: rule.rotY || 0,
-      animAction: rule.animAction || 'none',
-      placement: rule.ground ? 'ground' : (rule.tabletop && anchorTable ? 'tabletop' : 'floating'),
-      scale: propScale
-    });
+      nextProps.push({
+        id: rule.id,
+        label: '',
+        subtitle: '',
+        accentColor: '#FACC15',
+        position: pos,
+        moveTo: null,
+        moveWindow: [0, 0.58],
+        rotationY: rule.rotY || 0,
+        animAction: rule.animAction || 'none',
+        placement: rule.ground ? 'ground' : (willBeTabletop ? 'tabletop' : 'floating'),
+        scale: propScale
+      });
+    }
   }
 
   // 2) Guarantee mentioned guest character appears if scene only has 1 actor
@@ -606,6 +845,11 @@ function sanitizePropEntry(rawProp, validPropIds, customBlueprints, hasTableInSc
     else if (isTabletop && hasTableInScene) moveTo[1] = Math.max(0.86, Math.min(1.05, moveTo[1] || 0.90));
   }
 
+  const rawScale = Number(rawProp.scale) || 1.0;
+  const maxScaleMap = (isGround || isTabletop) ? PROP_MAX_SCALE_ANCHORED : PROP_MAX_SCALE_FLOATING;
+  const capScale = maxScaleMap[pid] != null ? maxScaleMap[pid] : 1.35;
+  const clampedScale = Math.max(0.22, Math.min(capScale, rawScale));
+
   return {
     id: isCustom ? 'custom' : pid,
     ...(isCustom ? { customKey: cKey } : {}),
@@ -618,7 +862,7 @@ function sanitizePropEntry(rawProp, validPropIds, customBlueprints, hasTableInSc
     rotationY: Number.isFinite(Number(rawProp.rotationY)) ? Number(rawProp.rotationY) : 0,
     animAction: String(rawProp.animAction || 'none'),
     placement,
-    scale: Math.max(0.55, Math.min(1.35, Number(rawProp.scale) || 1.0))
+    scale: Number(clampedScale.toFixed(2))
   };
 }
 
@@ -676,9 +920,11 @@ function buildNarrativeAutoChoreography({ text, worldId, hasRawActors, hasRawPro
     }
     suggestedCam = isReveal ? 'dolly_push_in' : 'establishing_wide';
   }
-  // 2) Sabah kapı önü / 2 koruma / Lüks araba (araba engelsiz orta-arka planda!)
+  // 2) Sabah kapı önü / koruma / Lüks araba (YALNIZCA metinde gerçekten baba/koruma geçiyorsa ekle!)
   else if (/(bodyguard|luxury car|gleaming.*car|outside your apartment|koruma|lüks araba|apartman)/.test(s)) {
-    suggestedWorld = 'apartment_curb_3d';
+    const hasGuardCue = /(bodyguard|koruma)/i.test(s);
+    const hasDadCue = /(dad|father|baba)/i.test(s);
+    suggestedWorld = hasGuardCue || hasDadCue ? 'apartment_curb_3d' : 'city_street_park_3d';
     autoProps.push({
       id: 'luxury_sedan_3d',
       position: [0.22, 0, -1.35],
@@ -687,21 +933,27 @@ function buildNarrativeAutoChoreography({ text, worldId, hasRawActors, hasRawPro
       animAction: 'door_open',
       scale: 1.05
     });
-    if (!castMap.DAD) {
-      castMap.DAD = normalizeCastTraits({ outfit: 'suit', topColor: '#1E293B', hairStyle: 'short', hairColor: '#64748B', glasses: 'round' }, 1);
-    }
-    if (!castMap.BODYGUARD_1) {
-      castMap.BODYGUARD_1 = normalizeCastTraits({ outfit: 'suit', topColor: '#0F172A', hairStyle: 'buzz', glasses: 'sunglasses', accentColor: '#E2E8F0' }, 2);
-    }
-    if (!castMap.BODYGUARD_2) {
-      castMap.BODYGUARD_2 = normalizeCastTraits({ outfit: 'suit', topColor: '#0F172A', hairStyle: 'short', glasses: 'sunglasses', accentColor: '#E2E8F0' }, 3);
-    }
     autoActors.push(
-      { isHost: true, castId: 'host', position: [-1.42, 0, 0.45], rotationY: 0.34, pose: 'shock', expression: 'shocked', talking: false },
-      { isHost: false, castId: 'DAD', position: [-0.66, 0, 0.12], rotationY: 0.28, pose: 'explain', expression: 'happy', talking: false },
-      { isHost: false, castId: 'BODYGUARD_1', position: [1.38, 0, -0.02], rotationY: -0.45, pose: 'open_door', expression: 'neutral', talking: false },
-      { isHost: false, castId: 'BODYGUARD_2', position: [1.62, 0, 0.72], rotationY: -0.35, pose: 'guard_stance', expression: 'neutral', talking: false }
+      { isHost: true, castId: 'host', position: hasGuardCue ? [-1.42, 0, 0.45] : [-0.82, 0, 0.35], rotationY: 0.34, pose: 'shock', expression: 'shocked', talking: false }
     );
+    if (hasDadCue) {
+      if (!castMap.DAD) {
+        castMap.DAD = normalizeCastTraits({ outfit: 'suit', topColor: '#1E293B', hairStyle: 'short', hairColor: '#64748B', glasses: 'round' }, 1);
+      }
+      autoActors.push({ isHost: false, castId: 'DAD', position: [-0.66, 0, 0.12], rotationY: 0.28, pose: 'explain', expression: 'happy', talking: false });
+    }
+    if (hasGuardCue) {
+      if (!castMap.BODYGUARD_1) {
+        castMap.BODYGUARD_1 = normalizeCastTraits({ outfit: 'suit', topColor: '#0F172A', hairStyle: 'buzz', glasses: 'sunglasses', accentColor: '#E2E8F0' }, 2);
+      }
+      if (!castMap.BODYGUARD_2) {
+        castMap.BODYGUARD_2 = normalizeCastTraits({ outfit: 'suit', topColor: '#0F172A', hairStyle: 'short', glasses: 'sunglasses', accentColor: '#E2E8F0' }, 3);
+      }
+      autoActors.push(
+        { isHost: false, castId: 'BODYGUARD_1', position: [1.38, 0, -0.02], rotationY: -0.45, pose: 'open_door', expression: 'neutral', talking: false },
+        { isHost: false, castId: 'BODYGUARD_2', position: [1.62, 0, 0.72], rotationY: -0.35, pose: 'guard_stance', expression: 'neutral', talking: false }
+      );
+    }
     suggestedCam = 'establishing_wide';
   }
   // 3) Eski paslı araba / Market kuponları
@@ -832,22 +1084,25 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
 
   const scenes = timedScenes.map((ts, idx) => {
     const raw = rawScenes[idx] || {};
-    const sceneText = `${ts.text || ts.spokenText || ''} ${ts.visualHint || ''}`.trim();
-    const combined = `${topic} ${sceneText}`;
-    const sceneHasDialogue = hasDirectDialogueCue(sceneText);
+    const spokenOnlyText = String(ts.text || ts.spokenText || '').trim();
+    const sceneText = `${spokenOnlyText} ${ts.visualHint || ''}`.trim();
+    const combined = `${topic} ${spokenOnlyText}`;
+    const sceneHasDialogue = hasDirectDialogueCue(spokenOnlyText);
 
     const hasRawActors = Array.isArray(raw.actors) && raw.actors.length > 0;
     const hasRawProps = (Array.isArray(raw.props) && raw.props.length > 0) || Boolean(raw.heroProp && raw.heroProp.id);
 
-    // Hikâye koreografi yardımcısı: somut sahne eylemleri ve karakterleri eksik kalırsa otomatik doldur
-    const choreo = buildNarrativeAutoChoreography({
-      text: sceneText,
-      worldId: validWorldIds.has(raw.worldId) ? raw.worldId : guessWorld3DFromText(sceneText, nicheId, idx),
-      hasRawActors,
-      hasRawProps,
-      castMap,
-      allowMoney
-    });
+    // Hikâye koreografi yardımcısı: YALNIZCA Gemini actors veya props boş bıraktıysa devreye gir (Gemini'yi ezme!)
+    const choreo = (!hasRawActors || !hasRawProps)
+      ? buildNarrativeAutoChoreography({
+          text: spokenOnlyText,
+          worldId: validWorldIds.has(raw.worldId) ? raw.worldId : guessWorld3DFromText(spokenOnlyText, nicheId, idx),
+          hasRawActors,
+          hasRawProps,
+          castMap,
+          allowMoney
+        })
+      : { suggestedWorld: null, suggestedCam: null, actors: null, props: null };
 
     // Dünya seçimi: Aynı odada devam eden sahne (ör. aynı yemek odasında yakınlaşma) en fazla 2 ardışık sahne olabilir
     let worldId = validWorldIds.has(raw.worldId) ? raw.worldId : (choreo.suggestedWorld || guessWorld3DFromText(sceneText || combined, nicheId, idx));
@@ -856,7 +1111,7 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
     }
     if (worldId === prevWorldId) {
       sameWorldRun += 1;
-      const allowSameRoom = sameWorldRun <= 1 && (Boolean(raw.sameLocationContinuation) || worldId === 'dining_room_3d' || worldId === 'cottage_fireplace_3d');
+      const allowSameRoom = sameWorldRun <= 1 && (Boolean(raw.sameLocationContinuation) || worldId === 'dining_room_3d' || worldId === 'cottage_fireplace_3d' || worldId === 'cozy_living_room_3d');
       if (!allowSameRoom) {
         const alt = guessWorld3DFromText(ts.text || '', nicheId, idx + 2);
         worldId = alt !== prevWorldId
@@ -877,10 +1132,10 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       vfx = guessVfxFromWorld(worldId, sceneText, false);
     }
 
-    // Aktörler (1-4 karakter: ham Gemini + otomatik hikâye kadrosu birleşimi, çakışmasız)
-    const chosenRawActors = (hasRawActors && raw.actors.length >= 2)
+    // Aktörler (1-4 karakter: Gemini aktörleri varsa koru, yoksa hikâye yedeğini kullan!)
+    const chosenRawActors = hasRawActors
       ? raw.actors.slice(0, 4)
-      : (choreo.actors && choreo.actors.length ? choreo.actors.slice(0, 4) : (hasRawActors ? raw.actors.slice(0, 4) : [{ isHost: true, pose: idx === 0 ? 'explain' : 'neutral', expression: 'curious' }]));
+      : (choreo.actors && choreo.actors.length ? choreo.actors.slice(0, 4) : [{ isHost: true, pose: idx === 0 ? 'explain' : 'neutral', expression: 'curious' }]);
 
     const actorCount = chosenRawActors.length;
     let dialogueAssigned = false;
@@ -937,14 +1192,14 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       };
     });
 
-    // Proplar (props[] + geriye uyumlu heroProp; yere basan nesneler kesinlikle y=0!)
+    // Proplar (props[] + geriye uyumlu heroProp; Gemini verdiyse ezme!)
     const rawPropInputs = [];
     if (Array.isArray(raw.props) && raw.props.length) {
       raw.props.forEach((p) => rawPropInputs.push(p));
     } else if (raw.heroProp && typeof raw.heroProp === 'object') {
       rawPropInputs.push(raw.heroProp);
     }
-    if (choreo.props && choreo.props.length) {
+    if (!hasRawProps && choreo.props && choreo.props.length) {
       choreo.props.forEach((cpProp) => {
         if (!rawPropInputs.some((rp) => rp && rp.id === cpProp.id)) {
           rawPropInputs.push(cpProp);
@@ -952,40 +1207,47 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       });
     }
 
-    const hasTableInScene = rawPropInputs.some((rp) => rp && rp.id === 'dining_table_set_3d');
+    const hasTableInScene = rawPropInputs.some((rp) => rp && (
+      rp.id === 'dining_table_set_3d'
+      || (rp.id === 'custom' && /table|desk|counter|masa/i.test(String(rp.customKey || '')))
+    ));
     const rawPropsSanitized = [];
     rawPropInputs.slice(0, 6).forEach((rp, rpIdx) => {
       const cleanP = sanitizePropEntry(rp, validPropIds, customBlueprints, hasTableInScene, rpIdx);
       if (cleanP) rawPropsSanitized.push(cleanP);
     });
 
-    // Evrensel Anlatı-Nesne/Karakter/Eylem Bağlayıcısı (TÜM nişlerde TR & EN çalışır)
+    // Evrensel Anlatı-Nesne/Karakter/Eylem Bağlayıcısı (SADECE konuşulan metin üzerinden!)
     const bound = bindUniversalNarrationEntities({
-      sceneText,
+      sceneText: spokenOnlyText,
       worldId,
       actors: rawActorsSanitized,
       props: rawPropsSanitized,
       castMap,
       hasTableInScene,
+      hadRawProps: rawPropsSanitized.length > 0,
       validPropIds,
       customBlueprints
     });
-    const props = bound.props;
+    const propsBeforeFilter = bound.props;
 
-    if (!props.length) {
-      const fallbackId = guessProp3DFromText(sceneText || combined, idx);
-      const fallbackClean = sanitizePropEntry({
-        id: fallbackId,
-        position: GROUNDED_PROP_IDS.has(fallbackId)
-          ? [0.4, 0, -0.85]
-          : [bound.actors.length >= 2 ? 0 : 0.55, 1.82, -0.25],
-        scale: 0.95
-      }, validPropIds, customBlueprints, hasTableInScene, 0);
-      if (fallbackClean) props.push(fallbackClean);
+    // Fallback prop (hiç prop kalmadıysa ve iç mekân uyumluysa)
+    if (!propsBeforeFilter.length) {
+      const fallbackId = guessProp3DFromText(spokenOnlyText || combined, idx);
+      if (!(INDOOR_WORLD_IDS.has(worldId) && OUTDOOR_ONLY_PROP_IDS.has(fallbackId))) {
+        const fallbackClean = sanitizePropEntry({
+          id: fallbackId,
+          position: GROUNDED_PROP_IDS.has(fallbackId)
+            ? [0.4, 0, -0.85]
+            : [bound.actors.length >= 2 ? 0 : 0.55, 1.82, -0.25],
+          scale: 0.95
+        }, validPropIds, customBlueprints, hasTableInScene, 0);
+        if (fallbackClean) propsBeforeFilter.push(fallbackClean);
+      }
     }
 
     // Çift eşya engelleme & El-Obje hareket senkronu
-    const movingTableProp = props.find((pr) => pr.placement === 'tabletop' && Array.isArray(pr.moveTo));
+    const movingTableProp = propsBeforeFilter.find((pr) => pr.placement === 'tabletop' && Array.isArray(pr.moveTo));
     const heldDuplicateMap = {
       black_briefcase_3d: 'briefcase',
       bank_deeds_papers_3d: 'paper',
@@ -1005,8 +1267,9 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       return { ...act, heldItem: nextHeld };
     });
 
-    // Global 3D Çarpışma Önleme (masa/sandalye/araba/kapı/duvar içine spawn & geçme yasağı!)
-    const collidedActors = resolveSceneCollisions3D(syncedActors, props, worldId, customBlueprints);
+    // Global 3D Çarpışma Önleme + Prop/Yüz Ayırma & İç/Dış Mekân Fizik Kilidi
+    const collidedActors = resolveSceneCollisions3D(syncedActors, propsBeforeFilter, worldId, customBlueprints);
+    const props = resolvePropPlacements3D(collidedActors, propsBeforeFilter, worldId, customBlueprints);
 
     // Otomatik bakış açısı (headTurnY): aksiyon propuna veya partnere hafif dönüş
     const focusProp = props.find((pr) => pr.id !== 'dining_table_set_3d') || props[0] || null;
@@ -1236,6 +1499,424 @@ async function getWorld3DBundle(bundler) {
   return cachedWorld3DBundle;
 }
 
+function hasAvailableGeminiKey(apiKey = '', apiKeys = null) {
+  const keys = []
+    .concat(Array.isArray(apiKeys) ? apiKeys : [])
+    .concat(String(apiKey || '').split(/[\s,;]+/))
+    .map((k) => String(k || '').trim())
+    .filter((k) => k.length >= 15);
+  return keys.length > 0;
+}
+
+function getFfmpegExecutable(ffmpegBin = 'ffmpeg') {
+  if (ffmpegBin && ffmpegBin !== 'ffmpeg' && fs.existsSync(ffmpegBin)) return ffmpegBin;
+  try {
+    const stat = require('ffmpeg-static');
+    if (stat && fs.existsSync(stat)) return stat;
+  } catch {}
+  return ffmpegBin || 'ffmpeg';
+}
+
+function compactPlanSummaryForQa(plan) {
+  return (plan && Array.isArray(plan.scenes) ? plan.scenes : []).map((sc) => ({
+    sceneIndex: sc.index,
+    worldId: sc.worldId,
+    cameraMove: sc.camera && sc.camera.move,
+    actors: (sc.actors || []).map((a, idx) => ({
+      actorIndex: idx,
+      castId: a.castId,
+      position: a.position,
+      pose: a.pose,
+      expression: a.expression,
+      talking: a.talking,
+      heldItem: a.heldItem
+    })),
+    props: (sc.props || []).map((p) => ({
+      id: p.id,
+      ...(p.customKey ? { customKey: p.customKey } : {}),
+      position: p.position,
+      scale: p.scale,
+      placement: p.placement
+    }))
+  }));
+}
+
+function applyWorld3DQaPatch(plan, patches = [], opts = {}) {
+  if (!plan || !Array.isArray(plan.scenes)) return { plan, patchedIndices: [] };
+  const cat = world3dCatalog.getCatalog();
+  const validWorldIds = new Set(cat.worlds.map((w) => w.id));
+  const validPropIds = new Set(cat.props.map((p) => p.id));
+  const validMoves = new Set(cat.cameraMoves.map((c) => c.id));
+  const customBlueprints = plan.customBlueprints || {};
+  const patchedIndices = [];
+
+  for (const patch of (Array.isArray(patches) ? patches : [])) {
+    if (!patch || typeof patch !== 'object') continue;
+    const sIdx = Number(patch.sceneIndex != null ? patch.sceneIndex : patch.scene_index);
+    if (!Number.isInteger(sIdx) || sIdx < 0 || sIdx >= plan.scenes.length) continue;
+    const sc = plan.scenes[sIdx];
+    let changed = false;
+
+    if (patch.worldId && validWorldIds.has(String(patch.worldId)) && sc.worldId !== String(patch.worldId)) {
+      sc.worldId = String(patch.worldId);
+      changed = true;
+    }
+
+    const camMove = patch.cameraMove || patch.camera_move;
+    if (camMove && validMoves.has(String(camMove))) {
+      sc.camera = { ...(sc.camera || {}), move: String(camMove) };
+      changed = true;
+    }
+
+    const removeIds = Array.isArray(patch.removePropIds)
+      ? patch.removePropIds.map((x) => String(x || '').trim())
+      : (Array.isArray(patch.remove_prop_ids) ? patch.remove_prop_ids.map((x) => String(x || '').trim()) : []);
+    if (removeIds.length && Array.isArray(sc.props)) {
+      const remSet = new Set(removeIds);
+      const before = sc.props.length;
+      sc.props = sc.props.filter((p) => !remSet.has(p.id) && !(p.customKey && remSet.has(p.customKey)));
+      if (sc.props.length !== before) changed = true;
+    }
+
+    const propAdj = Array.isArray(patch.propAdjustments) ? patch.propAdjustments : (Array.isArray(patch.prop_adjustments) ? patch.prop_adjustments : []);
+    for (const adj of propAdj) {
+      if (!adj || typeof adj !== 'object') continue;
+      const targetId = String(adj.id || adj.propId || '').trim();
+      const target = (sc.props || []).find((p) => p.id === targetId || (p.customKey && p.customKey === targetId));
+      if (!target) continue;
+      if (adj.replaceId && validPropIds.has(String(adj.replaceId))) {
+        target.id = String(adj.replaceId);
+        delete target.customKey;
+        changed = true;
+      }
+      if (Array.isArray(adj.position) && adj.position.length >= 3) {
+        target.position = normalizeVec3(adj.position, target.position);
+        if (target.placement === 'ground') target.position[1] = 0;
+        changed = true;
+      }
+      if (adj.placement && (adj.placement === 'ground' || adj.placement === 'tabletop' || adj.placement === 'floating')) {
+        target.placement = adj.placement;
+        if (adj.placement === 'ground') target.position[1] = 0;
+        changed = true;
+      }
+      if (adj.scale != null && Number.isFinite(Number(adj.scale))) {
+        const isAnchored = target.placement === 'tabletop' || target.placement === 'ground';
+        const capMap = isAnchored ? PROP_MAX_SCALE_ANCHORED : PROP_MAX_SCALE_FLOATING;
+        const cap = capMap[target.id] != null ? capMap[target.id] : 1.35;
+        target.scale = Number(Math.max(0.22, Math.min(cap, Number(adj.scale))).toFixed(2));
+        changed = true;
+      }
+      if (adj.rotationY != null && Number.isFinite(Number(adj.rotationY))) {
+        target.rotationY = Number(adj.rotationY);
+        changed = true;
+      }
+    }
+
+    const actorAdj = Array.isArray(patch.actorAdjustments) ? patch.actorAdjustments : (Array.isArray(patch.actor_adjustments) ? patch.actor_adjustments : []);
+    for (const adj of actorAdj) {
+      if (!adj || typeof adj !== 'object') continue;
+      let aIdx = -1;
+      if (adj.castId) aIdx = (sc.actors || []).findIndex((a) => a.castId === String(adj.castId));
+      if (aIdx < 0 && Number.isInteger(Number(adj.actorIndex))) aIdx = Number(adj.actorIndex);
+      if (aIdx < 0 || aIdx >= (sc.actors || []).length) continue;
+
+      if (adj.remove === true && sc.actors.length > 1) {
+        sc.actors.splice(aIdx, 1);
+        changed = true;
+        continue;
+      }
+      const actor = sc.actors[aIdx];
+      if (Array.isArray(adj.position) && adj.position.length >= 3) {
+        actor.position = normalizeVec3(adj.position, actor.position);
+        actor.position[1] = 0;
+        changed = true;
+      }
+      if (adj.moveTo === null) {
+        actor.moveTo = null;
+        changed = true;
+      } else if (Array.isArray(adj.moveTo) && adj.moveTo.length >= 3) {
+        actor.moveTo = normalizeVec3(adj.moveTo, actor.position);
+        actor.moveTo[1] = 0;
+        changed = true;
+      }
+      if (adj.pose && VALID_POSES.has(String(adj.pose))) { actor.pose = String(adj.pose); changed = true; }
+      if (adj.expression && VALID_EXPRESSIONS.has(String(adj.expression))) { actor.expression = String(adj.expression); changed = true; }
+      if (adj.talking === true || adj.talking === false) { actor.talking = adj.talking; changed = true; }
+      if (adj.heldItem && VALID_HELD_ITEMS.has(String(adj.heldItem))) { actor.heldItem = String(adj.heldItem); changed = true; }
+    }
+
+    if (changed) {
+      validateWorld3DSceneGeometry(sc, customBlueprints);
+      patchedIndices.push(sIdx);
+    }
+  }
+
+  return { plan, patchedIndices };
+}
+
+function evaluateQaVerdict(parsed = {}, sceneCount = 0, minScore = 9) {
+  const scenes = Array.isArray(parsed.scenes)
+    ? parsed.scenes
+    : (Array.isArray(parsed.frames) ? parsed.frames : []);
+  const numericScores = scenes.map((s) => Number(s && s.score) || 0).filter((n) => n > 0);
+  const computedAvg = numericScores.length
+    ? Number((numericScores.reduce((a, b) => a + b, 0) / numericScores.length).toFixed(2))
+    : 0;
+  const rawOverall = Number(parsed.overall_score != null ? parsed.overall_score : parsed.overallScore);
+  const overallScore = Number.isFinite(rawOverall) && rawOverall > 0 ? Number(rawOverall.toFixed(2)) : computedAvg;
+  const allScenesPass = scenes.length > 0 && scenes.every((s) => (Number(s && s.score) || 0) >= minScore);
+  const approved = Boolean(overallScore >= minScore && allScenesPass && parsed.approved !== false);
+  const patches = Array.isArray(parsed.patches) ? parsed.patches : [];
+  // Normalize inline per-scene patch fields if Gemini embedded them inside scenes[]
+  if (!patches.length && scenes.length) {
+    for (const s of scenes) {
+      if (s && s.patch && typeof s.patch === 'object') {
+        patches.push({ sceneIndex: s.scene_index != null ? s.scene_index : s.sceneIndex, ...s.patch });
+      }
+    }
+  }
+  return {
+    overallScore,
+    approved,
+    summary: String(parsed.summary || '').trim(),
+    scenes,
+    patches: patches.filter((p) => p && typeof p === 'object' && (p.sceneIndex != null || p.scene_index != null))
+  };
+}
+
+function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, minScore = 9 }) {
+  const catalogSummary = world3dCatalog.buildCatalogSummaryForPrompt();
+  return [
+    `You are the STRICT Final Quality Director watching a rendered 1080x1920 3D animated vertical short (${modeLabel}).`,
+    `TOPIC: "${topic}"`,
+    `YOUR JOB: Inspect every single scene from start to finish and ONLY approve (score >= ${minScore}/10) if the video is genuinely defect-free and publishable!`,
+    ``,
+    `AUTOMATIC FAIL (score <= 6) IF YOU SEE ANY OF THESE:`,
+    `1. Edge-cropped / half-cut character (left or right edge slicing head/body).`,
+    `2. Oversized/giant prop (e.g. giant coffee mug bigger than a head, huge phone covering torso/face), overlapping merged mugs, or prop stabbing through a table/rug.`,
+    `3. Absurd / off-topic prop or wrong character not matching that scene's narration (e.g. a horse indoors, airplane window in a street, unrelated bodyguards/dad).`,
+    `4. Character spawning/standing inside furniture, desk, car, or clipping through a doorway.`,
+    `5. Mouth flapping non-stop during off-screen narration (unless direct quoted speech).`,
+    `6. Broken camera framing or awkward blank/blocked shot.`,
+    ``,
+    `AVAILABLE WORLDS: ${catalogSummary.worlds.map((w) => w.id).join(', ')}`,
+    `AVAILABLE CAMERA MOVES: ${catalogSummary.cameraMoves.join(', ')}`,
+    ``,
+    `SCENE TIMELINE:`,
+    ...timedScenes.map((s) => `Scene ${s.index} [${(s.startFrame / 30).toFixed(1)}s-${((s.startFrame + s.durationFrames) / 30).toFixed(1)}s]: "${s.text}"`),
+    ``,
+    `CURRENT 3D PLAN (JSON):`,
+    JSON.stringify(compactPlanSummaryForQa(plan)),
+    ``,
+    `Return STRICT JSON ONLY:`,
+    `{`,
+    `  "overall_score": 1-10,`,
+    `  "approved": true|false,`,
+    `  "summary": "Brief Turkish/English verdict",`,
+    `  "scenes": [`,
+    `    { "sceneIndex": 0, "score": 1-10, "pass": true|false, "defects": ["..."] }`,
+    `  ],`,
+    `  "patches": [`,
+    `    {`,
+    `      "sceneIndex": 0,`,
+    `      "worldId": "<optional>",`,
+    `      "cameraMove": "<optional>",`,
+    `      "removePropIds": ["prop_id_to_remove"],`,
+    `      "propAdjustments": [{ "id": "coffee_cup_steam", "position": [0.4, 0.89, -0.3], "scale": 0.28, "placement": "tabletop" }],`,
+    `      "actorAdjustments": [{ "castId": "host", "position": [-0.65, 0, 0.3], "pose": "explain", "talking": false, "remove": false }]`,
+    `    }`,
+    `  ]`,
+    `}`
+  ].join('\n');
+}
+
+async function auditWorld3DKeyframesWithVision({
+  plan,
+  timedScenes,
+  keyframeEntries = [],
+  topic = '',
+  minScore = 9,
+  apiKey = '',
+  apiKeys = null
+}) {
+  const parts = [{ text: buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel: 'Pre-Render Scene Keyframes', minScore }) }];
+  for (const kf of keyframeEntries) {
+    if (!kf || !kf.path || !fs.existsSync(kf.path)) continue;
+    parts.push({
+      inlineData: {
+        mimeType: 'image/png',
+        data: fs.readFileSync(kf.path).toString('base64')
+      }
+    });
+  }
+  const res = await coder.callGeminiModel({
+    parts,
+    jsonMode: true,
+    maxOutputTokens: 4096,
+    temperature: 0.15,
+    apiKey,
+    apiKeys,
+    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
+  });
+  const parsed = JSON.parse(coder.stripCodeFences(res.text));
+  const verdict = evaluateQaVerdict(parsed, timedScenes.length, minScore);
+  return { ok: true, model: res.model, mode: 'keyframes_png', ...verdict };
+}
+
+function createWatchProxyMp4(inputMp4Path, proxyMp4Path, ffmpegBin = 'ffmpeg') {
+  const ffBin = getFfmpegExecutable(ffmpegBin);
+  cp.execFileSync(
+    ffBin,
+    [
+      '-y', '-i', inputMp4Path,
+      '-vf', 'scale=432:768,fps=6',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '29',
+      '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart',
+      proxyMp4Path
+    ],
+    { stdio: 'pipe' }
+  );
+  return proxyMp4Path;
+}
+
+function extractWatchFilmstripJpegs(inputMp4Path, outDir, ffmpegBin = 'ffmpeg', count = 16) {
+  const ffBin = getFfmpegExecutable(ffmpegBin);
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.mkdirSync(outDir, { recursive: true });
+  // Extract evenly spaced frames using select filter approximated via fps
+  const estFrames = Math.max(4, Math.min(20, count));
+  let durSec = 25;
+  try {
+    const probe = cp.execFileSync(ffBin, ['-i', inputMp4Path], { stdio: 'pipe', encoding: 'utf8' });
+    const m = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(probe || '');
+    if (m) durSec = Math.max(1, Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]));
+  } catch (err) {
+    const stderr = String((err && err.stderr) || '');
+    const m = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(stderr);
+    if (m) durSec = Math.max(1, Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]));
+  }
+  const sampleFps = (estFrames / Math.max(1, durSec)).toFixed(4);
+  cp.execFileSync(
+    ffBin,
+    ['-y', '-i', inputMp4Path, '-vf', `fps=${sampleFps},scale=540:960`, '-q:v', '4', '-frames:v', String(estFrames), path.join(outDir, 'strip_%02d.jpg')],
+    { stdio: 'pipe' }
+  );
+  return fs.readdirSync(outDir).filter((f) => f.endsWith('.jpg')).sort().map((f) => path.join(outDir, f));
+}
+
+async function watchAndGradeRenderedWorld3DVideo({
+  videoPath,
+  plan,
+  timedScenes,
+  topic = '',
+  jobDir,
+  round = 1,
+  minScore = 9,
+  ffmpegBin = 'ffmpeg',
+  apiKey = '',
+  apiKeys = null
+}) {
+  const promptText = buildWorld3DQaPrompt({
+    topic,
+    timedScenes,
+    plan,
+    modeLabel: `FULL FINAL MP4 WATCH (0.0s to end · Round ${round})`,
+    minScore
+  });
+
+  const proxyPath = path.join(jobDir, `watch_proxy_r${round}.mp4`);
+  try {
+    createWatchProxyMp4(videoPath, proxyPath, ffmpegBin);
+    const stat = fs.statSync(proxyPath);
+    if (stat.size > 0 && stat.size <= 14 * 1024 * 1024) {
+      const parts = [
+        { text: promptText },
+        { inlineData: { mimeType: 'video/mp4', data: fs.readFileSync(proxyPath).toString('base64') } }
+      ];
+      const res = await coder.callGeminiModel({
+        parts,
+        jsonMode: true,
+        maxOutputTokens: 4096,
+        temperature: 0.15,
+        apiKey,
+        apiKeys,
+        models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash']
+      });
+      const parsed = JSON.parse(coder.stripCodeFences(res.text));
+      const verdict = evaluateQaVerdict(parsed, timedScenes.length, minScore);
+      return { ok: true, model: res.model, mode: 'video_mp4', ...verdict };
+    }
+  } catch (vidErr) {
+    console.warn(`[world-3d] video/mp4 watch fallback to 16-frame filmstrip (${String(vidErr && vidErr.message || vidErr).slice(0, 110)})`);
+  }
+
+  // Fallback: 16 evenly spaced filmstrip JPEGs covering 0%-100% of the rendered MP4
+  const stripDir = path.join(jobDir, `watch_strip_r${round}`);
+  const jpegs = extractWatchFilmstripJpegs(videoPath, stripDir, ffmpegBin, 16);
+  const parts = [{ text: `${promptText}\n(Note: 16 evenly spaced chronological frames spanning 0% to 100% of the rendered MP4 are attached.)` }];
+  for (const jp of jpegs) {
+    parts.push({ inlineData: { mimeType: 'image/jpeg', data: fs.readFileSync(jp).toString('base64') } });
+  }
+  const res = await coder.callGeminiModel({
+    parts,
+    jsonMode: true,
+    maxOutputTokens: 4096,
+    temperature: 0.15,
+    apiKey,
+    apiKeys,
+    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
+  });
+  const parsed = JSON.parse(coder.stripCodeFences(res.text));
+  const verdict = evaluateQaVerdict(parsed, timedScenes.length, minScore);
+  return { ok: true, model: res.model, mode: 'filmstrip_jpeg', ...verdict };
+}
+
+async function encodeWorld3DMp4({ renderer, comp, serveUrl, inputProps, browserExecutable, chosenGl, outputVideoPath, fps, jobDir, ffmpegBin }) {
+  try {
+    await renderer.renderMedia({
+      composition: comp,
+      serveUrl,
+      codec: 'h264',
+      pixelFormat: 'yuv420p',
+      muted: true,
+      outputLocation: outputVideoPath,
+      inputProps,
+      browserExecutable,
+      chromiumOptions: { gl: chosenGl },
+      concurrency: 2,
+      timeoutInMilliseconds: 300000
+    });
+  } catch (rmErr) {
+    console.warn(`[world-3d] renderMedia pipe failed (${String(rmErr && rmErr.message || rmErr).slice(0, 90)}), falling back to renderFrames + ffmpeg-static...`);
+    const framesDir = path.join(jobDir, 'w3d_frames');
+    fs.rmSync(framesDir, { recursive: true, force: true });
+    fs.mkdirSync(framesDir, { recursive: true });
+    await renderer.renderFrames({
+      composition: comp,
+      serveUrl,
+      outputDir: framesDir,
+      imageFormat: 'jpeg',
+      jpegQuality: 93,
+      inputProps,
+      browserExecutable,
+      chromiumOptions: { gl: chosenGl },
+      concurrency: 2,
+      onStart: () => {},
+      timeoutInMilliseconds: 300000
+    });
+    const ffBin = getFfmpegExecutable(ffmpegBin);
+    const firstFile = fs.readdirSync(framesDir).filter((f) => f.endsWith('.jpeg')).sort()[0] || 'element-000.jpeg';
+    const digits = (firstFile.match(/\d+/) || ['000'])[0].length;
+    const pat = /^element-/.test(firstFile) ? `element-%0${digits}d.jpeg` : `%0${digits}d.jpeg`;
+    cp.execFileSync(
+      ffBin,
+      ['-y', '-framerate', String(fps), '-i', path.join(framesDir, pat), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', outputVideoPath],
+      { stdio: 'pipe' }
+    );
+    fs.rmSync(framesDir, { recursive: true, force: true });
+  }
+}
+
 async function renderWorld3DFilm({
   topic = '',
   fact = '',
@@ -1249,7 +1930,11 @@ async function renderWorld3DFilm({
   outputVideoPath,
   apiKey = '',
   apiKeys = null,
-  ffmpegBin = 'ffmpeg'
+  ffmpegBin = 'ffmpeg',
+  minQaScore = 9,
+  maxPreQaRounds = 3,
+  maxFinalVideoRounds = 2,
+  enableVisionQa = true
 }) {
   fs.mkdirSync(jobDir, { recursive: true });
   const bundler = require('@remotion/bundler');
@@ -1293,16 +1978,19 @@ async function renderWorld3DFilm({
     console.warn(`[world-3d] Gemini 3D planner skipped (${String(err && err.message || err).slice(0, 140)}), using story-aware deterministic 3D plan.`);
   }
 
-  const plan = sanitizeWorld3DPlan(rawPlan, { topic, timedScenes, nicheId, hostAccount });
-  const inputProps = {
+  let plan = sanitizeWorld3DPlan(rawPlan, { topic, timedScenes, nicheId, hostAccount });
+  for (const sc of plan.scenes) validateWorld3DSceneGeometry(sc, plan.customBlueprints);
+
+  const makeInputProps = (pl) => ({
     fps,
     totalFrames,
     channelLabel: `${channelLabel}`,
-    hostAccount: plan.hostAccount,
-    castMap: plan.castMap,
-    customBlueprints: plan.customBlueprints,
-    scenes: plan.scenes
-  };
+    hostAccount: pl.hostAccount,
+    castMap: pl.castMap,
+    customBlueprints: pl.customBlueprints,
+    scenes: pl.scenes
+  });
+  let inputProps = makeInputProps(plan);
   fs.writeFileSync(path.join(jobDir, 'world3d_plan.json'), JSON.stringify({ directorModel, ...plan }, null, 2), 'utf8');
 
   let sfxTrackPath = '';
@@ -1337,51 +2025,137 @@ async function renderWorld3DFilm({
     });
   }
 
-  console.log(`[world-3d] STEP 3: Rendering Full 3D 1080x1920 MP4 (gl=${chosenGl})...`);
-  try {
-    await renderer.renderMedia({
-      composition: comp,
-      serveUrl,
-      codec: 'h264',
-      pixelFormat: 'yuv420p',
-      muted: true,
-      outputLocation: outputVideoPath,
-      inputProps,
-      browserExecutable,
-      chromiumOptions: { gl: chosenGl },
-      concurrency: 2,
-      timeoutInMilliseconds: 300000
-    });
-  } catch (rmErr) {
-    // Compositor FFmpeg pipe hatası olursa renderFrames + ffmpeg-static yedeğine geç
-    console.warn(`[world-3d] renderMedia pipe failed (${String(rmErr && rmErr.message || rmErr).slice(0, 90)}), falling back to renderFrames + ffmpeg-static...`);
-    const framesDir = path.join(jobDir, 'w3d_frames');
-    fs.rmSync(framesDir, { recursive: true, force: true });
-    fs.mkdirSync(framesDir, { recursive: true });
-    await renderer.renderFrames({
-      composition: comp,
-      serveUrl,
-      outputDir: framesDir,
-      imageFormat: 'jpeg',
-      jpegQuality: 93,
-      inputProps,
-      browserExecutable,
-      chromiumOptions: { gl: chosenGl },
-      concurrency: 2,
-      onStart: () => {},
-      timeoutInMilliseconds: 300000
-    });
-    const ffBin = fs.existsSync(ffmpegBin) ? ffmpegBin : require('ffmpeg-static');
-    const firstFile = fs.readdirSync(framesDir).filter((f) => f.endsWith('.jpeg')).sort()[0] || 'element-000.jpeg';
-    const digits = (firstFile.match(/\d+/) || ['000'])[0].length;
-    const pat = /^element-/.test(firstFile) ? `element-%0${digits}d.jpeg` : `%0${digits}d.jpeg`;
-    cp.execFileSync(
-      ffBin,
-      ['-y', '-framerate', String(fps), '-i', path.join(framesDir, pat), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', outputVideoPath],
-      { stdio: 'pipe' }
-    );
-    fs.rmSync(framesDir, { recursive: true, force: true });
+  const qaHistory = [];
+  const canRunVisionQa = Boolean(enableVisionQa) && hasAvailableGeminiKey(apiKey, apiKeys);
+  let bestPlan = JSON.parse(JSON.stringify(plan));
+  let bestPreScore = -1;
+
+  // STEP 2.5 (Katman 3A): Render öncesi hızlı keyframe Vision QA döngüsü (min 9/10)
+  if (canRunVisionQa && maxPreQaRounds > 0) {
+    const qaDir = path.join(jobDir, 'qa_keyframes');
+    fs.mkdirSync(qaDir, { recursive: true });
+    let scenesToRender = plan.scenes.map((s) => s.index);
+
+    for (let r = 1; r <= maxPreQaRounds; r++) {
+      try {
+        console.log(`[world-3d] QA Stage A (Tur ${r}/${maxPreQaRounds}): ${scenesToRender.length} sahne karesi render ediliyor...`);
+        for (const sIdx of scenesToRender) {
+          const ts = timedScenes[sIdx];
+          if (!ts) continue;
+          const midFrame = ts.startFrame + Math.floor(ts.durationFrames * 0.45);
+          await renderer.renderStill({
+            composition: comp,
+            serveUrl,
+            output: path.join(qaDir, `scene_${sIdx}.png`),
+            frame: midFrame,
+            inputProps,
+            browserExecutable,
+            chromiumOptions: { gl: chosenGl },
+            timeoutInMilliseconds: 120000
+          });
+        }
+        const entries = plan.scenes.map((s) => ({ sceneIndex: s.index, path: path.join(qaDir, `scene_${s.index}.png`) }));
+        const audit = await auditWorld3DKeyframesWithVision({ plan, timedScenes, keyframeEntries: entries, topic, minScore: minQaScore, apiKey, apiKeys });
+        qaHistory.push({ stage: 'pre_keyframes', round: r, ...audit });
+        console.log(`[world-3d] QA Stage A Tur ${r}: ${audit.overallScore}/10 ${audit.approved ? '✅ ONAYLANDI' : '⚠️ DÜZELTİLİYOR'} (${audit.model})`);
+
+        if (audit.overallScore > bestPreScore) {
+          bestPreScore = audit.overallScore;
+          bestPlan = JSON.parse(JSON.stringify(plan));
+        }
+        if (audit.approved) break;
+        if (!audit.patches.length || r >= maxPreQaRounds) break;
+
+        const patched = applyWorld3DQaPatch(plan, audit.patches, { timedScenes, topic, nicheId, hostAccount });
+        if (!patched.patchedIndices.length) break;
+        plan = patched.plan;
+        inputProps = makeInputProps(plan);
+        scenesToRender = patched.patchedIndices;
+        console.log(`[world-3d] QA Stage A yaması uygulandı → yeniden denetlenecek sahneler: [${scenesToRender.join(', ')}]`);
+      } catch (qaErr) {
+        console.warn(`[world-3d] QA Stage A atlandı (${String(qaErr && qaErr.message || qaErr).slice(0, 120)}) — Katman 1+2 planı kullanılıyor.`);
+        break;
+      }
+    }
+    plan = bestPlan;
+    inputProps = makeInputProps(plan);
+    fs.writeFileSync(path.join(jobDir, 'world3d_plan.json'), JSON.stringify({ directorModel, ...plan }, null, 2), 'utf8');
   }
+
+  // STEP 3 + STEP 4 (Katman 3B): Full 1080x1920 MP4 Render → Gemini Baştan Sona Video İzleme QA (9/10+)
+  let qaScore = bestPreScore > 0 ? bestPreScore : 0;
+  let qaApproved = false;
+  let qaRounds = 0;
+  const bestMp4Backup = path.join(jobDir, 'best_world3d.mp4');
+  let bestFinalScore = -1;
+  const maxRounds = canRunVisionQa ? Math.max(1, maxFinalVideoRounds) : 1;
+
+  for (let vRound = 1; vRound <= maxRounds; vRound++) {
+    qaRounds = vRound;
+    console.log(`[world-3d] STEP 3 (Tur ${vRound}/${maxRounds}): Rendering Full 3D 1080x1920 MP4 (gl=${chosenGl})...`);
+    await encodeWorld3DMp4({ renderer, comp, serveUrl, inputProps, browserExecutable, chosenGl, outputVideoPath, fps, jobDir, ffmpegBin });
+
+    if (!canRunVisionQa) break;
+
+    try {
+      console.log(`[world-3d] STEP 4 (Tur ${vRound}/${maxRounds}): Gemini videoyu baştan sona izliyor ve puanlıyor (hedef >= ${minQaScore}/10)...`);
+      const watchRes = await watchAndGradeRenderedWorld3DVideo({
+        videoPath: outputVideoPath,
+        plan,
+        timedScenes,
+        topic,
+        jobDir,
+        round: vRound,
+        minScore: minQaScore,
+        ffmpegBin,
+        apiKey,
+        apiKeys
+      });
+      qaHistory.push({ stage: 'final_video_watch', round: vRound, ...watchRes });
+      qaScore = watchRes.overallScore;
+      console.log(`[world-3d] Gemini Video İzleme QA Tur ${vRound} (${watchRes.mode} · ${watchRes.model}): ${watchRes.overallScore}/10 ${watchRes.approved ? '✅ ONAYLANDI!' : '⚠️ REVİZYON GEREKLİ'} — ${watchRes.summary.slice(0, 140)}`);
+
+      if (watchRes.overallScore >= bestFinalScore) {
+        bestFinalScore = watchRes.overallScore;
+        fs.copyFileSync(outputVideoPath, bestMp4Backup);
+      }
+
+      if (watchRes.approved) {
+        qaApproved = true;
+        break;
+      }
+
+      if (vRound < maxRounds && watchRes.patches.length > 0) {
+        const patched = applyWorld3DQaPatch(plan, watchRes.patches, { timedScenes, topic, nicheId, hostAccount });
+        if (!patched.patchedIndices.length) break;
+        plan = patched.plan;
+        inputProps = makeInputProps(plan);
+        fs.writeFileSync(path.join(jobDir, 'world3d_plan.json'), JSON.stringify({ directorModel, ...plan }, null, 2), 'utf8');
+        console.log(`[world-3d] Gemini video yaması uygulandı (sahneler: [${patched.patchedIndices.join(', ')}]) → yeniden render ediliyor...`);
+      } else {
+        break;
+      }
+    } catch (watchErr) {
+      console.warn(`[world-3d] Gemini video izleme QA atlandı (${String(watchErr && watchErr.message || watchErr).slice(0, 120)}).`);
+      break;
+    }
+  }
+
+  // Her zaman en yüksek puanlı render edilmiş MP4'ü teslim et
+  if (fs.existsSync(bestMp4Backup) && bestFinalScore > qaScore) {
+    fs.copyFileSync(bestMp4Backup, outputVideoPath);
+    qaScore = bestFinalScore;
+  }
+
+  const qaReportPath = path.join(jobDir, 'world3d_qa_report.json');
+  fs.writeFileSync(qaReportPath, JSON.stringify({
+    topic,
+    minQaScore,
+    qaScore,
+    qaApproved,
+    qaRounds,
+    history: qaHistory
+  }, null, 2), 'utf8');
 
   return {
     outputVideoPath,
@@ -1390,6 +2164,10 @@ async function renderWorld3DFilm({
     totalFrames,
     durationSec: Number((totalFrames / fps).toFixed(2)),
     sfxCount: plan.sfxCues.length,
+    qaScore,
+    qaApproved,
+    qaRounds,
+    qaReportPath,
     plan
   };
 }
@@ -1399,10 +2177,20 @@ module.exports = {
   NICHE_WORLD_POOLS,
   GROUNDED_PROP_IDS,
   TABLETOP_PROP_IDS,
+  INDOOR_WORLD_IDS,
+  OUTDOOR_ONLY_PROP_IDS,
+  PROP_MAX_SCALE_ANCHORED,
+  PROP_MAX_SCALE_FLOATING,
   WORLD_OBSTACLES_3D,
   PROP_FOOTPRINTS_3D,
   hasDirectDialogueCue,
   resolveSceneCollisions3D,
+  resolvePropPlacements3D,
+  validateWorld3DSceneGeometry,
+  applyWorld3DQaPatch,
+  evaluateQaVerdict,
+  auditWorld3DKeyframesWithVision,
+  watchAndGradeRenderedWorld3DVideo,
   bindUniversalNarrationEntities,
   guessWorld3DFromText,
   guessProp3DFromText,

@@ -464,3 +464,180 @@ test('CameraDirector3D uses closer 9:16 portrait distances and World3DVideo stri
   const charSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'StylizedCharacter3D.jsx'), 'utf8');
   assert.match(charSrc, /rotation=\{\[lArmRot\[0\],\s*0,\s*lArmRot\[1\]\]\}/);
 });
+
+test('Layer 1/2 guards lock indoor/outdoor props, eliminate false-positive regexes, cap scales, separate overlapping props, and prevent face occlusion', () => {
+  // 1) Indoor/outdoor compatibility lock strips horse_3d and cars from indoor worlds
+  const indoorPlan = world3dDirector.sanitizeWorld3DPlan(
+    {
+      scenes: [{
+        sceneIndex: 0,
+        worldId: 'cozy_living_room_3d',
+        actors: [{ isHost: true, position: [0.4, 0, 0.2], pose: 'explain' }],
+        props: [
+          { id: 'horse_3d', position: [-0.8, 0, -0.5], placement: 'ground', scale: 1 },
+          { id: 'luxury_sedan_3d', position: [0.5, 0, -0.8], placement: 'ground', scale: 1 },
+          { id: 'cash_stack_3d', position: [-0.7, 0, -0.5], placement: 'ground', scale: 1.0 }
+        ]
+      }]
+    },
+    {
+      topic: 'O parayı bir saatliğine saklamak',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'O parayı hemen bankaya bildirir miydin, yoksa bir saatliğine yaşar mıydın?', visualHint: 'Character looking at the money stack', words: [] }],
+      nicheId: 'whatif',
+      hostAccount: 'COSMOS'
+    }
+  );
+  assert.equal(indoorPlan.scenes[0].props.some((p) => p.id === 'horse_3d'), false, 'horse_3d forbidden indoors');
+  assert.equal(indoorPlan.scenes[0].props.some((p) => p.id === 'luxury_sedan_3d'), false, 'luxury_sedan_3d forbidden indoors');
+  assert.equal(indoorPlan.scenes[0].props.some((p) => p.id === 'clock_floating'), false, 'bir saatliğine must not spawn clock_floating');
+  const cash = indoorPlan.scenes[0].props.find((p) => p.id === 'cash_stack_3d');
+  assert.ok(cash && cash.scale <= 0.54, 'cash_stack_3d scale capped');
+
+  // 2) False-positive regex elimination & Gemini cast preservation ("lüks arabalara ve uçak biletlerine")
+  const streetPlan = world3dDirector.sanitizeWorld3DPlan(
+    {
+      scenes: [{
+        sceneIndex: 0,
+        worldId: 'city_street_park_3d',
+        actors: [{ isHost: true, position: [-0.7, 0, 0.3], pose: 'explain' }],
+        props: [{ id: 'luxury_sports_car_3d', position: [0.5, 0, -1.5], placement: 'ground', scale: 1 }]
+      }]
+    },
+    {
+      topic: '5 milyon dolar',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'Sokağa çıktığında vitrinlere, lüks arabalara ve uçak biletlerine bakıyorsun.', words: [] }],
+      nicheId: 'whatif',
+      hostAccount: 'COSMOS'
+    }
+  );
+  assert.equal(streetPlan.scenes[0].actors.length, 1, 'Gemini actors must not be hijacked with DAD/BODYGUARD');
+  assert.equal(streetPlan.scenes[0].props.some((p) => p.id === 'airplane_window_pinhole_3d'), false, 'uçak biletlerine must not spawn pinhole window');
+  assert.equal(streetPlan.scenes[0].props.some((p) => p.id === 'luxury_sedan_3d'), false, 'must not inject duplicate sedan');
+
+  // 3) Real-world metric scale caps applied to Gemini props (coffee_cup_steam & smartphone_alert)
+  const cafePlan = world3dDirector.sanitizeWorld3DPlan(
+    {
+      scenes: [{
+        sceneIndex: 0,
+        worldId: 'cafe_interior_3d',
+        actors: [
+          { isHost: true, position: [0.76, 0, -1.2], pose: 'explain' },
+          { isHost: false, castId: 'FRIEND_1', position: [-0.76, 0, -1.2], pose: 'wave' },
+          { isHost: false, castId: 'FRIEND_2', position: [0, 0, -1.2], pose: 'sit' }
+        ],
+        props: [
+          { id: 'coffee_cup_steam', position: [0.1, 0.9, -0.3], scale: 1.0, placement: 'tabletop' },
+          { id: 'coffee_cup_steam', position: [-0.1, 0.9, -0.3], scale: 1.0, placement: 'tabletop' }
+        ]
+      }]
+    },
+    {
+      topic: 'Cafe celebration',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'Kafede kahve içiyorsunuz.', words: [] }],
+      nicheId: 'whatif',
+      hostAccount: 'COSMOS'
+    }
+  );
+  const cups = cafePlan.scenes[0].props.filter((p) => p.id === 'coffee_cup_steam');
+  assert.equal(cups.length, 2);
+  cups.forEach((c) => assert.ok(c.scale <= 0.32, `coffee_cup_steam must be capped <= 0.32 (got ${c.scale})`));
+  const cupGap = Math.hypot(cups[1].position[0] - cups[0].position[0], cups[1].position[2] - cups[0].position[2]);
+  assert.ok(cupGap >= 0.40, `Cafe mugs must be separated (got ${cupGap.toFixed(2)})`);
+
+  const phoneScene = world3dDirector.sanitizeWorld3DPlan(
+    {
+      scenes: [{
+        sceneIndex: 0,
+        worldId: 'dining_room_3d',
+        actors: [{ isHost: true, position: [0, 0, -1.2], pose: 'shock' }],
+        props: [
+          { id: 'dining_table_set_3d', position: [0, 0, -0.3], scale: 1, placement: 'ground' },
+          { id: 'smartphone_alert', position: [0, 0.9, -0.5], scale: 1.0, placement: 'tabletop' }
+        ]
+      }]
+    },
+    {
+      topic: 'Phone alert',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'Telefonun çalıyor.', words: [] }],
+      nicheId: 'whatif',
+      hostAccount: 'COSMOS'
+    }
+  );
+  const phone = phoneScene.scenes[0].props.find((p) => p.id === 'smartphone_alert');
+  assert.ok(phone && phone.scale <= 0.34, 'smartphone_alert scale capped <= 0.34');
+  assert.ok(Math.abs(phone.position[0]) >= 0.48, 'smartphone_alert shifted clear of hero torso/face');
+
+  // 4) validateWorld3DSceneGeometry detects and repairs defects
+  const brokenScene = {
+    worldId: 'cozy_living_room_3d',
+    actors: [
+      { isHost: true, castId: 'host', position: [0, 0, 0.2], talking: true },
+      { isHost: false, castId: 'DAD', position: [0.2, 0, 0.2], talking: true }
+    ],
+    props: [
+      { id: 'horse_3d', position: [0, 1.5, 0], scale: 1.0, placement: 'ground' },
+      { id: 'coffee_cup_steam', position: [0, 0.9, 0.2], scale: 1.0, placement: 'tabletop' }
+    ]
+  };
+  const val = world3dDirector.validateWorld3DSceneGeometry(brokenScene, {});
+  assert.equal(val.ok, false);
+  assert.ok(val.repairedCount >= 3);
+  assert.equal(brokenScene.props.some((p) => p.id === 'horse_3d'), false);
+  assert.ok(brokenScene.props[0].scale <= 0.32);
+  assert.equal(brokenScene.actors.filter((a) => a.talking).length, 1);
+});
+
+test('applyWorld3DQaPatch, evaluateQaVerdict (strict 9/10 gate), and exact 9:16 projective frustum math work correctly', () => {
+  const plan = world3dDirector.sanitizeWorld3DPlan(
+    {
+      scenes: [{
+        sceneIndex: 0,
+        worldId: 'split_comparison_stage_3d',
+        camera: { move: 'whip_pan_target' },
+        actors: [
+          { isHost: true, castId: 'host', position: [-0.82, 0, 0], pose: 'shock' },
+          { isHost: false, castId: 'BANK_OFFICER', position: [0.82, 0, 0], pose: 'point_target' }
+        ],
+        props: [
+          { id: 'red_alarm_siren_3d', position: [0.8, 0, -0.8], scale: 0.54, placement: 'ground' },
+          { id: 'clock_floating', position: [0, 1.8, -0.2], scale: 0.48, placement: 'floating' }
+        ]
+      }]
+    },
+    {
+      topic: 'Transfer error',
+      timedScenes: [{ startFrame: 0, durationFrames: 90, text: 'Görevli bunun hata olduğunu söylüyor.', words: [] }],
+      nicheId: 'whatif',
+      hostAccount: 'COSMOS'
+    }
+  );
+
+  // Verdict must reject 8.5 or any scene < 9
+  const failAvg = world3dDirector.evaluateQaVerdict({ overall_score: 8.5, approved: true, scenes: [{ sceneIndex: 0, score: 8.5 }] }, 1, 9);
+  assert.equal(failAvg.approved, false);
+  const failOneScene = world3dDirector.evaluateQaVerdict({ overall_score: 9.2, approved: true, scenes: [{ sceneIndex: 0, score: 9.5 }, { sceneIndex: 1, score: 8 }] }, 2, 9);
+  assert.equal(failOneScene.approved, false);
+  const passAll = world3dDirector.evaluateQaVerdict({ overall_score: 9.3, approved: true, scenes: [{ sceneIndex: 0, score: 9 }, { sceneIndex: 1, score: 9.5 }] }, 2, 9);
+  assert.equal(passAll.approved, true);
+
+  // Patch removes unwanted clock, adjusts camera, clamps giant requested scale back down to 0.54
+  const patched = world3dDirector.applyWorld3DQaPatch(plan, [{
+    sceneIndex: 0,
+    cameraMove: 'establishing_wide',
+    removePropIds: ['clock_floating'],
+    propAdjustments: [{ id: 'red_alarm_siren_3d', scale: 2.0, position: [0.6, 0, -0.9] }],
+    actorAdjustments: [{ castId: 'BANK_OFFICER', pose: 'explain', talking: false }]
+  }]);
+  assert.deepEqual(patched.patchedIndices, [0]);
+  assert.equal(patched.plan.scenes[0].camera.move, 'establishing_wide');
+  assert.equal(patched.plan.scenes[0].props.some((p) => p.id === 'clock_floating'), false);
+  assert.equal(patched.plan.scenes[0].props[0].scale, 0.54);
+  assert.equal(patched.plan.scenes[0].actors[1].pose, 'explain');
+
+  // Verify exact 9:16 projective frustum math in CameraDirector3D.jsx & actorBounds wiring
+  const camSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'CameraDirector3D.jsx'), 'utf8');
+  assert.match(camSrc, /actorBounds/);
+  assert.match(camSrc, /tanHalfV \* aspect/);
+  const w3dSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'World3DVideo.jsx'), 'utf8');
+  assert.match(w3dSrc, /actorBounds=\{actorBounds\}/);
+});
