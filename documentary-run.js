@@ -19,6 +19,7 @@ const aiSvgGenerator = require('./ai-svg-generator');
 const aiStickerGenerator = require('./ai-sticker-generator');
 const autonomousStoryCoder = require('./autonomous-story-coder');
 const directorEngine = require('./director-engine');
+const world3dDirector = require('./world3d-director');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
@@ -968,8 +969,47 @@ async function produceRecipe(opts, config, deps) {
         opts.channelRecLabel || opts.pageLabel
       ) || (isWhatIfNiche ? 'WHAT IF LAB' : 'EPOCH LAB');
 
-      // 1. BİRİNCİL MOTOR: Master 3D/2.5D Yönetmen Motoru (Önbellekli DirectorStageVideo + SFX)
-      if (opts.director3d !== false && autoScenes.length) {
+      // 0. TAM BOYUTLU 3D OYUN MOTORU (Three.js + Remotion World3DVideo + 25 Dünya + 60 Obje)
+      if (opts.world3d !== false && autoScenes.length) {
+        try {
+          console.log(`[belgesel] Tam Boyutlu 3D Oyun Motoru başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey}, sahne=${autoScenes.length})...`);
+          const w3dRes = await world3dDirector.renderWorld3DFilm({
+            topic: subject || (plan && plan.title) || '',
+            fact: String((plan && plan.fact) || (opts && opts.fact) || '').trim(),
+            scenes: autoScenes,
+            channelLabel,
+            targetAccount: targetAccKey,
+            nicheId: effectiveNiche || selected,
+            cameraPrompt: String((opts && opts.cameraPrompt) || '').trim(),
+            fps: remotionRenderer.FPS || 30,
+            jobDir: path.join(dir, 'world_3d'),
+            outputVideoPath: joined,
+            apiKey: opts.geminiKey || '',
+            apiKeys: Array.isArray(opts.geminiKeys) ? opts.geminiKeys : [],
+            ffmpegBin
+          });
+          if (fs.existsSync(joined)) {
+            renderedFullStoryboard = true;
+            directorSfxTrackPath = w3dRes.sfxTrackPath || '';
+            appliedVariation.remotion_used = true;
+            appliedVariation.render_mode = 'world3d_game_engine';
+            appliedVariation.world3d_meta = {
+              model: w3dRes.directorModel,
+              sfxCount: w3dRes.sfxCount,
+              durationSec: w3dRes.durationSec
+            };
+            appliedVariation.animated_rendered = autoScenes.length;
+            appliedVariation.animated_fallbacks = 0;
+            job.writeJson(dir, 'variation.json', appliedVariation);
+            console.log(`[belgesel] Tam 3D Oyun Motoru Film tamamlandı (SFX=${w3dRes.sfxCount}, süre=${w3dRes.durationSec}s)`);
+          }
+        } catch (w3dErr) {
+          console.warn(`[belgesel] Tam 3D Motor yedeğe düşüyor (2.5D Master): ${String(w3dErr && w3dErr.message || w3dErr).slice(0, 180)}`);
+        }
+      }
+
+      // 1. BİRİNCİL MOTOR YEDEĞİ: Master 3D/2.5D Yönetmen Motoru (Önbellekli DirectorStageVideo + SFX)
+      if (!renderedFullStoryboard && opts.director3d !== false && autoScenes.length) {
         try {
           console.log(`[belgesel] Master 3D/2.5D Yönetmen Motoru başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey}, sahne=${autoScenes.length})...`);
           const dirRes = await directorEngine.renderDirectorStageVideo({

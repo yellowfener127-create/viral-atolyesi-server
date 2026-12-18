@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { getBrickWallTexture, getScreenDisplayTexture } from './Textures3D.js';
 
@@ -26,8 +25,8 @@ export const CustomBlueprintProp3D = ({ spec, position = [0, 1.8, 0], scale = 1,
       {spec.parts.map((part, idx) => {
         const s = part.size || [0.4, 0.4, 0.4];
         const anim = part.anim || 'none';
-        let pRot = [...(part.rot || [0, 0, 0])];
-        let pPos = [...(part.pos || [0, 0, 0])];
+        const pRot = [...(part.rot || [0, 0, 0])];
+        const pPos = [...(part.pos || [0, 0, 0])];
         let pScale = 1;
         if (anim === 'spin') pRot[1] += t * 2.2;
         else if (anim === 'bob') pPos[1] += Math.sin(t * 3.2 + idx) * 0.07;
@@ -66,7 +65,7 @@ export const CustomBlueprintProp3D = ({ spec, position = [0, 1.8, 0], scale = 1,
 };
 
 /**
- * 15 El Yapımı, PBR Materyalli ve Animasyonlu 3D Sahne Propu.
+ * 60 El Yapımı, PBR Materyalli ve Animasyonlu 3D Sahne Propu (5 Niş Tam Kapsam).
  */
 export const HeroProp3D = ({
   propId = 'lightbulb_glow',
@@ -88,21 +87,24 @@ export const HeroProp3D = ({
   const bob = Math.sin(t * 2.5) * 0.06;
   const sc = scale * (0.45 + 0.55 * pop);
 
-  const brickTex = useMemo(() => (propId === 'defense_brick_wall' ? getBrickWallTexture('#DC2626', '#E2E8F0', 2, 1) : null), [propId]);
+  const brickTex = useMemo(() => (propId === 'defense_brick_wall' || propId === 'great_wall_section_3d' ? getBrickWallTexture('#DC2626', '#E2E8F0', 2, 1) : null), [propId]);
+  const stoneBrickTex = useMemo(() => (propId === 'great_wall_section_3d' ? getBrickWallTexture('#94A3B8', '#64748B', 2, 1) : null), [propId]);
+  const cityTowerTex = useMemo(() => (propId === 'lightning_rod_tower' ? getBrickWallTexture('#334155', '#60A5FA', 2, 4) : null), [propId]);
   const phoneTex = useMemo(() => {
-    if (propId !== 'smartphone_alert') return null;
+    if (propId !== 'smartphone_alert' && propId !== 'hospital_monitor_3d') return null;
     return getScreenDisplayTexture({
-      badge: 'ALERT',
-      title: label || '+$5,000,000',
-      subtitle: subtitle || '7:00 AM · BANK DEPOSIT',
-      bgColor: '#0B1120',
-      accentColor
+      badge: propId === 'hospital_monitor_3d' ? 'VITALS' : 'ALERT',
+      title: label || (propId === 'hospital_monitor_3d' ? '98 BPM' : '+$5,000,000'),
+      subtitle: subtitle || (propId === 'hospital_monitor_3d' ? 'SYNCED NORMAL' : '7:00 AM · BANK DEPOSIT'),
+      bgColor: propId === 'hospital_monitor_3d' ? '#052E16' : '#0B1120',
+      accentColor: propId === 'hospital_monitor_3d' ? '#22C55E' : accentColor
     });
   }, [propId, label, subtitle, accentColor]);
 
-  const cityTowerTex = useMemo(() => (propId === 'lightning_rod_tower' ? getBrickWallTexture('#334155', '#60A5FA', 2, 4) : null), [propId]);
   const roundedShieldGeo = useMemo(() => (propId === 'shield_metallic' ? new RoundedBoxGeometry(0.92, 1.08, 0.16, 4, 0.12) : null), [propId]);
+  const p = [position[0], position[1] + bob, position[2]];
 
+  /* ---- FAZ 1: 15 ÇEKİRDEK PROP ---- */
   if (propId === 'defense_brick_wall') {
     const bricksBuilt = Math.min(9, Math.floor(t * 5.2) + 2);
     const brickSlots = [
@@ -111,7 +113,7 @@ export const HeroProp3D = ({
       [0, 0.28, 0], [0.55, 0.28, 0], [0, 0.58, 0]
     ];
     return (
-      <group position={[position[0], position[1], position[2]]} scale={sc}>
+      <group position={position} scale={sc}>
         {brickSlots.slice(0, bricksBuilt).map((bp, i) => {
           const age = Math.max(0, t * 5.2 + 2 - i);
           const dropY = age < 1 ? (1 - easeOutBack(age)) * 0.45 : 0;
@@ -126,321 +128,542 @@ export const HeroProp3D = ({
       </group>
     );
   }
-
   if (propId === 'glowing_brain') {
     const pulse = 1 + Math.sin(t * 5.5) * 0.045;
-    const lobes = [
-      [-0.22, 0.08, 0.06, 0.30], [0.22, 0.08, 0.06, 0.30],
-      [-0.18, -0.04, -0.14, 0.26], [0.18, -0.04, -0.14, 0.26],
-      [-0.15, 0.20, -0.04, 0.24], [0.15, 0.20, -0.04, 0.24],
-      [0, 0.14, 0.14, 0.25]
-    ];
+    const lobes = [[-0.22, 0.08, 0.06, 0.30], [0.22, 0.08, 0.06, 0.30], [-0.18, -0.04, -0.14, 0.26], [0.18, -0.04, -0.14, 0.26], [-0.15, 0.20, -0.04, 0.24], [0.15, 0.20, -0.04, 0.24], [0, 0.14, 0.14, 0.25]];
     return (
-      <group position={[position[0], position[1] + bob, position[2]]} rotation={[0.15, t * 0.55, 0]} scale={sc * pulse}>
+      <group position={p} rotation={[0.15, t * 0.55, 0]} scale={sc * pulse}>
         {lobes.map((l, i) => (
-          <mesh key={i} position={[l[0], l[1], l[2]]} castShadow>
-            <sphereGeometry args={[l[3], 18, 16]} />
-            <meshStandardMaterial color="#EC4899" roughness={0.35} emissive="#BE185D" emissiveIntensity={0.45} />
-          </mesh>
+          <mesh key={i} position={[l[0], l[1], l[2]]} castShadow><sphereGeometry args={[l[3], 18, 16]} /><meshStandardMaterial color="#EC4899" roughness={0.35} emissive="#BE185D" emissiveIntensity={0.45} /></mesh>
         ))}
-        {/* Parlayan sinaps noktaları */}
         {[[0, 0.34, 0.22], [-0.34, 0.14, 0.15], [0.34, 0.14, 0.15], [0.12, -0.06, 0.30]].map((np, i) => (
-          <mesh key={i} position={np}>
-            <sphereGeometry args={[0.055, 10, 10]} />
-            <meshStandardMaterial color="#FACC15" emissive="#FACC15" emissiveIntensity={2.2} />
-          </mesh>
+          <mesh key={i} position={np}><sphereGeometry args={[0.055, 10, 10]} /><meshStandardMaterial color="#FACC15" emissive="#FACC15" emissiveIntensity={2.2} /></mesh>
         ))}
         <pointLight position={[0, 0.1, 0.4]} color="#F472B6" intensity={1.8} distance={3.2} />
       </group>
     );
   }
-
   if (propId === 'shield_metallic') {
     return (
-      <group position={[position[0], position[1] + bob, position[2]]} rotation={[0, Math.sin(t * 1.4) * 0.24, 0]} scale={sc}>
-        <mesh geometry={roundedShieldGeo} castShadow>
-          <meshStandardMaterial color="#1D4ED8" roughness={0.22} metalness={0.78} />
-        </mesh>
-        <mesh position={[0, 0.05, 0.095]} castShadow>
-          <torusGeometry args={[0.25, 0.045, 12, 24]} />
-          <meshStandardMaterial color="#FACC15" roughness={0.2} metalness={0.85} emissive="#CA8A04" emissiveIntensity={0.35} />
-        </mesh>
-        <mesh position={[0, 0.05, 0.105]}>
-          <sphereGeometry args={[0.10, 14, 14]} />
-          <meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.18} />
-        </mesh>
+      <group position={p} rotation={[0, Math.sin(t * 1.4) * 0.24, 0]} scale={sc}>
+        <mesh geometry={roundedShieldGeo} castShadow><meshStandardMaterial color="#1D4ED8" roughness={0.22} metalness={0.78} /></mesh>
+        <mesh position={[0, 0.05, 0.095]} castShadow><torusGeometry args={[0.25, 0.045, 12, 24]} /><meshStandardMaterial color="#FACC15" roughness={0.2} metalness={0.85} emissive="#CA8A04" emissiveIntensity={0.35} /></mesh>
+        <mesh position={[0, 0.05, 0.105]}><sphereGeometry args={[0.10, 14, 14]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.18} /></mesh>
       </group>
     );
   }
-
   if (propId === 'lightbulb_glow') {
     const glow = 1.6 + Math.sin(t * 6) * 0.45;
     return (
-      <group position={[position[0], position[1] + bob, position[2]]} rotation={[0, t * 0.45, 0]} scale={sc}>
-        <mesh position={[0, 0.16, 0]} castShadow>
-          <sphereGeometry args={[0.36, 22, 20]} />
-          <meshStandardMaterial color="#FEF08A" emissive="#FACC15" emissiveIntensity={glow} roughness={0.18} />
-        </mesh>
-        <mesh position={[0, -0.22, 0]} castShadow>
-          <cylinderGeometry args={[0.16, 0.14, 0.24, 16]} />
-          <meshStandardMaterial color="#94A3B8" metalness={0.82} roughness={0.25} />
-        </mesh>
-        <mesh position={[0, -0.36, 0]}>
-          <cylinderGeometry args={[0.10, 0.06, 0.08, 14]} />
-          <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.3} />
-        </mesh>
+      <group position={p} rotation={[0, t * 0.45, 0]} scale={sc}>
+        <mesh position={[0, 0.16, 0]} castShadow><sphereGeometry args={[0.36, 22, 20]} /><meshStandardMaterial color="#FEF08A" emissive="#FACC15" emissiveIntensity={glow} roughness={0.18} /></mesh>
+        <mesh position={[0, -0.22, 0]} castShadow><cylinderGeometry args={[0.16, 0.14, 0.24, 16]} /><meshStandardMaterial color="#94A3B8" metalness={0.82} roughness={0.25} /></mesh>
+        <mesh position={[0, -0.36, 0]}><cylinderGeometry args={[0.10, 0.06, 0.08, 14]} /><meshStandardMaterial color="#334155" metalness={0.7} roughness={0.3} /></mesh>
         <pointLight position={[0, 0.18, 0.25]} color="#FDE047" intensity={2.4} distance={4.5} />
       </group>
     );
   }
-
-  if (propId === 'smartphone_alert') {
+  if (propId === 'smartphone_alert' || propId === 'hospital_monitor_3d') {
+    const isHosp = propId === 'hospital_monitor_3d';
     return (
-      <group position={[position[0], position[1] + bob, position[2]]} rotation={[-0.08, Math.sin(t * 1.6) * 0.22, 0]} scale={sc}>
-        <mesh castShadow>
-          <boxGeometry args={[0.68, 1.24, 0.08]} />
-          <meshStandardMaterial color="#0F172A" metalness={0.78} roughness={0.22} />
-        </mesh>
-        <mesh position={[0, 0, 0.045]}>
-          <planeGeometry args={[0.60, 1.08]} />
-          <meshBasicMaterial map={phoneTex} />
-        </mesh>
-        <pointLight position={[0, 0.1, 0.45]} color={accentColor} intensity={1.4} distance={3} />
+      <group position={p} rotation={[-0.08, Math.sin(t * 1.4) * 0.2, 0]} scale={sc}>
+        <mesh castShadow><boxGeometry args={[isHosp ? 1.05 : 0.68, isHosp ? 0.78 : 1.24, 0.1]} /><meshStandardMaterial color="#0F172A" metalness={0.78} roughness={0.22} /></mesh>
+        <mesh position={[0, 0, 0.055]}><planeGeometry args={[isHosp ? 0.94 : 0.60, isHosp ? 0.66 : 1.08]} /><meshBasicMaterial map={phoneTex} /></mesh>
+        <pointLight position={[0, 0.1, 0.45]} color={isHosp ? '#22C55E' : accentColor} intensity={1.4} distance={3} />
       </group>
     );
   }
-
-  if (propId === 'clock_floating') {
+  if (propId === 'clock_floating' || propId === 'vintage_pocket_watch_3d') {
     const handRot = -t * 2.2;
     return (
-      <group position={[position[0], position[1] + bob, position[2]]} rotation={[0, Math.sin(t * 1.2) * 0.18, 0]} scale={sc}>
-        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.48, 0.48, 0.14, 28]} />
-          <meshStandardMaterial color="#FACC15" metalness={0.72} roughness={0.25} />
-        </mesh>
-        <mesh position={[0, 0, 0.075]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.40, 0.40, 0.02, 24]} />
-          <meshStandardMaterial color="#F8FAFC" roughness={0.35} />
-        </mesh>
-        <group position={[0, 0, 0.095]} rotation={[0, 0, handRot]}>
-          <mesh position={[0, 0.13, 0]}>
-            <boxGeometry args={[0.032, 0.26, 0.02]} />
-            <meshStandardMaterial color="#EF4444" roughness={0.4} />
-          </mesh>
-        </group>
-        <mesh position={[0, 0, 0.10]} rotation={[0, 0, handRot * 0.25]}>
-          <boxGeometry args={[0.045, 0.18, 0.025]} />
-          <meshStandardMaterial color="#0F172A" />
-        </mesh>
+      <group position={p} rotation={[0, Math.sin(t * 1.2) * 0.18, 0]} scale={sc}>
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.48, 0.48, 0.14, 28]} /><meshStandardMaterial color={propId === 'vintage_pocket_watch_3d' ? '#D97706' : '#FACC15'} metalness={0.78} roughness={0.22} /></mesh>
+        <mesh position={[0, 0, 0.075]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.40, 0.40, 0.02, 24]} /><meshStandardMaterial color="#F8FAFC" roughness={0.35} /></mesh>
+        <group position={[0, 0, 0.095]} rotation={[0, 0, handRot]}><mesh position={[0, 0.13, 0]}><boxGeometry args={[0.032, 0.26, 0.02]} /><meshStandardMaterial color="#EF4444" roughness={0.4} /></mesh></group>
+        <mesh position={[0, 0, 0.10]} rotation={[0, 0, handRot * 0.25]}><boxGeometry args={[0.045, 0.18, 0.025]} /><meshStandardMaterial color="#0F172A" /></mesh>
       </group>
     );
   }
-
   if (propId === 'coffee_cup_steam') {
     return (
       <group position={[position[0], position[1] + bob * 0.5, position[2]]} rotation={[0.15, t * 0.3, 0]} scale={sc}>
-        <mesh position={[0, -0.34, 0]} castShadow>
-          <cylinderGeometry args={[0.48, 0.32, 0.06, 24]} />
-          <meshStandardMaterial color="#F8FAFC" roughness={0.28} />
-        </mesh>
-        <mesh position={[0, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.34, 0.25, 0.58, 22]} />
-          <meshStandardMaterial color="#FFFFFF" roughness={0.24} />
-        </mesh>
-        <mesh position={[0, 0.26, 0]}>
-          <cylinderGeometry args={[0.30, 0.30, 0.04, 22]} />
-          <meshStandardMaterial color="#451A03" roughness={0.18} />
-        </mesh>
-        <mesh position={[0.34, 0.02, 0]} rotation={[0, 0, -Math.PI / 2]}>
-          <torusGeometry args={[0.15, 0.038, 10, 18, Math.PI]} />
-          <meshStandardMaterial color="#FFFFFF" roughness={0.25} />
-        </mesh>
-        {/* Buhar halkaları */}
+        <mesh position={[0, -0.34, 0]} castShadow><cylinderGeometry args={[0.48, 0.32, 0.06, 24]} /><meshStandardMaterial color="#F8FAFC" roughness={0.28} /></mesh>
+        <mesh castShadow><cylinderGeometry args={[0.34, 0.25, 0.58, 22]} /><meshStandardMaterial color="#FFFFFF" roughness={0.24} /></mesh>
+        <mesh position={[0, 0.26, 0]}><cylinderGeometry args={[0.30, 0.30, 0.04, 22]} /><meshStandardMaterial color="#451A03" roughness={0.18} /></mesh>
+        <mesh position={[0.34, 0.02, 0]} rotation={[0, 0, -Math.PI / 2]}><torusGeometry args={[0.15, 0.038, 10, 18, Math.PI]} /><meshStandardMaterial color="#FFFFFF" roughness={0.25} /></mesh>
         {[0, 1, 2].map((i) => {
           const sy = 0.42 + ((t * 0.45 + i * 0.33) % 1) * 0.55;
           const op = Math.max(0.05, 0.55 * (1 - ((t * 0.45 + i * 0.33) % 1)));
-          return (
-            <mesh key={i} position={[Math.sin(t * 2 + i) * 0.08, sy, 0]}>
-              <sphereGeometry args={[0.09 + i * 0.02, 10, 10]} />
-              <meshStandardMaterial color="#F8FAFC" transparent opacity={op} roughness={1} />
-            </mesh>
-          );
+          return <mesh key={i} position={[Math.sin(t * 2 + i) * 0.08, sy, 0]}><sphereGeometry args={[0.09 + i * 0.02, 10, 10]} /><meshStandardMaterial color="#F8FAFC" transparent opacity={op} roughness={1} /></mesh>;
         })}
       </group>
     );
   }
-
   if (propId === 'cash_stack_3d') {
     return (
-      <group position={[position[0], position[1] + bob, position[2]]} rotation={[0.25, t * 0.65, 0]} scale={sc}>
+      <group position={p} rotation={[0.25, t * 0.65, 0]} scale={sc}>
         {[0, 1, 2].map((i) => (
           <group key={i} position={[i * 0.04 - 0.04, i * 0.14 - 0.14, 0]} rotation={[0, i * 0.18, 0]}>
-            <mesh castShadow>
-              <boxGeometry args={[0.78, 0.11, 0.38]} />
-              <meshStandardMaterial color="#16A34A" roughness={0.55} />
-            </mesh>
-            <mesh>
-              <boxGeometry args={[0.22, 0.115, 0.40]} />
-              <meshStandardMaterial color="#FACC15" roughness={0.35} metalness={0.25} />
-            </mesh>
+            <mesh castShadow><boxGeometry args={[0.78, 0.11, 0.38]} /><meshStandardMaterial color="#16A34A" roughness={0.55} /></mesh>
+            <mesh><boxGeometry args={[0.22, 0.115, 0.40]} /><meshStandardMaterial color="#FACC15" roughness={0.35} metalness={0.25} /></mesh>
           </group>
         ))}
       </group>
     );
   }
-
   if (propId === 'lightning_rod_tower') {
     const spark = Math.abs(Math.sin(t * 14));
     return (
-      <group position={[position[0], position[1], position[2]]} scale={sc}>
-        <mesh position={[0, -0.35, 0]} castShadow>
-          <boxGeometry args={[0.68, 1.3, 0.68]} />
-          <meshStandardMaterial map={cityTowerTex} color="#475569" emissive="#1E3A8A" emissiveIntensity={0.25} roughness={0.35} metalness={0.45} />
-        </mesh>
-        <mesh position={[0, 0.48, 0]} castShadow>
-          <cylinderGeometry args={[0.04, 0.12, 0.55, 12]} />
-          <meshStandardMaterial color="#94A3B8" metalness={0.85} roughness={0.2} />
-        </mesh>
-        <mesh position={[0, 0.80, 0]}>
-          <sphereGeometry args={[0.09, 12, 12]} />
-          <meshStandardMaterial color="#BAE6FD" emissive="#38BDF8" emissiveIntensity={1.5 + spark * 2.5} />
-        </mesh>
+      <group position={position} scale={sc}>
+        <mesh position={[0, -0.35, 0]} castShadow><boxGeometry args={[0.68, 1.3, 0.68]} /><meshStandardMaterial map={cityTowerTex} color="#475569" emissive="#1E3A8A" emissiveIntensity={0.25} roughness={0.35} metalness={0.45} /></mesh>
+        <mesh position={[0, 0.48, 0]} castShadow><cylinderGeometry args={[0.04, 0.12, 0.55, 12]} /><meshStandardMaterial color="#94A3B8" metalness={0.85} roughness={0.2} /></mesh>
+        <mesh position={[0, 0.80, 0]}><sphereGeometry args={[0.09, 12, 12]} /><meshStandardMaterial color="#BAE6FD" emissive="#38BDF8" emissiveIntensity={1.5 + spark * 2.5} /></mesh>
         <pointLight position={[0, 0.82, 0.1]} color="#7DD3FC" intensity={1.2 + spark * 2.2} distance={3.5} />
       </group>
     );
   }
-
   if (propId === 'scale_balance_3d') {
     const tilt = Math.sin(t * 2.2) * 0.22;
     return (
-      <group position={[position[0], position[1], position[2]]} scale={sc}>
-        <mesh position={[0, -0.45, 0]} castShadow>
-          <cylinderGeometry args={[0.28, 0.34, 0.12, 20]} />
-          <meshStandardMaterial color="#334155" metalness={0.65} roughness={0.3} />
-        </mesh>
-        <mesh position={[0, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.055, 0.065, 0.9, 14]} />
-          <meshStandardMaterial color="#FACC15" metalness={0.82} roughness={0.22} />
-        </mesh>
+      <group position={position} scale={sc}>
+        <mesh position={[0, -0.45, 0]} castShadow><cylinderGeometry args={[0.28, 0.34, 0.12, 20]} /><meshStandardMaterial color="#334155" metalness={0.65} roughness={0.3} /></mesh>
+        <mesh castShadow><cylinderGeometry args={[0.055, 0.065, 0.9, 14]} /><meshStandardMaterial color="#FACC15" metalness={0.82} roughness={0.22} /></mesh>
         <group position={[0, 0.42, 0]} rotation={[0, 0, tilt]}>
-          <mesh castShadow>
-            <boxGeometry args={[1.1, 0.055, 0.055]} />
-            <meshStandardMaterial color="#FACC15" metalness={0.82} roughness={0.22} />
-          </mesh>
-          <mesh position={[-0.48, -0.28, 0]} castShadow>
-            <cylinderGeometry args={[0.22, 0.14, 0.10, 16]} />
-            <meshStandardMaterial color="#38BDF8" roughness={0.3} metalness={0.4} />
-          </mesh>
-          <mesh position={[0.48, -0.28, 0]} castShadow>
-            <cylinderGeometry args={[0.22, 0.14, 0.10, 16]} />
-            <meshStandardMaterial color="#F43F5E" roughness={0.3} metalness={0.4} />
-          </mesh>
+          <mesh castShadow><boxGeometry args={[1.1, 0.055, 0.055]} /><meshStandardMaterial color="#FACC15" metalness={0.82} roughness={0.22} /></mesh>
+          <mesh position={[-0.48, -0.28, 0]} castShadow><cylinderGeometry args={[0.22, 0.14, 0.10, 16]} /><meshStandardMaterial color="#38BDF8" roughness={0.3} metalness={0.4} /></mesh>
+          <mesh position={[0.48, -0.28, 0]} castShadow><cylinderGeometry args={[0.22, 0.14, 0.10, 16]} /><meshStandardMaterial color="#F43F5E" roughness={0.3} metalness={0.4} /></mesh>
         </group>
       </group>
     );
   }
-
   if (propId === 'megaphone_3d') {
     return (
-      <group position={[position[0], position[1] + bob, position[2]]} rotation={[0, 0.25 + Math.sin(t * 2) * 0.15, 0.12]} scale={sc}>
-        <mesh rotation={[0, 0, -Math.PI / 2]} castShadow>
-          <coneGeometry args={[0.38, 0.85, 20]} />
-          <meshStandardMaterial color="#EF4444" roughness={0.32} />
-        </mesh>
-        <mesh position={[-0.18, -0.26, 0]} rotation={[0, 0, -0.2]} castShadow>
-          <boxGeometry args={[0.12, 0.34, 0.10]} />
-          <meshStandardMaterial color="#1E293B" roughness={0.5} />
-        </mesh>
+      <group position={p} rotation={[0, 0.25 + Math.sin(t * 2) * 0.15, 0.12]} scale={sc}>
+        <mesh rotation={[0, 0, -Math.PI / 2]} castShadow><coneGeometry args={[0.38, 0.85, 20]} /><meshStandardMaterial color="#EF4444" roughness={0.32} /></mesh>
+        <mesh position={[-0.18, -0.26, 0]} rotation={[0, 0, -0.2]} castShadow><boxGeometry args={[0.12, 0.34, 0.10]} /><meshStandardMaterial color="#1E293B" roughness={0.5} /></mesh>
         {[0, 1].map((i) => {
           const rProg = ((t * 1.1 + i * 0.5) % 1);
+          return <mesh key={i} position={[0.52 + rProg * 0.45, 0, 0]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[0.24 + rProg * 0.26, 0.025, 8, 22]} /><meshStandardMaterial color="#FACC15" emissive="#FACC15" emissiveIntensity={1.2} transparent opacity={1 - rProg} /></mesh>;
+        })}
+      </group>
+    );
+  }
+  if (propId === 'heart_pulsing_3d') {
+    const beat = 1 + Math.pow(Math.max(0, Math.sin(t * 6.5)), 4) * 0.16;
+    return (
+      <group position={p} rotation={[0, t * 0.5, 0]} scale={sc * beat}>
+        <mesh position={[-0.16, 0.12, 0]} castShadow><sphereGeometry args={[0.25, 16, 16]} /><meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} /></mesh>
+        <mesh position={[0.16, 0.12, 0]} castShadow><sphereGeometry args={[0.25, 16, 16]} /><meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} /></mesh>
+        <mesh position={[0, -0.14, 0]} rotation={[Math.PI, 0, 0]} castShadow><coneGeometry args={[0.36, 0.52, 16]} /><meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'whale_3d') {
+    const wag = Math.sin(t * 3.5) * 0.14;
+    return (
+      <group position={p} rotation={[0, -0.22 + Math.sin(t * 0.9) * 0.18, 0]} scale={sc * 0.88}>
+        <mesh scale={[1.38, 0.84, 0.86]} castShadow><sphereGeometry args={[0.38, 18, 16]} /><meshStandardMaterial color="#0284C7" roughness={0.32} /></mesh>
+        <mesh position={[-0.04, -0.15, 0]} scale={[1.22, 0.44, 0.76]}><sphereGeometry args={[0.35, 14, 12]} /><meshStandardMaterial color="#F0F9FF" roughness={0.45} /></mesh>
+        <mesh position={[-0.36, 0.04, 0.25]}><sphereGeometry args={[0.055, 10, 10]} /><meshStandardMaterial color="#FFFFFF" /></mesh>
+        <mesh position={[-0.39, 0.04, 0.28]}><sphereGeometry args={[0.032, 10, 10]} /><meshStandardMaterial color="#0F172A" /></mesh>
+        <mesh position={[-0.36, 0.04, -0.25]}><sphereGeometry args={[0.055, 10, 10]} /><meshStandardMaterial color="#FFFFFF" /></mesh>
+        <mesh position={[-0.39, 0.04, -0.28]}><sphereGeometry args={[0.032, 10, 10]} /><meshStandardMaterial color="#0F172A" /></mesh>
+        <mesh position={[-0.05, -0.16, 0.34]} rotation={[0.45, 0.2, 0.3]} castShadow><boxGeometry args={[0.26, 0.045, 0.16]} /><meshStandardMaterial color="#0369A1" roughness={0.35} /></mesh>
+        <mesh position={[-0.05, -0.16, -0.34]} rotation={[-0.45, -0.2, 0.3]} castShadow><boxGeometry args={[0.26, 0.045, 0.16]} /><meshStandardMaterial color="#0369A1" roughness={0.35} /></mesh>
+        <group position={[0.56, 0.02 + Math.sin(t * 3.5) * 0.04, 0]} rotation={[0, wag, 0.18]}>
+          <mesh rotation={[0, 0, -0.2]} castShadow><cylinderGeometry args={[0.08, 0.14, 0.26, 10]} /><meshStandardMaterial color="#0284C7" roughness={0.32} /></mesh>
+          <mesh position={[0.14, 0.08, 0.14]} rotation={[0.25, -0.35, 0.15]} castShadow><boxGeometry args={[0.22, 0.045, 0.26]} /><meshStandardMaterial color="#0369A1" roughness={0.35} /></mesh>
+          <mesh position={[0.14, 0.08, -0.14]} rotation={[-0.25, 0.35, 0.15]} castShadow><boxGeometry args={[0.22, 0.045, 0.26]} /><meshStandardMaterial color="#0369A1" roughness={0.35} /></mesh>
+        </group>
+        <mesh position={[-0.58, 0.02, 0]} rotation={[0, Math.PI / 2, 0]} scale={[1 + (t % 1) * 0.35, 1 + (t % 1) * 0.35, 1]}><torusGeometry args={[0.24, 0.018, 8, 24]} /><meshStandardMaterial color="#38BDF8" emissive="#7DD3FC" emissiveIntensity={1.4} transparent opacity={0.8} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'trophy_gold_3d') {
+    return (
+      <group position={p} rotation={[0, t * 0.8, 0]} scale={sc}>
+        <mesh position={[0, -0.38, 0]} castShadow><boxGeometry args={[0.42, 0.16, 0.42]} /><meshStandardMaterial color="#1E293B" roughness={0.45} /></mesh>
+        <mesh position={[0, -0.16, 0]} castShadow><cylinderGeometry args={[0.08, 0.14, 0.28, 14]} /><meshStandardMaterial color="#FACC15" metalness={0.88} roughness={0.18} /></mesh>
+        <mesh position={[0, 0.20, 0]} castShadow><cylinderGeometry args={[0.32, 0.16, 0.46, 18]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.16} emissive="#CA8A04" emissiveIntensity={0.25} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'rocket_3d') {
+    return (
+      <group position={[position[0], position[1] + bob * 1.4, position[2]]} rotation={[0, t * 0.7, -0.12]} scale={sc}>
+        <mesh castShadow><capsuleGeometry args={[0.20, 0.52, 8, 16]} /><meshStandardMaterial color="#F8FAFC" roughness={0.25} metalness={0.25} /></mesh>
+        <mesh position={[0, 0.42, 0]} castShadow><coneGeometry args={[0.21, 0.34, 16]} /><meshStandardMaterial color="#EF4444" roughness={0.32} /></mesh>
+        <mesh position={[0, 0.08, 0.19]}><sphereGeometry args={[0.09, 12, 12]} /><meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={0.8} roughness={0.15} /></mesh>
+        <mesh position={[0, -0.52, 0]} scale={[1, 1 + Math.sin(t * 24) * 0.18, 1]}><coneGeometry args={[0.14, 0.38, 12]} /><meshStandardMaterial color="#F97316" emissive="#FACC15" emissiveIntensity={2.2} /></mesh>
+      </group>
+    );
+  }
+
+  /* ---- FAZ 2: 45 YENİ NİŞ 3D PROP ---- */
+  if (propId === 'viking_helmet_3d') {
+    return (
+      <group position={p} rotation={[0.1, t * 0.55, 0]} scale={sc}>
+        <mesh castShadow><sphereGeometry args={[0.38, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58]} /><meshStandardMaterial color="#64748B" metalness={0.85} roughness={0.25} /></mesh>
+        <mesh position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.37, 0.045, 8, 24]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.22} /></mesh>
+        <mesh position={[-0.42, 0.20, 0]} rotation={[0, 0, 0.55]} castShadow><coneGeometry args={[0.09, 0.48, 12]} /><meshStandardMaterial color="#FEF3C7" roughness={0.4} /></mesh>
+        <mesh position={[0.42, 0.20, 0]} rotation={[0, 0, -0.55]} castShadow><coneGeometry args={[0.09, 0.48, 12]} /><meshStandardMaterial color="#FEF3C7" roughness={0.4} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'great_wall_section_3d') {
+    return (
+      <group position={p} rotation={[0.18, Math.sin(t * 0.8) * 0.25, 0]} scale={sc}>
+        <mesh position={[0, -0.1, 0]} castShadow><boxGeometry args={[1.15, 0.55, 0.45]} /><meshStandardMaterial map={stoneBrickTex} roughness={0.8} /></mesh>
+        <mesh position={[0, 0.28, 0]} castShadow><boxGeometry args={[0.52, 0.55, 0.52]} /><meshStandardMaterial map={stoneBrickTex} roughness={0.8} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'goldfish_bowl_3d') {
+    return (
+      <group position={p} scale={sc}>
+        <mesh castShadow><sphereGeometry args={[0.44, 22, 18]} /><meshStandardMaterial color="#BAE6FD" transparent opacity={0.34} roughness={0.08} metalness={0.15} /></mesh>
+        <mesh position={[Math.cos(t * 3) * 0.16, 0, Math.sin(t * 3) * 0.16]} rotation={[0, -t * 3, 0]}>
+          <sphereGeometry args={[0.11, 12, 10]} /><meshStandardMaterial color="#F97316" emissive="#EA580C" emissiveIntensity={0.35} roughness={0.3} />
+        </mesh>
+      </group>
+    );
+  }
+  if (propId === 'tongue_taste_map_3d') {
+    return (
+      <group position={p} rotation={[0.45, Math.sin(t * 1.2) * 0.2, 0]} scale={sc}>
+        <mesh scale={[0.75, 0.35, 1.35]} castShadow><sphereGeometry args={[0.42, 18, 14]} /><meshStandardMaterial color="#FB7185" roughness={0.45} /></mesh>
+        <mesh position={[0, 0.12, 0.38]}><sphereGeometry args={[0.13, 10, 10]} /><meshStandardMaterial color="#FACC15" emissive="#EAB308" emissiveIntensity={0.4} /></mesh>
+        <mesh position={[-0.22, 0.12, 0.05]}><sphereGeometry args={[0.12, 10, 10]} /><meshStandardMaterial color="#22C55E" /></mesh>
+        <mesh position={[0.22, 0.12, 0.05]}><sphereGeometry args={[0.12, 10, 10]} /><meshStandardMaterial color="#22C55E" /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'red_cross_stamp_3d') {
+    return (
+      <group position={p} rotation={[0, Math.sin(t * 1.5) * 0.25, 0]} scale={sc}>
+        <mesh rotation={[0, 0, Math.PI / 4]} castShadow><boxGeometry args={[0.85, 0.20, 0.18]} /><meshStandardMaterial color="#EF4444" emissive="#991B1B" emissiveIntensity={0.5} roughness={0.3} /></mesh>
+        <mesh rotation={[0, 0, -Math.PI / 4]} castShadow><boxGeometry args={[0.85, 0.20, 0.18]} /><meshStandardMaterial color="#EF4444" emissive="#991B1B" emissiveIntensity={0.5} roughness={0.3} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'green_check_stamp_3d') {
+    return (
+      <group position={p} rotation={[0, Math.sin(t * 1.5) * 0.25, 0]} scale={sc}>
+        <mesh position={[-0.18, -0.06, 0]} rotation={[0, 0, -0.75]} castShadow><boxGeometry args={[0.42, 0.18, 0.18]} /><meshStandardMaterial color="#10B981" emissive="#047857" emissiveIntensity={0.5} roughness={0.28} /></mesh>
+        <mesh position={[0.16, 0.08, 0]} rotation={[0, 0, 0.78]} castShadow><boxGeometry args={[0.76, 0.18, 0.18]} /><meshStandardMaterial color="#10B981" emissive="#047857" emissiveIntensity={0.5} roughness={0.28} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'magnifying_glass_3d') {
+    return (
+      <group position={p} rotation={[0, Math.sin(t * 1.4) * 0.3, -0.45]} scale={sc}>
+        <mesh><torusGeometry args={[0.32, 0.055, 10, 24]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.2} /></mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.29, 0.29, 0.04, 22]} /><meshStandardMaterial color="#BAE6FD" transparent opacity={0.38} roughness={0.05} /></mesh>
+        <mesh position={[0, -0.56, 0]} castShadow><cylinderGeometry args={[0.055, 0.07, 0.5, 12]} /><meshStandardMaterial color="#78350F" roughness={0.6} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'broken_chain_3d') {
+    const gap = 0.14 + Math.abs(Math.sin(t * 2.2)) * 0.08;
+    return (
+      <group position={p} rotation={[0, t * 0.35, 0.25]} scale={sc}>
+        <mesh position={[-0.28 - gap, 0, 0]} castShadow><torusGeometry args={[0.22, 0.06, 10, 20]} /><meshStandardMaterial color="#94A3B8" metalness={0.85} roughness={0.25} /></mesh>
+        <mesh position={[0.28 + gap, 0, 0]} castShadow><torusGeometry args={[0.22, 0.06, 10, 20]} /><meshStandardMaterial color="#94A3B8" metalness={0.85} roughness={0.25} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'speech_bubble_3d') {
+    return (
+      <group position={p} rotation={[0, Math.sin(t * 1.4) * 0.2, 0]} scale={sc}>
+        <mesh castShadow><boxGeometry args={[0.92, 0.56, 0.22]} /><meshStandardMaterial color="#FFFFFF" roughness={0.25} /></mesh>
+        <mesh position={[-0.24, -0.36, 0]} rotation={[0, 0, -2.5]}><coneGeometry args={[0.14, 0.26, 8]} /><meshStandardMaterial color="#FFFFFF" roughness={0.25} /></mesh>
+        {[-0.2, 0, 0.2].map((dx, i) => <mesh key={i} position={[dx, 0, 0.12]}><sphereGeometry args={[0.055, 8, 8]} /><meshStandardMaterial color="#0284C7" /></mesh>)}
+      </group>
+    );
+  }
+  if (propId === 'dna_helix_3d') {
+    return (
+      <group position={p} rotation={[0, t * 1.6, 0.18]} scale={sc}>
+        {[-0.45, -0.22, 0, 0.22, 0.45].map((dy, i) => {
+          const ang = dy * 2.5;
           return (
-            <mesh key={i} position={[0.52 + rProg * 0.45, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-              <torusGeometry args={[0.24 + rProg * 0.26, 0.025, 8, 22]} />
-              <meshStandardMaterial color="#FACC15" emissive="#FACC15" emissiveIntensity={1.2} transparent opacity={1 - rProg} />
-            </mesh>
+            <group key={i} position={[0, dy, 0]} rotation={[0, ang, 0]}>
+              <mesh position={[-0.26, 0, 0]}><sphereGeometry args={[0.08, 10, 10]} /><meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={0.9} /></mesh>
+              <mesh position={[0.26, 0, 0]}><sphereGeometry args={[0.08, 10, 10]} /><meshStandardMaterial color="#EC4899" emissive="#BE185D" emissiveIntensity={0.9} /></mesh>
+              <mesh rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.025, 0.025, 0.5, 8]} /><meshStandardMaterial color="#FACC15" /></mesh>
+            </group>
           );
         })}
       </group>
     );
   }
-
-  if (propId === 'heart_pulsing_3d') {
-    const beat = 1 + Math.pow(Math.max(0, Math.sin(t * 6.5)), 4) * 0.16;
+  if (propId === 'earth_globe_3d' || propId === 'planet_saturn_3d') {
     return (
-      <group position={[position[0], position[1] + bob, position[2]]} rotation={[0, t * 0.5, 0]} scale={sc * beat}>
-        <mesh position={[-0.16, 0.12, 0]} castShadow>
-          <sphereGeometry args={[0.25, 16, 16]} />
-          <meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} />
-        </mesh>
-        <mesh position={[0.16, 0.12, 0]} castShadow>
-          <sphereGeometry args={[0.25, 16, 16]} />
-          <meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} />
-        </mesh>
-        <mesh position={[0, -0.14, 0]} rotation={[Math.PI, 0, 0]} castShadow>
-          <coneGeometry args={[0.36, 0.52, 16]} />
-          <meshStandardMaterial color="#E11D48" roughness={0.28} emissive="#9F1239" emissiveIntensity={0.45} />
-        </mesh>
+      <group position={p} rotation={[0.22, t * 0.75, 0]} scale={sc}>
+        <mesh castShadow><sphereGeometry args={[0.42, 22, 18]} /><meshStandardMaterial color={propId === 'earth_globe_3d' ? '#0284C7' : '#F59E0B'} roughness={0.35} /></mesh>
+        {propId === 'earth_globe_3d' ? (
+          <mesh position={[0.12, 0.12, 0.34]}><sphereGeometry args={[0.16, 10, 10]} /><meshStandardMaterial color="#22C55E" roughness={0.6} /></mesh>
+        ) : (
+          <mesh rotation={[Math.PI / 2.3, 0, 0]}><torusGeometry args={[0.66, 0.06, 8, 28]} /><meshStandardMaterial color="#FDE68A" roughness={0.4} /></mesh>
+        )}
+      </group>
+    );
+  }
+  if (propId === 'sleep_zzz_3d') {
+    return (
+      <group position={p} scale={sc}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[i * 0.24 - 0.24, Math.sin(t * 2.5 + i) * 0.1 + i * 0.24, 0]} rotation={[0, t * 0.4, 0]}>
+            <boxGeometry args={[0.22 + i * 0.04, 0.22 + i * 0.04, 0.12]} /><meshStandardMaterial color="#818CF8" emissive="#4F46E5" emissiveIntensity={1.2} />
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+  if (propId === 'compass_3d') {
+    return (
+      <group position={p} rotation={[0.2, Math.sin(t) * 0.2, 0]} scale={sc}>
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.44, 0.44, 0.12, 24]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.2} /></mesh>
+        <mesh position={[0, 0, 0.07]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.36, 0.36, 0.02, 20]} /><meshStandardMaterial color="#0F172A" /></mesh>
+        <group position={[0, 0, 0.09]} rotation={[0, 0, t * 2.2]}>
+          <mesh position={[0, 0.13, 0]}><coneGeometry args={[0.07, 0.26, 8]} /><meshStandardMaterial color="#EF4444" emissive="#EF4444" emissiveIntensity={0.6} /></mesh>
+          <mesh position={[0, -0.13, 0]} rotation={[Math.PI, 0, 0]}><coneGeometry args={[0.07, 0.26, 8]} /><meshStandardMaterial color="#38BDF8" /></mesh>
+        </group>
+      </group>
+    );
+  }
+  if (propId === 'airplane_window_pinhole_3d') {
+    return (
+      <group position={p} rotation={[0, Math.sin(t * 0.8) * 0.15, 0]} scale={sc}>
+        <mesh castShadow><boxGeometry args={[0.74, 0.96, 0.12]} /><meshStandardMaterial color="#F8FAFC" roughness={0.35} /></mesh>
+        <mesh position={[0, 0, 0.06]} scale={[1.08, 1.08, 0.16]}><capsuleGeometry args={[0.24, 0.34, 8, 14]} /><meshStandardMaterial color="#CBD5E1" roughness={0.4} /></mesh>
+        <mesh position={[0, 0, 0.075]} scale={[1, 1, 0.14]}><capsuleGeometry args={[0.21, 0.30, 8, 14]} /><meshStandardMaterial color="#38BDF8" emissive="#7DD3FC" emissiveIntensity={0.65} roughness={0.18} /></mesh>
+        <mesh position={[0, -0.18, 0.115]}><sphereGeometry args={[0.032, 12, 12]} /><meshStandardMaterial color="#0F172A" roughness={0.2} /></mesh>
+        <mesh position={[0, -0.18, 0.12]}><torusGeometry args={[0.075 + (t % 1) * 0.07, 0.016, 8, 22]} /><meshStandardMaterial color="#FACC15" emissive="#FACC15" emissiveIntensity={1.6} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'beanie_pompom_3d') {
+    return (
+      <group position={p} rotation={[0.1, t * 0.6, 0]} scale={sc}>
+        <mesh scale={[1.05, 0.85, 1.0]} castShadow><sphereGeometry args={[0.38, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62]} /><meshStandardMaterial color="#E11D48" roughness={0.9} /></mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.37, 0.08, 10, 24]} /><meshStandardMaterial color="#9F1239" roughness={0.9} /></mesh>
+        <mesh position={[0, 0.39, 0]} castShadow><sphereGeometry args={[0.15, 14, 12]} /><meshStandardMaterial color="#F8FAFC" roughness={0.95} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'gold_coin_stack_3d') {
+    return (
+      <group position={p} rotation={[0.2, t * 0.8, 0]} scale={sc}>
+        {[0, 0.12, 0.24, 0.36].map((cy, i) => (
+          <mesh key={i} position={[((i % 2) - 0.5) * 0.06, cy - 0.18, 0]} castShadow><cylinderGeometry args={[0.32, 0.32, 0.09, 22]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} /></mesh>
+        ))}
+      </group>
+    );
+  }
+  if (propId === 'patent_scroll_3d' || propId === 'book_open_3d') {
+    return (
+      <group position={p} rotation={[0.25, Math.sin(t * 1.1) * 0.3, 0]} scale={sc}>
+        <mesh castShadow><boxGeometry args={[0.84, 0.64, 0.12]} /><meshStandardMaterial color={propId === 'patent_scroll_3d' ? '#FEF3C7' : '#1E3A8A'} roughness={0.55} /></mesh>
+        <mesh position={[0, 0, 0.07]}><boxGeometry args={[0.72, 0.52, 0.04]} /><meshStandardMaterial color="#F8FAFC" roughness={0.7} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'espresso_beans_3d') {
+    return (
+      <group position={p} rotation={[0, t * 0.6, 0]} scale={sc}>
+        {[[-0.2, -0.05, 0], [0.22, 0.08, 0.08], [0, 0.22, -0.08]].map(([bx, by, bz], i) => (
+          <mesh key={i} position={[bx, by, bz]} rotation={[0.3 * i, 0.6 * i, 0]} scale={[1, 0.7, 1.35]} castShadow><sphereGeometry args={[0.2, 14, 12]} /><meshStandardMaterial color="#451A03" roughness={0.45} /></mesh>
+        ))}
+      </group>
+    );
+  }
+  if (propId === 'luxury_sports_car_3d') {
+    return (
+      <group position={p} rotation={[0.08, Math.sin(t * 0.9) * 0.3 + 0.4, 0]} scale={sc}>
+        <mesh castShadow><boxGeometry args={[1.15, 0.28, 0.56]} /><meshStandardMaterial color="#DC2626" metalness={0.65} roughness={0.18} /></mesh>
+        <mesh position={[-0.08, 0.22, 0]} castShadow><boxGeometry args={[0.58, 0.22, 0.48]} /><meshStandardMaterial color="#0F172A" metalness={0.8} roughness={0.1} /></mesh>
+        {[[-0.36, -0.14, 0.28], [0.36, -0.14, 0.28], [-0.36, -0.14, -0.28], [0.36, -0.14, -0.28]].map((wp, i) => (
+          <mesh key={i} position={wp} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.13, 0.13, 0.08, 16]} /><meshStandardMaterial color="#111827" roughness={0.6} /></mesh>
+        ))}
+      </group>
+    );
+  }
+  if (propId === 'private_jet_3d') {
+    return (
+      <group position={p} rotation={[0.08, t * 0.4 + 0.4, -0.08]} scale={sc}>
+        <mesh rotation={[0, 0, Math.PI / 2]} castShadow><capsuleGeometry args={[0.16, 0.85, 8, 14]} /><meshStandardMaterial color="#F8FAFC" roughness={0.22} metalness={0.35} /></mesh>
+        <mesh castShadow><boxGeometry args={[0.32, 0.05, 1.15]} /><meshStandardMaterial color="#E2E8F0" roughness={0.25} /></mesh>
+        <mesh position={[-0.45, 0.22, 0]} castShadow><boxGeometry args={[0.24, 0.34, 0.05]} /><meshStandardMaterial color="#0284C7" roughness={0.3} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'football_ball_3d') {
+    return (
+      <group position={p} rotation={[t * 1.4, t * 1.8, 0]} scale={sc}>
+        <mesh castShadow><sphereGeometry args={[0.40, 20, 18]} /><meshStandardMaterial color="#FFFFFF" roughness={0.38} /></mesh>
+        <mesh position={[0, 0, 0.37]}><sphereGeometry args={[0.12, 8, 8]} /><meshStandardMaterial color="#0F172A" /></mesh>
+        <mesh position={[0.34, 0.14, 0]}><sphereGeometry args={[0.12, 8, 8]} /><meshStandardMaterial color="#0F172A" /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'bank_vault_door_3d') {
+    return (
+      <group position={p} scale={sc}>
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.52, 0.52, 0.16, 26]} /><meshStandardMaterial color="#64748B" metalness={0.85} roughness={0.22} /></mesh>
+        <mesh position={[0, 0, 0.10]} rotation={[0, 0, t * 1.6]}><torusGeometry args={[0.26, 0.04, 8, 20]} /><meshStandardMaterial color="#FACC15" metalness={0.88} roughness={0.18} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'thought_cloud_3d') {
+    return (
+      <group position={p} scale={sc}>
+        {[[-0.25, 0, 0, 0.24], [0, 0.12, 0, 0.30], [0.25, 0, 0, 0.24], [0, -0.06, 0.06, 0.22]].map(([cx, cy, cz, cr], i) => (
+          <mesh key={i} position={[cx, cy, cz]} castShadow><sphereGeometry args={[cr, 14, 12]} /><meshStandardMaterial color="#F8FAFC" transparent opacity={0.9} roughness={0.5} /></mesh>
+        ))}
+      </group>
+    );
+  }
+  if (propId === 'superhero_mask_3d') {
+    return (
+      <group position={p} rotation={[0, Math.sin(t * 1.4) * 0.25, 0]} scale={sc}>
+        <mesh castShadow><sphereGeometry args={[0.42, 18, 16]} /><meshStandardMaterial color="#DC2626" roughness={0.4} /></mesh>
+        <mesh position={[-0.14, 0.04, 0.38]} rotation={[0, 0, 0.2]}><boxGeometry args={[0.16, 0.10, 0.04]} /><meshStandardMaterial color="#FFFFFF" emissive="#E0F2FE" emissiveIntensity={0.4} /></mesh>
+        <mesh position={[0.14, 0.04, 0.38]} rotation={[0, 0, -0.2]}><boxGeometry args={[0.16, 0.10, 0.04]} /><meshStandardMaterial color="#FFFFFF" emissive="#E0F2FE" emissiveIntensity={0.4} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'ufo_saucer_3d') {
+    return (
+      <group position={p} rotation={[0.18, t * 1.6, 0]} scale={sc}>
+        <mesh scale={[1.6, 0.38, 1.6]} castShadow><sphereGeometry args={[0.38, 22, 14]} /><meshStandardMaterial color="#94A3B8" metalness={0.8} roughness={0.22} /></mesh>
+        <mesh position={[0, 0.16, 0]}><sphereGeometry args={[0.24, 16, 12]} /><meshStandardMaterial color="#38BDF8" emissive="#22D3EE" emissiveIntensity={1.2} transparent opacity={0.75} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'red_alarm_siren_3d') {
+    const glow = 1.2 + Math.abs(Math.sin(t * 12)) * 2.2;
+    return (
+      <group position={p} scale={sc}>
+        <mesh position={[0, -0.22, 0]} castShadow><cylinderGeometry args={[0.32, 0.38, 0.16, 18]} /><meshStandardMaterial color="#1E293B" /></mesh>
+        <mesh position={[0, 0.05, 0]}><capsuleGeometry args={[0.22, 0.24, 8, 14]} /><meshStandardMaterial color="#EF4444" emissive="#DC2626" emissiveIntensity={glow} /></mesh>
+        <pointLight position={[0, 0.15, 0]} color="#EF4444" intensity={glow * 1.4} distance={5} />
+      </group>
+    );
+  }
+  if (propId === 'diamond_gem_3d') {
+    return (
+      <group position={p} rotation={[0.15, t * 1.2, 0]} scale={sc}>
+        <mesh position={[0, 0.12, 0]} castShadow><coneGeometry args={[0.38, 0.32, 8]} /><meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={0.65} metalness={0.25} roughness={0.08} /></mesh>
+        <mesh position={[0, -0.18, 0]} rotation={[Math.PI, 0, 0]} castShadow><coneGeometry args={[0.38, 0.42, 8]} /><meshStandardMaterial color="#0EA5E9" emissive="#0369A1" emissiveIntensity={0.5} metalness={0.25} roughness={0.08} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'crown_gold_3d') {
+    return (
+      <group position={p} rotation={[0.15, t * 0.9, 0]} scale={sc}>
+        <mesh castShadow><cylinderGeometry args={[0.42, 0.34, 0.28, 16]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.16} /></mesh>
+        {[0, 1, 2, 3, 4].map((i) => {
+          const ang = (i / 5) * Math.PI * 2;
+          return <mesh key={i} position={[Math.cos(ang) * 0.34, 0.24, Math.sin(ang) * 0.34]}><coneGeometry args={[0.09, 0.24, 6]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.16} /></mesh>;
+        })}
+      </group>
+    );
+  }
+  if (propId === 'microscope_3d' || propId === 'telescope_3d') {
+    return (
+      <group position={p} rotation={[0.1, Math.sin(t * 0.8) * 0.25, 0]} scale={sc}>
+        <mesh position={[0, -0.35, 0]} castShadow><boxGeometry args={[0.48, 0.14, 0.48]} /><meshStandardMaterial color="#334155" /></mesh>
+        <mesh position={[0, 0.08, 0]} rotation={[0.38, 0, 0]} castShadow><cylinderGeometry args={[0.12, 0.16, 0.78, 14]} /><meshStandardMaterial color="#FACC15" metalness={0.78} roughness={0.25} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'volcano_3d' || propId === 'pyramid_3d') {
+    return (
+      <group position={p} rotation={[0.15, t * 0.4, 0]} scale={sc}>
+        <mesh castShadow><coneGeometry args={[0.56, 0.78, propId === 'pyramid_3d' ? 4 : 16]} /><meshStandardMaterial color={propId === 'pyramid_3d' ? '#EAB308' : '#57534E'} roughness={0.75} /></mesh>
+        {propId === 'volcano_3d' ? <mesh position={[0, 0.36, 0]}><sphereGeometry args={[0.14, 10, 10]} /><meshStandardMaterial color="#F97316" emissive="#EF4444" emissiveIntensity={2.0} /></mesh> : null}
+      </group>
+    );
+  }
+  if (propId === 'ship_sailing_3d') {
+    return (
+      <group position={p} rotation={[Math.sin(t * 2.2) * 0.08, 0.35, 0]} scale={sc}>
+        <mesh scale={[1.6, 0.55, 0.8]} castShadow><sphereGeometry args={[0.38, 14, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5]} /><meshStandardMaterial color="#78350F" roughness={0.75} /></mesh>
+        <mesh position={[0, 0.36, 0]} castShadow><cylinderGeometry args={[0.03, 0.03, 0.85, 8]} /><meshStandardMaterial color="#451A03" /></mesh>
+        <mesh position={[0.05, 0.44, 0]} castShadow><boxGeometry args={[0.04, 0.55, 0.52]} /><meshStandardMaterial color="#F8FAFC" roughness={0.7} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'key_gold_3d' || propId === 'lock_padlock_3d') {
+    return (
+      <group position={p} rotation={[0, t * 1.1, 0]} scale={sc}>
+        {propId === 'key_gold_3d' ? (
+          <>
+            <mesh position={[-0.25, 0, 0]}><torusGeometry args={[0.18, 0.05, 8, 18]} /><meshStandardMaterial color="#FACC15" metalness={0.88} roughness={0.2} /></mesh>
+            <mesh position={[0.16, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.045, 0.045, 0.56, 10]} /><meshStandardMaterial color="#FACC15" metalness={0.88} roughness={0.2} /></mesh>
+            <mesh position={[0.34, -0.09, 0]}><boxGeometry args={[0.16, 0.14, 0.04]} /><meshStandardMaterial color="#FACC15" metalness={0.88} roughness={0.2} /></mesh>
+          </>
+        ) : (
+          <>
+            <mesh position={[0, -0.14, 0]} castShadow><boxGeometry args={[0.56, 0.46, 0.24]} /><meshStandardMaterial color="#FACC15" metalness={0.8} roughness={0.25} /></mesh>
+            <mesh position={[0, 0.22, 0]}><torusGeometry args={[0.18, 0.045, 8, 20, Math.PI]} /><meshStandardMaterial color="#CBD5E1" metalness={0.85} roughness={0.2} /></mesh>
+          </>
+        )}
+      </group>
+    );
+  }
+  if (propId === 'battery_charging_3d') {
+    return (
+      <group position={p} rotation={[0, t * 0.6, 0]} scale={sc}>
+        <mesh castShadow><cylinderGeometry args={[0.28, 0.28, 0.72, 18]} /><meshStandardMaterial color="#22C55E" emissive="#16A34A" emissiveIntensity={0.8} roughness={0.28} /></mesh>
+        <mesh position={[0, 0.42, 0]}><cylinderGeometry args={[0.12, 0.12, 0.10, 12]} /><meshStandardMaterial color="#CBD5E1" metalness={0.8} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'hourglass_3d') {
+    return (
+      <group position={p} rotation={[0, t * 0.5, 0]} scale={sc}>
+        <mesh position={[0, 0.22, 0]} rotation={[Math.PI, 0, 0]} castShadow><coneGeometry args={[0.30, 0.44, 16]} /><meshStandardMaterial color="#BAE6FD" transparent opacity={0.55} roughness={0.1} /></mesh>
+        <mesh position={[0, -0.22, 0]} castShadow><coneGeometry args={[0.30, 0.44, 16]} /><meshStandardMaterial color="#FACC15" roughness={0.45} /></mesh>
+        <mesh position={[0, 0.45, 0]}><cylinderGeometry args={[0.34, 0.34, 0.06, 18]} /><meshStandardMaterial color="#D97706" metalness={0.75} /></mesh>
+        <mesh position={[0, -0.45, 0]}><cylinderGeometry args={[0.34, 0.34, 0.06, 18]} /><meshStandardMaterial color="#D97706" metalness={0.75} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'sword_medieval_3d') {
+    return (
+      <group position={p} rotation={[0, t * 0.9, -0.35]} scale={sc}>
+        <mesh position={[0, 0.22, 0]} castShadow><boxGeometry args={[0.14, 0.85, 0.05]} /><meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.15} /></mesh>
+        <mesh position={[0, -0.22, 0]} castShadow><boxGeometry args={[0.42, 0.08, 0.10]} /><meshStandardMaterial color="#FACC15" metalness={0.85} /></mesh>
+        <mesh position={[0, -0.38, 0]}><cylinderGeometry args={[0.045, 0.05, 0.26, 10]} /><meshStandardMaterial color="#78350F" /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'camera_cinema_3d') {
+    return (
+      <group position={p} rotation={[0.1, Math.sin(t) * 0.35, 0]} scale={sc}>
+        <mesh castShadow><boxGeometry args={[0.62, 0.42, 0.38]} /><meshStandardMaterial color="#1E293B" roughness={0.35} /></mesh>
+        <mesh position={[0.42, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.16, 0.12, 0.26, 14]} /><meshStandardMaterial color="#38BDF8" metalness={0.7} roughness={0.15} /></mesh>
+      </group>
+    );
+  }
+  if (propId === 'gift_box_3d') {
+    return (
+      <group position={p} rotation={[0.15, t * 0.85, 0]} scale={sc}>
+        <mesh castShadow><boxGeometry args={[0.64, 0.60, 0.64]} /><meshStandardMaterial color="#EC4899" roughness={0.45} /></mesh>
+        <mesh><boxGeometry args={[0.68, 0.16, 0.68]} /><meshStandardMaterial color="#FACC15" metalness={0.5} /></mesh>
+        <mesh><boxGeometry args={[0.16, 0.64, 0.68]} /><meshStandardMaterial color="#FACC15" metalness={0.5} /></mesh>
       </group>
     );
   }
 
-  if (propId === 'whale_3d') {
-    return (
-      <group position={[position[0], position[1] + bob, position[2]]} rotation={[0, Math.sin(t * 0.9) * 0.25, 0]} scale={sc}>
-        <mesh scale={[1.55, 0.85, 0.9]} castShadow>
-          <sphereGeometry args={[0.42, 18, 16]} />
-          <meshStandardMaterial color="#0284C7" roughness={0.35} />
-        </mesh>
-        <mesh position={[0, -0.16, 0]} scale={[1.35, 0.45, 0.78]}>
-          <sphereGeometry args={[0.38, 14, 12]} />
-          <meshStandardMaterial color="#E0F2FE" roughness={0.45} />
-        </mesh>
-        <mesh position={[-0.78, 0.08 + Math.sin(t * 4) * 0.08, 0]} rotation={[0, 0, 0.4]} castShadow>
-          <boxGeometry args={[0.35, 0.06, 0.52]} />
-          <meshStandardMaterial color="#0369A1" roughness={0.35} />
-        </mesh>
-      </group>
-    );
-  }
-
-  if (propId === 'trophy_gold_3d') {
-    return (
-      <group position={[position[0], position[1] + bob, position[2]]} rotation={[0, t * 0.8, 0]} scale={sc}>
-        <mesh position={[0, -0.38, 0]} castShadow>
-          <boxGeometry args={[0.42, 0.16, 0.42]} />
-          <meshStandardMaterial color="#1E293B" roughness={0.45} />
-        </mesh>
-        <mesh position={[0, -0.16, 0]} castShadow>
-          <cylinderGeometry args={[0.08, 0.14, 0.28, 14]} />
-          <meshStandardMaterial color="#FACC15" metalness={0.88} roughness={0.18} />
-        </mesh>
-        <mesh position={[0, 0.20, 0]} castShadow>
-          <cylinderGeometry args={[0.32, 0.16, 0.46, 18]} />
-          <meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.16} emissive="#CA8A04" emissiveIntensity={0.25} />
-        </mesh>
-      </group>
-    );
-  }
-
-  // rocket_3d (varsayılan son built-in)
+  // fire_flame_3d ve genel fallback
   return (
-    <group position={[position[0], position[1] + bob * 1.4, position[2]]} rotation={[0, t * 0.7, -0.12]} scale={sc}>
-      <mesh castShadow>
-        <capsuleGeometry args={[0.20, 0.52, 8, 16]} />
-        <meshStandardMaterial color="#F8FAFC" roughness={0.25} metalness={0.25} />
-      </mesh>
-      <mesh position={[0, 0.42, 0]} castShadow>
-        <coneGeometry args={[0.21, 0.34, 16]} />
-        <meshStandardMaterial color="#EF4444" roughness={0.32} />
-      </mesh>
-      <mesh position={[0, 0.08, 0.19]}>
-        <sphereGeometry args={[0.09, 12, 12]} />
-        <meshStandardMaterial color="#38BDF8" emissive="#0284C7" emissiveIntensity={0.8} roughness={0.15} />
-      </mesh>
-      <mesh position={[0, -0.52, 0]} scale={[1, 1 + Math.sin(t * 24) * 0.18, 1]}>
-        <coneGeometry args={[0.14, 0.38, 12]} />
-        <meshStandardMaterial color="#F97316" emissive="#FACC15" emissiveIntensity={2.2} />
-      </mesh>
+    <group position={p} scale={[sc, sc * (1 + Math.sin(t * 14) * 0.12), sc]}>
+      <mesh castShadow><coneGeometry args={[0.34, 0.78, 16]} /><meshStandardMaterial color="#F97316" emissive="#EA580C" emissiveIntensity={1.6} /></mesh>
+      <mesh position={[0, -0.06, 0.05]}><coneGeometry args={[0.20, 0.52, 12]} /><meshStandardMaterial color="#FACC15" emissive="#FDE047" emissiveIntensity={2.2} /></mesh>
+      <pointLight position={[0, 0.1, 0.35]} color="#FB923C" intensity={2.0} distance={4} />
     </group>
   );
 };

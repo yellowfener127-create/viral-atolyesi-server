@@ -236,11 +236,38 @@ async function getVertexAuth(saPathOverride) {
 
 const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(ms) || 0)));
 const DEAD_GEMINI_KEYS = new Set();
+const MODEL_COOLDOWN_UNTIL = new Map();
+const MODEL_COOLDOWN_MS = 180000; // 3 dakika soğutma (503/timeout veren model sonraki sahnelerde bekletmez)
 
-async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, keyOffset = 0, timeoutMs = 45000 }) {
-  const candidates = Array.isArray(models) && models.length
+function prioritizeAvailableModels(candidates) {
+  const now = Date.now();
+  const active = [];
+  const cooling = [];
+  for (const m of candidates) {
+    const until = MODEL_COOLDOWN_UNTIL.get(m) || 0;
+    if (until > now) cooling.push({ model: m, until });
+    else active.push(m);
+  }
+  cooling.sort((a, b) => a.until - b.until);
+  return active.concat(cooling.map((c) => c.model));
+}
+
+function markModelCooldown(modelId, reason) {
+  const until = Date.now() + MODEL_COOLDOWN_MS;
+  MODEL_COOLDOWN_UNTIL.set(modelId, until);
+  console.warn(`[autonomous-2d] ${modelId} ${reason} -> 3 dk soğutmaya alındı (sonraki sahneler direkt çalışan modele geçer).`);
+}
+
+function resetModelCooldowns() {
+  MODEL_COOLDOWN_UNTIL.clear();
+  DEAD_GEMINI_KEYS.clear();
+}
+
+async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, keyOffset = 0, timeoutMs = 28000 }) {
+  const rawCandidates = Array.isArray(models) && models.length
     ? models
-    : ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
+    : ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+  const candidates = prioritizeAvailableModels(rawCandidates);
   const vertexAuth = await getVertexAuth().catch(() => null);
   const keyPool = []
     .concat(Array.isArray(apiKeys) ? apiKeys : [])
@@ -259,6 +286,7 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
   const offset = keysToTry.length > 1 ? (Math.abs(Number(keyOffset) || 0) % keysToTry.length) : 0;
 
   for (const modelId of candidates) {
+    let sawTransientFailOnModel = false;
     const genCfg = { maxOutputTokens: Math.max(24576, Number(maxOutputTokens) || 24576), temperature };
     if (/3\.8-flash|3\.6-flash|3\.1-pro|3-flash|2\.5-pro|2\.5-flash/i.test(modelId)) {
       genCfg.thinkingConfig = { thinkingBudget: 4096 };
@@ -312,10 +340,11 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
               break;
             }
             if (res.status === 429 || res.status === 503) {
+              if (res.status === 503) sawTransientFailOnModel = true;
               const retryMatch = rawText.match(/retry in\s+(\d+(?:\.\d+)?)\s*s/i);
               const suggestedMs = retryMatch ? Math.min(22000, Math.ceil(Number(retryMatch[1]) * 1000) + 500) : 0;
               if (attempt < maxAttempts) {
-                const waitMs = suggestedMs || (res.status === 429 ? 10000 : 5000);
+                const waitMs = suggestedMs || (res.status === 429 ? 10000 : 3000);
                 console.log(`[autonomous-2d] Ücretsiz API hız limiti/yoğunluk (${res.status}) [${keyTag}] -> ${Math.round(waitMs / 1000)} sn bekleniyor...`);
                 await sleepMs(waitMs);
                 continue;
@@ -333,12 +362,17 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
             lastErr = `${modelId} [${keyTag}] returned empty text`;
             break;
           }
+          MODEL_COOLDOWN_UNTIL.delete(modelId);
           return { text, model: modelId };
         } catch (err) {
+          sawTransientFailOnModel = sawTransientFailOnModel || /timeout|aborted|503|unavailable/i.test(String(err && (err.name || err.message) || err));
           lastErr = `${modelId} [${keyTag}]: ${String(err && err.message || err).slice(0, 180)}`;
           console.warn(`[autonomous-2d] ${lastErr}`);
         }
       }
+    }
+    if (sawTransientFailOnModel) {
+      markModelCooldown(modelId, 'HTTP 503/timeout');
     }
   }
   throw new Error(`Gemini çağrısı başarısız: ${lastErr}`);
@@ -464,7 +498,7 @@ async function planStoryCastAndSets({ topic, fact = '', timedScenes = [], apiKey
     temperature: 0.4,
     apiKey,
     apiKeys,
-    models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']
+    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
   });
 
   const parsed = JSON.parse(stripCodeFences(res.text));
@@ -758,7 +792,7 @@ async function runVertexVisionQa(keyframes, opts = {}) {
     temperature: 0.2,
     apiKey: opts.apiKey || '',
     apiKeys: opts.apiKeys || null,
-    models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']
+    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
   });
 
   const parsed = JSON.parse(stripCodeFences(text));
@@ -1160,6 +1194,9 @@ module.exports = {
   recordVideoVisualFingerprint,
   findVertexServiceAccountPath,
   callGeminiModel,
+  resetModelCooldowns,
+  prioritizeAvailableModels,
+  markModelCooldown,
   stripCodeFences,
   validateSceneSnippetSafety,
   assembleGeneratedSceneSlot,

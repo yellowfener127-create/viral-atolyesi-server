@@ -741,6 +741,7 @@
     <button class="nav-btn" data-page="voice" onclick="showPage('voice')">Ses</button>
     <button class="nav-btn" data-page="doc" onclick="showPage('doc')">Belgesel</button>
     <button class="nav-btn" data-page="accounts" onclick="showPage('accounts')">Hesaplar / Kanallar</button>
+    <button class="nav-btn" data-page="world3d" onclick="showPage('world3d')">3D Kütüphane</button>
     <button class="nav-btn" data-page="tools" onclick="showPage('tools')">Araçlar</button>
   </div>
 </aside>
@@ -1464,6 +1465,15 @@
           <button type="button" class="tool-btn tf-btn-soft" id="v2ClaimsCheckBtn" onclick="runStudioClaimsCheck()" style="width:auto;padding:6px 12px;font-size:12px">Doğruluk uyarıları</button>
         </div>
         <div class="tool-result" id="v2ClaimsWarnBox" style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);font-size:12px;color:#fde68a;white-space:pre-wrap"></div>
+        <div style="margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid rgba(56,189,248,0.28);background:rgba(15,23,42,0.55)">
+          <label for="reelCameraPrompt" style="display:block;font-size:12px;font-weight:700;color:#e0f2fe;margin-bottom:6px">🎥 3D Kamera Yönetmeni Notu <span style="font-weight:400;color:var(--muted)">(İsteğe bağlı — nerede yakınlaşsın, neyin içine dalsın?)</span></label>
+          <input class="tool-input" id="reelCameraPrompt" placeholder="Örn: Sahne 2'de başın/hedefin içine zoom yap, 4. sahnede üstten geniş açıya çekil..." autocomplete="off" />
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+            <button type="button" class="tf-mini-btn" onclick="applyReelCameraPreset('Opening wide sweep -> dive into the hero head/object -> macro close-up at climax -> heroic crane pull-back')">Zihne Dal &amp; Epik Final</button>
+            <button type="button" class="tf-mini-btn" onclick="applyReelCameraPreset('Low angle hero shot -> fast orbit 360 around key prop -> dramatic whip zoom on reveal')">360° Yörünge &amp; Hızlı Zoom</button>
+            <button type="button" class="tf-mini-btn" onclick="applyReelCameraPreset('Top-down overview -> smooth dolly push -> portal dive into next 3D world')">Dünya Portalı Geçişi</button>
+          </div>
+        </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
           <button class="tool-btn mcc-primary" type="button" id="reelQueueAddBtn" onclick="enqueueReelScenes('en')" style="flex:1;min-width:210px">Üret (İngilizce)</button>
           <button class="tool-btn tf-btn-soft" type="button" id="reelQueueAddTrBtn" onclick="enqueueReelScenes('tr')" style="flex:1;min-width:190px;border-color:rgba(16,185,129,0.55);color:#6ee7b7">Türkçe Üret</button>
@@ -1636,6 +1646,49 @@
     <div class="acc-card-msg" id="accYtAppMsg"></div>
   </section>
   <div class="acc-list" id="accList"></div>
+</div>
+</div>
+
+<div class="page" id="page-world3d">
+<div class="wrap">
+  <div class="tool-card" style="margin-bottom:14px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div>
+        <div class="tool-title" style="margin-bottom:4px">🧱 3D Dünya &amp; Obje Kütüphanesi (Tam Boyutlu 3D Oyun Motoru)</div>
+        <p class="page-hint" style="margin:0">Gemini sahneleri kurarken bu katalogdaki 3D dünyaları, animasyonlu objeleri, 10 hesap maskotunu, kamera hareketlerini ve özel/GLB modellerini kullanır.</p>
+      </div>
+      <button type="button" class="tool-btn tf-btn-soft" style="width:auto" onclick="loadWorld3DCatalog()">Yenile</button>
+    </div>
+    <div id="w3dSummaryPills" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"></div>
+  </div>
+
+  <div class="tool-card" style="margin-bottom:14px">
+    <div class="tool-title" style="margin-bottom:6px">✨ Yeni 3D Obje Üret &amp; Kütüphaneye Ekle</div>
+    <p class="page-hint" style="margin:0 0 10px 0">Katalogda olmayan bir 3D obje tarif et; ücretsiz Gemini API parametrik PBR blueprint’ini üretip kütüphaneye kalıcı olarak eklesin.</p>
+    <div style="display:grid;grid-template-columns:2fr 1fr auto;gap:8px;align-items:end">
+      <div>
+        <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px">3D Obje Tarifi</label>
+        <input class="tool-input" id="w3dNewPropPrompt" placeholder="Örn: Altın pervaneli retro masa saati, parlayan cam kum saati, neon mikrofon..." autocomplete="off" />
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px">İsteğe Bağlı ID / Ad</label>
+        <input class="tool-input" id="w3dNewPropId" placeholder="retro_clock_3d" autocomplete="off" />
+      </div>
+      <button type="button" class="tool-btn mcc-primary" id="w3dGenBtn" onclick="generateWorld3DBlueprint()" style="width:auto;padding:10px 16px">Üret &amp; Ekle</button>
+    </div>
+    <div class="tool-result" id="w3dGenMsg" style="display:none;margin-top:8px;font-size:12px"></div>
+  </div>
+
+  <div class="tool-card">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" id="w3dTabs">
+      <button type="button" class="mcc-tab active" data-w3d="worlds" onclick="showWorld3DTab('worlds')">Dünyalar</button>
+      <button type="button" class="mcc-tab" data-w3d="props" onclick="showWorld3DTab('props')">3D Objeler</button>
+      <button type="button" class="mcc-tab" data-w3d="mascots" onclick="showWorld3DTab('mascots')">10 Hesap Maskotu</button>
+      <button type="button" class="mcc-tab" data-w3d="camera" onclick="showWorld3DTab('camera')">Kamera &amp; Portal</button>
+      <button type="button" class="mcc-tab" data-w3d="custom" onclick="showWorld3DTab('custom')">Özel Blueprint &amp; .glb</button>
+    </div>
+    <div id="w3dTabBody" style="font-size:12px;color:var(--muted)">Yükleniyor...</div>
+  </div>
 </div>
 </div>
 
@@ -3265,6 +3318,7 @@ function showPage(page) {
     voice: ['Ses', 'Aralığa ses kartı.'],
     doc: ['Belgesel', 'Konu, ses, kayıt.'],
     accounts: ['Hesaplar / Kanallar', 'Sosyal medya bağlantıları.'],
+    world3d: ['3D Kütüphane', '25 dünya, 60 obje, 10 maskot, kamera & özel blueprint.'],
     tools: ['Araçlar', 'Render ve önizleme.']
   };
   const pair = names[page] || [page, ''];
@@ -3278,6 +3332,7 @@ function showPage(page) {
   if (page === 'reel') { showReelStep(reelStep); loadBrandVoices(); }
   if (page === 'voice') refreshVoiceElevenStatus();
   if (page === 'accounts') loadSocialAccounts();
+  if (page === 'world3d') loadWorld3DCatalog();
 }
 
 const WIKI_PICKS = [
@@ -4365,6 +4420,7 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           channel: item.channel,
           niche_id: item.dailyFactChannel || "",
           target_account: item.targetAccount || "",
+          camera_prompt: item.cameraPrompt || "",
           allow_variable_scenes: Array.isArray(item.scenes) && item.scenes.length > 5,
           voice_id: "",
           brand_voice: item.channel,
@@ -11918,6 +11974,7 @@ async function enqueueReelScenes(forceLang) {
     fallbackHook: String((document.getElementById("reelFrameHook") || {}).value || "").trim(),
     fallbackCaption: String((document.getElementById("reelFrameCaption") || {}).value || "").trim(),
     renderMode: selectedRenderMode,
+    cameraPrompt: String((document.getElementById("reelCameraPrompt") || {}).value || "").trim(),
     storyboard: matchedStoryboard,
     voiceTempoPlan: matchedVoiceTempoPlan,
     dailyFactId: dailyFactId,
@@ -12075,6 +12132,7 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           channel: item.channel,
           niche_id: item.dailyFactChannel || "",
           target_account: item.targetAccount || "",
+          camera_prompt: item.cameraPrompt || "",
           allow_variable_scenes: Array.isArray(item.scenes) && item.scenes.length > 5,
           voice_id: "",
           brand_voice: item.channel,
@@ -13468,6 +13526,185 @@ async function openSocialAnalytics(key, platform, forceRefresh) {
     }
   } finally {
     if (refreshBtn) refreshBtn.disabled = false;
+  }
+}
+
+function applyReelCameraPreset(txt) {
+  const inp = document.getElementById("reelCameraPrompt");
+  if (!inp) return;
+  inp.value = String(txt || "");
+  inp.focus();
+}
+
+let w3dCatalogCache = null;
+let w3dActiveTab = "worlds";
+
+function showWorld3DTab(tab) {
+  w3dActiveTab = String(tab || "worlds");
+  document.querySelectorAll("#w3dTabs .mcc-tab").forEach((b) => {
+    b.classList.toggle("active", b.getAttribute("data-w3d") === w3dActiveTab);
+  });
+  renderWorld3DCatalog();
+}
+
+async function loadWorld3DCatalog() {
+  const body = document.getElementById("w3dTabBody");
+  if (body && !w3dCatalogCache) body.textContent = "3D kütüphane yükleniyor...";
+  try {
+    const res = await fetch(LOCAL_API + "/api/world3d/catalog");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || ("HTTP " + res.status));
+    w3dCatalogCache = data;
+    renderWorld3DCatalog();
+  } catch (e) {
+    if (body) body.innerHTML = "<div class=\"acc-an-notice err\"><span>3D Kütüphane alınamadı: " + accEsc((e && e.message) ? e.message : String(e)) + "</span></div>";
+  }
+}
+
+function renderWorld3DCatalog() {
+  const pillsEl = document.getElementById("w3dSummaryPills");
+  const bodyEl = document.getElementById("w3dTabBody");
+  const d = w3dCatalogCache;
+  if (!d) return;
+  const worlds = Array.isArray(d.worlds) ? d.worlds : [];
+  const props = Array.isArray(d.props) ? d.props : [];
+  const mascots = Array.isArray(d.mascots) ? d.mascots : [];
+  const cams = Array.isArray(d.cameraMoves) ? d.cameraMoves : [];
+  const portals = Array.isArray(d.portalTransitions) ? d.portalTransitions : [];
+  const customs = Array.isArray(d.savedBlueprints) ? d.savedBlueprints : [];
+  const glbs = Array.isArray(d.glbModels) ? d.glbModels : [];
+
+  if (pillsEl) {
+    pillsEl.innerHTML = [
+      "🌍 " + worlds.length + " 3D Dünya",
+      "🪑 " + props.length + " Animasyonlu Obje",
+      "🎭 " + mascots.length + " Hesap Maskotu",
+      "🎥 " + cams.length + " Kamera · " + portals.length + " Portal",
+      "🧩 " + customs.length + " Özel Blueprint · " + glbs.length + " .glb"
+    ].map((lbl) => "<span class=\"pill\" style=\"background:rgba(16,185,129,0.12);border-color:rgba(16,185,129,0.35);color:#a7f3d0\">" + accEsc(lbl) + "</span>").join("");
+  }
+  if (!bodyEl) return;
+
+  const gridStyle = "display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px";
+  const cardStyle = "padding:11px;border-radius:10px;border:1px solid rgba(148,163,184,0.2);background:rgba(15,23,42,0.55)";
+
+  if (w3dActiveTab === "worlds") {
+    bodyEl.innerHTML = "<div style=\"" + gridStyle + "\">" + worlds.map((w) => {
+      const p = w.palette || {};
+      const swatches = [p.skyTop, p.floor, p.accent].filter(Boolean).map((c) => "<span style=\"display:inline-block;width:12px;height:12px;border-radius:3px;background:" + accEsc(c) + ";border:1px solid rgba(255,255,255,0.25)\"></span>").join("");
+      return "<div style=\"" + cardStyle + "\">"
+        + "<div style=\"display:flex;justify-content:space-between;align-items:center;gap:6px\"><strong style=\"color:#f8fafc\">" + accEsc(w.label || w.id) + "</strong><span>" + swatches + "</span></div>"
+        + "<div style=\"font-size:11px;color:#38bdf8;margin:3px 0\"><code>" + accEsc(w.id) + "</code> · " + accEsc(w.mood || "") + "</div>"
+        + "<div style=\"font-size:11px;color:#94a3b8;line-height:1.4\">" + accEsc(w.desc || "") + "</div>"
+        + (Array.isArray(w.tags) ? "<div style=\"margin-top:6px;font-size:10px;color:#6ee7b7\">#" + accEsc(w.tags.slice(0, 5).join(" #")) + "</div>" : "")
+        + "</div>";
+    }).join("") + "</div>";
+    return;
+  }
+
+  if (w3dActiveTab === "props") {
+    bodyEl.innerHTML = "<div style=\"" + gridStyle + "\">" + props.map((pr) => {
+      return "<div style=\"" + cardStyle + "\">"
+        + "<div style=\"display:flex;justify-content:space-between;gap:6px\"><strong style=\"color:#f8fafc\">" + accEsc(pr.label || pr.id) + "</strong><span style=\"font-size:10px;color:#a7f3d0;padding:1px 6px;border-radius:6px;background:rgba(16,185,129,0.14)\">" + accEsc(pr.category || "prop") + "</span></div>"
+        + "<div style=\"font-size:11px;color:#38bdf8;margin:3px 0\"><code>" + accEsc(pr.id) + "</code> · " + accEsc(pr.motion || "idle") + "</div>"
+        + (Array.isArray(pr.tags) ? "<div style=\"font-size:11px;color:#94a3b8\">" + accEsc(pr.tags.join(", ")) + "</div>" : "")
+        + "</div>";
+    }).join("") + "</div>";
+    return;
+  }
+
+  if (w3dActiveTab === "mascots") {
+    bodyEl.innerHTML = "<div style=\"" + gridStyle + "\">" + mascots.map((m) => {
+      return "<div style=\"" + cardStyle + "\">"
+        + "<div style=\"display:flex;justify-content:space-between;align-items:center;gap:6px\"><strong style=\"color:#f8fafc\">" + accEsc(m.account || "") + " · " + accEsc(m.name || "") + "</strong><span style=\"display:inline-block;width:14px;height:14px;border-radius:4px;background:" + accEsc(m.accent || "#38bdf8") + "\"></span></div>"
+        + "<div style=\"font-size:11px;color:#38bdf8;margin:3px 0\">Niş: " + accEsc(m.niche || "") + " · " + accEsc(m.outfit || "") + "</div>"
+        + "<div style=\"font-size:11px;color:#94a3b8\">Aksesuar: " + accEsc(m.headgear || "none") + " / " + accEsc(m.accessory || "none") + " · Kişilik: " + accEsc(m.personality || "") + "</div>"
+        + "</div>";
+    }).join("") + "</div>";
+    return;
+  }
+
+  if (w3dActiveTab === "camera") {
+    bodyEl.innerHTML = "<div style=\"margin-bottom:10px;font-weight:700;color:#e2e8f0\">Kamera Hareketleri (" + cams.length + ")</div>"
+      + "<div style=\"display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px\">"
+      + cams.map((c) => "<span class=\"pill\" style=\"background:rgba(56,189,248,0.12);border-color:rgba(56,189,248,0.3);color:#bae6fd\">" + accEsc(c) + "</span>").join("")
+      + "</div>"
+      + "<div style=\"margin-bottom:10px;font-weight:700;color:#e2e8f0\">Sahne / Dünya Portal Geçişleri (" + portals.length + ")</div>"
+      + "<div style=\"display:flex;flex-wrap:wrap;gap:6px\">"
+      + portals.map((pt) => "<span class=\"pill\" style=\"background:rgba(168,85,247,0.14);border-color:rgba(168,85,247,0.35);color:#e9d5ff\">" + accEsc(pt) + "</span>").join("")
+      + "</div>";
+    return;
+  }
+
+  let html = "<div style=\"margin-bottom:12px;padding:10px;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);color:#bae6fd\">"
+    + "Harici Blender/Tripo/Meshy <strong>.glb / .gltf</strong> modellerini buraya atabilirsin: <code>" + accEsc(d.modelsFolder || "public/assets/3d/models") + "</code> (" + glbs.length + " dosya bulundu)"
+    + "</div>";
+  if (glbs.length) {
+    html += "<div style=\"margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px\">" + glbs.map((g) => "<span class=\"pill\">📦 " + accEsc(g.file || g.id) + "</span>").join("") + "</div>";
+  }
+  if (!customs.length) {
+    html += "<div style=\"color:#94a3b8\">Henüz özel Gemini 3D blueprint üretilmedi. Yukarıdaki formdan ilk 3D objeni üretebilirsin.</div>";
+  } else {
+    html += "<div style=\"" + gridStyle + "\">" + customs.map((bp) => {
+      const pid = String(bp.id || "");
+      const partsCount = Array.isArray(bp.parts) ? bp.parts.length : 0;
+      return "<div style=\"" + cardStyle + "\">"
+        + "<div style=\"display:flex;justify-content:space-between;align-items:center;gap:6px\"><strong style=\"color:#f8fafc\">" + accEsc(bp.label || pid) + "</strong>"
+        + "<button type=\"button\" class=\"tf-mini-btn\" style=\"color:#fca5a5;border-color:rgba(248,113,113,0.4)\" onclick=\"deleteWorld3DBlueprint('" + accEsc(pid) + "')\">Sil</button></div>"
+        + "<div style=\"font-size:11px;color:#38bdf8;margin:3px 0\"><code>" + accEsc(pid) + "</code> · " + partsCount + " parça · " + accEsc(bp.motion || "float") + "</div>"
+        + (bp.prompt ? "<div style=\"font-size:11px;color:#94a3b8\">" + accEsc(bp.prompt) + "</div>" : "")
+        + "</div>";
+    }).join("") + "</div>";
+  }
+  bodyEl.innerHTML = html;
+}
+
+async function generateWorld3DBlueprint() {
+  const promptEl = document.getElementById("w3dNewPropPrompt");
+  const idEl = document.getElementById("w3dNewPropId");
+  const btn = document.getElementById("w3dGenBtn");
+  const msgEl = document.getElementById("w3dGenMsg");
+  const prompt = String((promptEl || {}).value || "").trim();
+  const name = String((idEl || {}).value || "").trim();
+  if (!prompt) {
+    if (msgEl) { msgEl.style.display = "block"; msgEl.style.color = "#fca5a5"; msgEl.textContent = "Lütfen bir 3D obje tarifi yaz."; }
+    return;
+  }
+  if (btn) btn.disabled = true;
+  if (msgEl) { msgEl.style.display = "block"; msgEl.style.color = "#bae6fd"; msgEl.textContent = "Ücretsiz Gemini 3D blueprint üretiyor..."; }
+  try {
+    const keys = typeof geminiKeysInOrder === "function" ? geminiKeysInOrder() : [];
+    const res = await fetch(LOCAL_API + "/api/world3d/blueprints/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, name, gemini_api_key: keys[0] || "", gemini_api_keys: keys })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.id) throw new Error(data.error || ("HTTP " + res.status));
+    if (msgEl) {
+      msgEl.style.color = "#6ee7b7";
+      msgEl.textContent = "✓ Oluşturuldu: " + (data.label || data.id) + " (" + (Array.isArray(data.parts) ? data.parts.length : 0) + " parça)";
+    }
+    if (promptEl) promptEl.value = "";
+    if (idEl) idEl.value = "";
+    await loadWorld3DCatalog();
+    showWorld3DTab("custom");
+  } catch (e) {
+    if (msgEl) { msgEl.style.color = "#fca5a5"; msgEl.textContent = "Hata: " + ((e && e.message) ? e.message : String(e)); }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function deleteWorld3DBlueprint(id) {
+  if (!id) return;
+  try {
+    const res = await fetch(LOCAL_API + "/api/world3d/blueprints/" + encodeURIComponent(id), { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || ("HTTP " + res.status));
+    await loadWorld3DCatalog();
+  } catch (e) {
+    alert("Silinemedi: " + ((e && e.message) ? e.message : String(e)));
   }
 }
 

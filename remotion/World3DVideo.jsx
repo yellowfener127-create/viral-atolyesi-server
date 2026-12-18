@@ -4,16 +4,8 @@ import { ThreeCanvas } from '@remotion/three';
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
 import { StylizedCharacter3D } from './world3d/StylizedCharacter3D.jsx';
 import { HeroProp3D } from './world3d/Props3DLibrary.jsx';
-import { World3DEnvironment } from './world3d/Worlds3DLibrary.jsx';
+import { World3DEnvironment, WORLD_BOUNDS_MAP } from './world3d/Worlds3DLibrary.jsx';
 import { CameraRig3D } from './world3d/CameraDirector3D.jsx';
-
-const WORLD_BOUNDS_MAP = {
-  office_boardroom_3d: { minX: -4.2, maxX: 4.2, minY: 0.45, maxY: 5.2, minZ: -1.5, maxZ: 8.5 },
-  cafe_interior_3d: { minX: -4.0, maxX: 4.0, minY: 0.45, maxY: 4.8, minZ: -1.2, maxZ: 8.2 },
-  brain_neural_tunnel_3d: { minX: -4.5, maxX: 4.5, minY: 0.35, maxY: 5.5, minZ: -2.5, maxZ: 9.0 },
-  stormy_skyline_3d: { minX: -4.8, maxX: 4.8, minY: 0.5, maxY: 6.5, minZ: -2.0, maxZ: 9.5 },
-  modern_studio_3d: { minX: -4.5, maxX: 4.5, minY: 0.45, maxY: 5.4, minZ: -1.5, maxZ: 8.8 }
-};
 
 function chunkWords3(words) {
   const arr = Array.isArray(words) ? words : [];

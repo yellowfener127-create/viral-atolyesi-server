@@ -1,7 +1,7 @@
 /**
  * 3D Oyun Motoru Varlık Kataloğu ve Özel Blok Blueprint Kayıt Sistemi.
- * Gemini'ye hazır 3D dünyaları, propları, 10 hesap maskotunu ve kamera hareketlerini tanıtır;
- * katalogda olmayan yeni objeler için Gemini'nin ürettiği blok tarifi şemalarını temizler ve saklar.
+ * 25 hazır 3D dünyayı, 60 hazır 3D objeyi, 10 hesap maskotunu, kamera hareketlerini
+ * ve kullanıcının `public/assets/3d/models/` klasörüne koyduğu harici `.glb` modellerini yönetir.
  */
 
 const fs = require('fs');
@@ -9,6 +9,7 @@ const path = require('path');
 
 const CATALOG_PATH = path.join(__dirname, 'assets', '3d', 'catalog.json');
 const BLUEPRINTS_DIR = path.join(__dirname, 'assets', '3d', 'blueprints');
+const MODELS_DIR = path.join(__dirname, 'public', 'assets', '3d', 'models');
 
 const VALID_PART_SHAPES = new Set(['roundedBox', 'box', 'sphere', 'cylinder', 'capsule', 'cone', 'torus']);
 const VALID_PART_ANIMS = new Set(['none', 'spin', 'bob', 'pulse', 'swing']);
@@ -16,7 +17,7 @@ const VALID_PART_ANIMS = new Set(['none', 'spin', 'bob', 'pulse', 'swing']);
 function getCatalog() {
   const raw = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
   return {
-    version: raw.version || '1.0.0',
+    version: raw.version || '2.0.0',
     style: raw.style || 'sculpted_stylized_3d',
     worlds: Array.isArray(raw.worlds) ? raw.worlds : [],
     props: Array.isArray(raw.props) ? raw.props : [],
@@ -64,10 +65,6 @@ function sanitizeBlueprintId(rawId) {
   return cleaned || 'custom_prop';
 }
 
-/**
- * Gemini'nin ürettiği özel 3D blok/obje JSON tarifini güvenli aralıklarla normalize eder.
- * Kırık/NaN/devasa mesh olasılığını tamamen ortadan kaldırır.
- */
 function sanitizeCustomBlueprint(spec) {
   if (!spec || typeof spec !== 'object') return null;
   const rawParts = Array.isArray(spec.parts) ? spec.parts : [];
@@ -82,7 +79,6 @@ function sanitizeCustomBlueprint(spec) {
       : (rawShape.toLowerCase() === 'roundedbox' ? 'roundedBox' : 'roundedBox');
     const rawAnim = String(p.anim || 'none').trim().toLowerCase();
     const anim = VALID_PART_ANIMS.has(rawAnim) ? rawAnim : 'none';
-
     const emissiveHex = p.emissive ? sanitizeHexColor(p.emissive, '#000000') : '';
 
     parts.push({
@@ -150,13 +146,42 @@ function loadCustomBlueprint(rawId, blueprintsDir = BLUEPRINTS_DIR) {
   }
 }
 
-function buildCatalogSummaryForPrompt(blueprintsDir = BLUEPRINTS_DIR) {
+function deleteCustomBlueprint(rawId, blueprintsDir = BLUEPRINTS_DIR) {
+  const id = sanitizeBlueprintId(rawId);
+  const target = path.join(blueprintsDir, `${id}.json`);
+  if (!fs.existsSync(target)) return false;
+  fs.unlinkSync(target);
+  return true;
+}
+
+function listGlbModels(modelsDir = MODELS_DIR) {
+  try {
+    if (!fs.existsSync(modelsDir)) return [];
+    return fs.readdirSync(modelsDir)
+      .filter((f) => /\.(glb|gltf)$/i.test(f))
+      .sort()
+      .map((f) => ({
+        id: sanitizeBlueprintId(path.basename(f, path.extname(f))),
+        file: f,
+        publicPath: `/assets/3d/models/${encodeURIComponent(f)}`,
+        bytes: fs.statSync(path.join(modelsDir, f)).size
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function buildCatalogSummaryForPrompt(options = {}) {
+  const blueprintsDir = typeof options === 'string' ? options : (options.blueprintsDir || BLUEPRINTS_DIR);
+  const modelsDir = (options && options.modelsDir) || MODELS_DIR;
   const cat = getCatalog();
   const saved = listSavedBlueprints(blueprintsDir);
+  const glbModels = listGlbModels(modelsDir);
   return {
     worlds: cat.worlds.map((w) => ({ id: w.id, name: w.name, niches: w.niches })),
     props: cat.props.map((p) => `${p.id} (${p.name})`),
     savedCustomBlueprints: saved.map((b) => `${b.id} (${b.name})`),
+    glbModels: glbModels.map((g) => `${g.id} (${g.file})`),
     cameraMoves: cat.cameraMoves.map((c) => `${c.id}: ${c.description}`),
     portalTransitions: cat.portalTransitions.map((p) => `${p.id}: ${p.description}`)
   };
@@ -165,6 +190,7 @@ function buildCatalogSummaryForPrompt(blueprintsDir = BLUEPRINTS_DIR) {
 module.exports = {
   CATALOG_PATH,
   BLUEPRINTS_DIR,
+  MODELS_DIR,
   VALID_PART_SHAPES,
   VALID_PART_ANIMS,
   getCatalog,
@@ -174,5 +200,7 @@ module.exports = {
   listSavedBlueprints,
   saveCustomBlueprint,
   loadCustomBlueprint,
+  deleteCustomBlueprint,
+  listGlbModels,
   buildCatalogSummaryForPrompt
 };

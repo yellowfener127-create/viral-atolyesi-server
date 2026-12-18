@@ -48,6 +48,8 @@ const publishQueue = require('./publish-queue');
 const profileCover = require('./profile-cover');
 const socialAccounts = require('./social-accounts');
 const socialAnalytics = require('./social-analytics');
+const world3dCatalog = require('./world3d-catalog');
+const world3dDirector = require('./world3d-director');
 const wikiPages = require('./wikipedia-page');
 const historyPages = require('./history-page');
 const historyCrawl = require('./history-crawl');
@@ -2249,6 +2251,56 @@ app.post('/api/social-accounts/:key/analytics', async (req, res) => {
   }
 });
 
+app.get('/api/world3d/catalog', (req, res) => {
+  try {
+    const cat = world3dCatalog.getCatalog();
+    return res.json({
+      ok: true,
+      version: cat.version,
+      style: cat.style,
+      worlds: cat.worlds,
+      props: cat.props,
+      cameraMoves: cat.cameraMoves,
+      portalTransitions: cat.portalTransitions,
+      savedBlueprints: world3dCatalog.listSavedBlueprints(),
+      glbModels: world3dCatalog.listGlbModels(),
+      mascots: world3dDirector.ACCOUNT_MASCOT_LIST,
+      modelsFolder: world3dCatalog.MODELS_DIR
+    });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
+app.post('/api/world3d/blueprints/generate', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const prompt = String(body.prompt || '').trim();
+    if (!prompt) return res.status(400).json({ ok: false, error: '3D obje tarifi yazmalısın.' });
+    const geminiKey = resolveGeminiKey(body.gemini_api_key || body.api_key || '');
+    const geminiKeys = Array.isArray(body.gemini_api_keys) ? body.gemini_api_keys : [];
+    const created = await world3dDirector.generateSingleCustomBlueprint({
+      prompt,
+      name: String(body.name || '').trim(),
+      apiKey: geminiKey,
+      apiKeys: geminiKeys
+    });
+    return res.json(created);
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
+app.delete('/api/world3d/blueprints/:id', (req, res) => {
+  try {
+    const deleted = world3dCatalog.deleteCustomBlueprint(req.params.id);
+    if (!deleted) return res.status(404).json({ ok: false, error: 'Blueprint bulunamadı.' });
+    return res.json({ ok: true, id: req.params.id });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: (e && e.message) ? e.message : String(e) });
+  }
+});
+
 app.get('/mix-file', (req, res) => {
   const name = path.basename(String(req.query.name || ''));
   if (!name || !/\.(mp4|mov|webm|mkv|m4v)$/i.test(name)) {
@@ -3425,6 +3477,7 @@ app.post('/documentary', async (req, res) => {
       nicheId: String(req.body?.niche_id || req.body?.nicheId || (targetAccountObj && targetAccountObj.nicheId) || '').trim(),
       targetAccount: targetAccountObj ? targetAccountObj.key : targetAccountRaw,
       channelRecLabel: targetAccountObj ? targetAccountObj.name : undefined,
+      cameraPrompt: String(req.body?.camera_prompt || req.body?.cameraPrompt || '').trim(),
       allowVariableScenes: req.body?.allow_variable_scenes === true || (Array.isArray(scriptScenes) && scriptScenes.length > 5) || undefined,
       storyText,
       scriptScenes,

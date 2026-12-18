@@ -190,12 +190,25 @@ function geminiFailText(err) {
   return 'Gemini bağlantısı koptu. Tekrar dene.';
 }
 
+const DOC_MODEL_COOLDOWN_UNTIL = new Map();
+const DOC_MODEL_COOLDOWN_MS = 180000;
+
 function geminiCandidates() {
-  return [...new Set(
-    ['gemini-3.5-flash-lite', geminiModel(), 'gemini-3.6-flash', 'gemini-3.8-flash']
+  const base = [...new Set(
+    ['gemini-3-flash-preview', 'gemini-3.6-flash', geminiModel(), 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
       .map((name) => String(name || '').trim())
       .filter(Boolean)
   )];
+  const now = Date.now();
+  const ready = [];
+  const cooling = [];
+  for (const m of base) {
+    const until = DOC_MODEL_COOLDOWN_UNTIL.get(m) || 0;
+    if (until > now) cooling.push({ m, until });
+    else ready.push(m);
+  }
+  cooling.sort((a, b) => a.until - b.until);
+  return ready.concat(cooling.map((x) => x.m));
 }
 
 function geminiIsDemand(status, message) {
@@ -1866,25 +1879,28 @@ async function askGeminiJson(apiKey, prompt, schema) {
       }
       if (thinking) generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
       try {
-        const res = await geminiFetch(key, { contents: [{ parts: [{ text: prompt }] }], generationConfig }, thinking ? 150000 : 90000, model);
+        const res = await geminiFetch(key, { contents: [{ parts: [{ text: prompt }] }], generationConfig }, thinking ? 65000 : 45000, model);
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           const detail = geminiErrorMessage(data);
           console.log(`[belgesel] gemini json model=${model} http=${res.status} ${detail}`);
           if (geminiIsQuota(res.status, detail)) throw new DocumentaryError(quotaMessage(JSON.stringify(data).slice(0, 500)), 429);
           if (res.status === 401 || res.status === 403) throw new DocumentaryError('Gemini API anahtarı geçersiz. Araçlar listesinden başka bir anahtar seç.', 401);
-          if (res.status === 404) break;
+          if (res.status === 404) {
+            DOC_MODEL_COOLDOWN_UNTIL.set(model, Date.now() + DOC_MODEL_COOLDOWN_MS);
+            break;
+          }
           if (res.status === 400 && (schemaOn || thinking)) {
             schemaOn = false;
             thinking = false;
             continue;
           }
-          lastError = new DocumentaryError(
-            geminiIsDemand(res.status, detail)
-              ? 'Gemini şu an meşgul. Birkaç saniye bekleyip yeniden üret.'
-              : `Gemini yanıt vermedi (${res.status}).`,
-            503
-          );
+          if (geminiIsDemand(res.status, detail)) {
+            DOC_MODEL_COOLDOWN_UNTIL.set(model, Date.now() + DOC_MODEL_COOLDOWN_MS);
+            lastError = new DocumentaryError('Gemini şu an meşgul. Birkaç saniye bekleyip yeniden üret.', 503);
+            break;
+          }
+          lastError = new DocumentaryError(`Gemini yanıt vermedi (${res.status}).`, 503);
           if (attempt === 0) {
             await new Promise((resolve) => setTimeout(resolve, 1200));
             continue;
@@ -1898,6 +1914,7 @@ async function askGeminiJson(apiKey, prompt, schema) {
           lastError = new DocumentaryError('Gemini JSON döndürmedi.');
           continue;
         }
+        DOC_MODEL_COOLDOWN_UNTIL.delete(model);
         if (model !== models[0]) console.log(`[belgesel] gemini json model=${model}`);
         return parsed;
       } catch (err) {
@@ -1909,11 +1926,11 @@ async function askGeminiJson(apiKey, prompt, schema) {
         const timedOut = err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(String(err.message || ''));
         console.log(`[belgesel] gemini json model=${model} ${geminiFailReason(err)}`);
         lastError = new DocumentaryError(geminiFailText(err), 503);
-        if (timedOut && thinking) {
-          thinking = false;
-          continue;
+        if (timedOut) {
+          DOC_MODEL_COOLDOWN_UNTIL.set(model, Date.now() + DOC_MODEL_COOLDOWN_MS);
+          break;
         }
-        if (!timedOut && attempt === 0) {
+        if (attempt === 0) {
           await new Promise((resolve) => setTimeout(resolve, 1200));
           continue;
         }

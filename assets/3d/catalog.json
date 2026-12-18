@@ -1,18 +1,53 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "style": "sculpted_stylized_3d",
   "worlds": [
+    {
+      "id": "ancient_arena_3d",
+      "name": "Ancient Arena & History Plaza 3D",
+      "niches": ["myths", "origins"],
+      "mood": "epic_sunlight",
+      "anchors": { "actorA": [-0.65, 0, 0.35], "actorB": [0.65, 0, 0.35], "heroProp": [0.6, 1.8, -0.3], "portalTarget": [0, 2.2, -1.5] },
+      "cameraBounds": { "minX": -4.6, "maxX": 4.6, "minY": 0.45, "maxY": 6.0, "minZ": -1.8, "maxZ": 9.2 }
+    },
+    {
+      "id": "great_wall_mountains_3d",
+      "name": "Great Wall & Misty Peaks 3D",
+      "niches": ["myths", "origins"],
+      "mood": "mountain_dawn",
+      "anchors": { "actorA": [-0.65, 0, 0.4], "actorB": [0.65, 0, 0.4], "heroProp": [0.6, 1.8, -0.3], "portalTarget": [0, 2.5, -2.5] },
+      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.5, "maxY": 6.5, "minZ": -2.0, "maxZ": 9.5 }
+    },
+    {
+      "id": "stormy_skyline_3d",
+      "name": "Stormy Rooftop Skyline 3D",
+      "niches": ["myths", "whatif", "origins"],
+      "mood": "thunderstorm_dramatic",
+      "anchors": { "actorA": [-0.65, 0, 0.45], "actorB": [0.65, 0, 0.45], "heroProp": [0.65, 1.7, -0.4], "portalTarget": [0.7, 2.2, -0.8] },
+      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.5, "maxY": 6.5, "minZ": -2.0, "maxZ": 9.5 }
+    },
+    {
+      "id": "science_lab_3d",
+      "name": "Modern Research Lab 3D",
+      "niches": ["myths", "therapy", "origins"],
+      "mood": "clean_laboratory",
+      "anchors": { "actorA": [-0.62, 0, 0.35], "actorB": [0.62, 0, 0.35], "heroProp": [0.55, 1.75, -0.25], "portalTarget": [0, 2.0, -1.6] },
+      "cameraBounds": { "minX": -4.2, "maxX": 4.2, "minY": 0.45, "maxY": 5.2, "minZ": -1.5, "maxZ": 8.5 }
+    },
+    {
+      "id": "museum_gallery_3d",
+      "name": "Grand Museum Exhibit Hall 3D",
+      "niches": ["myths", "origins"],
+      "mood": "gallery_spotlight",
+      "anchors": { "actorA": [-0.65, 0, 0.35], "actorB": [0.65, 0, 0.35], "heroProp": [0.0, 1.65, -0.4], "portalTarget": [0, 2.0, -1.5] },
+      "cameraBounds": { "minX": -4.4, "maxX": 4.4, "minY": 0.45, "maxY": 5.5, "minZ": -1.5, "maxZ": 8.8 }
+    },
     {
       "id": "office_boardroom_3d",
       "name": "Executive Office / Boardroom 3D",
       "niches": ["chaos", "whatif", "myths"],
       "mood": "crisp_daylight",
-      "anchors": {
-        "actorA": [-0.85, 0, 0.35],
-        "actorB": [0.85, 0, 0.35],
-        "heroProp": [0.0, 1.85, -0.25],
-        "portalTarget": [-0.85, 1.62, 0.35]
-      },
+      "anchors": { "actorA": [-0.62, 0, 0.35], "actorB": [0.62, 0, 0.35], "heroProp": [0.0, 1.85, -0.25], "portalTarget": [-0.62, 1.72, 0.35] },
       "cameraBounds": { "minX": -4.2, "maxX": 4.2, "minY": 0.45, "maxY": 5.2, "minZ": -1.5, "maxZ": 8.5 }
     },
     {
@@ -20,51 +55,151 @@
       "name": "Warm Sunlit Cafe 3D",
       "niches": ["chaos", "therapy", "whatif"],
       "mood": "golden_morning",
-      "anchors": {
-        "actorA": [-0.8, 0, 0.4],
-        "actorB": [0.8, 0, 0.4],
-        "heroProp": [0.0, 1.65, -0.4],
-        "portalTarget": [0.0, 1.95, -0.9]
-      },
+      "anchors": { "actorA": [-0.62, 0, 0.4], "actorB": [0.62, 0, 0.4], "heroProp": [-0.25, 1.52, -1.75], "portalTarget": [0.0, 1.95, -0.9] },
       "cameraBounds": { "minX": -4.0, "maxX": 4.0, "minY": 0.45, "maxY": 4.8, "minZ": -1.2, "maxZ": 8.2 }
+    },
+    {
+      "id": "cozy_living_room_3d",
+      "name": "Warm Home Living Room 3D",
+      "niches": ["chaos", "therapy", "whatif"],
+      "mood": "cozy_warm",
+      "anchors": { "actorA": [-0.62, 0, 0.4], "actorB": [0.62, 0, 0.4], "heroProp": [0.55, 1.8, -0.2], "portalTarget": [0, 1.9, -1.4] },
+      "cameraBounds": { "minX": -4.2, "maxX": 4.2, "minY": 0.45, "maxY": 5.0, "minZ": -1.4, "maxZ": 8.4 }
+    },
+    {
+      "id": "city_street_park_3d",
+      "name": "Sunny City Street & Park 3D",
+      "niches": ["chaos", "whatif", "origins"],
+      "mood": "bright_outdoor",
+      "anchors": { "actorA": [-0.65, 0, 0.35], "actorB": [0.65, 0, 0.35], "heroProp": [0.55, 1.85, -0.25], "portalTarget": [0, 2.2, -2.0] },
+      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.45, "maxY": 6.0, "minZ": -1.8, "maxZ": 9.2 }
+    },
+    {
+      "id": "split_comparison_stage_3d",
+      "name": "Dual Myth vs Truth / Left-Right Stage 3D",
+      "niches": ["chaos", "myths"],
+      "mood": "contrast_duo",
+      "anchors": { "actorA": [-0.65, 0, 0.35], "actorB": [0.65, 0, 0.35], "heroProp": [0.0, 1.9, -0.25], "portalTarget": [0, 2.1, -1.6] },
+      "cameraBounds": { "minX": -4.2, "maxX": 4.2, "minY": 0.45, "maxY": 5.2, "minZ": -1.5, "maxZ": 8.6 }
     },
     {
       "id": "brain_neural_tunnel_3d",
       "name": "3D Neural Synapse Tunnel",
       "niches": ["therapy", "chaos", "myths"],
       "mood": "electric_cosmic",
-      "anchors": {
-        "actorA": [-0.95, 0, 0.3],
-        "actorB": [0.95, 0, 0.3],
-        "heroProp": [0.0, 1.95, -0.5],
-        "portalTarget": [0.0, 1.95, -1.6]
-      },
+      "anchors": { "actorA": [-0.52, 0, 0.25], "actorB": [0.52, 0, 0.25], "heroProp": [0.48, 1.95, -0.35], "portalTarget": [0.0, 1.95, -1.6] },
       "cameraBounds": { "minX": -4.5, "maxX": 4.5, "minY": 0.35, "maxY": 5.5, "minZ": -2.5, "maxZ": 9.0 }
     },
     {
-      "id": "stormy_skyline_3d",
-      "name": "Stormy Rooftop Skyline 3D",
-      "niches": ["myths", "whatif", "origins"],
-      "mood": "thunderstorm_dramatic",
-      "anchors": {
-        "actorA": [-0.75, 0, 0.55],
-        "actorB": [0.75, 0, 0.55],
-        "heroProp": [0.9, 1.7, -0.6],
-        "portalTarget": [0.9, 2.2, -0.8]
-      },
-      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.5, "maxY": 6.5, "minZ": -2.0, "maxZ": 9.5 }
+      "id": "ocean_abyss_3d",
+      "name": "Deep Ocean Sunlit Reef 3D",
+      "niches": ["therapy", "myths"],
+      "mood": "aquatic_rays",
+      "anchors": { "actorA": [-0.6, 0, 0.35], "actorB": [0.6, 0, 0.35], "heroProp": [0.45, 2.0, -0.3], "portalTarget": [0, 2.0, -2.0] },
+      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.45, "maxY": 6.0, "minZ": -2.0, "maxZ": 9.2 }
+    },
+    {
+      "id": "space_cosmos_3d",
+      "name": "Outer Space Orbit & Planet 3D",
+      "niches": ["therapy", "myths", "whatif"],
+      "mood": "cosmic_nebula",
+      "anchors": { "actorA": [-0.6, 0, 0.35], "actorB": [0.6, 0, 0.35], "heroProp": [0.55, 1.9, -0.3], "portalTarget": [0, 2.2, -2.0] },
+      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.45, "maxY": 6.0, "minZ": -2.0, "maxZ": 9.2 }
+    },
+    {
+      "id": "bedroom_night_3d",
+      "name": "Midnight Moonlit Bedroom 3D",
+      "niches": ["therapy", "whatif"],
+      "mood": "calm_moonlight",
+      "anchors": { "actorA": [-0.6, 0, 0.4], "actorB": [0.6, 0, 0.4], "heroProp": [0.55, 1.85, -0.2], "portalTarget": [0, 2.0, -1.5] },
+      "cameraBounds": { "minX": -4.0, "maxX": 4.0, "minY": 0.45, "maxY": 5.0, "minZ": -1.4, "maxZ": 8.2 }
+    },
+    {
+      "id": "forest_meadow_3d",
+      "name": "Sunlit Forest & Meadow 3D",
+      "niches": ["therapy", "origins"],
+      "mood": "nature_morning",
+      "anchors": { "actorA": [-0.62, 0, 0.35], "actorB": [0.62, 0, 0.35], "heroProp": [0.55, 1.85, -0.25], "portalTarget": [0, 2.2, -2.0] },
+      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.45, "maxY": 6.0, "minZ": -1.8, "maxZ": 9.2 }
+    },
+    {
+      "id": "historic_workshop_3d",
+      "name": "Old Inventor Brass Workshop 3D",
+      "niches": ["origins", "myths"],
+      "mood": "amber_craft",
+      "anchors": { "actorA": [-0.6, 0, 0.4], "actorB": [0.6, 0, 0.4], "heroProp": [0.45, 1.7, -0.35], "portalTarget": [0, 1.9, -1.5] },
+      "cameraBounds": { "minX": -4.2, "maxX": 4.2, "minY": 0.45, "maxY": 5.2, "minZ": -1.4, "maxZ": 8.4 }
+    },
+    {
+      "id": "airplane_cabin_3d",
+      "name": "Commercial Airplane Cabin 3D",
+      "niches": ["origins", "myths"],
+      "mood": "sky_altitude",
+      "anchors": { "actorA": [-0.55, 0, 0.35], "actorB": [0.55, 0, 0.35], "heroProp": [0.55, 1.85, -0.35], "portalTarget": [-0.8, 1.9, -1.0] },
+      "cameraBounds": { "minX": -3.2, "maxX": 3.2, "minY": 0.5, "maxY": 4.2, "minZ": -1.2, "maxZ": 7.8 }
+    },
+    {
+      "id": "factory_floor_3d",
+      "name": "Industrial Conveyor Factory 3D",
+      "niches": ["origins", "whatif"],
+      "mood": "industrial_steel",
+      "anchors": { "actorA": [-0.62, 0, 0.35], "actorB": [0.62, 0, 0.35], "heroProp": [0.55, 1.8, -0.3], "portalTarget": [0, 2.0, -1.6] },
+      "cameraBounds": { "minX": -4.5, "maxX": 4.5, "minY": 0.45, "maxY": 5.6, "minZ": -1.6, "maxZ": 8.8 }
+    },
+    {
+      "id": "time_tunnel_3d",
+      "name": "Neon Historical Time Tunnel 3D",
+      "niches": ["origins", "whatif", "therapy"],
+      "mood": "chronos_neon",
+      "anchors": { "actorA": [-0.55, 0, 0.3], "actorB": [0.55, 0, 0.3], "heroProp": [0.5, 1.85, -0.3], "portalTarget": [0, 2.0, -2.2] },
+      "cameraBounds": { "minX": -4.2, "maxX": 4.2, "minY": 0.4, "maxY": 5.4, "minZ": -2.5, "maxZ": 8.8 }
+    },
+    {
+      "id": "luxury_mansion_3d",
+      "name": "Billionaire Marble Mansion 3D",
+      "niches": ["whatif"],
+      "mood": "golden_luxury",
+      "anchors": { "actorA": [-0.62, 0, 0.35], "actorB": [0.62, 0, 0.35], "heroProp": [0.55, 1.8, -0.3], "portalTarget": [0, 2.1, -1.8] },
+      "cameraBounds": { "minX": -4.5, "maxX": 4.5, "minY": 0.45, "maxY": 5.6, "minZ": -1.6, "maxZ": 8.8 }
+    },
+    {
+      "id": "rooftop_hero_3d",
+      "name": "Sunset City Superhero Rooftop 3D",
+      "niches": ["whatif", "chaos"],
+      "mood": "sunset_cinematic",
+      "anchors": { "actorA": [-0.55, 0, 0.4], "actorB": [0.55, 0, 0.4], "heroProp": [0.55, 1.8, -0.3], "portalTarget": [0, 2.3, -2.0] },
+      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.5, "maxY": 6.4, "minZ": -2.0, "maxZ": 9.4 }
+    },
+    {
+      "id": "football_stadium_3d",
+      "name": "Night Floodlit Football Stadium 3D",
+      "niches": ["whatif"],
+      "mood": "stadium_lights",
+      "anchors": { "actorA": [-0.62, 0, 0.35], "actorB": [0.62, 0, 0.35], "heroProp": [0.55, 1.8, -0.25], "portalTarget": [0, 2.2, -2.0] },
+      "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.45, "maxY": 6.2, "minZ": -1.8, "maxZ": 9.2 }
+    },
+    {
+      "id": "hospital_room_3d",
+      "name": "Clean Hospital Suite 3D",
+      "niches": ["whatif", "therapy"],
+      "mood": "clinical_soft",
+      "anchors": { "actorA": [-0.62, 0, 0.35], "actorB": [0.62, 0, 0.35], "heroProp": [0.55, 1.85, -0.25], "portalTarget": [0, 1.9, -1.5] },
+      "cameraBounds": { "minX": -4.0, "maxX": 4.0, "minY": 0.45, "maxY": 5.0, "minZ": -1.4, "maxZ": 8.4 }
+    },
+    {
+      "id": "bank_vault_3d",
+      "name": "Steel Bank Vault & Gold Bullion 3D",
+      "niches": ["whatif"],
+      "mood": "vault_gold",
+      "anchors": { "actorA": [-0.6, 0, 0.4], "actorB": [0.6, 0, 0.4], "heroProp": [0.55, 1.8, -0.25], "portalTarget": [0, 2.0, -1.6] },
+      "cameraBounds": { "minX": -4.2, "maxX": 4.2, "minY": 0.45, "maxY": 5.2, "minZ": -1.5, "maxZ": 8.5 }
     },
     {
       "id": "modern_studio_3d",
       "name": "Modern Fluted Presentation Studio 3D",
       "niches": ["chaos", "therapy", "myths", "origins", "whatif"],
       "mood": "studio_showcase",
-      "anchors": {
-        "actorA": [-0.85, 0, 0.45],
-        "actorB": [0.85, 0, 0.45],
-        "heroProp": [0.8, 1.65, -0.15],
-        "portalTarget": [0.0, 2.5, -1.8]
-      },
+      "anchors": { "actorA": [-0.55, 0, 0.4], "actorB": [0.62, 0, 0.35], "heroProp": [0.62, 1.65, -0.1], "portalTarget": [0.0, 2.5, -1.8] },
       "cameraBounds": { "minX": -4.5, "maxX": 4.5, "minY": 0.45, "maxY": 5.4, "minZ": -1.5, "maxZ": 8.8 }
     }
   ],
@@ -83,7 +218,52 @@
     { "id": "heart_pulsing_3d", "name": "Beating Stylized 3D Heart", "category": "biology" },
     { "id": "whale_3d", "name": "Stylized Deep Sea Whale", "category": "ocean" },
     { "id": "trophy_gold_3d", "name": "Championship Golden Trophy", "category": "achievement" },
-    { "id": "rocket_3d", "name": "Launching Space Rocket", "category": "cosmos" }
+    { "id": "rocket_3d", "name": "Launching Space Rocket", "category": "cosmos" },
+    { "id": "viking_helmet_3d", "name": "Iron & Horned Viking Helmet", "category": "myths" },
+    { "id": "great_wall_section_3d", "name": "Stone Fortress Wall Watchtower", "category": "myths" },
+    { "id": "goldfish_bowl_3d", "name": "Glass Bowl & Swimming Goldfish", "category": "myths" },
+    { "id": "tongue_taste_map_3d", "name": "Color-Zoned 3D Taste Model", "category": "myths" },
+    { "id": "red_cross_stamp_3d", "name": "Floating Red Myth X Stamp", "category": "myths" },
+    { "id": "green_check_stamp_3d", "name": "Floating Emerald Fact Checkmark", "category": "myths" },
+    { "id": "magnifying_glass_3d", "name": "Brass Inspection Magnifier", "category": "investigation" },
+    { "id": "broken_chain_3d", "name": "Snapped Steel Shackles", "category": "chaos" },
+    { "id": "speech_bubble_3d", "name": "3D Glossy Dialogue Bubble", "category": "chaos" },
+    { "id": "dna_helix_3d", "name": "Rotating Double Helix DNA", "category": "biology" },
+    { "id": "earth_globe_3d", "name": "Spinning 3D Planet Earth", "category": "cosmos" },
+    { "id": "sleep_zzz_3d", "name": "Floating Neon ZZZ Sleep Blocks", "category": "therapy" },
+    { "id": "compass_3d", "name": "Golden Magnetic Compass", "category": "navigation" },
+    { "id": "airplane_window_pinhole_3d", "name": "Cabin Window & Pinhole Vent", "category": "origins" },
+    { "id": "beanie_pompom_3d", "name": "Knit Winter Beanie & Pompom", "category": "origins" },
+    { "id": "vintage_pocket_watch_3d", "name": "Brass Open Pocket Watch", "category": "origins" },
+    { "id": "gold_coin_stack_3d", "name": "Gleaming Gold Coin Piles", "category": "wealth" },
+    { "id": "patent_scroll_3d", "name": "Rolled Vintage Blueprint Scroll", "category": "origins" },
+    { "id": "espresso_beans_3d", "name": "Roasted 3D Coffee Beans", "category": "origins" },
+    { "id": "luxury_sports_car_3d", "name": "Stylized Red Supercar 3D", "category": "whatif" },
+    { "id": "private_jet_3d", "name": "Executive White Jet 3D", "category": "whatif" },
+    { "id": "football_ball_3d", "name": "Champion Soccer Ball 3D", "category": "whatif" },
+    { "id": "hospital_monitor_3d", "name": "Vital Signs ECG Monitor", "category": "whatif" },
+    { "id": "bank_vault_door_3d", "name": "Reinforced Wheel Vault Door", "category": "whatif" },
+    { "id": "thought_cloud_3d", "name": "Translucent Glowing Thought Cloud", "category": "whatif" },
+    { "id": "superhero_mask_3d", "name": "Web Hero Domino Mask", "category": "whatif" },
+    { "id": "ufo_saucer_3d", "name": "Hovering Alien Flying Saucer", "category": "whatif" },
+    { "id": "red_alarm_siren_3d", "name": "Spinning Red Fraud Beacon", "category": "whatif" },
+    { "id": "diamond_gem_3d", "name": "Faceted Cyan Diamond Gem", "category": "wealth" },
+    { "id": "crown_gold_3d", "name": "Royal Jewelled Gold Crown", "category": "achievement" },
+    { "id": "microscope_3d", "name": "Precision Lab Microscope", "category": "science" },
+    { "id": "telescope_3d", "name": "Brass Astronomical Telescope", "category": "cosmos" },
+    { "id": "volcano_3d", "name": "Glowing Lava Volcano Cone", "category": "science" },
+    { "id": "pyramid_3d", "name": "Golden-Capped Ancient Pyramid", "category": "history" },
+    { "id": "ship_sailing_3d", "name": "Wooden Viking/Voyage Ship", "category": "history" },
+    { "id": "key_gold_3d", "name": "Ornate Golden Master Key", "category": "insight" },
+    { "id": "lock_padlock_3d", "name": "Unlocked Brass Padlock", "category": "security" },
+    { "id": "battery_charging_3d", "name": "Glowing Green Energy Cell", "category": "therapy" },
+    { "id": "hourglass_3d", "name": "Brass Sand Hourglass", "category": "time" },
+    { "id": "book_open_3d", "name": "Floating Hardcover Encyclopedia", "category": "knowledge" },
+    { "id": "sword_medieval_3d", "name": "Polished Steel Broadsword", "category": "history" },
+    { "id": "planet_saturn_3d", "name": "Ringed Golden Saturn Planet", "category": "cosmos" },
+    { "id": "camera_cinema_3d", "name": "Cinema Spotlight Camera", "category": "studio" },
+    { "id": "gift_box_3d", "name": "Ribboned Mystery Gift Box", "category": "whatif" },
+    { "id": "fire_flame_3d", "name": "Flickering Stylized Flame", "category": "energy" }
   ],
   "cameraMoves": [
     { "id": "establishing_wide", "description": "Smooth wide push establishing full 3D environment and cast." },

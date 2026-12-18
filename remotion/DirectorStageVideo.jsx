@@ -197,25 +197,25 @@ const DirectorSceneLayer = ({
   const isSpeakingNow = words.some((w) => t >= ((Number(w.start) || 0) - 0.04) && t <= ((Number(w.end) || 0) + 0.04));
 
   const hostMascot = getMascotForAccount(hostAccount || 'EPOCH');
-  const actors = Array.isArray(scene && scene.actors) ? scene.actors : [];
+  const actors = (Array.isArray(scene && scene.actors) ? scene.actors : []).filter(Boolean);
   const hasBoard = Boolean(scene && scene.board && scene.board.mode);
   const effectiveBoard = hasBoard && overlays.topBanner
     ? { ...scene.board, badge: '' }
     : (hasBoard ? scene.board : null);
 
-  const heroProp = (scene && scene.heroProp) || null;
+  const heroProp = (scene && scene.heroProp && typeof scene.heroProp === 'object') ? scene.heroProp : null;
   const customSpec = heroProp && heroProp.customKey && customSvgProps ? customSvgProps[heroProp.customKey] : (heroProp && heroProp.customSvg ? heroProp.customSvg : null);
   const hasHeroProp = Boolean(heroProp && (heroProp.id || customSpec));
   const hasBubble = Boolean(overlays.speechBubble);
 
-  // Sıfır-çakışma prop yerleşimi
-  const propX = Number.isFinite(Number(heroProp && heroProp.x))
+  // Sıfır-çakışma prop yerleşimi (heroProp=null iken Number(null)===0 tuzağına karşı kesin koruma!)
+  const propX = heroProp != null && heroProp.x != null && Number.isFinite(Number(heroProp.x))
     ? Number(heroProp.x)
     : (hasBoard ? 790 : (hasBubble ? 675 : 540));
-  const propY = Number.isFinite(Number(heroProp && heroProp.y))
+  const propY = heroProp != null && heroProp.y != null && Number.isFinite(Number(heroProp.y))
     ? Number(heroProp.y)
     : (hasBoard ? 1085 : 485);
-  const propScale = Number.isFinite(Number(heroProp && heroProp.scale))
+  const propScale = heroProp != null && heroProp.scale != null && Number.isFinite(Number(heroProp.scale))
     ? Number(heroProp.scale)
     : (hasBoard ? 0.86 : 1.04);
 
