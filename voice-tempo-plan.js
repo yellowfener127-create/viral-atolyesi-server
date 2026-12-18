@@ -258,9 +258,13 @@ function enforceSafeV3Text(candidateTagged, cleanSource, tags, pacingMode) {
     }
   }
 
-  // Orijinal konuşma kelimelerini 1:1 koruyarak canlı v3 etiketleri uygula (yapay yavaşlatma/duraklama etiketi ekleme)
-  const leadTag = safeTags[0] ? `[${safeTags[0]}] ` : '[excited] ';
-  return `${leadTag}${sourceClean}`.replace(/\s+/g, ' ').trim();
+  // Orijinal konuşma kelimelerini 1:1 koruyarak canlı v3 etiketleri uygula
+  const candTagMatch = cand.match(/^\[([^\[\]]{1,24})\]/);
+  const candLead = candTagMatch ? String(candTagMatch[1] || '').toLowerCase().replace(/\s+/g, ' ').trim() : '';
+  const pickedTag = (candLead && ALLOWED_V3_TAGS.includes(candLead))
+    ? candLead
+    : (safeTags[0] || 'excited');
+  return `[${pickedTag}] ${sourceClean}`.replace(/\s+/g, ' ').trim();
 }
 
 function pickKeyWords(text, preferredWords) {
@@ -852,9 +856,8 @@ function resolveSceneTtsDelivery(vtPlan, sceneIndex, baseSettings, opts) {
   const isHighEnergy = energeticMode || tone === 'curious' || tone === 'amazed' || tone === 'energetic' || tone === 'punchy_closer';
   const isDramatic = !energeticMode && (tone === 'suspenseful' || tone === 'dramatic_serious');
 
-  // Canlı ve bozulmasız yüksek enerjili anlatım: v3'te Natural (0.5) + dengeli style + temiz speed (1.05-1.12)
   const livelyStability = isV3
-    ? (energeticMode ? 0.5 : snapV3Stability(v3.stability != null ? v3.stability : 0.5))
+    ? (energeticMode ? 0.0 : snapV3Stability(v3.stability != null ? v3.stability : 0.5))
     : round2(clamp(
       energeticMode ? 0.42 : (isHighEnergy ? 0.45 : (isDramatic ? 0.48 : 0.52)),
       0.35,
@@ -862,30 +865,43 @@ function resolveSceneTtsDelivery(vtPlan, sceneIndex, baseSettings, opts) {
       base.stability
     ));
   const livelyStyle = round2(clamp(
-    v3.style != null ? Math.min(0.68, Math.max(energeticMode ? 0.48 : 0.35, Number(v3.style))) : (energeticMode ? 0.55 : 0.45),
+    energeticMode
+      ? Math.max(0.74, Number(v3.style) || 0.76)
+      : (v3.style != null ? Math.min(0.75, Math.max(0.30, Number(v3.style))) : 0.48),
     0.30,
-    0.70,
-    0.55
+    0.85,
+    energeticMode ? 0.75 : 0.48
   ));
-  const baseSpeed = Math.max(energeticMode ? 1.05 : 0.92, Math.min(1.12, Number(base.speed) || 1.08));
-  const targetSpeed = Math.max(energeticMode ? 1.04 : 0.88, Math.min(1.12, Number(seg.speed || v3.speed) || 1.08));
+  const baseSpeed = Math.max(energeticMode ? 1.12 : 0.90, Math.min(1.18, Number(base.speed) || 1.12));
+  const targetSpeed = Math.max(energeticMode ? 1.12 : 0.88, Math.min(1.18, Number(seg.speed || v3.speed) || 1.12));
   const livelySpeed = round2(clamp(
     baseSpeed * 0.35 + targetSpeed * 0.65,
-    energeticMode ? 1.04 : 0.92,
-    1.12,
+    energeticMode ? 1.12 : 0.90,
+    1.18,
     baseSpeed
   ));
   const similarity = round2(clamp(v3.similarity_boost != null ? v3.similarity_boost : base.similarity_boost, 0.68, 0.92, 0.8));
 
-  // Canlı ve bozulmasız doğal anlatım: v3'te Natural (0.5), semboller/sayılar TTS için doğal okunur hale getirilir
   const cleanText = normalizeTextForElevenLabs(fallbackText || seg.clean_subtitle_text || seg.v3_tagged_text || '');
-  const safeSpeed = round2(clamp(livelySpeed, 1.03, 1.09, 1.06));
-  const safeStyle = round2(clamp(livelyStyle, 0.35, 0.55, 0.45));
+  let deliveredText = isV3
+    ? enforceSafeV3Text(seg.v3_tagged_text, cleanText, seg.v3_audio_tags, seg.pacing_mode)
+    : cleanText;
+  if (isV3 && energeticMode) {
+    deliveredText = deliveredText
+      .replace(/\[(serious|slowly|whispers|calm|sighs|quietly|pauses|short pause|long pause)\]/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!/^\[[a-z ]+\]/i.test(deliveredText)) {
+      deliveredText = `[excited] ${deliveredText}`;
+    }
+  }
+  const safeSpeed = round2(clamp(livelySpeed, energeticMode ? 1.12 : 0.90, 1.18, energeticMode ? 1.14 : 1.05));
+  const safeStyle = round2(clamp(livelyStyle, energeticMode ? 0.72 : 0.30, 0.85, energeticMode ? 0.75 : 0.48));
 
   return {
-    text: cleanText,
+    text: deliveredText,
     voiceSettings: {
-      stability: isV3 ? 0.5 : livelyStability,
+      stability: livelyStability,
       similarity_boost: similarity,
       style: safeStyle,
       use_speaker_boost: base.use_speaker_boost !== false,
