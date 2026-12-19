@@ -2835,6 +2835,31 @@ app.post('/documentary-voice-preview', async (req, res) => {
   }
 });
 
+app.get('/api/director-gemini-keys', (req, res) => {
+  try {
+    return res.json({ ok: true, ...docKeys.publicDirectorGeminiKeys() });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Direktör anahtarları okunamadı.' });
+  }
+});
+
+app.post('/api/director-gemini-keys', (req, res) => {
+  try {
+    const body = req.body || {};
+    const action = String(body.action || '').trim().toLowerCase();
+    if (action === 'activate') {
+      return res.json({ ok: true, ...docKeys.setActiveDirectorGeminiKey(body.id || body.key || '') });
+    }
+    if (action === 'remove' || action === 'delete') {
+      return res.json({ ok: true, ...docKeys.removeDirectorGeminiKey(body.id || body.key || '') });
+    }
+    const rawKey = body.api_key != null ? body.api_key : (body.key != null ? body.key : (Array.isArray(body.keys) ? body.keys.join('\n') : body.keys));
+    return res.json({ ok: true, ...docKeys.saveDirectorGeminiKey(rawKey, body.label) });
+  } catch (err) {
+    return res.status(err && err.statusCode ? err.statusCode : 400).json({ ok: false, error: err && err.message ? err.message : 'Direktör Gemini anahtarı kaydedilemedi.' });
+  }
+});
+
 app.get('/documentary-keys', async (req, res) => {
   const snapshot = docKeys.publicKeys();
   if (req.query && req.query.checkQuota === '1') {
@@ -3573,6 +3598,10 @@ app.post('/documentary', async (req, res) => {
   try {
     const resolvedNicheId = String(req.body?.niche_id || req.body?.nicheId || (targetAccountObj && targetAccountObj.nicheId) || '').trim().toLowerCase();
     const elevenKeys = docKeys.resolveElevenKeys(req.body?.elevenlabs_api_key || req.body?.elevenlabsApiKey, req.body?.elevenlabs_api_keys);
+    const directorGeminiKeys = docKeys.resolveDirectorGeminiKeys(
+      req.body?.director_gemini_api_key || req.body?.directorGeminiKey,
+      req.body?.director_gemini_api_keys || req.body?.directorGeminiKeys
+    );
     const explicitReqVoice = String(req.body?.voice_id || req.body?.voiceId || '').trim();
     const savedNicheVoices = docKeys.getNicheVoices();
     let resolvedNarrator = brandNarration ? brandNarration.narrator : documentaryFactory.documentaryVoiceFromRequest(req.body).id;
@@ -3600,6 +3629,8 @@ app.post('/documentary', async (req, res) => {
       redditId: String(req.body?.reddit_id || req.body?.redditId || '').trim(),
       geminiKey: String(req.body?.gemini_api_key || req.body?.geminiApiKey || '').trim(),
       geminiKeys: Array.isArray(req.body?.gemini_api_keys) ? req.body.gemini_api_keys : [],
+      directorGeminiKey: directorGeminiKeys[0] || '',
+      directorGeminiKeys,
       elevenKey: elevenKeys[0] || '',
       elevenKeys,
       narrator: resolvedNarrator,
@@ -3683,12 +3714,18 @@ app.post('/documentary-resume', async (req, res) => {
   __docInProgress = true;
   const outFile = path.join(getMixDir(), `${id}.mp4`);
   try {
+    const resumeDirectorKeys = docKeys.resolveDirectorGeminiKeys(
+      req.body?.director_gemini_api_key || req.body?.directorGeminiKey,
+      req.body?.director_gemini_api_keys || req.body?.directorGeminiKeys
+    );
     const info = await documentaryFactory.produceDocumentary({
       topic: topicInfo.topic,
       lang: topicInfo.lang,
       channel: topicInfo.channel,
       redditId: topicInfo.reddit && topicInfo.reddit.id,
       geminiKey: String(req.body?.gemini_api_key || '').trim(),
+      directorGeminiKey: resumeDirectorKeys[0] || '',
+      directorGeminiKeys: resumeDirectorKeys,
       elevenKey: docKeys.resolveElevenKey(''),
       narrator: String(req.body?.voice_id || 'pNInz6obpgDQGcFmaJgB'),
       ffmpegPath: 'ffmpeg',

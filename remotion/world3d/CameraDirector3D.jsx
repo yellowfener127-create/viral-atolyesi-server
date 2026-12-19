@@ -171,7 +171,27 @@ export const CameraRig3D = ({
     posX = lerp(posX, centerClamped, 0.72);
   }
 
-  // Kesin 9:16 Perspektif Frustum Koruması: tekli veya çoklu hiçbir karakter kenardan kesilmez!
+  // Direktör İnce Kamera Ayarları (zoomMultiplier, offsetX, offsetY, lookOffsetY, fov)
+  if (cam.fov != null && Number.isFinite(Number(cam.fov))) {
+    fov = clamp(Number(cam.fov), 38, 58);
+  }
+  if (cam.offsetX != null && Number.isFinite(Number(cam.offsetX))) {
+    const ox = clamp(Number(cam.offsetX), -1.2, 1.2);
+    posX += ox;
+    lookX += ox;
+  }
+  if (cam.offsetY != null && Number.isFinite(Number(cam.offsetY))) {
+    posY += clamp(Number(cam.offsetY), -0.6, 0.8);
+  }
+  if (cam.lookOffsetY != null && Number.isFinite(Number(cam.lookOffsetY))) {
+    lookY += clamp(Number(cam.lookOffsetY), -0.5, 0.6);
+  }
+  if (cam.zoomMultiplier != null && Number.isFinite(Number(cam.zoomMultiplier))) {
+    const zm = clamp(Number(cam.zoomMultiplier), 0.72, 1.45);
+    posZ = lookZ + (posZ - lookZ) * zm;
+  }
+
+  // Kesin 9:16 Perspektif Frustum Koruması: tekli veya çoklu (3-4 aktör dahil) hiçbir karakter kenardan kesilmez!
   // 0 aktörlü sinematik sahnelerde kamera doğrudan kahraman objeye odaklanır.
   if (actorBounds && Number(actorBounds.count) === 0) {
     lookX = lerp(lookX, px, 0.78);
@@ -186,11 +206,12 @@ export const CameraRig3D = ({
     const maxOffset = Math.max(
       Math.abs(Number(actorBounds.minX) - lookX),
       Math.abs(Number(actorBounds.maxX) - lookX)
-    ) + 0.50;
+    ) + 0.64;
     const tanHalfV = Math.tan(((Number(fov) || 46) * Math.PI) / 360);
     const aspect = 9 / 16;
     const neededDist = maxOffset / Math.max(0.15, tanHalfV * aspect);
-    const minSafeZ = Math.min(7.6, (Number(actorBounds.maxZ) || 0.3) + neededDist);
+    const maxAllowedZ = (worldBounds && Number(worldBounds.maxZ)) ? Number(worldBounds.maxZ) : 9.0;
+    const minSafeZ = Math.min(Math.min(9.0, maxAllowedZ), (Number(actorBounds.maxZ) || 0.3) + neededDist);
     if (posZ < minSafeZ) posZ = minSafeZ;
   }
 

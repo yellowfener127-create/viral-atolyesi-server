@@ -408,7 +408,7 @@ function resolveSceneCollisions3D(actors = [], props = [], worldId = '', customB
   separatePass((a) => a.position, (a, pt) => { a.position = pt; });
   separatePass((a) => a.moveTo, (a, pt) => { a.moveTo = pt; });
 
-  // 3) 9:16 Dikey Kadraj Kompaktlık Dengelemesi (2 aktörün çok açılıp kenardan kesilmesini önler)
+  // 3) 9:16 Dikey Kadraj Kompaktlık Dengelemesi (2, 3 ve 4 aktörün kenardan kesilmesini ve aracı kapatmasını önler)
   if (resolved.length === 2) {
     const a0 = resolved[0];
     const a1 = resolved[1];
@@ -422,6 +422,29 @@ function resolveSceneCollisions3D(actors = [], props = [], worldId = '', customB
       if (!pointInsideAnyBox(cand0[0], cand0[2], boxes, ACTOR_RADIUS) && !pointInsideAnyBox(cand1[0], cand1[2], boxes, ACTOR_RADIUS)) {
         a0.position = clampActorXZ(cand0);
         a1.position = clampActorXZ(cand1);
+      }
+    }
+  } else if (resolved.length >= 3) {
+    const hasVehicle = (Array.isArray(props) ? props : []).some((pr) => pr && /car|sedan|horse/i.test(String(pr.id || '')));
+    const sortedIdx = resolved.map((a, i) => ({ i, x: a.position[0] })).sort((u, v) => u.x - v.x);
+    if (hasVehicle) {
+      // Kademeli yerleşim: en dış aktörler [-1.18, 1.18] içinde, ortadakiler biraz önde değil kenarlara açılır
+      const slots = resolved.length === 3
+        ? [[-1.08, 0.35], [0.02, 0.15], [1.08, 0.35]]
+        : [[-1.18, 0.52], [-0.46, 0.18], [0.46, 0.18], [1.18, 0.52]];
+      sortedIdx.forEach((entry, rank) => {
+        const a = resolved[entry.i];
+        const slot = slots[rank] || slots[slots.length - 1];
+        const cand = [slot[0], 0, Math.max(a.position[2], slot[1])];
+        if (!pointInsideAnyBox(cand[0], cand[2], boxes, ACTOR_RADIUS)) {
+          a.position = clampActorXZ(cand);
+        } else {
+          a.position[0] = Math.max(-1.22, Math.min(1.22, Number(a.position[0].toFixed(2))));
+        }
+      });
+    } else {
+      for (const a of resolved) {
+        a.position[0] = Math.max(-1.28, Math.min(1.28, Number(a.position[0].toFixed(2))));
       }
     }
   }
@@ -459,6 +482,12 @@ function resolvePropPlacements3D(actors = [], props = [], worldId = '', customBl
     if (maxMap[copy.id] != null && copy.scale > maxMap[copy.id]) {
       copy.scale = maxMap[copy.id];
     }
+    // 2.5) Kapı arka duvar kilidi: wooden_doorway_3d ASLA aktörlerin önüne konup yüz kesemez!
+    if (copy.id === 'wooden_doorway_3d' && Array.isArray(actors) && actors.length) {
+      const minActorZ = Math.min(...actors.map((a) => Number(a && a.position && a.position[2]) || 0));
+      copy.position[2] = Math.min(copy.position[2], Number((minActorZ - 0.85).toFixed(2)), -1.85);
+      copy.position[1] = 0;
+    }
     nextProps.push(copy);
   }
 
@@ -488,14 +517,47 @@ function resolvePropPlacements3D(actors = [], props = [], worldId = '', customBl
     }
   }
 
-    // 4) Prop-Aktör yüz/gövde örtüşme koruyucusu (yüzün/göğsün önüne geçen propu yana kaydır!)
-  // Masaüstü küçük objeler (py <= 1.05, bel hizası) yüzü kapatmaz — masadan dışarı havaya fırlatma!
+  // 4) Prop-Aktör kafa halesi + yüz/gövde örtüşme koruyucusu
   for (const idx of movableIndices) {
     const p = nextProps[idx];
     if (p.id === 'black_briefcase_3d' || p.id === 'bank_deeds_papers_3d') continue;
     const isTabletop = p.placement === 'tabletop';
     const py = Number(p.position[1]) || 0;
     const pz = Number(p.position[2]) || 0;
+    const isStamp = STAMP_FLOATING_PROP_IDS.has(p.id);
+
+    // 4A) thought_cloud_3d: kafa/saç (y ≈ 2.22) üstünde süzülmeli — asla kafanın içine şapka gibi binmesin!
+    if (p.id === 'thought_cloud_3d' && Array.isArray(actors) && actors.length) {
+      const nearActor = actors.some((act) => Math.abs((Number(p.position[0]) || 0) - (Number(act && act.position && act.position[0]) || 0)) < 0.85);
+      if (nearActor && p.position[1] < 2.58) {
+        p.position[1] = 2.62;
+        if (Array.isArray(p.moveTo) && p.moveTo[1] < 2.58) p.moveTo[1] = 2.62;
+      }
+      continue;
+    }
+
+    // 4B) Damgalar (tik/çarpı) ve yüzen ikonlar: Z ne olursa olsun kulak/baş arkasından fırlamasın!
+    if (!isTabletop && (isStamp || (py >= 1.50 && py <= 2.48)) && Array.isArray(actors) && actors.length) {
+      for (const act of actors) {
+        const ax = Number(act && act.position && act.position[0]) || 0;
+        const dxHead = (Number(p.position[0]) || 0) - ax;
+        if (Math.abs(dxHead) < 0.76 && p.position[1] >= 1.50 && p.position[1] <= 2.48) {
+          const dir = dxHead >= 0 ? 1 : -1;
+          const candSide = Number(Math.max(-1.18, Math.min(1.18, ax + dir * 0.84)).toFixed(2));
+          const otherClear = actors.every((other) => other === act || Math.abs(candSide - (Number(other.position && other.position[0]) || 0)) >= 0.72);
+          if (otherClear && Math.abs(candSide - ax) >= 0.76) {
+            p.position[0] = candSide;
+          } else {
+            p.position[1] = Math.max(2.60, p.position[1]);
+          }
+          if (Array.isArray(p.moveTo)) {
+            p.moveTo[0] = p.position[0];
+            p.moveTo[1] = p.position[1];
+          }
+        }
+      }
+    }
+
     if (isTabletop && p.id === 'coffee_cup_steam' && py <= 1.05) continue;
     if (py < (isTabletop ? 0.85 : 0.68) || py > 2.18) continue;
 
@@ -505,7 +567,6 @@ function resolvePropPlacements3D(actors = [], props = [], worldId = '', customBl
       const blocksActor = Math.abs(p.position[0] - ax) < 0.48 && pz > az - 0.15;
       if (!blocksActor) continue;
 
-      // Çarpışmayan en temiz yanı bul (+0.58 / -0.58)
       const sideRight = Number(Math.max(-1.05, Math.min(1.05, ax + 0.58)).toFixed(2));
       const sideLeft = Number(Math.max(-1.05, Math.min(1.05, ax - 0.58)).toFixed(2));
       const clearOfOthers = (cx) => actors.every((other) => other === act || Math.abs(cx - (Number(other.position && other.position[0]) || 0)) >= 0.44);
@@ -549,7 +610,28 @@ function validateWorld3DSceneGeometry(scene, customBlueprints = {}) {
     repairedCount += beforeLen - scene.props.length;
   }
 
-  // 2) Prop ölçek tavanı kontrolü + damga (stamp) uçan zorunluluğu + müze kaide kilidi
+  // 2) Prop ölçek tavanı kontrolü + damga (stamp) uçan zorunluluğu + müze kaide kilidi + masa koruyucu
+  if (worldId === 'dining_room_3d' && Array.isArray(scene.props)) {
+    const hasTabletopProp = scene.props.some((p) => p && p.placement === 'tabletop');
+    const hasTable = scene.props.some((p) => p && p.id === 'dining_table_set_3d');
+    if (hasTabletopProp && !hasTable) {
+      scene.props.unshift({
+        id: 'dining_table_set_3d',
+        label: '',
+        subtitle: '',
+        accentColor: '#FACC15',
+        position: [0, 0, -0.25],
+        moveTo: null,
+        moveWindow: [0, 0.58],
+        rotationY: 0,
+        animAction: 'none',
+        placement: 'ground',
+        scale: 1.0
+      });
+      issues.push('auto_added_dining_table');
+      repairedCount += 1;
+    }
+  }
   for (const p of (scene.props || [])) {
     if (!p) continue;
     if (STAMP_FLOATING_PROP_IDS.has(p.id)) {
@@ -1133,18 +1215,22 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
   const validPortals = new Set(cat.portalTransitions.map((p) => p.id));
 
   const topic = String(opts.topic || '');
+  const lang = String(opts.lang || 'en').trim().toLowerCase() === 'tr' ? 'tr' : 'en';
   const nicheId = String(opts.nicheId || 'chaos');
   const hostAccount = String(opts.hostAccount || 'EPOCH').trim().split(/\s+/)[0].toUpperCase() || 'EPOCH';
   const timedScenes = Array.isArray(opts.timedScenes) ? opts.timedScenes : [];
   const blueprintsDir = opts.blueprintsDir || world3dCatalog.BLUEPRINTS_DIR;
   const allowMoney = isMoneyTopic(topic);
 
-  // 1) Cast Map (tüm hikâye yan karakterleri: baba, anne, koruma, teyze vb.)
+  // 1) Cast Map (tüm hikâye yan karakterleri: baba, anne, koruma, teyze vb.) + Başrol tutarlılığı
   const rawCast = (rawPlan.castMap && typeof rawPlan.castMap === 'object') ? rawPlan.castMap : {};
   const castMap = {};
   Object.keys(rawCast).forEach((k, idx) => {
     castMap[k] = normalizeCastTraits(rawCast[k], idx);
   });
+  if (castMap.HERO && !castMap.host) {
+    castMap.host = { ...castMap.HERO };
+  }
 
   // 2) Özel JSON 3D Blueprint'ler
   const customBlueprints = {};
@@ -1195,7 +1281,9 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
     }
     if (worldId === prevWorldId) {
       sameWorldRun += 1;
-      const allowSameRoom = sameWorldRun <= 1 && (Boolean(raw.sameLocationContinuation) || worldId === 'dining_room_3d' || worldId === 'cottage_fireplace_3d' || worldId === 'cozy_living_room_3d');
+      const isTableFollowup = /masa|tapu|evrak|döküm|çanta|table|deed|statement|briefcase|dinner|akşam yemeğ/i.test(spokenOnlyText);
+      const allowSameRoom = (sameWorldRun <= 2 && (Boolean(raw.sameLocationContinuation) || worldId === 'dining_room_3d' || worldId === 'cottage_fireplace_3d' || worldId === 'cozy_living_room_3d'))
+        || (sameWorldRun <= 3 && isTableFollowup && worldId === 'dining_room_3d');
       if (!allowSameRoom) {
         const alt = guessWorld3DFromText(ts.text || '', nicheId, idx + 2);
         worldId = alt !== prevWorldId
@@ -1334,6 +1422,27 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       }
     }
 
+    // Yemek odasında masaüstü prop varsa yemek masasını otomatik ekle (evrak/çanta asla havada yüzmesin!)
+    if (worldId === 'dining_room_3d') {
+      const hasTabletopProp = propsBeforeFilter.some((pr) => pr && pr.placement === 'tabletop');
+      const hasDiningTable = propsBeforeFilter.some((pr) => pr && pr.id === 'dining_table_set_3d');
+      if (hasTabletopProp && !hasDiningTable) {
+        propsBeforeFilter.unshift({
+          id: 'dining_table_set_3d',
+          label: '',
+          subtitle: '',
+          accentColor: '#FACC15',
+          position: [0, 0, -0.25],
+          moveTo: null,
+          moveWindow: [0, 0.58],
+          rotationY: 0,
+          animAction: 'none',
+          placement: 'ground',
+          scale: 1.0
+        });
+      }
+    }
+
     // Fallback prop (hiç prop kalmadıysa ve iç mekân uyumluysa)
     if (!propsBeforeFilter.length) {
       const fallbackId = guessProp3DFromText(spokenOnlyText || combined, idx);
@@ -1431,7 +1540,7 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       durationFrames: Math.max(24, Number(ts.durationFrames) || 90),
       worldId,
       vfx,
-      topBanner: raw.topBanner ? String(raw.topBanner).slice(0, 32) : (idx === timedScenes.length - 1 ? 'SHARE YOUR THOUGHTS' : ''),
+      topBanner: raw.topBanner ? String(raw.topBanner).slice(0, 32) : (idx === timedScenes.length - 1 ? (lang === 'tr' ? 'SEN NE YAPARDIN?' : 'SHARE YOUR THOUGHTS') : ''),
       portalTarget: (anchors.portalTarget && Array.isArray(anchors.portalTarget))
         ? anchors.portalTarget
         : (actors.length ? [actors[0].position[0], 1.72, actors[0].position[2]] : fallbackPortalTarget),
@@ -1482,13 +1591,18 @@ async function planWorld3DFilm({
   timedScenes = [],
   nicheId = 'chaos',
   hostAccount = 'EPOCH',
+  lang = 'en',
   cameraPrompt = '',
   apiKey = '',
   apiKeys = null
 }) {
+  const isTr = String(lang || 'en').trim().toLowerCase() === 'tr';
   const catalogSummary = world3dCatalog.buildCatalogSummaryForPrompt();
   const promptLines = [
-    `You are the Lead 3D Animated Film Director & Choreographer for a 1080x1920 narrative short film.`,
+    `You are the Lead 3D Animated Film Director & Choreographer (Writer #1) for a 1080x1920 narrative short film.`,
+    isTr
+      ? `LANGUAGE LOCK (CRITICAL!): The video language is TURKISH. Every topBanner, board.title, board.badge, prop label, and subtitle MUST be written in natural TURKISH (e.g. "SEN NE YAPARDIN?", never English like "SHARE YOUR THOUGHTS").`
+      : `LANGUAGE LOCK: Write all topBanner, board, and prop labels in concise English.`,
     `DO NOT build a boring 1-character TED-talk staring at the camera! Instead, DIRECT A LIVING MOVIE where the off-screen narrator speaks while events unfold naturally on screen:`,
     `- CINEMATIC 0-ACTOR SHOTS (VERY IMPORTANT!): Not every scene needs a character! For 1 to 2 scenes per video (especially museum artifacts, wide historical landscapes, ship voyages, close-ups of objects, discoveries), set "actors": [] so the camera showcases the rich 3D world and hero artifact cleanly!`,
     `- NATURAL 3/4 PROFILE & STORY FACING: Characters do NOT have to stare straight at the camera! Rotate characters toward each other during dialogue ("rotationY": 0.72..0.82 for left actor, -0.72..-0.82 for right actor) or toward the anvil/artifact/table/excavation they are interacting with.`,
@@ -1656,30 +1770,205 @@ function compactPlanSummaryForQa(plan) {
   }));
 }
 
-function applyWorld3DQaPatch(plan, patches = [], opts = {}) {
+function syncCompProps(comp, inputProps) {
+  return { ...(comp || {}), props: inputProps };
+}
+
+function clampNum(val, min, max, fallback = null) {
+  const n = Number(val);
+  if (val == null || !Number.isFinite(n)) return fallback;
+  return Number(Math.max(min, Math.min(max, n)).toFixed(3));
+}
+
+function sanitizeActorPatchObj(a, idx = 0, existingActors = []) {
+  const isHost = a.isHost === true || (!a.castId && idx === 0 && a.isHost !== false);
+  const castId = isHost ? 'host' : String(a.castId || `GUEST_${idx + 1}`).trim();
+  const defPos = existingActors.length ? [0.65, 0, 0.25] : [0, 0, 0.3];
+  const pos = normalizeVec3(a.position, defPos);
+  pos[1] = 0;
+  let moveTo = null;
+  if (Array.isArray(a.moveTo) && a.moveTo.length >= 3) {
+    moveTo = normalizeVec3(a.moveTo, pos);
+    moveTo[1] = 0;
+  }
+  return {
+    isHost,
+    castId,
+    position: pos,
+    moveTo,
+    moveWindow: Array.isArray(a.moveWindow) && a.moveWindow.length >= 2 ? a.moveWindow : [0, 0.55],
+    rotationY: clampNum(a.rotationY, -3.14, 3.14, isHost ? 0.14 : 0),
+    toRotationY: a.toRotationY != null ? clampNum(a.toRotationY, -3.14, 3.14, null) : null,
+    headTurnY: a.headTurnY != null ? clampNum(a.headTurnY, -0.8, 0.8, null) : null,
+    pose: VALID_POSES.has(String(a.pose || '')) ? String(a.pose) : 'explain',
+    expression: VALID_EXPRESSIONS.has(String(a.expression || '')) ? String(a.expression) : 'curious',
+    talking: a.talking === true,
+    walk: Boolean(a.walk),
+    heldItem: VALID_HELD_ITEMS.has(String(a.heldItem || '')) ? String(a.heldItem) : 'none',
+    ageRole: (a.ageRole === 'elder' || a.ageRole === 'child') ? a.ageRole : null,
+    phoneText: String(a.phoneText || '').slice(0, 28)
+  };
+}
+
+function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
   if (!plan || !Array.isArray(plan.scenes)) return { plan, patchedIndices: [] };
   const cat = world3dCatalog.getCatalog();
   const validWorldIds = new Set(cat.worlds.map((w) => w.id));
   const validPropIds = new Set(cat.props.map((p) => p.id));
   const validMoves = new Set(cat.cameraMoves.map((c) => c.id));
-  const customBlueprints = plan.customBlueprints || {};
+  const validPortals = new Set(cat.portalTransitions.map((p) => p.id));
+  const blueprintsDir = opts.blueprintsDir || world3dCatalog.BLUEPRINTS_DIR;
+  if (!plan.customBlueprints || typeof plan.customBlueprints !== 'object') plan.customBlueprints = {};
+  if (!plan.castMap || typeof plan.castMap !== 'object') plan.castMap = {};
+  const customBlueprints = plan.customBlueprints;
+
+  let castMapUpdates = null;
+  let upsertCustomBlueprints = null;
+  let patches = [];
+  if (Array.isArray(patchInput)) {
+    patches = patchInput;
+  } else if (patchInput && typeof patchInput === 'object') {
+    castMapUpdates = patchInput.castMapUpdates && typeof patchInput.castMapUpdates === 'object' ? patchInput.castMapUpdates : null;
+    upsertCustomBlueprints = patchInput.upsertCustomBlueprints && typeof patchInput.upsertCustomBlueprints === 'object' ? patchInput.upsertCustomBlueprints : null;
+    patches = Array.isArray(patchInput.patches) ? patchInput.patches : [];
+  }
+
+  let globalChanged = false;
+  if (opts.castMapUpdates && typeof opts.castMapUpdates === 'object') {
+    castMapUpdates = { ...(castMapUpdates || {}), ...opts.castMapUpdates };
+  }
+  if (opts.upsertCustomBlueprints && typeof opts.upsertCustomBlueprints === 'object') {
+    upsertCustomBlueprints = { ...(upsertCustomBlueprints || {}), ...opts.upsertCustomBlueprints };
+  }
+
+  if (castMapUpdates) {
+    Object.entries(castMapUpdates).forEach(([cid, traits], idx) => {
+      if (!cid || !traits || typeof traits !== 'object') return;
+      const merged = { ...(plan.castMap[cid] || {}), ...traits };
+      plan.castMap[cid] = normalizeCastTraits(merged, idx);
+      if (cid === 'HERO') {
+        plan.castMap.host = { ...plan.castMap.HERO };
+      } else if (cid === 'host' && plan.castMap.HERO) {
+        plan.castMap.HERO = { ...plan.castMap.host };
+      }
+      globalChanged = true;
+    });
+  }
+
+  if (upsertCustomBlueprints) {
+    for (const [k, spec] of Object.entries(upsertCustomBlueprints)) {
+      const sanitizedBp = world3dCatalog.sanitizeCustomBlueprint({ ...(spec || {}), id: spec && spec.id ? spec.id : k });
+      if (sanitizedBp) {
+        customBlueprints[sanitizedBp.id] = sanitizedBp;
+        customBlueprints[k] = sanitizedBp;
+        if (opts.saveBlueprintsToDisk === true) {
+          try { world3dCatalog.saveCustomBlueprint(sanitizedBp.id, sanitizedBp, blueprintsDir); } catch {}
+        }
+        globalChanged = true;
+      }
+    }
+  }
+
   const patchedIndices = [];
 
-  for (const patch of (Array.isArray(patches) ? patches : [])) {
+  for (const patch of patches) {
     if (!patch || typeof patch !== 'object') continue;
     const sIdx = Number(patch.sceneIndex != null ? patch.sceneIndex : patch.scene_index);
     if (!Number.isInteger(sIdx) || sIdx < 0 || sIdx >= plan.scenes.length) continue;
     const sc = plan.scenes[sIdx];
     let changed = false;
 
+    // Tam sahne değişimi (replaceScene)
+    if (patch.replaceScene && typeof patch.replaceScene === 'object') {
+      const rs = patch.replaceScene;
+      if (rs.worldId && validWorldIds.has(String(rs.worldId))) sc.worldId = String(rs.worldId);
+      if (rs.vfx && VALID_VFX.has(String(rs.vfx))) sc.vfx = String(rs.vfx);
+      if (rs.topBanner != null) sc.topBanner = String(rs.topBanner).slice(0, 32);
+      if (rs.board === null) sc.board = null;
+      else if (rs.board && typeof rs.board === 'object' && rs.board.title) {
+        sc.board = {
+          badge: String(rs.board.badge || 'KEY').slice(0, 16),
+          title: String(rs.board.title).slice(0, 32),
+          subtitle: String(rs.board.subtitle || '').slice(0, 40),
+          accentColor: rs.board.accentColor || '#FACC15'
+        };
+      }
+      if (rs.camera && typeof rs.camera === 'object') {
+        sc.camera = { ...(sc.camera || {}) };
+        if (rs.camera.move && validMoves.has(String(rs.camera.move))) sc.camera.move = String(rs.camera.move);
+        if (rs.camera.enterPortal && validPortals.has(String(rs.camera.enterPortal))) sc.camera.enterPortal = String(rs.camera.enterPortal);
+        if (rs.camera.exitPortal && validPortals.has(String(rs.camera.exitPortal))) sc.camera.exitPortal = String(rs.camera.exitPortal);
+        if (rs.camera.zoomMultiplier != null) sc.camera.zoomMultiplier = clampNum(rs.camera.zoomMultiplier, 0.72, 1.45, 1.0);
+        if (rs.camera.offsetX != null) sc.camera.offsetX = clampNum(rs.camera.offsetX, -1.2, 1.2, 0);
+        if (rs.camera.offsetY != null) sc.camera.offsetY = clampNum(rs.camera.offsetY, -0.6, 0.8, 0);
+        if (rs.camera.lookOffsetY != null) sc.camera.lookOffsetY = clampNum(rs.camera.lookOffsetY, -0.5, 0.6, 0);
+        if (rs.camera.fov != null) sc.camera.fov = clampNum(rs.camera.fov, 38, 58, 46);
+      }
+      if (Array.isArray(rs.actors)) {
+        sc.actors = rs.actors.slice(0, 4).map((a, idx) => sanitizeActorPatchObj(a, idx, []));
+      }
+      if (Array.isArray(rs.props)) {
+        const hasTbl = rs.props.some((p) => p && p.id === 'dining_table_set_3d');
+        sc.props = rs.props.slice(0, 6).map((rp, rpIdx) => sanitizePropEntry(rp, validPropIds, customBlueprints, hasTbl, rpIdx)).filter(Boolean);
+      }
+      changed = true;
+    }
+
     if (patch.worldId && validWorldIds.has(String(patch.worldId)) && sc.worldId !== String(patch.worldId)) {
       sc.worldId = String(patch.worldId);
+      changed = true;
+    }
+
+    if (patch.vfx && VALID_VFX.has(String(patch.vfx)) && sc.vfx !== String(patch.vfx)) {
+      sc.vfx = String(patch.vfx);
+      changed = true;
+    }
+
+    if (patch.topBanner != null) {
+      sc.topBanner = String(patch.topBanner).slice(0, 32);
+      changed = true;
+    }
+
+    if (patch.board === null) {
+      if (sc.board !== null) {
+        sc.board = null;
+        changed = true;
+      }
+    } else if (patch.board && typeof patch.board === 'object' && patch.board.title) {
+      sc.board = {
+        badge: String(patch.board.badge || 'KEY').slice(0, 16),
+        title: String(patch.board.title).slice(0, 32),
+        subtitle: String(patch.board.subtitle || '').slice(0, 40),
+        accentColor: patch.board.accentColor || '#FACC15'
+      };
       changed = true;
     }
 
     const camMove = patch.cameraMove || patch.camera_move;
     if (camMove && validMoves.has(String(camMove))) {
       sc.camera = { ...(sc.camera || {}), move: String(camMove) };
+      changed = true;
+    }
+
+    if (patch.camera && typeof patch.camera === 'object') {
+      const pc = patch.camera;
+      sc.camera = { ...(sc.camera || {}) };
+      if (pc.move && validMoves.has(String(pc.move))) { sc.camera.move = String(pc.move); changed = true; }
+      if (pc.enterPortal && validPortals.has(String(pc.enterPortal))) { sc.camera.enterPortal = String(pc.enterPortal); changed = true; }
+      if (pc.exitPortal && validPortals.has(String(pc.exitPortal))) { sc.camera.exitPortal = String(pc.exitPortal); changed = true; }
+      if (pc.shakeAtSec === null) { sc.camera.shakeAtSec = null; changed = true; }
+      else if (pc.shakeAtSec != null && Number.isFinite(Number(pc.shakeAtSec))) { sc.camera.shakeAtSec = clampNum(pc.shakeAtSec, 0, 15, null); changed = true; }
+      if (pc.shakeIntensity != null) { sc.camera.shakeIntensity = clampNum(pc.shakeIntensity, 0.2, 2.0, 1.0); changed = true; }
+      if (pc.zoomMultiplier != null) { sc.camera.zoomMultiplier = clampNum(pc.zoomMultiplier, 0.72, 1.45, 1.0); changed = true; }
+      if (pc.offsetX != null) { sc.camera.offsetX = clampNum(pc.offsetX, -1.2, 1.2, 0); changed = true; }
+      if (pc.offsetY != null) { sc.camera.offsetY = clampNum(pc.offsetY, -0.6, 0.8, 0); changed = true; }
+      if (pc.lookOffsetY != null) { sc.camera.lookOffsetY = clampNum(pc.lookOffsetY, -0.5, 0.6, 0); changed = true; }
+      if (pc.fov != null) { sc.camera.fov = clampNum(pc.fov, 38, 58, 46); changed = true; }
+    }
+
+    if (Array.isArray(patch.replaceProps)) {
+      const hasTbl = patch.replaceProps.some((p) => p && p.id === 'dining_table_set_3d');
+      sc.props = patch.replaceProps.slice(0, 6).map((rp, rpIdx) => sanitizePropEntry(rp, validPropIds, customBlueprints, hasTbl, rpIdx)).filter(Boolean);
       changed = true;
     }
 
@@ -1701,9 +1990,40 @@ function applyWorld3DQaPatch(plan, patches = [], opts = {}) {
       if (sc.props.length !== before) changed = true;
     }
 
+    if (Array.isArray(patch.addProps) && patch.addProps.length) {
+      const hasTbl = (sc.props || []).some((p) => p && p.id === 'dining_table_set_3d') || patch.addProps.some((p) => p && p.id === 'dining_table_set_3d');
+      if (!Array.isArray(sc.props)) sc.props = [];
+      for (const ap of patch.addProps) {
+        if (sc.props.length >= 6) break;
+        const cleanP = sanitizePropEntry(ap, validPropIds, customBlueprints, hasTbl, sc.props.length);
+        if (cleanP) {
+          sc.props.push(cleanP);
+          changed = true;
+        }
+      }
+    }
+
     if (patch.removeAllActors === true && Array.isArray(sc.actors) && sc.actors.length > 0) {
       sc.actors = [];
       changed = true;
+    }
+
+    if (Array.isArray(patch.replaceActors)) {
+      sc.actors = patch.replaceActors.slice(0, 4).map((a, idx) => sanitizeActorPatchObj(a, idx, []));
+      changed = true;
+    }
+
+    if (Array.isArray(patch.addActors) && patch.addActors.length) {
+      if (!Array.isArray(sc.actors)) sc.actors = [];
+      for (const aa of patch.addActors) {
+        if (sc.actors.length >= 4) break;
+        const cleanA = sanitizeActorPatchObj(aa, sc.actors.length, sc.actors);
+        sc.actors.push(cleanA);
+        if (!cleanA.isHost && aa.character && !plan.castMap[cleanA.castId]) {
+          plan.castMap[cleanA.castId] = normalizeCastTraits(aa.character, sc.actors.length);
+        }
+        changed = true;
+      }
     }
 
     const propAdj = Array.isArray(patch.propAdjustments) ? patch.propAdjustments : (Array.isArray(patch.prop_adjustments) ? patch.prop_adjustments : []);
@@ -1722,6 +2042,18 @@ function applyWorld3DQaPatch(plan, patches = [], opts = {}) {
         if (target.placement === 'ground') target.position[1] = 0;
         changed = true;
       }
+      if (adj.moveTo === null) {
+        target.moveTo = null;
+        changed = true;
+      } else if (Array.isArray(adj.moveTo) && adj.moveTo.length >= 3) {
+        target.moveTo = normalizeVec3(adj.moveTo, target.position);
+        if (target.placement === 'ground') target.moveTo[1] = 0;
+        changed = true;
+      }
+      if (Array.isArray(adj.moveWindow) && adj.moveWindow.length >= 2) {
+        target.moveWindow = [clampNum(adj.moveWindow[0], 0, 0.9, 0), clampNum(adj.moveWindow[1], 0.05, 1, 0.58)];
+        changed = true;
+      }
       if (adj.placement && (adj.placement === 'ground' || adj.placement === 'tabletop' || adj.placement === 'floating')) {
         target.placement = adj.placement;
         if (adj.placement === 'ground') target.position[1] = 0;
@@ -1730,7 +2062,7 @@ function applyWorld3DQaPatch(plan, patches = [], opts = {}) {
       if (adj.scale != null && Number.isFinite(Number(adj.scale))) {
         const isAnchored = target.placement === 'tabletop' || target.placement === 'ground';
         const capMap = isAnchored ? PROP_MAX_SCALE_ANCHORED : PROP_MAX_SCALE_FLOATING;
-        const cap = capMap[target.id] != null ? capMap[target.id] : 1.35;
+        const cap = STAMP_FLOATING_PROP_IDS.has(target.id) ? 0.52 : (capMap[target.id] != null ? capMap[target.id] : 1.35);
         target.scale = Number(Math.max(0.22, Math.min(cap, Number(adj.scale))).toFixed(2));
         changed = true;
       }
@@ -1738,6 +2070,9 @@ function applyWorld3DQaPatch(plan, patches = [], opts = {}) {
         target.rotationY = Number(adj.rotationY);
         changed = true;
       }
+      if (adj.animAction != null) { target.animAction = String(adj.animAction).slice(0, 24); changed = true; }
+      if (adj.label != null) { target.label = String(adj.label).slice(0, 22); changed = true; }
+      if (adj.subtitle != null) { target.subtitle = String(adj.subtitle).slice(0, 32); changed = true; }
     }
 
     const actorAdj = Array.isArray(patch.actorAdjustments) ? patch.actorAdjustments : (Array.isArray(patch.actor_adjustments) ? patch.actor_adjustments : []);
@@ -1748,7 +2083,7 @@ function applyWorld3DQaPatch(plan, patches = [], opts = {}) {
       if (aIdx < 0 && Number.isInteger(Number(adj.actorIndex))) aIdx = Number(adj.actorIndex);
       if (aIdx < 0 || aIdx >= (sc.actors || []).length) continue;
 
-      if (adj.remove === true && sc.actors.length > 1) {
+      if (adj.remove === true && sc.actors.length > 0) {
         sc.actors.splice(aIdx, 1);
         changed = true;
         continue;
@@ -1781,15 +2116,35 @@ function applyWorld3DQaPatch(plan, patches = [], opts = {}) {
         actor.rotationY = Math.max(-3.14, Math.min(3.14, Number(adj.rotationY)));
         changed = true;
       }
+      if (adj.toRotationY === null) { actor.toRotationY = null; changed = true; }
+      else if (adj.toRotationY != null && Number.isFinite(Number(adj.toRotationY))) {
+        actor.toRotationY = Math.max(-3.14, Math.min(3.14, Number(adj.toRotationY)));
+        changed = true;
+      }
+      if (adj.headTurnY != null && Number.isFinite(Number(adj.headTurnY))) {
+        actor.headTurnY = Math.max(-0.8, Math.min(0.8, Number(adj.headTurnY)));
+        changed = true;
+      }
       if (adj.expression && VALID_EXPRESSIONS.has(String(adj.expression))) { actor.expression = String(adj.expression); changed = true; }
       if (adj.talking === true || adj.talking === false) { actor.talking = adj.talking; changed = true; }
+      if (adj.walk === true || adj.walk === false) { actor.walk = adj.walk; changed = true; }
       if (adj.heldItem && VALID_HELD_ITEMS.has(String(adj.heldItem))) { actor.heldItem = String(adj.heldItem); changed = true; }
+      if (adj.ageRole === 'elder' || adj.ageRole === 'child' || adj.ageRole === null) { actor.ageRole = adj.ageRole; changed = true; }
+      if (adj.phoneText != null) { actor.phoneText = String(adj.phoneText).slice(0, 28); changed = true; }
     }
 
     if (changed) {
       validateWorld3DSceneGeometry(sc, customBlueprints);
       patchedIndices.push(sIdx);
     }
+  }
+
+  // Global cast/blueprint değişikliği varsa tüm sahneleri yeniden doğrula
+  if (globalChanged && !patchedIndices.length) {
+    plan.scenes.forEach((sc, idx) => {
+      validateWorld3DSceneGeometry(sc, customBlueprints);
+      patchedIndices.push(idx);
+    });
   }
 
   return { plan, patchedIndices };
@@ -1820,28 +2175,38 @@ function evaluateQaVerdict(parsed = {}, sceneCount = 0, minScore = 9) {
     overallScore,
     approved,
     summary: String(parsed.summary || '').trim(),
+    messageToWriter: String(parsed.messageToWriter || parsed.message_to_writer || '').trim(),
+    needsWriterRevision: Boolean(parsed.needsWriterRevision || parsed.needs_writer_revision),
+    castMapUpdates: parsed.castMapUpdates && typeof parsed.castMapUpdates === 'object' ? parsed.castMapUpdates : null,
+    upsertCustomBlueprints: parsed.upsertCustomBlueprints && typeof parsed.upsertCustomBlueprints === 'object' ? parsed.upsertCustomBlueprints : null,
     scenes,
     patches: patches.filter((p) => p && typeof p === 'object' && (p.sceneIndex != null || p.scene_index != null))
   };
 }
 
-function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, minScore = 9 }) {
+function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, lang = 'en', minScore = 9 }) {
   const catalogSummary = world3dCatalog.buildCatalogSummaryForPrompt();
+  const isTr = String(lang || 'en').trim().toLowerCase() === 'tr';
   return [
-    `You are the STRICT Final Quality Director watching a rendered 1080x1920 3D animated vertical short (${modeLabel}).`,
+    `You are the EXECUTIVE VISUAL DIRECTOR & FINAL CUT EDITOR (Gemini #2) collaborating with the Story Writer (Gemini #1) on a 1080x1920 3D animated vertical short (${modeLabel}).`,
+    `YOU HAVE FULL, UNRESTRICTED AUTHORITY to modify EVERY visual, camera, cast, prop, custom 3D blueprint, world, VFX, banner, board, and staging detail of this video!`,
     `TOPIC: "${topic}"`,
+    isTr
+      ? `LANGUAGE LOCK: Video language is TURKISH — all topBanner/board/label text MUST be in Turkish (e.g. "SEN NE YAPARDIN?", NEVER English).`
+      : `LANGUAGE LOCK: Write any topBanner/board/label text in concise English.`,
     `YOUR JOB: Inspect every single scene from start to finish and ONLY approve (score >= ${minScore}/10) if the video is genuinely defect-free and publishable!`,
     ``,
     `AUTOMATIC FAIL (score <= 6) IF YOU SEE ANY OF THESE:`,
     `1. Edge-cropped / half-cut character (left or right edge slicing head/body).`,
     `2. Oversized/giant prop (e.g. giant coffee mug bigger than a head, huge phone covering torso/face), overlapping merged mugs, or prop buried/sunk inside a floor, pedestal, or table.`,
-    `3. Absurd / off-topic prop or wrong character/costume (e.g. a horse indoors, leaked unrelated monitor text, modern hoodie on a Viking/opera singer, buried stamp on the ground).`,
-    `4. Character spawning/standing inside furniture, desk, car, or clipping through a doorway.`,
+    `3. Absurd / off-topic prop or wrong character/costume (e.g. a horse indoors, leaked unrelated monitor text, modern hoodie on a Viking/opera singer, buried stamp on the ground, inconsistent hero outfit color across scenes).`,
+    `4. Character spawning/standing inside furniture, desk, car, or clipping through a doorway, OR a doorway blocking a character's face, OR thought_cloud/stamp intersecting a character's head/ears.`,
     `5. Mouth flapping non-stop during off-screen narration (unless direct quoted speech).`,
-    `6. Broken camera framing or awkward blank/empty world.`,
+    `6. Broken camera framing, floating briefcase/documents without a table, wrong language banner, or awkward blank/empty world.`,
     `NOTE: 0-actor showcase shots (actors: []) highlighting an artifact/world and 3/4 profile acting (characters facing each other or props instead of the camera) are INTENTIONAL cinematic storytelling — DO NOT penalize them!`,
     ``,
     `AVAILABLE WORLDS: ${catalogSummary.worlds.map((w) => w.id).join(', ')}`,
+    `AVAILABLE PROPS: ${catalogSummary.props.join(', ')}`,
     `AVAILABLE CAMERA MOVES: ${catalogSummary.cameraMoves.join(', ')}`,
     ``,
     `SCENE TIMELINE:`,
@@ -1850,11 +2215,21 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, minScore = 
     `CURRENT 3D PLAN (JSON):`,
     JSON.stringify(compactPlanSummaryForQa(plan)),
     ``,
+    `FULL-AUTHORITY CONTROLS YOU CAN RETURN:`,
+    `- "castMapUpdates": { "HERO": { "outfit": "...", "topColor": "#HEX", "headwear": "...", "glasses": "..." } }`,
+    `- "upsertCustomBlueprints": { "<key>": { "id": "<key>", "name": "...", "placement": "ground|tabletop|floating", "parts": [...] } }`,
+    `- Per-scene patches: worldId, vfx, topBanner ("" to clear), board (object or null), cameraMove, camera ({ move, zoomMultiplier, offsetX, offsetY, lookOffsetY, fov, exitPortal }), removeAllActors, replaceActors, addActors, actorAdjustments ([{ castId, position, moveTo, rotationY, pose, expression, talking, heldItem, remove }]), replaceProps, removePropIds, addProps, propAdjustments ([{ id, replaceId, position, moveTo, scale, placement, rotationY, animAction, label, subtitle }]), or replaceScene.`,
+    `- Also send "messageToWriter" instructing Gemini #1 (the Writer/Choreographer) how to fix deeper story/staging issues, and set "needsWriterRevision": true when you want Gemini #1 to reply with revisions!`,
+    ``,
     `Return STRICT JSON ONLY:`,
     `{`,
     `  "overall_score": 1-10,`,
     `  "approved": true|false,`,
     `  "summary": "Brief Turkish/English verdict",`,
+    `  "messageToWriter": "Direct note to Story Writer Gemini #1 explaining what needs fixing",`,
+    `  "needsWriterRevision": false,`,
+    `  "castMapUpdates": {},`,
+    `  "upsertCustomBlueprints": {},`,
     `  "scenes": [`,
     `    { "sceneIndex": 0, "score": 1-10, "pass": true|false, "defects": ["..."] }`,
     `  ],`,
@@ -1862,8 +2237,12 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, minScore = 
     `    {`,
     `      "sceneIndex": 0,`,
     `      "worldId": "<optional>",`,
+    `      "vfx": "<optional>",`,
+    `      "topBanner": "<optional>",`,
     `      "cameraMove": "<optional>",`,
-    `      "removePropIds": ["prop_id_to_remove"],`,
+    `      "camera": { "zoomMultiplier": 1.0, "offsetX": 0, "offsetY": 0, "lookOffsetY": 0, "fov": 46 },`,
+    `      "removePropIds": [],`,
+    `      "addProps": [],`,
     `      "removeAllActors": false,`,
     `      "propAdjustments": [{ "id": "coffee_cup_steam", "position": [0.4, 0.89, -0.3], "scale": 0.28, "placement": "tabletop" }],`,
     `      "actorAdjustments": [{ "castId": "host", "position": [-0.65, 0, 0.3], "rotationY": 0.72, "pose": "explain", "expression": "curious", "talking": false, "remove": false }]`,
@@ -1873,16 +2252,83 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, minScore = 
   ].join('\n');
 }
 
+async function reviseWorld3DScenesWithWriter({
+  plan,
+  timedScenes,
+  directorVerdict,
+  topic = '',
+  lang = 'en',
+  nicheId = 'chaos',
+  hostAccount = 'EPOCH',
+  apiKey = '',
+  apiKeys = null
+}) {
+  const catalogSummary = world3dCatalog.buildCatalogSummaryForPrompt();
+  const failingScenes = (directorVerdict && Array.isArray(directorVerdict.scenes) ? directorVerdict.scenes : [])
+    .filter((s) => s && !s.pass);
+  const targetIndices = failingScenes.length
+    ? failingScenes.map((s) => Number(s.sceneIndex != null ? s.sceneIndex : s.scene_index)).filter((n) => Number.isInteger(n))
+    : plan.scenes.map((s) => s.index);
+  const isTr = String(lang || 'en').trim().toLowerCase() === 'tr';
+
+  const prompt = [
+    `You are the Story Writer & 3D Scene Choreographer (Gemini #1) collaborating with the Executive Visual Director (Gemini #2).`,
+    `TOPIC: "${topic}" | NICHE: ${nicheId} | HOST: ${hostAccount} | LANG: ${isTr ? 'TURKISH' : 'ENGLISH'}`,
+    `DIRECTOR #2 FEEDBACK (overall ${directorVerdict.overallScore}/10):`,
+    `"${directorVerdict.messageToWriter || directorVerdict.summary || 'Fix all failing scenes so every shot reaches 9/10+'}"`,
+    ``,
+    `FAILING SCENE DEFECTS:`,
+    ...failingScenes.map((fs) => `- Scene ${fs.sceneIndex} (${fs.score}/10): ${(fs.defects || []).join('; ')}`),
+    ``,
+    `CURRENT TARGET SCENES:`,
+    JSON.stringify(compactPlanSummaryForQa(plan).filter((s) => targetIndices.includes(s.sceneIndex))),
+    `CURRENT CAST MAP: ${JSON.stringify(plan.castMap || {})}`,
+    `AVAILABLE WORLDS: ${catalogSummary.worlds.map((w) => w.id).join(', ')}`,
+    `AVAILABLE PROPS: ${catalogSummary.props.join(', ')}`,
+    `AVAILABLE CAMERA MOVES: ${catalogSummary.cameraMoves.join(', ')}`,
+    ``,
+    `Respond with STRICT JSON ONLY fixing every defect Director #2 reported:`,
+    `{`,
+    `  "replyToDirector": "Brief summary of the fixes made",`,
+    `  "castMapUpdates": {},`,
+    `  "upsertCustomBlueprints": {},`,
+    `  "patches": [`,
+    `    { "sceneIndex": 0, "worldId": "...", "vfx": "...", "topBanner": "...", "camera": { "move": "...", "zoomMultiplier": 1.0 }, "replaceActors": [...], "replaceProps": [...] }`,
+    `  ]`,
+    `}`
+  ].join('\n');
+
+  const res = await coder.callGeminiModel({
+    parts: [{ text: prompt }],
+    jsonMode: true,
+    maxOutputTokens: 8192,
+    temperature: 0.25,
+    apiKey,
+    apiKeys,
+    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
+  });
+  const parsed = JSON.parse(coder.stripCodeFences(res.text));
+  return {
+    ok: true,
+    model: res.model,
+    replyToDirector: String(parsed.replyToDirector || '').trim(),
+    castMapUpdates: parsed.castMapUpdates && typeof parsed.castMapUpdates === 'object' ? parsed.castMapUpdates : null,
+    upsertCustomBlueprints: parsed.upsertCustomBlueprints && typeof parsed.upsertCustomBlueprints === 'object' ? parsed.upsertCustomBlueprints : null,
+    patches: Array.isArray(parsed.patches) ? parsed.patches.filter((p) => p && typeof p === 'object') : []
+  };
+}
+
 async function auditWorld3DKeyframesWithVision({
   plan,
   timedScenes,
   keyframeEntries = [],
   topic = '',
+  lang = 'en',
   minScore = 9,
   apiKey = '',
   apiKeys = null
 }) {
-  const parts = [{ text: buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel: 'Pre-Render Scene Keyframes', minScore }) }];
+  const parts = [{ text: buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel: 'Pre-Render Scene Keyframes', lang, minScore }) }];
   for (const kf of keyframeEntries) {
     if (!kf || !kf.path || !fs.existsSync(kf.path)) continue;
     parts.push({
@@ -1952,6 +2398,7 @@ async function watchAndGradeRenderedWorld3DVideo({
   plan,
   timedScenes,
   topic = '',
+  lang = 'en',
   jobDir,
   round = 1,
   minScore = 9,
@@ -1964,6 +2411,7 @@ async function watchAndGradeRenderedWorld3DVideo({
     timedScenes,
     plan,
     modeLabel: `FULL FINAL MP4 WATCH (0.0s to end · Round ${round})`,
+    lang,
     minScore
   });
 
@@ -2015,9 +2463,10 @@ async function watchAndGradeRenderedWorld3DVideo({
 }
 
 async function encodeWorld3DMp4({ renderer, comp, serveUrl, inputProps, browserExecutable, chosenGl, outputVideoPath, fps, jobDir, ffmpegBin }) {
+  const syncedComp = syncCompProps(comp, inputProps);
   try {
     await renderer.renderMedia({
-      composition: comp,
+      composition: syncedComp,
       serveUrl,
       codec: 'h264',
       pixelFormat: 'yuv420p',
@@ -2035,7 +2484,7 @@ async function encodeWorld3DMp4({ renderer, comp, serveUrl, inputProps, browserE
     fs.rmSync(framesDir, { recursive: true, force: true });
     fs.mkdirSync(framesDir, { recursive: true });
     await renderer.renderFrames({
-      composition: comp,
+      composition: syncedComp,
       serveUrl,
       outputDir: framesDir,
       imageFormat: 'jpeg',
@@ -2067,16 +2516,19 @@ async function renderWorld3DFilm({
   channelLabel = 'EPOCH LAB',
   targetAccount = 'EPOCH',
   nicheId = 'chaos',
+  lang = 'en',
   cameraPrompt = '',
   fps = 30,
   jobDir,
   outputVideoPath,
   apiKey = '',
   apiKeys = null,
+  directorApiKey = '',
+  directorApiKeys = null,
   ffmpegBin = 'ffmpeg',
   minQaScore = 9,
-  maxPreQaRounds = 3,
-  maxFinalVideoRounds = 2,
+  maxPreQaRounds = 4,
+  maxFinalVideoRounds = 3,
   enableVisionQa = true
 }) {
   fs.mkdirSync(jobDir, { recursive: true });
@@ -2085,7 +2537,13 @@ async function renderWorld3DFilm({
   const avail = remotionRenderer.checkRemotionAvailability();
   const browserExecutable = avail.browserExecutable || undefined;
 
+  const effLang = String(lang || 'en').trim().toLowerCase() === 'tr' ? 'tr' : 'en';
   const hostAccount = String(targetAccount || channelLabel || nicheId || 'EPOCH').trim().split(/\s+/)[0].toUpperCase() || 'EPOCH';
+  const hasDedicatedDirectorKey = hasAvailableGeminiKey(directorApiKey, directorApiKeys);
+  const effDirectorKey = hasDedicatedDirectorKey ? directorApiKey : apiKey;
+  const effDirectorKeys = hasDedicatedDirectorKey ? directorApiKeys : apiKeys;
+
+  console.log(`[world-3d] Dual-Gemini modu: Yazar #1 (senaryo/koreografi) + Direktör #2 (${hasDedicatedDirectorKey ? 'AYRI ÖZEL API ANAHTARI AKTİF' : 'Yazar anahtarı paylaşılıyor — Ayarlar > Gemini sekmesinden 2. anahtar eklenebilir'})`);
 
   let cursor = 0;
   const timedScenes = scenes.map((sc, idx) => {
@@ -2110,18 +2568,18 @@ async function renderWorld3DFilm({
   const totalFrames = Math.max(30, cursor);
 
   const catSummary = world3dCatalog.getCatalog();
-  console.log(`\n[world-3d] STEP 1: Planning 3D Story-Acting Film (host=${hostAccount}, worlds=${catSummary.worlds.length}, props=${catSummary.props.length}, scenes=${timedScenes.length})...`);
+  console.log(`\n[world-3d] STEP 1: Writer #1 Planning 3D Story-Acting Film (host=${hostAccount}, lang=${effLang}, worlds=${catSummary.worlds.length}, props=${catSummary.props.length}, scenes=${timedScenes.length})...`);
   let rawPlan = {};
   let directorModel = 'deterministic_fallback';
   try {
-    const planned = await planWorld3DFilm({ topic, fact, timedScenes, nicheId, hostAccount, cameraPrompt, apiKey, apiKeys });
+    const planned = await planWorld3DFilm({ topic, fact, timedScenes, nicheId, hostAccount, lang: effLang, cameraPrompt, apiKey, apiKeys });
     rawPlan = planned.rawPlan;
     directorModel = planned.model;
   } catch (err) {
     console.warn(`[world-3d] Gemini 3D planner skipped (${String(err && err.message || err).slice(0, 140)}), using story-aware deterministic 3D plan.`);
   }
 
-  let plan = sanitizeWorld3DPlan(rawPlan, { topic, timedScenes, nicheId, hostAccount });
+  let plan = sanitizeWorld3DPlan(rawPlan, { topic, lang: effLang, timedScenes, nicheId, hostAccount });
   for (const sc of plan.scenes) validateWorld3DSceneGeometry(sc, plan.customBlueprints);
 
   const makeInputProps = (pl) => ({
@@ -2169,11 +2627,83 @@ async function renderWorld3DFilm({
   }
 
   const qaHistory = [];
-  const canRunVisionQa = Boolean(enableVisionQa) && hasAvailableGeminiKey(apiKey, apiKeys);
+  const dialogueLog = [];
+  const canRunVisionQa = Boolean(enableVisionQa) && (hasAvailableGeminiKey(effDirectorKey, effDirectorKeys) || hasAvailableGeminiKey(apiKey, apiKeys));
   let bestPlan = JSON.parse(JSON.stringify(plan));
   let bestPreScore = -1;
 
-  // STEP 2.5 (Katman 3A): Render öncesi hızlı keyframe Vision QA döngüsü (min 9/10)
+  // Ortak Direktör (#2) ↔ Yazar (#1) revizyon yardımcısı
+  const runDialogueRevision = async ({ stageLabel, round, verdict }) => {
+    const changedSet = new Set();
+    dialogueLog.push({
+      at: new Date().toISOString(),
+      stage: stageLabel,
+      round,
+      from: 'director_gemini_2',
+      to: 'writer_gemini_1',
+      score: verdict.overallScore,
+      message: verdict.messageToWriter || verdict.summary,
+      needsWriterRevision: Boolean(verdict.needsWriterRevision)
+    });
+
+    const failingCount = (verdict.scenes || []).filter((s) => s && !s.pass).length;
+    const shouldAskWriter = hasAvailableGeminiKey(apiKey, apiKeys) && (verdict.needsWriterRevision || (failingCount > 0 && verdict.patches.length === 0));
+    if (shouldAskWriter) {
+      try {
+        console.log(`[world-3d] Direktör #2 → Yazar #1 revizyon talebi gönderildi (Tur ${round})...`);
+        const writerRes = await reviseWorld3DScenesWithWriter({
+          plan,
+          timedScenes,
+          directorVerdict: verdict,
+          topic,
+          lang: effLang,
+          nicheId,
+          hostAccount,
+          apiKey,
+          apiKeys
+        });
+        dialogueLog.push({
+          at: new Date().toISOString(),
+          stage: stageLabel,
+          round,
+          from: 'writer_gemini_1',
+          to: 'director_gemini_2',
+          model: writerRes.model,
+          message: writerRes.replyToDirector || 'Revizyon yamaları uygulandı.',
+          patchCount: writerRes.patches.length
+        });
+        const wPatched = applyWorld3DQaPatch(plan, {
+          castMapUpdates: writerRes.castMapUpdates,
+          upsertCustomBlueprints: writerRes.upsertCustomBlueprints,
+          patches: writerRes.patches
+        }, { timedScenes, topic, nicheId, hostAccount });
+        plan = wPatched.plan;
+        wPatched.patchedIndices.forEach((i) => changedSet.add(i));
+      } catch (wErr) {
+        console.warn(`[world-3d] Yazar #1 revizyon yanıtı atlandı: ${String(wErr && wErr.message || wErr).slice(0, 120)}`);
+      }
+    }
+
+    // Direktör #2'nin tam yetkili son kurgu yamaları (Writer çıktısını ezebilir!)
+    const hasDirectorPatch = Boolean(
+      (verdict.patches && verdict.patches.length)
+      || verdict.castMapUpdates
+      || verdict.upsertCustomBlueprints
+    );
+    if (hasDirectorPatch) {
+      const dPatched = applyWorld3DQaPatch(plan, {
+        castMapUpdates: verdict.castMapUpdates,
+        upsertCustomBlueprints: verdict.upsertCustomBlueprints,
+        patches: verdict.patches
+      }, { timedScenes, topic, nicheId, hostAccount });
+      plan = dPatched.plan;
+      dPatched.patchedIndices.forEach((i) => changedSet.add(i));
+    }
+
+    return Array.from(changedSet).sort((a, b) => a - b);
+  };
+
+  // STEP 2.5 (Katman 3A): Render öncesi hızlı keyframe Direktör QA + Yazar diyaloğu (min 9/10)
   if (canRunVisionQa && maxPreQaRounds > 0) {
     const qaDir = path.join(jobDir, 'qa_keyframes');
     fs.mkdirSync(qaDir, { recursive: true });
@@ -2181,6 +2711,7 @@ async function renderWorld3DFilm({
 
     for (let r = 1; r <= maxPreQaRounds; r++) {
       try {
+        comp = syncCompProps(comp, inputProps);
         console.log(`[world-3d] QA Stage A (Tur ${r}/${maxPreQaRounds}): ${scenesToRender.length} sahne karesi render ediliyor...`);
         for (const sIdx of scenesToRender) {
           const ts = timedScenes[sIdx];
@@ -2198,23 +2729,31 @@ async function renderWorld3DFilm({
           });
         }
         const entries = plan.scenes.map((s) => ({ sceneIndex: s.index, path: path.join(qaDir, `scene_${s.index}.png`) }));
-        const audit = await auditWorld3DKeyframesWithVision({ plan, timedScenes, keyframeEntries: entries, topic, minScore: minQaScore, apiKey, apiKeys });
+        const audit = await auditWorld3DKeyframesWithVision({
+          plan,
+          timedScenes,
+          keyframeEntries: entries,
+          topic,
+          lang: effLang,
+          minScore: minQaScore,
+          apiKey: effDirectorKey,
+          apiKeys: effDirectorKeys
+        });
         qaHistory.push({ stage: 'pre_keyframes', round: r, ...audit });
-        console.log(`[world-3d] QA Stage A Tur ${r}: ${audit.overallScore}/10 ${audit.approved ? '✅ ONAYLANDI' : '⚠️ DÜZELTİLİYOR'} (${audit.model})`);
+        console.log(`[world-3d] Direktör #2 Stage A Tur ${r}: ${audit.overallScore}/10 ${audit.approved ? '✅ ONAYLANDI' : '⚠️ DÜZELTİLİYOR'} (${audit.model})`);
 
         if (audit.overallScore >= bestPreScore) {
           bestPreScore = audit.overallScore;
           bestPlan = JSON.parse(JSON.stringify(plan));
         }
-        if (audit.approved) break;
-        if (!audit.patches.length || r >= maxPreQaRounds) break;
+        if (audit.approved || r >= maxPreQaRounds) break;
 
-        const patched = applyWorld3DQaPatch(plan, audit.patches, { timedScenes, topic, nicheId, hostAccount });
-        if (!patched.patchedIndices.length) break;
-        plan = patched.plan;
+        const revisedIndices = await runDialogueRevision({ stageLabel: 'pre_keyframes', round: r, verdict: audit });
+        if (!revisedIndices.length) break;
         inputProps = makeInputProps(plan);
-        scenesToRender = patched.patchedIndices;
-        console.log(`[world-3d] QA Stage A yaması uygulandı → yeniden denetlenecek sahneler: [${scenesToRender.join(', ')}]`);
+        comp = syncCompProps(comp, inputProps);
+        scenesToRender = revisedIndices;
+        console.log(`[world-3d] Stage A yaması uygulandı & comp.props senkronlandı → yeniden render: [${scenesToRender.join(', ')}]`);
       } catch (qaErr) {
         console.warn(`[world-3d] QA Stage A atlandı (${String(qaErr && qaErr.message || qaErr).slice(0, 120)}) — Katman 1+2 planı kullanılıyor.`);
         break;
@@ -2222,10 +2761,11 @@ async function renderWorld3DFilm({
     }
     plan = bestPlan;
     inputProps = makeInputProps(plan);
+    comp = syncCompProps(comp, inputProps);
     fs.writeFileSync(path.join(jobDir, 'world3d_plan.json'), JSON.stringify({ directorModel, ...plan }, null, 2), 'utf8');
   }
 
-  // STEP 3 + STEP 4 (Katman 3B): Full 1080x1920 MP4 Render → Gemini Baştan Sona Video İzleme QA (9/10+)
+  // STEP 3 + STEP 4 (Katman 3B): Full 1080x1920 MP4 Render → Direktör #2 Baştan Sona İzleme + Yazar #1 Diyalog QA (9/10+)
   let qaScore = bestPreScore > 0 ? bestPreScore : 0;
   let qaApproved = false;
   let qaRounds = 0;
@@ -2235,28 +2775,30 @@ async function renderWorld3DFilm({
 
   for (let vRound = 1; vRound <= maxRounds; vRound++) {
     qaRounds = vRound;
+    comp = syncCompProps(comp, inputProps);
     console.log(`[world-3d] STEP 3 (Tur ${vRound}/${maxRounds}): Rendering Full 3D 1080x1920 MP4 (gl=${chosenGl})...`);
     await encodeWorld3DMp4({ renderer, comp, serveUrl, inputProps, browserExecutable, chosenGl, outputVideoPath, fps, jobDir, ffmpegBin });
 
     if (!canRunVisionQa) break;
 
     try {
-      console.log(`[world-3d] STEP 4 (Tur ${vRound}/${maxRounds}): Gemini videoyu baştan sona izliyor ve puanlıyor (hedef >= ${minQaScore}/10)...`);
+      console.log(`[world-3d] STEP 4 (Tur ${vRound}/${maxRounds}): Direktör #2 videoyu baştan sona izliyor ve puanlıyor (hedef >= ${minQaScore}/10)...`);
       const watchRes = await watchAndGradeRenderedWorld3DVideo({
         videoPath: outputVideoPath,
         plan,
         timedScenes,
         topic,
+        lang: effLang,
         jobDir,
         round: vRound,
         minScore: minQaScore,
         ffmpegBin,
-        apiKey,
-        apiKeys
+        apiKey: effDirectorKey,
+        apiKeys: effDirectorKeys
       });
       qaHistory.push({ stage: 'final_video_watch', round: vRound, ...watchRes });
       qaScore = watchRes.overallScore;
-      console.log(`[world-3d] Gemini Video İzleme QA Tur ${vRound} (${watchRes.mode} · ${watchRes.model}): ${watchRes.overallScore}/10 ${watchRes.approved ? '✅ ONAYLANDI!' : '⚠️ REVİZYON GEREKLİ'} — ${watchRes.summary.slice(0, 140)}`);
+      console.log(`[world-3d] Direktör #2 Video İzleme QA Tur ${vRound} (${watchRes.mode} · ${watchRes.model}): ${watchRes.overallScore}/10 ${watchRes.approved ? '✅ ONAYLANDI!' : '⚠️ REVİZYON GEREKLİ'} — ${watchRes.summary.slice(0, 140)}`);
 
       if (watchRes.overallScore >= bestFinalScore) {
         bestFinalScore = watchRes.overallScore;
@@ -2268,13 +2810,13 @@ async function renderWorld3DFilm({
         break;
       }
 
-      if (vRound < maxRounds && watchRes.patches.length > 0) {
-        const patched = applyWorld3DQaPatch(plan, watchRes.patches, { timedScenes, topic, nicheId, hostAccount });
-        if (!patched.patchedIndices.length) break;
-        plan = patched.plan;
+      if (vRound < maxRounds) {
+        const revisedIndices = await runDialogueRevision({ stageLabel: 'final_video_watch', round: vRound, verdict: watchRes });
+        if (!revisedIndices.length) break;
         inputProps = makeInputProps(plan);
+        comp = syncCompProps(comp, inputProps);
         fs.writeFileSync(path.join(jobDir, 'world3d_plan.json'), JSON.stringify({ directorModel, ...plan }, null, 2), 'utf8');
-        console.log(`[world-3d] Gemini video yaması uygulandı (sahneler: [${patched.patchedIndices.join(', ')}]) → yeniden render ediliyor...`);
+        console.log(`[world-3d] Direktör #2 + Yazar #1 yaması uygulandı & comp.props senkronlandı (sahneler: [${revisedIndices.join(', ')}]) → yeniden render ediliyor...`);
       } else {
         break;
       }
@@ -2290,13 +2832,24 @@ async function renderWorld3DFilm({
     qaScore = bestFinalScore;
   }
 
+  const directorDialoguePath = path.join(jobDir, 'world3d_director_dialogue.json');
+  fs.writeFileSync(directorDialoguePath, JSON.stringify({
+    topic,
+    lang: effLang,
+    usedDedicatedDirectorKey: hasDedicatedDirectorKey,
+    turns: dialogueLog
+  }, null, 2), 'utf8');
+
   const qaReportPath = path.join(jobDir, 'world3d_qa_report.json');
   fs.writeFileSync(qaReportPath, JSON.stringify({
     topic,
+    lang: effLang,
+    usedDedicatedDirectorKey: hasDedicatedDirectorKey,
     minQaScore,
     qaScore,
     qaApproved,
     qaRounds,
+    directorDialoguePath,
     history: qaHistory
   }, null, 2), 'utf8');
 
@@ -2304,6 +2857,8 @@ async function renderWorld3DFilm({
     outputVideoPath,
     sfxTrackPath,
     directorModel,
+    usedDedicatedDirectorKey: hasDedicatedDirectorKey,
+    directorDialoguePath,
     totalFrames,
     durationSec: Number((totalFrames / fps).toFixed(2)),
     sfxCount: plan.sfxCues.length,
@@ -2327,6 +2882,7 @@ module.exports = {
   WORLD_OBSTACLES_3D,
   PROP_FOOTPRINTS_3D,
   STAMP_FLOATING_PROP_IDS,
+  syncCompProps,
   computeStoryRotationY,
   hasDirectDialogueCue,
   resolveSceneCollisions3D,
@@ -2334,6 +2890,7 @@ module.exports = {
   validateWorld3DSceneGeometry,
   applyWorld3DQaPatch,
   evaluateQaVerdict,
+  reviseWorld3DScenesWithWriter,
   auditWorld3DKeyframesWithVision,
   watchAndGradeRenderedWorld3DVideo,
   bindUniversalNarrationEntities,

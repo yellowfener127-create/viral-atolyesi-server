@@ -583,7 +583,10 @@ export const HeroProp3D = ({
       <group position={isAnchored ? effPos : p} rotation={isAnchored ? [0, rotationY || 0, 0] : [0.2, t * 0.8, 0]} scale={isAnchored ? Math.min(0.58, scale) : sc}>
         <group position={[0, isAnchored ? 0.23 : 0, 0]}>
           {[0, 0.12, 0.24, 0.36].map((cy, i) => (
-            <mesh key={i} position={[((i % 2) - 0.5) * 0.06, cy - 0.18, 0]} castShadow><cylinderGeometry args={[0.32, 0.32, 0.09, 22]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} /></mesh>
+            <mesh key={i} position={[((i % 2) - 0.5) * 0.06, cy - 0.18, 0]} castShadow>
+              <cylinderGeometry args={[0.32, 0.32, 0.09, 22]} />
+              <meshStandardMaterial color="#FACC15" metalness={0.45} roughness={0.28} emissive="#B45309" emissiveIntensity={0.28} />
+            </mesh>
           ))}
         </group>
       </group>
@@ -839,12 +842,19 @@ export const HeroProp3D = ({
             <meshStandardMaterial color="#F8FAFC" roughness={0.3} />
           </mesh>
         ))}
-        {/* İki Sandalye (yanlara temizce hizalı) */}
+        {/* İki Yan Sandalye + İki Arka Sandalye (oturan aktörler gerçek sandalyeye oturur) */}
         {[-1.12, 1.12].map((cx, i) => (
-          <group key={i} position={[cx, 0, 0]}>
+          <group key={`side-${i}`} position={[cx, 0, 0]}>
             <mesh position={[0, 0.45, 0]} castShadow><boxGeometry args={[0.42, 0.06, 0.42]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
             <mesh position={[cx < 0 ? -0.18 : 0.18, 0.72, 0]} castShadow><boxGeometry args={[0.06, 0.54, 0.42]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
             <mesh position={[0, 0.22, 0]} castShadow><boxGeometry args={[0.36, 0.44, 0.36]} /><meshStandardMaterial color="#451A03" roughness={0.75} /></mesh>
+          </group>
+        ))}
+        {[-0.58, 0.58].map((cx, i) => (
+          <group key={`rear-${i}`} position={[cx, 0, -0.82]}>
+            <mesh position={[0, 0.45, 0]} castShadow><boxGeometry args={[0.44, 0.06, 0.42]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
+            <mesh position={[0, 0.72, -0.20]} castShadow><boxGeometry args={[0.44, 0.54, 0.06]} /><meshStandardMaterial color="#78350F" roughness={0.65} /></mesh>
+            <mesh position={[0, 0.22, 0]} castShadow><boxGeometry args={[0.38, 0.44, 0.36]} /><meshStandardMaterial color="#451A03" roughness={0.75} /></mesh>
           </group>
         ))}
       </group>

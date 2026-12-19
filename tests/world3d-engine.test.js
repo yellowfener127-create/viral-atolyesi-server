@@ -789,3 +789,156 @@ test('global living-film upgrades: 0-actor shots, 3/4 profile facing, period out
     fs.rmSync(tmpBpDir, { recursive: true, force: true });
   }
 });
+
+test('dual-Gemini Director API, Remotion syncCompProps, full-authority patching, physical guards, and UI wiring work cleanly', () => {
+  const docKeys = require('../documentary-keys');
+  const keysFile = path.join(__dirname, '..', 'keys', 'documentary.json');
+  const hadKeysFile = fs.existsSync(keysFile);
+  const origKeysBytes = hadKeysFile ? fs.readFileSync(keysFile) : null;
+  const tmpBpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-3d-dd-'));
+
+  try {
+    // 1) Dedicated Director Gemini API key pool CRUD + resolution
+    assert.equal(docKeys.usableGeminiKey('short'), false);
+    assert.equal(docKeys.usableGeminiKey('AIzaSyTEST_DIRECTOR_KEY_1234567890ABCD'), true);
+    const saved1 = docKeys.saveDirectorGeminiKey('AIzaSyTEST_DIRECTOR_KEY_1234567890ABCD', 'Direktör Test 1');
+    assert.equal(saved1.keys.length >= 1, true);
+    const added1 = saved1.keys.find((k) => k.label === 'Direktör Test 1');
+    assert.ok(added1 && added1.active === true);
+    const resolved = docKeys.resolveDirectorGeminiKeys('AIzaSyOVERRIDE_BODY_KEY_9876543210XYZ', []);
+    assert.equal(resolved[0], 'AIzaSyOVERRIDE_BODY_KEY_9876543210XYZ');
+    assert.ok(resolved.includes('AIzaSyTEST_DIRECTOR_KEY_1234567890ABCD'));
+    docKeys.removeDirectorGeminiKey(added1.id);
+
+    // 2) syncCompProps returns a fresh composition carrying patched props
+    const synced = world3dDirector.syncCompProps({ id: 'World3DVideo', props: { old: true } }, { old: false, patched: true });
+    assert.deepEqual(synced.props, { old: false, patched: true });
+
+    // 3) Physical guards: lang='tr' banner, doorway rear-wall lock, auto dining table, thought_cloud & stamp head clearance, HERO/host consistency, 3-scene room continuity
+    const timed = [
+      { startFrame: 0, durationFrames: 90, text: 'Baban seni yemek masasına çağırıyor.', words: [] },
+      { startFrame: 90, durationFrames: 90, text: 'Annen kapıyı kapatıyor, baban siyah çanta koyuyor.', words: [] },
+      { startFrame: 180, durationFrames: 90, text: 'Masanın üstündeki tapu ve banka dökümleri çıkıyor.', words: [] },
+      { startFrame: 270, durationFrames: 90, text: 'Dürüst ol: teşekkür mü ederdin yoksa kızar mıydın?', words: [] }
+    ];
+    const plan = world3dDirector.sanitizeWorld3DPlan(
+      {
+        castMap: {
+          HERO: { outfit: 'hoodie', topColor: '#334155' },
+          DAD: { outfit: 'cardigan', topColor: '#4B5563' },
+          MOM: { outfit: 'cardigan', topColor: '#991B1B' }
+        },
+        scenes: [
+          {
+            sceneIndex: 0,
+            worldId: 'dining_room_3d',
+            actors: [{ isHost: false, castId: 'HERO', position: [-0.58, 0, -0.82], pose: 'sit' }],
+            props: [{ id: 'black_briefcase_3d', placement: 'tabletop', position: [0, 0.9, -0.25] }]
+          },
+          {
+            sceneIndex: 1,
+            worldId: 'dining_room_3d',
+            actors: [{ isHost: false, castId: 'MOM', position: [-0.8, 0, -0.2], pose: 'wave' }],
+            props: [
+              { id: 'wooden_doorway_3d', placement: 'ground', position: [-1.1, 0, 0.9] },
+              { id: 'black_briefcase_3d', placement: 'tabletop', position: [0.1, 0.9, -0.25] }
+            ]
+          },
+          {
+            sceneIndex: 2,
+            worldId: 'dining_room_3d',
+            actors: [],
+            props: [{ id: 'bank_deeds_papers_3d', placement: 'tabletop', position: [0, 0.9, -0.25] }]
+          },
+          {
+            sceneIndex: 3,
+            worldId: 'cozy_living_room_3d',
+            actors: [{ isHost: true, castId: 'host', position: [0, 0, 0.45], pose: 'explain' }],
+            props: [
+              { id: 'thought_cloud_3d', placement: 'floating', position: [0, 2.05, 0], scale: 0.5 },
+              { id: 'green_check_stamp_3d', placement: 'floating', position: [-0.35, 1.9, 0.2], scale: 0.45 },
+              { id: 'red_cross_stamp_3d', placement: 'floating', position: [0.35, 1.9, 0.2], scale: 0.45 }
+            ]
+          }
+        ]
+      },
+      { topic: 'Gizli milyarder baba', lang: 'tr', timedScenes: timed, nicheId: 'whatif', hostAccount: 'COSMOS', blueprintsDir: tmpBpDir }
+    );
+
+    assert.equal(plan.castMap.host.topColor, '#334155', 'host inherits HERO hoodie consistency');
+    assert.equal(plan.scenes[3].topBanner, 'SEN NE YAPARDIN?', 'Turkish video must get Turkish default final banner');
+    assert.equal(plan.scenes[2].worldId, 'dining_room_3d', '3rd consecutive dining table scene stays in dining_room_3d');
+    assert.ok(plan.scenes[0].props.some((p) => p.id === 'dining_table_set_3d'), 'auto-adds dining_table_set_3d when missing');
+    assert.ok(plan.scenes[1].props.some((p) => p.id === 'dining_table_set_3d'), 'auto-adds dining_table_set_3d in scene 1 too');
+    const door = plan.scenes[1].props.find((p) => p.id === 'wooden_doorway_3d');
+    assert.ok(door && door.position[2] <= -1.85, 'wooden_doorway_3d locked behind actors');
+    const cloud = plan.scenes[3].props.find((p) => p.id === 'thought_cloud_3d');
+    assert.ok(cloud && cloud.position[1] >= 2.58, 'thought_cloud_3d elevated above head/hair');
+    const gStamp = plan.scenes[3].props.find((p) => p.id === 'green_check_stamp_3d');
+    const rStamp = plan.scenes[3].props.find((p) => p.id === 'red_cross_stamp_3d');
+    assert.ok(Math.abs(gStamp.position[0]) >= 0.76 || gStamp.position[1] >= 2.58, 'green_check clears head/ears');
+    assert.ok(Math.abs(rStamp.position[0]) >= 0.76 || rStamp.position[1] >= 2.58, 'red_cross clears head/ears');
+
+    // 4) Full-authority applyWorld3DQaPatch (object form with castMapUpdates, upsertCustomBlueprints, addProps, replaceActors, camera fine controls, board, vfx, topBanner)
+    const fa = world3dDirector.applyWorld3DQaPatch(plan, {
+      castMapUpdates: { HERO: { outfit: 'suit', topColor: '#0F172A' } },
+      upsertCustomBlueprints: {
+        golden_key_3d: {
+          id: 'golden_key_3d',
+          name: 'Golden Key',
+          placement: 'tabletop',
+          parts: [{ shape: 'box', pos: [0, 0.1, 0], size: [0.4, 0.1, 0.1], color: '#FACC15' }]
+        }
+      },
+      patches: [
+        {
+          sceneIndex: 2,
+          vfx: 'floating_dust',
+          topBanner: 'DEV MİRAS',
+          board: { badge: 'TAPU', title: '10 HANELİ SERVET', subtitle: 'GİZLİ ŞİRKET' },
+          camera: { move: 'dolly_push_in', zoomMultiplier: 0.9, offsetX: 0.12, offsetY: 0.08, lookOffsetY: -0.05, fov: 44 },
+          addProps: [{ id: 'custom', customKey: 'golden_key_3d', placement: 'tabletop', position: [0.45, 0.9, -0.25] }],
+          addActors: [{ isHost: false, castId: 'DAD', position: [0.65, 0, -1.0], pose: 'explain' }]
+        }
+      ]
+    }, { blueprintsDir: tmpBpDir });
+    assert.equal(fa.plan.castMap.HERO.topColor, '#0F172A');
+    assert.equal(fa.plan.castMap.host.topColor, '#0F172A');
+    assert.ok(fa.plan.customBlueprints.golden_key_3d);
+    assert.equal(fa.plan.scenes[2].vfx, 'floating_dust');
+    assert.equal(fa.plan.scenes[2].topBanner, 'DEV MİRAS');
+    assert.equal(fa.plan.scenes[2].board.title, '10 HANELİ SERVET');
+    assert.equal(fa.plan.scenes[2].camera.zoomMultiplier, 0.9);
+    assert.equal(fa.plan.scenes[2].camera.fov, 44);
+    assert.ok(fa.plan.scenes[2].props.some((p) => p.customKey === 'golden_key_3d'));
+    assert.equal(fa.plan.scenes[2].actors.length, 1);
+
+    // 5) Exports & cross-file wiring invariants
+    assert.equal(typeof world3dDirector.reviseWorld3DScenesWithWriter, 'function');
+    const dirSrc = fs.readFileSync(path.join(__dirname, '..', 'world3d-director.js'), 'utf8');
+    assert.match(dirSrc, /comp = syncCompProps\(comp, inputProps\)/);
+    assert.match(dirSrc, /world3d_director_dialogue\.json/);
+
+    const localDl = fs.readFileSync(path.join(__dirname, '..', 'local-downloader.js'), 'utf8');
+    assert.match(localDl, /\/api\/director-gemini-keys/);
+    assert.match(localDl, /directorGeminiKeys/);
+
+    const docRun = fs.readFileSync(path.join(__dirname, '..', 'documentary-run.js'), 'utf8');
+    assert.match(docRun, /directorApiKeys/);
+
+    const pubHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const rootHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.equal(pubHtml, rootHtml, 'public/index.html and index.html must stay byte-for-byte identical');
+    assert.match(pubHtml, /id="directorGeminiCard"/);
+    assert.match(pubHtml, /id="w3dDirectorApiPill"/);
+    assert.match(pubHtml, /directorGeminiKeysInOrder/);
+    const scripts = [...pubHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+    for (let i = 0; i < scripts.length; i++) {
+      new vm.Script(scripts[i][1], { filename: `inline_dd_${i}.js` });
+    }
+  } finally {
+    fs.rmSync(tmpBpDir, { recursive: true, force: true });
+    if (hadKeysFile && origKeysBytes) fs.writeFileSync(keysFile, origKeysBytes);
+    else if (!hadKeysFile && fs.existsSync(keysFile)) fs.unlinkSync(keysFile);
+  }
+});

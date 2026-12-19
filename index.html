@@ -1686,7 +1686,11 @@
         <div class="tool-title" style="margin-bottom:4px">🧱 3D Dünya &amp; Obje Kütüphanesi (Tam Boyutlu 3D Oyun Motoru)</div>
         <p class="page-hint" style="margin:0">Gemini sahneleri kurarken bu katalogdaki 3D dünyaları, animasyonlu objeleri, 10 hesap maskotunu, kamera hareketlerini ve özel/GLB modellerini kullanır.</p>
       </div>
-      <button type="button" class="tool-btn tf-btn-soft" style="width:auto" onclick="loadWorld3DCatalog()">Yenile</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span id="w3dDirectorApiPill" style="font-size:11px;padding:6px 10px;border-radius:999px;background:rgba(15,23,42,0.08);border:1px solid var(--border);color:var(--muted)">🎬 Direktör API: Yazar ile ortak</span>
+        <button type="button" class="tool-btn tf-btn-soft" style="width:auto" onclick="openDirectorGeminiSettings()">Direktör API Ayarla</button>
+        <button type="button" class="tool-btn tf-btn-soft" style="width:auto" onclick="loadWorld3DCatalog()">Yenile</button>
+      </div>
     </div>
     <div id="w3dSummaryPills" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"></div>
   </div>
@@ -1748,6 +1752,15 @@
       <button class="tool-btn" type="button" id="geminiSaveBtn" onclick="addGeminiKey()">Listeye Ekle / Kaydet</button>
       <div id="geminiKeyList" class="gemini-key-list"></div>
       <div class="tool-result" id="geminiStatus" style="display:block;margin-top:10px;font-size:12px;color:var(--muted)"></div>
+      <div id="directorGeminiCard" style="margin-top:16px;padding:14px;border-radius:12px;border:1px solid rgba(56,189,248,0.35);background:rgba(14,165,233,0.06)">
+        <div class="tool-title" style="font-size:15px;margin-bottom:4px">🎬 Görsel Direktör &amp; Denetçi Gemini API (2. Ayrı Gemini)</div>
+        <div class="tool-desc" style="margin-bottom:10px">Hikâyeyi yazan 1. Gemini'den tamamen ayrı bir anahtar ekle. Bu 2. Gemini render edilen tüm kareleri/videoyu izler, Yazar Gemini ile yazışır ve tam yetkiyle kamera, karakter, obje, kostüm ve sahne hatalarını düzeltir.</div>
+        <input class="tool-input" id="directorGeminiLabelInput" maxlength="40" placeholder="Etiket (Direktör Hesap 1)" />
+        <input class="tool-input" type="password" id="directorGeminiInput" placeholder="AIzaSy... 2. Ayrı Direktör Gemini API key" autocomplete="off" />
+        <button class="tool-btn" type="button" id="directorGeminiSaveBtn" onclick="addDirectorGeminiKey()">Direktör Anahtarını Ekle / Kaydet</button>
+        <div id="directorGeminiKeyList" class="gemini-key-list"></div>
+        <div class="tool-result" id="directorGeminiStatus" style="display:block;margin-top:8px;font-size:12px;color:var(--muted)"></div>
+      </div>
       <div id="geminiChatMissing" class="tool-desc" style="margin-top:16px">Listeye bir anahtar ekle. Sohbet ve kanca üretimi aktif olanı kullanır.</div>
       <div id="geminiChat" class="gemini-chat" style="display:none">
         <div class="gemini-chat-log" id="geminiChatLog"></div>
@@ -4463,6 +4476,8 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           storyboard: item.storyboard || undefined,
           gemini_api_key: keys[i],
           gemini_api_keys: keys,
+          director_gemini_api_key: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder()[0] || "" : ""),
+          director_gemini_api_keys: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder() : []),
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
           brand: wikiBrand(item.channel),
@@ -4669,6 +4684,8 @@ window.onload = function() {
   } catch(e) { setKeyStatus(false); }
 
   try { renderGeminiKeyList(); } catch(e) {}
+  try { renderDirectorGeminiKeyList(); } catch(eDg) {}
+  try { syncDirectorGeminiKeysFromServer(); } catch(eDgSync) {}
   try { refreshGeminiChatGate(); } catch (eGem) {}
   try { wireCrushManualBlurUi(); } catch (e4) {}
   try { initCompilationMixerUi(); } catch (e6) {}
@@ -6030,6 +6047,8 @@ async function runDocumentary() {
           visual_storyboard: true,
           gemini_api_key: keys[i],
           gemini_api_keys: keys,
+          director_gemini_api_key: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder()[0] || "" : ""),
+          director_gemini_api_keys: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder() : []),
           elevenlabs_api_key: docElevenKeySaved()
         })
       });
@@ -6524,6 +6543,8 @@ async function runReel() {
         storyboard: matchedSb,
         voice_tempo_plan_data: matchedVp,
         gemini_api_key: keys[i],
+        director_gemini_api_key: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder()[0] || "" : ""),
+        director_gemini_api_keys: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder() : []),
         elevenlabs_api_key: docElevenKeySaved(),
         frame_after: true,
         brand: reelBrandName,
@@ -12370,6 +12391,8 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           voice_tempo_plan_data: item.voiceTempoPlan || undefined,
           gemini_api_key: keys[i],
           gemini_api_keys: keys,
+          director_gemini_api_key: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder()[0] || "" : ""),
+          director_gemini_api_keys: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder() : []),
           elevenlabs_api_key: docElevenKeySaved(),
           frame_after: true,
           brand: wikiBrand(item.channel),
@@ -14069,6 +14092,208 @@ function geminiKeySaved() {
   } catch (e) {
     return "";
   }
+}
+
+/* ---- 2. AYRI GÖRSEL DİREKTÖR & DENETÇİ GEMİNİ API HAVUZU ---- */
+let __serverDirectorGeminiInfo = { activeMask: "", keys: [] };
+
+function openDirectorGeminiSettings() {
+  try { showPage("tools"); } catch (e) {}
+  try { showMccTab("gemini"); } catch (e2) {}
+  try {
+    const card = document.getElementById("directorGeminiCard");
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e3) {}
+}
+
+function readDirectorGeminiPool() {
+  let pool = [];
+  try { pool = JSON.parse(localStorage.getItem("director_gemini_key_pool") || "[]"); } catch (e) { pool = []; }
+  if (!Array.isArray(pool)) pool = [];
+  return pool.filter(function (item) {
+    return item && item.id && String(item.key || "").trim().length > 10;
+  }).map(function (item) {
+    return { id: String(item.id), label: String(item.label || "").trim(), key: String(item.key).trim() };
+  });
+}
+
+function writeDirectorGeminiPool(pool, activeId) {
+  const list = pool || [];
+  const active = list.find(function (item) { return item.id === activeId; }) || list[0] || null;
+  try {
+    localStorage.setItem("director_gemini_key_pool", JSON.stringify(list));
+    if (active) {
+      localStorage.setItem("director_gemini_active_key_id", active.id);
+      localStorage.setItem("director_gemini_api_key", active.key);
+    } else {
+      localStorage.removeItem("director_gemini_active_key_id");
+      localStorage.removeItem("director_gemini_api_key");
+    }
+  } catch (e) {}
+  return active;
+}
+
+function directorGeminiKeysInOrder() {
+  const keys = [];
+  const push = function (val) {
+    const k = String(val || "").trim();
+    if (k.length > 10 && keys.indexOf(k) < 0) keys.push(k);
+  };
+  try {
+    const pool = readDirectorGeminiPool();
+    const activeId = localStorage.getItem("director_gemini_active_key_id") || "";
+    const active = pool.find(function (item) { return item.id === activeId; }) || pool[0];
+    if (active) push(active.key);
+    pool.forEach(function (item) { push(item.key); });
+  } catch (e) {}
+  return keys;
+}
+
+function updateDirectorApiPill() {
+  const pill = document.getElementById("w3dDirectorApiPill");
+  if (!pill) return;
+  const localKeys = directorGeminiKeysInOrder();
+  const hasServer = Array.isArray(__serverDirectorGeminiInfo.keys) && __serverDirectorGeminiInfo.keys.length > 0;
+  if (localKeys.length || hasServer) {
+    const mask = localKeys.length ? geminiMaskKey(localKeys[0]) : (__serverDirectorGeminiInfo.activeMask || "aktif");
+    pill.textContent = "🎬 Direktör API: Ayrı Anahtar Aktif (" + mask + ")";
+    pill.style.background = "rgba(16,185,129,0.14)";
+    pill.style.borderColor = "rgba(16,185,129,0.45)";
+    pill.style.color = "#059669";
+  } else {
+    pill.textContent = "🎬 Direktör API: Yazar ile ortak";
+    pill.style.background = "rgba(15,23,42,0.08)";
+    pill.style.borderColor = "var(--border)";
+    pill.style.color = "var(--muted)";
+  }
+}
+
+function renderDirectorGeminiKeyList() {
+  const host = document.getElementById("directorGeminiKeyList");
+  if (!host) { updateDirectorApiPill(); return; }
+  const pool = readDirectorGeminiPool();
+  let activeId = "";
+  try { activeId = localStorage.getItem("director_gemini_active_key_id") || ""; } catch (e) {}
+  if (pool.length && !pool.some(function (item) { return item.id === activeId; })) activeId = pool[0].id;
+  if (pool.length) writeDirectorGeminiPool(pool, activeId);
+  if (!pool.length) {
+    const srvKeys = Array.isArray(__serverDirectorGeminiInfo.keys) ? __serverDirectorGeminiInfo.keys : [];
+    if (srvKeys.length) {
+      host.innerHTML = srvKeys.map(function (item) {
+        const useBtn = item.active ? "" : '<button type="button" class="tool-btn" onclick="activateDirectorGeminiKey(\'' + geminiEsc(item.id) + '\', true)">Aktif Yap</button>';
+        return '<div class="gemini-key-row' + (item.active ? " active" : "") + '"><div class="gemini-key-meta"><div class="gemini-key-name">' +
+          geminiEsc(item.label || "Direktör") + (item.active ? '<span class="gemini-key-badge">Aktif Direktör API (Sunucu)</span>' : "") +
+          '</div><div class="gemini-key-mask">' + geminiEsc(item.mask || "") + '</div></div><div class="gemini-key-actions">' +
+          useBtn + '<button type="button" class="tool-btn" onclick="removeDirectorGeminiKey(\'' + geminiEsc(item.id) + '\', true)">Sil</button></div></div>';
+      }).join("");
+    } else {
+      host.innerHTML = '<div class="tool-desc">Henüz ayrı Direktör Gemini anahtarı yok. Boş bırakılırsa Yazar Gemini anahtarı kullanılır.</div>';
+    }
+    updateDirectorApiPill();
+    return;
+  }
+  host.innerHTML = pool.map(function (item) {
+    const active = item.id === activeId;
+    const name = item.label || "Direktör Hesap";
+    const useBtn = active ? "" : '<button type="button" class="tool-btn" onclick="activateDirectorGeminiKey(\'' + item.id + '\')">Aktif Yap / Kullan</button>';
+    return '<div class="gemini-key-row' + (active ? " active" : "") + '"><div class="gemini-key-meta"><div class="gemini-key-name">' +
+      geminiEsc(name) + (active ? '<span class="gemini-key-badge">Aktif Direktör API</span>' : "") +
+      '</div><div class="gemini-key-mask">' + geminiEsc(geminiMaskKey(item.key)) + '</div></div><div class="gemini-key-actions">' +
+      useBtn + '<button type="button" class="tool-btn" onclick="removeDirectorGeminiKey(\'' + item.id + '\')">Sil</button></div></div>';
+  }).join("");
+  updateDirectorApiPill();
+}
+
+async function syncDirectorGeminiKeysFromServer() {
+  try {
+    const res = await fetch(LOCAL_API + "/api/director-gemini-keys");
+    if (!res.ok) return;
+    const data = await res.json().catch(() => ({}));
+    if (data && data.ok) {
+      __serverDirectorGeminiInfo = { activeMask: data.activeMask || "", keys: Array.isArray(data.keys) ? data.keys : [] };
+      renderDirectorGeminiKeyList();
+    }
+  } catch (e) {}
+}
+
+async function addDirectorGeminiKey() {
+  const input = document.getElementById("directorGeminiInput");
+  const labelEl = document.getElementById("directorGeminiLabelInput");
+  const st = document.getElementById("directorGeminiStatus");
+  const key = String(input && input.value || "").trim();
+  if (key.length < 20) {
+    if (st) st.textContent = "Direktör Gemini anahtarı en az 20 karakter olmalı.";
+    return;
+  }
+  const label = String(labelEl && labelEl.value || "").trim() || ("Direktör " + (readDirectorGeminiPool().length + 1));
+  const pool = readDirectorGeminiPool();
+  if (!pool.some(function (item) { return item.key === key; })) {
+    const id = "dg" + Date.now();
+    pool.push({ id: id, label: label, key: key });
+    writeDirectorGeminiPool(pool, id);
+  }
+  try {
+    const res = await fetch(LOCAL_API + "/api/director-gemini-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_key: key, label: label })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.ok) {
+      __serverDirectorGeminiInfo = { activeMask: data.activeMask || "", keys: Array.isArray(data.keys) ? data.keys : [] };
+    }
+  } catch (e) {}
+  if (input) input.value = "";
+  if (labelEl) labelEl.value = "";
+  renderDirectorGeminiKeyList();
+  if (st) st.textContent = "Ayrı Direktör Gemini anahtarı kaydedildi ve aktif edildi.";
+}
+
+async function activateDirectorGeminiKey(id, serverOnly) {
+  if (!serverOnly) {
+    const pool = readDirectorGeminiPool();
+    if (pool.some(function (item) { return item.id === id; })) {
+      writeDirectorGeminiPool(pool, id);
+    }
+  }
+  try {
+    const res = await fetch(LOCAL_API + "/api/director-gemini-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "activate", id: id })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.ok) {
+      __serverDirectorGeminiInfo = { activeMask: data.activeMask || "", keys: Array.isArray(data.keys) ? data.keys : [] };
+    }
+  } catch (e) {}
+  renderDirectorGeminiKeyList();
+  const st = document.getElementById("directorGeminiStatus");
+  if (st) st.textContent = "Aktif Direktör Gemini anahtarı değiştirildi.";
+}
+
+async function removeDirectorGeminiKey(id, serverOnly) {
+  if (!serverOnly) {
+    const pool = readDirectorGeminiPool().filter(function (item) { return item.id !== id; });
+    let activeId = "";
+    try { activeId = localStorage.getItem("director_gemini_active_key_id") || ""; } catch (e) {}
+    if (activeId === id) activeId = pool[0] ? pool[0].id : "";
+    writeDirectorGeminiPool(pool, activeId);
+  }
+  try {
+    const res = await fetch(LOCAL_API + "/api/director-gemini-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "remove", id: id })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.ok) {
+      __serverDirectorGeminiInfo = { activeMask: data.activeMask || "", keys: Array.isArray(data.keys) ? data.keys : [] };
+    }
+  } catch (e) {}
+  renderDirectorGeminiKeyList();
+  const st = document.getElementById("directorGeminiStatus");
+  if (st) st.textContent = "Direktör Gemini anahtarı silindi.";
 }
 
 function refreshGeminiChatGate() {

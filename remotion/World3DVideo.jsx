@@ -42,7 +42,7 @@ const Punchy3DCaptions = ({ words = [], localFrame = 0, fps = 30 }) => {
         display: 'flex',
         justifyContent: 'center',
         flexWrap: 'wrap',
-        gap: '10px 24px',
+        gap: '12px 36px',
         zIndex: 24,
         pointerEvents: 'none'
       }}
@@ -55,14 +55,15 @@ const Punchy3DCaptions = ({ words = [], localFrame = 0, fps = 30 }) => {
             key={`${w.word}-${idx}`}
             style={{
               fontFamily: "'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif",
-              fontSize: 70,
+              fontSize: 64,
               fontWeight: 900,
               lineHeight: 1.08,
+              padding: '0 6px',
               color: lit ? '#FACC15' : '#FFFFFF',
-              WebkitTextStroke: '5.5px #0F172A',
+              WebkitTextStroke: '4.8px #0F172A',
               paintOrder: 'stroke fill',
               textShadow: '0 8px 0 rgba(15, 23, 42, 0.96), 0 16px 28px rgba(0, 0, 0, 0.45)',
-              transform: isNow ? 'scale(1.08)' : 'scale(1)',
+              transform: isNow ? 'scale(1.04)' : 'scale(1)',
               display: 'inline-block'
             }}
           >
@@ -327,7 +328,7 @@ export const World3DVideo = (props) => {
 
         {actors.map((act, idx) => {
           const isHost = act.isHost !== false && (!act.castId || act.castId === 'host');
-          const customChar = isHost ? null : (castMap[act.castId] || act.character || null);
+          const customChar = castMap[act.castId] || (isHost ? (castMap.host || castMap.HERO || null) : null) || act.character || null;
           return (
             <StylizedCharacter3D
               key={idx}

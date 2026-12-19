@@ -1171,19 +1171,73 @@ export const World3DEnvironment = ({
       <group>
         <color attach="background" args={['#7DD3FC']} />
         <mesh><sphereGeometry args={[30, 16, 12]} /><meshBasicMaterial color="#BAE6FD" side={THREE.BackSide} /></mesh>
-        <fog attach="fog" args={['#BAE6FD', 14, 32]} />
-        <hemisphereLight args={['#FFFFFF', '#64748B', 1.4]} />
+        <fog attach="fog" args={['#BAE6FD', 16, 36]} />
+        <hemisphereLight args={['#FFFFFF', '#64748B', 1.45]} />
         <directionalLight position={[5, 9, 5]} intensity={1.85} color="#FFFBEB" castShadow shadow-mapSize={[1024, 1024]} />
-        {/* Ön Asfalt Cadde & Kaldırım */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[24, 24]} /><meshStandardMaterial color="#64748B" roughness={0.78} /></mesh>
+        {/* Ön Asfalt Cadde, Yaya Geçidi Çizgileri & Kaldırım Bordürü */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[24, 24]} /><meshStandardMaterial color="#475569" roughness={0.82} /></mesh>
+        {[-1.8, -0.9, 0, 0.9, 1.8].map((sx, i) => (
+          <mesh key={`cw-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[sx, 0.012, 0.95]} receiveShadow>
+            <planeGeometry args={[0.46, 1.35]} />
+            <meshStandardMaterial color="#F1F5F9" roughness={0.78} />
+          </mesh>
+        ))}
         <mesh position={[0, 0.07, -2.5]} receiveShadow><boxGeometry args={[22, 0.14, 3.2]} /><meshStandardMaterial map={tileTex} color="#E2E8F0" roughness={0.72} /></mesh>
-        {/* Apartman Girişi + Sıcak Taş Cephe */}
+        <mesh position={[0, 0.11, -0.88]}><boxGeometry args={[22, 0.08, 0.16]} /><meshStandardMaterial color="#CBD5E1" roughness={0.8} /></mesh>
+        {/* Sıcak Krem/Tuğla Apartman Cephesi, 6 Pencereli 2 Kat, Balkon & Çizgili Tente */}
         <group position={[0, 0, -5.2]}>
-          <mesh position={[0, 3.2, 0]} castShadow receiveShadow><boxGeometry args={[9.0, 6.4, 2.2]} /><meshStandardMaterial color="#F1F5F9" roughness={0.72} /></mesh>
-          <mesh position={[0, 1.25, 1.14]}><boxGeometry args={[1.65, 2.4, 0.12]} /><meshStandardMaterial color="#334155" metalness={0.4} /></mesh>
-          <mesh position={[0, 2.65, 1.55]} castShadow><boxGeometry args={[2.3, 0.18, 0.9]} /><meshStandardMaterial color="#0284C7" roughness={0.45} /></mesh>
+          <mesh position={[0, 3.2, 0]} castShadow receiveShadow><boxGeometry args={[9.4, 6.4, 2.2]} /><meshStandardMaterial color="#FEF3C7" roughness={0.76} /></mesh>
+          <mesh position={[0, 0.65, 1.11]}><boxGeometry args={[9.4, 1.3, 0.08]} /><meshStandardMaterial map={stoneTex} color="#B45309" roughness={0.86} /></mesh>
+          <mesh position={[0, 3.05, 1.12]}><boxGeometry args={[9.6, 0.18, 0.14]} /><meshStandardMaterial color="#E2E8F0" roughness={0.7} /></mesh>
+          <mesh position={[0, 6.32, 1.15]}><boxGeometry args={[9.8, 0.28, 0.36]} /><meshStandardMaterial color="#92400E" roughness={0.78} /></mesh>
+          {/* 6 Çerçeveli Pencere (2 kat x 3) */}
+          {[-2.85, 0, 2.85].map((wx, wi) => (
+            <group key={`win-u-${wi}`} position={[wx, 4.45, 1.12]}>
+              <mesh><boxGeometry args={[1.28, 1.48, 0.08]} /><meshStandardMaterial color="#78350F" roughness={0.72} /></mesh>
+              <mesh position={[0, 0, 0.05]}><boxGeometry args={[1.06, 1.24, 0.04]} /><meshStandardMaterial color="#FEF08A" emissive="#FDE68A" emissiveIntensity={0.42} roughness={0.25} /></mesh>
+              <mesh position={[0, 0, 0.08]}><boxGeometry args={[0.05, 1.26, 0.04]} /><meshStandardMaterial color="#78350F" /></mesh>
+              <mesh position={[0, 0, 0.08]}><boxGeometry args={[1.08, 0.05, 0.04]} /><meshStandardMaterial color="#78350F" /></mesh>
+              <mesh position={[0, -0.76, 0.10]}><boxGeometry args={[1.42, 0.10, 0.22]} /><meshStandardMaterial color="#CBD5E1" roughness={0.75} /></mesh>
+            </group>
+          ))}
+          {[-2.85, 2.85].map((wx, wi) => (
+            <group key={`win-l-${wi}`} position={[wx, 2.05, 1.12]}>
+              <mesh><boxGeometry args={[1.24, 1.32, 0.08]} /><meshStandardMaterial color="#78350F" roughness={0.72} /></mesh>
+              <mesh position={[0, 0, 0.05]}><boxGeometry args={[1.02, 1.10, 0.04]} /><meshStandardMaterial color="#BAE6FD" emissive="#E0F2FE" emissiveIntensity={0.28} roughness={0.2} /></mesh>
+              <mesh position={[0, -0.68, 0.10]}><boxGeometry args={[1.38, 0.10, 0.20]} /><meshStandardMaterial color="#CBD5E1" roughness={0.75} /></mesh>
+            </group>
+          ))}
+          {/* Demir Balkon Korkuluğu */}
+          <group position={[0, 3.35, 1.48]}>
+            <mesh position={[0, -0.22, -0.15]}><boxGeometry args={[2.6, 0.10, 0.65]} /><meshStandardMaterial color="#94A3B8" roughness={0.7} /></mesh>
+            <mesh position={[0, 0.36, 0.14]}><boxGeometry args={[2.6, 0.06, 0.06]} /><meshStandardMaterial color="#1E293B" metalness={0.75} /></mesh>
+            {[-1.2, -0.8, -0.4, 0, 0.4, 0.8, 1.2].map((bx, bi) => (
+              <mesh key={`br-${bi}`} position={[bx, 0.08, 0.14]}><boxGeometry args={[0.045, 0.56, 0.045]} /><meshStandardMaterial color="#1E293B" metalness={0.75} /></mesh>
+            ))}
+          </group>
+          {/* Giriş Kapısı + Çizgili Mavi-Beyaz Tente + Sıcak Aplik Lambalar */}
+          <mesh position={[0, 1.25, 1.14]}><boxGeometry args={[1.76, 2.52, 0.12]} /><meshStandardMaterial color="#451A03" roughness={0.7} /></mesh>
+          <mesh position={[0, 1.22, 1.18]}><boxGeometry args={[1.50, 2.34, 0.08]} /><meshStandardMaterial color="#1E293B" metalness={0.35} roughness={0.45} /></mesh>
+          <mesh position={[0.48, 1.12, 1.24]}><sphereGeometry args={[0.055, 10, 10]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.2} /></mesh>
+          <group position={[0, 2.66, 1.56]} rotation={[0.16, 0, 0]}>
+            {[-0.96, -0.48, 0, 0.48, 0.96].map((ax, ai) => (
+              <mesh key={`aw-${ai}`} position={[ax, 0, 0]} castShadow>
+                <boxGeometry args={[0.48, 0.14, 0.98]} />
+                <meshStandardMaterial color={ai % 2 === 0 ? '#0284C7' : '#F8FAFC'} roughness={0.5} />
+              </mesh>
+            ))}
+          </group>
+          {[-1.18, 1.18].map((lx, li) => (
+            <group key={`sc-${li}`} position={[lx, 2.02, 1.22]}>
+              <mesh><boxGeometry args={[0.14, 0.24, 0.16]} /><meshStandardMaterial color="#1E293B" metalness={0.7} /></mesh>
+              <mesh position={[0, 0, 0.08]}><sphereGeometry args={[0.09, 10, 10]} /><meshStandardMaterial color="#FEF08A" emissive="#F59E0B" emissiveIntensity={1.6} /></mesh>
+              <pointLight position={[0, 0, 0.35]} color="#FDE68A" intensity={0.85} distance={4.5} />
+            </group>
+          ))}
         </group>
-        {/* Kaldırım Ağacı, Sokak Lambası & Bulutlar */}
+        {/* Kapı Önü Saksılı Bitkiler, Kaldırım Ağacı, Sokak Lambası & Bulutlar */}
+        <PottedPlant3D position={[-1.45, 0.14, -3.55]} scale={0.95} />
+        <PottedPlant3D position={[1.45, 0.14, -3.55]} scale={0.95} />
         <CloudPuff3D position={[-2.4, 5.6, -12]} scale={1.05} drift={0.3} />
         <CloudPuff3D position={[2.8, 6.2, -13]} scale={0.9} drift={1.8} />
         <group position={[-3.2, 0.14, -2.6]}>

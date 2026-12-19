@@ -187,9 +187,9 @@ export const StylizedCharacter3D = ({
   } else if (pose === 'sit') {
     lArmRot = [-0.55, 0.15, -0.65];
     rArmRot = [-0.55, -0.15, -0.65];
-    lLegRotX = -1.35;
-    rLegRotX = -1.35;
-    sitDropY = -0.26;
+    lLegRotX = -1.42;
+    rLegRotX = -1.42;
+    sitDropY = -0.20;
   } else if (pose === 'ride_horse') {
     lArmRot = [-0.95, 0.16, -0.75];
     rArmRot = [-0.95, -0.16, -0.75];
@@ -275,37 +275,67 @@ export const StylizedCharacter3D = ({
 
       {/* Ana İskelet Grubu (nefes/yürüyüş/oturuş) */}
       <group position={[0, walkLift + sitDropY, 0]}>
-        {/* SOL BACAK & AYAKKABI (kalça y = 0.72) */}
-        <group position={[-0.135, 0.72, 0]} rotation={[lLegRotX, 0, 0]}>
-          <mesh position={[0, -0.31, 0]} castShadow receiveShadow>
-            <capsuleGeometry args={[0.085, 0.42, 6, 12]} />
-            <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
-          </mesh>
-          <group position={[0, -0.63, 0.04]}>
-            <mesh geometry={geo.shoe} position={[0, 0.02, 0]} castShadow receiveShadow>
-              <meshStandardMaterial color={shoeColor} roughness={0.45} metalness={0.08} />
-            </mesh>
-            <mesh geometry={geo.sole} position={[0, -0.05, 0]} castShadow receiveShadow>
-              <meshStandardMaterial color="#FFFFFF" roughness={0.6} />
-            </mesh>
-          </group>
-        </group>
+        {/* SOL BACAK & AYAKKABI (oturuşta kırık dizli gerçekçi bacak) */}
+        {pose === 'sit' ? (
+          <>
+            {[-0.135, 0.135].map((lx, idx) => (
+              <group key={idx} position={[lx, 0.72, 0]}>
+                {/* Üst uyluk ileri doğru */}
+                <mesh position={[0, -0.02, 0.15]} rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+                  <capsuleGeometry args={[0.085, 0.20, 6, 12]} />
+                  <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
+                </mesh>
+                {/* Alt bacak dizden yere dik inen */}
+                <mesh position={[0, -0.23, 0.28]} castShadow receiveShadow>
+                  <capsuleGeometry args={[0.082, 0.28, 6, 12]} />
+                  <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
+                </mesh>
+                {/* Ayakkabı zemine yakın */}
+                <group position={[0, -0.46, 0.32]}>
+                  <mesh geometry={geo.shoe} position={[0, 0.02, 0]} castShadow receiveShadow>
+                    <meshStandardMaterial color={shoeColor} roughness={0.45} metalness={0.08} />
+                  </mesh>
+                  <mesh geometry={geo.sole} position={[0, -0.05, 0]} castShadow receiveShadow>
+                    <meshStandardMaterial color="#FFFFFF" roughness={0.6} />
+                  </mesh>
+                </group>
+              </group>
+            ))}
+          </>
+        ) : (
+          <>
+            <group position={[-0.135, 0.72, 0]} rotation={[lLegRotX, 0, 0]}>
+              <mesh position={[0, -0.31, 0]} castShadow receiveShadow>
+                <capsuleGeometry args={[0.085, 0.42, 6, 12]} />
+                <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
+              </mesh>
+              <group position={[0, -0.63, 0.04]}>
+                <mesh geometry={geo.shoe} position={[0, 0.02, 0]} castShadow receiveShadow>
+                  <meshStandardMaterial color={shoeColor} roughness={0.45} metalness={0.08} />
+                </mesh>
+                <mesh geometry={geo.sole} position={[0, -0.05, 0]} castShadow receiveShadow>
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.6} />
+                </mesh>
+              </group>
+            </group>
 
-        {/* SAĞ BACAK & AYAKKABI */}
-        <group position={[0.135, 0.72, 0]} rotation={[rLegRotX, 0, 0]}>
-          <mesh position={[0, -0.31, 0]} castShadow receiveShadow>
-            <capsuleGeometry args={[0.085, 0.42, 6, 12]} />
-            <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
-          </mesh>
-          <group position={[0, -0.63, 0.04]}>
-            <mesh geometry={geo.shoe} position={[0, 0.02, 0]} castShadow receiveShadow>
-              <meshStandardMaterial color={shoeColor} roughness={0.45} metalness={0.08} />
-            </mesh>
-            <mesh geometry={geo.sole} position={[0, -0.05, 0]} castShadow receiveShadow>
-              <meshStandardMaterial color="#FFFFFF" roughness={0.6} />
-            </mesh>
-          </group>
-        </group>
+            {/* SAĞ BACAK & AYAKKABI */}
+            <group position={[0.135, 0.72, 0]} rotation={[rLegRotX, 0, 0]}>
+              <mesh position={[0, -0.31, 0]} castShadow receiveShadow>
+                <capsuleGeometry args={[0.085, 0.42, 6, 12]} />
+                <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
+              </mesh>
+              <group position={[0, -0.63, 0.04]}>
+                <mesh geometry={geo.shoe} position={[0, 0.02, 0]} castShadow receiveShadow>
+                  <meshStandardMaterial color={shoeColor} roughness={0.45} metalness={0.08} />
+                </mesh>
+                <mesh geometry={geo.sole} position={[0, -0.05, 0]} castShadow receiveShadow>
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.6} />
+                </mesh>
+              </group>
+            </group>
+          </>
+        )}
 
         {/* BEL / KEMER HALKASI */}
         <mesh geometry={geo.pelvis} position={[0, 0.75, 0]} castShadow receiveShadow>

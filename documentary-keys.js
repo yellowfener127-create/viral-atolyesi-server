@@ -14,8 +14,18 @@ function usableElevenKey(value) {
   return /^sk_[A-Za-z0-9_-]{16,240}$/.test(String(value || '').trim());
 }
 
+function usableGeminiKey(value) {
+  const s = String(value || '').trim();
+  if (/^AIza[0-9A-Za-z_-]{20,120}$/.test(s)) return true;
+  return s.length >= 20 && !/\s/.test(s);
+}
+
 function makeKeyId(key) {
   return 'el_' + crypto.createHash('sha1').update(String(key || '')).digest('hex').slice(0, 10);
+}
+
+function makeDirectorKeyId(key) {
+  return 'dg_' + crypto.createHash('sha1').update(String(key || '')).digest('hex').slice(0, 10);
 }
 
 function normalizeStore(raw) {
@@ -53,6 +63,36 @@ function normalizeStore(raw) {
     list[0].active = true;
   }
 
+  const dgList = [];
+  const dgSeen = new Set();
+  if (Array.isArray(data.directorGeminiKeys)) {
+    for (const item of data.directorGeminiKeys) {
+      if (!item || typeof item !== 'object') continue;
+      const k = String(item.key || '').trim();
+      if (!usableGeminiKey(k) || dgSeen.has(k)) continue;
+      dgSeen.add(k);
+      dgList.push({
+        id: String(item.id || makeDirectorKeyId(k)),
+        label: String(item.label || `Direktör Gemini ${dgList.length + 1}`).slice(0, 40),
+        key: k,
+        active: Boolean(item.active)
+      });
+    }
+  }
+  const dgLegacy = String(data.directorGemini || '').trim();
+  if (usableGeminiKey(dgLegacy) && !dgSeen.has(dgLegacy)) {
+    dgSeen.add(dgLegacy);
+    dgList.unshift({
+      id: makeDirectorKeyId(dgLegacy),
+      label: 'Direktör 1',
+      key: dgLegacy,
+      active: dgList.every((x) => !x.active)
+    });
+  }
+  if (dgList.length > 0 && !dgList.some((x) => x.active)) {
+    dgList[0].active = true;
+  }
+
   const nicheVoices = {};
   if (data.nicheVoices && typeof data.nicheVoices === 'object') {
     for (const [k, v] of Object.entries(data.nicheVoices)) {
@@ -65,9 +105,12 @@ function normalizeStore(raw) {
   }
 
   const activeObj = list.find((x) => x.active) || list[0] || null;
+  const activeDgObj = dgList.find((x) => x.active) || dgList[0] || null;
   return {
     elevenlabs: activeObj ? activeObj.key : '',
     elevenlabsKeys: list,
+    directorGemini: activeDgObj ? activeDgObj.key : '',
+    directorGeminiKeys: dgList,
     nicheVoices
   };
 }
@@ -87,6 +130,8 @@ function writeStore(data) {
   const body = JSON.stringify({
     elevenlabs: norm.elevenlabs,
     elevenlabsKeys: norm.elevenlabsKeys,
+    directorGemini: norm.directorGemini,
+    directorGeminiKeys: norm.directorGeminiKeys,
     nicheVoices: norm.nicheVoices
   }, null, 2);
   fs.writeFileSync(FILE, body, { mode: 0o600 });
@@ -183,6 +228,124 @@ function removeElevenKey(id) {
   return publicKeys(saved);
 }
 
+function publicDirectorGeminiKeys(storeOverride) {
+  const store = storeOverride || readStore();
+  const keys = store.directorGeminiKeys.map((x) => ({
+    id: x.id,
+    label: x.label,
+    mask: maskKey(x.key),
+    active: Boolean(x.active)
+  }));
+  const active = keys.find((k) => k.active) || keys[0] || null;
+  return {
+    activeMask: active ? active.mask : '',
+    keys
+  };
+}
+
+function saveDirectorGeminiKey(value, label) {
+  const raw = String(value || '').trim();
+  const store = readStore();
+  if (!raw) {
+    const rest = store.directorGeminiKeys.filter((x) => !x.active);
+    if (rest.length) rest[0].active = true;
+    const saved = writeStore({ ...store, directorGemini: rest[0] ? rest[0].key : '', directorGeminiKeys: rest });
+    return publicDirectorGeminiKeys(saved);
+  }
+
+  const lines = parseKeyLines(raw);
+  for (const k of lines) {
+    if (!usableGeminiKey(k)) {
+      const error = new Error('Geçersiz Gemini API anahtarı. AIzaSy... ile başlayan en az 20 karakterlik anahtar gir.');
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
+  const list = store.directorGeminiKeys.slice();
+  const seen = new Set(list.map((x) => x.key));
+  let firstKey = '';
+
+  lines.forEach((k) => {
+    if (!firstKey) firstKey = k;
+    if (!seen.has(k)) {
+      seen.add(k);
+      const lbl = label && lines.length === 1
+        ? String(label).trim().slice(0, 40)
+        : `Direktör Gemini ${list.length + 1}`;
+      list.push({
+        id: makeDirectorKeyId(k),
+        label: lbl || `Direktör Gemini ${list.length + 1}`,
+        key: k,
+        active: false
+      });
+    }
+  });
+
+  if (firstKey) {
+    list.forEach((x) => { x.active = x.key === firstKey; });
+  }
+
+  const saved = writeStore({
+    ...store,
+    directorGemini: firstKey || store.directorGemini,
+    directorGeminiKeys: list
+  });
+  return publicDirectorGeminiKeys(saved);
+}
+
+function setActiveDirectorGeminiKey(idOrMask) {
+  const needle = String(idOrMask || '').trim();
+  const store = readStore();
+  const found = store.directorGeminiKeys.find((x) => x.id === needle || x.key === needle);
+  if (!found) {
+    const error = new Error('Seçilen Direktör Gemini anahtarı bulunamadı.');
+    error.statusCode = 404;
+    throw error;
+  }
+  const nextList = store.directorGeminiKeys.map((x) => ({ ...x, active: x.id === found.id }));
+  const saved = writeStore({ ...store, directorGemini: found.key, directorGeminiKeys: nextList });
+  return publicDirectorGeminiKeys(saved);
+}
+
+function removeDirectorGeminiKey(id) {
+  const needle = String(id || '').trim();
+  const store = readStore();
+  const nextList = store.directorGeminiKeys.filter((x) => x.id !== needle && x.key !== needle);
+  if (nextList.length && !nextList.some((x) => x.active)) {
+    nextList[0].active = true;
+  }
+  const saved = writeStore({
+    ...store,
+    directorGemini: nextList[0] ? nextList[0].key : '',
+    directorGeminiKeys: nextList
+  });
+  return publicDirectorGeminiKeys(saved);
+}
+
+function resolveDirectorGeminiKeys(bodyKey, bodyKeys) {
+  const out = [];
+  const seen = new Set();
+  const pushValid = (val) => {
+    const k = String(val || '').trim();
+    if (!k || !usableGeminiKey(k) || seen.has(k)) return;
+    seen.add(k);
+    out.push(k);
+  };
+  if (Array.isArray(bodyKeys)) bodyKeys.forEach(pushValid);
+  const single = String(bodyKey || '').trim();
+  if (single) parseKeyLines(single).forEach(pushValid);
+  const store = readStore();
+  const activeFirst = [
+    ...store.directorGeminiKeys.filter((x) => x.active),
+    ...store.directorGeminiKeys.filter((x) => !x.active)
+  ];
+  activeFirst.forEach((x) => pushValid(x.key));
+  const envRaw = `${process.env.DIRECTOR_GEMINI_API_KEY || ''}\n${process.env.DIRECTOR_GEMINI_API_KEYS || ''}`;
+  parseKeyLines(envRaw).forEach(pushValid);
+  return out;
+}
+
 function publicKeys(storeOverride) {
   const store = storeOverride || readStore();
   const keys = store.elevenlabsKeys.map((x) => ({
@@ -195,7 +358,8 @@ function publicKeys(storeOverride) {
   return {
     elevenlabs: active ? active.mask : '',
     keys,
-    nicheVoices: store.nicheVoices
+    nicheVoices: store.nicheVoices,
+    directorGemini: publicDirectorGeminiKeys(store)
   };
 }
 
@@ -274,9 +438,15 @@ function setNicheVoice(nicheId, voiceId) {
 module.exports = {
   maskKey,
   usableElevenKey,
+  usableGeminiKey,
   saveElevenKey,
   setActiveElevenKey,
   removeElevenKey,
+  saveDirectorGeminiKey,
+  setActiveDirectorGeminiKey,
+  removeDirectorGeminiKey,
+  publicDirectorGeminiKeys,
+  resolveDirectorGeminiKeys,
   publicKeys,
   resolveElevenKey,
   resolveElevenKeys,

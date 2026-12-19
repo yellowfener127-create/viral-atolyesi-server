@@ -991,12 +991,15 @@ async function produceRecipe(opts, config, deps) {
             channelLabel,
             targetAccount: targetAccKey,
             nicheId: effectiveNiche || selected,
+            lang: String((opts && opts.lang) || lang || 'en').trim().toLowerCase(),
             cameraPrompt: String((opts && opts.cameraPrompt) || '').trim(),
             fps: remotionRenderer.FPS || 30,
             jobDir: path.join(dir, 'world_3d'),
             outputVideoPath: joined,
             apiKey: opts.geminiKey || '',
             apiKeys: Array.isArray(opts.geminiKeys) ? opts.geminiKeys : [],
+            directorApiKey: (opts && opts.directorGeminiKey) || '',
+            directorApiKeys: Array.isArray(opts && opts.directorGeminiKeys) ? opts.directorGeminiKeys : [],
             ffmpegBin
           });
           if (fs.existsSync(joined)) {
@@ -1007,7 +1010,11 @@ async function produceRecipe(opts, config, deps) {
             appliedVariation.world3d_meta = {
               model: w3dRes.directorModel,
               sfxCount: w3dRes.sfxCount,
-              durationSec: w3dRes.durationSec
+              durationSec: w3dRes.durationSec,
+              qaScore: w3dRes.qaScore,
+              qaApproved: w3dRes.qaApproved,
+              usedDedicatedDirectorKey: Boolean(w3dRes.usedDedicatedDirectorKey),
+              directorDialoguePath: w3dRes.directorDialoguePath || ''
             };
             appliedVariation.animated_rendered = autoScenes.length;
             appliedVariation.animated_fallbacks = 0;
