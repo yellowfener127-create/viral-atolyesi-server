@@ -39,10 +39,61 @@ const NICHE_WORLD_POOLS = Object.freeze({
 const VALID_VFX = new Set(['none', 'floating_dust', 'sunbeams', 'neural_pulses', 'sparks', 'bubbles', 'lightning_storm', 'money_rain', 'confetti']);
 const VALID_POSES = new Set([
   'neutral', 'explain', 'point_up', 'point_target', 'shock', 'defensive', 'thinking', 'wave', 'hold_phone',
-  'place_on_table', 'hand_over', 'pick_up', 'stir_pot', 'sit', 'guard_stance', 'open_door', 'ride_horse'
+  'place_on_table', 'hand_over', 'pick_up', 'stir_pot', 'sit', 'guard_stance', 'open_door', 'ride_horse',
+  'hammer_forge', 'inspect_artifact', 'kneel_dig', 'hold_object', 'argue_gesture', 'cheer'
 ]);
 const VALID_EXPRESSIONS = new Set(['neutral', 'happy', 'shocked', 'worried', 'curious', 'angry']);
-const VALID_HELD_ITEMS = new Set(['none', 'briefcase', 'paper', 'ladle', 'lantern', 'cup', 'bag']);
+const VALID_HELD_ITEMS = new Set(['none', 'briefcase', 'paper', 'ladle', 'lantern', 'cup', 'bag', 'hammer', 'trowel', 'sword', 'shield']);
+const STAMP_FLOATING_PROP_IDS = new Set(['red_cross_stamp_3d', 'green_check_stamp_3d']);
+const PROP_ACTION_POSES = new Set(['hammer_forge', 'inspect_artifact', 'kneel_dig', 'stir_pot', 'place_on_table', 'open_door', 'pick_up']);
+
+function computeStoryRotationY(act, allActors = [], props = []) {
+  if (!act || !Array.isArray(act.position)) return 0;
+  const ax = Number(act.position[0]) || 0;
+  const az = Number(act.position[2]) || 0;
+  const pose = String(act.pose || 'neutral');
+  const validProps = (Array.isArray(props) ? props : []).filter((p) => p && Array.isArray(p.position) && !STAMP_FLOATING_PROP_IDS.has(p.id));
+  const focusProp = validProps.find((p) => p.id !== 'dining_table_set_3d') || validProps[0] || null;
+
+  // 1) Prop-action pose: orient 70% toward prop, 30% toward camera
+  if (PROP_ACTION_POSES.has(pose) && focusProp) {
+    const dx = (Number(focusProp.position[0]) || 0) - ax;
+    const dz = (Number(focusProp.position[2]) || 0) - az;
+    if (Math.hypot(dx, dz) > 0.08) {
+      const propAngle = Math.atan2(dx, dz);
+      const blended = propAngle * 0.7;
+      return Number(Math.max(-1.35, Math.min(1.35, blended)).toFixed(2));
+    }
+  }
+
+  // 2) Multi-actor conversation/interaction: natural 3/4 profile facing each other (unless solo wave to viewer)
+  const actorsList = Array.isArray(allActors) ? allActors : [];
+  if (actorsList.length >= 2 && pose !== 'wave') {
+    const others = actorsList.filter((other) => {
+      if (!other || other === act || !Array.isArray(other.position)) return false;
+      return Math.hypot((Number(other.position[0]) || 0) - ax, (Number(other.position[2]) || 0) - az) >= 0.05;
+    });
+    if (others.length) {
+      others.sort((o1, o2) => Math.hypot(o1.position[0] - ax, o1.position[2] - az) - Math.hypot(o2.position[0] - ax, o2.position[2] - az));
+      const partner = others[0];
+      const dx = (Number(partner.position[0]) || 0) - ax;
+      const dz = (Number(partner.position[2]) || 0) - az;
+      if (Math.abs(dx) >= 0.08) {
+        const sign = dx > 0 ? 1 : -1;
+        const rawAngle = Math.atan2(dx, Math.max(0.18, Math.abs(dz)));
+        const mag = Math.max(0.72, Math.min(0.82, Math.abs(rawAngle) * 0.68));
+        return Number((sign * mag).toFixed(2));
+      }
+    }
+  }
+
+  // 3) Fallback gentle angle toward prop or natural camera-offset turn
+  if (focusProp && pose !== 'wave') {
+    const dx = (Number(focusProp.position[0]) || 0) - ax;
+    if (Math.abs(dx) > 0.15) return Number((dx > 0 ? 0.36 : -0.36).toFixed(2));
+  }
+  return ax < -0.1 ? 0.24 : (ax > 0.1 ? -0.24 : 0.14);
+}
 
 const GROUNDED_PROP_IDS = new Set([
   'luxury_sedan_3d',
@@ -498,9 +549,31 @@ function validateWorld3DSceneGeometry(scene, customBlueprints = {}) {
     repairedCount += beforeLen - scene.props.length;
   }
 
-  // 2) Prop ölçek tavanı kontrolü
+  // 2) Prop ölçek tavanı kontrolü + damga (stamp) uçan zorunluluğu + müze kaide kilidi
   for (const p of (scene.props || [])) {
     if (!p) continue;
+    if (STAMP_FLOATING_PROP_IDS.has(p.id)) {
+      if (p.placement !== 'floating' || p.position[1] < 1.85 || p.scale > 0.52) {
+        issues.push(`stamp_grounded_or_oversized:${p.id}`);
+        repairedCount += 1;
+      }
+      p.placement = 'floating';
+      p.position[1] = Math.max(1.85, Number(p.position[1]) || 1.95);
+      p.scale = Math.min(0.52, Number(p.scale) || 0.48);
+      continue;
+    }
+    if (worldId === 'museum_gallery_3d' && p.placement !== 'ground' && !GROUNDED_PROP_IDS.has(p.id)) {
+      const px = Number(p.position && p.position[0]) || 0;
+      const pz = Number(p.position && p.position[2]) || 0;
+      if (Math.abs(px) < 0.65 && Math.abs(pz - (-0.4)) < 0.65) {
+        if (Math.abs((Number(p.position[1]) || 0) - 1.12) > 0.05 || p.placement !== 'tabletop') {
+          issues.push(`museum_pedestal_snap:${p.id}`);
+          repairedCount += 1;
+        }
+        p.position = [0, 1.12, -0.4];
+        p.placement = 'tabletop';
+      }
+    }
     const isAnchored = p.placement === 'tabletop' || p.placement === 'ground';
     const maxMap = isAnchored ? PROP_MAX_SCALE_ANCHORED : PROP_MAX_SCALE_FLOATING;
     if (maxMap[p.id] != null && p.scale > maxMap[p.id]) {
@@ -694,19 +767,24 @@ function bindUniversalNarrationEntities({ sceneText = '', worldId = '', actors =
   return { actors: nextActors, props: nextProps, customBlueprints };
 }
 
+const VALID_CUSTOM_OUTFITS = new Set(['apron', 'tunic_armor', 'robe_cape', 'explorer_vest', 'lab_coat']);
+const VALID_CUSTOM_HEADWEAR = new Set(['headscarf', 'iron_helmet', 'horned_helmet', 'crown', 'explorer_hat']);
+
 function normalizeCastTraits(raw = {}, idx = 0) {
   const norm = directorEngine.normalizeCastCharacter(raw || {}, idx);
-  if (!raw || !raw.headwear || raw.headwear === 'none') {
+  const reqHeadwear = raw && raw.headwear ? String(raw.headwear).toLowerCase().trim() : '';
+  if (!reqHeadwear || reqHeadwear === 'none') {
     norm.headwear = 'none';
-  } else if (String(raw.headwear).toLowerCase() === 'headscarf') {
-    norm.headwear = 'headscarf';
+  } else if (VALID_CUSTOM_HEADWEAR.has(reqHeadwear)) {
+    norm.headwear = reqHeadwear;
     if (raw.headwearColor) norm.headwearColor = String(raw.headwearColor);
   }
   if (raw && String(raw.glasses || '').toLowerCase() === 'sunglasses') {
     norm.glasses = 'sunglasses';
   }
-  if (raw && String(raw.outfit || '').toLowerCase() === 'apron') {
-    norm.outfit = 'apron';
+  const reqOutfit = raw && raw.outfit ? String(raw.outfit).toLowerCase().trim() : '';
+  if (VALID_CUSTOM_OUTFITS.has(reqOutfit)) {
+    norm.outfit = reqOutfit;
   }
   if (raw && (raw.ageRole === 'elder' || raw.ageRole === 'child' || raw.ageRole === 'adult')) {
     norm.ageRole = raw.ageRole;
@@ -825,29 +903,34 @@ function sanitizePropEntry(rawProp, validPropIds, customBlueprints, hasTableInSc
   const isCustom = pid === 'custom' && Boolean(customBp);
   if (!isCustom && !validPropIds.has(pid)) return null;
 
+  const isStamp = STAMP_FLOATING_PROP_IDS.has(pid);
   const bpPlace = customBp && customBp.placement ? String(customBp.placement).toLowerCase() : '';
   const reqPlace = String(rawProp.placement || bpPlace || '').toLowerCase();
-  const isGround = GROUNDED_PROP_IDS.has(pid) || reqPlace === 'ground';
-  const isTabletop = !isGround && (TABLETOP_PROP_IDS.has(pid) || reqPlace === 'tabletop');
-  const placement = isGround ? 'ground' : (isTabletop ? 'tabletop' : (reqPlace || 'floating'));
+  const isGround = !isStamp && (GROUNDED_PROP_IDS.has(pid) || reqPlace === 'ground');
+  const isTabletop = !isStamp && !isGround && (TABLETOP_PROP_IDS.has(pid) || reqPlace === 'tabletop');
+  const placement = isStamp ? 'floating' : (isGround ? 'ground' : (isTabletop ? 'tabletop' : (reqPlace || 'floating')));
 
-  const defPos = isGround
-    ? [0, 0, -0.35]
-    : (isTabletop && hasTableInScene ? [0, 0.90, -0.05] : [0.55 - (idx % 2) * 0.25, 1.82, -0.25]);
+  const defPos = isStamp
+    ? [0.58, 1.98, -0.25]
+    : (isGround
+      ? [0, 0, -0.35]
+      : (isTabletop && hasTableInScene ? [0, 0.90, -0.05] : [0.55 - (idx % 2) * 0.25, 1.82, -0.25]));
   const pos = normalizeVec3(rawProp.position, defPos);
-  if (isGround) pos[1] = 0;
+  if (isStamp) pos[1] = Math.max(1.85, pos[1] || 1.98);
+  else if (isGround) pos[1] = 0;
   else if (isTabletop && hasTableInScene) pos[1] = Math.max(0.86, Math.min(1.05, pos[1] || 0.90));
 
   let moveTo = null;
   if (Array.isArray(rawProp.moveTo) && rawProp.moveTo.length >= 3) {
     moveTo = normalizeVec3(rawProp.moveTo, pos);
-    if (isGround) moveTo[1] = 0;
+    if (isStamp) moveTo[1] = Math.max(1.85, moveTo[1] || 1.98);
+    else if (isGround) moveTo[1] = 0;
     else if (isTabletop && hasTableInScene) moveTo[1] = Math.max(0.86, Math.min(1.05, moveTo[1] || 0.90));
   }
 
   const rawScale = Number(rawProp.scale) || 1.0;
   const maxScaleMap = (isGround || isTabletop) ? PROP_MAX_SCALE_ANCHORED : PROP_MAX_SCALE_FLOATING;
-  const capScale = maxScaleMap[pid] != null ? maxScaleMap[pid] : 1.35;
+  const capScale = isStamp ? 0.52 : (maxScaleMap[pid] != null ? maxScaleMap[pid] : 1.35);
   const clampedScale = Math.max(0.22, Math.min(capScale, rawScale));
 
   return {
@@ -1089,7 +1172,8 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
     const combined = `${topic} ${spokenOnlyText}`;
     const sceneHasDialogue = hasDirectDialogueCue(spokenOnlyText);
 
-    const hasRawActors = Array.isArray(raw.actors) && raw.actors.length > 0;
+    const hasExplicitEmptyActors = Array.isArray(raw.actors) && raw.actors.length === 0;
+    const hasRawActors = hasExplicitEmptyActors || (Array.isArray(raw.actors) && raw.actors.length > 0);
     const hasRawProps = (Array.isArray(raw.props) && raw.props.length > 0) || Boolean(raw.heroProp && raw.heroProp.id);
 
     // Hikâye koreografi yardımcısı: YALNIZCA Gemini actors veya props boş bıraktıysa devreye gir (Gemini'yi ezme!)
@@ -1132,10 +1216,12 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       vfx = guessVfxFromWorld(worldId, sceneText, false);
     }
 
-    // Aktörler (1-4 karakter: Gemini aktörleri varsa koru, yoksa hikâye yedeğini kullan!)
-    const chosenRawActors = hasRawActors
-      ? raw.actors.slice(0, 4)
-      : (choreo.actors && choreo.actors.length ? choreo.actors.slice(0, 4) : [{ isHost: true, pose: idx === 0 ? 'explain' : 'neutral', expression: 'curious' }]);
+    // Aktörler (0-4 karakter: Gemini explicit actors: [] verdiyse sinematik 0-aktör sahnesi koru!)
+    const chosenRawActors = hasExplicitEmptyActors
+      ? []
+      : (hasRawActors
+        ? raw.actors.slice(0, 4)
+        : (choreo.actors && choreo.actors.length ? choreo.actors.slice(0, 4) : [{ isHost: true, pose: idx === 0 ? 'explain' : 'neutral', expression: 'curious' }]));
 
     const actorCount = chosenRawActors.length;
     let dialogueAssigned = false;
@@ -1172,14 +1258,17 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
         dialogueAssigned = true;
       }
 
-      const defRot = actorCount === 1 ? 0.18 : (pos[0] < -0.1 ? 0.28 : (pos[0] > 0.1 ? -0.28 : 0.04));
+      const hasExplicitRot = a.rotationY != null && Number.isFinite(Number(a.rotationY));
+      const rawRot = hasExplicitRot ? Number(a.rotationY) : null;
+      const defRot = actorCount === 1 ? 0.22 : (pos[0] < -0.1 ? 0.74 : (pos[0] > 0.1 ? -0.74 : 0.04));
       return {
         isHost,
         castId,
         position: pos,
         moveTo,
         moveWindow: Array.isArray(a.moveWindow) && a.moveWindow.length >= 2 ? a.moveWindow : [0, 0.55],
-        rotationY: Number.isFinite(Number(a.rotationY)) ? Number(a.rotationY) : defRot,
+        rotationY: hasExplicitRot ? rawRot : defRot,
+        _rawRotProvided: hasExplicitRot && Math.abs(rawRot) > 0.30,
         toRotationY: a.toRotationY != null && Number.isFinite(Number(a.toRotationY)) ? Number(a.toRotationY) : null,
         headTurnY: a.headTurnY != null && Number.isFinite(Number(a.headTurnY)) ? Number(a.headTurnY) : null,
         pose: VALID_POSES.has(a.pose) ? a.pose : (aIdx === 0 ? 'explain' : 'neutral'),
@@ -1217,7 +1306,7 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       if (cleanP) rawPropsSanitized.push(cleanP);
     });
 
-    // Evrensel Anlatı-Nesne/Karakter/Eylem Bağlayıcısı (SADECE konuşulan metin üzerinden!)
+    // Evrensel Anlatı-Nesne/Karakter/Eylem Bağlayıcısı (0-aktör sinematik sahnede aktör ekleme!)
     const bound = bindUniversalNarrationEntities({
       sceneText: spokenOnlyText,
       worldId,
@@ -1229,7 +1318,21 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       validPropIds,
       customBlueprints
     });
+    const boundActors = hasExplicitEmptyActors ? [] : bound.actors;
     const propsBeforeFilter = bound.props;
+
+    // Müze kaidesi snapping: merkez kaideye yakın küçük/custom eserleri y=1.12 üstüne oturt!
+    if (worldId === 'museum_gallery_3d') {
+      for (const p of propsBeforeFilter) {
+        if (!p || STAMP_FLOATING_PROP_IDS.has(p.id) || p.placement === 'ground' || GROUNDED_PROP_IDS.has(p.id)) continue;
+        const px = Number(p.position && p.position[0]) || 0;
+        const pz = Number(p.position && p.position[2]) || 0;
+        if (Math.abs(px) < 0.65 && Math.abs(pz - (-0.4)) < 0.65) {
+          p.position = [0, 1.12, -0.4];
+          p.placement = 'tabletop';
+        }
+      }
+    }
 
     // Fallback prop (hiç prop kalmadıysa ve iç mekân uyumluysa)
     if (!propsBeforeFilter.length) {
@@ -1239,7 +1342,8 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
           id: fallbackId,
           position: GROUNDED_PROP_IDS.has(fallbackId)
             ? [0.4, 0, -0.85]
-            : [bound.actors.length >= 2 ? 0 : 0.55, 1.82, -0.25],
+            : (worldId === 'museum_gallery_3d' ? [0, 1.12, -0.4] : [boundActors.length >= 2 ? 0 : (boundActors.length === 0 ? 0 : 0.55), 1.82, -0.25]),
+          placement: worldId === 'museum_gallery_3d' && !GROUNDED_PROP_IDS.has(fallbackId) ? 'tabletop' : undefined,
           scale: 0.95
         }, validPropIds, customBlueprints, hasTableInScene, 0);
         if (fallbackClean) propsBeforeFilter.push(fallbackClean);
@@ -1253,7 +1357,7 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       bank_deeds_papers_3d: 'paper',
       coffee_cup_steam: 'cup'
     };
-    const syncedActors = bound.actors.map((act) => {
+    const syncedActors = boundActors.map((act) => {
       let nextHeld = act.heldItem;
       if (act.pose === 'place_on_table' && movingTableProp) {
         if (heldDuplicateMap[movingTableProp.id] === nextHeld || nextHeld === 'briefcase') {
@@ -1271,20 +1375,25 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
     const collidedActors = resolveSceneCollisions3D(syncedActors, propsBeforeFilter, worldId, customBlueprints);
     const props = resolvePropPlacements3D(collidedActors, propsBeforeFilter, worldId, customBlueprints);
 
-    // Otomatik bakış açısı (headTurnY): aksiyon propuna veya partnere hafif dönüş
-    const focusProp = props.find((pr) => pr.id !== 'dining_table_set_3d') || props[0] || null;
+    // Otomatik hikâye yönelimi (3/4 profil / prop odaklı dönüş) + baş açısı (headTurnY)
+    const focusProp = props.find((pr) => !STAMP_FLOATING_PROP_IDS.has(pr.id) && pr.id !== 'dining_table_set_3d') || props[0] || null;
     const actors = collidedActors.map((act, aIdx) => {
-      if (act.headTurnY != null && Number.isFinite(act.headTurnY)) return act;
+      const hadStrongCustomRot = Boolean(act._rawRotProvided);
+      const { _rawRotProvided, ...cleanAct } = act;
+      if (!hadStrongCustomRot) {
+        cleanAct.rotationY = computeStoryRotationY(act, collidedActors, props);
+      }
+      if (cleanAct.headTurnY != null && Number.isFinite(cleanAct.headTurnY)) return cleanAct;
       const targetPt = (focusProp && Array.isArray(focusProp.position))
         ? focusProp.position
         : (collidedActors.length >= 2 ? collidedActors[(aIdx + 1) % collidedActors.length].position : null);
       let turn = 0;
       if (targetPt) {
-        const dx = (Number(targetPt[0]) || 0) - act.position[0];
-        const rawAngle = Math.max(-0.32, Math.min(0.32, dx * 0.22 - act.rotationY * 0.35));
+        const dx = (Number(targetPt[0]) || 0) - cleanAct.position[0];
+        const rawAngle = Math.max(-0.32, Math.min(0.32, dx * 0.22 - cleanAct.rotationY * 0.35));
         turn = Number(rawAngle.toFixed(2));
       }
-      return { ...act, headTurnY: turn };
+      return { ...cleanAct, headTurnY: turn };
     });
 
     const heroProp = props[0] || null;
@@ -1310,9 +1419,11 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
           subtitle: String(raw.board.subtitle || '').slice(0, 40),
           accentColor: raw.board.accentColor || '#FACC15'
         }
-      : ((worldId === 'modern_studio_3d' || worldId === 'science_lab_3d')
-        ? { badge: idx === timedScenes.length - 1 ? 'TAKEAWAY' : 'INSIGHT', title: String(ts.text || topic).split(/\s+/).slice(0, 4).join(' ').toUpperCase(), subtitle: '' }
-        : null);
+      : null;
+
+    const fallbackPortalTarget = (heroProp && Array.isArray(heroProp.position))
+      ? [heroProp.position[0], Math.max(1.15, heroProp.position[1] || 1.35), heroProp.position[2]]
+      : [0, 1.4, -0.4];
 
     return {
       index: idx,
@@ -1323,7 +1434,7 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       topBanner: raw.topBanner ? String(raw.topBanner).slice(0, 32) : (idx === timedScenes.length - 1 ? 'SHARE YOUR THOUGHTS' : ''),
       portalTarget: (anchors.portalTarget && Array.isArray(anchors.portalTarget))
         ? anchors.portalTarget
-        : [actors[0].position[0], 1.72, actors[0].position[2]],
+        : (actors.length ? [actors[0].position[0], 1.72, actors[0].position[2]] : fallbackPortalTarget),
       camera: {
         move,
         enterPortal,
@@ -1378,9 +1489,13 @@ async function planWorld3DFilm({
   const catalogSummary = world3dCatalog.buildCatalogSummaryForPrompt();
   const promptLines = [
     `You are the Lead 3D Animated Film Director & Choreographer for a 1080x1920 narrative short film.`,
-    `DO NOT build a boring 1-character TED-talk with floating icons! Instead, LITERALLY ACT OUT EVERY SENTENCE LIKE A PIXAR/ROBLOX SHORT FILM:`,
-    `- Extract EVERY character mentioned in the narration into castMap (e.g. "DAD", "MOM", "BODYGUARD_1", "BODYGUARD_2", "ELDER_AUNT", "FRIEND", "STRANGER") with fitting outfits (suit, cardigan, apron), eyewear (round, square, sunglasses), headwear (none, cap, beanie, headscarf), and ageRole (adult, elder, child).`,
-    `- Place characters in the EXACT physical location from the sentence using up to 4 actors per scene with physical poses ("place_on_table", "hand_over", "pick_up", "stir_pot", "sit", "guard_stance", "open_door", "point_target", "shock", "wave", "explain") and held items ("briefcase", "paper", "ladle", "lantern", "cup", "bag") and walk paths ("moveTo": [x, 0, z]).`,
+    `DO NOT build a boring 1-character TED-talk staring at the camera! Instead, DIRECT A LIVING MOVIE where the off-screen narrator speaks while events unfold naturally on screen:`,
+    `- CINEMATIC 0-ACTOR SHOTS (VERY IMPORTANT!): Not every scene needs a character! For 1 to 2 scenes per video (especially museum artifacts, wide historical landscapes, ship voyages, close-ups of objects, discoveries), set "actors": [] so the camera showcases the rich 3D world and hero artifact cleanly!`,
+    `- NATURAL 3/4 PROFILE & STORY FACING: Characters do NOT have to stare straight at the camera! Rotate characters toward each other during dialogue ("rotationY": 0.72..0.82 for left actor, -0.72..-0.82 for right actor) or toward the anvil/artifact/table/excavation they are interacting with.`,
+    `- PERIOD-ACCURATE CAST & HEADWEAR: Extract EVERY character mentioned in the narration into castMap (e.g. "VIKING_WARRIOR", "BLACKSMITH", "ARCHAEOLOGIST", "OPERA_SINGER", "DAD", "MOM", "ELDER_AUNT") with fitting outfits ("suit", "jacket", "cardigan", "apron", "tee", "hoodie", "tunic_armor", "robe_cape", "explorer_vest", "lab_coat"), eyewear ("none", "round", "square", "sunglasses"), wearable headwear ("none", "cap", "beanie", "headscarf", "iron_helmet", "horned_helmet", "crown", "explorer_hat"), and ageRole ("adult", "elder", "child"). NEVER put Vikings or opera singers in modern hoodies!`,
+    `- RICH ACTION POSES & HELD TOOLS: Place 0 to 4 actors per scene with physical poses ("hammer_forge", "inspect_artifact", "kneel_dig", "hold_object", "argue_gesture", "cheer", "place_on_table", "hand_over", "pick_up", "stir_pot", "sit", "guard_stance", "open_door", "point_target", "shock", "wave", "explain") and held items ("briefcase", "paper", "ladle", "lantern", "cup", "bag", "hammer", "trowel", "sword", "shield") and walk paths ("moveTo": [x, 0, z]).`,
+    `- STAMPS / VERDICT BADGES RULE: NEVER place "red_cross_stamp_3d" or "green_check_stamp_3d" on the ground! Always set placement="floating", y >= 1.85, and scale <= 0.52 so stamps float cleanly above the action without burying in floors or pedestals.`,
+    `- MUSEUM PEDESTAL RULE: In museum_gallery_3d the central glass-case pedestal top is at [0, 1.12, -0.4] — place featured artifacts right on [0, 1.12, -0.4] with placement="tabletop".`,
     `- SILENT PANTOMIME & HAND-PROP SYNC RULES (CRITICAL!):`,
     `  * Set "talking": false for ALL characters during off-screen narration! ONLY set "talking": true when that exact character is speaking direct quoted dialogue.`,
     `  * Express actions with TWO-HAND BODY LANGUAGE synced to the prop: for "place_on_table", set actor "heldItem": "none" (NO duplicate briefcase in hand!) and animate the tabletop prop with "moveWindow": [0.04, 0.48] from near the actor's hands onto the table surface y=0.89.`,
@@ -1419,7 +1534,7 @@ async function planWorld3DFilm({
     ``,
     `OUTPUT STRICT JSON ONLY:`,
     `{`,
-    `  "castMap": { "DAD": { "skinColor": "#F3CFB6", "hairStyle": "short", "hairColor": "#4B5563", "outfit": "suit|jacket|cardigan|apron|tee|hoodie", "topColor": "#1E293B", "glasses": "none|round|square|sunglasses", "headwear": "none|cap|beanie|headscarf", "ageRole": "adult|elder|child" } },`,
+    `  "castMap": { "VIKING": { "skinColor": "#F3CFB6", "hairStyle": "short", "hairColor": "#92400E", "outfit": "suit|jacket|cardigan|apron|tee|hoodie|tunic_armor|robe_cape|explorer_vest|lab_coat", "topColor": "#475569", "glasses": "none|round|square|sunglasses", "headwear": "none|cap|beanie|headscarf|iron_helmet|horned_helmet|crown|explorer_hat", "ageRole": "adult|elder|child" } },`,
     `  "customBlueprints": { "<new_obj_key>": { "id": "<new_obj_key>", "name": "...", "scale": 1.0, "parts": [{ "shape": "roundedBox|box|sphere|cylinder|capsule|cone|torus", "pos": [x,y,z], "size": [w,h,d], "rot": [rx,ry,rz], "color": "#HEX", "metalness": 0.2, "roughness": 0.4, "anim": "none|spin|bob|pulse|swing" }] } },`,
     `  "scenes": [`,
     `    {`,
@@ -1573,9 +1688,22 @@ function applyWorld3DQaPatch(plan, patches = [], opts = {}) {
       : (Array.isArray(patch.remove_prop_ids) ? patch.remove_prop_ids.map((x) => String(x || '').trim()) : []);
     if (removeIds.length && Array.isArray(sc.props)) {
       const remSet = new Set(removeIds);
+      const customCount = sc.props.filter((p) => p && p.id === 'custom').length;
       const before = sc.props.length;
-      sc.props = sc.props.filter((p) => !remSet.has(p.id) && !(p.customKey && remSet.has(p.customKey)));
+      sc.props = sc.props.filter((p) => {
+        if (!p) return false;
+        if (p.customKey && remSet.has(p.customKey)) return false;
+        if (p.id === 'custom' && remSet.has('custom')) {
+          return customCount > 1; // Çoklu custom prop varsa belirsiz 'custom' ile tümünü silme!
+        }
+        return !remSet.has(p.id);
+      });
       if (sc.props.length !== before) changed = true;
+    }
+
+    if (patch.removeAllActors === true && Array.isArray(sc.actors) && sc.actors.length > 0) {
+      sc.actors = [];
+      changed = true;
     }
 
     const propAdj = Array.isArray(patch.propAdjustments) ? patch.propAdjustments : (Array.isArray(patch.prop_adjustments) ? patch.prop_adjustments : []);
@@ -1639,7 +1767,20 @@ function applyWorld3DQaPatch(plan, patches = [], opts = {}) {
         actor.moveTo[1] = 0;
         changed = true;
       }
-      if (adj.pose && VALID_POSES.has(String(adj.pose))) { actor.pose = String(adj.pose); changed = true; }
+      if (adj.pose) {
+        const poseStr = String(adj.pose);
+        if (VALID_POSES.has(poseStr)) {
+          actor.pose = poseStr;
+          changed = true;
+        } else if (VALID_EXPRESSIONS.has(poseStr)) {
+          actor.expression = poseStr;
+          changed = true;
+        }
+      }
+      if (adj.rotationY != null && Number.isFinite(Number(adj.rotationY))) {
+        actor.rotationY = Math.max(-3.14, Math.min(3.14, Number(adj.rotationY)));
+        changed = true;
+      }
       if (adj.expression && VALID_EXPRESSIONS.has(String(adj.expression))) { actor.expression = String(adj.expression); changed = true; }
       if (adj.talking === true || adj.talking === false) { actor.talking = adj.talking; changed = true; }
       if (adj.heldItem && VALID_HELD_ITEMS.has(String(adj.heldItem))) { actor.heldItem = String(adj.heldItem); changed = true; }
@@ -1693,11 +1834,12 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, minScore = 
     ``,
     `AUTOMATIC FAIL (score <= 6) IF YOU SEE ANY OF THESE:`,
     `1. Edge-cropped / half-cut character (left or right edge slicing head/body).`,
-    `2. Oversized/giant prop (e.g. giant coffee mug bigger than a head, huge phone covering torso/face), overlapping merged mugs, or prop stabbing through a table/rug.`,
-    `3. Absurd / off-topic prop or wrong character not matching that scene's narration (e.g. a horse indoors, airplane window in a street, unrelated bodyguards/dad).`,
+    `2. Oversized/giant prop (e.g. giant coffee mug bigger than a head, huge phone covering torso/face), overlapping merged mugs, or prop buried/sunk inside a floor, pedestal, or table.`,
+    `3. Absurd / off-topic prop or wrong character/costume (e.g. a horse indoors, leaked unrelated monitor text, modern hoodie on a Viking/opera singer, buried stamp on the ground).`,
     `4. Character spawning/standing inside furniture, desk, car, or clipping through a doorway.`,
     `5. Mouth flapping non-stop during off-screen narration (unless direct quoted speech).`,
-    `6. Broken camera framing or awkward blank/blocked shot.`,
+    `6. Broken camera framing or awkward blank/empty world.`,
+    `NOTE: 0-actor showcase shots (actors: []) highlighting an artifact/world and 3/4 profile acting (characters facing each other or props instead of the camera) are INTENTIONAL cinematic storytelling — DO NOT penalize them!`,
     ``,
     `AVAILABLE WORLDS: ${catalogSummary.worlds.map((w) => w.id).join(', ')}`,
     `AVAILABLE CAMERA MOVES: ${catalogSummary.cameraMoves.join(', ')}`,
@@ -1722,8 +1864,9 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, minScore = 
     `      "worldId": "<optional>",`,
     `      "cameraMove": "<optional>",`,
     `      "removePropIds": ["prop_id_to_remove"],`,
+    `      "removeAllActors": false,`,
     `      "propAdjustments": [{ "id": "coffee_cup_steam", "position": [0.4, 0.89, -0.3], "scale": 0.28, "placement": "tabletop" }],`,
-    `      "actorAdjustments": [{ "castId": "host", "position": [-0.65, 0, 0.3], "pose": "explain", "talking": false, "remove": false }]`,
+    `      "actorAdjustments": [{ "castId": "host", "position": [-0.65, 0, 0.3], "rotationY": 0.72, "pose": "explain", "expression": "curious", "talking": false, "remove": false }]`,
     `    }`,
     `  ]`,
     `}`
@@ -2059,7 +2202,7 @@ async function renderWorld3DFilm({
         qaHistory.push({ stage: 'pre_keyframes', round: r, ...audit });
         console.log(`[world-3d] QA Stage A Tur ${r}: ${audit.overallScore}/10 ${audit.approved ? '✅ ONAYLANDI' : '⚠️ DÜZELTİLİYOR'} (${audit.model})`);
 
-        if (audit.overallScore > bestPreScore) {
+        if (audit.overallScore >= bestPreScore) {
           bestPreScore = audit.overallScore;
           bestPlan = JSON.parse(JSON.stringify(plan));
         }
@@ -2183,6 +2326,8 @@ module.exports = {
   PROP_MAX_SCALE_FLOATING,
   WORLD_OBSTACLES_3D,
   PROP_FOOTPRINTS_3D,
+  STAMP_FLOATING_PROP_IDS,
+  computeStoryRotationY,
   hasDirectDialogueCue,
   resolveSceneCollisions3D,
   resolvePropPlacements3D,

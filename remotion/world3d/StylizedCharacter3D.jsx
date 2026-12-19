@@ -195,6 +195,33 @@ export const StylizedCharacter3D = ({
     rArmRot = [-0.95, -0.16, -0.75];
     lLegRotX = -0.85;
     rLegRotX = -0.85;
+  } else if (pose === 'hammer_forge') {
+    const swing = Math.pow(Math.abs(Math.sin(t * 7.5)), 2);
+    lArmRot = [-0.88, 0.22, -0.65];
+    rArmRot = [-1.45 + swing * 0.95, -0.18, -0.58 + swing * 0.28];
+    bodyTiltX = 0.14 + swing * 0.05;
+  } else if (pose === 'inspect_artifact') {
+    lArmRot = [-0.75, 0.22, -0.65];
+    rArmRot = [-1.25 + Math.sin(t * 3.0) * 0.05, -0.18, -0.95];
+    bodyTiltX = 0.20;
+  } else if (pose === 'kneel_dig') {
+    const dig = Math.sin(t * 5.5) * 0.16;
+    sitDropY = -0.32;
+    lLegRotX = -0.78;
+    rLegRotX = 0.72;
+    bodyTiltX = 0.30;
+    lArmRot = [-0.92 + dig, 0.20, -0.52];
+    rArmRot = [-1.05 - dig, -0.20, -0.58];
+  } else if (pose === 'hold_object') {
+    lArmRot = [-0.95, 0.16, -0.78];
+    rArmRot = [-0.95, -0.16, -0.78];
+  } else if (pose === 'argue_gesture') {
+    lArmRot = [-0.85 + Math.sin(t * 5.8) * 0.28, 0.32, -0.72];
+    rArmRot = [-0.95 + Math.cos(t * 5.2) * 0.30, -0.32, -0.68];
+    bodyTiltX = 0.06;
+  } else if (pose === 'cheer') {
+    lArmRot = [-2.45 + Math.sin(t * 8) * 0.18, 0.35, -0.3];
+    rArmRot = [-2.45 + Math.cos(t * 8) * 0.18, -0.35, -0.3];
   }
 
   // Paylaşılan geometriler (performans için memoize)
@@ -292,8 +319,79 @@ export const StylizedCharacter3D = ({
             <meshStandardMaterial color={topColor} roughness={0.58} metalness={0.06} />
           </mesh>
 
-          {/* İç Tişört / Ceket / Hoodie / Kravat / Mutfak Önlüğü Detayı */}
-          {outfit === 'jacket' || outfit === 'suit' || outfit === 'cardigan' ? (
+          {/* İç Tişört / Ceket / Hoodie / Kravat / Mutfak Önlüğü / Dönem Kostümü */}
+          {outfit === 'tunic_armor' ? (
+            <group>
+              {/* Deri Göğüs Kemeri + Demir Toka */}
+              <mesh position={[0, 0.31, 0.145]} rotation={[0, 0, -0.65]} castShadow>
+                <boxGeometry args={[0.10, 0.66, 0.04]} />
+                <meshStandardMaterial color="#78350F" roughness={0.78} />
+              </mesh>
+              <mesh position={[0, 0.04, 0.155]} castShadow>
+                <boxGeometry args={[0.50, 0.09, 0.04]} />
+                <meshStandardMaterial color="#451A03" roughness={0.82} />
+              </mesh>
+              <mesh position={[0, 0.04, 0.18]}>
+                <boxGeometry args={[0.12, 0.11, 0.02]} />
+                <meshStandardMaterial color="#CBD5E1" metalness={0.85} roughness={0.22} />
+              </mesh>
+              {/* Metalik Omuzluklar (Pauldrons) */}
+              <mesh position={[-0.31, 0.54, 0]} scale={[1.2, 0.8, 1.15]} castShadow>
+                <sphereGeometry args={[0.125, 12, 10]} />
+                <meshStandardMaterial color="#64748B" metalness={0.82} roughness={0.28} />
+              </mesh>
+              <mesh position={[0.31, 0.54, 0]} scale={[1.2, 0.8, 1.15]} castShadow>
+                <sphereGeometry args={[0.125, 12, 10]} />
+                <meshStandardMaterial color="#64748B" metalness={0.82} roughness={0.28} />
+              </mesh>
+            </group>
+          ) : outfit === 'robe_cape' ? (
+            <group>
+              {/* Altın Göğüs Kuşağı & Pelerin */}
+              <mesh position={[0, 0.30, 0.15]} rotation={[0, 0, 0.55]} castShadow>
+                <boxGeometry args={[0.11, 0.66, 0.035]} />
+                <meshStandardMaterial color="#FACC15" metalness={0.55} roughness={0.32} />
+              </mesh>
+              <mesh position={[0, 0.18, -0.18]} rotation={[0.12, 0, 0]} castShadow>
+                <boxGeometry args={[0.58, 0.92, 0.05]} />
+                <meshStandardMaterial color="#991B1B" roughness={0.82} />
+              </mesh>
+              <mesh position={[0, 0.56, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.20, 0.045, 8, 18]} />
+                <meshStandardMaterial color="#FACC15" metalness={0.65} roughness={0.25} />
+              </mesh>
+            </group>
+          ) : outfit === 'explorer_vest' ? (
+            <group position={[0, 0.30, 0.13]}>
+              <mesh position={[0, 0.01, 0.01]}>
+                <boxGeometry args={[0.18, 0.56, 0.045]} />
+                <meshStandardMaterial color={innerColor || '#FEF3C7'} roughness={0.75} />
+              </mesh>
+              <mesh geometry={geo.lapel} position={[-0.17, 0, -0.12]} castShadow>
+                <meshStandardMaterial color={topColor || '#A16207'} roughness={0.82} />
+              </mesh>
+              <mesh geometry={geo.lapel} position={[0.17, 0, -0.12]} castShadow>
+                <meshStandardMaterial color={topColor || '#A16207'} roughness={0.82} />
+              </mesh>
+              <mesh position={[-0.16, -0.10, 0.035]}><boxGeometry args={[0.12, 0.12, 0.03]} /><meshStandardMaterial color="#78350F" roughness={0.85} /></mesh>
+              <mesh position={[0.16, -0.10, 0.035]}><boxGeometry args={[0.12, 0.12, 0.03]} /><meshStandardMaterial color="#78350F" roughness={0.85} /></mesh>
+            </group>
+          ) : outfit === 'lab_coat' ? (
+            <group position={[0, 0.24, 0.13]}>
+              <mesh position={[0, 0.07, 0.01]}>
+                <boxGeometry args={[0.20, 0.56, 0.045]} />
+                <meshStandardMaterial color={innerColor || '#0284C7'} roughness={0.62} />
+              </mesh>
+              <mesh geometry={geo.lapel} position={[-0.17, 0.06, -0.12]} castShadow>
+                <meshStandardMaterial color="#F8FAFC" roughness={0.48} />
+              </mesh>
+              <mesh geometry={geo.lapel} position={[0.17, 0.06, -0.12]} castShadow>
+                <meshStandardMaterial color="#F8FAFC" roughness={0.48} />
+              </mesh>
+              <mesh position={[0.15, 0.16, 0.035]}><boxGeometry args={[0.10, 0.09, 0.025]} /><meshStandardMaterial color="#E2E8F0" roughness={0.5} /></mesh>
+              <mesh position={[0.14, 0.21, 0.045]}><boxGeometry args={[0.02, 0.08, 0.02]} /><meshStandardMaterial color="#2563EB" /></mesh>
+            </group>
+          ) : outfit === 'jacket' || outfit === 'suit' || outfit === 'cardigan' ? (
             <group position={[0, 0.30, 0.13]}>
               <mesh position={[0, 0.01, 0.01]} castShadow>
                 <boxGeometry args={[0.20, 0.56, 0.05]} />
@@ -427,6 +525,32 @@ export const StylizedCharacter3D = ({
                 <mesh position={[0, -0.38, 0.02]} castShadow>
                   <boxGeometry args={[0.24, 0.30, 0.16]} /><meshStandardMaterial color="#D97706" roughness={0.8} />
                 </mesh>
+              ) : null}
+              {effectiveHeld === 'hammer' ? (
+                <group position={[0, -0.32, 0.14]} rotation={[1.25, 0, 0]}>
+                  <mesh castShadow><cylinderGeometry args={[0.024, 0.026, 0.48, 8]} /><meshStandardMaterial color="#78350F" roughness={0.8} /></mesh>
+                  <mesh position={[0, -0.22, 0]} castShadow><boxGeometry args={[0.18, 0.11, 0.12]} /><meshStandardMaterial color="#334155" metalness={0.82} roughness={0.32} /></mesh>
+                </group>
+              ) : null}
+              {effectiveHeld === 'trowel' ? (
+                <group position={[0, -0.30, 0.14]} rotation={[1.15, 0, 0]}>
+                  <mesh castShadow><cylinderGeometry args={[0.018, 0.02, 0.24, 8]} /><meshStandardMaterial color="#92400E" roughness={0.75} /></mesh>
+                  <mesh position={[0, -0.20, 0]} rotation={[0, 0, Math.PI]} castShadow><coneGeometry args={[0.065, 0.20, 4]} /><meshStandardMaterial color="#CBD5E1" metalness={0.8} roughness={0.25} /></mesh>
+                </group>
+              ) : null}
+              {effectiveHeld === 'sword' ? (
+                <group position={[0, -0.30, 0.16]} rotation={[1.2, 0, 0]}>
+                  <mesh castShadow><cylinderGeometry args={[0.022, 0.022, 0.22, 8]} /><meshStandardMaterial color="#78350F" roughness={0.8} /></mesh>
+                  <mesh position={[0, -0.10, 0]} castShadow><boxGeometry args={[0.24, 0.04, 0.05]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.22} /></mesh>
+                  <mesh position={[0, -0.44, 0]} castShadow><boxGeometry args={[0.06, 0.64, 0.022]} /><meshStandardMaterial color="#E2E8F0" metalness={0.92} roughness={0.16} /></mesh>
+                </group>
+              ) : null}
+              {effectiveHeld === 'shield' ? (
+                <group position={[0.08, -0.22, 0.12]} rotation={[0, Math.PI / 2, 0]}>
+                  <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.28, 0.28, 0.05, 18]} /><meshStandardMaterial color="#92400E" roughness={0.78} /></mesh>
+                  <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.275, 0.025, 8, 22]} /><meshStandardMaterial color="#94A3B8" metalness={0.82} roughness={0.25} /></mesh>
+                  <mesh position={[0, 0, 0.035]}><sphereGeometry args={[0.075, 12, 10]} /><meshStandardMaterial color="#CBD5E1" metalness={0.88} roughness={0.2} /></mesh>
+                </group>
               ) : null}
             </group>
           </group>
@@ -616,13 +740,15 @@ export const StylizedCharacter3D = ({
               </group>
             ) : null}
 
-            {/* 3D SAÇ STİLLERİ */}
+            {/* 3D SAÇ STİLLERİ (Kask/Şapka altında tepe saç taşmasını engelle) */}
             {hairStyle !== 'none' && headwear !== 'headscarf' ? (
               <group>
-                <mesh geometry={geo.hairTop} position={[0, 0.21, -0.02]} castShadow>
-                  <meshStandardMaterial color={hairColor} roughness={0.72} />
-                </mesh>
-                {hairStyle === 'spiky' ? (
+                {!(headwear === 'iron_helmet' || headwear === 'horned_helmet' || headwear === 'explorer_hat') ? (
+                  <mesh geometry={geo.hairTop} position={[0, 0.21, -0.02]} castShadow>
+                    <meshStandardMaterial color={hairColor} roughness={0.72} />
+                  </mesh>
+                ) : null}
+                {hairStyle === 'spiky' && !(headwear === 'iron_helmet' || headwear === 'horned_helmet' || headwear === 'explorer_hat') ? (
                   <group position={[0, 0.30, 0.02]}>
                     {[-0.14, 0, 0.14].map((sx, idx) => (
                       <mesh key={idx} position={[sx, 0.05, 0.04]} rotation={[0.32, 0, -sx * 0.8]} castShadow>
@@ -651,14 +777,29 @@ export const StylizedCharacter3D = ({
                     <mesh geometry={geo.hairBack} position={[0, 0.02, -0.19]} castShadow>
                       <meshStandardMaterial color={hairColor} roughness={0.72} />
                     </mesh>
-                    <mesh position={[-0.27, -0.02, 0.05]} castShadow>
-                      <boxGeometry args={[0.09, 0.34, 0.24]} />
-                      <meshStandardMaterial color={hairColor} roughness={0.72} />
-                    </mesh>
-                    <mesh position={[0.27, -0.02, 0.05]} castShadow>
-                      <boxGeometry args={[0.09, 0.34, 0.24]} />
-                      <meshStandardMaterial color={hairColor} roughness={0.72} />
-                    </mesh>
+                    {!(headwear === 'iron_helmet' || headwear === 'horned_helmet' || headwear === 'explorer_hat') ? (
+                      <>
+                        <mesh position={[-0.27, -0.02, 0.05]} castShadow>
+                          <boxGeometry args={[0.09, 0.34, 0.24]} />
+                          <meshStandardMaterial color={hairColor} roughness={0.72} />
+                        </mesh>
+                        <mesh position={[0.27, -0.02, 0.05]} castShadow>
+                          <boxGeometry args={[0.09, 0.34, 0.24]} />
+                          <meshStandardMaterial color={hairColor} roughness={0.72} />
+                        </mesh>
+                      </>
+                    ) : (
+                      <>
+                        <mesh position={[-0.26, -0.09, 0.04]} castShadow>
+                          <boxGeometry args={[0.07, 0.20, 0.20]} />
+                          <meshStandardMaterial color={hairColor} roughness={0.72} />
+                        </mesh>
+                        <mesh position={[0.26, -0.09, 0.04]} castShadow>
+                          <boxGeometry args={[0.07, 0.20, 0.20]} />
+                          <meshStandardMaterial color={hairColor} roughness={0.72} />
+                        </mesh>
+                      </>
+                    )}
                   </group>
                 ) : null}
                 {hairStyle === 'ponytail' ? (
@@ -719,6 +860,64 @@ export const StylizedCharacter3D = ({
                   <boxGeometry args={[0.58, 0.44, 0.15]} />
                   <meshStandardMaterial color={headwearColor || '#FB7185'} roughness={0.78} />
                 </mesh>
+              </group>
+            ) : null}
+            {headwear === 'iron_helmet' ? (
+              <group position={[0, 0.19, 0]}>
+                {/* Gerçekçi Demir Viking Miğferi + Burun Koruyucu */}
+                <mesh scale={[1.08, 0.82, 1.02]} castShadow>
+                  <sphereGeometry args={[0.30, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
+                  <meshStandardMaterial color="#64748B" metalness={0.85} roughness={0.28} />
+                </mesh>
+                <mesh position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                  <torusGeometry args={[0.31, 0.032, 8, 24]} />
+                  <meshStandardMaterial color="#94A3B8" metalness={0.88} roughness={0.22} />
+                </mesh>
+                <mesh position={[0, 0.14, 0]}>
+                  <boxGeometry args={[0.05, 0.14, 0.54]} />
+                  <meshStandardMaterial color="#94A3B8" metalness={0.88} roughness={0.22} />
+                </mesh>
+                <mesh position={[0, -0.10, 0.285]} castShadow>
+                  <boxGeometry args={[0.055, 0.17, 0.04]} />
+                  <meshStandardMaterial color="#94A3B8" metalness={0.88} roughness={0.22} />
+                </mesh>
+              </group>
+            ) : null}
+            {headwear === 'horned_helmet' ? (
+              <group position={[0, 0.19, 0]}>
+                {/* 19. Yüzyıl Opera Boynuzlu Miğferi */}
+                <mesh scale={[1.08, 0.84, 1.02]} castShadow>
+                  <sphereGeometry args={[0.30, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
+                  <meshStandardMaterial color="#475569" metalness={0.84} roughness={0.26} />
+                </mesh>
+                <mesh position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                  <torusGeometry args={[0.31, 0.035, 8, 24]} />
+                  <meshStandardMaterial color="#FACC15" metalness={0.88} roughness={0.20} />
+                </mesh>
+                <mesh position={[-0.36, 0.15, 0]} rotation={[0, 0, 0.62]} castShadow>
+                  <coneGeometry args={[0.075, 0.40, 12]} />
+                  <meshStandardMaterial color="#FEF3C7" roughness={0.38} />
+                </mesh>
+                <mesh position={[0.36, 0.15, 0]} rotation={[0, 0, -0.62]} castShadow>
+                  <coneGeometry args={[0.075, 0.40, 12]} />
+                  <meshStandardMaterial color="#FEF3C7" roughness={0.38} />
+                </mesh>
+              </group>
+            ) : null}
+            {headwear === 'crown' ? (
+              <group position={[0, 0.25, 0]}>
+                <mesh castShadow><cylinderGeometry args={[0.29, 0.25, 0.16, 16]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} /></mesh>
+                {[0, 1, 2, 3, 4].map((i) => {
+                  const ang = (i / 5) * Math.PI * 2;
+                  return <mesh key={i} position={[Math.cos(ang) * 0.24, 0.14, Math.sin(ang) * 0.24]}><coneGeometry args={[0.055, 0.15, 6]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} /></mesh>;
+                })}
+              </group>
+            ) : null}
+            {headwear === 'explorer_hat' ? (
+              <group position={[0, 0.23, 0]}>
+                <mesh position={[0, -0.02, 0]} castShadow><cylinderGeometry args={[0.48, 0.48, 0.035, 22]} /><meshStandardMaterial color={headwearColor || '#92400E'} roughness={0.85} /></mesh>
+                <mesh position={[0, 0.08, 0]} castShadow><cylinderGeometry args={[0.24, 0.28, 0.19, 16]} /><meshStandardMaterial color={headwearColor || '#92400E'} roughness={0.85} /></mesh>
+                <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.27, 0.025, 8, 22]} /><meshStandardMaterial color="#451A03" roughness={0.8} /></mesh>
               </group>
             ) : null}
           </group>

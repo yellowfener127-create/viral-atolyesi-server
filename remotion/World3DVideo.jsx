@@ -229,15 +229,17 @@ export const World3DVideo = (props) => {
   const isSpeakingNow = words.length === 0 || words.some((w) => t >= ((Number(w.start) || 0) - 0.04) && t <= ((Number(w.end) || 0) + 0.06));
 
   const actors = (Array.isArray(activeScene.actors) ? activeScene.actors : []).slice(0, 4);
-  const leadActor = actors[0] || { position: [0, 0, 0.3] };
-  const leadPos = Array.isArray(leadActor.position) ? leadActor.position : [0, 0, 0.3];
   const scenePropsList = (Array.isArray(activeScene.props) ? activeScene.props : []).slice(0, 6);
   const heroProp = activeScene.heroProp || null;
   const allPropsToRender = scenePropsList.length
     ? scenePropsList
     : (heroProp && (heroProp.id || heroProp.customSpec) ? [heroProp] : []);
   const primaryProp = allPropsToRender[0] || heroProp || null;
-  const propPos = (primaryProp && Array.isArray(primaryProp.position)) ? primaryProp.position : [0.55, 1.8, -0.2];
+  const propPos = (primaryProp && Array.isArray(primaryProp.position)) ? primaryProp.position : [0.0, 1.35, -0.35];
+  const leadActor = actors.length ? actors[0] : null;
+  const leadPos = leadActor && Array.isArray(leadActor.position)
+    ? leadActor.position
+    : [propPos[0], Math.max(0.85, propPos[1]), propPos[2]];
 
   const actorXs = actors.map((a) => (Array.isArray(a.position) ? Number(a.position[0]) || 0 : 0));
   const allActorPts = [];
@@ -245,9 +247,9 @@ export const World3DVideo = (props) => {
     if (Array.isArray(a.position)) allActorPts.push(a.position);
     if (Array.isArray(a.moveTo)) allActorPts.push(a.moveTo);
   });
-  const actorMinX = allActorPts.length ? Math.min(...allActorPts.map((p) => Number(p[0]) || 0)) : -0.4;
-  const actorMaxX = allActorPts.length ? Math.max(...allActorPts.map((p) => Number(p[0]) || 0)) : 0.4;
-  const actorMaxZ = allActorPts.length ? Math.max(...allActorPts.map((p) => Number(p[2]) || 0)) : 0.3;
+  const actorMinX = allActorPts.length ? Math.min(...allActorPts.map((p) => Number(p[0]) || 0)) : (Number(propPos[0]) || 0) - 0.45;
+  const actorMaxX = allActorPts.length ? Math.max(...allActorPts.map((p) => Number(p[0]) || 0)) : (Number(propPos[0]) || 0) + 0.45;
+  const actorMaxZ = allActorPts.length ? Math.max(...allActorPts.map((p) => Number(p[2]) || 0)) : (Number(propPos[2]) || -0.3);
   const actorBounds = {
     minX: actorMinX,
     maxX: actorMaxX,
@@ -302,8 +304,8 @@ export const World3DVideo = (props) => {
       >
         <CameraRig3D
           cameraSpec={camSpec}
-          portalTarget={activeScene.portalTarget || [leadPos[0], 1.72, leadPos[2]]}
-          actorFocus={[leadPos[0], 1.38, leadPos[2]]}
+          portalTarget={activeScene.portalTarget || (leadActor ? [leadPos[0], 1.72, leadPos[2]] : propPos)}
+          actorFocus={leadActor ? [leadPos[0], 1.38, leadPos[2]] : [propPos[0], Math.max(0.85, propPos[1]), propPos[2]]}
           propFocus={propPos}
           stageCenter={stageCenter}
           stageSpan={stageSpan}

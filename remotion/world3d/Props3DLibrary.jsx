@@ -31,11 +31,23 @@ export const CustomBlueprintProp3D = ({
   const rotY = isAnchored ? Number(rotationY || 0) : (Number(rotationY || 0) + Number(spec.spinSpeed || 0) * t);
   const finalScale = scale * (Number(spec.scale) || 1) * (0.4 + 0.6 * pop);
 
+  const liftY = useMemo(() => {
+    if (!isAnchored || !spec || !Array.isArray(spec.parts) || !spec.parts.length) return 0;
+    let lowest = Infinity;
+    for (const pt of spec.parts) {
+      const py = (Array.isArray(pt.pos) ? Number(pt.pos[1]) : 0) || 0;
+      const sy = (Array.isArray(pt.size) ? Number(pt.size[1]) : 0.4) || 0.4;
+      lowest = Math.min(lowest, py - sy * 0.5);
+    }
+    return Number.isFinite(lowest) && lowest < 0 ? -lowest : 0;
+  }, [isAnchored, spec]);
+
   return (
     <group position={[position[0], position[1] + bob, position[2]]} rotation={[0, rotY, 0]} scale={finalScale}>
       {spec.lightColor && Number(spec.lightIntensity) > 0 ? (
         <pointLight position={[0, 0.65, 0.45]} color={spec.lightColor} intensity={Number(spec.lightIntensity)} distance={5.2} />
       ) : null}
+      <group position={[0, liftY, 0]}>
       {spec.parts.map((part, idx) => {
         const s = part.size || [0.4, 0.4, 0.4];
         const anim = part.anim || 'none';
@@ -97,6 +109,7 @@ export const CustomBlueprintProp3D = ({
           </mesh>
         );
       })}
+      </group>
     </group>
   );
 };
@@ -404,20 +417,26 @@ export const HeroProp3D = ({
 
   /* ---- FAZ 2: 45 YENİ NİŞ 3D PROP ---- */
   if (propId === 'viking_helmet_3d') {
+    const isAnchored = placement === 'tabletop' || placement === 'ground';
     return (
-      <group position={p} rotation={[0.1, t * 0.55, 0]} scale={sc}>
-        <mesh castShadow><sphereGeometry args={[0.38, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58]} /><meshStandardMaterial color="#64748B" metalness={0.85} roughness={0.25} /></mesh>
-        <mesh position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.37, 0.045, 8, 24]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.22} /></mesh>
-        <mesh position={[-0.42, 0.20, 0]} rotation={[0, 0, 0.55]} castShadow><coneGeometry args={[0.09, 0.48, 12]} /><meshStandardMaterial color="#FEF3C7" roughness={0.4} /></mesh>
-        <mesh position={[0.42, 0.20, 0]} rotation={[0, 0, -0.55]} castShadow><coneGeometry args={[0.09, 0.48, 12]} /><meshStandardMaterial color="#FEF3C7" roughness={0.4} /></mesh>
+      <group position={isAnchored ? effPos : p} rotation={isAnchored ? [0, rotationY || 0.35, 0] : [0.1, t * 0.55, 0]} scale={isAnchored ? scale : sc}>
+        <group position={[0, isAnchored ? 0.06 : 0, 0]}>
+          <mesh castShadow><sphereGeometry args={[0.38, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58]} /><meshStandardMaterial color="#64748B" metalness={0.85} roughness={0.25} /></mesh>
+          <mesh position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.37, 0.045, 8, 24]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.22} /></mesh>
+          <mesh position={[-0.42, 0.20, 0]} rotation={[0, 0, 0.55]} castShadow><coneGeometry args={[0.09, 0.48, 12]} /><meshStandardMaterial color="#FEF3C7" roughness={0.4} /></mesh>
+          <mesh position={[0.42, 0.20, 0]} rotation={[0, 0, -0.55]} castShadow><coneGeometry args={[0.09, 0.48, 12]} /><meshStandardMaterial color="#FEF3C7" roughness={0.4} /></mesh>
+        </group>
       </group>
     );
   }
   if (propId === 'great_wall_section_3d') {
+    const isAnchored = placement === 'tabletop' || placement === 'ground';
     return (
-      <group position={p} rotation={[0.18, Math.sin(t * 0.8) * 0.25, 0]} scale={sc}>
-        <mesh position={[0, -0.1, 0]} castShadow><boxGeometry args={[1.15, 0.55, 0.45]} /><meshStandardMaterial map={stoneBrickTex} roughness={0.8} /></mesh>
-        <mesh position={[0, 0.28, 0]} castShadow><boxGeometry args={[0.52, 0.55, 0.52]} /><meshStandardMaterial map={stoneBrickTex} roughness={0.8} /></mesh>
+      <group position={isAnchored ? effPos : p} rotation={isAnchored ? [0, rotationY || 0, 0] : [0.18, Math.sin(t * 0.8) * 0.25, 0]} scale={isAnchored ? scale : sc}>
+        <group position={[0, isAnchored ? 0.38 : 0, 0]}>
+          <mesh position={[0, -0.1, 0]} castShadow><boxGeometry args={[1.15, 0.55, 0.45]} /><meshStandardMaterial map={stoneBrickTex} roughness={0.8} /></mesh>
+          <mesh position={[0, 0.28, 0]} castShadow><boxGeometry args={[0.52, 0.55, 0.52]} /><meshStandardMaterial map={stoneBrickTex} roughness={0.8} /></mesh>
+        </group>
       </group>
     );
   }
@@ -721,11 +740,14 @@ export const HeroProp3D = ({
     );
   }
   if (propId === 'ship_sailing_3d') {
+    const isAnchored = placement === 'tabletop' || placement === 'ground';
     return (
-      <group position={p} rotation={[Math.sin(t * 2.2) * 0.08, 0.35, 0]} scale={sc}>
-        <mesh scale={[1.6, 0.55, 0.8]} castShadow><sphereGeometry args={[0.38, 14, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5]} /><meshStandardMaterial color="#78350F" roughness={0.75} /></mesh>
-        <mesh position={[0, 0.36, 0]} castShadow><cylinderGeometry args={[0.03, 0.03, 0.85, 8]} /><meshStandardMaterial color="#451A03" /></mesh>
-        <mesh position={[0.05, 0.44, 0]} castShadow><boxGeometry args={[0.04, 0.55, 0.52]} /><meshStandardMaterial color="#F8FAFC" roughness={0.7} /></mesh>
+      <group position={isAnchored ? effPos : p} rotation={isAnchored ? [0, rotationY || 0.35, 0] : [Math.sin(t * 2.2) * 0.08, 0.35, 0]} scale={isAnchored ? scale : sc}>
+        <group position={[0, isAnchored ? 0.22 : 0, 0]}>
+          <mesh scale={[1.6, 0.55, 0.8]} castShadow><sphereGeometry args={[0.38, 14, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5]} /><meshStandardMaterial color="#78350F" roughness={0.75} /></mesh>
+          <mesh position={[0, 0.36, 0]} castShadow><cylinderGeometry args={[0.03, 0.03, 0.85, 8]} /><meshStandardMaterial color="#451A03" /></mesh>
+          <mesh position={[0.05, 0.44, 0]} castShadow><boxGeometry args={[0.04, 0.55, 0.52]} /><meshStandardMaterial color="#F8FAFC" roughness={0.7} /></mesh>
+        </group>
       </group>
     );
   }
@@ -775,10 +797,23 @@ export const HeroProp3D = ({
     );
   }
   if (propId === 'camera_cinema_3d') {
+    const isAnchored = placement === 'ground' || placement === 'tabletop';
     return (
-      <group position={p} rotation={[0.1, Math.sin(t) * 0.35, 0]} scale={sc}>
-        <mesh castShadow><boxGeometry args={[0.62, 0.42, 0.38]} /><meshStandardMaterial color="#1E293B" roughness={0.35} /></mesh>
-        <mesh position={[0.42, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.16, 0.12, 0.26, 14]} /><meshStandardMaterial color="#38BDF8" metalness={0.7} roughness={0.15} /></mesh>
+      <group position={isAnchored ? effPos : p} rotation={isAnchored ? [0, rotationY || 0.35, 0] : [0.1, Math.sin(t) * 0.35, 0]} scale={isAnchored ? scale : sc}>
+        <group position={[0, isAnchored ? 0.96 : 0, 0]}>
+          <mesh castShadow><boxGeometry args={[0.62, 0.42, 0.38]} /><meshStandardMaterial color="#1E293B" roughness={0.35} /></mesh>
+          <mesh position={[0.42, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.16, 0.12, 0.26, 14]} /><meshStandardMaterial color="#38BDF8" metalness={0.7} roughness={0.15} /></mesh>
+          <mesh position={[0.12, 0.30, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.12, 0.12, 0.10, 14]} /><meshStandardMaterial color="#334155" /></mesh>
+          <mesh position={[-0.14, 0.30, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.12, 0.12, 0.10, 14]} /><meshStandardMaterial color="#334155" /></mesh>
+          {isAnchored ? (
+            <group>
+              <mesh position={[0, -0.24, 0]} castShadow><cylinderGeometry args={[0.06, 0.08, 0.14, 10]} /><meshStandardMaterial color="#0F172A" /></mesh>
+              <mesh position={[-0.18, -0.58, 0.14]} rotation={[0.24, 0, -0.32]} castShadow><cylinderGeometry args={[0.025, 0.025, 0.85, 8]} /><meshStandardMaterial color="#334155" metalness={0.6} /></mesh>
+              <mesh position={[0.18, -0.58, 0.14]} rotation={[0.24, 0, 0.32]} castShadow><cylinderGeometry args={[0.025, 0.025, 0.85, 8]} /><meshStandardMaterial color="#334155" metalness={0.6} /></mesh>
+              <mesh position={[0, -0.58, -0.22]} rotation={[-0.36, 0, 0]} castShadow><cylinderGeometry args={[0.025, 0.025, 0.85, 8]} /><meshStandardMaterial color="#334155" metalness={0.6} /></mesh>
+            </group>
+          ) : null}
+        </group>
       </group>
     );
   }

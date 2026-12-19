@@ -641,3 +641,151 @@ test('applyWorld3DQaPatch, evaluateQaVerdict (strict 9/10 gate), and exact 9:16 
   const w3dSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'World3DVideo.jsx'), 'utf8');
   assert.match(w3dSrc, /actorBounds=\{actorBounds\}/);
 });
+
+test('global living-film upgrades: 0-actor shots, 3/4 profile facing, period outfits/helmets, floating stamps, museum pedestal snap, QA patch fixes, and clean monitors', () => {
+  const tmpBpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-3d-viking-'));
+  try {
+    const timedScenes = [
+      { startFrame: 0, durationFrames: 90, text: 'Vikings wore iron helmets.', words: [] },
+      { startFrame: 90, durationFrames: 90, text: 'Museum displays an authentic helmet.', words: [] },
+      { startFrame: 180, durationFrames: 90, text: 'Two experts debate the myth.', words: [] },
+      { startFrame: 270, durationFrames: 90, text: 'A modern studio shot with no fake board.', words: [] }
+    ];
+
+    const plan = world3dDirector.sanitizeWorld3DPlan(
+      {
+        castMap: {
+          VIKING: { outfit: 'tunic_armor', headwear: 'iron_helmet', topColor: '#475569' },
+          OPERA: { outfit: 'robe_cape', headwear: 'horned_helmet', topColor: '#7F1D1D' },
+          ARCH: { outfit: 'explorer_vest', headwear: 'explorer_hat', topColor: '#A16207' },
+          SCI: { outfit: 'lab_coat', headwear: 'crown', topColor: '#FFFFFF' }
+        },
+        customBlueprints: {
+          artifact_a: { id: 'artifact_a', name: 'A', placement: 'ground', parts: [{ shape: 'box', pos: [0, 0.2, 0], size: [0.3, 0.4, 0.3], color: '#999999' }] },
+          artifact_b: { id: 'artifact_b', name: 'B', placement: 'ground', parts: [{ shape: 'box', pos: [0, 0.2, 0], size: [0.3, 0.4, 0.3], color: '#888888' }] }
+        },
+        scenes: [
+          {
+            sceneIndex: 0,
+            worldId: 'ancient_arena_3d',
+            actors: [
+              { isHost: false, castId: 'ARCH', position: [-0.45, 0, 0.2], pose: 'kneel_dig', heldItem: 'trowel', expression: 'curious' },
+              { isHost: false, castId: 'VIKING', position: [0.65, 0, 0.2], pose: 'hammer_forge', heldItem: 'hammer', expression: 'angry' }
+            ],
+            props: [
+              { id: 'red_cross_stamp_3d', placement: 'ground', position: [0.3, 0, -0.2], scale: 1.5 },
+              { id: 'custom', customKey: 'artifact_a', placement: 'ground', position: [-1.1, 0, -0.9] },
+              { id: 'custom', customKey: 'artifact_b', placement: 'ground', position: [1.1, 0, -0.9] }
+            ]
+          },
+          {
+            sceneIndex: 1,
+            worldId: 'museum_gallery_3d',
+            actors: [],
+            props: [
+              { id: 'viking_helmet_3d', placement: 'tabletop', position: [0.1, 0.3, -0.45], scale: 1.0 }
+            ]
+          },
+          {
+            sceneIndex: 2,
+            worldId: 'cozy_living_room_3d',
+            actors: [
+              { isHost: false, castId: 'OPERA', position: [-0.75, 0, 0.3], pose: 'argue_gesture', heldItem: 'shield' },
+              { isHost: false, castId: 'SCI', position: [0.75, 0, 0.3], pose: 'cheer', heldItem: 'sword' }
+            ],
+            props: []
+          },
+          {
+            sceneIndex: 3,
+            worldId: 'modern_studio_3d',
+            actors: [],
+            props: [{ id: 'green_check_stamp_3d', placement: 'ground', position: [0, 0, -0.2], scale: 1.2 }]
+          }
+        ]
+      },
+      { topic: 'Viking helmet myth', timedScenes, nicheId: 'myths', hostAccount: 'EPOCH', blueprintsDir: tmpBpDir }
+    );
+
+    // Period outfits & headwear preserved
+    assert.equal(plan.castMap.VIKING.outfit, 'tunic_armor');
+    assert.equal(plan.castMap.VIKING.headwear, 'iron_helmet');
+    assert.equal(plan.castMap.OPERA.outfit, 'robe_cape');
+    assert.equal(plan.castMap.OPERA.headwear, 'horned_helmet');
+    assert.equal(plan.castMap.ARCH.outfit, 'explorer_vest');
+    assert.equal(plan.castMap.ARCH.headwear, 'explorer_hat');
+    assert.equal(plan.castMap.SCI.outfit, 'lab_coat');
+    assert.equal(plan.castMap.SCI.headwear, 'crown');
+
+    // New poses & held items preserved
+    assert.equal(plan.scenes[0].actors[0].pose, 'kneel_dig');
+    assert.equal(plan.scenes[0].actors[0].heldItem, 'trowel');
+    assert.equal(plan.scenes[0].actors[1].pose, 'hammer_forge');
+    assert.equal(plan.scenes[0].actors[1].heldItem, 'hammer');
+    assert.equal(plan.scenes[2].actors[0].pose, 'argue_gesture');
+    assert.equal(plan.scenes[2].actors[0].heldItem, 'shield');
+    assert.equal(plan.scenes[2].actors[1].pose, 'cheer');
+    assert.equal(plan.scenes[2].actors[1].heldItem, 'sword');
+
+    // Stamps forced floating >= 1.85 and scale <= 0.52
+    const redStamp = plan.scenes[0].props.find((p) => p.id === 'red_cross_stamp_3d');
+    assert.ok(redStamp && redStamp.placement === 'floating' && redStamp.position[1] >= 1.85 && redStamp.scale <= 0.52);
+    const greenStamp = plan.scenes[3].props.find((p) => p.id === 'green_check_stamp_3d');
+    assert.ok(greenStamp && greenStamp.placement === 'floating' && greenStamp.position[1] >= 1.85 && greenStamp.scale <= 0.52);
+
+    // Explicit 0-actor showcase shots respected & portalTarget valid
+    assert.equal(plan.scenes[1].actors.length, 0);
+    assert.ok(Array.isArray(plan.scenes[1].portalTarget) && plan.scenes[1].portalTarget.length === 3);
+
+    // Museum pedestal snap to y = 1.12
+    const mHelm = plan.scenes[1].props.find((p) => p.id === 'viking_helmet_3d');
+    assert.deepEqual(mHelm.position, [0, 1.12, -0.4]);
+    assert.equal(mHelm.placement, 'tabletop');
+
+    // No auto-generated fallback board in modern_studio_3d
+    assert.equal(plan.scenes[3].board, null);
+
+    // Natural 3/4 profile facing between interacting actors
+    assert.ok(plan.scenes[2].actors[0].rotationY >= 0.72 && plan.scenes[2].actors[0].rotationY <= 0.82);
+    assert.ok(plan.scenes[2].actors[1].rotationY <= -0.72 && plan.scenes[2].actors[1].rotationY >= -0.82);
+
+    // Direct computeStoryRotationY check
+    const rLeft = world3dDirector.computeStoryRotationY(
+      { position: [-0.7, 0, 0.2], pose: 'explain' },
+      [{ position: [-0.7, 0, 0.2], pose: 'explain' }, { position: [0.7, 0, 0.2], pose: 'explain' }],
+      []
+    );
+    assert.ok(rLeft >= 0.72 && rLeft <= 0.82);
+
+    // QA patch fixes: ambiguous 'custom' does not wipe both custom props; adj.pose='angry' sets expression; adj.rotationY; removeAllActors
+    const patched = world3dDirector.applyWorld3DQaPatch(plan, [
+      {
+        sceneIndex: 0,
+        removePropIds: ['custom'],
+        actorAdjustments: [{ castId: 'ARCH', pose: 'angry', rotationY: 0.65 }]
+      },
+      {
+        sceneIndex: 2,
+        removeAllActors: true
+      }
+    ]);
+    assert.equal(patched.plan.scenes[0].props.filter((p) => p.id === 'custom').length, 2, 'ambiguous custom must not delete multiple custom props');
+    assert.equal(patched.plan.scenes[0].actors[0].expression, 'angry');
+    assert.equal(patched.plan.scenes[0].actors[0].rotationY, 0.65);
+    assert.equal(patched.plan.scenes[2].actors.length, 0);
+
+    // Validate static source invariants
+    const worldsSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'Worlds3DLibrary.jsx'), 'utf8');
+    assert.equal(worldsSrc.includes('Why did you -> What led to'), false, 'leaked studio monitor text must be removed');
+    assert.equal(worldsSrc.includes('SHIFT THE PHRASE'), false, 'leaked SHIFT THE PHRASE default text must be removed');
+    assert.match(worldsSrc, /z = -7\.5 \+ \(\(t \* 2\.2/);
+
+    const propsSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'Props3DLibrary.jsx'), 'utf8');
+    assert.match(propsSrc, /let lowest = Infinity/);
+    assert.match(propsSrc, /liftY/);
+
+    const dirSrc = fs.readFileSync(path.join(__dirname, '..', 'world3d-director.js'), 'utf8');
+    assert.match(dirSrc, /audit\.overallScore >= bestPreScore/);
+  } finally {
+    fs.rmSync(tmpBpDir, { recursive: true, force: true });
+  }
+});

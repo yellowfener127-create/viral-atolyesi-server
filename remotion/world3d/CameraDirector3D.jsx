@@ -171,23 +171,27 @@ export const CameraRig3D = ({
     posX = lerp(posX, centerClamped, 0.72);
   }
 
-  // Kesin 9:16 Perspektif Frustum Koruması: hiçbir karakter kenardan kesilmez!
-  if (actorBounds && Number(actorBounds.count) > 0) {
-    const halfSpan = Math.max(0.56, (Number(actorBounds.maxX) - Number(actorBounds.minX)) * 0.5 + 0.46);
+  // Kesin 9:16 Perspektif Frustum Koruması: tekli veya çoklu hiçbir karakter kenardan kesilmez!
+  // 0 aktörlü sinematik sahnelerde kamera doğrudan kahraman objeye odaklanır.
+  if (actorBounds && Number(actorBounds.count) === 0) {
+    lookX = lerp(lookX, px, 0.78);
+    lookY = lerp(lookY, clamp(py, 0.78, 1.85), 0.78);
+    lookZ = lerp(lookZ, pz, 0.78);
+    posX = lerp(posX, px * 0.85, 0.65);
+    posZ = clamp(posZ, 3.4, 5.2);
+  } else if (actorBounds && Number(actorBounds.count) > 0) {
+    const aCenterX = clamp(Number(actorBounds.centerX) || 0, -1.25, 1.25);
+    lookX = lerp(lookX, aCenterX, 0.85);
+    posX = lerp(posX, aCenterX, 0.72);
+    const maxOffset = Math.max(
+      Math.abs(Number(actorBounds.minX) - lookX),
+      Math.abs(Number(actorBounds.maxX) - lookX)
+    ) + 0.50;
     const tanHalfV = Math.tan(((Number(fov) || 46) * Math.PI) / 360);
     const aspect = 9 / 16;
-    const neededDist = halfSpan / Math.max(0.15, tanHalfV * aspect);
-    const minSafeZ = Math.min(7.4, (Number(actorBounds.maxZ) || 0.3) + neededDist);
-    const aCenterX = clamp(Number(actorBounds.centerX) || 0, -0.75, 0.75);
-    if (Number(actorBounds.count) >= 2) {
-      lookX = lerp(lookX, aCenterX, 0.75);
-      posX = lerp(posX, aCenterX, 0.65);
-    }
-    if (posZ < minSafeZ) {
-      posZ = minSafeZ;
-      lookX = lerp(lookX, aCenterX, 0.88);
-      posX = lerp(posX, aCenterX, 0.80);
-    }
+    const neededDist = maxOffset / Math.max(0.15, tanHalfV * aspect);
+    const minSafeZ = Math.min(7.6, (Number(actorBounds.maxZ) || 0.3) + neededDist);
+    if (posZ < minSafeZ) posZ = minSafeZ;
   }
 
   // Kamera Sarsıntısı (yıldırım / çarpma anı)
