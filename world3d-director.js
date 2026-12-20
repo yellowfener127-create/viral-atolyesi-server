@@ -66,6 +66,11 @@ function computeStoryRotationY(act, allActors = [], props = []) {
     }
   }
 
+  // 1.5) Seated actors face cleanly away from furniture backrest (assigned by real seat)
+  if (pose === 'sit' && act._seatRotY != null && Number.isFinite(Number(act._seatRotY))) {
+    return Number(Number(act._seatRotY).toFixed(2));
+  }
+
   // 2) Multi-actor conversation/interaction: natural 3/4 profile facing each other (unless solo wave to viewer)
   const actorsList = Array.isArray(allActors) ? allActors : [];
   if (actorsList.length >= 2 && pose !== 'wave') {
@@ -163,7 +168,9 @@ const PROP_MAX_SCALE_ANCHORED = Object.freeze({
   goldfish_bowl_3d: 0.62,
   microscope_3d: 0.65,
   telescope_3d: 0.65,
-  scale_balance_3d: 0.68
+  scale_balance_3d: 0.68,
+  glowing_brain: 0.66,
+  sleep_zzz_3d: 0.65
 });
 
 const PROP_MAX_SCALE_FLOATING = Object.freeze({
@@ -171,12 +178,17 @@ const PROP_MAX_SCALE_FLOATING = Object.freeze({
   smartphone_alert: 0.52,
   cash_stack_3d: 0.68,
   gold_coin_stack_3d: 0.68,
-  red_alarm_siren_3d: 0.65
+  red_alarm_siren_3d: 0.65,
+  glowing_brain: 0.78,
+  sleep_zzz_3d: 0.72
 });
 
 const WORLD_OBSTACLES_3D = Object.freeze({
   office_boardroom_3d: [{ cx: 0, cz: -1.7, halfW: 2.25, halfD: 0.68, kind: 'desk' }],
-  cozy_living_room_3d: [{ cx: 0, cz: -2.0, halfW: 2.15, halfD: 0.65, kind: 'sofa' }],
+  cozy_living_room_3d: [
+    { cx: 0, cz: -2.0, halfW: 2.15, halfD: 0.65, kind: 'sofa' },
+    { cx: 0, cz: -0.62, halfW: 0.80, halfD: 0.34, kind: 'coffee_table' }
+  ],
   cafe_interior_3d: [{ cx: 0, cz: -2.1, halfW: 2.75, halfD: 0.56, kind: 'counter' }],
   science_lab_3d: [{ cx: 0, cz: -2.1, halfW: 2.95, halfD: 0.56, kind: 'bench' }],
   museum_gallery_3d: [{ cx: 0, cz: -0.4, halfW: 0.64, halfD: 0.64, kind: 'pedestal' }],
@@ -185,6 +197,97 @@ const WORLD_OBSTACLES_3D = Object.freeze({
   historic_workshop_3d: [{ cx: 0, cz: -2.0, halfW: 2.65, halfD: 0.62, kind: 'workbench' }],
   airplane_cabin_3d: [{ cx: 0, cz: -1.8, halfW: 2.25, halfD: 0.52, kind: 'seats' }],
   factory_floor_3d: [{ cx: 0, cz: -2.0, halfW: 3.6, halfD: 0.62, kind: 'conveyor' }]
+});
+
+const WORLD_SURFACES_3D = Object.freeze({
+  office_boardroom_3d: [
+    { id: 'office_desk', cx: 0, cz: -1.7, topY: 0.88, halfW: 2.05, halfD: 0.56, priority: 5, avoidZones: [{ x: -1.1, z: -1.7, r: 0.38 }] }
+  ],
+  science_lab_3d: [
+    { id: 'lab_bench', cx: 0, cz: -2.1, topY: 1.10, halfW: 2.75, halfD: 0.44, priority: 5, avoidZones: [{ x: -1.8, z: -2.0, r: 0.22 }, { x: -1.45, z: -2.0, r: 0.22 }, { x: 1.5, z: -2.0, r: 0.22 }] }
+  ],
+  cafe_interior_3d: [
+    { id: 'cafe_counter', cx: 0, cz: -2.1, topY: 1.19, halfW: 2.60, halfD: 0.46, priority: 5, avoidZones: [{ x: 1.35, z: -2.1, r: 0.46 }, { x: -1.35, z: -2.1, r: 0.65 }] }
+  ],
+  museum_gallery_3d: [
+    { id: 'museum_pedestal', cx: 0, cz: -0.4, topY: 1.12, halfW: 0.44, halfD: 0.44, priority: 5, avoidZones: [] }
+  ],
+  cozy_living_room_3d: [
+    { id: 'coffee_table', cx: 0, cz: -0.62, topY: 0.48, halfW: 0.76, halfD: 0.30, priority: 5, avoidZones: [] }
+  ],
+  bedroom_night_3d: [
+    { id: 'nightstand', cx: 2.0, cz: -2.2, topY: 0.70, halfW: 0.30, halfD: 0.26, priority: 5, avoidZones: [{ x: 2.14, z: -2.30, r: 0.16 }] }
+  ],
+  hospital_room_3d: [
+    { id: 'hospital_side_table', cx: 1.95, cz: -1.65, topY: 0.82, halfW: 0.34, halfD: 0.24, priority: 5, avoidZones: [] }
+  ],
+  dining_room_3d: [
+    { id: 'dining_sideboard', cx: 0, cz: -2.85, topY: 1.04, halfW: 1.00, halfD: 0.24, priority: 1, avoidZones: [] }
+  ],
+  historic_workshop_3d: [
+    { id: 'workshop_bench', cx: 1.45, cz: -2.2, topY: 1.10, halfW: 1.60, halfD: 0.44, priority: 5, avoidZones: [] },
+    { id: 'anvil', cx: 0.15, cz: -1.25, topY: 0.90, halfW: 0.28, halfD: 0.12, priority: 4, avoidZones: [] }
+  ],
+  factory_floor_3d: [
+    { id: 'conveyor_belt', cx: 0, cz: -2.0, topY: 0.90, halfW: 3.35, halfD: 0.46, priority: 5, avoidZones: [] }
+  ]
+});
+
+const WORLD_SEATS_3D = Object.freeze({
+  cozy_living_room_3d: [
+    { x: 0.0, z: -1.52, rotY: 0.0, exemptKind: 'sofa' },
+    { x: -0.78, z: -1.52, rotY: 0.14, exemptKind: 'sofa' },
+    { x: 0.78, z: -1.52, rotY: -0.14, exemptKind: 'sofa' }
+  ],
+  bedroom_night_3d: [
+    { x: -0.52, z: -1.20, rotY: 0.10, exemptKind: 'bed' },
+    { x: 0.52, z: -1.20, rotY: -0.10, exemptKind: 'bed' }
+  ],
+  hospital_room_3d: [
+    { x: 0.0, z: -1.30, rotY: 0.0, exemptKind: 'bed' },
+    { x: -0.68, z: -1.30, rotY: 0.12, exemptKind: 'bed' }
+  ],
+  cafe_interior_3d: [
+    { x: -0.82, z: -1.22, rotY: 0.20, exemptKind: 'stool' },
+    { x: 0.82, z: -1.22, rotY: -0.20, exemptKind: 'stool' }
+  ],
+  office_boardroom_3d: [
+    { x: 0.0, z: -2.48, rotY: 0.0, exemptKind: 'desk' }
+  ],
+  airplane_cabin_3d: [
+    { x: -0.75, z: -1.45, rotY: 0.08, exemptKind: 'seats' },
+    { x: 0.0, z: -1.45, rotY: 0.0, exemptKind: 'seats' },
+    { x: 0.75, z: -1.45, rotY: -0.08, exemptKind: 'seats' }
+  ],
+  city_street_park_3d: [
+    { x: -0.38, z: -2.40, rotY: 0.10, exemptKind: 'bench' },
+    { x: 0.38, z: -2.40, rotY: -0.10, exemptKind: 'bench' }
+  ]
+});
+
+const HOLOGRAPHIC_CAPABLE_PROP_IDS = new Set([
+  'glowing_brain', 'dna_helix_3d', 'heart_pulsing_3d', 'earth_globe_3d', 'planet_saturn_3d',
+  'sleep_zzz_3d', 'thought_cloud_3d', 'speech_bubble_3d', 'lightbulb_glow', 'clock_floating',
+  'battery_charging_3d', 'hourglass_3d', 'compass_3d', 'magnifying_glass_3d', 'broken_chain_3d',
+  'shield_metallic', 'defense_brick_wall', 'megaphone_3d', 'tongue_taste_map_3d',
+  'airplane_window_pinhole_3d', 'red_cross_stamp_3d', 'green_check_stamp_3d', 'fire_flame_3d',
+  'superhero_mask_3d', 'key_gold_3d', 'lock_padlock_3d', 'diamond_gem_3d', 'crown_gold_3d',
+  'trophy_gold_3d', 'beanie_pompom_3d', 'viking_helmet_3d', 'sword_medieval_3d', 'whale_3d',
+  'rocket_3d', 'ufo_saucer_3d', 'private_jet_3d', 'ship_sailing_3d', 'volcano_3d', 'pyramid_3d',
+  'bank_vault_door_3d', 'hospital_monitor_3d', 'football_ball_3d', 'espresso_beans_3d', 'camera_cinema_3d'
+]);
+
+const HELD_ITEM_PROP_FAMILIES = Object.freeze({
+  cup: /coffee_cup|espresso|mug|\bcup\b|glass|water_glass|\btea\b|drink|bottle/i,
+  briefcase: /briefcase|suitcase|evrak_canta/i,
+  paper: /deed|paper|document|scroll|contract|statement|letter|note|book/i,
+  hammer: /hammer|mallet|cekic/i,
+  sword: /sword|blade|kilic/i,
+  shield: /shield|kalkan/i,
+  lantern: /lantern|fener|lamp/i,
+  bag: /\bbag\b|sack|backpack|canta/i,
+  ladle: /ladle|spoon|kepce/i,
+  trowel: /trowel|shovel|mala/i
 });
 
 const PROP_FOOTPRINTS_3D = Object.freeze({
@@ -339,15 +442,354 @@ function pointInsideAnyBox(x, z, boxes, radius = 0.30) {
   ));
 }
 
+function extractSceneSurfaces3D(props = [], worldId = '', customBlueprints = {}) {
+  const surfaces = [];
+  for (const p of (Array.isArray(props) ? props : [])) {
+    if (!p || !Array.isArray(p.position)) continue;
+    const px = Number(p.position[0]) || 0;
+    const pz = Number(p.position[2]) || 0;
+    const sc = Math.max(0.55, Math.min(1.8, Number(p.scale) || 1.0));
+    if (p.id === 'dining_table_set_3d') {
+      surfaces.push({
+        id: 'dining_table_set_3d',
+        cx: px,
+        cz: pz,
+        topY: Number((0.87 * sc).toFixed(2)),
+        halfW: 0.86 * sc,
+        halfD: 0.40 * sc,
+        priority: 10,
+        avoidZones: [
+          { x: px - 0.48 * sc, z: pz + 0.16 * sc, r: 0.21 * sc },
+          { x: px + 0.48 * sc, z: pz + 0.16 * sc, r: 0.21 * sc }
+        ]
+      });
+    } else if (p.id === 'cooking_pot_stove_3d') {
+      surfaces.push({
+        id: 'cooking_pot_stove_3d',
+        cx: px,
+        cz: pz,
+        topY: Number((0.88 * sc).toFixed(2)),
+        halfW: 0.44 * sc,
+        halfD: 0.32 * sc,
+        priority: 8,
+        avoidZones: []
+      });
+    } else if (p.id === 'custom' && p.customKey && customBlueprints && customBlueprints[p.customKey]) {
+      const bp = customBlueprints[p.customKey];
+      const bpText = `${p.customKey} ${bp.name || ''}`;
+      if (bp.placement === 'ground' && /table|desk|counter|pedestal|bench|shelf|stand|altar|masa|tezgah|sehpa/i.test(bpText)) {
+        const parts = Array.isArray(bp.parts) ? bp.parts : [];
+        let minPx = Infinity, maxPx = -Infinity, minPz = Infinity, maxPz = -Infinity, maxPy = 0, minPy = Infinity;
+        for (const pt of parts) {
+          const ptPos = Array.isArray(pt.pos) ? pt.pos : [0, 0, 0];
+          const ptSz = Array.isArray(pt.size) ? pt.size : [0.4, 0.4, 0.4];
+          minPx = Math.min(minPx, (Number(ptPos[0]) || 0) - (Number(ptSz[0]) || 0.4) * 0.5);
+          maxPx = Math.max(maxPx, (Number(ptPos[0]) || 0) + (Number(ptSz[0]) || 0.4) * 0.5);
+          minPz = Math.min(minPz, (Number(ptPos[2]) || 0) - (Number(ptSz[2]) || 0.4) * 0.5);
+          maxPz = Math.max(maxPz, (Number(ptPos[2]) || 0) + (Number(ptSz[2]) || 0.4) * 0.5);
+          minPy = Math.min(minPy, (Number(ptPos[1]) || 0) - (Number(ptSz[1]) || 0.4) * 0.5);
+          maxPy = Math.max(maxPy, (Number(ptPos[1]) || 0) + (Number(ptSz[1]) || 0.4) * 0.5);
+        }
+        const bpScale = Number(bp.scale) || 1.0;
+        const liftY = Number.isFinite(minPy) && minPy < 0 ? -minPy : 0;
+        const topY = Number(Math.max(0.35, (maxPy + liftY) * bpScale * sc).toFixed(2));
+        surfaces.push({
+          id: `custom_${p.customKey}`,
+          cx: px,
+          cz: pz,
+          topY,
+          halfW: Math.max(0.28, (maxPx - minPx) * 0.5 * bpScale * sc),
+          halfD: Math.max(0.24, (maxPz - minPz) * 0.5 * bpScale * sc),
+          priority: 9,
+          avoidZones: []
+        });
+      }
+    }
+  }
+  const staticSurfs = WORLD_SURFACES_3D[worldId] || [];
+  for (const s of staticSurfs) {
+    surfaces.push({ ...s, avoidZones: Array.isArray(s.avoidZones) ? s.avoidZones : [] });
+  }
+  surfaces.sort((a, b) => (b.priority || 0) - (a.priority || 0));
+  return surfaces;
+}
+
+function extractSceneSeats3D(props = [], worldId = '', customBlueprints = {}) {
+  const seats = [];
+  for (const p of (Array.isArray(props) ? props : [])) {
+    if (!p || !Array.isArray(p.position)) continue;
+    const px = Number(p.position[0]) || 0;
+    const pz = Number(p.position[2]) || 0;
+    const sc = Math.max(0.55, Math.min(1.8, Number(p.scale) || 1.0));
+    if (p.id === 'dining_table_set_3d') {
+      seats.push(
+        { x: Number((px - 0.58 * sc).toFixed(2)), z: Number((pz - 0.82 * sc).toFixed(2)), rotY: 0.14, exemptKind: 'dining_table_set_3d' },
+        { x: Number((px + 0.58 * sc).toFixed(2)), z: Number((pz - 0.82 * sc).toFixed(2)), rotY: -0.14, exemptKind: 'dining_table_set_3d' },
+        { x: Number((px - 1.12 * sc).toFixed(2)), z: Number(pz.toFixed(2)), rotY: 1.35, exemptKind: 'dining_table_set_3d' },
+        { x: Number((px + 1.12 * sc).toFixed(2)), z: Number(pz.toFixed(2)), rotY: -1.35, exemptKind: 'dining_table_set_3d' }
+      );
+    } else if (p.id === 'custom' && p.customKey && customBlueprints && customBlueprints[p.customKey]) {
+      const bp = customBlueprints[p.customKey];
+      if (bp.placement === 'ground' && /chair|stool|bench|sofa|couch|bed|throne|seat|sandalye|koltuk|bank|yatak/i.test(`${p.customKey} ${bp.name || ''}`)) {
+        seats.push({ x: Number(px.toFixed(2)), z: Number(pz.toFixed(2)), rotY: Number(p.rotationY) || 0, exemptKind: 'custom' });
+      }
+    }
+  }
+  for (const s of (WORLD_SEATS_3D[worldId] || [])) {
+    seats.push({ ...s });
+  }
+  return seats;
+}
+
+function snapPointToSurface3D(x, z, surf) {
+  if (!surf) return [Number((Number(x) || 0).toFixed(2)), 0.88, Number((Number(z) || 0).toFixed(2))];
+  const padX = Math.max(0.06, surf.halfW - 0.10);
+  const padZ = Math.max(0.05, surf.halfD - 0.08);
+  const clampOn = (cxVal, czVal) => [
+    Math.max(surf.cx - padX, Math.min(surf.cx + padX, cxVal)),
+    Math.max(surf.cz - padZ, Math.min(surf.cz + padZ, czVal))
+  ];
+  let [nx, nz] = clampOn(Number(x) || 0, Number(z) || 0);
+  const avoid = Array.isArray(surf.avoidZones) ? surf.avoidZones : [];
+  const hitsAvoid = (tx, tz) => avoid.some((az) => Math.hypot(tx - az.x, tz - az.z) < (Number(az.r) || 0.2) + 0.12);
+
+  if (hitsAvoid(nx, nz)) {
+    const candidates = [
+      [surf.cx, surf.cz],
+      [surf.cx, surf.cz - padZ * 0.5],
+      [surf.cx, surf.cz + padZ * 0.35],
+      [nx + 0.36, nz],
+      [nx - 0.36, nz],
+      [nx, nz - 0.30],
+      [nx, nz + 0.30],
+      [surf.cx + 0.38, surf.cz - 0.12],
+      [surf.cx - 0.38, surf.cz - 0.12],
+      [surf.cx + 0.65, surf.cz],
+      [surf.cx - 0.65, surf.cz]
+    ]
+      .map(([cxVal, czVal]) => clampOn(cxVal, czVal))
+      .filter(([tx, tz]) => !hitsAvoid(tx, tz))
+      .sort((a, b) => Math.hypot(a[0] - nx, a[1] - nz) - Math.hypot(b[0] - nx, b[1] - nz));
+    if (candidates.length) {
+      nx = candidates[0][0];
+      nz = candidates[0][1];
+    }
+  }
+  return [Number(nx.toFixed(2)), Number(surf.topY.toFixed(2)), Number(nz.toFixed(2))];
+}
+
+function propMatchesHeldItem(p, heldItem, customBlueprints = {}) {
+  const family = HELD_ITEM_PROP_FAMILIES[String(heldItem || '').toLowerCase()];
+  if (!family || !p) return false;
+  const bp = (p.id === 'custom' && p.customKey && customBlueprints) ? customBlueprints[p.customKey] : null;
+  const hay = `${p.id || ''} ${p.customKey || ''} ${(bp && bp.name) || ''}`;
+  return family.test(hay);
+}
+
+function computeHandAnchorForActor(act, surfTopY = 0.88) {
+  const ax = Number(act && act.position && act.position[0]) || 0;
+  const az = Number(act && act.position && act.position[2]) || 0;
+  const rotY = Number(act && act.rotationY) || 0;
+  return [
+    Number(Math.max(-2.2, Math.min(2.2, ax + Math.sin(rotY) * 0.30)).toFixed(2)),
+    Number(Math.max(surfTopY + 0.16, 1.02).toFixed(2)),
+    Number(Math.max(-2.4, Math.min(1.4, az + Math.cos(rotY) * 0.30)).toFixed(2))
+  ];
+}
+
+function enforceGravityAndSurfaces3D(actors = [], props = [], worldId = '', customBlueprints = {}) {
+  let repairedCount = 0;
+  const nextActors = (Array.isArray(actors) ? actors : []).map((a) => ({
+    ...a,
+    position: Array.isArray(a && a.position) ? a.position.slice() : [0, 0, 0.35]
+  }));
+  let nextProps = (Array.isArray(props) ? props : []).filter(Boolean).map((p) => ({
+    ...p,
+    position: Array.isArray(p.position) ? p.position.slice() : [0, 0, -0.35],
+    moveTo: Array.isArray(p.moveTo) ? p.moveTo.slice() : null
+  }));
+
+  // A) Universal duplicate held-item guard (works for ALL held items & custom blueprints regardless of pose!)
+  const movingTableProps = nextProps.filter((pr) => pr.placement === 'tabletop' && Array.isArray(pr.moveTo));
+  for (const act of nextActors) {
+    if (!act.heldItem || act.heldItem === 'none') continue;
+    if ((act.pose === 'place_on_table' || act.pose === 'hand_over') && movingTableProps.length) {
+      for (const mp of movingTableProps) {
+        if (propMatchesHeldItem(mp, act.heldItem, customBlueprints) || (act.pose === 'place_on_table' && act.heldItem === 'briefcase')) {
+          act.heldItem = 'none';
+          mp.moveWindow = act.pose === 'place_on_table' ? [0.04, 0.48] : [0.06, 0.52];
+          repairedCount += 1;
+          break;
+        }
+      }
+    }
+  }
+
+  let surfaces = extractSceneSurfaces3D(nextProps, worldId, customBlueprints);
+  const activeHeldItems = nextActors.map((a) => a.heldItem).filter((h) => h && h !== 'none');
+  if (activeHeldItems.length) {
+    const beforeDup = nextProps.length;
+    nextProps = nextProps.filter((p) => {
+      if (p.placement === 'ground' || GROUNDED_PROP_IDS.has(p.id) || STAMP_FLOATING_PROP_IDS.has(p.id)) return true;
+      const matchesActor = activeHeldItems.some((h) => propMatchesHeldItem(p, h, customBlueprints));
+      if (!matchesActor) return true;
+      if (p.placement !== 'tabletop') return false;
+      if (Array.isArray(p.moveTo)) return true;
+      const onSurfExact = surfaces.some((s) => (
+        Math.abs((Number(p.position[0]) || 0) - s.cx) <= s.halfW
+        && Math.abs((Number(p.position[2]) || 0) - s.cz) <= s.halfD
+        && Math.abs((Number(p.position[1]) || 0) - s.topY) <= 0.16
+      ));
+      return onSurfExact;
+    });
+    if (nextProps.length !== beforeDup) repairedCount += beforeDup - nextProps.length;
+  }
+
+  // B) Auto-spawn support table for orphaned physical tabletop props in indoor worlds without foreground table/desk/bench
+  surfaces = extractSceneSurfaces3D(nextProps, worldId, customBlueprints);
+  const hasForegroundSurface = surfaces.some((s) => (s.priority || 0) >= 5);
+  const hasPhysicalTabletop = nextProps.some((p) => p.placement === 'tabletop' && !HOLOGRAPHIC_CAPABLE_PROP_IDS.has(p.id));
+  const needsDiningTable = worldId === 'dining_room_3d' && !nextProps.some((p) => p.id === 'dining_table_set_3d') && hasPhysicalTabletop;
+  if ((needsDiningTable || (!hasForegroundSurface && surfaces.length === 0 && hasPhysicalTabletop)) && INDOOR_WORLD_IDS.has(worldId)) {
+    nextProps.unshift({
+      id: 'dining_table_set_3d',
+      label: '',
+      subtitle: '',
+      accentColor: '#FACC15',
+      position: [0, 0, -0.25],
+      moveTo: null,
+      moveWindow: [0, 0.58],
+      rotationY: 0,
+      animAction: 'none',
+      placement: 'ground',
+      scale: 1.0
+    });
+    repairedCount += 1;
+    surfaces = extractSceneSurfaces3D(nextProps, worldId, customBlueprints);
+  }
+
+  // C) Snap EVERY tabletop prop onto a real support surface (or convert cleanly if zero surfaces exist outdoors)
+  const placingActor = nextActors.find((a) => a.pose === 'place_on_table') || nextActors.find((a) => a.pose === 'hand_over') || null;
+  for (const p of nextProps) {
+    if (p.placement === 'ground') {
+      if (p.position[1] !== 0) {
+        p.position[1] = 0;
+        repairedCount += 1;
+      }
+      if (Array.isArray(p.moveTo) && p.moveTo[1] !== 0) {
+        p.moveTo[1] = 0;
+        repairedCount += 1;
+      }
+      continue;
+    }
+    if (p.placement !== 'tabletop') continue;
+
+    if (surfaces.length === 0) {
+      if (HOLOGRAPHIC_CAPABLE_PROP_IDS.has(p.id)) {
+        p.placement = 'floating';
+        p.position[1] = Math.max(1.65, Number(p.position[1]) || 1.82);
+      } else {
+        p.placement = 'ground';
+        p.position[1] = 0;
+        if (Array.isArray(p.moveTo)) p.moveTo[1] = 0;
+      }
+      repairedCount += 1;
+      continue;
+    }
+
+    // Pick best support surface: highest priority tier first, then closest in XZ
+    const topPriority = surfaces[0].priority || 0;
+    const refX = Number(Array.isArray(p.moveTo) ? p.moveTo[0] : p.position[0]) || 0;
+    const refZ = Number(Array.isArray(p.moveTo) ? p.moveTo[2] : p.position[2]) || 0;
+    const candidates = surfaces.filter((s) => (s.priority || 0) >= topPriority - 2);
+    candidates.sort((a, b) => (
+      (b.priority || 0) - (a.priority || 0)
+      || (Math.hypot(a.cx - refX, a.cz - refZ) - Math.hypot(b.cx - refX, b.cz - refZ))
+    ));
+    let chosenSurf = candidates[0] || surfaces[0];
+    if (worldId === 'museum_gallery_3d') {
+      const ped = surfaces.find((s) => s.id === 'museum_pedestal');
+      if (ped && Math.abs((Number(p.position[0]) || 0) - ped.cx) < 0.85 && Math.abs((Number(p.position[2]) || 0) - ped.cz) < 0.85) {
+        chosenSurf = ped;
+      }
+    }
+    p._surface = chosenSurf;
+
+    const beforePos = p.position.slice();
+    const beforeMove = p.moveTo ? p.moveTo.slice() : null;
+
+    if (chosenSurf.id === 'museum_pedestal') {
+      p.position = [chosenSurf.cx, chosenSurf.topY, chosenSurf.cz];
+      if (Array.isArray(p.moveTo)) p.moveTo = [chosenSurf.cx, chosenSurf.topY, chosenSurf.cz];
+    } else if (Array.isArray(p.moveTo)) {
+      p.moveTo = snapPointToSurface3D(p.moveTo[0], p.moveTo[2], chosenSurf);
+      if (placingActor && placingActor.pose === 'place_on_table') {
+        p.position = computeHandAnchorForActor(placingActor, chosenSurf.topY);
+      } else {
+        p.position = snapPointToSurface3D(p.position[0], p.position[2], chosenSurf);
+      }
+    } else {
+      p.position = snapPointToSurface3D(p.position[0], p.position[2], chosenSurf);
+    }
+
+    if (
+      Math.abs(p.position[0] - beforePos[0]) > 0.01
+      || Math.abs(p.position[1] - beforePos[1]) > 0.01
+      || Math.abs(p.position[2] - beforePos[2]) > 0.01
+      || (beforeMove && p.moveTo && (Math.abs(p.moveTo[0] - beforeMove[0]) > 0.01 || Math.abs(p.moveTo[1] - beforeMove[1]) > 0.01 || Math.abs(p.moveTo[2] - beforeMove[2]) > 0.01))
+    ) {
+      repairedCount += 1;
+    }
+  }
+
+  return { actors: nextActors, props: nextProps, repairedCount };
+}
+
 function resolveSceneCollisions3D(actors = [], props = [], worldId = '', customBlueprints = {}) {
   if (!Array.isArray(actors) || !actors.length) return [];
   const ACTOR_RADIUS = 0.34;
   const MIN_ACTOR_DIST = 0.76;
   const boxes = buildObstacleBoxes3D(props, worldId, customBlueprints);
+  const seats = extractSceneSeats3D(props, worldId, customBlueprints);
+  const usedSeatIdx = new Set();
 
-  // 1) Push start position & moveTo cleanly outside solid furniture/vehicle/doorway AABBs
+  // 1) Handle real seating physics FIRST (exempt seated actors from their own furniture AABB; convert seatless air-sit!)
   const resolved = actors.map((act) => {
-    const pos = pushPointOutsideBoxes(act.position || [0, 0, 0.35], boxes, ACTOR_RADIUS);
+    const rawPos = Array.isArray(act.position) ? act.position : [0, 0, 0.35];
+    if (act.pose === 'sit') {
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      seats.forEach((s, sIdx) => {
+        if (usedSeatIdx.has(sIdx)) return;
+        const d = Math.hypot((Number(rawPos[0]) || 0) - s.x, (Number(rawPos[2]) || 0) - s.z);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = sIdx;
+        }
+      });
+      if (bestIdx >= 0) {
+        usedSeatIdx.add(bestIdx);
+        const seat = seats[bestIdx];
+        return {
+          ...act,
+          position: [seat.x, 0, seat.z],
+          moveTo: null,
+          walk: false,
+          _seatedExemptKind: seat.exemptKind,
+          _seatRotY: seat.rotY
+        };
+      }
+      // NO real seat exists in this world -> convert air-sit to natural standing pose!
+      const fallbackPose = (act.expression === 'worried' || act.expression === 'curious') ? 'thinking' : 'explain';
+      return {
+        ...act,
+        pose: fallbackPose,
+        position: pushPointOutsideBoxes(rawPos, boxes, ACTOR_RADIUS),
+        moveTo: Array.isArray(act.moveTo) && act.moveTo.length >= 3 ? pushPointOutsideBoxes(act.moveTo, boxes, ACTOR_RADIUS) : null
+      };
+    }
+
+    const pos = pushPointOutsideBoxes(rawPos, boxes, ACTOR_RADIUS);
     let moveTo = null;
     if (Array.isArray(act.moveTo) && act.moveTo.length >= 3) {
       moveTo = pushPointOutsideBoxes(act.moveTo, boxes, ACTOR_RADIUS);
@@ -376,15 +818,18 @@ function resolveSceneCollisions3D(actors = [], props = [], worldId = '', customB
     return { ...act, position: pos, moveTo };
   });
 
-  // 2) Relax actor-to-actor separation (4 iterations) for start position and moveTo
-  const separatePass = (getPt, setPt) => {
+  // 2) Relax actor-to-actor separation (never shove a seated actor off their real chair/sofa/bed!)
+  const separatePass = (getPt, setPt, respectSeated) => {
     for (let iter = 0; iter < 4; iter++) {
       for (let i = 0; i < resolved.length; i++) {
         const pi = getPt(resolved[i]);
         if (!pi) continue;
+        const iSeated = respectSeated && Boolean(resolved[i]._seatedExemptKind);
         for (let j = i + 1; j < resolved.length; j++) {
           const pj = getPt(resolved[j]);
           if (!pj) continue;
+          const jSeated = respectSeated && Boolean(resolved[j]._seatedExemptKind);
+          if (iSeated && jSeated) continue;
           let dx = pj[0] - pi[0];
           let dz = pj[2] - pi[2];
           let dist = Math.hypot(dx, dz);
@@ -394,46 +839,56 @@ function resolveSceneCollisions3D(actors = [], props = [], worldId = '', customB
               dz = 0;
               dist = 1;
             }
-            const push = (MIN_ACTOR_DIST - dist) * 0.52;
             const nx = dx / dist;
             const nz = dz / dist;
-            setPt(resolved[i], pushPointOutsideBoxes([pi[0] - nx * push, 0, pi[2] - nz * push], boxes, ACTOR_RADIUS));
-            setPt(resolved[j], pushPointOutsideBoxes([pj[0] + nx * push, 0, pj[2] + nz * push], boxes, ACTOR_RADIUS));
+            if (iSeated) {
+              const push = MIN_ACTOR_DIST - dist + 0.02;
+              setPt(resolved[j], pushPointOutsideBoxes([pj[0] + nx * push, 0, pj[2] + nz * push], boxes, ACTOR_RADIUS));
+            } else if (jSeated) {
+              const push = MIN_ACTOR_DIST - dist + 0.02;
+              setPt(resolved[i], pushPointOutsideBoxes([pi[0] - nx * push, 0, pi[2] - nz * push], boxes, ACTOR_RADIUS));
+            } else {
+              const push = (MIN_ACTOR_DIST - dist) * 0.52;
+              setPt(resolved[i], pushPointOutsideBoxes([pi[0] - nx * push, 0, pi[2] - nz * push], boxes, ACTOR_RADIUS));
+              setPt(resolved[j], pushPointOutsideBoxes([pj[0] + nx * push, 0, pj[2] + nz * push], boxes, ACTOR_RADIUS));
+            }
           }
         }
       }
     }
   };
 
-  separatePass((a) => a.position, (a, pt) => { a.position = pt; });
-  separatePass((a) => a.moveTo, (a, pt) => { a.moveTo = pt; });
+  separatePass((a) => a.position, (a, pt) => { a.position = pt; }, true);
+  separatePass((a) => a.moveTo, (a, pt) => { a.moveTo = pt; }, false);
 
-  // 3) 9:16 Dikey Kadraj Kompaktlık Dengelemesi (2, 3 ve 4 aktörün kenardan kesilmesini ve aracı kapatmasını önler)
+  // 3) 9:16 Dikey Kadraj Kompaktlık Dengelemesi (oturan aktörleri koltuktan kaydırmadan!)
   if (resolved.length === 2) {
     const a0 = resolved[0];
     const a1 = resolved[1];
-    const span = Math.abs(a1.position[0] - a0.position[0]);
-    if (span > 1.75) {
-      const sign = a1.position[0] >= a0.position[0] ? 1 : -1;
-      const midZ0 = a0.position[2];
-      const midZ1 = a1.position[2];
-      const cand0 = [-0.82 * sign, 0, midZ0];
-      const cand1 = [0.82 * sign, 0, midZ1];
-      if (!pointInsideAnyBox(cand0[0], cand0[2], boxes, ACTOR_RADIUS) && !pointInsideAnyBox(cand1[0], cand1[2], boxes, ACTOR_RADIUS)) {
-        a0.position = clampActorXZ(cand0);
-        a1.position = clampActorXZ(cand1);
+    if (!a0._seatedExemptKind && !a1._seatedExemptKind) {
+      const span = Math.abs(a1.position[0] - a0.position[0]);
+      if (span > 1.75) {
+        const sign = a1.position[0] >= a0.position[0] ? 1 : -1;
+        const midZ0 = a0.position[2];
+        const midZ1 = a1.position[2];
+        const cand0 = [-0.82 * sign, 0, midZ0];
+        const cand1 = [0.82 * sign, 0, midZ1];
+        if (!pointInsideAnyBox(cand0[0], cand0[2], boxes, ACTOR_RADIUS) && !pointInsideAnyBox(cand1[0], cand1[2], boxes, ACTOR_RADIUS)) {
+          a0.position = clampActorXZ(cand0);
+          a1.position = clampActorXZ(cand1);
+        }
       }
     }
   } else if (resolved.length >= 3) {
     const hasVehicle = (Array.isArray(props) ? props : []).some((pr) => pr && /car|sedan|horse/i.test(String(pr.id || '')));
     const sortedIdx = resolved.map((a, i) => ({ i, x: a.position[0] })).sort((u, v) => u.x - v.x);
     if (hasVehicle) {
-      // Kademeli yerleşim: en dış aktörler [-1.18, 1.18] içinde, ortadakiler biraz önde değil kenarlara açılır
       const slots = resolved.length === 3
         ? [[-1.08, 0.35], [0.02, 0.15], [1.08, 0.35]]
         : [[-1.18, 0.52], [-0.46, 0.18], [0.46, 0.18], [1.18, 0.52]];
       sortedIdx.forEach((entry, rank) => {
         const a = resolved[entry.i];
+        if (a._seatedExemptKind) return;
         const slot = slots[rank] || slots[slots.length - 1];
         const cand = [slot[0], 0, Math.max(a.position[2], slot[1])];
         if (!pointInsideAnyBox(cand[0], cand[2], boxes, ACTOR_RADIUS)) {
@@ -444,11 +899,13 @@ function resolveSceneCollisions3D(actors = [], props = [], worldId = '', customB
       });
     } else {
       for (const a of resolved) {
+        if (a._seatedExemptKind) continue;
         a.position[0] = Math.max(-1.28, Math.min(1.28, Number(a.position[0].toFixed(2))));
       }
     }
   }
 
+  for (const a of resolved) delete a._seatedExemptKind;
   return resolved;
 }
 
@@ -586,6 +1043,33 @@ function resolvePropPlacements3D(actors = [], props = [], worldId = '', customBl
     }
   }
 
+  // 5) Re-clamp tabletop props onto their real support surface (prevent separation/shift from pushing items off table edges!)
+  const surfacesAfter = extractSceneSurfaces3D(nextProps, worldId, customBlueprints);
+  const placingActor = (Array.isArray(actors) ? actors : []).find((a) => a && a.pose === 'place_on_table') || null;
+  for (const p of nextProps) {
+    if (!p) continue;
+    const surf = p._surface || null;
+    if (p.placement === 'tabletop') {
+      const targetSurf = surf || surfacesAfter[0] || null;
+      if (targetSurf) {
+        if (targetSurf.id === 'museum_pedestal') {
+          p.position = [targetSurf.cx, targetSurf.topY, targetSurf.cz];
+          if (Array.isArray(p.moveTo)) p.moveTo = [targetSurf.cx, targetSurf.topY, targetSurf.cz];
+        } else if (Array.isArray(p.moveTo)) {
+          p.moveTo = snapPointToSurface3D(p.moveTo[0], p.moveTo[2], targetSurf);
+          if (placingActor) {
+            p.position = computeHandAnchorForActor(placingActor, targetSurf.topY);
+          } else {
+            p.position = snapPointToSurface3D(p.position[0], p.position[2], targetSurf);
+          }
+        } else {
+          p.position = snapPointToSurface3D(p.position[0], p.position[2], targetSurf);
+        }
+      }
+    }
+    delete p._surface;
+  }
+
   return nextProps;
 }
 
@@ -610,28 +1094,7 @@ function validateWorld3DSceneGeometry(scene, customBlueprints = {}) {
     repairedCount += beforeLen - scene.props.length;
   }
 
-  // 2) Prop ölçek tavanı kontrolü + damga (stamp) uçan zorunluluğu + müze kaide kilidi + masa koruyucu
-  if (worldId === 'dining_room_3d' && Array.isArray(scene.props)) {
-    const hasTabletopProp = scene.props.some((p) => p && p.placement === 'tabletop');
-    const hasTable = scene.props.some((p) => p && p.id === 'dining_table_set_3d');
-    if (hasTabletopProp && !hasTable) {
-      scene.props.unshift({
-        id: 'dining_table_set_3d',
-        label: '',
-        subtitle: '',
-        accentColor: '#FACC15',
-        position: [0, 0, -0.25],
-        moveTo: null,
-        moveWindow: [0, 0.58],
-        rotationY: 0,
-        animAction: 'none',
-        placement: 'ground',
-        scale: 1.0
-      });
-      issues.push('auto_added_dining_table');
-      repairedCount += 1;
-    }
-  }
+  // 2) Damga (stamp) uçan zorunluluğu + Prop ölçek tavanı kontrolü
   for (const p of (scene.props || [])) {
     if (!p) continue;
     if (STAMP_FLOATING_PROP_IDS.has(p.id)) {
@@ -644,18 +1107,6 @@ function validateWorld3DSceneGeometry(scene, customBlueprints = {}) {
       p.scale = Math.min(0.52, Number(p.scale) || 0.48);
       continue;
     }
-    if (worldId === 'museum_gallery_3d' && p.placement !== 'ground' && !GROUNDED_PROP_IDS.has(p.id)) {
-      const px = Number(p.position && p.position[0]) || 0;
-      const pz = Number(p.position && p.position[2]) || 0;
-      if (Math.abs(px) < 0.65 && Math.abs(pz - (-0.4)) < 0.65) {
-        if (Math.abs((Number(p.position[1]) || 0) - 1.12) > 0.05 || p.placement !== 'tabletop') {
-          issues.push(`museum_pedestal_snap:${p.id}`);
-          repairedCount += 1;
-        }
-        p.position = [0, 1.12, -0.4];
-        p.placement = 'tabletop';
-      }
-    }
     const isAnchored = p.placement === 'tabletop' || p.placement === 'ground';
     const maxMap = isAnchored ? PROP_MAX_SCALE_ANCHORED : PROP_MAX_SCALE_FLOATING;
     if (maxMap[p.id] != null && p.scale > maxMap[p.id]) {
@@ -663,19 +1114,32 @@ function validateWorld3DSceneGeometry(scene, customBlueprints = {}) {
       p.scale = maxMap[p.id];
       repairedCount += 1;
     }
-    if (p.placement === 'ground' && p.position[1] !== 0) {
-      issues.push(`floating_ground_prop:${p.id}`);
-      p.position[1] = 0;
-      repairedCount += 1;
-    }
   }
 
-  // 3) Çarpışma + Yüz örtüşme + Prop-Prop ayırma yeniden doğrula
-  const beforePropsSnap = JSON.stringify((scene.props || []).map((p) => p.position));
-  scene.actors = resolveSceneCollisions3D(scene.actors || [], scene.props || [], worldId, customBlueprints);
-  scene.props = resolvePropPlacements3D(scene.actors || [], scene.props || [], worldId, customBlueprints);
-  if (JSON.stringify((scene.props || []).map((p) => p.position)) !== beforePropsSnap) {
+  // 3) Evrensel Yerçekimi & Destek Yüzeyi Yasası + Çift Eşya Temizliği + Çarpışma & Gerçek Oturma Fiziği
+  const grav1 = enforceGravityAndSurfaces3D(scene.actors || [], scene.props || [], worldId, customBlueprints);
+  if (grav1.repairedCount > 0) {
+    issues.push(`gravity_surface_repaired:${grav1.repairedCount}`);
+    repairedCount += grav1.repairedCount;
+  }
+  const beforePropsSnap = JSON.stringify(grav1.props.map((p) => p.position));
+  const beforeActorsSnap = JSON.stringify(grav1.actors.map((a) => [a.position, a.pose]));
+  const collidedActors = resolveSceneCollisions3D(grav1.actors, grav1.props, worldId, customBlueprints);
+  scene.actors = collidedActors.map((a) => {
+    if (a._seatRotY != null) {
+      const nextA = { ...a, rotationY: Number(Number(a._seatRotY).toFixed(2)) };
+      delete nextA._seatRotY;
+      return nextA;
+    }
+    return a;
+  });
+  scene.props = resolvePropPlacements3D(scene.actors, grav1.props, worldId, customBlueprints);
+  if (JSON.stringify(scene.props.map((p) => p.position)) !== beforePropsSnap) {
     issues.push('prop_overlap_or_occlusion_repaired');
+    repairedCount += 1;
+  }
+  if (JSON.stringify(scene.actors.map((a) => [a.position, a.pose])) !== beforeActorsSnap) {
+    issues.push('actor_collision_or_seat_repaired');
     repairedCount += 1;
   }
 
@@ -1422,27 +1886,6 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       }
     }
 
-    // Yemek odasında masaüstü prop varsa yemek masasını otomatik ekle (evrak/çanta asla havada yüzmesin!)
-    if (worldId === 'dining_room_3d') {
-      const hasTabletopProp = propsBeforeFilter.some((pr) => pr && pr.placement === 'tabletop');
-      const hasDiningTable = propsBeforeFilter.some((pr) => pr && pr.id === 'dining_table_set_3d');
-      if (hasTabletopProp && !hasDiningTable) {
-        propsBeforeFilter.unshift({
-          id: 'dining_table_set_3d',
-          label: '',
-          subtitle: '',
-          accentColor: '#FACC15',
-          position: [0, 0, -0.25],
-          moveTo: null,
-          moveWindow: [0, 0.58],
-          rotationY: 0,
-          animAction: 'none',
-          placement: 'ground',
-          scale: 1.0
-        });
-      }
-    }
-
     // Fallback prop (hiç prop kalmadıysa ve iç mekân uyumluysa)
     if (!propsBeforeFilter.length) {
       const fallbackId = guessProp3DFromText(spokenOnlyText || combined, idx);
@@ -1459,37 +1902,20 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       }
     }
 
-    // Çift eşya engelleme & El-Obje hareket senkronu
-    const movingTableProp = propsBeforeFilter.find((pr) => pr.placement === 'tabletop' && Array.isArray(pr.moveTo));
-    const heldDuplicateMap = {
-      black_briefcase_3d: 'briefcase',
-      bank_deeds_papers_3d: 'paper',
-      coffee_cup_steam: 'cup'
-    };
-    const syncedActors = boundActors.map((act) => {
-      let nextHeld = act.heldItem;
-      if (act.pose === 'place_on_table' && movingTableProp) {
-        if (heldDuplicateMap[movingTableProp.id] === nextHeld || nextHeld === 'briefcase') {
-          nextHeld = 'none';
-        }
-        movingTableProp.moveWindow = [0.04, 0.48];
-      } else if (act.pose === 'hand_over' && movingTableProp && heldDuplicateMap[movingTableProp.id] === nextHeld) {
-        nextHeld = 'none';
-        movingTableProp.moveWindow = [0.06, 0.52];
-      }
-      return { ...act, heldItem: nextHeld };
-    });
+    // Evrensel Yerçekimi & Destek Yüzeyi + Çift Eşya Engelleme + Gerçek Oturma Fiziği + Prop/Yüz Ayırma
+    const grav = enforceGravityAndSurfaces3D(boundActors, propsBeforeFilter, worldId, customBlueprints);
+    const collidedActors = resolveSceneCollisions3D(grav.actors, grav.props, worldId, customBlueprints);
+    const props = resolvePropPlacements3D(collidedActors, grav.props, worldId, customBlueprints);
 
-    // Global 3D Çarpışma Önleme + Prop/Yüz Ayırma & İç/Dış Mekân Fizik Kilidi
-    const collidedActors = resolveSceneCollisions3D(syncedActors, propsBeforeFilter, worldId, customBlueprints);
-    const props = resolvePropPlacements3D(collidedActors, propsBeforeFilter, worldId, customBlueprints);
-
-    // Otomatik hikâye yönelimi (3/4 profil / prop odaklı dönüş) + baş açısı (headTurnY)
+    // Otomatik hikâye yönelimi (3/4 profil / prop odaklı dönüş / oturan aktör koltuk açısı) + baş açısı (headTurnY)
     const focusProp = props.find((pr) => !STAMP_FLOATING_PROP_IDS.has(pr.id) && pr.id !== 'dining_table_set_3d') || props[0] || null;
     const actors = collidedActors.map((act, aIdx) => {
       const hadStrongCustomRot = Boolean(act._rawRotProvided);
-      const { _rawRotProvided, ...cleanAct } = act;
-      if (!hadStrongCustomRot) {
+      const seatRot = act._seatRotY;
+      const { _rawRotProvided, _seatRotY, ...cleanAct } = act;
+      if (cleanAct.pose === 'sit' && seatRot != null && Number.isFinite(Number(seatRot))) {
+        cleanAct.rotationY = Number(Number(seatRot).toFixed(2));
+      } else if (!hadStrongCustomRot) {
         cleanAct.rotationY = computeStoryRotationY(act, collidedActors, props);
       }
       if (cleanAct.headTurnY != null && Number.isFinite(cleanAct.headTurnY)) return cleanAct;
@@ -1606,6 +2032,11 @@ async function planWorld3DFilm({
     `DO NOT build a boring 1-character TED-talk staring at the camera! Instead, DIRECT A LIVING MOVIE where the off-screen narrator speaks while events unfold naturally on screen:`,
     `- CINEMATIC 0-ACTOR SHOTS (VERY IMPORTANT!): Not every scene needs a character! For 1 to 2 scenes per video (especially museum artifacts, wide historical landscapes, ship voyages, close-ups of objects, discoveries), set "actors": [] so the camera showcases the rich 3D world and hero artifact cleanly!`,
     `- NATURAL 3/4 PROFILE & STORY FACING: Characters do NOT have to stare straight at the camera! Rotate characters toward each other during dialogue ("rotationY": 0.72..0.82 for left actor, -0.72..-0.82 for right actor) or toward the anvil/artifact/table/excavation they are interacting with.`,
+    `- PROTAGONIST CONTINUITY (CRITICAL!): Reuse ONE consistent protagonist ("isHost": true, "castId": "host") across the video! DO NOT invent a new random stranger name (e.g., TIRED_WOMAN, YOUNG_MAN, OFFICE_WOMAN, RELAXED_MAN, THINKING_PERSON) for every scene! Only create additional castMap entries when the narration explicitly names a distinct second role (e.g. "DAD", "MOM", "BOSS", "DOCTOR", "SCIENTIST").`,
+    `- UNIVERSAL SEATING & SUPPORT-SURFACE RULES (CRITICAL!):`,
+    `  * NEVER set "pose": "sit" unless the world actually has real seating (sofa in cozy_living_room_3d, bed in bedroom_night_3d/hospital_room_3d, bar stools in cafe_interior_3d, swivel chair in office_boardroom_3d, cabin seats in airplane_cabin_3d, park bench in city_street_park_3d, or dining_table_set_3d chairs). Otherwise use "explain" or "thinking"!`,
+    `  * Every physical "tabletop" prop MUST sit on a real table/desk/bench/counter/pedestal surface (NEVER hover in mid-air without a surface!). If an actor already holds "heldItem": "cup"/"briefcase"/"paper", DO NOT spawn a duplicate floating copy of the same object!`,
+    `- STRICT CUSTOM BLUEPRINT SCHEMA (CRITICAL!): Every part inside "customBlueprints.<id>.parts" MUST use { "shape": "roundedBox|box|sphere|cylinder|capsule|cone|torus", "pos": [x,y,z], "size": [w,h,d], "rot": [rx,ry,rz], "color": "#HEX", "opacity": 0.12-1.0 } (NEVER use "type"/"radius"/"height" alone without "shape"/"size"!).`,
     `- PERIOD-ACCURATE CAST & HEADWEAR: Extract EVERY character mentioned in the narration into castMap (e.g. "VIKING_WARRIOR", "BLACKSMITH", "ARCHAEOLOGIST", "OPERA_SINGER", "DAD", "MOM", "ELDER_AUNT") with fitting outfits ("suit", "jacket", "cardigan", "apron", "tee", "hoodie", "tunic_armor", "robe_cape", "explorer_vest", "lab_coat"), eyewear ("none", "round", "square", "sunglasses"), wearable headwear ("none", "cap", "beanie", "headscarf", "iron_helmet", "horned_helmet", "crown", "explorer_hat"), and ageRole ("adult", "elder", "child"). NEVER put Vikings or opera singers in modern hoodies!`,
     `- RICH ACTION POSES & HELD TOOLS: Place 0 to 4 actors per scene with physical poses ("hammer_forge", "inspect_artifact", "kneel_dig", "hold_object", "argue_gesture", "cheer", "place_on_table", "hand_over", "pick_up", "stir_pot", "sit", "guard_stance", "open_door", "point_target", "shock", "wave", "explain") and held items ("briefcase", "paper", "ladle", "lantern", "cup", "bag", "hammer", "trowel", "sword", "shield") and walk paths ("moveTo": [x, 0, z]).`,
     `- STAMPS / VERDICT BADGES RULE: NEVER place "red_cross_stamp_3d" or "green_check_stamp_3d" on the ground! Always set placement="floating", y >= 1.85, and scale <= 0.52 so stamps float cleanly above the action without burying in floors or pedestals.`,
@@ -2150,6 +2581,20 @@ function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
   return { plan, patchedIndices };
 }
 
+function isRubberStampQaVerdict(verdict, modelName = '', opts = {}) {
+  if (!verdict || typeof verdict !== 'object') return false;
+  const noPatches = !Array.isArray(verdict.patches) || verdict.patches.length === 0;
+  if (/lite/i.test(String(modelName || '')) && Number(verdict.overallScore) >= 9 && noPatches) {
+    return true;
+  }
+  const allPerfect10 = Array.isArray(verdict.scenes) && verdict.scenes.length > 0
+    && verdict.scenes.every((s) => (Number(s && s.score) || 0) >= 10 && (!Array.isArray(s && s.defects) || s.defects.length === 0));
+  if (opts.hadDeterministicRepairs && Number(opts.round) === 1 && Number(verdict.overallScore) >= 10 && noPatches && allPerfect10) {
+    return true;
+  }
+  return false;
+}
+
 function evaluateQaVerdict(parsed = {}, sceneCount = 0, minScore = 9) {
   const scenes = Array.isArray(parsed.scenes)
     ? parsed.scenes
@@ -2202,7 +2647,10 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, lang = 'en'
     `3. Absurd / off-topic prop or wrong character/costume (e.g. a horse indoors, leaked unrelated monitor text, modern hoodie on a Viking/opera singer, buried stamp on the ground, inconsistent hero outfit color across scenes).`,
     `4. Character spawning/standing inside furniture, desk, car, or clipping through a doorway, OR a doorway blocking a character's face, OR thought_cloud/stamp intersecting a character's head/ears.`,
     `5. Mouth flapping non-stop during off-screen narration (unless direct quoted speech).`,
-    `6. Broken camera framing, floating briefcase/documents without a table, wrong language banner, or awkward blank/empty world.`,
+    `6. Broken camera framing, wrong language banner, or awkward blank/empty world.`,
+    `7. Air-sitting / squatting character in mid-air without a real chair, sofa, bed, stool, or bench underneath.`,
+    `8. Floating tabletop prop hovering in mid-air without a real table/desk/bench/counter underneath, OR duplicate prop floating near an actor who already holds the matching heldItem.`,
+    `9. Unmotivated random cast-swapping (inventing unrelated new protagonists across scenes instead of reusing one consistent hero unless narration introduces a distinct role).`,
     `NOTE: 0-actor showcase shots (actors: []) highlighting an artifact/world and 3/4 profile acting (characters facing each other or props instead of the camera) are INTENTIONAL cinematic storytelling — DO NOT penalize them!`,
     ``,
     `AVAILABLE WORLDS: ${catalogSummary.worlds.map((w) => w.id).join(', ')}`,
@@ -2345,7 +2793,7 @@ async function auditWorld3DKeyframesWithVision({
     temperature: 0.15,
     apiKey,
     apiKeys,
-    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
+    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash']
   });
   const parsed = JSON.parse(coder.stripCodeFences(res.text));
   const verdict = evaluateQaVerdict(parsed, timedScenes.length, minScore);
@@ -2455,7 +2903,7 @@ async function watchAndGradeRenderedWorld3DVideo({
     temperature: 0.15,
     apiKey,
     apiKeys,
-    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
+    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash']
   });
   const parsed = JSON.parse(coder.stripCodeFences(res.text));
   const verdict = evaluateQaVerdict(parsed, timedScenes.length, minScore);
@@ -2580,7 +3028,11 @@ async function renderWorld3DFilm({
   }
 
   let plan = sanitizeWorld3DPlan(rawPlan, { topic, lang: effLang, timedScenes, nicheId, hostAccount });
-  for (const sc of plan.scenes) validateWorld3DSceneGeometry(sc, plan.customBlueprints);
+  let hadDeterministicRepairs = false;
+  for (const sc of plan.scenes) {
+    const vRes = validateWorld3DSceneGeometry(sc, plan.customBlueprints);
+    if (vRes.repairedCount > 0) hadDeterministicRepairs = true;
+  }
 
   const makeInputProps = (pl) => ({
     fps,
@@ -2739,6 +3191,12 @@ async function renderWorld3DFilm({
           apiKey: effDirectorKey,
           apiKeys: effDirectorKeys
         });
+        if (isRubberStampQaVerdict(audit, audit.model, { round: r, hadDeterministicRepairs })) {
+          console.warn(`[world-3d] ⚠️ Rubber-stamp Stage A onayı reddedildi (${audit.model} · ${audit.overallScore}/10, yama yok) — Stage B MP4 denetimi zorlanıyor.`);
+          audit.approved = false;
+          audit.overallScore = Math.min(audit.overallScore, 7.5);
+          audit.rubberStampRejected = true;
+        }
         qaHistory.push({ stage: 'pre_keyframes', round: r, ...audit });
         console.log(`[world-3d] Direktör #2 Stage A Tur ${r}: ${audit.overallScore}/10 ${audit.approved ? '✅ ONAYLANDI' : '⚠️ DÜZELTİLİYOR'} (${audit.model})`);
 
@@ -2880,16 +3338,24 @@ module.exports = {
   PROP_MAX_SCALE_ANCHORED,
   PROP_MAX_SCALE_FLOATING,
   WORLD_OBSTACLES_3D,
+  WORLD_SURFACES_3D,
+  WORLD_SEATS_3D,
+  HOLOGRAPHIC_CAPABLE_PROP_IDS,
+  HELD_ITEM_PROP_FAMILIES,
   PROP_FOOTPRINTS_3D,
   STAMP_FLOATING_PROP_IDS,
   syncCompProps,
   computeStoryRotationY,
   hasDirectDialogueCue,
+  extractSceneSurfaces3D,
+  extractSceneSeats3D,
+  enforceGravityAndSurfaces3D,
   resolveSceneCollisions3D,
   resolvePropPlacements3D,
   validateWorld3DSceneGeometry,
   applyWorld3DQaPatch,
   evaluateQaVerdict,
+  isRubberStampQaVerdict,
   reviseWorld3DScenesWithWriter,
   auditWorld3DKeyframesWithVision,
   watchAndGradeRenderedWorld3DVideo,

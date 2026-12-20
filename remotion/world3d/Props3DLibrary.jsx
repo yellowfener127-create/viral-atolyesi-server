@@ -105,6 +105,7 @@ export const CustomBlueprintProp3D = ({
               emissiveIntensity={part.emissiveIntensity || 0}
               transparent={effOpacity < 1}
               opacity={effOpacity}
+              depthWrite={effOpacity >= 0.85}
             />
           </mesh>
         );
@@ -225,17 +226,91 @@ export const HeroProp3D = ({
     );
   }
   if (propId === 'glowing_brain') {
-    const pulse = 1 + Math.sin(t * 5.5) * 0.045;
-    const lobes = [[-0.22, 0.08, 0.06, 0.30], [0.22, 0.08, 0.06, 0.30], [-0.18, -0.04, -0.14, 0.26], [0.18, -0.04, -0.14, 0.26], [-0.15, 0.20, -0.04, 0.24], [0.15, 0.20, -0.04, 0.24], [0, 0.14, 0.14, 0.25]];
+    const isAnchored = placement === 'tabletop' || placement === 'ground';
+    const pulse = 1 + Math.sin(t * 5.2) * 0.032;
+    const hemiGyri = [
+      [0.14, 0.14, 0.16, 0.16, 1.0, 0.92, 1.25],
+      [0.16, 0.24, -0.02, 0.155, 1.02, 0.88, 1.18],
+      [0.13, 0.12, -0.20, 0.145, 0.98, 0.90, 1.15],
+      [0.24, 0.04, 0.02, 0.125, 0.90, 0.78, 1.38],
+      [0.21, 0.02, -0.14, 0.115, 0.88, 0.80, 1.15],
+      [0.12, 0.28, 0.09, 0.12, 0.92, 0.75, 1.25]
+    ];
+    const sulciBands = [
+      [0.21, 0.20, 0.06, 0.04, 0.24, 0.35],
+      [0.23, 0.18, -0.09, 0.04, 0.22, -0.28],
+      [0.26, 0.08, 0.04, 0.04, 0.20, 1.18]
+    ];
+    const brainCore = (
+      <group scale={pulse}>
+        {/* Sol & Sağ Korteks Yarımküreleri (katlanmış giruslar & sulkus olukları) */}
+        {[-1, 1].map((side) => (
+          <group key={side}>
+            {hemiGyri.map(([gx, gy, gz, gr, sx, sy, sz], i) => (
+              <mesh key={i} position={[side * gx, gy, gz]} scale={[sx, sy, sz]} castShadow>
+                <sphereGeometry args={[gr, 16, 14]} />
+                <meshStandardMaterial color={i % 2 === 0 ? '#F472B6' : '#EC4899'} roughness={0.34} metalness={0.05} emissive="#9D174D" emissiveIntensity={0.32} />
+              </mesh>
+            ))}
+            {sulciBands.map(([bx, by, bz, r, h, rz], i) => (
+              <mesh key={`s-${i}`} position={[side * bx, by, bz]} rotation={[0.3, 0, side * rz]}>
+                <capsuleGeometry args={[r * 0.42, h * 0.52, 4, 8]} />
+                <meshStandardMaterial color="#BE185D" roughness={0.55} />
+              </mesh>
+            ))}
+            {/* Beyincik (Cerebellum) alt arka kıvrımları */}
+            <mesh position={[side * 0.11, -0.08, -0.22]} scale={[1.15, 0.72, 0.85]} castShadow>
+              <sphereGeometry args={[0.105, 14, 12]} />
+              <meshStandardMaterial color="#DB2777" roughness={0.42} emissive="#831843" emissiveIntensity={0.25} />
+            </mesh>
+          </group>
+        ))}
+        {/* Orta Yarık & Beyin Sapı */}
+        <mesh position={[0, 0.14, 0]} scale={[0.14, 0.9, 1.35]}>
+          <boxGeometry args={[0.16, 0.34, 0.34]} />
+          <meshStandardMaterial color="#9D174D" roughness={0.6} />
+        </mesh>
+        <mesh position={[0, -0.18, -0.10]} rotation={[0.32, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.068, 0.048, 0.24, 12]} />
+          <meshStandardMaterial color="#F9A8D4" roughness={0.48} />
+        </mesh>
+        {/* Parlayan Sinaps Kıvılcımları & İnce Nöral Halka */}
+        {[[0.22, 0.26, 0.18, '#38BDF8'], [-0.24, 0.22, 0.14, '#FACC15'], [0.28, 0.06, -0.05, '#38BDF8'], [-0.18, 0.31, -0.12, '#38BDF8'], [0.06, 0.32, 0.24, '#FACC15']].map(([sx, sy, sz, scCol], i) => (
+          <mesh key={i} position={[sx, sy, sz]} scale={0.8 + Math.sin(t * 7 + i * 1.4) * 0.28}>
+            <sphereGeometry args={[0.036, 10, 10]} />
+            <meshStandardMaterial color={scCol} emissive={scCol} emissiveIntensity={2.1} />
+          </mesh>
+        ))}
+        <mesh rotation={[Math.PI / 2.35, 0, t * 0.7]} position={[0, 0.12, 0]}>
+          <torusGeometry args={[0.42, 0.012, 8, 36]} />
+          <meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={1.6} transparent opacity={0.72} />
+        </mesh>
+        <pointLight position={[0, 0.22, 0.65]} color="#F472B6" intensity={0.62} distance={3.2} />
+      </group>
+    );
+
+    if (isAnchored) {
+      return (
+        <group position={effPos} rotation={[0, rotationY || 0, 0]} scale={scale}>
+          {/* Metalik Hologram Kaide Tabanı (y=0'a sıfır oturur, asla havada durmaz!) */}
+          <mesh position={[0, 0.035, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.31, 0.36, 0.07, 24]} />
+            <meshStandardMaterial color="#1E293B" metalness={0.75} roughness={0.28} />
+          </mesh>
+          <mesh position={[0, 0.072, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.27, 0.015, 8, 28]} />
+            <meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={1.7} />
+          </mesh>
+          <group position={[0, 0.38, 0]} rotation={[0.08, t * 0.45, 0]}>
+            {brainCore}
+          </group>
+        </group>
+      );
+    }
+
     return (
-      <group position={p} rotation={[0.15, t * 0.55, 0]} scale={sc * pulse}>
-        {lobes.map((l, i) => (
-          <mesh key={i} position={[l[0], l[1], l[2]]} castShadow><sphereGeometry args={[l[3], 18, 16]} /><meshStandardMaterial color="#EC4899" roughness={0.35} emissive="#BE185D" emissiveIntensity={0.45} /></mesh>
-        ))}
-        {[[0, 0.34, 0.22], [-0.34, 0.14, 0.15], [0.34, 0.14, 0.15], [0.12, -0.06, 0.30]].map((np, i) => (
-          <mesh key={i} position={np}><sphereGeometry args={[0.055, 10, 10]} /><meshStandardMaterial color="#FACC15" emissive="#FACC15" emissiveIntensity={2.2} /></mesh>
-        ))}
-        <pointLight position={[0, 0.1, 0.4]} color="#F472B6" intensity={1.8} distance={3.2} />
+      <group position={p} rotation={[0.12, t * 0.5, 0]} scale={sc}>
+        {brainCore}
       </group>
     );
   }
@@ -535,12 +610,36 @@ export const HeroProp3D = ({
     );
   }
   if (propId === 'sleep_zzz_3d') {
+    const letters = [
+      { pos: [-0.22, -0.16, 0], sc: 0.56, phase: 0 },
+      { pos: [0.0, 0.06, 0.03], sc: 0.72, phase: 1.2 },
+      { pos: [0.22, 0.30, 0.06], sc: 0.88, phase: 2.4 }
+    ];
     return (
       <group position={p} scale={sc}>
-        {[0, 1, 2].map((i) => (
-          <mesh key={i} position={[i * 0.24 - 0.24, Math.sin(t * 2.5 + i) * 0.1 + i * 0.24, 0]} rotation={[0, t * 0.4, 0]}>
-            <boxGeometry args={[0.22 + i * 0.04, 0.22 + i * 0.04, 0.12]} /><meshStandardMaterial color="#818CF8" emissive="#4F46E5" emissiveIntensity={1.2} />
-          </mesh>
+        {letters.map((lt, i) => (
+          <group
+            key={i}
+            position={[lt.pos[0], lt.pos[1] + Math.sin(t * 2.6 + lt.phase) * 0.075, lt.pos[2]]}
+            rotation={[0, Math.sin(t * 0.8 + i) * 0.16, -0.08 + i * 0.05]}
+            scale={lt.sc}
+          >
+            {/* Üst yatay çubuk */}
+            <mesh position={[0, 0.16, 0]} castShadow>
+              <boxGeometry args={[0.36, 0.075, 0.09]} />
+              <meshStandardMaterial color="#A5B4FC" emissive="#6366F1" emissiveIntensity={1.1} roughness={0.28} metalness={0.18} />
+            </mesh>
+            {/* Çapraz gövde çubuğu */}
+            <mesh position={[0, 0, 0]} rotation={[0, 0, Math.PI / 4]} castShadow>
+              <boxGeometry args={[0.42, 0.072, 0.09]} />
+              <meshStandardMaterial color="#C7D2FE" emissive="#6366F1" emissiveIntensity={1.15} roughness={0.28} metalness={0.18} />
+            </mesh>
+            {/* Alt yatay çubuk */}
+            <mesh position={[0, -0.16, 0]} castShadow>
+              <boxGeometry args={[0.36, 0.075, 0.09]} />
+              <meshStandardMaterial color="#A5B4FC" emissive="#6366F1" emissiveIntensity={1.1} roughness={0.28} metalness={0.18} />
+            </mesh>
+          </group>
         ))}
       </group>
     );

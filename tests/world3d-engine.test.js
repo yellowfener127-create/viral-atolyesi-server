@@ -942,3 +942,179 @@ test('dual-Gemini Director API, Remotion syncCompProps, full-authority patching,
     else if (!hadKeysFile && fs.existsSync(keysFile)) fs.unlinkSync(keysFile);
   }
 });
+
+test('universal physics laws: blueprint LLM alias normalization, support-surface gravity, plate avoidance, held-item dedupe, real seating, and anti-rubber-stamp QA', () => {
+  const tmpBpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-3d-univ-'));
+  try {
+    // 1) Custom blueprint LLM alias normalization (type/radius/height/position/transparent) + tabletop metric auto-cap
+    const glassBp = world3dCatalog.sanitizeCustomBlueprint({
+      id: 'water_glass',
+      name: 'Glass of Water',
+      placement: 'tabletop',
+      parts: [
+        { type: 'cylinder', radius: 0.25, height: 0.80, position: { x: 0, y: 0.4, z: 0 }, color: '#ccffff', transparent: true },
+        { type: 'tube', radius: 0.22, height: 0.50, pos: [0, 0.25, 0], color: '#38bdf8', opacity: 0.65 }
+      ]
+    });
+    assert.ok(glassBp);
+    assert.equal(glassBp.parts[0].shape, 'cylinder');
+    assert.equal(glassBp.parts[1].shape, 'cylinder');
+    assert.deepEqual(glassBp.parts[0].pos, [0, 0.4, 0]);
+    assert.deepEqual(glassBp.parts[0].size, [0.5, 0.8, 0.5]);
+    assert.ok(glassBp.parts[0].opacity < 0.85, 'transparent:true sets translucent opacity');
+    assert.ok(0.8 * glassBp.scale <= 0.43, `drinkware tabletop blueprint must auto-cap <= 0.42m (got ${(0.8 * glassBp.scale).toFixed(3)})`);
+
+    // 2) General tabletop object auto-cap <= 0.78m
+    const bigBoxBp = world3dCatalog.sanitizeCustomBlueprint({
+      id: 'antique_globe_stand',
+      name: 'Antique Globe Stand',
+      placement: 'tabletop',
+      parts: [{ type: 'cube', width: 1.5, height: 1.4, depth: 1.0, pos: [0, 0.7, 0], color: '#B45309' }]
+    });
+    assert.equal(bigBoxBp.parts[0].shape, 'box');
+    assert.ok(1.5 * bigBoxBp.scale <= 0.79, `general tabletop blueprint must auto-cap <= 0.78m (got ${(1.5 * bigBoxBp.scale).toFixed(3)})`);
+
+    // 3) Universal gravity & support surfaces across multiple worlds + plate avoidance + auto-table indoors + duplicate held-item stripping
+    const univPlan = world3dDirector.sanitizeWorld3DPlan(
+      {
+        customBlueprints: {
+          water_glass: {
+            id: 'water_glass',
+            name: 'Glass of Water',
+            placement: 'tabletop',
+            parts: [{ type: 'cylinder', radius: 0.14, height: 0.34, pos: [0, 0.17, 0], color: '#ccffff', transparent: true }]
+          }
+        },
+        scenes: [
+          // Scene 0: science_lab_3d — floating glowing_brain marked tabletop at z=-0.4 must snap onto lab_bench (z=-2.1, y=1.10)
+          {
+            sceneIndex: 0,
+            worldId: 'science_lab_3d',
+            actors: [{ isHost: true, position: [-0.6, 0, 0.3], pose: 'explain' }],
+            props: [{ id: 'glowing_brain', placement: 'tabletop', position: [0.2, 0.9, -0.4], scale: 1.2 }]
+          },
+          // Scene 1: office_boardroom_3d — bank_deeds_papers_3d must snap onto office_desk (z=-1.7, y=0.88)
+          {
+            sceneIndex: 1,
+            worldId: 'office_boardroom_3d',
+            actors: [{ isHost: true, position: [0, 0, -1.7], pose: 'sit' }],
+            props: [{ id: 'bank_deeds_papers_3d', placement: 'tabletop', position: [0.4, 1.3, -0.2], scale: 0.8 }]
+          },
+          // Scene 2: cozy_living_room_3d — actor holding cup + duplicate floating coffee_cup_steam stripped; book snapped to coffee_table (y=0.48)
+          {
+            sceneIndex: 2,
+            worldId: 'cozy_living_room_3d',
+            actors: [{ isHost: true, position: [0, 0, -0.5], pose: 'sit', heldItem: 'cup' }],
+            props: [
+              { id: 'coffee_cup_steam', placement: 'floating', position: [0.1, 1.4, -0.2], scale: 0.3 },
+              { id: 'book_open_3d', placement: 'tabletop', position: [0.2, 1.2, 0.2], scale: 0.5 }
+            ]
+          },
+          // Scene 3: dining_room_3d — water_glass placed directly on left white plate [-0.48, 0.87, -0.09] must avoid plate; actor sits on real chair
+          {
+            sceneIndex: 3,
+            worldId: 'dining_room_3d',
+            actors: [{ isHost: true, position: [-0.55, 0, -0.9], pose: 'sit' }],
+            props: [
+              { id: 'dining_table_set_3d', placement: 'ground', position: [0, 0, -0.25], scale: 1.0 },
+              { id: 'custom', customKey: 'water_glass', placement: 'tabletop', position: [-0.48, 1.3, -0.09], scale: 1.0 }
+            ]
+          },
+          // Scene 4: modern_studio_3d (indoor without built-in furniture) — orphaned physical tabletop prop auto-spawns dining_table_set_3d
+          {
+            sceneIndex: 4,
+            worldId: 'modern_studio_3d',
+            actors: [{ isHost: true, position: [-0.8, 0, 0.3], pose: 'place_on_table' }],
+            props: [
+              { id: 'custom', customKey: 'water_glass', placement: 'tabletop', position: [0, 1.6, 0], moveTo: [0.15, 1.6, -0.25], scale: 1.0 }
+            ]
+          },
+          // Scene 5: ancient_arena_3d (seatless world) — pose='sit' converts cleanly to standing pose (NO air-sitting!)
+          {
+            sceneIndex: 5,
+            worldId: 'ancient_arena_3d',
+            actors: [{ isHost: true, position: [0, 0, 0.2], pose: 'sit', expression: 'curious' }],
+            props: [{ id: 'shield_metallic', placement: 'floating', position: [0.6, 1.8, -0.3], scale: 0.8 }]
+          },
+          // Scene 6: bedroom_night_3d — pose='sit' snaps ON the bed (z=-1.20) instead of being pushed off!
+          {
+            sceneIndex: 6,
+            worldId: 'bedroom_night_3d',
+            actors: [{ isHost: true, position: [0, 0, -1.3], pose: 'sit' }],
+            props: [{ id: 'sleep_zzz_3d', placement: 'floating', position: [0.55, 2.2, -0.5], scale: 0.65 }]
+          }
+        ]
+      },
+      {
+        topic: 'Universal physics demo',
+        timedScenes: Array.from({ length: 7 }, (_, i) => ({ startFrame: i * 90, durationFrames: 90, text: `Scene ${i} text.`, words: [] })),
+        nicheId: 'therapy',
+        hostAccount: 'THERAPY',
+        blueprintsDir: tmpBpDir
+      }
+    );
+
+    // Assert Scene 0: lab bench snap & glowing_brain scale cap
+    const labBrain = univPlan.scenes[0].props.find((p) => p.id === 'glowing_brain');
+    assert.ok(labBrain);
+    assert.equal(labBrain.position[1], 1.10, 'glowing_brain snaps onto science_lab_3d bench top');
+    assert.ok(Math.abs(labBrain.position[2] - (-2.1)) <= 0.45, 'glowing_brain sits within bench depth');
+    assert.ok(labBrain.scale <= 0.66, 'glowing_brain anchored scale capped <= 0.66');
+
+    // Assert Scene 1: office desk snap & seated swivel chair
+    const deeds = univPlan.scenes[1].props.find((p) => p.id === 'bank_deeds_papers_3d');
+    assert.ok(deeds && deeds.position[1] === 0.88 && Math.abs(deeds.position[2] - (-1.7)) <= 0.56, 'deeds snap onto office desk');
+    assert.equal(univPlan.scenes[1].actors[0].pose, 'sit');
+    assert.equal(univPlan.scenes[1].actors[0].position[2], -2.48, 'office seated actor snaps onto swivel chair');
+
+    // Assert Scene 2: sofa sit, duplicate cup stripped, book snapped to coffee table
+    assert.equal(univPlan.scenes[2].actors[0].pose, 'sit');
+    assert.equal(univPlan.scenes[2].actors[0].position[2], -1.52, 'living room seated actor snaps onto sofa');
+    assert.equal(univPlan.scenes[2].props.some((p) => p.id === 'coffee_cup_steam'), false, 'duplicate floating cup stripped while actor holds cup');
+    const book = univPlan.scenes[2].props.find((p) => p.id === 'book_open_3d');
+    assert.ok(book && book.position[1] === 0.48 && Math.abs(book.position[2] - (-0.62)) <= 0.30, 'book snaps onto coffee table');
+
+    // Assert Scene 3: plate avoidance on dining table + rear chair seat
+    const dGlass = univPlan.scenes[3].props.find((p) => p.customKey === 'water_glass');
+    assert.ok(dGlass && dGlass.position[1] === 0.87, 'dining water_glass rests on table top');
+    assert.ok(Math.hypot(dGlass.position[0] - (-0.48), dGlass.position[2] - (-0.09)) >= 0.30, 'dining water_glass avoids left white plate');
+    assert.equal(univPlan.scenes[3].actors[0].pose, 'sit');
+    assert.equal(univPlan.scenes[3].actors[0].position[2], -1.07, 'dining seated actor snaps onto rear chair');
+
+    // Assert Scene 4: auto-table in modern_studio_3d + hand-to-table anchor for place_on_table
+    assert.ok(univPlan.scenes[4].props.some((p) => p.id === 'dining_table_set_3d'), 'auto-table added for orphaned physical tabletop prop');
+    const mGlass = univPlan.scenes[4].props.find((p) => p.customKey === 'water_glass');
+    assert.ok(mGlass && Array.isArray(mGlass.moveTo) && mGlass.moveTo[1] === 0.87, 'place_on_table moveTo lands on table top');
+    assert.ok(mGlass.position[1] >= 1.0, 'place_on_table starts near actor hand');
+
+    // Assert Scene 5: seatless world converts pose='sit' -> standing
+    assert.notEqual(univPlan.scenes[5].actors[0].pose, 'sit', 'seatless world must never allow air-sitting');
+
+    // Assert Scene 6: bedroom bed sit preserved (NOT pushed off by obstacle box!)
+    assert.equal(univPlan.scenes[6].actors[0].pose, 'sit');
+    assert.equal(univPlan.scenes[6].actors[0].position[2], -1.20, 'bedroom seated actor stays on bed edge');
+
+    // 4) Anti-rubber-stamp QA guard & lite model removal from Vision QA chains
+    assert.equal(world3dDirector.isRubberStampQaVerdict({ overallScore: 10, patches: [] }, 'gemini-3.5-flash-lite', {}), true);
+    assert.equal(world3dDirector.isRubberStampQaVerdict({ overallScore: 6, patches: [{ sceneIndex: 0 }] }, 'gemini-3.5-flash-lite', {}), false);
+    assert.equal(world3dDirector.isRubberStampQaVerdict(
+      { overallScore: 10, patches: [], scenes: [{ score: 10, defects: [] }] },
+      'gemini-3.6-flash',
+      { hadDeterministicRepairs: true, round: 1 }
+    ), true);
+    assert.equal(world3dDirector.isRubberStampQaVerdict(
+      { overallScore: 9.2, patches: [], scenes: [{ score: 9.2, defects: [] }] },
+      'gemini-3.6-flash',
+      { hadDeterministicRepairs: true, round: 1 }
+    ), false);
+
+    const dirSrc = fs.readFileSync(path.join(__dirname, '..', 'world3d-director.js'), 'utf8');
+    const qaFuncMatches = [...dirSrc.matchAll(/async function (auditWorld3DKeyframesWithVision|watchAndGradeRenderedWorld3DVideo)[\s\S]*?\n\}/g)];
+    assert.equal(qaFuncMatches.length, 2);
+    for (const m of qaFuncMatches) {
+      assert.equal(m[0].includes('gemini-3.5-flash-lite'), false, `${m[1]} must not trust gemini-3.5-flash-lite`);
+    }
+  } finally {
+    fs.rmSync(tmpBpDir, { recursive: true, force: true });
+  }
+});

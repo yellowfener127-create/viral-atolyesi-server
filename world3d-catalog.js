@@ -66,6 +66,94 @@ function sanitizeBlueprintId(rawId) {
   return cleaned || 'custom_prop';
 }
 
+const SHAPE_ALIASES = Object.freeze({
+  roundedbox: 'roundedBox',
+  rounded_box: 'roundedBox',
+  box: 'box',
+  cube: 'box',
+  rect: 'box',
+  rectangle: 'box',
+  sphere: 'sphere',
+  ball: 'sphere',
+  orb: 'sphere',
+  cylinder: 'cylinder',
+  tube: 'cylinder',
+  rod: 'cylinder',
+  glass: 'cylinder',
+  cup: 'cylinder',
+  cone: 'cone',
+  pyramid: 'cone',
+  torus: 'torus',
+  ring: 'torus',
+  donut: 'torus',
+  capsule: 'capsule',
+  pill: 'capsule'
+});
+
+function coerceVec3Input(val) {
+  if (Array.isArray(val)) return val;
+  if (val && typeof val === 'object') {
+    const x = val.x != null ? Number(val.x) : NaN;
+    const y = val.y != null ? Number(val.y) : NaN;
+    const z = val.z != null ? Number(val.z) : NaN;
+    if (Number.isFinite(x) || Number.isFinite(y) || Number.isFinite(z)) {
+      return [Number.isFinite(x) ? x : 0, Number.isFinite(y) ? y : 0, Number.isFinite(z) ? z : 0];
+    }
+  }
+  return null;
+}
+
+function normalizeBlueprintShape(raw) {
+  const s = String(raw || 'roundedBox').trim();
+  if (VALID_PART_SHAPES.has(s)) return s;
+  const lower = s.toLowerCase();
+  if (SHAPE_ALIASES[lower]) return SHAPE_ALIASES[lower];
+  return 'roundedBox';
+}
+
+function synthesizePartSize(p, shape) {
+  const explicit = Array.isArray(p.size)
+    ? p.size
+    : (Array.isArray(p.dimensions) ? p.dimensions : coerceVec3Input(p.size || p.dimensions));
+  if (explicit && explicit.length >= 3) return explicit;
+
+  if (shape === 'sphere') {
+    const rawR = p.radius != null ? Number(p.radius) : (p.r != null ? Number(p.r) : NaN);
+    if (Number.isFinite(rawR)) return [rawR * 2, rawR * 2, rawR * 2];
+  } else if (shape === 'cylinder' || shape === 'cone' || shape === 'capsule') {
+    const rawR = p.radius != null
+      ? Number(p.radius)
+      : (p.radiusTop != null
+        ? Number(p.radiusTop)
+        : (p.radiusBottom != null
+          ? Number(p.radiusBottom)
+          : (p.diameter != null ? Number(p.diameter) * 0.5 : NaN)));
+    const rawH = p.height != null ? Number(p.height) : (p.length != null ? Number(p.length) : NaN);
+    if (Number.isFinite(rawR) || Number.isFinite(rawH)) {
+      const r = Number.isFinite(rawR) ? rawR : 0.14;
+      const h = Number.isFinite(rawH) ? rawH : 0.34;
+      return [r * 2, h, r * 2];
+    }
+  } else if (shape === 'torus') {
+    const rawR = p.radius != null ? Number(p.radius) : NaN;
+    const rawTube = p.tube != null ? Number(p.tube) : NaN;
+    if (Number.isFinite(rawR) || Number.isFinite(rawTube)) {
+      const r = Number.isFinite(rawR) ? rawR : 0.22;
+      const tube = Number.isFinite(rawTube) ? rawTube : 0.05;
+      return [r * 2.4, Math.max(0.12, tube * 7), r * 2.4];
+    }
+  } else if (shape === 'box' || shape === 'roundedBox') {
+    const w = p.width != null ? Number(p.width) : NaN;
+    const h = p.height != null ? Number(p.height) : NaN;
+    const d = p.depth != null ? Number(p.depth) : NaN;
+    if (Number.isFinite(w) || Number.isFinite(h) || Number.isFinite(d)) {
+      return [Number.isFinite(w) ? w : 0.34, Number.isFinite(h) ? h : 0.34, Number.isFinite(d) ? d : 0.34];
+    }
+  }
+
+  return [0.4, 0.4, 0.4];
+}
+
 function sanitizeCustomBlueprint(spec) {
   if (!spec || typeof spec !== 'object') return null;
   const rawParts = Array.isArray(spec.parts) ? spec.parts : [];
@@ -74,31 +162,36 @@ function sanitizeCustomBlueprint(spec) {
   for (let i = 0; i < Math.min(28, rawParts.length); i++) {
     const p = rawParts[i];
     if (!p || typeof p !== 'object') continue;
-    const rawShape = String(p.shape || 'roundedBox').trim();
-    const shape = VALID_PART_SHAPES.has(rawShape)
-      ? rawShape
-      : (rawShape.toLowerCase() === 'roundedbox' ? 'roundedBox' : 'roundedBox');
+    const shape = normalizeBlueprintShape(p.shape || p.type || p.geometry || p.kind || 'roundedBox');
     const rawAnim = String(p.anim || 'none').trim().toLowerCase();
     const anim = VALID_PART_ANIMS.has(rawAnim) ? rawAnim : 'none';
     const emissiveHex = p.emissive ? sanitizeHexColor(p.emissive, '#000000') : '';
+    const rawPos = coerceVec3Input(p.pos != null ? p.pos : (p.position != null ? p.position : p.offset));
+    const rawRot = coerceVec3Input(p.rot != null ? p.rot : p.rotation);
+    const rawSize = synthesizePartSize(p, shape);
+    const rawOpacity = p.opacity != null
+      ? Number(p.opacity)
+      : (p.transparent === true ? 0.48 : 1.0);
 
     parts.push({
       shape,
-      pos: sanitizeTuple3(p.pos, -2.5, 2.5, [0, 0, 0]),
-      size: sanitizeTuple3(p.size, 0.04, 2.6, [0.4, 0.4, 0.4]),
-      rot: sanitizeTuple3(p.rot, -Math.PI * 2, Math.PI * 2, [0, 0, 0]),
+      pos: sanitizeTuple3(rawPos, -2.5, 2.5, [0, 0, 0]),
+      size: sanitizeTuple3(rawSize, 0.04, 2.6, [0.4, 0.4, 0.4]),
+      rot: sanitizeTuple3(rawRot, -Math.PI * 2, Math.PI * 2, [0, 0, 0]),
       color: sanitizeHexColor(p.color, '#38BDF8'),
-      roughness: clampNum(p.roughness, 0.05, 1.0, 0.42),
+      roughness: clampNum(p.roughness, 0.05, 1.0, p.transparent === true ? 0.14 : 0.42),
       metalness: clampNum(p.metalness, 0.0, 1.0, 0.12),
       emissive: emissiveHex,
       emissiveIntensity: emissiveHex ? clampNum(p.emissiveIntensity, 0, 4.0, 0.85) : 0,
-      opacity: clampNum(p.opacity, 0.15, 1.0, 1.0),
+      opacity: clampNum(rawOpacity, 0.12, 1.0, 1.0),
       anim
     });
   }
 
   if (!parts.length) return null;
 
+  const id = sanitizeBlueprintId(spec.id || spec.name || 'custom_prop');
+  const name = String(spec.name || 'Custom 3D Object').replace(/[\r\n]+/g, ' ').trim().slice(0, 64);
   const rawPlacement = String(spec.placement || '').trim().toLowerCase();
   const placement = VALID_PLACEMENTS.has(rawPlacement)
     ? rawPlacement
@@ -109,11 +202,33 @@ function sanitizeCustomBlueprint(spec) {
   const lightColor = spec.lightColor ? sanitizeHexColor(spec.lightColor, '') : '';
   const lightIntensity = lightColor ? clampNum(spec.lightIntensity, 0, 3.0, 1.5) : 0;
 
+  let bpScale = clampNum(spec.scale, 0.3, 2.4, 1.0);
+  if (placement === 'tabletop') {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const pt of parts) {
+      const [px, py, pz] = pt.pos;
+      const [sx, sy, sz] = pt.size;
+      minX = Math.min(minX, px - sx * 0.5);
+      maxX = Math.max(maxX, px + sx * 0.5);
+      minY = Math.min(minY, py - sy * 0.5);
+      maxY = Math.max(maxY, py + sy * 0.5);
+      minZ = Math.min(minZ, pz - sz * 0.5);
+      maxZ = Math.max(maxZ, pz + sz * 0.5);
+    }
+    const maxDim = Math.max(maxX - minX, maxY - minY, maxZ - minZ) * bpScale;
+    const isSmallItem = /(glass|cup|mug|bottle|phone|watch|pen|pill|coin|key|bowl|plate|apple|card|ring|candle|jar|flask|vial)/i.test(`${id} ${name}`);
+    const capDim = isSmallItem ? 0.42 : 0.78;
+    const minScale = isSmallItem ? 0.18 : 0.22;
+    if (Number.isFinite(maxDim) && maxDim > capDim && maxDim > 0.001) {
+      bpScale = Number(clampNum(bpScale * (capDim / maxDim), minScale, 2.4, bpScale).toFixed(3));
+    }
+  }
+
   return {
-    id: sanitizeBlueprintId(spec.id || spec.name || 'custom_prop'),
-    name: String(spec.name || 'Custom 3D Object').replace(/[\r\n]+/g, ' ').trim().slice(0, 64),
+    id,
+    name,
     placement,
-    scale: clampNum(spec.scale, 0.3, 2.4, 1.0),
+    scale: bpScale,
     floatBob,
     spinSpeed,
     ...(lightColor ? { lightColor, lightIntensity } : {}),
