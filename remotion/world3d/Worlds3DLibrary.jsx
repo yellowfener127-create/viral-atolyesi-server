@@ -5,7 +5,11 @@ import {
   getTileFloorTexture,
   getBrickWallTexture,
   getSkyscraperWindowsTexture,
-  getScreenDisplayTexture
+  getScreenDisplayTexture,
+  getHexCrystalFloorTexture,
+  getNebulaSkyTexture,
+  getAlienScrollTexture,
+  getCarvedObsidianTexture
 } from './Textures3D.js';
 
 export const WORLD_BOUNDS_MAP = {
@@ -37,7 +41,12 @@ export const WORLD_BOUNDS_MAP = {
   dining_room_3d: { minX: -4.2, maxX: 4.2, minY: 0.5, maxY: 5.2, minZ: -1.2, maxZ: 8.6 },
   cottage_fireplace_3d: { minX: -4.2, maxX: 4.2, minY: 0.5, maxY: 5.0, minZ: -1.2, maxZ: 8.5 },
   village_path_exterior_3d: { minX: -5.0, maxX: 5.0, minY: 0.5, maxY: 6.4, minZ: -1.6, maxZ: 9.8 },
-  apartment_curb_3d: { minX: -4.8, maxX: 4.8, minY: 0.5, maxY: 6.0, minZ: -1.4, maxZ: 9.5 }
+  apartment_curb_3d: { minX: -4.8, maxX: 4.8, minY: 0.5, maxY: 6.0, minZ: -1.4, maxZ: 9.5 },
+  alien_balcony_3d: { minX: -5.0, maxX: 5.0, minY: 0.5, maxY: 6.6, minZ: -1.6, maxZ: 9.8 },
+  alien_plaza_3d: { minX: -5.2, maxX: 5.2, minY: 0.5, maxY: 6.6, minZ: -1.8, maxZ: 10.0 },
+  hologram_classroom_3d: { minX: -4.6, maxX: 4.6, minY: 0.5, maxY: 5.8, minZ: -1.4, maxZ: 9.0 },
+  crystal_observatory_3d: { minX: -4.6, maxX: 4.6, minY: 0.5, maxY: 6.0, minZ: -1.5, maxZ: 9.2 },
+  deep_space_signal_3d: { minX: -5.2, maxX: 5.2, minY: 0.5, maxY: 6.8, minZ: -1.8, maxZ: 10.2 }
 };
 
 export const WorldVfx3D = ({ mode = 'none', frame = 0, fps = 30 }) => {
@@ -207,6 +216,10 @@ export const World3DEnvironment = ({
   const stoneTex = useMemo(() => getBrickWallTexture('#94A3B8', '#64748B', 4, 3), []);
   const cityTex = useMemo(() => getSkyscraperWindowsTexture('#172033', '#FDE68A', 2, 5), []);
   const dayCityTex = useMemo(() => getSkyscraperWindowsTexture('#475569', '#BAE6FD', 2, 5), []);
+  const hexTex = useMemo(() => getHexCrystalFloorTexture(), []);
+  const nebulaTex = useMemo(() => getNebulaSkyTexture(), []);
+  const scrollTex = useMemo(() => getAlienScrollTexture('STAR MAP'), []);
+  const obsidianTex = useMemo(() => getCarvedObsidianTexture(), []);
   const studioScreenTex = useMemo(() => {
     const b = boardSpec || {};
     if (!b.title) return null;
@@ -1306,6 +1319,251 @@ export const World3DEnvironment = ({
         <group position={[2.6, 0.14, -2.4]}>
           <mesh position={[0, 1.65, 0]}><cylinderGeometry args={[0.055, 0.075, 3.3, 8]} /><meshStandardMaterial color="#1E293B" metalness={0.75} /></mesh>
           <mesh position={[0, 3.35, 0]}><sphereGeometry args={[0.20, 12, 10]} /><meshStandardMaterial color="#FEF08A" emissive="#FACC15" emissiveIntensity={1.1} /></mesh>
+        </group>
+        <WorldVfx3D mode={vfx} frame={frame} fps={fps} />
+      </group>
+    );
+  }
+
+  if (worldId === 'alien_balcony_3d') {
+    return (
+      <group>
+        <color attach="background" args={['#0B0820']} />
+        <fog attach="fog" args={['#141038', 11, 32]} />
+        <hemisphereLight args={['#A78BFA', '#0F172A', 1.05]} />
+        <directionalLight position={[4.5, 7.5, 5.5]} intensity={1.6} color="#E0F2FE" castShadow shadow-mapSize={[1024, 1024]} />
+        <pointLight position={[-3.2, 2.8, 0.2]} color="#2DD4BF" intensity={2.1} distance={10} />
+        <pointLight position={[3.2, 2.4, -0.8]} color="#C084FC" intensity={1.9} distance={10} />
+        {/* Nebula gökyüzü kubbesi */}
+        <mesh position={[0, 4.5, -13]}>
+          <planeGeometry args={[28, 16]} />
+          <meshBasicMaterial map={nebulaTex} />
+        </mesh>
+        {/* İkiz aylar */}
+        <mesh position={[-3.1, 4.6, -10.5]}>
+          <sphereGeometry args={[1.35, 28, 22]} />
+          <meshStandardMaterial color="#C084FC" emissive="#7E22CE" emissiveIntensity={0.45} roughness={0.65} />
+        </mesh>
+        <mesh position={[2.8, 5.2, -11.4]}>
+          <sphereGeometry args={[0.72, 24, 18]} />
+          <meshStandardMaterial color="#5EEAD4" emissive="#0D9488" emissiveIntensity={0.55} roughness={0.5} />
+        </mesh>
+        {/* Kristal altıgen teras zemini */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[14, 10]} />
+          <meshStandardMaterial map={hexTex} roughness={0.28} metalness={0.35} />
+        </mesh>
+        {/* Balkon cam/kristal korkuluğu */}
+        <mesh position={[0, 0.56, -1.78]} castShadow>
+          <boxGeometry args={[9.2, 0.08, 0.14]} />
+          <meshStandardMaterial color="#5EEAD4" emissive="#14B8A6" emissiveIntensity={0.75} roughness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.28, -1.78]}>
+          <boxGeometry args={[9.2, 0.48, 0.06]} />
+          <meshStandardMaterial color="#38BDF8" transparent opacity={0.22} roughness={0.1} />
+        </mesh>
+        {[-3.4, -1.7, 0, 1.7, 3.4].map((rx, i) => (
+          <mesh key={i} position={[rx, 0.30, -1.78]} castShadow>
+            <boxGeometry args={[0.12, 0.60, 0.16]} />
+            <meshStandardMaterial color="#1E293B" metalness={0.65} roughness={0.3} />
+          </mesh>
+        ))}
+        {/* Uzak biyolüminesan kristal kuleler */}
+        {[[-4.8, 2.2, -7.2, 1.1, 5.2], [-2.2, 2.8, -8.5, 1.4, 6.4], [2.4, 2.5, -8.0, 1.3, 5.8], [4.9, 2.0, -7.0, 1.0, 4.8]].map((sp, i) => (
+          <group key={i} position={[sp[0], sp[1], sp[2]]}>
+            <mesh castShadow>
+              <coneGeometry args={[sp[3] * 0.6, sp[4], 6]} />
+              <meshStandardMaterial color={i % 2 === 0 ? '#1E1B4B' : '#115E59'} emissive={i % 2 === 0 ? '#6366F1' : '#14B8A6'} emissiveIntensity={0.35} roughness={0.28} metalness={0.4} />
+            </mesh>
+          </group>
+        ))}
+        <WorldVfx3D mode={vfx} frame={frame} fps={fps} />
+      </group>
+    );
+  }
+
+  if (worldId === 'alien_plaza_3d') {
+    return (
+      <group>
+        <color attach="background" args={['#091428']} />
+        <fog attach="fog" args={['#0D1F3C', 10, 30]} />
+        <hemisphereLight args={['#5EEAD4', '#0B1324', 1.15]} />
+        <directionalLight position={[4.0, 8.2, 5.0]} intensity={1.55} color="#E0F2FE" castShadow shadow-mapSize={[1024, 1024]} />
+        <pointLight position={[0, 3.2, -1.8]} color="#38BDF8" intensity={2.2} distance={12} />
+        <mesh position={[0, 5.0, -14]}>
+          <planeGeometry args={[30, 16]} />
+          <meshBasicMaterial map={nebulaTex} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[20, 20]} />
+          <meshStandardMaterial map={hexTex} roughness={0.3} metalness={0.32} />
+        </mesh>
+        {/* Merkez ışıklı mozaik çember */}
+        <mesh position={[0, 0.02, -0.3]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[2.25, 0.06, 10, 48]} />
+          <meshStandardMaterial color="#5EEAD4" emissive="#2DD4BF" emissiveIntensity={1.3} />
+        </mesh>
+        {/* Yüzen kristal kemerler */}
+        {[-3.2, -5.6].map((az, i) => (
+          <mesh key={i} position={[0, 1.4, az]} rotation={[0, 0, 0]}>
+            <torusGeometry args={[3.4 + i * 0.8, 0.14, 10, 44, Math.PI]} />
+            <meshStandardMaterial color={i === 0 ? '#1E293B' : '#312E81'} emissive={i === 0 ? '#2DD4BF' : '#A78BFA'} emissiveIntensity={0.45} roughness={0.25} metalness={0.5} />
+          </mesh>
+        ))}
+        {/* Süzülen fener küreleri */}
+        {[[-2.6, 2.2, -1.5], [2.6, 2.4, -1.5], [-1.8, 3.1, -4.0], [1.8, 3.0, -4.0]].map(([lx, ly, lz], i) => (
+          <mesh key={i} position={[lx, ly + Math.sin(t * 2 + i) * 0.12, lz]}>
+            <octahedronGeometry args={[0.24, 0]} />
+            <meshStandardMaterial color={i % 2 === 0 ? '#FDE047' : '#5EEAD4'} emissive={i % 2 === 0 ? '#F59E0B' : '#14B8A6'} emissiveIntensity={1.5} />
+          </mesh>
+        ))}
+        <WorldVfx3D mode={vfx} frame={frame} fps={fps} />
+      </group>
+    );
+  }
+
+  if (worldId === 'hologram_classroom_3d') {
+    return (
+      <group>
+        <color attach="background" args={['#0F172A']} />
+        <fog attach="fog" args={['#0F172A', 10, 26]} />
+        <hemisphereLight args={['#BAE6FD', '#1E293B', 1.15]} />
+        <directionalLight position={[4.0, 7.5, 5.5]} intensity={1.5} color="#FFFBEB" castShadow shadow-mapSize={[1024, 1024]} />
+        <pointLight position={[0, 1.85, -0.35]} color="#38BDF8" intensity={2.1} distance={9} />
+        <pointLight position={[-2.8, 2.6, 1.2]} color="#F59E0B" intensity={1.3} distance={8} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[18, 18]} />
+          <meshStandardMaterial map={hexTex} roughness={0.34} metalness={0.28} />
+        </mesh>
+        {/* Arka kavisli yıldızlı pencere duvarı */}
+        <mesh position={[0, 3.4, -4.4]}>
+          <boxGeometry args={[14, 7.0, 0.28]} />
+          <meshStandardMaterial map={obsidianTex} roughness={0.5} metalness={0.35} />
+        </mesh>
+        {[-3.0, 0, 3.0].map((wx, i) => (
+          <mesh key={i} position={[wx, 3.4, -4.22]}>
+            <planeGeometry args={[2.1, 4.4]} />
+            <meshBasicMaterial map={nebulaTex} />
+          </mesh>
+        ))}
+        {/* Merkez hologram kürsüsü / masası (y = 0.85 üst yüzey) */}
+        <group position={[0, 0, -0.35]}>
+          <mesh position={[0, 0.40, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.92, 1.08, 0.80, 28]} />
+            <meshStandardMaterial color="#1E293B" roughness={0.35} metalness={0.55} />
+          </mesh>
+          <mesh position={[0, 0.83, 0]} receiveShadow>
+            <cylinderGeometry args={[0.96, 0.96, 0.05, 28]} />
+            <meshStandardMaterial color="#0F172A" emissive="#0EA5E9" emissiveIntensity={0.48} roughness={0.2} />
+          </mesh>
+          <mesh position={[0, 0.86, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.92, 0.024, 8, 36]} />
+            <meshStandardMaterial color="#5EEAD4" emissive="#2DD4BF" emissiveIntensity={1.6} />
+          </mesh>
+        </group>
+        {/* Amfitiyatro oturma sıraları */}
+        {[-1.55, 1.55].map((bx, i) => (
+          <group key={i} position={[bx, 0, 0.25]}>
+            <mesh position={[0, 0.24, 0]} castShadow receiveShadow>
+              <boxGeometry args={[1.05, 0.48, 0.56]} />
+              <meshStandardMaterial color="#334155" roughness={0.62} />
+            </mesh>
+            <mesh position={[0, 0.50, 0]}>
+              <boxGeometry args={[1.08, 0.06, 0.58]} />
+              <meshStandardMaterial color={i === 0 ? '#0284C7' : '#0D9488'} roughness={0.45} />
+            </mesh>
+          </group>
+        ))}
+        <WorldVfx3D mode={vfx} frame={frame} fps={fps} />
+      </group>
+    );
+  }
+
+  if (worldId === 'crystal_observatory_3d') {
+    return (
+      <group>
+        <color attach="background" args={['#0B0F26']} />
+        <fog attach="fog" args={['#0E1538', 10, 28]} />
+        <hemisphereLight args={['#A5B4FC', '#0F172A', 1.05]} />
+        <directionalLight position={[3.8, 7.6, 5.2]} intensity={1.55} color="#FEF3C7" castShadow shadow-mapSize={[1024, 1024]} />
+        <pointLight position={[0.4, 2.8, -1.8]} color="#FACC15" intensity={1.7} distance={10} />
+        <pointLight position={[-2.6, 2.2, 0.2]} color="#38BDF8" intensity={1.6} distance={9} />
+        <mesh position={[0, 4.8, -11.5]}>
+          <planeGeometry args={[24, 14]} />
+          <meshBasicMaterial map={nebulaTex} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[18, 18]} />
+          <meshStandardMaterial map={obsidianTex} roughness={0.32} metalness={0.35} />
+        </mesh>
+        {/* Gözlemevi kubbe kaburgaları */}
+        {[-0.6, 0, 0.6].map((ry, i) => (
+          <mesh key={i} position={[0, 1.4, -2.6]} rotation={[0, ry, 0]}>
+            <torusGeometry args={[4.4, 0.16, 10, 36, Math.PI]} />
+            <meshStandardMaterial color="#1E293B" metalness={0.65} roughness={0.3} />
+          </mesh>
+        ))}
+        {/* Dev pirinç & kristal teleskop */}
+        <group position={[1.35, 0, -1.85]} rotation={[0, -0.45, 0]}>
+          <mesh position={[0, 0.85, 0]} castShadow><cylinderGeometry args={[0.16, 0.28, 1.7, 12]} /><meshStandardMaterial color="#334155" metalness={0.75} roughness={0.3} /></mesh>
+          <group position={[0, 1.75, 0]} rotation={[0.42, 0, 0]}>
+            <mesh castShadow><cylinderGeometry args={[0.24, 0.34, 2.5, 16]} /><meshStandardMaterial color="#B45309" metalness={0.78} roughness={0.25} /></mesh>
+            <mesh position={[0, 1.28, 0]}><cylinderGeometry args={[0.26, 0.24, 0.12, 16]} /><meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={1.2} /></mesh>
+          </group>
+        </group>
+        {/* Yıldız haritası masası (y = 0.90) */}
+        <group position={[-0.65, 0, -0.95]}>
+          <mesh position={[0, 0.44, 0]} castShadow><boxGeometry args={[1.55, 0.88, 0.78]} /><meshStandardMaterial color="#1E293B" roughness={0.45} metalness={0.35} /></mesh>
+          <mesh position={[0, 0.90, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[1.32, 0.62]} />
+            <meshBasicMaterial map={scrollTex} />
+          </mesh>
+        </group>
+        <WorldVfx3D mode={vfx} frame={frame} fps={fps} />
+      </group>
+    );
+  }
+
+  if (worldId === 'deep_space_signal_3d') {
+    const ring1 = ((t * 0.55) % 1);
+    const ring2 = (((t * 0.55) + 0.5) % 1);
+    return (
+      <group>
+        <color attach="background" args={['#050816']} />
+        <fog attach="fog" args={['#080E26', 12, 34]} />
+        <hemisphereLight args={['#38BDF8', '#090D16', 0.95]} />
+        <directionalLight position={[4.0, 8.0, 6.0]} intensity={1.55} color="#E0F2FE" castShadow shadow-mapSize={[1024, 1024]} />
+        <pointLight position={[0, 2.8, -2.2]} color="#5EEAD4" intensity={2.6} distance={14} />
+        <mesh position={[0, 4.5, -14]}>
+          <planeGeometry args={[34, 19]} />
+          <meshBasicMaterial map={nebulaTex} />
+        </mesh>
+        {/* Yüzen kristal sinyal platformu */}
+        <mesh position={[0, -0.18, 0]} receiveShadow>
+          <cylinderGeometry args={[3.4, 2.6, 0.36, 8]} />
+          <meshStandardMaterial map={hexTex} roughness={0.28} metalness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[3.3, 0.045, 10, 48]} />
+          <meshStandardMaterial color="#5EEAD4" emissive="#2DD4BF" emissiveIntensity={1.6} />
+        </mesh>
+        {/* Yüksek sinyal kulesi */}
+        <group position={[0, 0, -2.4]}>
+          <mesh position={[0, 2.2, 0]} castShadow>
+            <cylinderGeometry args={[0.14, 0.52, 4.4, 8]} />
+            <meshStandardMaterial color="#1E293B" emissive="#0284C7" emissiveIntensity={0.42} metalness={0.65} roughness={0.28} />
+          </mesh>
+          <mesh position={[0, 4.55, 0]}>
+            <octahedronGeometry args={[0.38, 1]} />
+            <meshStandardMaterial color="#5EEAD4" emissive="#2DD4BF" emissiveIntensity={2.2} />
+          </mesh>
+          {/* Uzaya yayılan radyo dalga halkaları */}
+          {[ring1, ring2].map((r, i) => (
+            <mesh key={i} position={[0, 4.55, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1 + r * 6.5, 1 + r * 6.5, 1]}>
+              <torusGeometry args={[0.45, 0.02, 8, 40]} />
+              <meshBasicMaterial color="#5EEAD4" transparent opacity={(1 - r) * 0.72} />
+            </mesh>
+          ))}
         </group>
         <WorldVfx3D mode={vfx} frame={frame} fps={fps} />
       </group>

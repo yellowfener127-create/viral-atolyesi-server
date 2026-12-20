@@ -233,6 +233,46 @@
       "mood": "morning_street",
       "anchors": { "actorA": [-0.95, 0, 0.55], "actorB": [0.95, 0, 0.55], "heroProp": [0.4, 0, -0.95], "portalTarget": [0, 1.8, -1.8] },
       "cameraBounds": { "minX": -4.8, "maxX": 4.8, "minY": 0.5, "maxY": 6.0, "minZ": -1.4, "maxZ": 9.5 }
+    },
+    {
+      "id": "alien_balcony_3d",
+      "name": "Twilight Crystal Balcony & Twin Moons 3D",
+      "niches": ["whatif", "therapy"],
+      "mood": "cosmic_wonder",
+      "anchors": { "actorA": [-0.45, 0, 0.25], "actorB": [0.75, 0, 0.25], "heroProp": [0.55, 1.9, -0.3], "portalTarget": [0, 2.2, -3.5] },
+      "cameraBounds": { "minX": -5.0, "maxX": 5.0, "minY": 0.5, "maxY": 6.6, "minZ": -1.6, "maxZ": 9.8 }
+    },
+    {
+      "id": "alien_plaza_3d",
+      "name": "Bioluminescent Crystal City Plaza 3D",
+      "niches": ["whatif", "chaos", "origins"],
+      "mood": "sci_fi_wonder",
+      "anchors": { "actorA": [-0.65, 0, 0.45], "actorB": [0.65, 0, 0.45], "heroProp": [0, 1.85, -0.4], "portalTarget": [0, 2.4, -3.0] },
+      "cameraBounds": { "minX": -5.2, "maxX": 5.2, "minY": 0.5, "maxY": 6.6, "minZ": -1.8, "maxZ": 10.0 }
+    },
+    {
+      "id": "hologram_classroom_3d",
+      "name": "Curved Hologram Amphitheater Classroom 3D",
+      "niches": ["whatif", "myths", "origins", "therapy"],
+      "mood": "scholarly_glow",
+      "anchors": { "actorA": [-0.95, 0, 0.2], "actorB": [0.95, 0, 0.2], "heroProp": [0, 1.48, -0.35], "portalTarget": [0, 1.65, -0.35] },
+      "cameraBounds": { "minX": -4.6, "maxX": 4.6, "minY": 0.5, "maxY": 5.8, "minZ": -1.4, "maxZ": 9.0 }
+    },
+    {
+      "id": "crystal_observatory_3d",
+      "name": "Obsidian Dome Crystal Observatory 3D",
+      "niches": ["whatif", "myths", "origins"],
+      "mood": "cosmic_mystery",
+      "anchors": { "actorA": [-0.75, 0, 0.25], "actorB": [0.75, 0, 0.25], "heroProp": [0.55, 1.75, -0.45], "portalTarget": [0, 2.5, -2.5] },
+      "cameraBounds": { "minX": -4.6, "maxX": 4.6, "minY": 0.5, "maxY": 6.0, "minZ": -1.5, "maxZ": 9.2 }
+    },
+    {
+      "id": "deep_space_signal_3d",
+      "name": "Floating Deep-Space Beacon Platform 3D",
+      "niches": ["whatif", "therapy", "myths"],
+      "mood": "epic_signal",
+      "anchors": { "actorA": [-0.4, 0, 0.3], "actorB": [0.75, 0, 0.3], "heroProp": [0, 2.1, -0.5], "portalTarget": [0, 2.6, -2.4] },
+      "cameraBounds": { "minX": -5.2, "maxX": 5.2, "minY": 0.5, "maxY": 6.8, "minZ": -1.8, "maxZ": 10.2 }
     }
   ],
   "props": [
@@ -319,7 +359,12 @@
     { "id": "whip_pan_target", "description": "Brisk lateral glide shifting focus toward the hero prop." },
     { "id": "pov_first_person", "description": "Tight first-person glance toward notification, object, or horizon." },
     { "id": "dramatic_dutch", "description": "Subtle tilted tension framing with impact micro-shake." },
-    { "id": "tracking_walk", "description": "Parallel lateral tracking glide following walking movement." }
+    { "id": "tracking_walk", "description": "Parallel lateral tracking glide following walking movement." },
+    { "id": "crane_up_vista", "description": "Intimate start craning smoothly upward and back to reveal the grand horizon." },
+    { "id": "side_profile_3_4", "description": "Cinematic 3/4 side-angle tracking highlighting silhouette, gaze, and depth." },
+    { "id": "intimate_closeup_reaction", "description": "Emotional tight push-in onto character face and eyes for awe or realization." },
+    { "id": "lens_warp_portal", "description": "Accelerating forward glide with widening FOV for mind-bending transitions." },
+    { "id": "hero_orbit_showcase", "description": "Sweeping 55-degree curved movie orbit around focal subject or artifact." }
   ],
   "portalTransitions": [
     { "id": "dive_into_head", "description": "Zooms rapidly into actor forehead before cutting inside brain/mind world." },

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { getBrickWallTexture, getScreenDisplayTexture } from './Textures3D.js';
+import { getBrickWallTexture, getScreenDisplayTexture, getEarthDetailedTexture, getEarthCloudsTexture } from './Textures3D.js';
 
 function easeOutBack(x) {
   const t = Math.max(0, Math.min(1, x));
@@ -118,7 +118,36 @@ export const CustomBlueprintProp3D = ({
 /**
  * 60 El Yapımı, PBR Materyalli ve Animasyonlu 3D Sahne Propu (5 Niş Tam Kapsam).
  */
-export const HeroProp3D = ({
+const HologramWrapper3D = ({ position = [0, 1.5, 0], t = 0, accentColor = '#38BDF8', children }) => {
+  const pulse = 1 + Math.sin(t * 3.8) * 0.04;
+  return (
+    <group position={[position[0], position[1], position[2]]}>
+      {/* Yukarı doğru süzülen yarı saydam hologram ışık konisi */}
+      <mesh position={[0, -0.45, 0]}>
+        <coneGeometry args={[0.78, 1.05, 24, 1, true]} />
+        <meshBasicMaterial color={accentColor} transparent opacity={0.14} side={2} depthWrite={false} />
+      </mesh>
+      {/* Projeksiyon taban halkası */}
+      <mesh position={[0, -0.94, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.42, 0.025, 10, 32]} />
+        <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={1.9} />
+      </mesh>
+      {/* İki ters yönde dönen yörünge halkası */}
+      <mesh rotation={[Math.PI / 2.6, t * 0.65, 0]} scale={[pulse, pulse, pulse]}>
+        <torusGeometry args={[0.78, 0.014, 8, 40]} />
+        <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={1.55} transparent opacity={0.78} />
+      </mesh>
+      <mesh rotation={[Math.PI / 1.9, -t * 0.5, 0.48]}>
+        <torusGeometry args={[0.92, 0.010, 8, 40]} />
+        <meshStandardMaterial color="#FDE047" emissive="#FDE047" emissiveIntensity={1.1} transparent opacity={0.58} />
+      </mesh>
+      <pointLight position={[0, 0.1, 0.3]} color={accentColor} intensity={1.45} distance={4.5} />
+      {children}
+    </group>
+  );
+};
+
+const HeroProp3DInner = ({
   propId = 'lightbulb_glow',
   customSpec = null,
   label = 'INSIGHT',
@@ -130,6 +159,7 @@ export const HeroProp3D = ({
   rotationY = 0,
   animAction = 'none',
   placement = 'floating',
+  renderStyle = 'solid',
   scale = 1,
   frame = 0,
   fps = 30,
@@ -138,6 +168,9 @@ export const HeroProp3D = ({
   const f = Math.max(0, Number(frame) || 0);
   const durF = Math.max(15, Number(durationFrames) || 90);
   const t = f / Math.max(1, Number(fps) || 30);
+  const isHolo = String(renderStyle || 'solid').toLowerCase() === 'hologram';
+  const earthTex = useMemo(() => (propId === 'earth_globe_3d' ? getEarthDetailedTexture() : null), [propId]);
+  const cloudTex = useMemo(() => (propId === 'earth_globe_3d' ? getEarthCloudsTexture() : null), [propId]);
 
   const prog = f / durF;
   const mw0 = Array.isArray(moveWindow) ? Math.max(0, Math.min(0.95, Number(moveWindow[0]) || 0)) : 0;
@@ -157,10 +190,10 @@ export const HeroProp3D = ({
     : position;
 
   if (propId === 'custom' && customSpec) {
-    return (
+    const innerCustom = (
       <CustomBlueprintProp3D
         spec={customSpec}
-        position={effPos}
+        position={isHolo ? [0, 0, 0] : effPos}
         placement={placement}
         rotationY={rotationY}
         animAction={animAction}
@@ -169,7 +202,21 @@ export const HeroProp3D = ({
         fps={fps}
       />
     );
+    return isHolo ? (
+      <HologramWrapper3D position={effPos} t={t} accentColor={accentColor === '#FACC15' ? '#38BDF8' : accentColor}>
+        {innerCustom}
+      </HologramWrapper3D>
+    ) : innerCustom;
   }
+
+  const wrapHolo = (node, rawPos) => {
+    if (!isHolo) return node;
+    return (
+      <HologramWrapper3D position={rawPos} t={t} accentColor={accentColor === '#FACC15' ? '#38BDF8' : accentColor}>
+        {node}
+      </HologramWrapper3D>
+    );
+  };
 
   const pop = easeOutBack(Math.min(1, t / 0.4));
   const bob = placement === 'floating' ? Math.sin(t * 2.5) * 0.06 : 0;
@@ -598,16 +645,50 @@ export const HeroProp3D = ({
     );
   }
   if (propId === 'earth_globe_3d' || propId === 'planet_saturn_3d') {
-    return (
-      <group position={p} rotation={[0.22, t * 0.75, 0]} scale={sc}>
-        <mesh castShadow><sphereGeometry args={[0.42, 22, 18]} /><meshStandardMaterial color={propId === 'earth_globe_3d' ? '#0284C7' : '#F59E0B'} roughness={0.35} /></mesh>
+    const innerPos = isHolo ? [0, 0, 0] : p;
+    const globeNode = (
+      <group position={innerPos} rotation={[0.22, t * 0.48, 0]} scale={sc}>
         {propId === 'earth_globe_3d' ? (
-          <mesh position={[0.12, 0.12, 0.34]}><sphereGeometry args={[0.16, 10, 10]} /><meshStandardMaterial color="#22C55E" roughness={0.6} /></mesh>
+          <>
+            <mesh castShadow>
+              <sphereGeometry args={[0.46, 32, 24]} />
+              <meshStandardMaterial
+                map={earthTex || undefined}
+                color={earthTex ? '#FFFFFF' : '#0284C7'}
+                emissive="#0C4A6E"
+                emissiveIntensity={isHolo ? 0.55 : 0.25}
+                roughness={0.42}
+                metalness={0.08}
+                transparent={isHolo}
+                opacity={isHolo ? 0.9 : 1}
+              />
+            </mesh>
+            {/* Dönen yarı saydam bulut katmanı */}
+            <mesh rotation={[0, t * 0.22, 0.08]}>
+              <sphereGeometry args={[0.485, 28, 22]} />
+              <meshStandardMaterial
+                map={cloudTex || undefined}
+                color="#FFFFFF"
+                transparent
+                opacity={0.58}
+                depthWrite={false}
+              />
+            </mesh>
+            {/* Yumuşak mavi atmosfer rim halesi */}
+            <mesh>
+              <sphereGeometry args={[0.53, 26, 20]} />
+              <meshBasicMaterial color="#38BDF8" transparent opacity={isHolo ? 0.22 : 0.14} depthWrite={false} />
+            </mesh>
+          </>
         ) : (
-          <mesh rotation={[Math.PI / 2.3, 0, 0]}><torusGeometry args={[0.66, 0.06, 8, 28]} /><meshStandardMaterial color="#FDE68A" roughness={0.4} /></mesh>
+          <>
+            <mesh castShadow><sphereGeometry args={[0.42, 22, 18]} /><meshStandardMaterial color="#F59E0B" roughness={0.35} /></mesh>
+            <mesh rotation={[Math.PI / 2.3, 0, 0]}><torusGeometry args={[0.66, 0.06, 8, 28]} /><meshStandardMaterial color="#FDE68A" roughness={0.4} /></mesh>
+          </>
         )}
       </group>
     );
+    return wrapHolo(globeNode, p);
   }
   if (propId === 'sleep_zzz_3d') {
     const letters = [
@@ -1216,5 +1297,22 @@ export const HeroProp3D = ({
       <mesh position={[0, -0.06, 0.05]}><coneGeometry args={[0.20, 0.52, 12]} /><meshStandardMaterial color="#FACC15" emissive="#FDE047" emissiveIntensity={2.2} /></mesh>
       <pointLight position={[0, 0.1, 0.35]} color="#FB923C" intensity={2.0} distance={4} />
     </group>
+  );
+};
+
+export const HeroProp3D = (props) => {
+  const isHolo = String(props.renderStyle || 'solid').toLowerCase() === 'hologram';
+  const pid = props.propId || 'lightbulb_glow';
+  if (!isHolo || pid === 'custom' || pid === 'earth_globe_3d') {
+    return <HeroProp3DInner {...props} />;
+  }
+  const f = Math.max(0, Number(props.frame) || 0);
+  const t = f / Math.max(1, Number(props.fps) || 30);
+  const rawPos = Array.isArray(props.position) ? props.position : [0, 1.85, 0];
+  const holoCol = props.accentColor && props.accentColor !== '#FACC15' ? props.accentColor : '#38BDF8';
+  return (
+    <HologramWrapper3D position={rawPos} t={t} accentColor={holoCol}>
+      <HeroProp3DInner {...props} position={[0, 0, 0]} moveTo={null} placement="floating" renderStyle="solid" />
+    </HologramWrapper3D>
   );
 };

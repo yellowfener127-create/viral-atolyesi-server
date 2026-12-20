@@ -1761,6 +1761,28 @@
         <div id="directorGeminiKeyList" class="gemini-key-list"></div>
         <div class="tool-result" id="directorGeminiStatus" style="display:block;margin-top:8px;font-size:12px;color:var(--muted)"></div>
       </div>
+      <div id="localLlmCard" style="margin-top:16px;padding:14px;border-radius:12px;border:1px solid rgba(16,185,129,0.38);background:rgba(16,185,129,0.06)">
+        <div class="tool-title" style="font-size:15px;margin-bottom:4px">🖥️ Yerel Açık Kaynak AI (Ollama / LM Studio · RX 5600M Vulkan)</div>
+        <div class="tool-desc" style="margin-bottom:10px">Kendi bilgisayarında ücretsiz &amp; sınırsız senarist ve görsel yönetmen çalıştır! LM Studio (<code>http://localhost:1234/v1</code>) veya Ollama (<code>http://localhost:11434/v1</code>) ile tam uyumlu. 6 GB VRAM (RX 5600M) için görsel QA kareleri otomatik dengeli gönderilir.</div>
+        <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px">Çalışma Modu</label>
+        <select class="tool-input" id="localLlmModeSelect">
+          <option value="gemini">Sadece Gemini (Bulut API)</option>
+          <option value="hybrid">Hibrit (Önce Gemini, kota/503 olursa Yerel AI devralır)</option>
+          <option value="local">Sadece Yerel AI ($0 Çevrimdışı · Sınırsız)</option>
+        </select>
+        <input class="tool-input" id="localLlmEndpointInput" placeholder="http://localhost:1234/v1 (LM Studio) veya http://localhost:11434/v1 (Ollama)" />
+        <input class="tool-input" id="localLlmTextModelInput" placeholder="Senarist/Kod Modeli (örn. qwen2.5-coder-14b-instruct veya qwen3:8b)" />
+        <input class="tool-input" id="localLlmVisionModelInput" placeholder="Görsel Direktör Modeli (örn. qwen2.5-vl-7b-instruct veya gemma3:12b)" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input class="tool-input" type="number" id="localLlmTimeoutInput" min="30" max="900" placeholder="Zaman aşımı sn (240)" style="flex:1;min-width:140px" />
+          <input class="tool-input" type="number" id="localLlmMaxFramesInput" min="4" max="16" placeholder="Max Vision Kare (8)" style="flex:1;min-width:140px" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+          <button class="tool-btn" type="button" id="localLlmSaveBtn" style="flex:1;min-width:140px" onclick="saveLocalLlmSettings()">Yerel AI Ayarlarını Kaydet</button>
+          <button class="tool-btn tf-btn-soft" type="button" id="localLlmTestBtn" style="flex:1;min-width:140px" onclick="testLocalLlmSettings()">Bağlantıyı Test Et</button>
+        </div>
+        <div class="tool-result" id="localLlmStatus" style="display:block;margin-top:8px;font-size:12px;color:var(--muted)"></div>
+      </div>
       <div id="geminiChatMissing" class="tool-desc" style="margin-top:16px">Listeye bir anahtar ekle. Sohbet ve kanca üretimi aktif olanı kullanır.</div>
       <div id="geminiChat" class="gemini-chat" style="display:none">
         <div class="gemini-chat-log" id="geminiChatLog"></div>
@@ -4686,6 +4708,7 @@ window.onload = function() {
   try { renderGeminiKeyList(); } catch(e) {}
   try { renderDirectorGeminiKeyList(); } catch(eDg) {}
   try { syncDirectorGeminiKeysFromServer(); } catch(eDgSync) {}
+  try { loadLocalLlmSettings(); } catch(eLocalLlm) {}
   try { refreshGeminiChatGate(); } catch (eGem) {}
   try { wireCrushManualBlurUi(); } catch (e4) {}
   try { initCompilationMixerUi(); } catch (e6) {}
@@ -14149,11 +14172,28 @@ function directorGeminiKeysInOrder() {
   return keys;
 }
 
+let __serverLocalLlmInfo = { mode: "gemini", endpoint: "http://localhost:1234/v1", textModel: "qwen2.5-coder-14b-instruct", visionModel: "qwen2.5-vl-7b-instruct", timeoutSec: 240, maxVisionFrames: 8 };
+
 function updateDirectorApiPill() {
   const pill = document.getElementById("w3dDirectorApiPill");
   if (!pill) return;
+  const localMode = __serverLocalLlmInfo && __serverLocalLlmInfo.mode ? __serverLocalLlmInfo.mode : "gemini";
+  if (localMode === "local") {
+    pill.textContent = "🖥️ Yerel AI Aktif (" + (__serverLocalLlmInfo.visionModel || __serverLocalLlmInfo.textModel || "Ollama/LM Studio") + ")";
+    pill.style.background = "rgba(16,185,129,0.16)";
+    pill.style.borderColor = "rgba(16,185,129,0.5)";
+    pill.style.color = "#059669";
+    return;
+  }
   const localKeys = directorGeminiKeysInOrder();
   const hasServer = Array.isArray(__serverDirectorGeminiInfo.keys) && __serverDirectorGeminiInfo.keys.length > 0;
+  if (localMode === "hybrid") {
+    pill.textContent = "🤝 Hibrit AI (Gemini + Yerel Yedek)";
+    pill.style.background = "rgba(56,189,248,0.16)";
+    pill.style.borderColor = "rgba(56,189,248,0.45)";
+    pill.style.color = "#0284C7";
+    return;
+  }
   if (localKeys.length || hasServer) {
     const mask = localKeys.length ? geminiMaskKey(localKeys[0]) : (__serverDirectorGeminiInfo.activeMask || "aktif");
     pill.textContent = "🎬 Direktör API: Ayrı Anahtar Aktif (" + mask + ")";
@@ -14294,6 +14334,96 @@ async function removeDirectorGeminiKey(id, serverOnly) {
   renderDirectorGeminiKeyList();
   const st = document.getElementById("directorGeminiStatus");
   if (st) st.textContent = "Direktör Gemini anahtarı silindi.";
+}
+
+function applyLocalLlmToInputs(cfg) {
+  if (!cfg || typeof cfg !== "object") return;
+  __serverLocalLlmInfo = Object.assign({}, __serverLocalLlmInfo, cfg);
+  const modeEl = document.getElementById("localLlmModeSelect");
+  const epEl = document.getElementById("localLlmEndpointInput");
+  const textEl = document.getElementById("localLlmTextModelInput");
+  const visEl = document.getElementById("localLlmVisionModelInput");
+  const toEl = document.getElementById("localLlmTimeoutInput");
+  const mfEl = document.getElementById("localLlmMaxFramesInput");
+  if (modeEl && cfg.mode) modeEl.value = cfg.mode;
+  if (epEl && cfg.endpoint != null) epEl.value = cfg.endpoint;
+  if (textEl && cfg.textModel != null) textEl.value = cfg.textModel;
+  if (visEl && cfg.visionModel != null) visEl.value = cfg.visionModel;
+  if (toEl && cfg.timeoutSec != null) toEl.value = cfg.timeoutSec;
+  if (mfEl && cfg.maxVisionFrames != null) mfEl.value = cfg.maxVisionFrames;
+  updateDirectorApiPill();
+}
+
+function readLocalLlmInputs() {
+  const modeEl = document.getElementById("localLlmModeSelect");
+  const epEl = document.getElementById("localLlmEndpointInput");
+  const textEl = document.getElementById("localLlmTextModelInput");
+  const visEl = document.getElementById("localLlmVisionModelInput");
+  const toEl = document.getElementById("localLlmTimeoutInput");
+  const mfEl = document.getElementById("localLlmMaxFramesInput");
+  return {
+    mode: modeEl ? modeEl.value : "gemini",
+    endpoint: epEl ? String(epEl.value || "").trim() : "http://localhost:1234/v1",
+    textModel: textEl ? String(textEl.value || "").trim() : "qwen2.5-coder-14b-instruct",
+    visionModel: visEl ? String(visEl.value || "").trim() : "qwen2.5-vl-7b-instruct",
+    timeoutSec: toEl && toEl.value ? Number(toEl.value) : 240,
+    maxVisionFrames: mfEl && mfEl.value ? Number(mfEl.value) : 8
+  };
+}
+
+async function loadLocalLlmSettings() {
+  try {
+    const res = await fetch(LOCAL_API + "/api/local-llm");
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.ok) {
+      applyLocalLlmToInputs(data);
+    }
+  } catch (e) {}
+}
+
+async function saveLocalLlmSettings() {
+  const st = document.getElementById("localLlmStatus");
+  const payload = readLocalLlmInputs();
+  if (st) st.textContent = "Kaydediliyor...";
+  try {
+    const res = await fetch(LOCAL_API + "/api/local-llm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      if (st) st.textContent = "Hata: " + (data.error || "Kaydedilemedi");
+      return;
+    }
+    applyLocalLlmToInputs(data);
+    const labelMap = { gemini: "Sadece Gemini", hybrid: "Hibrit (Gemini + Yerel Yedek)", local: "Sadece Yerel AI ($0)" };
+    if (st) st.textContent = "✅ Kaydedildi! Aktif mod: " + (labelMap[data.mode] || data.mode) + " · " + data.endpoint;
+  } catch (e) {
+    if (st) st.textContent = "Hata: " + (e && e.message ? e.message : "Sunucuya ulaşılamadı");
+  }
+}
+
+async function testLocalLlmSettings() {
+  const st = document.getElementById("localLlmStatus");
+  const payload = readLocalLlmInputs();
+  if (st) st.textContent = "Yerel AI sunucusu test ediliyor (" + payload.endpoint + ")...";
+  try {
+    const res = await fetch(LOCAL_API + "/api/local-llm/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      const mList = Array.isArray(data.models) && data.models.length ? data.models.slice(0, 5).join(", ") : (data.activeModel || "aktif");
+      if (st) st.textContent = "✅ Bağlantı başarılı! Modeller: " + mList + (data.replyPreview ? " · Yanıt: " + data.replyPreview : "");
+    } else {
+      if (st) st.textContent = "⚠️ Bağlanılamadı: " + (data.error || "LM Studio veya Ollama yerel sunucusunu başlatıp tekrar dene.");
+    }
+  } catch (e) {
+    if (st) st.textContent = "⚠️ Test hatası: " + (e && e.message ? e.message : "Sunucuya ulaşılamadı");
+  }
 }
 
 function refreshGeminiChatGate() {

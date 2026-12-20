@@ -47,13 +47,27 @@ export const StylizedCharacter3D = ({
   walk = false,
   heldItem = 'none',
   ageRole = null,
-  phoneText = 'ALERT +$5M'
+  phoneText = 'ALERT +$5M',
+  species = null,
+  accessories = null,
+  lookOffset = [0, 0]
 }) => {
   const baseSpec = isHost
     ? (ACCOUNT_MASCOTS[String(accountKey || 'EPOCH').toUpperCase()] || ACCOUNT_MASCOTS.EPOCH)
     : NEUTRAL_GUEST_CHAR;
   const spec = character ? { ...baseSpec, ...character } : baseSpec;
   const effectiveAgeRole = ageRole || spec.ageRole || 'adult';
+  const effectiveSpecies = String(species || spec.species || 'human').toLowerCase();
+  const rawAcc = accessories || spec.accessories || {};
+  const accMap = Array.isArray(rawAcc)
+    ? rawAcc.reduce((m, k) => { m[String(k || '').trim()] = true; return m; }, {})
+    : (rawAcc && typeof rawAcc === 'object' ? rawAcc : {});
+  const isAlien = effectiveSpecies === 'alien';
+  const isRobot = effectiveSpecies === 'robot';
+  const glowColor = spec.glowColor || (isAlien ? '#5EEAD4' : '#38BDF8');
+  const eyeIrisColor = spec.eyeColor || (isAlien ? '#0F172A' : (isRobot ? '#38BDF8' : '#111827'));
+  const lookX = Array.isArray(lookOffset) ? Math.max(-0.028, Math.min(0.028, Number(lookOffset[0]) || 0)) : 0;
+  const lookY = Array.isArray(lookOffset) ? Math.max(-0.022, Math.min(0.022, Number(lookOffset[1]) || 0)) : 0;
 
   const f = Math.max(0, Number(frame) || 0);
   const durF = Math.max(15, Number(durationFrames) || 90);
@@ -103,13 +117,18 @@ export const StylizedCharacter3D = ({
   };
   const lerpVal = (a, b, u) => a + (b - a) * u;
 
-  // Poz açılarını belirle [shoulderX, shoulderZ, elbowX]
+  // Poz açılarını belirle [shoulderX, shoulderZ, elbowX] + 2-segment bacak eklemleri
   let lArmRot = [walkSwing * 0.7, 0.12, -0.18];
   let rArmRot = [-walkSwing * 0.7, -0.12, -0.18];
   let bodyTiltX = 0;
+  let headTiltX = 0;
   let lLegRotX = walkSwing;
   let rLegRotX = -walkSwing;
+  let lKneeRotX = isWalking ? Math.max(0, -walkSwing * 0.85) : 0.04;
+  let rKneeRotX = isWalking ? Math.max(0, walkSwing * 0.85) : 0.04;
   let sitDropY = 0;
+  let extraJumpY = 0;
+  const isSeatedPose = pose === 'sit' || pose === 'laugh_sit' || pose === 'lean_forward_sit';
 
   if (pose === 'explain') {
     lArmRot = [-0.65 + Math.sin(t * 4) * 0.14, 0.35, -0.65];
@@ -187,14 +206,77 @@ export const StylizedCharacter3D = ({
   } else if (pose === 'sit') {
     lArmRot = [-0.55, 0.15, -0.65];
     rArmRot = [-0.55, -0.15, -0.65];
-    lLegRotX = -1.42;
-    rLegRotX = -1.42;
+    lLegRotX = -1.48;
+    rLegRotX = -1.48;
+    lKneeRotX = 1.48;
+    rKneeRotX = 1.48;
     sitDropY = -0.20;
+  } else if (pose === 'laugh_sit') {
+    const bounce = Math.abs(Math.sin(t * 7.5)) * 0.04;
+    lArmRot = [-0.72 + Math.sin(t * 7.5) * 0.08, 0.28, -0.95];
+    rArmRot = [-0.72 + Math.cos(t * 7.5) * 0.08, -0.28, -0.95];
+    lLegRotX = -1.48;
+    rLegRotX = -1.48;
+    lKneeRotX = 1.48;
+    rKneeRotX = 1.48;
+    bodyTiltX = -0.10 - bounce * 1.4;
+    headTiltX = -0.14;
+    sitDropY = -0.20 + bounce * 0.45;
+  } else if (pose === 'lean_forward_sit') {
+    lArmRot = [-0.88, 0.22, -0.92];
+    rArmRot = [-0.88, -0.22, -0.92];
+    lLegRotX = -1.48;
+    rLegRotX = -1.48;
+    lKneeRotX = 1.48;
+    rKneeRotX = 1.48;
+    bodyTiltX = 0.22;
+    sitDropY = -0.20;
+  } else if (pose === 'balcony_gaze') {
+    lArmRot = [-0.82, 0.22, -0.45];
+    rArmRot = [-0.82, -0.22, -0.45];
+    bodyTiltX = 0.14;
+    headTiltX = -0.20 + Math.sin(t * 1.4) * 0.04;
+    lKneeRotX = 0.06;
+    rKneeRotX = 0.06;
+  } else if (pose === 'low_grav_hop') {
+    const hop = Math.max(0, Math.sin(t * 2.15));
+    extraJumpY = hop * 0.42;
+    lArmRot = [-0.95 - hop * 0.65, 0.45 + hop * 0.25, -0.48];
+    rArmRot = [-0.95 - hop * 0.65, -0.45 - hop * 0.25, -0.48];
+    lLegRotX = -0.35 * hop;
+    rLegRotX = -0.58 * hop;
+    lKneeRotX = 0.55 * hop + 0.08;
+    rKneeRotX = 0.85 * hop + 0.08;
+    bodyTiltX = -0.06 + hop * 0.12;
+  } else if (pose === 'reach_object') {
+    const u = easeInOut(Math.min(1, prog * 1.4));
+    lArmRot = [0.12, 0.18, -0.22];
+    rArmRot = [lerpVal(-0.65, -1.42, u), lerpVal(-0.22, -0.14, u), lerpVal(-0.68, -0.15, u)];
+    bodyTiltX = lerpVal(0.02, 0.16, u);
+  } else if (pose === 'summon_holo') {
+    const hover = Math.sin(t * 3.2) * 0.07;
+    lArmRot = [-1.18 + hover, 0.28, -0.68];
+    rArmRot = [-1.18 - hover, -0.28, -0.68];
+    bodyTiltX = 0.04;
+    headTiltX = -0.12;
+  } else if (pose === 'operate_instrument') {
+    lArmRot = [-1.05 + Math.sin(t * 4.8) * 0.09, 0.22, -0.78];
+    rArmRot = [-1.08 + Math.cos(t * 5.2) * 0.09, -0.22, -0.75];
+    bodyTiltX = 0.12;
+    headTiltX = 0.08;
+  } else if (pose === 'send_beacon') {
+    const pulse = Math.sin(t * 5.0) * 0.06;
+    lArmRot = [-0.45, 0.22, -0.58];
+    rArmRot = [-2.42 + pulse, -0.20, -0.18];
+    bodyTiltX = -0.05;
+    headTiltX = -0.24;
   } else if (pose === 'ride_horse') {
     lArmRot = [-0.95, 0.16, -0.75];
     rArmRot = [-0.95, -0.16, -0.75];
-    lLegRotX = -0.85;
-    rLegRotX = -0.85;
+    lLegRotX = -0.92;
+    rLegRotX = -0.92;
+    lKneeRotX = 0.96;
+    rKneeRotX = 0.96;
   } else if (pose === 'hammer_forge') {
     const swing = Math.pow(Math.abs(Math.sin(t * 7.5)), 2);
     lArmRot = [-0.88, 0.22, -0.65];
@@ -207,8 +289,10 @@ export const StylizedCharacter3D = ({
   } else if (pose === 'kneel_dig') {
     const dig = Math.sin(t * 5.5) * 0.16;
     sitDropY = -0.32;
-    lLegRotX = -0.78;
-    rLegRotX = 0.72;
+    lLegRotX = -0.95;
+    rLegRotX = 0.68;
+    lKneeRotX = 1.25;
+    rKneeRotX = 1.35;
     bodyTiltX = 0.30;
     lArmRot = [-0.92 + dig, 0.20, -0.52];
     rArmRot = [-1.05 - dig, -0.20, -0.58];
@@ -248,8 +332,8 @@ export const StylizedCharacter3D = ({
     });
   }, [pose, phoneText]);
 
-  const skinColor = spec.skinColor || '#F3CFB6';
-  const hairColor = spec.hairColor || (effectiveAgeRole === 'elder' ? '#D1D5DB' : '#2B1F1B');
+  const skinColor = spec.skinColor || (isAlien ? '#7DD3D8' : (isRobot ? '#CBD5E1' : '#F3CFB6'));
+  const hairColor = spec.hairColor || (isAlien ? '#0F766E' : (effectiveAgeRole === 'elder' ? '#D1D5DB' : '#2B1F1B'));
   const topColor = spec.topColor || '#0284C7';
   const innerColor = spec.innerColor || '#F8FAFC';
   const bottomColor = spec.bottomColor || '#1E293B';
@@ -273,69 +357,42 @@ export const StylizedCharacter3D = ({
         <meshBasicMaterial color="#090D16" transparent opacity={0.28} />
       </mesh>
 
-      {/* Ana İskelet Grubu (nefes/yürüyüş/oturuş) */}
-      <group position={[0, walkLift + sitDropY, 0]}>
-        {/* SOL BACAK & AYAKKABI (oturuşta kırık dizli gerçekçi bacak) */}
-        {pose === 'sit' ? (
-          <>
-            {[-0.135, 0.135].map((lx, idx) => (
-              <group key={idx} position={[lx, 0.72, 0]}>
-                {/* Üst uyluk ileri doğru */}
-                <mesh position={[0, -0.02, 0.15]} rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
-                  <capsuleGeometry args={[0.085, 0.20, 6, 12]} />
-                  <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
-                </mesh>
-                {/* Alt bacak dizden yere dik inen */}
-                <mesh position={[0, -0.23, 0.28]} castShadow receiveShadow>
-                  <capsuleGeometry args={[0.082, 0.28, 6, 12]} />
-                  <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
-                </mesh>
-                {/* Ayakkabı zemine yakın */}
-                <group position={[0, -0.46, 0.32]}>
-                  <mesh geometry={geo.shoe} position={[0, 0.02, 0]} castShadow receiveShadow>
-                    <meshStandardMaterial color={shoeColor} roughness={0.45} metalness={0.08} />
-                  </mesh>
-                  <mesh geometry={geo.sole} position={[0, -0.05, 0]} castShadow receiveShadow>
-                    <meshStandardMaterial color="#FFFFFF" roughness={0.6} />
-                  </mesh>
-                </group>
-              </group>
-            ))}
-          </>
-        ) : (
-          <>
-            <group position={[-0.135, 0.72, 0]} rotation={[lLegRotX, 0, 0]}>
-              <mesh position={[0, -0.31, 0]} castShadow receiveShadow>
-                <capsuleGeometry args={[0.085, 0.42, 6, 12]} />
-                <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
+      {/* Ana İskelet Grubu (nefes/yürüyüş/oturuş/düşük yerçekimi zıplama) */}
+      <group position={[0, walkLift + sitDropY + extraJumpY, 0]}>
+        {/* GERÇEK 2-SEGMENT EKLEMLİ BACAKLAR (Kalça -> Uyluk -> Diz -> Alt Bacak -> Ayakkabı) */}
+        {[
+          { lx: -0.135, hipX: lLegRotX, kneeX: lKneeRotX },
+          { lx: 0.135, hipX: rLegRotX, kneeX: rKneeRotX }
+        ].map((leg, idx) => (
+          <group key={idx} position={[leg.lx, 0.72, 0]} rotation={[leg.hipX, 0, 0]}>
+            {/* Üst uyluk */}
+            <mesh position={[0, -0.16, 0]} castShadow receiveShadow>
+              <capsuleGeometry args={[0.088, 0.19, 6, 12]} />
+              <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={isRobot ? 0.45 : 0.05} />
+            </mesh>
+            {/* Diz eklemi pivotu */}
+            <group position={[0, -0.32, 0]} rotation={[leg.kneeX, 0, 0]}>
+              <mesh position={[0, 0, 0]} castShadow>
+                <sphereGeometry args={[0.078, 10, 10]} />
+                <meshStandardMaterial color={isRobot ? '#475569' : bottomColor} roughness={0.62} metalness={isRobot ? 0.6 : 0.06} />
               </mesh>
-              <group position={[0, -0.63, 0.04]}>
+              {/* Alt bacak */}
+              <mesh position={[0, -0.16, 0]} castShadow receiveShadow>
+                <capsuleGeometry args={[0.08, 0.18, 6, 12]} />
+                <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={isRobot ? 0.45 : 0.05} />
+              </mesh>
+              {/* Ayakkabı / Bot */}
+              <group position={[0, -0.31, 0.04]} rotation={[isSeatedPose ? 0.02 : 0, 0, 0]}>
                 <mesh geometry={geo.shoe} position={[0, 0.02, 0]} castShadow receiveShadow>
-                  <meshStandardMaterial color={shoeColor} roughness={0.45} metalness={0.08} />
+                  <meshStandardMaterial color={shoeColor} roughness={0.45} metalness={isRobot ? 0.5 : 0.08} />
                 </mesh>
                 <mesh geometry={geo.sole} position={[0, -0.05, 0]} castShadow receiveShadow>
-                  <meshStandardMaterial color="#FFFFFF" roughness={0.6} />
+                  <meshStandardMaterial color={isAlien ? glowColor : '#FFFFFF'} emissive={isAlien ? glowColor : '#000000'} emissiveIntensity={isAlien ? 0.35 : 0} roughness={0.55} />
                 </mesh>
               </group>
             </group>
-
-            {/* SAĞ BACAK & AYAKKABI */}
-            <group position={[0.135, 0.72, 0]} rotation={[rLegRotX, 0, 0]}>
-              <mesh position={[0, -0.31, 0]} castShadow receiveShadow>
-                <capsuleGeometry args={[0.085, 0.42, 6, 12]} />
-                <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={0.05} />
-              </mesh>
-              <group position={[0, -0.63, 0.04]}>
-                <mesh geometry={geo.shoe} position={[0, 0.02, 0]} castShadow receiveShadow>
-                  <meshStandardMaterial color={shoeColor} roughness={0.45} metalness={0.08} />
-                </mesh>
-                <mesh geometry={geo.sole} position={[0, -0.05, 0]} castShadow receiveShadow>
-                  <meshStandardMaterial color="#FFFFFF" roughness={0.6} />
-                </mesh>
-              </group>
-            </group>
-          </>
-        )}
+          </group>
+        ))}
 
         {/* BEL / KEMER HALKASI */}
         <mesh geometry={geo.pelvis} position={[0, 0.75, 0]} castShadow receiveShadow>
@@ -373,6 +430,22 @@ export const StylizedCharacter3D = ({
               <mesh position={[0.31, 0.54, 0]} scale={[1.2, 0.8, 1.15]} castShadow>
                 <sphereGeometry args={[0.125, 12, 10]} />
                 <meshStandardMaterial color="#64748B" metalness={0.82} roughness={0.28} />
+              </mesh>
+            </group>
+          ) : outfit === 'scholar_robe' ? (
+            <group>
+              {/* Bilge / Bilim / Tarih Cübbesi (flowing hem + parlak kuşak + yaka) */}
+              <mesh position={[0, -0.06, 0]} castShadow receiveShadow>
+                <cylinderGeometry args={[0.27, 0.37, 0.62, 16]} />
+                <meshStandardMaterial color={topColor} roughness={0.62} metalness={0.08} />
+              </mesh>
+              <mesh position={[0, 0.28, 0.145]} rotation={[0, 0, 0.48]} castShadow>
+                <boxGeometry args={[0.095, 0.62, 0.032]} />
+                <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={0.28} metalness={0.4} roughness={0.35} />
+              </mesh>
+              <mesh position={[0, 0.56, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.21, 0.042, 8, 20]} />
+                <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={0.35} metalness={0.55} roughness={0.28} />
               </mesh>
             </group>
           ) : outfit === 'robe_cape' ? (
@@ -600,71 +673,171 @@ export const StylizedCharacter3D = ({
             </group>
           ) : null}
 
+          {/* MODÜLER AKSESUARLAR (Satchel Çanta / Halo Yaka / Sinyal Küresi) */}
+          {accMap.satchel ? (
+            <group>
+              <mesh position={[0, 0.31, 0.15]} rotation={[0, 0, 0.68]} castShadow>
+                <boxGeometry args={[0.055, 0.68, 0.03]} />
+                <meshStandardMaterial color="#78350F" roughness={0.78} />
+              </mesh>
+              <mesh position={[0.28, 0.02, 0.02]} castShadow>
+                <boxGeometry args={[0.16, 0.22, 0.20]} />
+                <meshStandardMaterial color="#92400E" roughness={0.72} />
+              </mesh>
+              <mesh position={[0.355, 0.04, 0.02]}>
+                <boxGeometry args={[0.02, 0.06, 0.06]} />
+                <meshStandardMaterial color="#FACC15" metalness={0.8} roughness={0.25} />
+              </mesh>
+            </group>
+          ) : null}
+          {accMap.haloCollar ? (
+            <mesh position={[0, 0.60, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.24, 0.022, 10, 28]} />
+              <meshStandardMaterial color={glowColor} emissive={glowColor} emissiveIntensity={1.6} />
+            </mesh>
+          ) : null}
+          {(accMap.beaconGlow || pose === 'send_beacon') ? (
+            <group position={pose === 'send_beacon' ? [0.36, 1.02, 0.26] : [0, 0.34, 0.18]}>
+              <mesh>
+                <sphereGeometry args={[pose === 'send_beacon' ? 0.085 : 0.055, 14, 14]} />
+                <meshStandardMaterial color={glowColor} emissive={glowColor} emissiveIntensity={2.0 + Math.sin(t * 7) * 0.55} />
+              </mesh>
+              <pointLight color={glowColor} intensity={pose === 'send_beacon' ? 2.2 : 0.9} distance={4.0} />
+            </group>
+          ) : null}
+
           {/* BOYUN & HEYKELSİ 3D KAFA */}
           <mesh position={[0, 0.66, 0]} castShadow>
             <cylinderGeometry args={[0.095, 0.11, 0.14, 14]} />
-            <meshStandardMaterial color={skinColor} roughness={0.55} />
+            <meshStandardMaterial color={skinColor} roughness={0.55} metalness={isRobot ? 0.5 : 0.02} />
           </mesh>
 
-          <group position={[0, 0.94 + breath * 0.5, 0]} rotation={[0, headTurnY + headIdle, 0]}>
+          <group position={[0, 0.94 + breath * 0.5, 0]} rotation={[headTiltX, headTurnY + headIdle, 0]}>
             {/* Yumuşak Köşeli Kafa */}
             <mesh geometry={geo.head} castShadow receiveShadow>
-              <meshStandardMaterial color={skinColor} roughness={0.52} metalness={0.02} />
+              <meshStandardMaterial color={skinColor} roughness={isRobot ? 0.26 : 0.52} metalness={isRobot ? 0.65 : 0.02} />
             </mesh>
 
-            {/* Kulaklar */}
-            <mesh position={[-0.29, -0.02, 0]} scale={[0.6, 1.0, 0.7]} castShadow>
-              <sphereGeometry args={[0.065, 10, 10]} />
-              <meshStandardMaterial color={skinColor} roughness={0.55} />
-            </mesh>
-            <mesh position={[0.29, -0.02, 0]} scale={[0.6, 1.0, 0.7]} castShadow>
-              <sphereGeometry args={[0.065, 10, 10]} />
-              <meshStandardMaterial color={skinColor} roughness={0.55} />
-            </mesh>
+            {/* Kulaklar / Uzaylı Yüzgeç Kulaklar */}
+            {accMap.earFins || isAlien ? (
+              <>
+                <mesh position={[-0.34, 0.02, -0.02]} rotation={[0.1, -0.25, 0.42]} scale={[0.45, 1.15, 0.6]} castShadow>
+                  <coneGeometry args={[0.09, 0.22, 10]} />
+                  <meshStandardMaterial color={glowColor} emissive={glowColor} emissiveIntensity={0.28} transparent opacity={0.92} roughness={0.35} />
+                </mesh>
+                <mesh position={[0.34, 0.02, -0.02]} rotation={[0.1, 0.25, -0.42]} scale={[0.45, 1.15, 0.6]} castShadow>
+                  <coneGeometry args={[0.09, 0.22, 10]} />
+                  <meshStandardMaterial color={glowColor} emissive={glowColor} emissiveIntensity={0.28} transparent opacity={0.92} roughness={0.35} />
+                </mesh>
+              </>
+            ) : (
+              <>
+                <mesh position={[-0.29, -0.02, 0]} scale={[0.6, 1.0, 0.7]} castShadow>
+                  <sphereGeometry args={[0.065, 10, 10]} />
+                  <meshStandardMaterial color={skinColor} roughness={0.55} metalness={isRobot ? 0.5 : 0} />
+                </mesh>
+                <mesh position={[0.29, -0.02, 0]} scale={[0.6, 1.0, 0.7]} castShadow>
+                  <sphereGeometry args={[0.065, 10, 10]} />
+                  <meshStandardMaterial color={skinColor} roughness={0.55} metalness={isRobot ? 0.5 : 0} />
+                </mesh>
+              </>
+            )}
 
-            {/* Tatlı 3D Burun + Yanak Allığı */}
+            {/* Parlayan Antenler (Uzaylı / Robot veya aksesuarlı karakter) */}
+            {(accMap.antennae || isAlien || isRobot) ? (
+              <>
+                {[-0.12, 0.12].map((ax, ai) => {
+                  const sway = Math.sin(t * 3.1 + ai * 1.4) * 0.08;
+                  return (
+                    <group key={`ant-${ai}`} position={[ax, 0.26, -0.02]} rotation={[sway, 0, ai === 0 ? 0.22 + sway * 0.5 : -0.22 - sway * 0.5]}>
+                      <mesh position={[0, 0.13, 0]}>
+                        <cylinderGeometry args={[0.012, 0.018, 0.26, 8]} />
+                        <meshStandardMaterial color={isRobot ? '#64748B' : skinColor} roughness={0.4} metalness={isRobot ? 0.8 : 0.08} />
+                      </mesh>
+                      <mesh position={[0, 0.28, 0]}>
+                        <sphereGeometry args={[0.042, 12, 12]} />
+                        <meshStandardMaterial color={glowColor} emissive={glowColor} emissiveIntensity={1.65 + Math.sin(t * 4.2 + ai) * 0.35} />
+                      </mesh>
+                    </group>
+                  );
+                })}
+              </>
+            ) : null}
+
+            {/* Tatlı 3D Burun + Yanak Allığı / Parlayan Çiller */}
             <mesh position={[0, -0.035, 0.245]}>
               <sphereGeometry args={[0.032, 10, 10]} />
               <meshStandardMaterial color={skinColor} roughness={0.48} />
             </mesh>
             <mesh position={[-0.14, -0.075, 0.228]} scale={[1.2, 0.65, 0.3]}>
               <sphereGeometry args={[0.042, 10, 10]} />
-              <meshStandardMaterial color="#F43F5E" transparent opacity={0.32} roughness={0.8} />
+              <meshStandardMaterial color={isAlien ? glowColor : '#F43F5E'} transparent opacity={isAlien ? 0.42 : 0.32} roughness={0.8} />
             </mesh>
             <mesh position={[0.14, -0.075, 0.228]} scale={[1.2, 0.65, 0.3]}>
               <sphereGeometry args={[0.042, 10, 10]} />
-              <meshStandardMaterial color="#F43F5E" transparent opacity={0.32} roughness={0.8} />
+              <meshStandardMaterial color={isAlien ? glowColor : '#F43F5E'} transparent opacity={isAlien ? 0.42 : 0.32} roughness={0.8} />
             </mesh>
+            {accMap.freckles ? (
+              <>
+                {[[-0.16, -0.04], [-0.11, -0.06], [0.16, -0.04], [0.11, -0.06]].map(([fx, fy], fi) => (
+                  <mesh key={`fr-${fi}`} position={[fx, fy, 0.242]}>
+                    <sphereGeometry args={[0.011, 8, 8]} />
+                    <meshStandardMaterial color={isAlien ? '#FEF08A' : '#B45309'} emissive={isAlien ? '#FEF08A' : '#000000'} emissiveIntensity={isAlien ? 0.9 : 0} />
+                  </mesh>
+                ))}
+              </>
+            ) : null}
 
-            {/* BÜYÜK PARLAK YARI-GERÇEKÇİ GÖZLER + YANSIMA IŞIKLARI */}
+            {/* BÜYÜK PARLAK YARI-GERÇEKÇİ GÖZLER + GÖZ TAKİBİ (lookOffset) + ÇİFT IŞIK YANSIMASI */}
             <group position={[-0.105, 0.045, 0.225]} scale={[1, eyeScaleY, 1]}>
               <mesh>
                 <sphereGeometry args={[0.056, 14, 14]} />
-                <meshStandardMaterial color="#FFFFFF" roughness={0.18} />
+                <meshStandardMaterial color={isRobot ? '#0F172A' : '#FFFFFF'} roughness={0.18} />
               </mesh>
-              <mesh position={[0, 0, 0.026]}>
+              <mesh position={[lookX, lookY, 0.026]}>
                 <sphereGeometry args={[0.038, 12, 12]} />
-                <meshStandardMaterial color="#111827" roughness={0.08} metalness={0.25} />
+                <meshStandardMaterial color={eyeIrisColor} emissive={isRobot ? glowColor : '#000000'} emissiveIntensity={isRobot ? 1.4 : 0} roughness={0.08} metalness={0.25} />
               </mesh>
-              <mesh position={[0.015, 0.016, 0.056]}>
+              <mesh position={[lookX + 0.015, lookY + 0.016, 0.056]}>
                 <sphereGeometry args={[0.012, 8, 8]} />
                 <meshBasicMaterial color="#FFFFFF" />
+              </mesh>
+              <mesh position={[lookX - 0.012, lookY - 0.014, 0.056]}>
+                <sphereGeometry args={[0.006, 8, 8]} />
+                <meshBasicMaterial color="#BAE6FD" />
               </mesh>
             </group>
             <group position={[0.105, 0.045, 0.225]} scale={[1, eyeScaleY, 1]}>
               <mesh>
                 <sphereGeometry args={[0.056, 14, 14]} />
-                <meshStandardMaterial color="#FFFFFF" roughness={0.18} />
+                <meshStandardMaterial color={isRobot ? '#0F172A' : '#FFFFFF'} roughness={0.18} />
               </mesh>
-              <mesh position={[0, 0, 0.026]}>
+              <mesh position={[lookX, lookY, 0.026]}>
                 <sphereGeometry args={[0.038, 12, 12]} />
-                <meshStandardMaterial color="#111827" roughness={0.08} metalness={0.25} />
+                <meshStandardMaterial color={eyeIrisColor} emissive={isRobot ? glowColor : '#000000'} emissiveIntensity={isRobot ? 1.4 : 0} roughness={0.08} metalness={0.25} />
               </mesh>
-              <mesh position={[0.015, 0.016, 0.056]}>
+              <mesh position={[lookX + 0.015, lookY + 0.016, 0.056]}>
                 <sphereGeometry args={[0.012, 8, 8]} />
                 <meshBasicMaterial color="#FFFFFF" />
               </mesh>
+              <mesh position={[lookX - 0.012, lookY - 0.014, 0.056]}>
+                <sphereGeometry args={[0.006, 8, 8]} />
+                <meshBasicMaterial color="#BAE6FD" />
+              </mesh>
             </group>
+            {accMap.monocle ? (
+              <group position={[0.108, 0.045, 0.262]}>
+                <mesh>
+                  <torusGeometry args={[0.072, 0.012, 8, 22]} />
+                  <meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} />
+                </mesh>
+                <mesh>
+                  <circleGeometry args={[0.068, 18]} />
+                  <meshStandardMaterial color="#BAE6FD" transparent opacity={0.22} roughness={0.08} metalness={0.5} />
+                </mesh>
+                <mesh position={[0.072, -0.10, 0]}><boxGeometry args={[0.008, 0.20, 0.008]} /><meshStandardMaterial color="#FACC15" metalness={0.9} /></mesh>
+              </group>
+            ) : null}
 
             {/* Kaşlar */}
             <mesh position={[-0.105, 0.135, 0.24]} rotation={[0, 0, eyeBrowRotL]}>

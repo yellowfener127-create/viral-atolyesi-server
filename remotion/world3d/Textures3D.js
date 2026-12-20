@@ -226,3 +226,234 @@ export function getScreenDisplayTexture({
   }
   return tex;
 }
+
+export function getHexCrystalFloorTexture(baseHex = '#0B1324', glowHex = 'rgba(45, 212, 191, 0.55)', repeatX = 3.5, repeatY = 3.5) {
+  const key = `hex_${baseHex}_${glowHex}_${repeatX}_${repeatY}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+  const c = makeCanvas(512, 512);
+  if (!c) return null;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 600; i++) {
+    ctx.fillStyle = i % 2 ? 'rgba(56,189,248,0.035)' : 'rgba(167,139,250,0.025)';
+    ctx.fillRect((i * 73) % 512, (i * 137) % 512, 3, 3);
+  }
+  const r = 46;
+  const dx = r * 1.5;
+  const dy = r * Math.sqrt(3);
+  ctx.strokeStyle = glowHex;
+  ctx.lineWidth = 2.6;
+  for (let row = -1; row < 8; row++) {
+    for (let col = -1; col < 9; col++) {
+      const cx = col * dx;
+      const cy = row * dy + (col % 2 === 0 ? 0 : dy * 0.5);
+      ctx.beginPath();
+      for (let s = 0; s < 6; s++) {
+        const a = (Math.PI / 3) * s;
+        const px = cx + Math.cos(a) * (r - 2);
+        const py = cy + Math.sin(a) * (r - 2);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+      grad.addColorStop(0, (row + col) % 3 === 0 ? '#16243D' : '#111C33');
+      grad.addColorStop(1, '#0A1221');
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  return finalizeTexture(c, key, repeatX, repeatY);
+}
+
+export function getNebulaSkyTexture(topHex = '#07061A', midHex = '#2B1554', botHex = '#091B2C') {
+  const key = `nebula_${topHex}_${midHex}_${botHex}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+  const c = makeCanvas(1024, 512);
+  if (!c) return null;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0.0, topHex);
+  g.addColorStop(0.32, '#170E3A');
+  g.addColorStop(0.58, midHex);
+  g.addColorStop(0.78, '#164E63');
+  g.addColorStop(1.0, botHex);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 512);
+  const clouds = [
+    { x: 260, y: 185, r: 220, col: 'rgba(192, 132, 252, 0.24)' },
+    { x: 640, y: 165, r: 240, col: 'rgba(45, 212, 191, 0.20)' },
+    { x: 510, y: 260, r: 280, col: 'rgba(232, 121, 249, 0.16)' },
+    { x: 840, y: 220, r: 210, col: 'rgba(96, 165, 250, 0.18)' },
+    { x: 140, y: 250, r: 190, col: 'rgba(56, 189, 248, 0.16)' }
+  ];
+  clouds.forEach((cl) => {
+    const cg = ctx.createRadialGradient(cl.x, cl.y, 10, cl.x, cl.y, cl.r);
+    cg.addColorStop(0, cl.col);
+    cg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = cg;
+    ctx.fillRect(0, 0, 1024, 512);
+  });
+  let seed = 1337;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 650; i++) {
+    const sx = rnd() * 1024;
+    const sy = rnd() * 390;
+    const sr = rnd() < 0.08 ? 2.1 : (rnd() < 0.3 ? 1.3 : 0.8);
+    const alpha = 0.4 + rnd() * 0.6;
+    ctx.fillStyle = rnd() < 0.2 ? `rgba(165, 243, 252, ${alpha})` : (rnd() < 0.35 ? `rgba(253, 230, 138, ${alpha})` : `rgba(255,255,255,${alpha})`);
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = finalizeTexture(c, key, 1, 1);
+  if (tex) {
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  return tex;
+}
+
+export function getEarthDetailedTexture() {
+  const key = 'earth_detailed_v1';
+  if (textureCache.has(key)) return textureCache.get(key);
+  const c = makeCanvas(512, 256);
+  if (!c) return null;
+  const ctx = c.getContext('2d');
+  const og = ctx.createLinearGradient(0, 0, 0, 256);
+  og.addColorStop(0, '#0284C7');
+  og.addColorStop(0.5, '#0369A1');
+  og.addColorStop(1, '#075985');
+  ctx.fillStyle = og;
+  ctx.fillRect(0, 0, 512, 256);
+  ctx.fillStyle = '#10B981';
+  const blobs = [
+    [118, 86, 42, 34, -0.25], [148, 128, 18, 22, 0.3], [160, 166, 26, 42, 0.2],
+    [272, 78, 34, 20, 0.08], [278, 134, 34, 44, 0.05], [296, 178, 20, 22, -0.15],
+    [358, 82, 68, 36, 0.06], [386, 122, 32, 22, -0.2], [412, 168, 26, 16, 0.15]
+  ];
+  blobs.forEach(([x, y, rx, ry, rot]) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.12, -ry * 0.1, rx * 0.48, ry * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#10B981';
+    ctx.restore();
+  });
+  ctx.fillStyle = '#FDE047';
+  [[132, 82], [116, 94], [268, 76], [282, 78], [292, 122], [352, 88], [392, 96], [406, 86], [166, 152]].forEach(([cx, cy]) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.fillStyle = '#E0F2FE';
+  ctx.fillRect(0, 0, 512, 18);
+  ctx.fillRect(0, 238, 512, 18);
+  const tex = finalizeTexture(c, key, 1, 1);
+  if (tex) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  return tex;
+}
+
+export function getEarthCloudsTexture() {
+  const key = 'earth_clouds_v1';
+  if (textureCache.has(key)) return textureCache.get(key);
+  const c = makeCanvas(512, 256);
+  if (!c) return null;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 512, 256);
+  const bands = [
+    [60, 72, 62, 14], [190, 96, 74, 16], [340, 68, 68, 13], [440, 118, 58, 14],
+    [110, 156, 78, 16], [260, 142, 66, 15], [390, 178, 72, 14], [160, 204, 62, 12]
+  ];
+  bands.forEach(([x, y, rx, ry]) => {
+    const cg = ctx.createRadialGradient(x, y, 4, x, y, rx);
+    cg.addColorStop(0, 'rgba(255,255,255,0.72)');
+    cg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  const tex = finalizeTexture(c, key, 1, 1);
+  if (tex) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  return tex;
+}
+
+export function getAlienScrollTexture(title = 'STAR CHART') {
+  const key = `scroll_${title}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+  const c = makeCanvas(512, 256);
+  if (!c) return null;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0B172A';
+  ctx.fillRect(0, 0, 512, 256);
+  ctx.strokeStyle = 'rgba(94,234,212,0.7)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(12, 12, 488, 232);
+  ctx.strokeStyle = 'rgba(56,189,248,0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(256, 138, 68, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(256, 138, 42, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#5EEAD4';
+  ctx.font = '800 22px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(String(title).slice(0, 24).toUpperCase(), 256, 46);
+  ctx.fillStyle = '#FDE047';
+  [[256, 138], [218, 118], [296, 152], [242, 174], [308, 108]].forEach(([px, py]) => {
+    ctx.beginPath();
+    ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  const tex = finalizeTexture(c, key, 1, 1);
+  if (tex) {
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  return tex;
+}
+
+export function getCarvedObsidianTexture() {
+  const key = 'carved_obsidian_v1';
+  if (textureCache.has(key)) return textureCache.get(key);
+  const c = makeCanvas(512, 512);
+  if (!c) return null;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 512; y += 64) {
+    ctx.strokeStyle = 'rgba(56,189,248,0.18)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+    for (let x = (y % 128 === 0 ? 0 : 64); x < 512; x += 128) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + 64);
+      ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = 'rgba(250,204,21,0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(24, 24, 464, 464);
+  return finalizeTexture(c, key, 2, 2);
+}

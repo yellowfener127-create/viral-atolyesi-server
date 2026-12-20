@@ -958,6 +958,7 @@ async function produceRecipe(opts, config, deps) {
   const joined = path.join(dir, 'joined.mp4');
   let renderedFullStoryboard = false;
   let directorSfxTrackPath = '';
+  let directorCinemaScorePath = '';
   if (isRemotionRender) {
     try {
       const effectiveNiche = String((opts && (opts.nicheId || opts.niche)) || (builtStoryboard && builtStoryboard.niche_id) || selected || '').trim().toLowerCase();
@@ -1005,11 +1006,13 @@ async function produceRecipe(opts, config, deps) {
           if (fs.existsSync(joined)) {
             renderedFullStoryboard = true;
             directorSfxTrackPath = w3dRes.sfxTrackPath || '';
+            directorCinemaScorePath = w3dRes.cinemaScorePath || '';
             appliedVariation.remotion_used = true;
             appliedVariation.render_mode = 'world3d_game_engine';
             appliedVariation.world3d_meta = {
               model: w3dRes.directorModel,
               sfxCount: w3dRes.sfxCount,
+              musicMood: w3dRes.musicMood || '',
               durationSec: w3dRes.durationSec,
               qaScore: w3dRes.qaScore,
               qaApproved: w3dRes.qaApproved,
@@ -1414,43 +1417,62 @@ async function produceRecipe(opts, config, deps) {
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
     '-c:a', 'copy', '-movflags', '+faststart', graded
   ]);
-  const music = deps.musicFileForMood(plan.music_mood);
-  const mixed = path.join(dir, 'mixed.mp4');
-  await deps.mixMusicBed(ffmpegBin, ffprobe, graded, music.file, mixed, { volume: config.music_bed_level });
-  let current = mixed;
-  if (directorSfxTrackPath && fs.existsSync(directorSfxTrackPath)) {
-    const withSfx = path.join(dir, 'mixed-director-sfx.mp4');
+  let current = graded;
+  if (directorCinemaScorePath && fs.existsSync(directorCinemaScorePath)) {
+    const withCinemaScore = path.join(dir, 'mixed-cinema-score.mp4');
     try {
       await ffmpeg(ffmpegBin, [
-        '-y', '-i', mixed, '-i', directorSfxTrackPath,
-        '-filter_complex', '[1:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=0.82[s];[0:a][s]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]',
+        '-y', '-i', graded, '-i', directorCinemaScorePath,
+        '-filter_complex', '[1:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=0.88[s];[0:a][s]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]',
         '-map', '0:v:0', '-map', '[a]',
         '-c:v', 'copy', '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '192k', '-movflags', '+faststart',
-        withSfx
+        withCinemaScore
       ]);
-      current = withSfx;
-      console.log('[belgesel] Zaman-senkron stüdyo SFX izi mikslendi');
+      current = withCinemaScore;
+      console.log('[belgesel] Stereo Sinema Müziği + Sidechain Ducking + SFX mikslendi');
     } catch (err) {
-      console.warn('[belgesel] director sfx miksajı atlandı');
+      console.warn('[belgesel] cinema score miksajı başarısız, standart müzik yedeğine dönülüyor...');
     }
-  } else if (reelCut && config.sfx === 'on') {
-    const sfxDir = path.join(__dirname, 'assets', 'sfx');
-    const sfxFile = fs.existsSync(sfxDir)
-      ? fs.readdirSync(sfxDir).filter((name) => /\.(wav|mp3|ogg|m4a)$/i.test(name)).map((name) => path.join(sfxDir, name))[0]
-      : '';
-    if (sfxFile) {
-      const withSfx = path.join(dir, 'mixed-sfx.mp4');
+  }
+  if (current === graded) {
+    const music = deps.musicFileForMood(plan.music_mood);
+    const mixed = path.join(dir, 'mixed.mp4');
+    await deps.mixMusicBed(ffmpegBin, ffprobe, graded, music.file, mixed, { volume: config.music_bed_level });
+    current = mixed;
+    if (directorSfxTrackPath && fs.existsSync(directorSfxTrackPath)) {
+      const withSfx = path.join(dir, 'mixed-director-sfx.mp4');
       try {
         await ffmpeg(ffmpegBin, [
-          '-y', '-i', mixed, '-i', sfxFile,
-          '-filter_complex', '[1:a]volume=0.126,adelay=1200|1200[s];[0:a][s]amix=inputs=2:duration=first:dropout_transition=0[a]',
+          '-y', '-i', mixed, '-i', directorSfxTrackPath,
+          '-filter_complex', '[1:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=0.82[s];[0:a][s]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]',
           '-map', '0:v:0', '-map', '[a]',
           '-c:v', 'copy', '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '192k', '-movflags', '+faststart',
           withSfx
         ]);
         current = withSfx;
+        console.log('[belgesel] Zaman-senkron stüdyo SFX izi mikslendi');
       } catch (err) {
-        console.warn('[belgesel] sfx atlandı');
+        console.warn('[belgesel] director sfx miksajı atlandı');
+      }
+    } else if (reelCut && config.sfx === 'on') {
+      const sfxDir = path.join(__dirname, 'assets', 'sfx');
+      const sfxFile = fs.existsSync(sfxDir)
+        ? fs.readdirSync(sfxDir).filter((name) => /\.(wav|mp3|ogg|m4a)$/i.test(name)).map((name) => path.join(sfxDir, name))[0]
+        : '';
+      if (sfxFile) {
+        const withSfx = path.join(dir, 'mixed-sfx.mp4');
+        try {
+          await ffmpeg(ffmpegBin, [
+            '-y', '-i', mixed, '-i', sfxFile,
+            '-filter_complex', '[1:a]volume=0.126,adelay=1200|1200[s];[0:a][s]amix=inputs=2:duration=first:dropout_transition=0[a]',
+            '-map', '0:v:0', '-map', '[a]',
+            '-c:v', 'copy', '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '192k', '-movflags', '+faststart',
+            withSfx
+          ]);
+          current = withSfx;
+        } catch (err) {
+          console.warn('[belgesel] sfx atlandı');
+        }
       }
     }
   }

@@ -21,7 +21,13 @@ function chunkWords3(words) {
   return chunks;
 }
 
-const Punchy3DCaptions = ({ words = [], localFrame = 0, fps = 30 }) => {
+const CAPTION_THEME_COLORS = {
+  mint: { active: '#5EEAD4', glow: 'rgba(94, 234, 212, 0.55)' },
+  gold: { active: '#FACC15', glow: 'rgba(250, 204, 21, 0.52)' },
+  cyan: { active: '#38BDF8', glow: 'rgba(56, 189, 248, 0.55)' }
+};
+
+const Punchy3DCaptions = ({ words = [], localFrame = 0, fps = 30, theme = 'gold' }) => {
   const t = localFrame / Math.max(1, fps);
   const chunks = chunkWords3(words);
   if (!chunks.length) return null;
@@ -31,18 +37,19 @@ const Punchy3DCaptions = ({ words = [], localFrame = 0, fps = 30 }) => {
     if (t >= chunks[c].start - 0.05) active = chunks[c];
   }
   if (!active) return null;
+  const pal = CAPTION_THEME_COLORS[String(theme || 'gold').toLowerCase()] || CAPTION_THEME_COLORS.gold;
 
   return (
     <div
       style={{
         position: 'absolute',
-        top: 1580,
-        left: 56,
-        right: 56,
+        top: 1568,
+        left: 52,
+        right: 52,
         display: 'flex',
         justifyContent: 'center',
         flexWrap: 'wrap',
-        gap: '12px 36px',
+        gap: '14px 32px',
         zIndex: 24,
         pointerEvents: 'none'
       }}
@@ -54,16 +61,20 @@ const Punchy3DCaptions = ({ words = [], localFrame = 0, fps = 30 }) => {
           <span
             key={`${w.word}-${idx}`}
             style={{
-              fontFamily: "'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif",
+              fontFamily: "'Segoe UI', 'Montserrat', 'Trebuchet MS', sans-serif",
               fontSize: 64,
               fontWeight: 900,
               lineHeight: 1.08,
+              letterSpacing: '0.02em',
+              textTransform: 'uppercase',
               padding: '0 6px',
-              color: lit ? '#FACC15' : '#FFFFFF',
-              WebkitTextStroke: '4.8px #0F172A',
+              color: lit ? pal.active : '#F8FAFC',
+              WebkitTextStroke: '4.5px #090D16',
               paintOrder: 'stroke fill',
-              textShadow: '0 8px 0 rgba(15, 23, 42, 0.96), 0 16px 28px rgba(0, 0, 0, 0.45)',
-              transform: isNow ? 'scale(1.04)' : 'scale(1)',
+              textShadow: lit
+                ? `0 0 22px ${pal.glow}, 0 8px 18px rgba(0, 0, 0, 0.72)`
+                : '0 7px 16px rgba(0, 0, 0, 0.78)',
+              transform: isNow ? 'scale(1.06) translateY(-4px)' : 'scale(1)',
               display: 'inline-block'
             }}
           >
@@ -212,6 +223,8 @@ export const World3DVideo = (props) => {
   const fps = (props && Number(props.fps)) || cfg.fps || 30;
   const channelLabel = (props && props.channelLabel) || 'SIGNAL LAB · 3D';
   const hostAccount = (props && props.hostAccount) || 'EPOCH';
+  const cinematicUi = (props && props.cinematicUi) || 'clean';
+  const captionTheme = (props && props.captionTheme) || 'gold';
   const castMap = (props && props.castMap) || {};
   const customBlueprints = (props && props.customBlueprints) || {};
   const scenes = (props && Array.isArray(props.scenes) && props.scenes.length)
@@ -275,7 +288,12 @@ export const World3DVideo = (props) => {
   ));
 
   const camSpec = activeScene.camera || {};
+  const sceneOverride = Boolean(activeScene.overrideLocks || camSpec.overrideLocks);
   const worldBounds = WORLD_BOUNDS_MAP[activeScene.worldId] || WORLD_BOUNDS_MAP.office_boardroom_3d;
+
+  // Sinematik sahne geçişleri: yumuşak 5 kare fade-dip (non-portal kesmelerde göz yormayan sinema kesmesi)
+  const isPortalEnter = camSpec.enterPortal === 'emerge_forward';
+  const cutFadeOpacity = (!isPortalEnter && localFrame < 5) ? ((1 - localFrame / 5) * 0.42) : 0;
 
   // Portal geçiş flaş parlaması (dive_* sonrası ilk 4 kare beyaz/mavi yumuşak parlama)
   let portalFlashOpacity = 0;
@@ -313,6 +331,7 @@ export const World3DVideo = (props) => {
           actorBounds={actorBounds}
           hasLargeProp={hasLargeProp}
           worldBounds={worldBounds}
+          overrideLocks={sceneOverride}
           localFrame={localFrame}
           durationFrames={durF}
           fps={fps}
@@ -352,6 +371,9 @@ export const World3DVideo = (props) => {
               heldItem={act.heldItem || 'none'}
               ageRole={act.ageRole || null}
               phoneText={act.phoneText || '+$5,000,000'}
+              species={act.species || (customChar && customChar.species) || null}
+              accessories={act.accessories || (customChar && customChar.accessories) || null}
+              lookOffset={act.lookOffset || [0, 0]}
             />
           );
         })}
@@ -375,6 +397,7 @@ export const World3DVideo = (props) => {
               rotationY={Number(rp.rotationY) || 0}
               animAction={rp.animAction || 'none'}
               placement={rp.placement || 'floating'}
+              renderStyle={rp.renderStyle || 'solid'}
               scale={Number(rp.scale) || 1.0}
               frame={localFrame}
               fps={fps}
@@ -383,6 +406,31 @@ export const World3DVideo = (props) => {
           );
         })}
       </ThreeCanvas>
+
+      {/* Yumuşak Sinema Vignette (derinlik & odak hissi) */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'radial-gradient(ellipse at 50% 44%, rgba(0,0,0,0) 54%, rgba(5,8,22,0.46) 100%)',
+          pointerEvents: 'none',
+          zIndex: 15
+        }}
+      />
+
+      {/* Yumuşak Sinema Sahne Kesme Dip Fade */}
+      {cutFadeOpacity > 0.01 ? (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundColor: '#050816',
+            opacity: cutFadeOpacity,
+            pointerEvents: 'none',
+            zIndex: 19
+          }}
+        />
+      ) : null}
 
       {/* Portal Dalış Geçiş Parlaması */}
       {portalFlashOpacity > 0.02 ? (
@@ -405,22 +453,23 @@ export const World3DVideo = (props) => {
             position: 'absolute',
             top: 44,
             left: 44,
-            padding: '9px 22px',
+            padding: cinematicUi === 'clean' ? '7px 18px' : '9px 22px',
             borderRadius: 999,
-            backgroundColor: 'rgba(15, 23, 42, 0.88)',
-            border: '3px solid #38BDF8',
-            boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
+            backgroundColor: cinematicUi === 'clean' ? 'rgba(9, 13, 22, 0.56)' : 'rgba(15, 23, 42, 0.88)',
+            border: cinematicUi === 'clean' ? '1.5px solid rgba(94, 234, 212, 0.48)' : '3px solid #38BDF8',
+            boxShadow: '0 6px 18px rgba(0, 0, 0, 0.35)',
+            backdropFilter: cinematicUi === 'clean' ? 'blur(6px)' : undefined,
             zIndex: 26
           }}
         >
-          <span style={{ fontFamily: "'Segoe UI', Arial, sans-serif", fontSize: 22, fontWeight: 900, letterSpacing: '0.06em', color: '#E0F2FE' }}>
+          <span style={{ fontFamily: "'Segoe UI', Arial, sans-serif", fontSize: cinematicUi === 'clean' ? 19 : 22, fontWeight: 800, letterSpacing: '0.09em', color: '#E0F2FE' }}>
             {channelLabel}
           </span>
         </div>
       ) : null}
 
-      {/* Opsiyonel Üst Şerit */}
-      {activeScene.topBanner ? (
+      {/* Opsiyonel Üst Şerit (Clean Cinema UI'da varsayılan gizli; forceBanner/overrideLocks veya classic modda görünür) */}
+      {(activeScene.topBanner && (cinematicUi !== 'clean' || activeScene.forceBanner === true || activeScene.overrideLocks === true)) ? (
         <div style={{ position: 'absolute', top: 112, left: 56, right: 56, display: 'flex', justifyContent: 'center', zIndex: 24, pointerEvents: 'none' }}>
           <div
             style={{
@@ -442,8 +491,8 @@ export const World3DVideo = (props) => {
         </div>
       ) : null}
 
-      {/* Kelime Senkronlu Altyazılar */}
-      <Punchy3DCaptions words={words} localFrame={localFrame} fps={fps} />
+      {/* Kelime Senkronlu Modern Sinema Altyazıları */}
+      <Punchy3DCaptions words={words} localFrame={localFrame} fps={fps} theme={activeScene.captionTheme || captionTheme} />
     </AbsoluteFill>
   );
 };

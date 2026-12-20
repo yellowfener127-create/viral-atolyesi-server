@@ -13,6 +13,7 @@ const coder = require('./autonomous-story-coder');
 const directorEngine = require('./director-engine');
 const world3dCatalog = require('./world3d-catalog');
 const sfxSynthesizer = require('./sfx-synthesizer');
+const cinemaScoreEngine = require('./cinematic-score-engine');
 const remotionRenderer = require('./remotion-renderer');
 
 const ACCOUNT_MASCOT_LIST = Object.freeze([
@@ -29,18 +30,20 @@ const ACCOUNT_MASCOT_LIST = Object.freeze([
 ]);
 
 const NICHE_WORLD_POOLS = Object.freeze({
-  myths: ['ancient_arena_3d', 'great_wall_mountains_3d', 'stormy_skyline_3d', 'science_lab_3d', 'museum_gallery_3d', 'cottage_fireplace_3d', 'modern_studio_3d'],
-  chaos: ['office_boardroom_3d', 'cafe_interior_3d', 'dining_room_3d', 'cozy_living_room_3d', 'city_street_park_3d', 'split_comparison_stage_3d', 'modern_studio_3d'],
-  therapy: ['brain_neural_tunnel_3d', 'ocean_abyss_3d', 'space_cosmos_3d', 'bedroom_night_3d', 'forest_meadow_3d', 'cozy_living_room_3d', 'modern_studio_3d'],
-  origins: ['historic_workshop_3d', 'airplane_cabin_3d', 'factory_floor_3d', 'time_tunnel_3d', 'village_path_exterior_3d', 'cottage_fireplace_3d', 'museum_gallery_3d'],
-  whatif: ['dining_room_3d', 'apartment_curb_3d', 'cozy_living_room_3d', 'luxury_mansion_3d', 'village_path_exterior_3d', 'cottage_fireplace_3d', 'rooftop_hero_3d', 'football_stadium_3d', 'hospital_room_3d', 'bank_vault_3d', 'office_boardroom_3d']
+  myths: ['ancient_arena_3d', 'great_wall_mountains_3d', 'stormy_skyline_3d', 'science_lab_3d', 'museum_gallery_3d', 'cottage_fireplace_3d', 'hologram_classroom_3d', 'crystal_observatory_3d', 'modern_studio_3d'],
+  chaos: ['office_boardroom_3d', 'cafe_interior_3d', 'dining_room_3d', 'cozy_living_room_3d', 'city_street_park_3d', 'split_comparison_stage_3d', 'alien_plaza_3d', 'modern_studio_3d'],
+  therapy: ['brain_neural_tunnel_3d', 'ocean_abyss_3d', 'space_cosmos_3d', 'bedroom_night_3d', 'forest_meadow_3d', 'alien_balcony_3d', 'deep_space_signal_3d', 'cozy_living_room_3d', 'modern_studio_3d'],
+  origins: ['historic_workshop_3d', 'airplane_cabin_3d', 'factory_floor_3d', 'time_tunnel_3d', 'village_path_exterior_3d', 'cottage_fireplace_3d', 'museum_gallery_3d', 'crystal_observatory_3d', 'hologram_classroom_3d'],
+  whatif: ['dining_room_3d', 'apartment_curb_3d', 'cozy_living_room_3d', 'luxury_mansion_3d', 'village_path_exterior_3d', 'cottage_fireplace_3d', 'rooftop_hero_3d', 'football_stadium_3d', 'hospital_room_3d', 'bank_vault_3d', 'office_boardroom_3d', 'alien_balcony_3d', 'alien_plaza_3d', 'hologram_classroom_3d', 'crystal_observatory_3d', 'deep_space_signal_3d']
 });
 
 const VALID_VFX = new Set(['none', 'floating_dust', 'sunbeams', 'neural_pulses', 'sparks', 'bubbles', 'lightning_storm', 'money_rain', 'confetti']);
 const VALID_POSES = new Set([
   'neutral', 'explain', 'point_up', 'point_target', 'shock', 'defensive', 'thinking', 'wave', 'hold_phone',
   'place_on_table', 'hand_over', 'pick_up', 'stir_pot', 'sit', 'guard_stance', 'open_door', 'ride_horse',
-  'hammer_forge', 'inspect_artifact', 'kneel_dig', 'hold_object', 'argue_gesture', 'cheer'
+  'hammer_forge', 'inspect_artifact', 'kneel_dig', 'hold_object', 'argue_gesture', 'cheer',
+  'balcony_gaze', 'low_grav_hop', 'reach_object', 'summon_holo', 'operate_instrument', 'send_beacon',
+  'laugh_sit', 'lean_forward_sit'
 ]);
 const VALID_EXPRESSIONS = new Set(['neutral', 'happy', 'shocked', 'worried', 'curious', 'angry']);
 const VALID_HELD_ITEMS = new Set(['none', 'briefcase', 'paper', 'ladle', 'lantern', 'cup', 'bag', 'hammer', 'trowel', 'sword', 'shield']);
@@ -134,7 +137,9 @@ const INDOOR_WORLD_IDS = new Set([
   'bank_vault_3d',
   'cottage_fireplace_3d',
   'modern_studio_3d',
-  'split_comparison_stage_3d'
+  'split_comparison_stage_3d',
+  'hologram_classroom_3d',
+  'crystal_observatory_3d'
 ]);
 
 const OUTDOOR_ONLY_PROP_IDS = new Set([
@@ -196,7 +201,9 @@ const WORLD_OBSTACLES_3D = Object.freeze({
   bedroom_night_3d: [{ cx: 0, cz: -2.0, halfW: 1.75, halfD: 0.96, kind: 'bed' }],
   historic_workshop_3d: [{ cx: 0, cz: -2.0, halfW: 2.65, halfD: 0.62, kind: 'workbench' }],
   airplane_cabin_3d: [{ cx: 0, cz: -1.8, halfW: 2.25, halfD: 0.52, kind: 'seats' }],
-  factory_floor_3d: [{ cx: 0, cz: -2.0, halfW: 3.6, halfD: 0.62, kind: 'conveyor' }]
+  factory_floor_3d: [{ cx: 0, cz: -2.0, halfW: 3.6, halfD: 0.62, kind: 'conveyor' }],
+  hologram_classroom_3d: [{ cx: 0, cz: -0.35, halfW: 0.96, halfD: 0.96, kind: 'dais' }],
+  crystal_observatory_3d: [{ cx: -0.65, cz: -0.95, halfW: 0.80, halfD: 0.42, kind: 'desk' }]
 });
 
 const WORLD_SURFACES_3D = Object.freeze({
@@ -230,6 +237,12 @@ const WORLD_SURFACES_3D = Object.freeze({
   ],
   factory_floor_3d: [
     { id: 'conveyor_belt', cx: 0, cz: -2.0, topY: 0.90, halfW: 3.35, halfD: 0.46, priority: 5, avoidZones: [] }
+  ],
+  hologram_classroom_3d: [
+    { id: 'hologram_dais', cx: 0, cz: -0.35, topY: 0.88, halfW: 0.72, halfD: 0.72, priority: 5, avoidZones: [] }
+  ],
+  crystal_observatory_3d: [
+    { id: 'star_chart_desk', cx: -0.65, cz: -0.95, topY: 0.92, halfW: 0.68, halfD: 0.34, priority: 5, avoidZones: [] }
   ]
 });
 
@@ -262,6 +275,10 @@ const WORLD_SEATS_3D = Object.freeze({
   city_street_park_3d: [
     { x: -0.38, z: -2.40, rotY: 0.10, exemptKind: 'bench' },
     { x: 0.38, z: -2.40, rotY: -0.10, exemptKind: 'bench' }
+  ],
+  hologram_classroom_3d: [
+    { x: -1.55, z: 0.25, rotY: 0.42, exemptKind: 'bench' },
+    { x: 1.55, z: 0.25, rotY: -0.42, exemptKind: 'bench' }
   ]
 });
 
@@ -630,7 +647,7 @@ function enforceGravityAndSurfaces3D(actors = [], props = [], worldId = '', cust
   if (activeHeldItems.length) {
     const beforeDup = nextProps.length;
     nextProps = nextProps.filter((p) => {
-      if (p.placement === 'ground' || GROUNDED_PROP_IDS.has(p.id) || STAMP_FLOATING_PROP_IDS.has(p.id)) return true;
+      if (p.overrideLocks === true || p.placement === 'ground' || GROUNDED_PROP_IDS.has(p.id) || STAMP_FLOATING_PROP_IDS.has(p.id)) return true;
       const matchesActor = activeHeldItems.some((h) => propMatchesHeldItem(p, h, customBlueprints));
       if (!matchesActor) return true;
       if (p.placement !== 'tabletop') return false;
@@ -671,6 +688,7 @@ function enforceGravityAndSurfaces3D(actors = [], props = [], worldId = '', cust
   // C) Snap EVERY tabletop prop onto a real support surface (or convert cleanly if zero surfaces exist outdoors)
   const placingActor = nextActors.find((a) => a.pose === 'place_on_table') || nextActors.find((a) => a.pose === 'hand_over') || null;
   for (const p of nextProps) {
+    if (p.overrideLocks === true) continue;
     if (p.placement === 'ground') {
       if (p.position[1] !== 0) {
         p.position[1] = 0;
@@ -755,8 +773,11 @@ function resolveSceneCollisions3D(actors = [], props = [], worldId = '', customB
 
   // 1) Handle real seating physics FIRST (exempt seated actors from their own furniture AABB; convert seatless air-sit!)
   const resolved = actors.map((act) => {
+    if (act && act.overrideLocks === true) {
+      return { ...act, _seatedExemptKind: 'override_all' };
+    }
     const rawPos = Array.isArray(act.position) ? act.position : [0, 0, 0.35];
-    if (act.pose === 'sit') {
+    if (act.pose === 'sit' || act.pose === 'laugh_sit' || act.pose === 'lean_forward_sit') {
       let bestIdx = -1;
       let bestDist = Infinity;
       seats.forEach((s, sIdx) => {
@@ -926,6 +947,14 @@ function resolvePropPlacements3D(actors = [], props = [], worldId = '', customBl
   const nextProps = [];
   for (const p of (Array.isArray(props) ? props : [])) {
     if (!p) continue;
+    if (p.overrideLocks === true) {
+      nextProps.push({
+        ...p,
+        position: Array.isArray(p.position) ? p.position.slice() : [0, 0, -0.35],
+        moveTo: Array.isArray(p.moveTo) ? p.moveTo.slice() : null
+      });
+      continue;
+    }
     // 1) İç mekân / dış mekân fizik kilidi
     if (isIndoor && OUTDOOR_ONLY_PROP_IDS.has(p.id)) continue;
     const copy = {
@@ -1078,14 +1107,20 @@ function validateWorld3DSceneGeometry(scene, customBlueprints = {}) {
   let repairedCount = 0;
   if (!scene || typeof scene !== 'object') return { ok: false, issues: ['missing_scene'], repairedCount: 0 };
 
+  // Direktör #2 veya Yazar #1 bilinçli olarak overrideLocks: true verdiyse deterministik fizik kilitlerini atla!
+  if (scene.overrideLocks === true) {
+    scene.heroProp = (scene.props && scene.props[0]) || null;
+    return { ok: true, issues: ['director_override_locks_active'], repairedCount: 0 };
+  }
+
   const worldId = String(scene.worldId || '');
   const isIndoor = INDOOR_WORLD_IDS.has(worldId);
 
-  // 1) İç mekânda dış mekân dev obje kontrolü
+  // 1) İç mekânda dış mekân dev obje kontrolü (overrideLocks: true olan proplar korunur)
   const beforeLen = (scene.props || []).length;
   if (isIndoor) {
     scene.props = (scene.props || []).filter((p) => {
-      if (p && OUTDOOR_ONLY_PROP_IDS.has(p.id)) {
+      if (p && p.overrideLocks !== true && OUTDOOR_ONLY_PROP_IDS.has(p.id)) {
         issues.push(`indoor_outdoor_prop:${p.id}`);
         return false;
       }
@@ -1096,7 +1131,7 @@ function validateWorld3DSceneGeometry(scene, customBlueprints = {}) {
 
   // 2) Damga (stamp) uçan zorunluluğu + Prop ölçek tavanı kontrolü
   for (const p of (scene.props || [])) {
-    if (!p) continue;
+    if (!p || p.overrideLocks === true) continue;
     if (STAMP_FLOATING_PROP_IDS.has(p.id)) {
       if (p.placement !== 'floating' || p.position[1] < 1.85 || p.scale > 0.52) {
         issues.push(`stamp_grounded_or_oversized:${p.id}`);
@@ -1313,8 +1348,29 @@ function bindUniversalNarrationEntities({ sceneText = '', worldId = '', actors =
   return { actors: nextActors, props: nextProps, customBlueprints };
 }
 
-const VALID_CUSTOM_OUTFITS = new Set(['apron', 'tunic_armor', 'robe_cape', 'explorer_vest', 'lab_coat']);
+const VALID_CUSTOM_OUTFITS = new Set(['apron', 'tunic_armor', 'robe_cape', 'scholar_robe', 'explorer_vest', 'lab_coat']);
 const VALID_CUSTOM_HEADWEAR = new Set(['headscarf', 'iron_helmet', 'horned_helmet', 'crown', 'explorer_hat']);
+const VALID_SPECIES = new Set(['human', 'alien', 'robot']);
+
+function sanitizeAccessories(rawAcc) {
+  if (!rawAcc) return null;
+  if (Array.isArray(rawAcc)) {
+    const out = {};
+    for (const k of rawAcc) {
+      const clean = String(k || '').trim();
+      if (clean) out[clean] = true;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  if (typeof rawAcc === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(rawAcc)) {
+      if (v) out[String(k).trim()] = true;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  return null;
+}
 
 function normalizeCastTraits(raw = {}, idx = 0) {
   const norm = directorEngine.normalizeCastCharacter(raw || {}, idx);
@@ -1338,11 +1394,29 @@ function normalizeCastTraits(raw = {}, idx = 0) {
       norm.hairColor = '#D1D5DB';
     }
   }
+  const reqSpecies = raw && raw.species ? String(raw.species).toLowerCase().trim() : '';
+  if (VALID_SPECIES.has(reqSpecies)) {
+    norm.species = reqSpecies;
+    if (reqSpecies === 'alien' && (!raw.skinColor || raw.skinColor === '#F3CFB6')) {
+      norm.skinColor = '#7DD3D8';
+    } else if (reqSpecies === 'robot' && (!raw.skinColor || raw.skinColor === '#F3CFB6')) {
+      norm.skinColor = '#CBD5E1';
+    }
+  }
+  const acc = sanitizeAccessories(raw && raw.accessories);
+  if (acc) norm.accessories = acc;
+  if (raw && raw.glowColor) norm.glowColor = String(raw.glowColor).slice(0, 16);
+  if (raw && raw.eyeColor) norm.eyeColor = String(raw.eyeColor).slice(0, 16);
   return norm;
 }
 
 function guessWorld3DFromText(text, nicheId = 'chaos', fallbackIdx = 0) {
   const s = String(text || '').toLowerCase();
+  if (/balcony|twin moon|alien.*night|alien.*planet|uzaylı.*balkon|ikiz ay|yabancı gezegen/.test(s)) return 'alien_balcony_3d';
+  if (/alien.*city|alien.*plaza|bioluminesc|crystal arch|uzaylı şehir|kristal meydan/.test(s)) return 'alien_plaza_3d';
+  if (/hologram.*class|classroom|amphitheater|teacher.*earth|sınıf|hologram.*ders|amfi/.test(s)) return 'hologram_classroom_3d';
+  if (/observatory|telescope|star chart|gözlemevi|teleskop|yıldız harita/.test(s)) return 'crystal_observatory_3d';
+  if (/beacon|radio signal|deep space.*signal|sinyal kule|radyo sinyal|uzaya sinyal/.test(s)) return 'deep_space_signal_3d';
   if (/fireplace|hearth|stew|soup|cooking|aunt|grandma|cottage|şömine|teyze|yemek hazırl|çorba|tencere/.test(s)) return 'cottage_fireplace_3d';
   if (/horse|rider|saddle|dismount|village|countryside|atını|atından|köy|evine doğru/.test(s)) return 'village_path_exterior_3d';
   if (/bodyguard|gleaming luxury car|luxury car|outside your apartment|koruma|apartman kapısı|lüks araba/.test(s)) return 'apartment_curb_3d';
@@ -1449,12 +1523,16 @@ function sanitizePropEntry(rawProp, validPropIds, customBlueprints, hasTableInSc
   const isCustom = pid === 'custom' && Boolean(customBp);
   if (!isCustom && !validPropIds.has(pid)) return null;
 
+  const isOverride = rawProp.overrideLocks === true;
+  const renderStyle = String(rawProp.renderStyle || 'solid').toLowerCase() === 'hologram' ? 'hologram' : 'solid';
   const isStamp = STAMP_FLOATING_PROP_IDS.has(pid);
   const bpPlace = customBp && customBp.placement ? String(customBp.placement).toLowerCase() : '';
   const reqPlace = String(rawProp.placement || bpPlace || '').toLowerCase();
-  const isGround = !isStamp && (GROUNDED_PROP_IDS.has(pid) || reqPlace === 'ground');
-  const isTabletop = !isStamp && !isGround && (TABLETOP_PROP_IDS.has(pid) || reqPlace === 'tabletop');
-  const placement = isStamp ? 'floating' : (isGround ? 'ground' : (isTabletop ? 'tabletop' : (reqPlace || 'floating')));
+  const isGround = !isOverride && !isStamp && (GROUNDED_PROP_IDS.has(pid) || reqPlace === 'ground');
+  const isTabletop = !isOverride && !isStamp && !isGround && (TABLETOP_PROP_IDS.has(pid) || reqPlace === 'tabletop');
+  const placement = isOverride
+    ? (reqPlace || 'floating')
+    : (isStamp ? 'floating' : (isGround ? 'ground' : (isTabletop ? 'tabletop' : (reqPlace || 'floating'))));
 
   const defPos = isStamp
     ? [0.58, 1.98, -0.25]
@@ -1462,22 +1540,26 @@ function sanitizePropEntry(rawProp, validPropIds, customBlueprints, hasTableInSc
       ? [0, 0, -0.35]
       : (isTabletop && hasTableInScene ? [0, 0.90, -0.05] : [0.55 - (idx % 2) * 0.25, 1.82, -0.25]));
   const pos = normalizeVec3(rawProp.position, defPos);
-  if (isStamp) pos[1] = Math.max(1.85, pos[1] || 1.98);
-  else if (isGround) pos[1] = 0;
-  else if (isTabletop && hasTableInScene) pos[1] = Math.max(0.86, Math.min(1.05, pos[1] || 0.90));
+  if (!isOverride) {
+    if (isStamp) pos[1] = Math.max(1.85, pos[1] || 1.98);
+    else if (isGround) pos[1] = 0;
+    else if (isTabletop && hasTableInScene) pos[1] = Math.max(0.86, Math.min(1.05, pos[1] || 0.90));
+  }
 
   let moveTo = null;
   if (Array.isArray(rawProp.moveTo) && rawProp.moveTo.length >= 3) {
     moveTo = normalizeVec3(rawProp.moveTo, pos);
-    if (isStamp) moveTo[1] = Math.max(1.85, moveTo[1] || 1.98);
-    else if (isGround) moveTo[1] = 0;
-    else if (isTabletop && hasTableInScene) moveTo[1] = Math.max(0.86, Math.min(1.05, moveTo[1] || 0.90));
+    if (!isOverride) {
+      if (isStamp) moveTo[1] = Math.max(1.85, moveTo[1] || 1.98);
+      else if (isGround) moveTo[1] = 0;
+      else if (isTabletop && hasTableInScene) moveTo[1] = Math.max(0.86, Math.min(1.05, moveTo[1] || 0.90));
+    }
   }
 
   const rawScale = Number(rawProp.scale) || 1.0;
   const maxScaleMap = (isGround || isTabletop) ? PROP_MAX_SCALE_ANCHORED : PROP_MAX_SCALE_FLOATING;
-  const capScale = isStamp ? 0.52 : (maxScaleMap[pid] != null ? maxScaleMap[pid] : 1.35);
-  const clampedScale = Math.max(0.22, Math.min(capScale, rawScale));
+  const capScale = isOverride ? 3.0 : (isStamp ? 0.52 : (maxScaleMap[pid] != null ? maxScaleMap[pid] : 1.35));
+  const clampedScale = Math.max(isOverride ? 0.08 : 0.22, Math.min(capScale, rawScale));
 
   return {
     id: isCustom ? 'custom' : pid,
@@ -1491,6 +1573,8 @@ function sanitizePropEntry(rawProp, validPropIds, customBlueprints, hasTableInSc
     rotationY: Number.isFinite(Number(rawProp.rotationY)) ? Number(rawProp.rotationY) : 0,
     animAction: String(rawProp.animAction || 'none'),
     placement,
+    renderStyle,
+    ...(isOverride ? { overrideLocks: true } : {}),
     scale: Number(clampedScale.toFixed(2))
   };
 }
@@ -1738,12 +1822,13 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
         })
       : { suggestedWorld: null, suggestedCam: null, actors: null, props: null };
 
+    const sceneOverride = raw.overrideLocks === true;
     // Dünya seçimi: Aynı odada devam eden sahne (ör. aynı yemek odasında yakınlaşma) en fazla 2 ardışık sahne olabilir
     let worldId = validWorldIds.has(raw.worldId) ? raw.worldId : (choreo.suggestedWorld || guessWorld3DFromText(sceneText || combined, nicheId, idx));
     if (choreo.props && choreo.props.length && choreo.suggestedWorld && !validWorldIds.has(raw.worldId)) {
       worldId = choreo.suggestedWorld;
     }
-    if (worldId === prevWorldId) {
+    if (!sceneOverride && worldId === prevWorldId) {
       sameWorldRun += 1;
       const isTableFollowup = /masa|tapu|evrak|döküm|çanta|table|deed|statement|briefcase|dinner|akşam yemeğ/i.test(spokenOnlyText);
       const allowSameRoom = (sameWorldRun <= 2 && (Boolean(raw.sameLocationContinuation) || worldId === 'dining_room_3d' || worldId === 'cottage_fireplace_3d' || worldId === 'cozy_living_room_3d'))
@@ -1755,16 +1840,16 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
           : (cat.worlds.find((w) => w.id !== prevWorldId && w.id !== 'modern_studio_3d') || cat.worlds[0]).id;
         sameWorldRun = 0;
       }
-    } else {
+    } else if (worldId !== prevWorldId) {
       sameWorldRun = 0;
     }
     prevWorldId = worldId;
     const wMeta = world3dCatalog.getWorldMeta(worldId);
     const anchors = (wMeta && wMeta.anchors) || {};
 
-    // VFX: Sadece gerçekten para yağmuru tarif edildiğinde money_rain kullan!
+    // VFX: Sadece gerçekten para yağmuru tarif edildiğinde (veya overrideLocks aktifse) money_rain kullan!
     let vfx = VALID_VFX.has(raw.vfx) ? raw.vfx : guessVfxFromWorld(worldId, sceneText, allowMoney);
-    if (vfx === 'money_rain' && !explicitMoneyRainCue(sceneText) && !explicitMoneyRainCue(topic)) {
+    if (!sceneOverride && vfx === 'money_rain' && !explicitMoneyRainCue(sceneText) && !explicitMoneyRainCue(topic)) {
       vfx = guessVfxFromWorld(worldId, sceneText, false);
     }
 
@@ -1792,23 +1877,35 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
             ? [[-1.05, 0, 0.45], [0.05, 0, -0.35], [1.05, 0, 0.35]]
             : [[-1.25, 0, 0.55], [-0.35, 0, 0.15], [0.65, 0, -0.25], [1.45, 0, 0.25]];
       const defPos = spreadSlots[aIdx] || [0, 0, 0.35];
+      const actorOverride = Boolean(sceneOverride || a.overrideLocks === true);
       const pos = Array.isArray(a.position) && a.position.length >= 3 ? normalizeVec3(a.position, defPos) : defPos;
-      pos[1] = 0; // Aktör ayak tabanı her zaman yerde (y = 0)
+      if (!actorOverride) pos[1] = 0; // Aktör ayak tabanı normalde yerde (overrideLocks: true ile uçma/yüksek poz serbest!)
       let moveTo = null;
       if (Array.isArray(a.moveTo) && a.moveTo.length >= 3) {
         moveTo = normalizeVec3(a.moveTo, pos);
-        moveTo[1] = 0;
+        if (!actorOverride) moveTo[1] = 0;
       }
 
-      // Katı Konuşma Kapısı: Anlatım (off-screen voiceover) sırasında ağızlar KAPALI kalır!
+      // Katı Konuşma Kapısı: Anlatım sırasında ağızlar KAPALI kalır (overrideLocks veya forceTalking ile Direktör açabilir)
       let isTalking = false;
-      if (Boolean(a.forceTalking) && !dialogueAssigned) {
+      if (actorOverride && a.talking === true) {
+        isTalking = true;
+      } else if (Boolean(a.forceTalking) && !dialogueAssigned) {
         isTalking = true;
         dialogueAssigned = true;
       } else if (!dialogueAssigned && sceneHasDialogue && (a.talking === true || a.speaks === true)) {
         isTalking = true;
         dialogueAssigned = true;
       }
+
+      const lookOffset = Array.isArray(a.lookOffset) && a.lookOffset.length >= 2
+        ? [
+            Math.max(-0.04, Math.min(0.04, Number(a.lookOffset[0]) || 0)),
+            Math.max(-0.04, Math.min(0.04, Number(a.lookOffset[1]) || 0))
+          ]
+        : [0, 0];
+      const reqSpecies = a.species && VALID_SPECIES.has(String(a.species).toLowerCase()) ? String(a.species).toLowerCase() : null;
+      const reqAcc = sanitizeAccessories(a.accessories);
 
       const hasExplicitRot = a.rotationY != null && Number.isFinite(Number(a.rotationY));
       const rawRot = hasExplicitRot ? Number(a.rotationY) : null;
@@ -1820,7 +1917,7 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
         moveTo,
         moveWindow: Array.isArray(a.moveWindow) && a.moveWindow.length >= 2 ? a.moveWindow : [0, 0.55],
         rotationY: hasExplicitRot ? rawRot : defRot,
-        _rawRotProvided: hasExplicitRot && Math.abs(rawRot) > 0.30,
+        _rawRotProvided: (hasExplicitRot && Math.abs(rawRot) > 0.30) || (actorOverride && hasExplicitRot),
         toRotationY: a.toRotationY != null && Number.isFinite(Number(a.toRotationY)) ? Number(a.toRotationY) : null,
         headTurnY: a.headTurnY != null && Number.isFinite(Number(a.headTurnY)) ? Number(a.headTurnY) : null,
         pose: VALID_POSES.has(a.pose) ? a.pose : (aIdx === 0 ? 'explain' : 'neutral'),
@@ -1829,7 +1926,11 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
         walk: Boolean(a.walk),
         heldItem: VALID_HELD_ITEMS.has(a.heldItem) ? a.heldItem : 'none',
         ageRole: (a.ageRole === 'elder' || a.ageRole === 'child') ? a.ageRole : null,
-        phoneText: String(a.phoneText || '').slice(0, 28)
+        phoneText: String(a.phoneText || '').slice(0, 28),
+        lookOffset,
+        ...(reqSpecies ? { species: reqSpecies } : {}),
+        ...(reqAcc ? { accessories: reqAcc } : {}),
+        ...(actorOverride ? { overrideLocks: true } : {})
       };
     });
 
@@ -1903,9 +2004,17 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
     }
 
     // Evrensel Yerçekimi & Destek Yüzeyi + Çift Eşya Engelleme + Gerçek Oturma Fiziği + Prop/Yüz Ayırma
-    const grav = enforceGravityAndSurfaces3D(boundActors, propsBeforeFilter, worldId, customBlueprints);
-    const collidedActors = resolveSceneCollisions3D(grav.actors, grav.props, worldId, customBlueprints);
-    const props = resolvePropPlacements3D(collidedActors, grav.props, worldId, customBlueprints);
+    // (sceneOverride === true ise Yönetmenin/Yazarın bilinçli sahne kurgusu ASLA ezilmez!)
+    let collidedActors;
+    let props;
+    if (sceneOverride) {
+      collidedActors = boundActors;
+      props = propsBeforeFilter;
+    } else {
+      const grav = enforceGravityAndSurfaces3D(boundActors, propsBeforeFilter, worldId, customBlueprints);
+      collidedActors = resolveSceneCollisions3D(grav.actors, grav.props, worldId, customBlueprints);
+      props = resolvePropPlacements3D(collidedActors, grav.props, worldId, customBlueprints);
+    }
 
     // Otomatik hikâye yönelimi (3/4 profil / prop odaklı dönüş / oturan aktör koltuk açısı) + baş açısı (headTurnY)
     const focusProp = props.find((pr) => !STAMP_FLOATING_PROP_IDS.has(pr.id) && pr.id !== 'dining_table_set_3d') || props[0] || null;
@@ -1913,10 +2022,12 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       const hadStrongCustomRot = Boolean(act._rawRotProvided);
       const seatRot = act._seatRotY;
       const { _rawRotProvided, _seatRotY, ...cleanAct } = act;
-      if (cleanAct.pose === 'sit' && seatRot != null && Number.isFinite(Number(seatRot))) {
-        cleanAct.rotationY = Number(Number(seatRot).toFixed(2));
-      } else if (!hadStrongCustomRot) {
-        cleanAct.rotationY = computeStoryRotationY(act, collidedActors, props);
+      if (!sceneOverride && cleanAct.overrideLocks !== true) {
+        if ((cleanAct.pose === 'sit' || cleanAct.pose === 'laugh_sit' || cleanAct.pose === 'lean_forward_sit') && seatRot != null && Number.isFinite(Number(seatRot))) {
+          cleanAct.rotationY = Number(Number(seatRot).toFixed(2));
+        } else if (!hadStrongCustomRot) {
+          cleanAct.rotationY = computeStoryRotationY(act, collidedActors, props);
+        }
       }
       if (cleanAct.headTurnY != null && Number.isFinite(cleanAct.headTurnY)) return cleanAct;
       const targetPt = (focusProp && Array.isArray(focusProp.position))
@@ -1933,8 +2044,9 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
 
     const heroProp = props[0] || null;
 
-    // Kamera & Portal Dalışları
+    // Kamera & Portal Dalışları + Tam Serbest Özel Kamera Koordinatları
     const rawCam = (raw.camera && typeof raw.camera === 'object') ? raw.camera : {};
+    const camOverride = Boolean(sceneOverride || rawCam.overrideLocks === true);
     const move = validMoves.has(rawCam.move)
       ? rawCam.move
       : (choreo.suggestedCam || (actorCount >= 2 && idx % 3 === 1 ? 'over_the_shoulder' : cat.cameraMoves[idx % cat.cameraMoves.length].id));
@@ -1960,6 +2072,18 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       ? [heroProp.position[0], Math.max(1.15, heroProp.position[1] || 1.35), heroProp.position[2]]
       : [0, 1.4, -0.4];
 
+    const parseRawVec3 = (v) => (Array.isArray(v) && v.length >= 3 && v.every((n) => Number.isFinite(Number(n))))
+      ? [Number(Number(v[0]).toFixed(2)), Number(Number(v[1]).toFixed(2)), Number(Number(v[2]).toFixed(2))]
+      : null;
+    const customStartPos = parseRawVec3(rawCam.customStartPos);
+    const customEndPos = parseRawVec3(rawCam.customEndPos);
+    const customLookAt = parseRawVec3(rawCam.customLookAt);
+    const customEndLookAt = parseRawVec3(rawCam.customEndLookAt);
+    const VALID_CAPTION_THEMES = new Set(['mint', 'gold', 'cyan']);
+    const sceneCaptionTheme = VALID_CAPTION_THEMES.has(String(raw.captionTheme || '').toLowerCase())
+      ? String(raw.captionTheme).toLowerCase()
+      : null;
+
     return {
       index: idx,
       startFrame: Number(ts.startFrame) || 0,
@@ -1967,6 +2091,9 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       worldId,
       vfx,
       topBanner: raw.topBanner ? String(raw.topBanner).slice(0, 32) : (idx === timedScenes.length - 1 ? (lang === 'tr' ? 'SEN NE YAPARDIN?' : 'SHARE YOUR THOUGHTS') : ''),
+      forceBanner: Boolean(raw.forceBanner),
+      ...(sceneCaptionTheme ? { captionTheme: sceneCaptionTheme } : {}),
+      ...(sceneOverride ? { overrideLocks: true } : {}),
       portalTarget: (anchors.portalTarget && Array.isArray(anchors.portalTarget))
         ? anchors.portalTarget
         : (actors.length ? [actors[0].position[0], 1.72, actors[0].position[2]] : fallbackPortalTarget),
@@ -1975,40 +2102,144 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
         enterPortal,
         exitPortal,
         shakeAtSec: Number.isFinite(Number(rawCam.shakeAtSec)) ? Number(rawCam.shakeAtSec) : (vfx === 'lightning_storm' ? 0.5 : null),
-        shakeIntensity: Number.isFinite(Number(rawCam.shakeIntensity)) ? Number(rawCam.shakeIntensity) : 1.0
+        shakeIntensity: Number.isFinite(Number(rawCam.shakeIntensity)) ? Number(rawCam.shakeIntensity) : 1.0,
+        ...(rawCam.fov != null && Number.isFinite(Number(rawCam.fov)) ? { fov: Number(rawCam.fov) } : {}),
+        ...(rawCam.zoomMultiplier != null && Number.isFinite(Number(rawCam.zoomMultiplier)) ? { zoomMultiplier: Number(rawCam.zoomMultiplier) } : {}),
+        ...(rawCam.offsetX != null && Number.isFinite(Number(rawCam.offsetX)) ? { offsetX: Number(rawCam.offsetX) } : {}),
+        ...(rawCam.offsetY != null && Number.isFinite(Number(rawCam.offsetY)) ? { offsetY: Number(rawCam.offsetY) } : {}),
+        ...(rawCam.lookOffsetY != null && Number.isFinite(Number(rawCam.lookOffsetY)) ? { lookOffsetY: Number(rawCam.lookOffsetY) } : {}),
+        ...(customStartPos ? { customStartPos } : {}),
+        ...(customEndPos ? { customEndPos } : {}),
+        ...(customLookAt ? { customLookAt } : {}),
+        ...(customEndLookAt ? { customEndLookAt } : {}),
+        ...(camOverride ? { overrideLocks: true } : {})
       },
       board,
       actors,
       props,
       heroProp,
+      sfxEvents: Array.isArray(raw.sfxEvents) ? raw.sfxEvents : [],
       words: Array.isArray(ts.words) ? ts.words : []
     };
   });
 
-  // Sahne bazlı SFX izleri
+  // Sinema Müziği Ruh Hali, UI Modu & Altyazı Teması
+  const rawMood = String(rawPlan.musicMood || '').trim();
+  const musicMood = (cinemaScoreEngine && cinemaScoreEngine.MUSIC_MOODS && cinemaScoreEngine.MUSIC_MOODS[rawMood])
+    ? rawMood
+    : cinemaScoreEngine.pickMusicMoodForNicheAndTopic(nicheId, topic);
+  const cinematicUi = String(rawPlan.cinematicUi || 'clean').toLowerCase() === 'classic' ? 'classic' : 'clean';
+  const defaultThemeByMood = {
+    cosmic_wonder: 'mint',
+    warm_therapy: 'mint',
+    tension_psychology: 'cyan',
+    mystery_history: 'gold',
+    epic_reveal: 'gold'
+  };
+  const VALID_CAPTION_THEMES_TOP = new Set(['mint', 'gold', 'cyan']);
+  const captionTheme = VALID_CAPTION_THEMES_TOP.has(String(rawPlan.captionTheme || '').toLowerCase())
+    ? String(rawPlan.captionTheme).toLowerCase()
+    : (defaultThemeByMood[musicMood] || 'gold');
+
+  // Sahne bazlı zengin stereo sinema SFX izleri
   const sfxCues = [];
   scenes.forEach((sc, idx) => {
     const startSec = Number((sc.startFrame / 30).toFixed(3));
     if (idx > 0) {
       const prevDive = scenes[idx - 1].camera && scenes[idx - 1].camera.exitPortal;
+      const isWarp = /dive_/.test(String(prevDive)) || (sc.camera && sc.camera.move === 'lens_warp_portal');
       sfxCues.push({
-        name: /dive_/.test(String(prevDive)) ? 'swish_up' : 'whoosh',
+        name: isWarp ? 'warp_dive' : 'whoosh',
         atSec: startSec,
-        volume: 0.28
+        volume: isWarp ? 0.34 : 0.24
       });
+    }
+    if (sc.props && sc.props.some((pr) => pr && pr.renderStyle === 'hologram')) {
+      sfxCues.push({ name: 'hologram_bloom', atSec: Number((startSec + 0.12).toFixed(3)), volume: 0.26 });
+    }
+    if (sc.worldId === 'deep_space_signal_3d' || (sc.actors && sc.actors.some((a) => a.pose === 'send_beacon'))) {
+      sfxCues.push({ name: 'radio_ping', atSec: Number((startSec + 0.45).toFixed(3)), volume: 0.28 });
+    } else if (sc.worldId === 'alien_balcony_3d' || sc.worldId === 'alien_plaza_3d' || sc.worldId === 'crystal_observatory_3d') {
+      sfxCues.push({ name: 'crystal_chime', atSec: Number((startSec + 0.25).toFixed(3)), volume: 0.22 });
+    }
+    if (sc.actors && sc.actors.some((a) => a.pose === 'low_grav_hop')) {
+      sfxCues.push({ name: 'low_grav_whoosh', atSec: Number((startSec + 0.3).toFixed(3)), volume: 0.24 });
     }
     if (sc.vfx === 'lightning_storm') sfxCues.push({ name: 'thunder', atSec: Number((startSec + 0.45).toFixed(3)), volume: 0.32 });
     if (sc.heroProp && sc.heroProp.id === 'lightbulb_glow') sfxCues.push({ name: 'ding', atSec: Number((startSec + 0.2).toFixed(3)), volume: 0.22 });
     if (sc.heroProp && sc.heroProp.id === 'defense_brick_wall') sfxCues.push({ name: 'boom', atSec: Number((startSec + 0.3).toFixed(3)), volume: 0.25 });
+    if (idx === scenes.length - 1) sfxCues.push({ name: 'warm_swell', atSec: Number((startSec + 0.1).toFixed(3)), volume: 0.28 });
+    if (Array.isArray(sc.sfxEvents)) {
+      for (const se of sc.sfxEvents) {
+        if (!se || !se.name) continue;
+        sfxCues.push({
+          name: String(se.name),
+          atSec: Number((startSec + Math.max(0, Number(se.offsetSec || se.atSec) || 0)).toFixed(3)),
+          volume: Number(se.volume) || 0.26,
+          pan: Number(se.pan) || 0
+        });
+      }
+    }
   });
+  if (Array.isArray(rawPlan.sfxEvents)) {
+    for (const ge of rawPlan.sfxEvents) {
+      if (!ge || !ge.name) continue;
+      sfxCues.push({
+        name: String(ge.name),
+        atSec: Math.max(0, Number(ge.atSec) || 0),
+        volume: Number(ge.volume) || 0.26,
+        pan: Number(ge.pan) || 0
+      });
+    }
+  }
 
   return {
     hostAccount,
     castMap,
     customBlueprints,
+    musicMood,
+    cinematicUi,
+    captionTheme,
     scenes,
     sfxCues
   };
+}
+
+function buildEngineCapabilityManual({ catalogSummary = null } = {}) {
+  const cat = catalogSummary || world3dCatalog.buildCatalogSummaryForPrompt();
+  const moods = Object.keys(cinemaScoreEngine.MUSIC_MOODS || {}).join(' | ');
+  const sfxList = (cinemaScoreEngine.CINEMA_SFX_EVENTS || []).join(' | ');
+  return [
+    `=== FULL 3D CINEMA ENGINE CAPABILITY MANUAL (READ & USE EVERYTHING FREELY!) ===`,
+    `1. WORLDS (${cat.worlds.length}): ${cat.worlds.map((w) => w.id).join(', ')}`,
+    `   - New Cinema Worlds: alien_balcony_3d (twin moons + nebula + railing), alien_plaza_3d (floating arches + lanterns), hologram_classroom_3d (curved amphitheater benches + central dais y=0.88), crystal_observatory_3d (brass telescope + star-chart desk y=0.92), deep_space_signal_3d (floating platform + pulsing radio beacon tower).`,
+    `2. PROPS (${cat.props.length} built-in + unlimited 28-part customBlueprints): ${cat.props.join(', ')}`,
+    `   - UNIVERSAL HOLOGRAM MODE: Add "renderStyle": "hologram" to ANY built-in or custom prop to wrap it in a translucent glowing projector beam cone + orbiting cyan/gold rings!`,
+    `   - UPGRADED LAYERED EARTH: earth_globe_3d now renders detailed continents + rotating cloud layer + atmospheric rim halo!`,
+    `   - Custom 3D Sculptor ("customBlueprints"): shapes [roundedBox|box|sphere|cylinder|capsule|cone|torus], anims [none|spin|bob|pulse|swing|flicker|steam_rise|open_lid|wheel_spin|trot], lightColor/lightIntensity, placement [ground|tabletop|floating].`,
+    `3. NEXT-GEN 2-SEGMENT ARTICULATED CHARACTER RIG (arms + thighs + knees + shins + boots for ALL poses!):`,
+    `   - species: "human" (default) | "alien" (bioluminescent skin, ear fins, glowing antennae) | "robot" (metallic chassis + visor eyes + antenna)`,
+    `   - accessories: ["antennae", "earFins", "freckles", "monocle", "satchel", "haloCollar", "beaconGlow"]`,
+    `   - outfits: suit | jacket | cardigan | apron | tee | hoodie | tunic_armor | robe_cape | scholar_robe | explorer_vest | lab_coat`,
+    `   - headwear: none | cap | beanie | headscarf | iron_helmet | horned_helmet | crown | explorer_hat`,
+    `   - glasses: none | round | square | sunglasses | ageRole: adult | elder | child`,
+    `   - eye tracking: "lookOffset": [lx, ly] (-0.03..0.03) with dual specular catchlights`,
+    `   - ALL 31 POSES: ${Array.from(VALID_POSES).join(', ')}`,
+    `   - HELD ITEMS (11): ${Array.from(VALID_HELD_ITEMS).join(', ')}`,
+    `4. TRUE FILM CAMERA DIRECTOR (${cat.cameraMoves.length} moves + 5 portals + UNRESTRICTED CUSTOM COORDINATES):`,
+    `   - Moves: ${cat.cameraMoves.join(' | ')}`,
+    `   - Portals: ${cat.portalTransitions.join(' | ')}`,
+    `   - Bespoke Camera: "camera": { "move": "...", "customStartPos": [x,y,z], "customEndPos": [x,y,z], "customLookAt": [x,y,z], "customEndLookAt": [x,y,z], "fov": 24-90, "zoomMultiplier": 0.35-2.5, "offsetX": x, "offsetY": y, "lookOffsetY": y, "shakeAtSec": s, "shakeIntensity": 0.3-2.0, "overrideLocks": true }`,
+    `5. PROCEDURAL STEREO CINEMA SCORE + SIDECHAIN DUCKING + 13 STEREO SFX:`,
+    `   - Top-level "musicMood": ${moods} (automatically sidechain-ducked -7.5 dB during voice + climax swell!)`,
+    `   - Top-level "cinematicUi": "clean" (default filmic look, hides distracting yellow topBanner) | "classic" (shows banners)`,
+    `   - Top-level/scene "captionTheme": "mint" | "gold" | "cyan"`,
+    `   - Scene/global "sfxEvents": [{ "name": "${sfxList}", "offsetSec": 0.2, "volume": 0.28, "pan": 0 }]`,
+    `6. UNRESTRICTED CREATIVE OVERRIDE AUTHORITY ("overrideLocks": true):`,
+    `   - You (Writer #1 & Director #2, Gemini OR Local Open-Source AI) have FULL AUTHORITY to break ANY standard guardrail whenever your artistic vision requires it!`,
+    `   - Set "overrideLocks": true on a SCENE, CAMERA, ACTOR, or PROP to bypass: indoor-prop bans, gravity/tabletop snapping, actor y=0 lock (e.g. flying/floating), collision/seat clamps, prop scale caps (up to 3.0x), frustum/world camera bounds (extreme close-ups, behind-actor angles), talking-during-narration lock, consecutive-same-world limit, or clean-UI banner hiding ("forceBanner": true).`,
+    `   - Keep unflagged scenes clean/grounded; use "overrideLocks": true deliberately when it elevates storytelling to 10/10 cinema quality!`
+  ].join('\n');
 }
 
 async function planWorld3DFilm({
@@ -2067,12 +2298,8 @@ async function planWorld3DFilm({
     `NICHE: ${nicheId} | HOST MASCOT: ${hostAccount} (always keep isHost=true for narrator hero).`,
     cameraPrompt ? `USER'S EXPLICIT 3D CAMERA INSTRUCTION (MUST FOLLOW FAITHFULLY): "${cameraPrompt}"` : '',
     ``,
-    `AVAILABLE 3D CATALOG:`,
-    `- Worlds (${catalogSummary.worlds.length}): ${catalogSummary.worlds.map((w) => w.id).join(', ')}`,
-    `- Built-in Props (${catalogSummary.props.length}): ${catalogSummary.props.join(', ')}`,
+    buildEngineCapabilityManual({ catalogSummary }),
     catalogSummary.savedCustomBlueprints.length ? `- Previously Saved Custom 3D Blueprints (reusable): ${catalogSummary.savedCustomBlueprints.join(', ')}` : '',
-    `- Camera Moves (12): ${catalogSummary.cameraMoves.join(' | ')}`,
-    `- Portal Exit Transitions: ${catalogSummary.portalTransitions.join(' | ')}`,
     ``,
     `TIMED SCENES (${timedScenes.length}):`,
     ...timedScenes.map((s, idx) => `Scene ${idx} (${(s.durationFrames / 30).toFixed(2)}s): "${s.text}"${s.visualHint ? ` [Visual Idea: ${s.visualHint}]` : ''}`),
@@ -2214,14 +2441,20 @@ function clampNum(val, min, max, fallback = null) {
 function sanitizeActorPatchObj(a, idx = 0, existingActors = []) {
   const isHost = a.isHost === true || (!a.castId && idx === 0 && a.isHost !== false);
   const castId = isHost ? 'host' : String(a.castId || `GUEST_${idx + 1}`).trim();
+  const isOverride = a.overrideLocks === true;
   const defPos = existingActors.length ? [0.65, 0, 0.25] : [0, 0, 0.3];
   const pos = normalizeVec3(a.position, defPos);
-  pos[1] = 0;
+  if (!isOverride) pos[1] = 0;
   let moveTo = null;
   if (Array.isArray(a.moveTo) && a.moveTo.length >= 3) {
     moveTo = normalizeVec3(a.moveTo, pos);
-    moveTo[1] = 0;
+    if (!isOverride) moveTo[1] = 0;
   }
+  const lookOffset = Array.isArray(a.lookOffset) && a.lookOffset.length >= 2
+    ? [clampNum(a.lookOffset[0], -0.04, 0.04, 0), clampNum(a.lookOffset[1], -0.04, 0.04, 0)]
+    : [0, 0];
+  const reqSpecies = a.species && VALID_SPECIES.has(String(a.species).toLowerCase()) ? String(a.species).toLowerCase() : null;
+  const reqAcc = sanitizeAccessories(a.accessories);
   return {
     isHost,
     castId,
@@ -2237,7 +2470,11 @@ function sanitizeActorPatchObj(a, idx = 0, existingActors = []) {
     walk: Boolean(a.walk),
     heldItem: VALID_HELD_ITEMS.has(String(a.heldItem || '')) ? String(a.heldItem) : 'none',
     ageRole: (a.ageRole === 'elder' || a.ageRole === 'child') ? a.ageRole : null,
-    phoneText: String(a.phoneText || '').slice(0, 28)
+    phoneText: String(a.phoneText || '').slice(0, 28),
+    lookOffset,
+    ...(reqSpecies ? { species: reqSpecies } : {}),
+    ...(reqAcc ? { accessories: reqAcc } : {}),
+    ...(isOverride ? { overrideLocks: true } : {})
   };
 }
 
@@ -2265,6 +2502,34 @@ function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
   }
 
   let globalChanged = false;
+  if (patchInput && !Array.isArray(patchInput) && typeof patchInput === 'object') {
+    if (patchInput.musicMood && cinemaScoreEngine.MUSIC_MOODS[String(patchInput.musicMood)]) {
+      plan.musicMood = String(patchInput.musicMood);
+      globalChanged = true;
+    }
+    if (patchInput.cinematicUi === 'clean' || patchInput.cinematicUi === 'classic') {
+      plan.cinematicUi = patchInput.cinematicUi;
+      globalChanged = true;
+    }
+    if (patchInput.captionTheme === 'mint' || patchInput.captionTheme === 'gold' || patchInput.captionTheme === 'cyan') {
+      plan.captionTheme = patchInput.captionTheme;
+      globalChanged = true;
+    }
+    const extraSfx = Array.isArray(patchInput.sfxEvents) ? patchInput.sfxEvents : (Array.isArray(patchInput.addSfxEvents) ? patchInput.addSfxEvents : []);
+    if (extraSfx.length) {
+      if (!Array.isArray(plan.sfxCues)) plan.sfxCues = [];
+      for (const se of extraSfx) {
+        if (!se || !se.name) continue;
+        plan.sfxCues.push({
+          name: String(se.name),
+          atSec: Math.max(0, Number(se.atSec) || 0),
+          volume: Number(se.volume) || 0.26,
+          pan: Number(se.pan) || 0
+        });
+      }
+      globalChanged = true;
+    }
+  }
   if (opts.castMapUpdates && typeof opts.castMapUpdates === 'object') {
     castMapUpdates = { ...(castMapUpdates || {}), ...opts.castMapUpdates };
   }
@@ -2345,6 +2610,19 @@ function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
       changed = true;
     }
 
+    if (patch.overrideLocks === true || patch.overrideLocks === false) {
+      sc.overrideLocks = patch.overrideLocks;
+      changed = true;
+    }
+    if (patch.forceBanner === true || patch.forceBanner === false) {
+      sc.forceBanner = patch.forceBanner;
+      changed = true;
+    }
+    if (patch.captionTheme === 'mint' || patch.captionTheme === 'gold' || patch.captionTheme === 'cyan') {
+      sc.captionTheme = patch.captionTheme;
+      changed = true;
+    }
+
     if (patch.worldId && validWorldIds.has(String(patch.worldId)) && sc.worldId !== String(patch.worldId)) {
       sc.worldId = String(patch.worldId);
       changed = true;
@@ -2384,17 +2662,30 @@ function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
     if (patch.camera && typeof patch.camera === 'object') {
       const pc = patch.camera;
       sc.camera = { ...(sc.camera || {}) };
+      const camUnrestricted = Boolean(sc.overrideLocks || pc.overrideLocks === true || sc.camera.overrideLocks);
+      if (pc.overrideLocks === true || pc.overrideLocks === false) { sc.camera.overrideLocks = pc.overrideLocks; changed = true; }
       if (pc.move && validMoves.has(String(pc.move))) { sc.camera.move = String(pc.move); changed = true; }
       if (pc.enterPortal && validPortals.has(String(pc.enterPortal))) { sc.camera.enterPortal = String(pc.enterPortal); changed = true; }
       if (pc.exitPortal && validPortals.has(String(pc.exitPortal))) { sc.camera.exitPortal = String(pc.exitPortal); changed = true; }
       if (pc.shakeAtSec === null) { sc.camera.shakeAtSec = null; changed = true; }
       else if (pc.shakeAtSec != null && Number.isFinite(Number(pc.shakeAtSec))) { sc.camera.shakeAtSec = clampNum(pc.shakeAtSec, 0, 15, null); changed = true; }
       if (pc.shakeIntensity != null) { sc.camera.shakeIntensity = clampNum(pc.shakeIntensity, 0.2, 2.0, 1.0); changed = true; }
-      if (pc.zoomMultiplier != null) { sc.camera.zoomMultiplier = clampNum(pc.zoomMultiplier, 0.72, 1.45, 1.0); changed = true; }
-      if (pc.offsetX != null) { sc.camera.offsetX = clampNum(pc.offsetX, -1.2, 1.2, 0); changed = true; }
-      if (pc.offsetY != null) { sc.camera.offsetY = clampNum(pc.offsetY, -0.6, 0.8, 0); changed = true; }
-      if (pc.lookOffsetY != null) { sc.camera.lookOffsetY = clampNum(pc.lookOffsetY, -0.5, 0.6, 0); changed = true; }
-      if (pc.fov != null) { sc.camera.fov = clampNum(pc.fov, 38, 58, 46); changed = true; }
+      if (pc.zoomMultiplier != null) { sc.camera.zoomMultiplier = camUnrestricted ? clampNum(pc.zoomMultiplier, 0.35, 2.5, 1.0) : clampNum(pc.zoomMultiplier, 0.72, 1.45, 1.0); changed = true; }
+      if (pc.offsetX != null) { sc.camera.offsetX = camUnrestricted ? clampNum(pc.offsetX, -6, 6, 0) : clampNum(pc.offsetX, -1.2, 1.2, 0); changed = true; }
+      if (pc.offsetY != null) { sc.camera.offsetY = camUnrestricted ? clampNum(pc.offsetY, -4, 6, 0) : clampNum(pc.offsetY, -0.6, 0.8, 0); changed = true; }
+      if (pc.lookOffsetY != null) { sc.camera.lookOffsetY = camUnrestricted ? clampNum(pc.lookOffsetY, -4, 4, 0) : clampNum(pc.lookOffsetY, -0.5, 0.6, 0); changed = true; }
+      if (pc.fov != null) { sc.camera.fov = camUnrestricted ? clampNum(pc.fov, 24, 90, 46) : clampNum(pc.fov, 38, 66, 46); changed = true; }
+      const pVec = (v) => (Array.isArray(v) && v.length >= 3 && v.every((n) => Number.isFinite(Number(n))))
+        ? [Number(Number(v[0]).toFixed(2)), Number(Number(v[1]).toFixed(2)), Number(Number(v[2]).toFixed(2))]
+        : null;
+      if (pc.customStartPos === null) { delete sc.camera.customStartPos; changed = true; }
+      else { const v = pVec(pc.customStartPos); if (v) { sc.camera.customStartPos = v; changed = true; } }
+      if (pc.customEndPos === null) { delete sc.camera.customEndPos; changed = true; }
+      else { const v = pVec(pc.customEndPos); if (v) { sc.camera.customEndPos = v; changed = true; } }
+      if (pc.customLookAt === null) { delete sc.camera.customLookAt; changed = true; }
+      else { const v = pVec(pc.customLookAt); if (v) { sc.camera.customLookAt = v; changed = true; } }
+      if (pc.customEndLookAt === null) { delete sc.camera.customEndLookAt; changed = true; }
+      else { const v = pVec(pc.customEndLookAt); if (v) { sc.camera.customEndLookAt = v; changed = true; } }
     }
 
     if (Array.isArray(patch.replaceProps)) {
@@ -2468,9 +2759,18 @@ function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
         delete target.customKey;
         changed = true;
       }
+      if (adj.overrideLocks === true || adj.overrideLocks === false) {
+        target.overrideLocks = adj.overrideLocks;
+        changed = true;
+      }
+      if (adj.renderStyle === 'hologram' || adj.renderStyle === 'solid') {
+        target.renderStyle = adj.renderStyle;
+        changed = true;
+      }
+      const pOverride = Boolean(sc.overrideLocks || target.overrideLocks);
       if (Array.isArray(adj.position) && adj.position.length >= 3) {
         target.position = normalizeVec3(adj.position, target.position);
-        if (target.placement === 'ground') target.position[1] = 0;
+        if (!pOverride && target.placement === 'ground') target.position[1] = 0;
         changed = true;
       }
       if (adj.moveTo === null) {
@@ -2478,7 +2778,7 @@ function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
         changed = true;
       } else if (Array.isArray(adj.moveTo) && adj.moveTo.length >= 3) {
         target.moveTo = normalizeVec3(adj.moveTo, target.position);
-        if (target.placement === 'ground') target.moveTo[1] = 0;
+        if (!pOverride && target.placement === 'ground') target.moveTo[1] = 0;
         changed = true;
       }
       if (Array.isArray(adj.moveWindow) && adj.moveWindow.length >= 2) {
@@ -2487,14 +2787,14 @@ function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
       }
       if (adj.placement && (adj.placement === 'ground' || adj.placement === 'tabletop' || adj.placement === 'floating')) {
         target.placement = adj.placement;
-        if (adj.placement === 'ground') target.position[1] = 0;
+        if (!pOverride && adj.placement === 'ground') target.position[1] = 0;
         changed = true;
       }
       if (adj.scale != null && Number.isFinite(Number(adj.scale))) {
         const isAnchored = target.placement === 'tabletop' || target.placement === 'ground';
         const capMap = isAnchored ? PROP_MAX_SCALE_ANCHORED : PROP_MAX_SCALE_FLOATING;
-        const cap = STAMP_FLOATING_PROP_IDS.has(target.id) ? 0.52 : (capMap[target.id] != null ? capMap[target.id] : 1.35);
-        target.scale = Number(Math.max(0.22, Math.min(cap, Number(adj.scale))).toFixed(2));
+        const cap = pOverride ? 3.0 : (STAMP_FLOATING_PROP_IDS.has(target.id) ? 0.52 : (capMap[target.id] != null ? capMap[target.id] : 1.35));
+        target.scale = Number(Math.max(pOverride ? 0.08 : 0.22, Math.min(cap, Number(adj.scale))).toFixed(2));
         changed = true;
       }
       if (adj.rotationY != null && Number.isFinite(Number(adj.rotationY))) {
@@ -2520,9 +2820,14 @@ function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
         continue;
       }
       const actor = sc.actors[aIdx];
+      if (adj.overrideLocks === true || adj.overrideLocks === false) {
+        actor.overrideLocks = adj.overrideLocks;
+        changed = true;
+      }
+      const aOverride = Boolean(sc.overrideLocks || actor.overrideLocks);
       if (Array.isArray(adj.position) && adj.position.length >= 3) {
         actor.position = normalizeVec3(adj.position, actor.position);
-        actor.position[1] = 0;
+        if (!aOverride) actor.position[1] = 0;
         changed = true;
       }
       if (adj.moveTo === null) {
@@ -2530,7 +2835,19 @@ function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
         changed = true;
       } else if (Array.isArray(adj.moveTo) && adj.moveTo.length >= 3) {
         actor.moveTo = normalizeVec3(adj.moveTo, actor.position);
-        actor.moveTo[1] = 0;
+        if (!aOverride) actor.moveTo[1] = 0;
+        changed = true;
+      }
+      if (adj.species && VALID_SPECIES.has(String(adj.species).toLowerCase())) {
+        actor.species = String(adj.species).toLowerCase();
+        changed = true;
+      }
+      if (adj.accessories != null) {
+        const cleanAcc = sanitizeAccessories(adj.accessories);
+        if (cleanAcc) { actor.accessories = cleanAcc; changed = true; }
+      }
+      if (Array.isArray(adj.lookOffset) && adj.lookOffset.length >= 2) {
+        actor.lookOffset = [clampNum(adj.lookOffset[0], -0.04, 0.04, 0), clampNum(adj.lookOffset[1], -0.04, 0.04, 0)];
         changed = true;
       }
       if (adj.pose) {
@@ -2653,9 +2970,7 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, lang = 'en'
     `9. Unmotivated random cast-swapping (inventing unrelated new protagonists across scenes instead of reusing one consistent hero unless narration introduces a distinct role).`,
     `NOTE: 0-actor showcase shots (actors: []) highlighting an artifact/world and 3/4 profile acting (characters facing each other or props instead of the camera) are INTENTIONAL cinematic storytelling — DO NOT penalize them!`,
     ``,
-    `AVAILABLE WORLDS: ${catalogSummary.worlds.map((w) => w.id).join(', ')}`,
-    `AVAILABLE PROPS: ${catalogSummary.props.join(', ')}`,
-    `AVAILABLE CAMERA MOVES: ${catalogSummary.cameraMoves.join(', ')}`,
+    buildEngineCapabilityManual({ catalogSummary }),
     ``,
     `SCENE TIMELINE:`,
     ...timedScenes.map((s) => `Scene ${s.index} [${(s.startFrame / 30).toFixed(1)}s-${((s.startFrame + s.durationFrames) / 30).toFixed(1)}s]: "${s.text}"`),
@@ -2731,9 +3046,7 @@ async function reviseWorld3DScenesWithWriter({
     `CURRENT TARGET SCENES:`,
     JSON.stringify(compactPlanSummaryForQa(plan).filter((s) => targetIndices.includes(s.sceneIndex))),
     `CURRENT CAST MAP: ${JSON.stringify(plan.castMap || {})}`,
-    `AVAILABLE WORLDS: ${catalogSummary.worlds.map((w) => w.id).join(', ')}`,
-    `AVAILABLE PROPS: ${catalogSummary.props.join(', ')}`,
-    `AVAILABLE CAMERA MOVES: ${catalogSummary.cameraMoves.join(', ')}`,
+    buildEngineCapabilityManual({ catalogSummary }),
     ``,
     `Respond with STRICT JSON ONLY fixing every defect Director #2 reported:`,
     `{`,
@@ -2863,36 +3176,41 @@ async function watchAndGradeRenderedWorld3DVideo({
     minScore
   });
 
+  const localCfg = (coder.getEffectiveLocalLlmConfig && coder.getEffectiveLocalLlmConfig()) || null;
+  const isLocalOnlyMode = Boolean(localCfg && localCfg.mode === 'local');
   const proxyPath = path.join(jobDir, `watch_proxy_r${round}.mp4`);
-  try {
-    createWatchProxyMp4(videoPath, proxyPath, ffmpegBin);
-    const stat = fs.statSync(proxyPath);
-    if (stat.size > 0 && stat.size <= 14 * 1024 * 1024) {
-      const parts = [
-        { text: promptText },
-        { inlineData: { mimeType: 'video/mp4', data: fs.readFileSync(proxyPath).toString('base64') } }
-      ];
-      const res = await coder.callGeminiModel({
-        parts,
-        jsonMode: true,
-        maxOutputTokens: 4096,
-        temperature: 0.15,
-        apiKey,
-        apiKeys,
-        models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash']
-      });
-      const parsed = JSON.parse(coder.stripCodeFences(res.text));
-      const verdict = evaluateQaVerdict(parsed, timedScenes.length, minScore);
-      return { ok: true, model: res.model, mode: 'video_mp4', ...verdict };
+  if (!isLocalOnlyMode) {
+    try {
+      createWatchProxyMp4(videoPath, proxyPath, ffmpegBin);
+      const stat = fs.statSync(proxyPath);
+      if (stat.size > 0 && stat.size <= 14 * 1024 * 1024) {
+        const parts = [
+          { text: promptText },
+          { inlineData: { mimeType: 'video/mp4', data: fs.readFileSync(proxyPath).toString('base64') } }
+        ];
+        const res = await coder.callGeminiModel({
+          parts,
+          jsonMode: true,
+          maxOutputTokens: 4096,
+          temperature: 0.15,
+          apiKey,
+          apiKeys,
+          models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash']
+        });
+        const parsed = JSON.parse(coder.stripCodeFences(res.text));
+        const verdict = evaluateQaVerdict(parsed, timedScenes.length, minScore);
+        return { ok: true, model: res.model, mode: 'video_mp4', ...verdict };
+      }
+    } catch (vidErr) {
+      console.warn(`[world-3d] video/mp4 watch fallback to filmstrip (${String(vidErr && vidErr.message || vidErr).slice(0, 110)})`);
     }
-  } catch (vidErr) {
-    console.warn(`[world-3d] video/mp4 watch fallback to 16-frame filmstrip (${String(vidErr && vidErr.message || vidErr).slice(0, 110)})`);
   }
 
-  // Fallback: 16 evenly spaced filmstrip JPEGs covering 0%-100% of the rendered MP4
+  // Fallback (veya Sadece Yerel AI modu): 8-16 evenly spaced filmstrip JPEGs covering 0%-100% of the rendered MP4
   const stripDir = path.join(jobDir, `watch_strip_r${round}`);
-  const jpegs = extractWatchFilmstripJpegs(videoPath, stripDir, ffmpegBin, 16);
-  const parts = [{ text: `${promptText}\n(Note: 16 evenly spaced chronological frames spanning 0% to 100% of the rendered MP4 are attached.)` }];
+  const stripCount = isLocalOnlyMode ? Math.max(4, Math.min(16, Number(localCfg.maxVisionFrames) || 8)) : 16;
+  const jpegs = extractWatchFilmstripJpegs(videoPath, stripDir, ffmpegBin, stripCount);
+  const parts = [{ text: `${promptText}\n(Note: ${jpegs.length} evenly spaced chronological frames spanning 0% to 100% of the rendered MP4 are attached.)` }];
   for (const jp of jpegs) {
     parts.push({ inlineData: { mimeType: 'image/jpeg', data: fs.readFileSync(jp).toString('base64') } });
   }
@@ -3039,6 +3357,8 @@ async function renderWorld3DFilm({
     totalFrames,
     channelLabel: `${channelLabel}`,
     hostAccount: pl.hostAccount,
+    cinematicUi: pl.cinematicUi || 'clean',
+    captionTheme: pl.captionTheme || 'gold',
     castMap: pl.castMap,
     customBlueprints: pl.customBlueprints,
     scenes: pl.scenes
@@ -3080,7 +3400,12 @@ async function renderWorld3DFilm({
 
   const qaHistory = [];
   const dialogueLog = [];
-  const canRunVisionQa = Boolean(enableVisionQa) && (hasAvailableGeminiKey(effDirectorKey, effDirectorKeys) || hasAvailableGeminiKey(apiKey, apiKeys));
+  const localEnabled = Boolean(coder.isLocalLlmEnabled && coder.isLocalLlmEnabled());
+  const canRunVisionQa = Boolean(enableVisionQa) && (
+    hasAvailableGeminiKey(effDirectorKey, effDirectorKeys)
+    || hasAvailableGeminiKey(apiKey, apiKeys)
+    || localEnabled
+  );
   let bestPlan = JSON.parse(JSON.stringify(plan));
   let bestPreScore = -1;
 
@@ -3099,7 +3424,7 @@ async function renderWorld3DFilm({
     });
 
     const failingCount = (verdict.scenes || []).filter((s) => s && !s.pass).length;
-    const shouldAskWriter = hasAvailableGeminiKey(apiKey, apiKeys) && (verdict.needsWriterRevision || (failingCount > 0 && verdict.patches.length === 0));
+    const shouldAskWriter = (hasAvailableGeminiKey(apiKey, apiKeys) || localEnabled) && (verdict.needsWriterRevision || (failingCount > 0 && verdict.patches.length === 0));
     if (shouldAskWriter) {
       try {
         console.log(`[world-3d] Direktör #2 → Yazar #1 revizyon talebi gönderildi (Tur ${round})...`);
@@ -3311,9 +3636,34 @@ async function renderWorld3DFilm({
     history: qaHistory
   }, null, 2), 'utf8');
 
+  // Final Stereo Sinema Müziği + Sidechain Ducking + SFX izini üret (tüm QA revizyonlarından sonra!)
+  let cinemaScorePath = '';
+  try {
+    const scoreOut = path.join(jobDir, 'cinema_score.wav');
+    const scoreRes = cinemaScoreEngine.renderCinemaScoreWav({
+      timedScenes: plan.scenes.map((sc) => ({
+        startSec: Number(((sc.startFrame || 0) / fps).toFixed(3)),
+        words: Array.isArray(sc.words) ? sc.words : []
+      })),
+      totalDurationSec: totalFrames / fps,
+      musicMood: plan.musicMood || cinemaScoreEngine.pickMusicMoodForNicheAndTopic(nicheId, topic),
+      sfxEvents: plan.sfxCues || [],
+      outWavPath: scoreOut,
+      hasVoice: true
+    });
+    if (scoreRes && scoreRes.ok && fs.existsSync(scoreOut)) {
+      cinemaScorePath = scoreOut;
+      console.log(`[world-3d] Stereo Sinema Müziği hazır (mood=${scoreRes.musicMood}, sfx=${scoreRes.sfxCount}, sidechain-ducked)`);
+    }
+  } catch (scErr) {
+    console.warn(`[world-3d] Sinema müziği sentezi atlandı: ${String(scErr && scErr.message || scErr).slice(0, 100)}`);
+  }
+
   return {
     outputVideoPath,
     sfxTrackPath,
+    cinemaScorePath,
+    musicMood: plan.musicMood || '',
     directorModel,
     usedDedicatedDirectorKey: hasDedicatedDirectorKey,
     directorDialoguePath,
@@ -3360,6 +3710,7 @@ module.exports = {
   auditWorld3DKeyframesWithVision,
   watchAndGradeRenderedWorld3DVideo,
   bindUniversalNarrationEntities,
+  buildEngineCapabilityManual,
   guessWorld3DFromText,
   guessProp3DFromText,
   sanitizeWorld3DPlan,

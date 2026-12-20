@@ -2860,6 +2860,40 @@ app.post('/api/director-gemini-keys', (req, res) => {
   }
 });
 
+app.get('/api/local-llm', (req, res) => {
+  try {
+    return res.json({ ok: true, ...docKeys.publicLocalLlmConfig() });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Yerel AI ayarları okunamadı.' });
+  }
+});
+
+app.post('/api/local-llm', (req, res) => {
+  try {
+    const saved = docKeys.saveLocalLlmConfig(req.body || {});
+    return res.json({ ok: true, ...saved });
+  } catch (err) {
+    return res.status(err && err.statusCode ? err.statusCode : 400).json({ ok: false, error: err && err.message ? err.message : 'Yerel AI ayarları kaydedilemedi.' });
+  }
+});
+
+app.post('/api/local-llm/test', async (req, res) => {
+  try {
+    const baseCfg = docKeys.getLocalLlmConfig();
+    const override = req.body && typeof req.body === 'object' ? req.body : {};
+    const mergedCfg = docKeys.normalizeLocalLlm({
+      ...baseCfg,
+      ...override,
+      apiKey: override.apiKey && String(override.apiKey).trim() !== '****' ? String(override.apiKey).trim() : baseCfg.apiKey
+    });
+    const coderMod = require('./autonomous-story-coder');
+    const result = await coderMod.testLocalLlmConnection(mergedCfg);
+    return res.status(result.ok ? 200 : 502).json(result);
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Yerel AI bağlantı testi başarısız.' });
+  }
+});
+
 app.get('/documentary-keys', async (req, res) => {
   const snapshot = docKeys.publicKeys();
   if (req.query && req.query.checkQuota === '1') {

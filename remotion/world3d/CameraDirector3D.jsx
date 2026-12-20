@@ -43,6 +43,7 @@ export const CameraRig3D = ({
   actorBounds = null,
   hasLargeProp = false,
   worldBounds = DEFAULT_BOUNDS,
+  overrideLocks = false,
   localFrame = 0,
   durationFrames = 90,
   fps = 30
@@ -55,6 +56,7 @@ export const CameraRig3D = ({
   const t = f / Math.max(1, Number(fps) || 30);
 
   const cam = cameraSpec && typeof cameraSpec === 'object' ? cameraSpec : {};
+  const isUnrestricted = Boolean(overrideLocks || cam.overrideLocks);
   const move = String(cam.move || 'orbit_right');
   const enterPortal = String(cam.enterPortal || 'none');
   const exitPortal = String(cam.exitPortal || 'none');
@@ -154,65 +156,132 @@ export const CameraRig3D = ({
     posZ = 4.25;
     lookX = posX * 0.6;
     lookY = 1.26;
+  } else if (move === 'crane_up_vista') {
+    posX = lerp(-0.22, 0.35, ep);
+    posY = lerp(1.56, 2.75, ep);
+    posZ = lerp(4.15, 5.45, ep);
+    lookX = lerp(ax * 0.4, 0, ep);
+    lookY = lerp(ay, 1.55, ep);
+    lookZ = lerp(az, -0.8, ep);
+    fov = lerp(46, 54, ep);
+  } else if (move === 'side_profile_3_4') {
+    posX = lerp(-2.25, -1.55, ep);
+    posY = lerp(1.74, 1.64, ep);
+    posZ = lerp(4.45, 4.15, ep);
+    lookX = lerp(ax * 0.25, px * 0.35, ep);
+    lookY = lerp(1.38, 1.48, ep);
+    lookZ = lerp(az, -0.25, ep);
+    fov = 48;
+  } else if (move === 'intimate_closeup_reaction') {
+    posX = lerp(ax * 0.85 + 0.12, ax * 0.96, ep);
+    posY = lerp(1.78, 1.88, ep);
+    posZ = lerp(2.75, 2.18, ep);
+    lookX = ax;
+    lookY = 1.72;
+    lookZ = az;
+    fov = lerp(43, 39, ep);
+  } else if (move === 'lens_warp_portal') {
+    const wp = easeInCubic(p);
+    posX = lerp(0, px * 0.65, wp);
+    posY = lerp(1.62, py, wp);
+    posZ = lerp(4.65, Math.max(0.85, pz + 1.35), wp);
+    lookX = lerp(0, px, wp);
+    lookY = lerp(1.35, py, wp);
+    lookZ = pz;
+    fov = lerp(46, 64, wp);
+  } else if (move === 'hero_orbit_showcase') {
+    const ang = lerp(-0.56, 0.56, ep);
+    const radius = lerp(5.15, 4.65, Math.sin(p * Math.PI));
+    posX = Math.sin(ang) * radius;
+    posZ = Math.cos(ang) * radius;
+    posY = lerp(1.42, 1.88, ep);
+    lookX = lerp(ax * 0.2, px * 0.3, ep);
+    lookY = 1.45;
+    lookZ = lerp(0, pz * 0.35, ep);
+    fov = 48;
   }
 
-  // 9:16 Dikey Çerçeve Koruması: karakterlerin veya büyük 3D objelerin kenardan kesilmesini önle
-  const centerClamped = clamp(Number(stageCenter) || 0, -0.55, 0.55);
-  if (move === 'dolly_push_in' || move === 'whip_pan_target' || move === 'over_the_shoulder') {
-    lookX = clamp(lookX, centerClamped - 0.30, centerClamped + 0.30);
-    posX = clamp(posX, centerClamped - 0.40, centerClamped + 0.40);
+  // Tam Serbest Özel Kamera Koordinatları (customStartPos / customEndPos / customLookAt)
+  const hasCustomCam = Array.isArray(cam.customStartPos) && cam.customStartPos.length >= 3;
+  if (hasCustomCam) {
+    const sPos = cam.customStartPos;
+    const ePos = (Array.isArray(cam.customEndPos) && cam.customEndPos.length >= 3) ? cam.customEndPos : sPos;
+    posX = lerp(Number(sPos[0]) || 0, Number(ePos[0]) || 0, ep);
+    posY = lerp(Number(sPos[1]) || 1.6, Number(ePos[1]) || 1.6, ep);
+    posZ = lerp(Number(sPos[2]) || 4.4, Number(ePos[2]) || 4.4, ep);
+    if (Array.isArray(cam.customLookAt) && cam.customLookAt.length >= 3 && typeof cam.customLookAt[0] === 'number') {
+      const sLook = cam.customLookAt;
+      const eLook = (Array.isArray(cam.customEndLookAt) && cam.customEndLookAt.length >= 3) ? cam.customEndLookAt : sLook;
+      lookX = lerp(Number(sLook[0]) || 0, Number(eLook[0]) || 0, ep);
+      lookY = lerp(Number(sLook[1]) || 1.3, Number(eLook[1]) || 1.3, ep);
+      lookZ = lerp(Number(sLook[2]) || 0, Number(eLook[2]) || 0, ep);
+    }
   }
-  if (stageSpan > 1.35 || hasLargeProp) {
-    const spanPull = Math.max(0, (Number(stageSpan) - 1.15) * 0.62);
-    const propPull = hasLargeProp ? 0.35 : 0;
-    const extraPull = Math.min(1.55, spanPull + propPull);
-    posZ += extraPull;
-    lookX = lerp(lookX, centerClamped, 0.82);
-    posX = lerp(posX, centerClamped, 0.72);
+
+  // Organik nefes alan mikro kamera salınımı (statik robot hissini kırar)
+  posX += Math.sin(t * 1.15) * 0.026;
+  posY += Math.cos(t * 0.85) * 0.016;
+
+  // 9:16 Dikey Çerçeve Koruması: overrideLocks veya özel kamera aktifse Direktörün kadrajını ezme!
+  const centerClamped = clamp(Number(stageCenter) || 0, -0.55, 0.55);
+  if (!isUnrestricted && !hasCustomCam && move !== 'intimate_closeup_reaction' && move !== 'lens_warp_portal') {
+    if (move === 'dolly_push_in' || move === 'whip_pan_target' || move === 'over_the_shoulder') {
+      lookX = clamp(lookX, centerClamped - 0.30, centerClamped + 0.30);
+      posX = clamp(posX, centerClamped - 0.40, centerClamped + 0.40);
+    }
+    if (stageSpan > 1.35 || hasLargeProp) {
+      const spanPull = Math.max(0, (Number(stageSpan) - 1.15) * 0.62);
+      const propPull = hasLargeProp ? 0.35 : 0;
+      const extraPull = Math.min(1.55, spanPull + propPull);
+      posZ += extraPull;
+      lookX = lerp(lookX, centerClamped, 0.82);
+      posX = lerp(posX, centerClamped, 0.72);
+    }
   }
 
   // Direktör İnce Kamera Ayarları (zoomMultiplier, offsetX, offsetY, lookOffsetY, fov)
   if (cam.fov != null && Number.isFinite(Number(cam.fov))) {
-    fov = clamp(Number(cam.fov), 38, 58);
+    fov = isUnrestricted ? clamp(Number(cam.fov), 24, 90) : clamp(Number(cam.fov), 38, 66);
   }
   if (cam.offsetX != null && Number.isFinite(Number(cam.offsetX))) {
-    const ox = clamp(Number(cam.offsetX), -1.2, 1.2);
+    const ox = isUnrestricted ? Number(cam.offsetX) : clamp(Number(cam.offsetX), -1.2, 1.2);
     posX += ox;
     lookX += ox;
   }
   if (cam.offsetY != null && Number.isFinite(Number(cam.offsetY))) {
-    posY += clamp(Number(cam.offsetY), -0.6, 0.8);
+    posY += isUnrestricted ? Number(cam.offsetY) : clamp(Number(cam.offsetY), -0.6, 0.8);
   }
   if (cam.lookOffsetY != null && Number.isFinite(Number(cam.lookOffsetY))) {
-    lookY += clamp(Number(cam.lookOffsetY), -0.5, 0.6);
+    lookY += isUnrestricted ? Number(cam.lookOffsetY) : clamp(Number(cam.lookOffsetY), -0.5, 0.6);
   }
   if (cam.zoomMultiplier != null && Number.isFinite(Number(cam.zoomMultiplier))) {
-    const zm = clamp(Number(cam.zoomMultiplier), 0.72, 1.45);
+    const zm = isUnrestricted ? clamp(Number(cam.zoomMultiplier), 0.35, 2.5) : clamp(Number(cam.zoomMultiplier), 0.72, 1.45);
     posZ = lookZ + (posZ - lookZ) * zm;
   }
 
-  // Kesin 9:16 Perspektif Frustum Koruması: tekli veya çoklu (3-4 aktör dahil) hiçbir karakter kenardan kesilmez!
-  // 0 aktörlü sinematik sahnelerde kamera doğrudan kahraman objeye odaklanır.
-  if (actorBounds && Number(actorBounds.count) === 0) {
-    lookX = lerp(lookX, px, 0.78);
-    lookY = lerp(lookY, clamp(py, 0.78, 1.85), 0.78);
-    lookZ = lerp(lookZ, pz, 0.78);
-    posX = lerp(posX, px * 0.85, 0.65);
-    posZ = clamp(posZ, 3.4, 5.2);
-  } else if (actorBounds && Number(actorBounds.count) > 0) {
-    const aCenterX = clamp(Number(actorBounds.centerX) || 0, -1.25, 1.25);
-    lookX = lerp(lookX, aCenterX, 0.85);
-    posX = lerp(posX, aCenterX, 0.72);
-    const maxOffset = Math.max(
-      Math.abs(Number(actorBounds.minX) - lookX),
-      Math.abs(Number(actorBounds.maxX) - lookX)
-    ) + 0.64;
-    const tanHalfV = Math.tan(((Number(fov) || 46) * Math.PI) / 360);
-    const aspect = 9 / 16;
-    const neededDist = maxOffset / Math.max(0.15, tanHalfV * aspect);
-    const maxAllowedZ = (worldBounds && Number(worldBounds.maxZ)) ? Number(worldBounds.maxZ) : 9.0;
-    const minSafeZ = Math.min(Math.min(9.0, maxAllowedZ), (Number(actorBounds.maxZ) || 0.3) + neededDist);
-    if (posZ < minSafeZ) posZ = minSafeZ;
+  // Kesin 9:16 Perspektif Frustum Koruması: overrideLocks veya intimate_closeup / özel kamerada serbest bırak!
+  if (!isUnrestricted && !hasCustomCam && move !== 'intimate_closeup_reaction' && move !== 'lens_warp_portal') {
+    if (actorBounds && Number(actorBounds.count) === 0) {
+      lookX = lerp(lookX, px, 0.78);
+      lookY = lerp(lookY, clamp(py, 0.78, 1.85), 0.78);
+      lookZ = lerp(lookZ, pz, 0.78);
+      posX = lerp(posX, px * 0.85, 0.65);
+      posZ = clamp(posZ, 3.4, 5.2);
+    } else if (actorBounds && Number(actorBounds.count) > 0) {
+      const aCenterX = clamp(Number(actorBounds.centerX) || 0, -1.25, 1.25);
+      lookX = lerp(lookX, aCenterX, 0.85);
+      posX = lerp(posX, aCenterX, 0.72);
+      const maxOffset = Math.max(
+        Math.abs(Number(actorBounds.minX) - lookX),
+        Math.abs(Number(actorBounds.maxX) - lookX)
+      ) + 0.64;
+      const tanHalfV = Math.tan(((Number(fov) || 46) * Math.PI) / 360);
+      const aspect = 9 / 16;
+      const neededDist = maxOffset / Math.max(0.15, tanHalfV * aspect);
+      const maxAllowedZ = (worldBounds && Number(worldBounds.maxZ)) ? Number(worldBounds.maxZ) : 9.0;
+      const minSafeZ = Math.min(Math.min(9.0, maxAllowedZ), (Number(actorBounds.maxZ) || 0.3) + neededDist);
+      if (posZ < minSafeZ) posZ = minSafeZ;
+    }
   }
 
   // Kamera Sarsıntısı (yıldırım / çarpma anı)
@@ -250,7 +319,7 @@ export const CameraRig3D = ({
     lookY = lerp(lookY, ty, outP);
     lookZ = lerp(lookZ, tz - 0.8, outP);
     fov = lerp(fov, 72, outP);
-  } else {
+  } else if (!isUnrestricted) {
     // Normal hareketlerde oda duvar/zemin içine girmeyi önleyen sınır kilidi
     const b = worldBounds || DEFAULT_BOUNDS;
     posX = clamp(posX, b.minX, b.maxX);

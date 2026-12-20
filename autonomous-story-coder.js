@@ -19,6 +19,8 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const remotionRenderer = require('./remotion-renderer');
 const qa = require('./story-animation-qa');
+let docKeys = null;
+try { docKeys = require('./documentary-keys'); } catch (_) {}
 
 const GENERATED_SLOT_PATH = path.join(__dirname, 'remotion', 'GeneratedSceneSlot.jsx');
 const KEYS_DIR = path.join(__dirname, 'keys');
@@ -263,7 +265,196 @@ function resetModelCooldowns() {
   DEAD_GEMINI_KEYS.clear();
 }
 
-async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, keyOffset = 0, timeoutMs = 28000 }) {
+function stripReasoningTags(text) {
+  return String(text || '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<reasoning>[\s\S]*?<\/reasoning>/gi, '')
+    .trim();
+}
+
+function getEffectiveLocalLlmConfig(overrideCfg = null) {
+  const base = (docKeys && typeof docKeys.getLocalLlmConfig === 'function')
+    ? docKeys.getLocalLlmConfig()
+    : { mode: 'gemini', endpoint: 'http://localhost:1234/v1', textModel: 'qwen2.5-coder-14b-instruct', visionModel: 'qwen2.5-vl-7b-instruct', apiKey: '', timeoutSec: 240, maxVisionFrames: 8 };
+  if (overrideCfg && typeof overrideCfg === 'object') {
+    return { ...base, ...overrideCfg };
+  }
+  return base;
+}
+
+function isLocalLlmEnabled(overrideCfg = null) {
+  const cfg = getEffectiveLocalLlmConfig(overrideCfg);
+  return Boolean(cfg && (cfg.mode === 'local' || cfg.mode === 'hybrid') && /^https?:\/\//i.test(String(cfg.endpoint || '')));
+}
+
+function convertGeminiPartsToOpenAIMessages(parts = [], opts = {}) {
+  const maxImages = Math.max(1, Math.min(16, Number(opts.maxImages) || 8));
+  const textChunks = [];
+  const rawImages = [];
+  for (const p of (Array.isArray(parts) ? parts : [])) {
+    if (!p || typeof p !== 'object') continue;
+    if (typeof p.text === 'string' && p.text.trim()) {
+      textChunks.push(p.text);
+    } else if (p.inlineData && p.inlineData.data && String(p.inlineData.mimeType || '').startsWith('image/')) {
+      rawImages.push({
+        mimeType: p.inlineData.mimeType,
+        data: p.inlineData.data
+      });
+    }
+  }
+  let chosenImages = rawImages;
+  if (rawImages.length > maxImages) {
+    chosenImages = [];
+    for (let i = 0; i < maxImages; i++) {
+      const idx = Math.round((i / Math.max(1, maxImages - 1)) * (rawImages.length - 1));
+      chosenImages.push(rawImages[idx]);
+    }
+  }
+  const joinedText = textChunks.join('\n\n');
+  if (!chosenImages.length) {
+    return {
+      messages: [{ role: 'user', content: joinedText }],
+      hasImages: false,
+      imageCount: 0
+    };
+  }
+  const content = [];
+  if (joinedText) content.push({ type: 'text', text: joinedText });
+  for (const img of chosenImages) {
+    content.push({
+      type: 'image_url',
+      image_url: { url: `data:${img.mimeType};base64,${img.data}` }
+    });
+  }
+  return {
+    messages: [{ role: 'user', content }],
+    hasImages: true,
+    imageCount: chosenImages.length
+  };
+}
+
+async function callLocalOpenAICompatModel({ parts, jsonMode = false, maxOutputTokens = 8192, temperature = 0.35, localConfig = null, timeoutMs = 0 }) {
+  const cfg = getEffectiveLocalLlmConfig(localConfig);
+  const endpoint = String(cfg.endpoint || 'http://localhost:1234/v1').trim().replace(/\/+$/, '');
+  const converted = convertGeminiPartsToOpenAIMessages(parts, { maxImages: cfg.maxVisionFrames || 8 });
+  const chosenModel = converted.hasImages
+    ? String(cfg.visionModel || cfg.textModel || 'qwen2.5-vl-7b-instruct').trim()
+    : String(cfg.textModel || 'qwen2.5-coder-14b-instruct').trim();
+  const effTimeout = Math.max(Number(timeoutMs) || 0, (Number(cfg.timeoutSec) || 240) * 1000);
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${cfg.apiKey || 'lm-studio'}`
+  };
+
+  const makeBody = (useResponseFormat) => {
+    const payload = {
+      model: chosenModel,
+      messages: converted.messages,
+      temperature,
+      max_tokens: Math.min(16384, Math.max(256, Number(maxOutputTokens) || 8192))
+    };
+    if (useResponseFormat && jsonMode) {
+      payload.response_format = { type: 'json_object' };
+    }
+    return JSON.stringify(payload);
+  };
+
+  const url = `${endpoint}/chat/completions`;
+  let res = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: makeBody(true),
+    signal: AbortSignal.timeout(effTimeout)
+  });
+
+  if (res.status === 400 && jsonMode) {
+    const errTxt = await res.text().catch(() => '');
+    if (/response_format|json_object|unsupported|schema/i.test(errTxt)) {
+      console.warn('[autonomous-2d] Yerel AI response_format desteklemedi, düz JSON prompt ile tekrar deneniyor...');
+      res = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: makeBody(false),
+        signal: AbortSignal.timeout(effTimeout)
+      });
+    } else {
+      throw new Error(`Yerel AI HTTP 400 (${chosenModel}): ${errTxt.replace(/\s+/g, ' ').slice(0, 220)}`);
+    }
+  }
+
+  const rawText = await res.text();
+  if (!res.ok) {
+    throw new Error(`Yerel AI HTTP ${res.status} (${chosenModel} @ ${endpoint}): ${rawText.replace(/\s+/g, ' ').slice(0, 220)}`);
+  }
+  const data = JSON.parse(rawText);
+  const msgContent = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+  const rawOut = Array.isArray(msgContent)
+    ? msgContent.map((c) => (typeof c === 'string' ? c : (c && c.text) || '')).join('')
+    : String(msgContent || '');
+  const cleanText = stripReasoningTags(rawOut);
+  if (!cleanText) {
+    throw new Error(`Yerel AI (${chosenModel}) boş yanıt döndürdü.`);
+  }
+  return { text: cleanText, model: `local:${chosenModel}` };
+}
+
+async function testLocalLlmConnection(overrideCfg = null) {
+  const cfg = getEffectiveLocalLlmConfig(overrideCfg);
+  const endpoint = String(cfg.endpoint || 'http://localhost:1234/v1').trim().replace(/\/+$/, '');
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${cfg.apiKey || 'lm-studio'}`
+  };
+  let models = [];
+  try {
+    const mRes = await fetch(`${endpoint}/models`, {
+      method: 'GET',
+      headers,
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!mRes.ok) {
+      const mErr = await mRes.text().catch(() => '');
+      return { ok: false, endpoint, models: [], error: `HTTP ${mRes.status}: ${mErr.replace(/\s+/g, ' ').slice(0, 180)}` };
+    }
+    const mData = await mRes.json().catch(() => ({}));
+    if (Array.isArray(mData.data)) {
+      models = mData.data.map((m) => String((m && m.id) || '')).filter(Boolean);
+    }
+  } catch (err) {
+    return { ok: false, endpoint, models: [], error: String((err && err.message) || err).slice(0, 180) };
+  }
+
+  const activeModel = models.includes(cfg.textModel) ? cfg.textModel : (models[0] || cfg.textModel);
+  let replyPreview = '';
+  try {
+    const ping = await callLocalOpenAICompatModel({
+      parts: [{ text: 'Reply ONLY with {"ok":true}' }],
+      jsonMode: false,
+      maxOutputTokens: 32,
+      temperature: 0,
+      localConfig: { ...cfg, textModel: activeModel, timeoutSec: 25 }
+    });
+    replyPreview = ping.text.replace(/\s+/g, ' ').slice(0, 80);
+  } catch (pingErr) {
+    return {
+      ok: models.length > 0,
+      endpoint,
+      models,
+      activeModel,
+      replyPreview: '',
+      error: models.length > 0 ? '' : String((pingErr && pingErr.message) || pingErr).slice(0, 180)
+    };
+  }
+  return { ok: true, endpoint, models, activeModel, replyPreview, error: '' };
+}
+
+async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, keyOffset = 0, timeoutMs = 28000, localLlm = null }) {
+  const localCfg = getEffectiveLocalLlmConfig(localLlm);
+  if (localCfg && localCfg.mode === 'local') {
+    console.log(`[autonomous-2d] Yerel AI modu aktif -> ${localCfg.endpoint} (${localCfg.textModel})`);
+    return await callLocalOpenAICompatModel({ parts, jsonMode, maxOutputTokens, temperature, localConfig: localCfg, timeoutMs });
+  }
+
   const rawCandidates = Array.isArray(models) && models.length
     ? models
     : ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
@@ -278,6 +469,10 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
     .filter((k, idx, arr) => k.length >= 15 && arr.indexOf(k) === idx);
 
   if (!vertexAuth && !keyPool.length) {
+    if (localCfg && localCfg.mode === 'hybrid') {
+      console.log(`[autonomous-2d] Gemini anahtarı yok -> Hibrit mod Yerel AI'ye (${localCfg.endpoint}) geçiyor...`);
+      return await callLocalOpenAICompatModel({ parts, jsonMode, maxOutputTokens, temperature, localConfig: localCfg, timeoutMs });
+    }
     throw new Error('Ne Vertex AI service account (keys/*.json) ne de GEMINI_API_KEY bulundu.');
   }
 
@@ -374,6 +569,10 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
     if (sawTransientFailOnModel) {
       markModelCooldown(modelId, 'HTTP 503/timeout');
     }
+  }
+  if (localCfg && localCfg.mode === 'hybrid') {
+    console.warn(`[autonomous-2d] Hibrit mod -> Gemini başarısız (${lastErr.slice(0, 100)}), Yerel AI (${localCfg.endpoint}) devreye giriyor...`);
+    return await callLocalOpenAICompatModel({ parts, jsonMode, maxOutputTokens, temperature, localConfig: localCfg, timeoutMs });
   }
   throw new Error(`Gemini çağrısı başarısız: ${lastErr}`);
 }
@@ -1193,6 +1392,12 @@ module.exports = {
   pickUniqueVideoVisualFingerprint,
   recordVideoVisualFingerprint,
   findVertexServiceAccountPath,
+  stripReasoningTags,
+  getEffectiveLocalLlmConfig,
+  isLocalLlmEnabled,
+  convertGeminiPartsToOpenAIMessages,
+  callLocalOpenAICompatModel,
+  testLocalLlmConnection,
   callGeminiModel,
   resetModelCooldowns,
   prioritizeAvailableModels,

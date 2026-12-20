@@ -24,6 +24,32 @@ function makeKeyId(key) {
   return 'el_' + crypto.createHash('sha1').update(String(key || '')).digest('hex').slice(0, 10);
 }
 
+const DEFAULT_LOCAL_LLM = Object.freeze({
+  mode: 'gemini',
+  endpoint: 'http://localhost:1234/v1',
+  textModel: 'qwen2.5-coder-14b-instruct',
+  visionModel: 'qwen2.5-vl-7b-instruct',
+  apiKey: '',
+  timeoutSec: 240,
+  maxVisionFrames: 8
+});
+
+function normalizeLocalLlm(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const rawMode = String(src.mode || DEFAULT_LOCAL_LLM.mode).trim().toLowerCase();
+  const mode = (rawMode === 'local' || rawMode === 'hybrid' || rawMode === 'gemini') ? rawMode : 'gemini';
+  let endpoint = String(src.endpoint || DEFAULT_LOCAL_LLM.endpoint).trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(endpoint)) endpoint = DEFAULT_LOCAL_LLM.endpoint;
+  const textModel = String(src.textModel != null ? src.textModel : DEFAULT_LOCAL_LLM.textModel).trim().slice(0, 120) || DEFAULT_LOCAL_LLM.textModel;
+  const visionModel = String(src.visionModel != null ? src.visionModel : DEFAULT_LOCAL_LLM.visionModel).trim().slice(0, 120);
+  const apiKey = String(src.apiKey != null ? src.apiKey : '').trim().slice(0, 240);
+  const rawTimeout = Number(src.timeoutSec);
+  const timeoutSec = Number.isFinite(rawTimeout) ? Math.max(30, Math.min(900, Math.round(rawTimeout))) : DEFAULT_LOCAL_LLM.timeoutSec;
+  const rawFrames = Number(src.maxVisionFrames);
+  const maxVisionFrames = Number.isFinite(rawFrames) ? Math.max(4, Math.min(16, Math.round(rawFrames))) : DEFAULT_LOCAL_LLM.maxVisionFrames;
+  return { mode, endpoint, textModel, visionModel, apiKey, timeoutSec, maxVisionFrames };
+}
+
 function makeDirectorKeyId(key) {
   return 'dg_' + crypto.createHash('sha1').update(String(key || '')).digest('hex').slice(0, 10);
 }
@@ -106,12 +132,14 @@ function normalizeStore(raw) {
 
   const activeObj = list.find((x) => x.active) || list[0] || null;
   const activeDgObj = dgList.find((x) => x.active) || dgList[0] || null;
+  const localLlm = normalizeLocalLlm(data.localLlm);
   return {
     elevenlabs: activeObj ? activeObj.key : '',
     elevenlabsKeys: list,
     directorGemini: activeDgObj ? activeDgObj.key : '',
     directorGeminiKeys: dgList,
-    nicheVoices
+    nicheVoices,
+    localLlm
   };
 }
 
@@ -132,7 +160,8 @@ function writeStore(data) {
     elevenlabsKeys: norm.elevenlabsKeys,
     directorGemini: norm.directorGemini,
     directorGeminiKeys: norm.directorGeminiKeys,
-    nicheVoices: norm.nicheVoices
+    nicheVoices: norm.nicheVoices,
+    localLlm: norm.localLlm
   }, null, 2);
   fs.writeFileSync(FILE, body, { mode: 0o600 });
   return norm;
@@ -346,6 +375,61 @@ function resolveDirectorGeminiKeys(bodyKey, bodyKeys) {
   return out;
 }
 
+function getLocalLlmConfig() {
+  const store = readStore();
+  const base = normalizeLocalLlm(store.localLlm);
+  const envPatch = {};
+  if (process.env.LOCAL_LLM_MODE) envPatch.mode = process.env.LOCAL_LLM_MODE;
+  if (process.env.LOCAL_LLM_ENDPOINT) envPatch.endpoint = process.env.LOCAL_LLM_ENDPOINT;
+  if (process.env.LOCAL_LLM_TEXT_MODEL) envPatch.textModel = process.env.LOCAL_LLM_TEXT_MODEL;
+  if (process.env.LOCAL_LLM_VISION_MODEL) envPatch.visionModel = process.env.LOCAL_LLM_VISION_MODEL;
+  if (process.env.LOCAL_LLM_API_KEY) envPatch.apiKey = process.env.LOCAL_LLM_API_KEY;
+  if (process.env.LOCAL_LLM_TIMEOUT_SEC) envPatch.timeoutSec = process.env.LOCAL_LLM_TIMEOUT_SEC;
+  if (Object.keys(envPatch).length) {
+    return normalizeLocalLlm({ ...base, ...envPatch });
+  }
+  return base;
+}
+
+function publicLocalLlmConfig(storeOverride) {
+  const cfg = storeOverride ? normalizeLocalLlm(storeOverride.localLlm) : getLocalLlmConfig();
+  return {
+    mode: cfg.mode,
+    endpoint: cfg.endpoint,
+    textModel: cfg.textModel,
+    visionModel: cfg.visionModel,
+    timeoutSec: cfg.timeoutSec,
+    maxVisionFrames: cfg.maxVisionFrames,
+    hasApiKey: Boolean(cfg.apiKey),
+    apiKeyMask: cfg.apiKey ? maskKey(cfg.apiKey) : ''
+  };
+}
+
+function saveLocalLlmConfig(patch = {}) {
+  const store = readStore();
+  const src = patch && typeof patch === 'object' ? patch : {};
+  const merged = { ...store.localLlm };
+  if (src.mode != null) merged.mode = src.mode;
+  if (src.endpoint != null) {
+    const ep = String(src.endpoint).trim().replace(/\/+$/, '');
+    if (ep && !/^https?:\/\//i.test(ep)) {
+      const err = new Error('Yerel AI endpoint adresi http:// veya https:// ile başlamalı (örn. http://localhost:1234/v1).');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (ep) merged.endpoint = ep;
+  }
+  if (src.textModel != null) merged.textModel = src.textModel;
+  if (src.visionModel != null) merged.visionModel = src.visionModel;
+  if (src.timeoutSec != null) merged.timeoutSec = src.timeoutSec;
+  if (src.maxVisionFrames != null) merged.maxVisionFrames = src.maxVisionFrames;
+  if (src.apiKey != null && String(src.apiKey).trim() !== '****') {
+    merged.apiKey = String(src.apiKey).trim();
+  }
+  const saved = writeStore({ ...store, localLlm: merged });
+  return publicLocalLlmConfig(saved);
+}
+
 function publicKeys(storeOverride) {
   const store = storeOverride || readStore();
   const keys = store.elevenlabsKeys.map((x) => ({
@@ -359,7 +443,8 @@ function publicKeys(storeOverride) {
     elevenlabs: active ? active.mask : '',
     keys,
     nicheVoices: store.nicheVoices,
-    directorGemini: publicDirectorGeminiKeys(store)
+    directorGemini: publicDirectorGeminiKeys(store),
+    localLlm: publicLocalLlmConfig(store)
   };
 }
 
@@ -447,6 +532,11 @@ module.exports = {
   removeDirectorGeminiKey,
   publicDirectorGeminiKeys,
   resolveDirectorGeminiKeys,
+  DEFAULT_LOCAL_LLM,
+  normalizeLocalLlm,
+  getLocalLlmConfig,
+  saveLocalLlmConfig,
+  publicLocalLlmConfig,
   publicKeys,
   resolveElevenKey,
   resolveElevenKeys,

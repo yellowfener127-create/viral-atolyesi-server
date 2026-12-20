@@ -9,11 +9,11 @@ const world3dCatalog = require('../world3d-catalog');
 const world3dDirector = require('../world3d-director');
 const autonomousCoder = require('../autonomous-story-coder');
 
-test('world3d-catalog exposes Phase 3 29 3D worlds, 70 props, camera moves, and portal transitions', () => {
+test('world3d-catalog exposes Phase 4 34 3D worlds, 70 props, 17 camera moves, and 5 portal transitions', () => {
   const cat = world3dCatalog.getCatalog();
-  assert.equal(cat.worlds.length, 29);
+  assert.equal(cat.worlds.length, 34);
   assert.equal(cat.props.length, 70);
-  assert.equal(cat.cameraMoves.length, 12);
+  assert.equal(cat.cameraMoves.length, 17);
   assert.equal(cat.portalTransitions.length, 5);
 
   for (const w of cat.worlds) {
@@ -103,9 +103,9 @@ test('saveCustomBlueprint, loadCustomBlueprint, deleteCustomBlueprint, listGlbMo
     assert.equal(glbs[0].id, 'custom_rocket');
 
     const summary = world3dCatalog.buildCatalogSummaryForPrompt({ blueprintsDir: dir, modelsDir });
-    assert.equal(summary.worlds.length, 29);
+    assert.equal(summary.worlds.length, 34);
     assert.equal(summary.props.length, 70);
-    assert.equal(summary.cameraMoves.length, 12);
+    assert.equal(summary.cameraMoves.length, 17);
     assert.ok(summary.savedCustomBlueprints.some((s) => s.startsWith('viking_helmet_3d')));
     assert.ok(summary.glbModels.some((s) => s.startsWith('custom_rocket')));
 
@@ -1117,4 +1117,191 @@ test('universal physics laws: blueprint LLM alias normalization, support-surface
   } finally {
     fs.rmSync(tmpBpDir, { recursive: true, force: true });
   }
+});
+
+test('cinematic-score-engine synthesizes valid stereo WAV with all 5 moods and sidechain ducking', () => {
+  const scoreEngine = require('../cinematic-score-engine');
+  assert.equal(Object.keys(scoreEngine.MUSIC_MOODS).length, 5);
+  assert.ok(scoreEngine.CINEMA_SFX_EVENTS.length >= 12);
+
+  assert.equal(scoreEngine.pickMusicMoodForNicheAndTopic('whatif', 'Born as an alien on a glowing planet'), 'cosmic_wonder');
+  assert.equal(scoreEngine.pickMusicMoodForNicheAndTopic('myths', 'Viking horned helmet origin'), 'mystery_history');
+  assert.equal(scoreEngine.pickMusicMoodForNicheAndTopic('therapy', 'Why sleep heals burnout'), 'warm_therapy');
+  assert.equal(scoreEngine.pickMusicMoodForNicheAndTopic('whatif', 'Secret billionaire dad reveal'), 'epic_reveal');
+  assert.equal(scoreEngine.pickMusicMoodForNicheAndTopic('chaos', 'Psychology trap in conversation'), 'tension_psychology');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-score-'));
+  try {
+    const outDuck = path.join(tmpDir, 'score_ducked.wav');
+    const outDry = path.join(tmpDir, 'score_dry.wav');
+    const timed = [{ startSec: 1.0, words: [{ word: 'Testing', start: 0.0, end: 1.5 }, { word: 'ducking', start: 1.5, end: 3.0 }] }];
+    const sfx = [{ name: 'crystal_chime', atSec: 0.5, volume: 0.3 }, { name: 'hologram_bloom', atSec: 2.0, volume: 0.28 }, { name: 'radio_ping', atSec: 3.5, volume: 0.28 }];
+
+    const r1 = scoreEngine.renderCinemaScoreWav({ timedScenes: timed, totalDurationSec: 5.0, musicMood: 'cosmic_wonder', sfxEvents: sfx, outWavPath: outDuck, hasVoice: true });
+    const r2 = scoreEngine.renderCinemaScoreWav({ timedScenes: timed, totalDurationSec: 5.0, musicMood: 'cosmic_wonder', sfxEvents: [], outWavPath: outDry, hasVoice: false });
+    assert.equal(r1.ok, true);
+    assert.equal(r2.ok, true);
+
+    const b1 = fs.readFileSync(outDuck);
+    const b2 = fs.readFileSync(outDry);
+    assert.equal(b1.slice(0, 4).toString('ascii'), 'RIFF');
+    assert.equal(b1.slice(8, 12).toString('ascii'), 'WAVE');
+    assert.equal(b1.readUInt16LE(22), 2, 'stereo channels');
+    assert.equal(b1.readUInt32LE(24), 44100, '44.1kHz sample rate');
+    assert.ok(b1.length > 44 + 44100 * 4 * 4, 'full WAV length');
+
+    // Measure RMS energy during speech (2.2s - 3.2s, no SFX overlap) to prove real sidechain ducking
+    const rmsWindow = (buf, sSec, eSec) => {
+      const startSamp = Math.floor(sSec * 44100);
+      const endSamp = Math.floor(eSec * 44100);
+      let sum = 0;
+      let count = 0;
+      for (let i = startSamp; i < endSamp; i++) {
+        const off = 44 + i * 4;
+        if (off + 2 > buf.length) break;
+        const v = buf.readInt16LE(off) / 32768;
+        sum += v * v;
+        count++;
+      }
+      return Math.sqrt(sum / Math.max(1, count));
+    };
+    const duckedRms = rmsWindow(b1, 2.5, 3.2);
+    const dryRms = rmsWindow(b2, 2.5, 3.2);
+    assert.ok(duckedRms > 0.001, 'non-silent synthesized audio');
+    assert.ok(duckedRms < dryRms * 0.72, `expected sidechain ducking during speech (ducked=${duckedRms.toFixed(4)} vs dry=${dryRms.toFixed(4)})`);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('overrideLocks bypasses guardrails deliberately, capability manual lists all features, and local LLM helpers work', () => {
+  const manual = world3dDirector.buildEngineCapabilityManual();
+  assert.ok(manual.includes('alien_balcony_3d'));
+  assert.ok(manual.includes('hologram_classroom_3d'));
+  assert.ok(manual.includes('crystal_observatory_3d'));
+  assert.ok(manual.includes('deep_space_signal_3d'));
+  assert.ok(manual.includes('crane_up_vista'));
+  assert.ok(manual.includes('side_profile_3_4'));
+  assert.ok(manual.includes('renderStyle'));
+  assert.ok(manual.includes('overrideLocks'));
+  assert.ok(manual.includes('cosmic_wonder'));
+  assert.ok(manual.includes('scholar_robe'));
+
+  const timedScenes = [
+    { index: 0, text: 'Alien hovers above floating car indoors', startFrame: 0, durationFrames: 90, words: [] },
+    { index: 1, text: 'Normal office scene', startFrame: 90, durationFrames: 90, words: [] }
+  ];
+  const rawPlan = {
+    musicMood: 'cosmic_wonder',
+    cinematicUi: 'clean',
+    captionTheme: 'mint',
+    castMap: {
+      HERO: { species: 'alien', outfit: 'scholar_robe', accessories: ['antennae', 'earFins', 'beaconGlow'] }
+    },
+    scenes: [
+      {
+        worldId: 'office_boardroom_3d',
+        overrideLocks: true,
+        forceBanner: true,
+        topBanner: 'SURREAL SHOT',
+        camera: { move: 'side_profile_3_4', customStartPos: [-3.2, 2.1, 3.0], customEndPos: [1.5, 1.4, 2.8], customLookAt: [0, 1.5, 0], fov: 32, overrideLocks: true },
+        actors: [{ isHost: true, castId: 'host', position: [0, 0.85, 0.2], pose: 'low_grav_hop', talking: true, lookOffset: [0.02, -0.01], species: 'alien', accessories: ['antennae'] }],
+        props: [{ id: 'luxury_sedan_3d', placement: 'floating', position: [0.4, 1.5, -0.5], scale: 2.2, renderStyle: 'hologram', overrideLocks: true }]
+      },
+      {
+        worldId: 'cafe_interior_3d',
+        actors: [{ isHost: true, position: [0, 0.9, 0.2], pose: 'explain' }],
+        props: [{ id: 'luxury_sedan_3d', placement: 'floating', position: [0.4, 1.5, -0.5], scale: 2.2 }]
+      }
+    ]
+  };
+  const plan = world3dDirector.sanitizeWorld3DPlan(rawPlan, { topic: 'Alien dream', timedScenes, nicheId: 'whatif', hostAccount: 'COSMOS' });
+  assert.equal(plan.musicMood, 'cosmic_wonder');
+  assert.equal(plan.cinematicUi, 'clean');
+  assert.equal(plan.captionTheme, 'mint');
+
+  // Scene 0 (overrideLocks: true) keeps floating indoor car, floating actor y=0.85, scale 2.2, custom camera, talking=true
+  const sc0 = plan.scenes[0];
+  assert.equal(sc0.overrideLocks, true);
+  assert.equal(sc0.forceBanner, true);
+  assert.equal(sc0.actors[0].position[1], 0.85);
+  assert.equal(sc0.actors[0].talking, true);
+  assert.equal(sc0.actors[0].species, 'alien');
+  assert.equal(sc0.props[0].id, 'luxury_sedan_3d');
+  assert.equal(sc0.props[0].renderStyle, 'hologram');
+  assert.equal(sc0.props[0].scale, 2.2);
+  assert.deepEqual(sc0.camera.customStartPos, [-3.2, 2.1, 3.0]);
+  assert.equal(sc0.camera.fov, 32);
+
+  // Validate preserves override scene untouched
+  const v0 = world3dDirector.validateWorld3DSceneGeometry(sc0, plan.customBlueprints);
+  assert.equal(v0.ok, true);
+  assert.equal(sc0.props[0].id, 'luxury_sedan_3d');
+
+  // Scene 1 (unflagged) STILL enforces indoor-car removal & actor y=0
+  const sc1 = plan.scenes[1];
+  assert.equal(sc1.actors[0].position[1], 0);
+  assert.equal(sc1.props.some((p) => p.id === 'luxury_sedan_3d'), false);
+
+  // Patching global music/UI + camera/prop/actor overrides works cleanly
+  world3dDirector.applyWorld3DQaPatch(plan, {
+    musicMood: 'epic_reveal',
+    cinematicUi: 'classic',
+    captionTheme: 'cyan',
+    patches: [{
+      sceneIndex: 1,
+      overrideLocks: true,
+      camera: { customStartPos: [0, 3.0, 4.0], fov: 75, overrideLocks: true },
+      actorAdjustments: [{ castId: 'host', position: [0.2, 0.5, 0.1], species: 'robot', overrideLocks: true }]
+    }]
+  });
+  assert.equal(plan.musicMood, 'epic_reveal');
+  assert.equal(plan.cinematicUi, 'classic');
+  assert.equal(plan.captionTheme, 'cyan');
+  assert.equal(plan.scenes[1].camera.fov, 75);
+  assert.equal(plan.scenes[1].actors[0].position[1], 0.5);
+  assert.equal(plan.scenes[1].actors[0].species, 'robot');
+
+  // Local LLM helpers: reasoning tag strip + 6GB VRAM image subsampling
+  assert.equal(autonomousCoder.stripReasoningTags('<think>internal plan</think>\n{"ok":true}'), '{"ok":true}');
+  const manyImgs = [{ text: 'audit' }, ...Array.from({ length: 16 }, (_, i) => ({ inlineData: { mimeType: 'image/jpeg', data: `img${i}` } }))];
+  const conv = autonomousCoder.convertGeminiPartsToOpenAIMessages(manyImgs, { maxImages: 8 });
+  assert.equal(conv.hasImages, true);
+  assert.equal(conv.imageCount, 8);
+
+  // documentary-keys localLlm normalization & persistence (restoring original file cleanly)
+  const docKeys = require('../documentary-keys');
+  const storePath = path.join(__dirname, '..', 'keys', 'documentary.json');
+  const existed = fs.existsSync(storePath);
+  const backup = existed ? fs.readFileSync(storePath, 'utf8') : null;
+  try {
+    const norm = docKeys.normalizeLocalLlm({ mode: 'hybrid', endpoint: 'http://localhost:11434/v1/', timeoutSec: 9999, maxVisionFrames: 2 });
+    assert.equal(norm.mode, 'hybrid');
+    assert.equal(norm.endpoint, 'http://localhost:11434/v1');
+    assert.equal(norm.timeoutSec, 900);
+    assert.equal(norm.maxVisionFrames, 4);
+
+    const saved = docKeys.saveLocalLlmConfig({ mode: 'local', endpoint: 'http://localhost:1234/v1', textModel: 'qwen2.5-coder-14b-instruct', visionModel: 'qwen2.5-vl-7b-instruct' });
+    assert.equal(saved.mode, 'local');
+    assert.equal(docKeys.getLocalLlmConfig().mode, 'local');
+  } finally {
+    if (existed && backup != null) fs.writeFileSync(storePath, backup, 'utf8');
+    else if (!existed && fs.existsSync(storePath)) fs.unlinkSync(storePath);
+  }
+});
+
+test('public/index.html and index.html stay byte-identical and all inline scripts parse cleanly', () => {
+  const pubHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const rootHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.equal(pubHtml, rootHtml, 'public/index.html and index.html must match byte-for-byte');
+  assert.ok(pubHtml.includes('id="localLlmCard"'));
+  assert.ok(pubHtml.includes('function saveLocalLlmSettings'));
+  assert.ok(pubHtml.includes('function testLocalLlmSettings'));
+
+  const scriptBlocks = [...pubHtml.matchAll(/<script(?:\s+[^>]*)?>([\s\S]*?)<\/script>/gi)];
+  assert.ok(scriptBlocks.length > 0);
+  scriptBlocks.forEach((m, i) => {
+    if (!m[1].trim()) return;
+    new vm.Script(m[1], { filename: `inline-script-${i}.js` });
+  });
 });
