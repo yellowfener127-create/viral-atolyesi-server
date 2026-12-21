@@ -1617,39 +1617,64 @@ async function produceRecipe(opts, config, deps) {
     error.needsReview = true;
     throw error;
   }
-  await fs.promises.mkdir(path.dirname(opts.outFile), { recursive: true });
-  await fs.promises.copyFile(current, opts.outFile);
-
-  // Profil / grid görünümü için dikkat çekici ve hafif mizahi ayrı kapak görseli üret
-  // (videonun 0.1 saniyesine zorla gömülmez, ayrı .cover.jpg dosyası olarak çıktı yanına kaydedilir)
+  // 3D Viral Kapak görseli üret ve videonun ilk 0.167s (30fps'te 5 kare) bölümüne görünmez flash olarak göm.
+  // Ayrı .cover.jpg dosyası çıktı/kanal klasörlerine İNDİRİLMEZ; tüm platformlar t=0.10s karesini kapak yapar.
   let builtProfileCover = null;
+  let finalVideoToExport = current;
   if (opts.profileCover !== false) {
     try {
+      const coverNicheId = String((opts && (opts.nicheId || opts.niche)) || (builtStoryboard && builtStoryboard.niche_id) || selected || '').trim().toLowerCase();
+      const coverHostAccount = String((opts && (opts.targetAccount || opts.target_account)) || selected || 'EPOCH').trim().toUpperCase();
+      const world3dPlanPath = path.join(dir, 'world_3d', 'world3d_plan.json');
+      let world3dPlan = null;
+      if (fs.existsSync(world3dPlanPath)) {
+        try { world3dPlan = JSON.parse(fs.readFileSync(world3dPlanPath, 'utf8')); } catch {}
+      }
       const jobCoverPath = path.join(dir, 'profile_cover.jpg');
       const jobCoverMeta = path.join(dir, 'profile_cover.json');
       builtProfileCover = await profileCover.generateProfileCover({
         topic: subject,
         scenes: plan.scenes,
         channel: selected,
+        nicheId: coverNicheId,
+        hostAccount: coverHostAccount,
         lang: language,
         artDirection: builtArtDirection,
+        world3dPlan,
         dest: jobCoverPath,
         metaPath: jobCoverMeta,
         apiKey: opts.geminiKey,
         askJson: deps.askGeminiJson,
         ffmpegPath: ffmpegBin
       });
-      const siblingCover = profileCover.deriveCoverPathForVideo(opts.outFile);
-      if (siblingCover && fs.existsSync(jobCoverPath)) {
-        await fs.promises.copyFile(jobCoverPath, siblingCover);
-        builtProfileCover.outCoverPath = siblingCover;
+      if (fs.existsSync(jobCoverPath)) {
+        const withCoverMp4 = path.join(dir, 'final-with-cover.mp4');
+        const embedInfo = await profileCover.prependEmbeddedCoverToVideo({
+          videoPath: current,
+          coverImagePath: jobCoverPath,
+          outputPath: withCoverMp4,
+          durationSec: profileCover.COVER_FLASH_SEC,
+          ffmpegPath: ffmpegBin,
+          ffprobePath: ffprobe
+        });
+        if (embedInfo && embedInfo.outputPath && fs.existsSync(embedInfo.outputPath)) {
+          finalVideoToExport = embedInfo.outputPath;
+          builtProfileCover.embedded_in_video = true;
+          builtProfileCover.cover_flash_sec = embedInfo.coverFlashSec;
+          builtProfileCover.platform_cover_offset_sec = embedInfo.platformCoverOffsetSec;
+          builtProfileCover.outCoverPath = '';
+          try { fs.writeFileSync(jobCoverMeta, JSON.stringify(builtProfileCover, null, 2), 'utf8'); } catch {}
+          console.log(`[belgesel] 3D viral kapak üretildi ve videonun başına ${embedInfo.coverFlashSec}s gömüldü (düzen=${builtProfileCover.layout_id}, palet=${builtProfileCover.palette_id}, başlık="${builtProfileCover.headline}")`);
+        }
       }
-      console.log(`[belgesel] profil kapak görseli üretildi (${builtProfileCover.file}, başlık="${builtProfileCover.headline}")`);
     } catch (err) {
-      const msg = String(err && err.message || 'kapak üretimi').slice(0, 140);
-      console.warn(`[belgesel] profil kapak görseli atlandı: ${msg}`);
+      const msg = String(err && err.message || 'kapak üretimi').slice(0, 160);
+      console.warn(`[belgesel] 3D viral kapak gömme atlandı: ${msg}`);
     }
   }
+
+  await fs.promises.mkdir(path.dirname(opts.outFile), { recursive: true });
+  await fs.promises.copyFile(finalVideoToExport, opts.outFile);
 
   job.markStage(dir, 'metadata', { state: 'done', file: 'metadata.json' });
   const variationSummary = variationLib.summarizeVariation(appliedVariation);

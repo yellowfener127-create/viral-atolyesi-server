@@ -2015,27 +2015,39 @@ async function renderRemotionProfileCoverJpg(opts) {
   const browserExecutable = options.browserExecutable || avail.browserExecutable || undefined;
 
   const inputProps = Object.assign({}, options.coverProps || {});
-  const composition = await rendererMod.selectComposition({
-    serveUrl,
-    id: 'ProfileCover',
-    inputProps,
-    browserExecutable,
-    timeoutInMilliseconds: 120000
-  });
   const ext = path.extname(dest).toLowerCase();
   const imageFormat = ext === '.png' ? 'png' : 'jpeg';
-  await rendererMod.renderStill({
-    composition,
-    serveUrl,
-    output: dest,
-    frame: 12,
-    imageFormat,
-    jpegQuality: imageFormat === 'jpeg' ? 92 : undefined,
-    inputProps,
-    browserExecutable,
-    timeoutInMilliseconds: 120000
-  });
-  return { dest, engine: 'remotion_cover', format: imageFormat };
+  const glCandidates = ['angle', 'swiftshader'];
+  let lastErr = null;
+  for (let i = 0; i < glCandidates.length; i++) {
+    const gl = glCandidates[i];
+    try {
+      const composition = await rendererMod.selectComposition({
+        serveUrl,
+        id: 'ProfileCover',
+        inputProps,
+        browserExecutable,
+        chromiumOptions: { gl },
+        timeoutInMilliseconds: 120000
+      });
+      await rendererMod.renderStill({
+        composition,
+        serveUrl,
+        output: dest,
+        frame: 12,
+        imageFormat,
+        jpegQuality: imageFormat === 'jpeg' ? 92 : undefined,
+        inputProps,
+        browserExecutable,
+        chromiumOptions: { gl },
+        timeoutInMilliseconds: 120000
+      });
+      return { dest, engine: 'remotion_cover', format: imageFormat, gl };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('3D profil kapağı render edilemedi.');
 }
 
 module.exports = {

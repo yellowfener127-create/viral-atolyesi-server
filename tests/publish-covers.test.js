@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 const profileCover = require('../profile-cover');
 const facebookReels = require('../facebook-reels');
@@ -28,38 +29,114 @@ function makeJsonResponse(obj, status = 200, headers = {}) {
   };
 }
 
-test('ensureVideoCover reuses existing cover and generates missing cover automatically', async () => {
+test('profileCover rotates layouts and palettes across consecutive videos and matches scenarios accurately', () => {
   const dir = makeTempDir();
   try {
-    const mp4 = path.join(dir, 'Cold water hack.mp4');
-    fs.writeFileSync(mp4, Buffer.alloc(128, 1));
-
-    let renderCalls = 0;
-    const first = await profileCover.ensureVideoCover(mp4, {
-      caption: 'Cold water hack',
-      channel: 'therapy',
-      renderCoverFn: async ({ dest }) => {
-        renderCalls += 1;
-        fs.writeFileSync(dest, makeFakeJpegBytes());
-      }
+    const historyFile = path.join(dir, 'cover_history.json');
+    const c1 = profileCover.buildLocalCoverConcept({
+      topic: 'bir babanın zengin olduğunu oğlundan saklayıp 20 yıl sonra açıkladığı ve oğlanın durumu',
+      lang: 'tr',
+      hostAccount: 'COSMOS',
+      historyFile
     });
-    assert.equal(first.generated, true);
-    assert.equal(renderCalls, 1);
-    assert.equal(first.coverPath, path.join(dir, 'Cold water hack.cover.jpg'));
-    assert.equal(fs.existsSync(first.coverPath), true);
+    assert.equal(c1.lang, 'tr');
+    assert.equal(c1.featured_prop, 'black_briefcase_3d');
+    assert.ok(c1.secondary_character && c1.secondary_character.ageRole === 'elder', 'billionaire dad included');
+    assert.match(c1.headline, /20 YIL|MİLYARDER/i);
 
-    const second = await profileCover.ensureVideoCover(mp4, {
-      renderCoverFn: async () => { renderCalls += 1; }
+    const c2 = profileCover.buildLocalCoverConcept({
+      topic: 'Sabah yedide yatakta telefonunu açıyorsun ve banka hesabında 5 milyon dolar uyarısı',
+      lang: 'tr',
+      hostAccount: 'EPOCH',
+      historyFile
     });
-    assert.equal(second.generated, false);
-    assert.equal(renderCalls, 1);
-    assert.equal(second.coverPath, first.coverPath);
+    assert.equal(c2.featured_prop, 'smartphone_alert');
+    assert.ok(!/BAL|HONEY/i.test(c2.headline), 'Turkish uyarısı must not match bee/honey');
+    assert.notEqual(c2.layout_id, c1.layout_id, 'consecutive layout must differ');
+    assert.notEqual(c2.palette_id, c1.palette_id, 'consecutive palette must differ');
+
+    const c3 = profileCover.buildLocalCoverConcept({
+      topic: 'Viking helmets never had horns',
+      lang: 'en',
+      hostAccount: 'ORIGIN',
+      historyFile
+    });
+    assert.equal(c3.featured_prop, 'viking_helmet_3d');
+    assert.notEqual(c3.layout_id, c1.layout_id);
+    assert.notEqual(c3.layout_id, c2.layout_id);
+    assert.notEqual(c3.palette_id, c1.palette_id);
+    assert.notEqual(c3.palette_id, c2.palette_id);
+
+    const c4 = profileCover.buildLocalCoverConcept({
+      topic: 'Ya insan değil de bir uzaylı olarak doğsaydın?',
+      lang: 'tr',
+      hostAccount: 'SIGNAL',
+      historyFile
+    });
+    assert.equal(c4.hero_species, 'alien');
+    assert.equal(c4.featured_prop, 'ufo_saucer_3d');
+    assert.ok(![c1.layout_id, c2.layout_id, c3.layout_id].includes(c4.layout_id), '4th layout differs from last 3');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('moveToPublished moves .cover.jpg alongside .mp4 and .caption.txt', () => {
+test('ffmpeg prependEmbeddedCoverToVideo embeds 0.167s cover flash and extracts valid 0.1s JPEG frame', async () => {
+  const dir = makeTempDir();
+  try {
+    const baseMp4 = path.join(dir, 'base.mp4');
+    const coverJpg = path.join(dir, 'cover.jpg');
+    const outMp4 = path.join(dir, 'embedded.mp4');
+
+    // Tiny 1.5s blue video with stereo audio
+    execFileSync('ffmpeg', [
+      '-y',
+      '-f', 'lavfi', '-i', 'color=c=0x0044FF:s=360x640:r=30:d=1.5',
+      '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100',
+      '-t', '1.5',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-shortest',
+      baseMp4
+    ], { stdio: 'ignore' });
+
+    // Solid bright yellow cover image
+    execFileSync('ffmpeg', [
+      '-y',
+      '-f', 'lavfi', '-i', 'color=c=0xFACC15:s=360x640:d=0.1',
+      '-frames:v', '1',
+      coverJpg
+    ], { stdio: 'ignore' });
+
+    const info = await profileCover.prependEmbeddedCoverToVideo({
+      videoPath: baseMp4,
+      coverImagePath: coverJpg,
+      outputPath: outMp4,
+      durationSec: profileCover.COVER_FLASH_SEC
+    });
+    assert.equal(info.coverFlashSec, 0.167);
+    assert.equal(info.platformCoverOffsetSec, 0.1);
+    assert.equal(info.hasAudio, true);
+
+    const probe = JSON.parse(execFileSync('ffprobe', [
+      '-v', 'error',
+      '-show_entries', 'format=duration:stream=codec_type',
+      '-of', 'json',
+      outMp4
+    ], { encoding: 'utf8' }));
+    const dur = Number(probe.format.duration);
+    assert.ok(dur >= 1.60 && dur <= 1.78, `embedded duration expected ~1.667s, got ${dur}`);
+    assert.ok(probe.streams.some((s) => s.codec_type === 'audio'), 'audio stream preserved');
+
+    const jpgBuf = await profileCover.extractVideoCoverFrameBuffer(outMp4, { offsetSec: 0.1 });
+    assert.ok(Buffer.isBuffer(jpgBuf) && jpgBuf.length > 256);
+    assert.equal(jpgBuf[0], 0xff);
+    assert.equal(jpgBuf[1], 0xd8);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('moveToPublished moves legacy .cover.jpg alongside .mp4 if present', () => {
   const dir = makeTempDir();
   try {
     const mp4 = path.join(dir, 'story.mp4');
@@ -79,7 +156,7 @@ test('moveToPublished moves .cover.jpg alongside .mp4 and .caption.txt', () => {
   }
 });
 
-test('brandPublish passes coverPath to Facebook, Instagram, and YouTube and auto-generates missing cover', async () => {
+test('brandPublish does NOT generate .cover.jpg sidecar and passes coverOffsetSec=0.1 to all platforms', async () => {
   const root = makeTempDir();
   const prevEnv = {
     FACEBOOK_SOURCE_DIRS: process.env.FACEBOOK_SOURCE_DIRS,
@@ -110,7 +187,7 @@ test('brandPublish passes coverPath to Facebook, Instagram, and YouTube and auto
     process.env.YOUTUBE_CLIENT_ID = 'yt-id';
     process.env.YOUTUBE_CLIENT_SECRET = 'yt-sec';
 
-    const seenCovers = [];
+    const seen = [];
     await brandPublish.tick({
       force: true,
       silent: true,
@@ -119,21 +196,18 @@ test('brandPublish passes coverPath to Facebook, Instagram, and YouTube and auto
       parts: { date: '2026-12-07', hour: 22, minute: 30 },
       now: new Date(),
       gapMs: 0,
-      renderCoverFn: async ({ dest }) => {
-        fs.writeFileSync(dest, makeFakeJpegBytes());
-      },
-      postFacebook: async (item) => { seenCovers.push(['fb', item.coverPath]); return { id: 'fb1' }; },
-      postInstagram: async (item) => { seenCovers.push(['ig', item.coverPath]); return { id: 'ig1' }; },
-      postYouTube: async (item) => { seenCovers.push(['yt', item.coverPath]); return { id: 'yt1' }; }
+      postFacebook: async (item) => { seen.push(['fb', item.coverOffsetSec, item.coverPath]); return { id: 'fb1' }; },
+      postInstagram: async (item) => { seen.push(['ig', item.coverOffsetSec, item.coverPath]); return { id: 'ig1' }; },
+      postYouTube: async (item) => { seen.push(['yt', item.coverOffsetSec, item.coverPath]); return { id: 'yt1' }; }
     });
 
-    const expectedCover = path.join(chaos, 'Because persuasion hack.cover.jpg');
-    assert.deepEqual(seenCovers, [
-      ['fb', expectedCover],
-      ['ig', expectedCover],
-      ['yt', expectedCover]
+    assert.deepEqual(seen, [
+      ['fb', 0.1, ''],
+      ['ig', 0.1, ''],
+      ['yt', 0.1, '']
     ]);
-    assert.equal(fs.existsSync(path.join(chaos, 'paylasildi', 'Because persuasion hack.cover.jpg')), true);
+    assert.equal(fs.existsSync(path.join(chaos, 'Because persuasion hack.cover.jpg')), false);
+    assert.equal(fs.existsSync(path.join(chaos, 'paylasildi', 'Because persuasion hack.cover.jpg')), false);
   } finally {
     Object.entries(prevEnv).forEach(([k, v]) => {
       if (v === undefined) delete process.env[k];
@@ -143,17 +217,15 @@ test('brandPublish passes coverPath to Facebook, Instagram, and YouTube and auto
   }
 });
 
-test('postFacebook uploads custom cover via POST /{videoId}/thumbnails with is_preferred=true', async () => {
+test('postFacebook extracts 0.1s frame directly from MP4 without any .cover.jpg sidecar', async () => {
   const dir = makeTempDir();
   try {
     const mp4 = path.join(dir, 'demo.mp4');
-    const cov = path.join(dir, 'demo.cover.jpg');
     fs.writeFileSync(mp4, Buffer.from('mp4bytes'));
-    fs.writeFileSync(cov, makeFakeJpegBytes());
 
-    const calls = [];
+    let extractedOffset = null;
+    let uploadedThumb = false;
     const fetchImpl = async (url, init = {}) => {
-      calls.push({ url: String(url), method: init.method || 'GET', body: init.body });
       if (String(url).includes('/video_reels') && init.body && String(init.body).includes('"start"')) {
         return makeJsonResponse({ video_id: 'fb_vid_42', upload_url: 'https://rupload.facebook.com/fb_vid_42' });
       }
@@ -169,32 +241,40 @@ test('postFacebook uploads custom cover via POST /{videoId}/thumbnails with is_p
       if (String(url).includes('/fb_vid_42/thumbnails')) {
         assert.ok(init.body instanceof FormData, 'thumbnail upload uses FormData');
         assert.equal(init.body.get('is_preferred'), 'true');
-        assert.ok(init.body.get('source'), 'thumbnail FormData includes source image');
+        assert.ok(init.body.get('source'), 'thumbnail FormData includes extracted JPEG');
+        uploadedThumb = true;
         return makeJsonResponse({ success: true, id: 'thumb_1' });
       }
       return makeJsonResponse({});
     };
 
     const res = await publishQueue.postFacebook(
-      { videoPath: mp4, coverPath: cov, caption: 'Demo caption', pageId: '123', token: 'tok' },
-      { fetchImpl, sleepFn: async () => {}, checkPublic: false, pollAttempts: 1 }
+      { videoPath: mp4, coverOffsetSec: 0.1, caption: 'Demo caption', pageId: '123', token: 'tok' },
+      {
+        fetchImpl,
+        sleepFn: async () => {},
+        checkPublic: false,
+        pollAttempts: 1,
+        extractFrameFn: async (_p, o) => { extractedOffset = o.offsetSec; return makeFakeJpegBytes(); }
+      }
     );
     assert.equal(res.id, 'fb_vid_42');
+    assert.equal(extractedOffset, 0.1);
+    assert.equal(uploadedThumb, true);
     assert.equal(res.coverApplied, true);
-    assert.equal(calls.some((c) => c.url.includes('/fb_vid_42/thumbnails')), true);
+    assert.equal(res.coverSource, 'embedded_0.1s');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('postYouTube waits for processingStatus=succeeded and uploads JPEG to thumbnails/set', async () => {
+test('postYouTube extracts 0.1s frame directly from MP4 and uploads JPEG to thumbnails/set', async () => {
   const dir = makeTempDir();
   try {
     const mp4 = path.join(dir, 'yt.mp4');
-    const cov = path.join(dir, 'yt.cover.jpg');
     fs.writeFileSync(mp4, Buffer.from('mp4bytes'));
-    fs.writeFileSync(cov, makeFakeJpegBytes());
 
+    let extractedOffset = null;
     let pollCount = 0;
     let thumbUploaded = false;
     const fetchImpl = async (url, init = {}) => {
@@ -220,57 +300,66 @@ test('postYouTube waits for processingStatus=succeeded and uploads JPEG to thumb
     };
 
     const res = await publishQueue.postYouTube(
-      { videoPath: mp4, coverPath: cov, caption: 'YouTube Short' },
-      { fetchImpl, sleepFn: async () => {}, accessToken: 'ya29.mock', thumbWaitAttempts: 5, thumbWaitMs: 0 }
+      { videoPath: mp4, coverOffsetSec: 0.1, caption: 'YouTube Short' },
+      {
+        fetchImpl,
+        sleepFn: async () => {},
+        accessToken: 'ya29.mock',
+        thumbWaitAttempts: 5,
+        thumbWaitMs: 0,
+        extractFrameFn: async (_p, o) => { extractedOffset = o.offsetSec; return makeFakeJpegBytes(); }
+      }
     );
     assert.equal(res.id, 'yt_vid_99');
+    assert.equal(extractedOffset, 0.1);
     assert.equal(pollCount, 2);
     assert.equal(thumbUploaded, true);
     assert.equal(res.coverApplied, true);
+    assert.equal(res.coverSource, 'embedded_0.1s');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('postInstagram uploads cover to public relay, sets cover_url, and falls back to thumb_offset=0 if rejected', async () => {
+test('postInstagram uses thumb_offset=100 (0.1s) directly with zero external upload, and supports legacy cover_url fallback', async () => {
   const dir = makeTempDir();
   try {
     const mp4 = path.join(dir, 'ig.mp4');
-    const cov = path.join(dir, 'ig.cover.jpg');
     fs.writeFileSync(mp4, Buffer.from('mp4bytes'));
-    fs.writeFileSync(cov, makeFakeJpegBytes());
 
+    let relayCalled = false;
     const mediaPayloads = [];
-    const okFetch = async (url, init = {}) => {
+    const directFetch = async (url, init = {}) => {
       const u = String(url);
       if (u.endsWith('/api/public-cover')) {
-        return makeJsonResponse({ ok: true, id: 'abc', url: 'https://public.example/public-cover/abc.jpg' });
+        relayCalled = true;
+        return makeJsonResponse({ ok: true });
       }
       if (u.endsWith('/ig123/media')) {
         mediaPayloads.push(JSON.parse(init.body));
         return makeJsonResponse({ id: 'cont_1', uri: 'https://rupload.facebook.com/ig_up_1' });
       }
-      if (u.startsWith('https://rupload.facebook.com/')) {
-        return makeJsonResponse({ success: true });
-      }
-      if (u.includes('/cont_1?fields=status_code')) {
-        return makeJsonResponse({ status_code: 'FINISHED' });
-      }
-      if (u.endsWith('/ig123/media_publish')) {
-        return makeJsonResponse({ id: 'ig_pub_1' });
-      }
+      if (u.startsWith('https://rupload.facebook.com/')) return makeJsonResponse({ success: true });
+      if (u.includes('/cont_1?fields=status_code')) return makeJsonResponse({ status_code: 'FINISHED' });
+      if (u.endsWith('/ig123/media_publish')) return makeJsonResponse({ id: 'ig_pub_1' });
       return makeJsonResponse({}, 404);
     };
 
     const res = await publishQueue.postInstagram(
-      { videoPath: mp4, coverPath: cov, caption: 'IG Reel', accountId: 'ig123', token: 'ig_tok' },
-      { fetchImpl: okFetch, sleepFn: async () => {}, publicCoverHost: 'https://public.example', pollAttempts: 2, pollIntervalMs: 0 }
+      { videoPath: mp4, caption: 'IG Reel', accountId: 'ig123', token: 'ig_tok' },
+      { fetchImpl: directFetch, sleepFn: async () => {}, pollAttempts: 2, pollIntervalMs: 0 }
     );
     assert.equal(res.id, 'ig_pub_1');
+    assert.equal(relayCalled, false, 'default Instagram upload must NOT call external cover relay');
     assert.equal(res.coverApplied, true);
-    assert.equal(mediaPayloads[0].cover_url, 'https://public.example/public-cover/abc.jpg');
+    assert.equal(res.coverSource, 'embedded_0.1s');
+    assert.equal(res.thumbOffsetMs, 100);
+    assert.equal(mediaPayloads[0].thumb_offset, 100);
+    assert.equal(mediaPayloads[0].cover_url, undefined);
 
-    // Fallback test when cover_url is rejected by Graph API
+    // Optional legacy fallback when cover_url is rejected
+    const cov = path.join(dir, 'ig.cover.jpg');
+    fs.writeFileSync(cov, makeFakeJpegBytes());
     const fbPayloads = [];
     const fallbackFetch = async (url, init = {}) => {
       const u = String(url);
@@ -291,13 +380,12 @@ test('postInstagram uploads cover to public relay, sets cover_url, and falls bac
 
     const res2 = await publishQueue.postInstagram(
       { videoPath: mp4, coverPath: cov, caption: 'IG Reel', accountId: 'ig123', token: 'ig_tok' },
-      { fetchImpl: fallbackFetch, sleepFn: async () => {}, publicCoverHost: 'https://public.example', pollAttempts: 2, pollIntervalMs: 0 }
+      { fetchImpl: fallbackFetch, sleepFn: async () => {}, useExternalCoverUrl: true, publicCoverHost: 'https://public.example', pollAttempts: 2, pollIntervalMs: 0 }
     );
     assert.equal(res2.id, 'ig_pub_2');
-    assert.equal(res2.coverApplied, false);
-    assert.equal(fbPayloads.length, 2);
-    assert.equal(fbPayloads[1].thumb_offset, 0);
-    assert.equal(fbPayloads[1].cover_url, undefined);
+    assert.equal(res2.coverApplied, true);
+    assert.equal(res2.coverSource, 'embedded_0.1s');
+    assert.equal(fbPayloads[1].thumb_offset, 100);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

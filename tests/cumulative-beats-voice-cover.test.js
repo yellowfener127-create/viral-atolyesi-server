@@ -146,42 +146,60 @@ test('resolveSceneTtsDelivery feeds lively, varied ElevenLabs parameters per sce
   assert.ok(docRunSrc.includes('resolveSceneTtsDelivery(preTtsVoicePlan'), 'documentary-run wires dynamic delivery into per-scene ElevenLabs TTS');
 });
 
-test('ProfileCover generator creates witty EN/TR covers as separate files alongside video outputs (never embedded in video)', async () => {
+test('ProfileCover 3D Viral Poster generator creates scenario-accurate EN/TR embedded covers without sidecar exports', async () => {
   const enConcept = profileCover.buildLocalCoverConcept({
     topic: 'Cold water calms your heart in seconds',
     lang: 'en',
-    channel: 'therapy'
+    channel: 'therapy',
+    recordHistory: false,
+    ignoreHistory: true
   });
   assert.equal(enConcept.lang, 'en');
-  assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(`${enConcept.headline} ${enConcept.witty_subline} ${enConcept.badge}`), 'EN cover is 100% English');
-  assert.ok(enConcept.witty_subline.length >= 8);
+  assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(`${enConcept.headline} ${enConcept.kicker}`), 'EN cover is 100% English');
+  assert.ok(enConcept.kicker.length >= 3);
+  assert.ok(profileCover.COVER_LAYOUT_IDS.includes(enConcept.layout_id));
+  assert.ok(profileCover.COVER_PALETTE_IDS.includes(enConcept.palette_id));
 
   const trConcept = profileCover.buildLocalCoverConcept({
     topic: 'Soğuk su kalp atışını nasıl sakinleştirir?',
     lang: 'tr',
-    channel: 'therapy'
+    channel: 'therapy',
+    recordHistory: false,
+    ignoreHistory: true
   });
   assert.equal(trConcept.lang, 'tr');
   assert.ok(trConcept.headline.includes('SOĞUK SU'));
+
+  // Regression test: Turkish "uyarısı" must NEVER trigger the old honey/bee regex!
+  const fiveMConcept = profileCover.buildLocalCoverConcept({
+    topic: 'Sabah yedide yatakta telefonunu açıyorsun ve banka hesabında 5 milyon dolar uyarısı',
+    lang: 'tr',
+    channel: 'epoch',
+    recordHistory: false,
+    ignoreHistory: true
+  });
+  assert.ok(!/BAL|HONEY/i.test(fiveMConcept.headline), 'Turkish uyarısı must not match bee/honey cover');
+  assert.equal(fiveMConcept.featured_prop, 'smartphone_alert');
 
   // Gemini English sanitization check
   const gemEn = await profileCover.generateCoverConcept({
     topic: 'Cold water hack',
     lang: 'en',
     apiKey: 'fake-key',
+    recordHistory: false,
+    ignoreHistory: true,
     askJson: async () => ({
       headline: 'SOĞUK SU HİLESİ?!',
-      witty_subline: 'Kalbin sakinleşiyor',
-      badge: 'ŞAKA DEĞİL',
-      hero_motif: 'cold_splash'
+      kicker: 'ŞAKA DEĞİL',
+      featured_prop: 'heart_pulsing_3d'
     })
   });
   assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(gemEn.headline), 'strips Turkish leakage from EN Gemini cover');
 
-  // Separate cover generation + sibling path derivation + output folder wiring
+  // Embedded cover metadata (0.167s flash, 0.1s platform offset) + Remotion registration
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-cover-'));
   try {
-    const dest = path.join(tmpDir, 'Cold water hack.cover.jpg');
+    const dest = path.join(tmpDir, 'profile_cover.jpg');
     const metaPath = path.join(tmpDir, 'profile_cover.json');
     const res = await profileCover.generateProfileCover({
       topic: 'Cold water calms your heart',
@@ -189,17 +207,14 @@ test('ProfileCover generator creates witty EN/TR covers as separate files alongs
       channel: 'therapy',
       dest,
       metaPath,
-      // Trigger clean FFmpeg fallback inside sandboxed test without spawning Chrome
+      historyFile: path.join(tmpDir, 'cover_history.json'),
       renderCoverFn: async () => { throw new Error('use_ffmpeg_fallback_in_test'); }
     });
-    assert.ok(fs.existsSync(dest) && fs.statSync(dest).size > 500, 'separate cover JPG written to disk');
+    assert.ok(fs.existsSync(dest) && fs.statSync(dest).size > 500, 'cover JPG rendered to job dir');
     assert.ok(fs.existsSync(metaPath), 'cover metadata JSON written');
-    assert.equal(res.embedded_in_video, false, 'cover is NOT forcibly embedded into first 0.1s of video');
-    assert.deepEqual(res.grid_safe_square, { x: 0, y: 420, width: 1080, height: 1080 });
-    assert.equal(
-      profileCover.deriveCoverPathForVideo('/out/Cold water.mp4').replace(/\\/g, '/'),
-      '/out/Cold water.cover.jpg'
-    );
+    assert.equal(res.embedded_in_video, true, 'new covers are embedded invisibly at video start');
+    assert.equal(res.cover_flash_sec, 0.167);
+    assert.equal(res.platform_cover_offset_sec, 0.1);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -207,7 +222,7 @@ test('ProfileCover generator creates witty EN/TR covers as separate files alongs
   const rootJsx = fs.readFileSync(path.join(ROOT, 'remotion', 'Root.jsx'), 'utf8');
   assert.ok(rootJsx.includes('id="ProfileCover"'), 'ProfileCover composition registered in Remotion Root');
   const dlSrc = fs.readFileSync(path.join(ROOT, 'local-downloader.js'), 'utf8');
-  assert.ok(dlSrc.includes('.cover.jpg'), 'local-downloader saves separate .cover.jpg beside published video');
+  assert.ok(!dlSrc.includes("destCover = `${framed.replace(/\\.mp4$/i, '')}.cover.jpg`"), 'frameReelToBrand no longer writes separate .cover.jpg');
 });
 
 test('Biology/calm topics omit fake gaming telemetry bars, use semantic beat families, and hold crisp zero-dim transitions & ending', () => {

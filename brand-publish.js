@@ -333,28 +333,12 @@ async function tick(options = {}) {
       }
       if (state.nextTry[video] && nowMs < state.nextTry[video]) continue;
       const caption = facebook.captionFromFile(video);
-      let coverPath = profileCover.findExistingCoverForVideo(video);
-      if (!coverPath && options.ensureCover !== false) {
-        let videoSize = 0;
-        try { videoSize = fs.statSync(video).size; } catch {}
-        if (videoSize >= 10 * 1024 || options.forceEnsureCover === true) {
-          try {
-            const ensured = await profileCover.ensureVideoCover(video, {
-              caption,
-              channel: page.key.toLowerCase(),
-              renderCoverFn: options.renderCoverFn
-            });
-            if (ensured && ensured.coverPath && fs.existsSync(ensured.coverPath)) {
-              coverPath = ensured.coverPath;
-              if (ensured.generated) {
-                emit({ event: 'cover-generated', platform: 'publish', message: `${path.basename(video)} için eksik profil kapağı otomatik üretildi.` });
-              }
-            }
-          } catch (coverErr) {
-            emit({ event: 'cover-warning', platform: 'publish', message: `${path.basename(video)} kapak üretilemedi: ${scrub(coverErr && coverErr.message ? coverErr.message : coverErr)}` });
-          }
-        }
-      }
+      // Ayrı .cover.jpg sidecar dosyası artık üretilmez; tüm platformlar videonun 0.1s gömülü kapağını kullanır.
+      // Eski/hazır sidecar dosyası olan geçmiş videolar için geriye dönük uyumluluk korunur.
+      const legacyCoverPath = profileCover.findExistingCoverForVideo(video) || '';
+      const coverOffsetSec = Number.isFinite(options.coverOffsetSec)
+        ? options.coverOffsetSec
+        : (Number.isFinite(profileCover.PLATFORM_COVER_OFFSET_SEC) ? profileCover.PLATFORM_COVER_OFFSET_SEC : 0.1);
       const side = loadSide(video);
       rememberVideo(state, video, page, ready);
       let failed = false;
@@ -378,7 +362,8 @@ async function tick(options = {}) {
           if (typeof poster !== 'function') throw new Error(`${target.name} yayın işlevi yok.`);
           const result = await poster({
             videoPath: video,
-            coverPath,
+            coverPath: legacyCoverPath,
+            coverOffsetSec,
             caption,
             pageId: target.name === 'facebook' ? target.id : '',
             accountId: target.name === 'instagram' ? target.id : '',

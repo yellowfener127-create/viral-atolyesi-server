@@ -212,6 +212,9 @@ function httpError(prefix, res) {
   return err;
 }
 
+const EMBEDDED_COVER_OFFSET_SEC = 0.1;
+const EMBEDDED_COVER_OFFSET_MS = 100;
+
 function resolveCoverPathForItem(item) {
   const explicit = String((item && item.coverPath) || '').trim();
   if (explicit) {
@@ -224,6 +227,36 @@ function resolveCoverPathForItem(item) {
   const videoPath = String((item && item.videoPath) || '').trim();
   if (!videoPath) return '';
   return profileCover.findExistingCoverForVideo(videoPath) || '';
+}
+
+async function resolveCoverJpegBufferForItem(item, options = {}) {
+  const offsetSec = Number.isFinite(options.coverOffsetSec)
+    ? Math.max(0, options.coverOffsetSec)
+    : (Number.isFinite(item && item.coverOffsetSec) ? Math.max(0, item.coverOffsetSec) : EMBEDDED_COVER_OFFSET_SEC);
+  const videoPath = String((item && item.videoPath) || '').trim();
+  const extractFn = typeof options.extractFrameFn === 'function'
+    ? options.extractFrameFn
+    : profileCover.extractVideoCoverFrameBuffer;
+
+  if (videoPath && options.preferSidecarCover !== true && typeof extractFn === 'function') {
+    try {
+      const buf = await extractFn(videoPath, { offsetSec, ffmpegPath: options.ffmpegPath || 'ffmpeg' });
+      if (Buffer.isBuffer(buf) && buf.length >= 256) {
+        return { buffer: buf, source: 'embedded_0.1s', offsetSec };
+      }
+    } catch {}
+  }
+
+  const coverPath = resolveCoverPathForItem(item);
+  if (coverPath) {
+    try {
+      const buf = await fs.promises.readFile(coverPath);
+      if (buf && buf.length >= 16) {
+        return { buffer: buf, source: 'sidecar_file', coverPath, offsetSec };
+      }
+    } catch {}
+  }
+  return null;
 }
 
 async function uploadPublicCoverUrl(coverPath, options = {}) {
@@ -273,20 +306,29 @@ async function postInstagram(item, options = {}) {
   const version = GRAPH_VERSION();
   const video = await fs.promises.readFile(item.videoPath);
 
-  const coverPath = resolveCoverPathForItem(item);
+  const thumbOffsetMs = Number.isFinite(options.thumbOffsetMs)
+    ? Math.max(0, Math.round(options.thumbOffsetMs))
+    : (Number.isFinite(item && item.coverOffsetSec)
+      ? Math.max(0, Math.round(item.coverOffsetSec * 1000))
+      : EMBEDDED_COVER_OFFSET_MS);
+
+  // Varsayılan: Videonun başına gömülü 0.1s kapağı doğrudan thumb_offset=100 ile seç (harici upload gerekmez).
   let coverUrl = String((item && item.coverUrl) || '').trim();
-  if (!coverUrl && coverPath && options.uploadCover !== false) {
-    coverUrl = await uploadPublicCoverUrl(coverPath, {
-      fetchImpl: doFetch,
-      sleepFn: wait,
-      publicCoverHost: options.publicCoverHost
-    });
-    if (!coverUrl) {
-      logEvent({
-        event: 'cover-warning',
-        platform: 'instagram',
-        message: 'Instagram için genel cover_url yüklenemedi; thumb_offset=0 kullanılacak.'
+  if (!coverUrl && options.useExternalCoverUrl === true && options.uploadCover !== false) {
+    const coverPath = resolveCoverPathForItem(item);
+    if (coverPath) {
+      coverUrl = await uploadPublicCoverUrl(coverPath, {
+        fetchImpl: doFetch,
+        sleepFn: wait,
+        publicCoverHost: options.publicCoverHost
       });
+      if (!coverUrl) {
+        logEvent({
+          event: 'cover-warning',
+          platform: 'instagram',
+          message: `Instagram için genel cover_url yüklenemedi; thumb_offset=${thumbOffsetMs} (0.1s) kullanılacak.`
+        });
+      }
     }
   }
 
@@ -299,7 +341,7 @@ async function postInstagram(item, options = {}) {
   const openContainer = async (useCoverUrl) => {
     const body = Object.assign({}, basePayload);
     if (useCoverUrl) body.cover_url = useCoverUrl;
-    else body.thumb_offset = 0;
+    else body.thumb_offset = thumbOffsetMs;
     const res = await doFetch(`https://graph.facebook.com/${version}/${encodeURIComponent(igId)}/media`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -315,7 +357,7 @@ async function postInstagram(item, options = {}) {
     logEvent({
       event: 'cover-warning',
       platform: 'instagram',
-      message: `Instagram cover_url kabul etmedi (${opened.text || open.status}); thumb_offset=0 ile devam ediliyor.`
+      message: `Instagram cover_url kabul etmedi (${opened.text || open.status}); thumb_offset=${thumbOffsetMs} (0.1s) ile devam ediliyor.`
     });
     ({ res: open, parsed: opened } = await openContainer(''));
   } else if (coverUrl) {
@@ -364,10 +406,21 @@ async function postInstagram(item, options = {}) {
   if (!published.ok || !result.json || !result.json.id) {
     throw new PublishError(`Instagram yayınlanamadı: ${result.text || published.status}`, { status: published.status, uncertain: published.status === 0 });
   }
-  if (usedCoverUrl) {
-    logEvent({ event: 'cover-applied', platform: 'instagram', message: `Özel kapak eklendi (${result.json.id}).` });
-  }
-  return { id: result.json.id, coverApplied: Boolean(usedCoverUrl), coverUrl: usedCoverUrl || undefined };
+  const coverSource = usedCoverUrl ? 'cover_url' : 'embedded_0.1s';
+  logEvent({
+    event: 'cover-applied',
+    platform: 'instagram',
+    message: usedCoverUrl
+      ? `Özel cover_url eklendi (${result.json.id}).`
+      : `0.1s gömülü kapak seçildi (thumb_offset=${thumbOffsetMs}ms, ${result.json.id}).`
+  });
+  return {
+    id: result.json.id,
+    coverApplied: true,
+    coverSource,
+    thumbOffsetMs: usedCoverUrl ? undefined : thumbOffsetMs,
+    coverUrl: usedCoverUrl || undefined
+  };
 }
 
 function facebookCopy(caption) {
@@ -446,10 +499,10 @@ async function checkFacebookPublicReel(videoId, fetchImpl) {
   }
 }
 
-async function applyFacebookReelThumbnail({ videoId, coverPath, token, version, fetchImpl }) {
+async function applyFacebookReelThumbnail({ videoId, coverPath, coverBuffer, token, version, fetchImpl }) {
   const doFetch = fetchImpl || fetch;
-  if (!videoId || !coverPath || !token) return { ok: false, error: 'Eksik kapak veya video bilgisi.' };
-  const coverBuf = await fs.promises.readFile(coverPath);
+  if (!videoId || (!coverBuffer && !coverPath) || !token) return { ok: false, error: 'Eksik kapak veya video bilgisi.' };
+  const coverBuf = Buffer.isBuffer(coverBuffer) ? coverBuffer : await fs.promises.readFile(coverPath);
   if (!coverBuf || coverBuf.length < 16) return { ok: false, error: 'Kapak dosyası boş.' };
   const form = new FormData();
   form.append('is_preferred', 'true');
@@ -560,24 +613,28 @@ async function postFacebook(item, options = {}) {
     }
   }
   let coverApplied = false;
-  const coverPath = resolveCoverPathForItem(item);
-  if (coverPath && options.uploadCover !== false) {
+  let coverSource = '';
+  if (options.uploadCover !== false) {
     try {
-      const thumbRes = await applyFacebookReelThumbnail({
-        videoId,
-        coverPath,
-        token,
-        version,
-        fetchImpl: doFetch
-      });
-      if (thumbRes.ok) {
-        coverApplied = true;
-        logEvent({ event: 'cover-applied', platform: 'facebook', videoId, message: `Özel kapak eklendi (${videoId}).` });
-      } else {
-        warnings.push(`Facebook özel kapak yüklenemedi: ${thumbRes.error}`);
+      const coverAsset = await resolveCoverJpegBufferForItem(item, options);
+      if (coverAsset && coverAsset.buffer) {
+        const thumbRes = await applyFacebookReelThumbnail({
+          videoId,
+          coverBuffer: coverAsset.buffer,
+          token,
+          version,
+          fetchImpl: doFetch
+        });
+        if (thumbRes.ok) {
+          coverApplied = true;
+          coverSource = coverAsset.source || 'embedded_0.1s';
+          logEvent({ event: 'cover-applied', platform: 'facebook', videoId, message: `0.1s kapak eklendi (${coverSource}, ${videoId}).` });
+        } else {
+          warnings.push(`Facebook kapak yüklenemedi: ${thumbRes.error}`);
+        }
       }
     } catch (err) {
-      warnings.push(`Facebook özel kapak atlandı: ${scrub(err && err.message ? err.message : String(err))}`);
+      warnings.push(`Facebook kapak atlandı: ${scrub(err && err.message ? err.message : String(err))}`);
     }
   }
 
@@ -611,6 +668,8 @@ async function postFacebook(item, options = {}) {
     privacy: node && node.privacy ? node.privacy.value : '',
     publicVisible: publicCheck ? publicCheck.publicVisible : null,
     coverApplied,
+    coverSource: coverSource || undefined,
+    coverOffsetSec: EMBEDDED_COVER_OFFSET_SEC,
     warnings
   };
 }
@@ -760,10 +819,10 @@ async function waitForYouTubeProcessing({ videoId, token, fetchImpl, sleepFn, ma
   return { ready: false, status: lastStatus || 'timeout' };
 }
 
-async function applyYouTubeThumbnail({ videoId, coverPath, token, fetchImpl }) {
+async function applyYouTubeThumbnail({ videoId, coverPath, coverBuffer, token, fetchImpl }) {
   const doFetch = fetchImpl || fetch;
-  if (!videoId || !coverPath || !token) return { ok: false, error: 'Eksik kapak veya video bilgisi.' };
-  const coverBuf = await fs.promises.readFile(coverPath);
+  if (!videoId || (!coverBuffer && !coverPath) || !token) return { ok: false, error: 'Eksik kapak veya video bilgisi.' };
+  const coverBuf = Buffer.isBuffer(coverBuffer) ? coverBuffer : await fs.promises.readFile(coverPath);
   if (!coverBuf || coverBuf.length < 16) return { ok: false, error: 'Kapak dosyası boş.' };
   const res = await doFetch(
     `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`,
@@ -825,34 +884,49 @@ async function postYouTube(item, options = {}) {
   const videoId = String(uploaded.json.id);
 
   let coverApplied = false;
+  let coverSource = '';
   let coverWarning = '';
-  const coverPath = resolveCoverPathForItem(item);
-  if (coverPath && options.uploadCover !== false) {
+  if (options.uploadCover !== false) {
     try {
-      if (options.waitProcessing !== false) {
-        await waitForYouTubeProcessing({
+      const coverAsset = await resolveCoverJpegBufferForItem(item, options);
+      if (coverAsset && coverAsset.buffer) {
+        if (options.waitProcessing !== false) {
+          await waitForYouTubeProcessing({
+            videoId,
+            token,
+            fetchImpl: doFetch,
+            sleepFn: wait,
+            maxAttempts: Number.isFinite(options.thumbWaitAttempts) ? options.thumbWaitAttempts : 15,
+            intervalMs: Number.isFinite(options.thumbWaitMs) ? options.thumbWaitMs : 4000
+          });
+        }
+        const thumbRes = await applyYouTubeThumbnail({
           videoId,
+          coverBuffer: coverAsset.buffer,
           token,
-          fetchImpl: doFetch,
-          sleepFn: wait,
-          maxAttempts: Number.isFinite(options.thumbWaitAttempts) ? options.thumbWaitAttempts : 15,
-          intervalMs: Number.isFinite(options.thumbWaitMs) ? options.thumbWaitMs : 4000
+          fetchImpl: doFetch
         });
-      }
-      const thumbRes = await applyYouTubeThumbnail({ videoId, coverPath, token, fetchImpl: doFetch });
-      if (thumbRes.ok) {
-        coverApplied = true;
-        logEvent({ event: 'cover-applied', platform: 'youtube', message: `Özel kapak eklendi (${videoId}).` });
-      } else {
-        coverWarning = `YouTube kapak yüklenemedi: ${thumbRes.error}`;
-        logEvent({ event: 'cover-warning', platform: 'youtube', message: coverWarning });
+        if (thumbRes.ok) {
+          coverApplied = true;
+          coverSource = coverAsset.source || 'embedded_0.1s';
+          logEvent({ event: 'cover-applied', platform: 'youtube', message: `0.1s kapak eklendi (${coverSource}, ${videoId}).` });
+        } else {
+          coverWarning = `YouTube kapak yüklenemedi: ${thumbRes.error}`;
+          logEvent({ event: 'cover-warning', platform: 'youtube', message: coverWarning });
+        }
       }
     } catch (err) {
       coverWarning = `YouTube kapak atlandı: ${scrub(err && err.message ? err.message : String(err))}`;
       logEvent({ event: 'cover-warning', platform: 'youtube', message: coverWarning });
     }
   }
-  return { id: videoId, coverApplied, coverWarning: coverWarning || undefined };
+  return {
+    id: videoId,
+    coverApplied,
+    coverSource: coverSource || undefined,
+    coverOffsetSec: EMBEDDED_COVER_OFFSET_SEC,
+    coverWarning: coverWarning || undefined
+  };
 }
 
 function rfc3986(value) {
@@ -1206,7 +1280,10 @@ module.exports = {
   postInstagram,
   postYouTube,
   youtubeCopy,
+  EMBEDDED_COVER_OFFSET_SEC,
+  EMBEDDED_COVER_OFFSET_MS,
   resolveCoverPathForItem,
+  resolveCoverJpegBufferForItem,
   uploadPublicCoverUrl,
   applyFacebookReelThumbnail,
   waitForYouTubeProcessing,

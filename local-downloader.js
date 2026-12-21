@@ -3518,7 +3518,7 @@ app.get('/documentary-active', (req, res) => {
   });
 });
 
-async function frameReelToBrand(inFile, brand, _hookText, captionText, coverSourcePath) {
+async function frameReelToBrand(inFile, brand, _hookText, captionText) {
   const brandDir = getBrandDir(brand);
   fs.mkdirSync(brandDir, { recursive: true });
   const stem = captionAsFileStem(captionText) || String(captionText || '').trim() || `reel_${Date.now()}`;
@@ -3528,43 +3528,19 @@ async function frameReelToBrand(inFile, brand, _hookText, captionText, coverSour
   if (fs.existsSync(framed)) {
     framed = path.join(brandDir, `${filenameBase.replace(/\.mp4$/i, '')}_${Date.now()}.mp4`);
   }
-  // Üst sabit hook başlığı yazdırma işlemi kaldırıldı:
-  // Hâlihazırda 1080x1920 30fps ve -14 LUFS mastering yapılmış video kayıpsız olarak
-  // marka yayın klasörüne alınır ve tam açıklaması (.caption.txt) ile ayrı profil kapağı (.cover.jpg) yanına kaydedilir.
+  // Video zaten 1080x1920 30fps, -14 LUFS mastering ve başına 0.167s gömülü 3D viral kapak içerir.
+  // Ayrı .cover.jpg sidecar dosyası oluşturulmaz; yalnızca video ve açıklaması (.caption.txt) kaydedilir.
   await fs.promises.copyFile(inFile, framed);
   const fullCaption = String(captionText || '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
   if (fullCaption) {
     try { fs.writeFileSync(`${framed}.caption.txt`, fullCaption, 'utf8'); } catch {}
   }
-  let coverAbsPath = '';
-  let coverFile = '';
-  const srcCover = String(coverSourcePath || '').trim();
-  const destCover = `${framed.replace(/\.mp4$/i, '')}.cover.jpg`;
-  if (srcCover && fs.existsSync(srcCover)) {
-    try {
-      await fs.promises.copyFile(srcCover, destCover);
-      coverAbsPath = destCover;
-      coverFile = path.basename(destCover);
-    } catch {}
-  }
-  if (!coverAbsPath) {
-    try {
-      const ensured = await profileCover.ensureVideoCover(framed, {
-        caption: fullCaption || stem,
-        channel: brand
-      });
-      if (ensured && ensured.coverPath && fs.existsSync(ensured.coverPath)) {
-        coverAbsPath = ensured.coverPath;
-        coverFile = path.basename(ensured.coverPath);
-      }
-    } catch {}
-  }
   return {
     savedTo: brandDir,
     file: path.basename(framed),
     absPath: framed,
-    coverFile: coverFile || undefined,
-    coverAbsPath: coverAbsPath || undefined
+    embeddedCover: true,
+    coverOffsetSec: 0.1
   };
 }
 
@@ -3686,7 +3662,7 @@ app.post('/documentary', async (req, res) => {
     });
     producedOk = true;
     const wantFrame = req.body?.frame_after === true && Array.isArray(scriptScenes);
-    const producedCoverPath = info && info.profile_cover && (info.profile_cover.outCoverPath || info.profile_cover.absPath) || '';
+    const hasEmbeddedCover = Boolean(info && info.profile_cover && info.profile_cover.embedded_in_video);
     if (!wantFrame) {
       writeDocActive({ stage: 'metadata', state: 'done', outPath: outFile });
       return res.json({
@@ -3694,8 +3670,8 @@ app.post('/documentary', async (req, res) => {
         savedTo: docDir,
         file: path.basename(outFile),
         absPath: outFile,
-        coverFile: producedCoverPath ? path.basename(producedCoverPath) : undefined,
-        coverAbsPath: producedCoverPath || undefined,
+        embeddedCover: hasEmbeddedCover,
+        coverOffsetSec: 0.1,
         variation: info && info.variation ? info.variation : null,
         documentary: info
       });
@@ -3705,13 +3681,9 @@ app.post('/documentary', async (req, res) => {
       outFile,
       targetAccountObj ? targetAccountObj.key : normBrand(req.body?.brand || channel),
       req.body?.hook_text,
-      req.body?.caption_text,
-      producedCoverPath
+      req.body?.caption_text
     );
     try { fs.unlinkSync(outFile); } catch {}
-    if (producedCoverPath && info?.profile_cover?.outCoverPath && producedCoverPath === info.profile_cover.outCoverPath) {
-      try { fs.unlinkSync(producedCoverPath); } catch {}
-    }
     writeDocActive({ stage: 'frame', state: 'done', outPath: framed.absPath });
     return res.json({
       ok: true,
@@ -3719,8 +3691,8 @@ app.post('/documentary', async (req, res) => {
       savedTo: framed.savedTo,
       file: framed.file,
       absPath: framed.absPath,
-      coverFile: framed.coverFile,
-      coverAbsPath: framed.coverAbsPath,
+      embeddedCover: hasEmbeddedCover,
+      coverOffsetSec: 0.1,
       variation: info && info.variation ? info.variation : null,
       documentary: info
     });
