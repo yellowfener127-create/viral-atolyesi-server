@@ -457,3 +457,210 @@ export function getCarvedObsidianTexture() {
   ctx.strokeRect(24, 24, 464, 464);
   return finalizeTexture(c, key, 2, 2);
 }
+
+/**
+ * Modern yüksek çözünürlüklü dikey akıllı telefon bildirim/arayüz dokusu (512x820).
+ * Tüm senaryo temalarını destekler (ASLA sabit "+$5,000,000" yazısı sızdırmaz!).
+ */
+export function getPhoneNotificationTexture({
+  theme = 'generic',
+  badge = '',
+  title = '',
+  subtitle = '',
+  timeLabel = '09:41',
+  accentColor = '#38BDF8',
+  pulsePhase = 0
+} = {}) {
+  const safeTheme = String(theme || 'generic').toLowerCase();
+  const safeBadge = String(badge || '').slice(0, 22).toUpperCase();
+  const safeTitle = String(title || '').slice(0, 34);
+  const safeSub = String(subtitle || '').slice(0, 56);
+  const safeTime = String(timeLabel || '09:41').slice(0, 8);
+  const key = `phone_ui_${safeTheme}_${safeBadge}_${safeTitle}_${safeSub}_${safeTime}_${accentColor}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+  const c = makeCanvas(512, 820);
+  if (!c) return null;
+  const ctx = c.getContext('2d');
+
+  // Tema renk paletleri
+  const THEME = {
+    bank_deposit: { bgTop: '#052E16', bgBot: '#0B1120', card: '#064E3B', accent: '#10B981', pill: '#34D399', icon: 'bank' },
+    security_alert: { bgTop: '#450A0A', bgBot: '#090D16', card: '#7F1D1D', accent: '#EF4444', pill: '#F87171', icon: 'shield' },
+    incoming_call: { bgTop: '#0F172A', bgBot: '#020617', card: '#1E293B', accent: '#22C55E', pill: '#38BDF8', icon: 'call' },
+    message: { bgTop: '#0C4A6E', bgBot: '#090D16', card: '#1E3A8A', accent: '#3B82F6', pill: '#60A5FA', icon: 'msg' },
+    app_refresh: { bgTop: '#082F49', bgBot: '#090D16', card: '#0F172A', accent: '#0EA5E9', pill: '#38BDF8', icon: 'refresh' },
+    generic: { bgTop: '#1E1B4B', bgBot: '#090D16', card: '#1E293B', accent: accentColor || '#6366F1', pill: '#A5B4FC', icon: 'bell' }
+  };
+  const pal = THEME[safeTheme] || THEME.generic;
+
+  // Arka plan gradyan
+  const grad = ctx.createLinearGradient(0, 0, 0, 820);
+  grad.addColorStop(0, pal.bgTop);
+  grad.addColorStop(1, pal.bgBot);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 820);
+
+  // Dış ince parlak çerçeve
+  ctx.strokeStyle = pal.accent;
+  ctx.lineWidth = safeTheme === 'security_alert' ? 14 : 8;
+  ctx.beginPath();
+  ctx.roundRect(8, 8, 496, 804, 42);
+  ctx.stroke();
+
+  // Üst durum çubuğu (Saat + Sinyal + Wi-Fi + Pil)
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = '800 28px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(safeTime, 38, 48);
+
+  // Dynamic Island / Çentik
+  ctx.fillStyle = '#020617';
+  ctx.beginPath();
+  ctx.roundRect(184, 26, 144, 38, 19);
+  ctx.fill();
+
+  // Sinyal çubukları & Pil
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = '#F8FAFC';
+    const bh = 8 + i * 5;
+    ctx.fillRect(382 + i * 10, 56 - bh, 6, bh);
+  }
+  ctx.strokeStyle = '#F8FAFC';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(432, 36, 44, 22, 5);
+  ctx.stroke();
+  ctx.fillStyle = safeTheme === 'security_alert' ? '#EF4444' : '#22C55E';
+  ctx.fillRect(437, 41, 30, 12);
+
+  // Büyük saat göstergesi (kilit ekranı estetiği)
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+  ctx.font = '900 72px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(safeTime, 256, 152);
+
+  const wrapLines = (txt, maxChars) => {
+    const ws = String(txt || '').split(/\s+/).filter(Boolean);
+    const out = [];
+    let cur = '';
+    for (const w of ws) {
+      const nxt = cur ? `${cur} ${w}` : w;
+      if (nxt.length > maxChars && cur) { out.push(cur); cur = w; }
+      else cur = nxt;
+    }
+    if (cur) out.push(cur);
+    return out;
+  };
+
+  if (safeTheme === 'incoming_call') {
+    // Arayan profil dairesi + halka
+    const pulseR = 92 + Math.sin(pulsePhase) * 6;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(256, 336, pulseR + 22, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.arc(256, 336, 76, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#CBD5E1';
+    ctx.beginPath();
+    ctx.arc(256, 314, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(256, 376, 40, Math.PI, 0);
+    ctx.fill();
+
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = '900 42px "Segoe UI", Arial, sans-serif';
+    wrapLines(safeTitle || 'ARAMA', 15).slice(0, 2).forEach((ln, i) => {
+      ctx.fillText(ln, 256, 476 + i * 48);
+    });
+    ctx.fillStyle = '#38BDF8';
+    ctx.font = '700 28px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(safeSub || 'GELEN ARAMA...', 256, 566);
+
+    // Red & Green Call Buttons
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.arc(152, 690, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#22C55E';
+    ctx.beginPath();
+    ctx.arc(360, 690, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 32px Arial, sans-serif';
+    ctx.fillText('✕', 152, 692);
+    ctx.fillText('✓', 360, 692);
+  } else {
+    // Ana bildirim kartı
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(30, 248, 452, 396, 34);
+    ctx.fill();
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Kart içi ikon dairesi
+    ctx.fillStyle = pal.card;
+    ctx.beginPath();
+    ctx.arc(256, 326, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = pal.pill;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
+    const glyph = safeTheme === 'security_alert' ? '!'
+      : safeTheme === 'bank_deposit' ? '✓'
+        : safeTheme === 'app_refresh' ? '↻'
+          : safeTheme === 'message' ? '✉' : '•';
+    ctx.fillText(glyph, 256, 329);
+
+    // Badge pill
+    if (safeBadge) {
+      ctx.fillStyle = pal.accent;
+      ctx.beginPath();
+      ctx.roundRect(98, 396, 316, 42, 21);
+      ctx.fill();
+      ctx.fillStyle = safeTheme === 'security_alert' ? '#FFFFFF' : '#052E16';
+      ctx.font = '900 22px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(safeBadge, 256, 418);
+    }
+
+    // Ana başlık (tutar veya uyarı metni)
+    ctx.fillStyle = '#F8FAFC';
+    const tLines = wrapLines(safeTitle || safeBadge || 'BİLDİRİM', 14).slice(0, 2);
+    ctx.font = tLines[0] && tLines[0].length <= 10 ? '900 54px "Segoe UI", Arial, sans-serif' : '900 40px "Segoe UI", Arial, sans-serif';
+    tLines.forEach((ln, i) => {
+      ctx.fillText(ln, 256, (tLines.length > 1 ? 478 : 498) + i * 52);
+    });
+
+    // Alt açıklama
+    if (safeSub) {
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = '700 25px "Segoe UI", Arial, sans-serif';
+      wrapLines(safeSub, 24).slice(0, 2).forEach((ln, i) => {
+        ctx.fillText(ln, 256, 582 + i * 32);
+      });
+    }
+
+    // Alt ana ekran çizgisi
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.48)';
+    ctx.beginPath();
+    ctx.roundRect(174, 780, 164, 9, 5);
+    ctx.fill();
+  }
+
+  const tex = finalizeTexture(c, key, 1, 1);
+  if (tex) {
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  return tex;
+}

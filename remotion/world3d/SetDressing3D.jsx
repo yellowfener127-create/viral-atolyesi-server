@@ -22,7 +22,8 @@ export const SET_DRESSING_MODULE_IDS = [
   'workshop_tools_wall',
   'market_stalls_awnings',
   'locker_room_lockers',
-  'dramatic_stage_spotlights'
+  'dramatic_stage_spotlights',
+  'luxury_showroom_vitrine'
 ];
 
 export const SKY_MOOD_PRESETS = {
@@ -582,6 +583,79 @@ export const SetDressing3D = ({
                 <coneGeometry args={[1.45, 4.8, 16, 1, true]} />
                 <meshBasicMaterial color={i === 1 ? '#FDE047' : '#38BDF8'} transparent opacity={0.11} side={2} depthWrite={false} />
               </mesh>
+            </group>
+          ))}
+        </group>
+      ) : null}
+
+      {/* 21. LÜKS BULVAR VİTRİNİ & SHOWROOM (Araba / moda / seyahat / alışveriş sahneleri) */}
+      {safeMods.includes('luxury_showroom_vitrine') ? (
+        <group position={[0, 0, -3.65]}>
+          {/* Mimari Koyu Arduvaz & Altın Cephe */}
+          <mesh position={[0, 2.0, -0.35]} receiveShadow>
+            <boxGeometry args={[9.4, 4.0, 0.65]} />
+            <meshStandardMaterial color="#1E293B" roughness={0.42} metalness={0.35} />
+          </mesh>
+          {/* Altın Korniş & Işıklı Tabela Bandı */}
+          <mesh position={[0, 3.62, 0.02]}>
+            <boxGeometry args={[9.5, 0.18, 0.28]} />
+            <meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.22} emissive="#CA8A04" emissiveIntensity={0.45} />
+          </mesh>
+          <mesh position={[0, 3.22, 0.04]}>
+            <boxGeometry args={[6.8, 0.34, 0.12]} />
+            <meshStandardMaterial color="#0F172A" emissive="#38BDF8" emissiveIntensity={0.55} roughness={0.3} />
+          </mesh>
+          {/* Sol ve Sağ Geniş Cam Vitrinler */}
+          {[-2.4, 2.4].map((vx, vi) => (
+            <group key={`vit-${vi}`} position={[vx, 1.45, 0]}>
+              {/* Sıcak iç aydınlatmalı vitrin arka duvarı */}
+              <mesh position={[0, 0, -0.02]}>
+                <boxGeometry args={[3.4, 2.55, 0.08]} />
+                <meshStandardMaterial color={vi === 0 ? '#FEF3C7' : '#E0F2FE'} emissive={vi === 0 ? '#FDE68A' : '#7DD3FC'} emissiveIntensity={0.45} roughness={0.5} />
+              </mesh>
+              {/* Altın vitrin çerçevesi */}
+              <mesh position={[-1.72, 0, 0.12]}><boxGeometry args={[0.10, 2.68, 0.18]} /><meshStandardMaterial color="#FACC15" metalness={0.82} roughness={0.24} /></mesh>
+              <mesh position={[1.72, 0, 0.12]}><boxGeometry args={[0.10, 2.68, 0.18]} /><meshStandardMaterial color="#FACC15" metalness={0.82} roughness={0.24} /></mesh>
+              <mesh position={[0, 1.30, 0.12]}><boxGeometry args={[3.54, 0.10, 0.18]} /><meshStandardMaterial color="#FACC15" metalness={0.82} roughness={0.24} /></mesh>
+              <mesh position={[0, -1.26, 0.12]}><boxGeometry args={[3.54, 0.16, 0.24]} /><meshStandardMaterial color="#0F172A" roughness={0.4} /></mesh>
+              {/* Şeffaf cam panel */}
+              <mesh position={[0, 0, 0.16]}>
+                <planeGeometry args={[3.34, 2.46]} />
+                <meshStandardMaterial color="#BAE6FD" transparent opacity={0.18} roughness={0.08} metalness={0.25} depthWrite={false} />
+              </mesh>
+              {vi === 0 ? (
+                /* Sol Vitrin: Lüks moda / saat kaideleri & manken büstü */
+                <group position={[0, -0.78, 0.06]}>
+                  <mesh position={[-0.78, 0.22, 0]}><cylinderGeometry args={[0.28, 0.32, 0.44, 16]} /><meshStandardMaterial color="#0F172A" metalness={0.5} roughness={0.3} /></mesh>
+                  <mesh position={[-0.78, 0.62, 0]}><boxGeometry args={[0.32, 0.34, 0.24]} /><meshStandardMaterial color="#DC2626" roughness={0.35} /></mesh>
+                  <mesh position={[0.0, 0.32, 0]}><cylinderGeometry args={[0.32, 0.36, 0.64, 16]} /><meshStandardMaterial color="#FACC15" metalness={0.8} roughness={0.25} /></mesh>
+                  <mesh position={[0.0, 0.92, 0]}><capsuleGeometry args={[0.16, 0.34, 8, 12]} /><meshStandardMaterial color="#F8FAFC" roughness={0.4} /></mesh>
+                  <mesh position={[0.0, 1.32, 0]}><sphereGeometry args={[0.13, 12, 12]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.2} /></mesh>
+                  <mesh position={[0.80, 0.26, 0]}><cylinderGeometry args={[0.26, 0.30, 0.52, 16]} /><meshStandardMaterial color="#1E293B" /></mesh>
+                  <mesh position={[0.80, 0.68, 0]}><boxGeometry args={[0.28, 0.28, 0.28]} /><meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={0.4} /></mesh>
+                </group>
+              ) : (
+                /* Sağ Vitrin: Seyahat / uçak bileti küresi & altın jet silueti */
+                <group position={[0, -0.58, 0.06]}>
+                  <mesh position={[0, 0.08, 0]}><cylinderGeometry args={[0.42, 0.48, 0.36, 18]} /><meshStandardMaterial color="#0F172A" metalness={0.6} roughness={0.25} /></mesh>
+                  <mesh position={[0, 0.68, 0]}><sphereGeometry args={[0.38, 18, 14]} /><meshStandardMaterial color="#0284C7" emissive="#0EA5E9" emissiveIntensity={0.55} roughness={0.3} /></mesh>
+                  <mesh position={[0, 0.68, 0]} rotation={[0.5, t * 0.45, 0]}><torusGeometry args={[0.52, 0.025, 8, 28]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} /></mesh>
+                  {/* Altın uçak silueti */}
+                  <group position={[0.62, 1.05, 0.04]} rotation={[0, 0, 0.35]}>
+                    <mesh><capsuleGeometry args={[0.055, 0.44, 6, 10]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} /></mesh>
+                    <mesh position={[0, 0.02, 0]}><boxGeometry args={[0.56, 0.04, 0.14]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} /></mesh>
+                    <mesh position={[0, -0.22, 0]}><boxGeometry args={[0.24, 0.03, 0.09]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} /></mesh>
+                  </group>
+                </group>
+              )}
+              <pointLight position={[0, 0.85, 0.65]} color={vi === 0 ? '#FEF3C7' : '#BAE6FD'} intensity={1.35} distance={4.5} />
+            </group>
+          ))}
+          {/* Kaldırım ışık babaları */}
+          {[-4.2, -0.35, 0.35, 4.2].map((bx, i) => (
+            <group key={`bol-${i}`} position={[bx, 0, 0.42]}>
+              <mesh position={[0, 0.36, 0]}><cylinderGeometry args={[0.06, 0.07, 0.72, 10]} /><meshStandardMaterial color="#334155" metalness={0.75} roughness={0.28} /></mesh>
+              <mesh position={[0, 0.74, 0]}><sphereGeometry args={[0.07, 10, 10]} /><meshStandardMaterial color="#FEF08A" emissive="#FDE047" emissiveIntensity={1.6} /></mesh>
             </group>
           ))}
         </group>

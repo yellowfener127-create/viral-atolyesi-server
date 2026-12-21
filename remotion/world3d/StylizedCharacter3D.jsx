@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ACCOUNT_MASCOTS } from '../Studio25DKit.jsx';
-import { getScreenDisplayTexture } from './Textures3D.js';
+import { getPhoneNotificationTexture } from './Textures3D.js';
 
 function getSharedRoundedBox(w, h, d, r = 0.06, segs = 4) {
   return new RoundedBoxGeometry(w, h, d, segs, r);
@@ -47,7 +47,12 @@ export const StylizedCharacter3D = ({
   walk = false,
   heldItem = 'none',
   ageRole = null,
-  phoneText = 'ALERT +$5M',
+  phoneText = '',
+  phoneBadge = '',
+  phoneTheme = 'generic',
+  phoneSubtitle = '',
+  phoneTime = '09:41',
+  actionBeats = [],
   species = null,
   accessories = null,
   lookOffset = [0, 0]
@@ -98,10 +103,49 @@ export const StylizedCharacter3D = ({
   const breath = Math.sin(t * 2.8) * 0.015;
   const headIdle = Math.sin(t * 1.9) * 0.03;
 
+  // Intra-scene actionBeats resolver (her cümlede farklı el/kol/yüz/eşya koordinasyonu!)
+  const sortedBeats = Array.isArray(actionBeats) && actionBeats.length
+    ? [...actionBeats]
+      .filter((b) => b && typeof b === 'object')
+      .map((b) => ({ ...b, startPct: Math.max(0, Math.min(0.98, Number(b.startPct) || 0)) }))
+      .sort((a, b) => a.startPct - b.startPct)
+    : [];
+  let activeBeat = null;
+  let prevBeat = null;
+  let beatBlend = 1;
+  if (sortedBeats.length) {
+    let activeIdx = -1;
+    for (let i = 0; i < sortedBeats.length; i++) {
+      if (prog >= sortedBeats[i].startPct) activeIdx = i;
+    }
+    if (activeIdx >= 0) {
+      activeBeat = sortedBeats[activeIdx];
+      prevBeat = activeIdx > 0 ? sortedBeats[activeIdx - 1] : null;
+      const transDurPct = Math.min(0.14, 0.24 / Math.max(0.5, durF / Math.max(1, Number(fps) || 30)));
+      const localBeatU = (prog - activeBeat.startPct) / Math.max(0.01, transDurPct);
+      beatBlend = Math.max(0, Math.min(1, localBeatU));
+      beatBlend = beatBlend < 0.5 ? 2 * beatBlend * beatBlend : 1 - Math.pow(-2 * beatBlend + 2, 2) / 2;
+    }
+  }
+
+  const effPose = (activeBeat && activeBeat.pose) ? String(activeBeat.pose) : pose;
+  const prevPose = (prevBeat && prevBeat.pose) ? String(prevBeat.pose) : pose;
+  const effExpression = (activeBeat && activeBeat.expression) ? String(activeBeat.expression) : expression;
+  const effHeldProp = (activeBeat && activeBeat.heldItem != null) ? String(activeBeat.heldItem) : heldItem;
+  const effPhoneText = (activeBeat && activeBeat.phoneText != null && activeBeat.phoneText !== '') ? String(activeBeat.phoneText) : phoneText;
+  const effPhoneTheme = (activeBeat && activeBeat.phoneTheme) ? String(activeBeat.phoneTheme) : phoneTheme;
+  const effRotYRaw = (activeBeat && activeBeat.rotationY != null && Number.isFinite(Number(activeBeat.rotationY))) ? Number(activeBeat.rotationY) : effRotY;
+  const prevRotYRaw = (prevBeat && prevBeat.rotationY != null && Number.isFinite(Number(prevBeat.rotationY))) ? Number(prevBeat.rotationY) : effRotY;
+  const finalRotY = activeBeat && prevBeat ? (prevRotYRaw + (effRotYRaw - prevRotYRaw) * beatBlend) : effRotYRaw;
+  const effHeadTurnRaw = (activeBeat && activeBeat.headTurnY != null && Number.isFinite(Number(activeBeat.headTurnY))) ? Number(activeBeat.headTurnY) : headTurnY;
+  const prevHeadTurnRaw = (prevBeat && prevBeat.headTurnY != null && Number.isFinite(Number(prevBeat.headTurnY))) ? Number(prevBeat.headTurnY) : headTurnY;
+  const finalHeadTurnY = activeBeat && prevBeat ? (prevHeadTurnRaw + (effHeadTurnRaw - prevHeadTurnRaw) * beatBlend) : effHeadTurnRaw;
+  const effLook = (activeBeat && Array.isArray(activeBeat.lookOffset) && activeBeat.lookOffset.length >= 2) ? activeBeat.lookOffset : [lookX, lookY];
+
   // Deterministik göz kırpma
   const blinkMod = (f % 108);
   const isBlinking = blinkMod >= 104;
-  const eyeScaleY = isBlinking ? 0.08 : (expression === 'shocked' ? 1.15 : 1.0);
+  const eyeScaleY = isBlinking ? 0.08 : (effExpression === 'shocked' ? 1.15 : 1.0);
 
   // Konuşma çene/ağız animasyonu (sessiz anlatımda ağız kapalı / ifadeli)
   const talkOpen = talking ? (0.28 + Math.abs(Math.sin(t * 15)) * 0.62) : 0;
@@ -117,196 +161,202 @@ export const StylizedCharacter3D = ({
   };
   const lerpVal = (a, b, u) => a + (b - a) * u;
 
-  // Poz açılarını belirle [shoulderX, shoulderZ, elbowX] + 2-segment bacak eklemleri
-  let lArmRot = [walkSwing * 0.7, 0.12, -0.18];
-  let rArmRot = [-walkSwing * 0.7, -0.12, -0.18];
-  let bodyTiltX = 0;
-  let headTiltX = 0;
-  let lLegRotX = walkSwing;
-  let rLegRotX = -walkSwing;
-  let lKneeRotX = isWalking ? Math.max(0, -walkSwing * 0.85) : 0.04;
-  let rKneeRotX = isWalking ? Math.max(0, walkSwing * 0.85) : 0.04;
-  let sitDropY = 0;
-  let extraJumpY = 0;
-  const isSeatedPose = pose === 'sit' || pose === 'laugh_sit' || pose === 'lean_forward_sit';
+  // Poz açılarını hesapla (31 -> 38 evrensel sinema pozu!)
+  const computePoseAngles = (pName) => {
+    let la = [walkSwing * 0.7, 0.12, -0.18];
+    let ra = [-walkSwing * 0.7, -0.12, -0.18];
+    let bt = 0;
+    let ht = 0;
+    let ll = walkSwing;
+    let rl = -walkSwing;
+    let lk = isWalking ? Math.max(0, -walkSwing * 0.85) : 0.04;
+    let rk = isWalking ? Math.max(0, walkSwing * 0.85) : 0.04;
+    let sdy = 0;
+    let ejy = 0;
+    if (pName === 'explain') {
+      la = [-0.65 + Math.sin(t * 4) * 0.14, 0.35, -0.65];
+      ra = [-0.75 + Math.cos(t * 4.5) * 0.16, -0.35, -0.75];
+    } else if (pName === 'point_up') {
+      la = [0.1, 0.14, -0.2];
+      ra = [-2.35 + Math.sin(t * 5) * 0.06, -0.22, -0.25];
+    } else if (pName === 'point_target') {
+      la = [0.06, 0.14, -0.2];
+      ra = [-1.42 + Math.sin(t * 4) * 0.06, -0.32, -0.22];
+    } else if (pName === 'shock') {
+      la = [-1.45, 0.48, -1.35];
+      ra = [-1.45, -0.48, -1.35];
+      bt = -0.06;
+    } else if (pName === 'defensive') {
+      la = [-0.95, -0.55, -1.15];
+      ra = [-0.95, 0.55, -1.15];
+    } else if (pName === 'thinking') {
+      la = [0.08, 0.14, -0.2];
+      ra = [-1.55, 0.18, -1.35];
+    } else if (pName === 'wave') {
+      la = [0.08, 0.14, -0.2];
+      ra = [-2.15, -0.35 + Math.sin(t * 8) * 0.25, -0.65];
+    } else if (pName === 'hold_phone') {
+      la = [0.08, 0.16, -0.22];
+      ra = [-1.18, -0.22, -0.78];
+    } else if (pName === 'show_phone') {
+      la = [0.08, 0.14, -0.2];
+      ra = [-1.42, -0.10, -0.32];
+      bt = 0.06;
+    } else if (pName === 'tap_phone') {
+      la = [-1.08, -0.28, -0.92];
+      ra = [-1.12 + Math.sin(t * 10) * 0.14, 0.24, -1.05 + Math.cos(t * 10) * 0.16];
+      ht = 0.14;
+    } else if (pName === 'answer_phone') {
+      la = [0.06, 0.14, -0.2];
+      ra = [-1.78, -0.18, -1.58];
+      ht = 0.06;
+    } else if (pName === 'adjust_glasses') {
+      la = [0.08, 0.14, -0.2];
+      ra = [-1.72 + Math.sin(t * 7) * 0.06, 0.24, -1.48];
+      ht = -0.08;
+    } else if (pName === 'drop_item') {
+      la = [-1.05, 0.58, -0.65];
+      ra = [-1.05, -0.58, -0.65];
+      bt = -0.09;
+      ht = 0.08;
+    } else if (pName === 'admire_window') {
+      la = [0.06, 0.16, -0.2];
+      ra = [-1.46, 0.16, -1.32];
+      bt = 0.08;
+      ht = -0.14 + Math.sin(t * 2) * 0.03;
+    } else if (pName === 'gasp_cover_mouth') {
+      la = [-1.52, -0.32, -1.52];
+      ra = [-1.52, 0.32, -1.52];
+      bt = -0.05;
+    } else if (pName === 'place_on_table') {
+      if (prog < 0.48) {
+        const u = easeInOut((prog - 0.04) / 0.44);
+        la = [lerpVal(-1.25, -0.78, u), lerpVal(0.18, 0.22, u), lerpVal(-0.95, -0.22, u)];
+        ra = [lerpVal(-1.25, -0.82, u), lerpVal(-0.18, -0.22, u), lerpVal(-0.95, -0.22, u)];
+        bt = lerpVal(0.03, 0.22, u);
+      } else {
+        const u2 = easeInOut((prog - 0.48) / 0.28);
+        la = [lerpVal(-0.78, -0.65, u2), lerpVal(0.22, 0.30, u2), lerpVal(-0.22, -0.58, u2)];
+        ra = [lerpVal(-0.82, -0.65, u2), lerpVal(-0.22, -0.30, u2), lerpVal(-0.22, -0.58, u2)];
+        bt = lerpVal(0.22, 0.04, u2);
+      }
+    } else if (pName === 'hand_over') {
+      const u = easeInOut((prog - 0.06) / 0.46);
+      la = [0.08, 0.14, -0.2];
+      ra = [lerpVal(-0.85, -1.32, u), -0.14, lerpVal(-0.78, -0.18, u)];
+      bt = lerpVal(0.02, 0.14, u);
+    } else if (pName === 'pick_up') {
+      if (prog < 0.42) {
+        const u = easeInOut(prog / 0.42);
+        la = [lerpVal(-0.35, -0.82, u), 0.18, lerpVal(-0.25, -0.18, u)];
+        ra = [lerpVal(-0.35, -0.82, u), -0.18, lerpVal(-0.25, -0.18, u)];
+        bt = lerpVal(0.0, 0.28, u);
+      } else {
+        const u2 = easeInOut((prog - 0.42) / 0.43);
+        la = [lerpVal(-0.82, -1.20, u2), 0.20, lerpVal(-0.18, -0.92, u2)];
+        ra = [lerpVal(-0.82, -1.20, u2), -0.20, lerpVal(-0.18, -0.92, u2)];
+        bt = lerpVal(0.28, 0.02, u2);
+      }
+    } else if (pName === 'stir_pot') {
+      la = [-0.62, 0.18, -0.68];
+      ra = [-1.08 + Math.sin(t * 6.5) * 0.14, -0.16 + Math.cos(t * 6.5) * 0.14, -0.58];
+      bt = 0.09;
+    } else if (pName === 'guard_stance') {
+      la = [-0.42, -0.26, -0.75];
+      ra = [-0.42, 0.26, -0.75];
+    } else if (pName === 'open_door') {
+      if (prog < 0.35) {
+        const u = easeInOut(prog / 0.35);
+        la = [0.08, 0.14, -0.2];
+        ra = [lerpVal(-0.35, -1.35, u), lerpVal(-0.16, -0.22, u), lerpVal(-0.25, -0.22, u)];
+        bt = lerpVal(0.0, 0.10, u);
+      } else {
+        const u2 = easeInOut((prog - 0.35) / 0.40);
+        la = [0.08, 0.14, -0.2];
+        ra = [lerpVal(-1.35, -1.12, u2), lerpVal(-0.22, -0.62, u2), lerpVal(-0.22, -0.45, u2)];
+        bt = lerpVal(0.10, 0.04, u2);
+      }
+    } else if (pName === 'sit') {
+      la = [-0.55, 0.15, -0.65];
+      ra = [-0.55, -0.15, -0.65];
+      ll = -1.48; rl = -1.48; lk = 1.48; rk = 1.48; sdy = -0.20;
+    } else if (pName === 'laugh_sit') {
+      const bounce = Math.abs(Math.sin(t * 7.5)) * 0.04;
+      la = [-0.72 + Math.sin(t * 7.5) * 0.08, 0.28, -0.95];
+      ra = [-0.72 + Math.cos(t * 7.5) * 0.08, -0.28, -0.95];
+      ll = -1.48; rl = -1.48; lk = 1.48; rk = 1.48;
+      bt = -0.10 - bounce * 1.4; ht = -0.14; sdy = -0.20 + bounce * 0.45;
+    } else if (pName === 'lean_forward_sit') {
+      la = [-0.88, 0.22, -0.92]; ra = [-0.88, -0.22, -0.92];
+      ll = -1.48; rl = -1.48; lk = 1.48; rk = 1.48; bt = 0.22; sdy = -0.20;
+    } else if (pName === 'balcony_gaze') {
+      la = [-0.82, 0.22, -0.45]; ra = [-0.82, -0.22, -0.45];
+      bt = 0.14; ht = -0.20 + Math.sin(t * 1.4) * 0.04; lk = 0.06; rk = 0.06;
+    } else if (pName === 'low_grav_hop') {
+      const hop = Math.max(0, Math.sin(t * 2.15));
+      ejy = hop * 0.42;
+      la = [-0.95 - hop * 0.65, 0.45 + hop * 0.25, -0.48];
+      ra = [-0.95 - hop * 0.65, -0.45 - hop * 0.25, -0.48];
+      ll = -0.35 * hop; rl = -0.58 * hop; lk = 0.55 * hop + 0.08; rk = 0.85 * hop + 0.08;
+      bt = -0.06 + hop * 0.12;
+    } else if (pName === 'reach_object') {
+      const u = easeInOut(Math.min(1, prog * 1.4));
+      la = [0.12, 0.18, -0.22];
+      ra = [lerpVal(-0.65, -1.42, u), lerpVal(-0.22, -0.14, u), lerpVal(-0.68, -0.15, u)];
+      bt = lerpVal(0.02, 0.16, u);
+    } else if (pName === 'summon_holo') {
+      const hover = Math.sin(t * 3.2) * 0.07;
+      la = [-1.18 + hover, 0.28, -0.68]; ra = [-1.18 - hover, -0.28, -0.68];
+      bt = 0.04; ht = -0.12;
+    } else if (pName === 'operate_instrument') {
+      la = [-1.05 + Math.sin(t * 4.8) * 0.09, 0.22, -0.78];
+      ra = [-1.08 + Math.cos(t * 5.2) * 0.09, -0.22, -0.75];
+      bt = 0.12; ht = 0.08;
+    } else if (pName === 'send_beacon') {
+      const pulse = Math.sin(t * 5.0) * 0.06;
+      la = [-0.45, 0.22, -0.58]; ra = [-2.42 + pulse, -0.20, -0.18];
+      bt = -0.05; ht = -0.24;
+    } else if (pName === 'ride_horse') {
+      la = [-0.95, 0.16, -0.75]; ra = [-0.95, -0.16, -0.75];
+      ll = -0.92; rl = -0.92; lk = 0.96; rk = 0.96;
+    } else if (pName === 'hammer_forge') {
+      const swing = Math.pow(Math.abs(Math.sin(t * 7.5)), 2);
+      la = [-0.88, 0.22, -0.65]; ra = [-1.45 + swing * 0.95, -0.18, -0.58 + swing * 0.28];
+      bt = 0.14 + swing * 0.05;
+    } else if (pName === 'inspect_artifact') {
+      la = [-0.75, 0.22, -0.65]; ra = [-1.25 + Math.sin(t * 3.0) * 0.05, -0.18, -0.95];
+      bt = 0.20;
+    } else if (pName === 'kneel_dig') {
+      const dig = Math.sin(t * 5.5) * 0.16;
+      sdy = -0.32; ll = -0.95; rl = 0.68; lk = 1.25; rk = 1.35; bt = 0.30;
+      la = [-0.92 + dig, 0.20, -0.52]; ra = [-1.05 - dig, -0.20, -0.58];
+    } else if (pName === 'hold_object') {
+      la = [-0.95, 0.16, -0.78]; ra = [-0.95, -0.16, -0.78];
+    } else if (pName === 'argue_gesture') {
+      la = [-0.85 + Math.sin(t * 5.8) * 0.28, 0.32, -0.72];
+      ra = [-0.95 + Math.cos(t * 5.2) * 0.30, -0.32, -0.68];
+      bt = 0.06;
+    } else if (pName === 'cheer') {
+      la = [-2.45 + Math.sin(t * 8) * 0.18, 0.35, -0.3];
+      ra = [-2.45 + Math.cos(t * 8) * 0.18, -0.35, -0.3];
+    }
+    return { la, ra, bt, ht, ll, rl, lk, rk, sdy, ejy };
+  };
 
-  if (pose === 'explain') {
-    lArmRot = [-0.65 + Math.sin(t * 4) * 0.14, 0.35, -0.65];
-    rArmRot = [-0.75 + Math.cos(t * 4.5) * 0.16, -0.35, -0.75];
-  } else if (pose === 'point_up') {
-    lArmRot = [0.1, 0.14, -0.2];
-    rArmRot = [-2.35 + Math.sin(t * 5) * 0.06, -0.22, -0.25];
-  } else if (pose === 'point_target') {
-    lArmRot = [0.06, 0.14, -0.2];
-    rArmRot = [-1.42 + Math.sin(t * 4) * 0.06, -0.32, -0.22];
-  } else if (pose === 'shock') {
-    lArmRot = [-1.45, 0.48, -1.35];
-    rArmRot = [-1.45, -0.48, -1.35];
-    bodyTiltX = -0.06;
-  } else if (pose === 'defensive') {
-    lArmRot = [-0.95, -0.55, -1.15];
-    rArmRot = [-0.95, 0.55, -1.15];
-  } else if (pose === 'thinking') {
-    lArmRot = [0.08, 0.14, -0.2];
-    rArmRot = [-1.55, 0.18, -1.35];
-  } else if (pose === 'wave') {
-    lArmRot = [0.08, 0.14, -0.2];
-    rArmRot = [-2.15, -0.35 + Math.sin(t * 8) * 0.25, -0.65];
-  } else if (pose === 'hold_phone') {
-    lArmRot = [0.08, 0.16, -0.22];
-    rArmRot = [-1.18, -0.22, -0.78];
-  } else if (pose === 'place_on_table') {
-    if (prog < 0.48) {
-      const u = easeInOut((prog - 0.04) / 0.44);
-      lArmRot = [lerpVal(-1.25, -0.78, u), lerpVal(0.18, 0.22, u), lerpVal(-0.95, -0.22, u)];
-      rArmRot = [lerpVal(-1.25, -0.82, u), lerpVal(-0.18, -0.22, u), lerpVal(-0.95, -0.22, u)];
-      bodyTiltX = lerpVal(0.03, 0.22, u);
-    } else {
-      const u2 = easeInOut((prog - 0.48) / 0.28);
-      lArmRot = [lerpVal(-0.78, -0.65, u2), lerpVal(0.22, 0.30, u2), lerpVal(-0.22, -0.58, u2)];
-      rArmRot = [lerpVal(-0.82, -0.65, u2), lerpVal(-0.22, -0.30, u2), lerpVal(-0.22, -0.58, u2)];
-      bodyTiltX = lerpVal(0.22, 0.04, u2);
-    }
-  } else if (pose === 'hand_over') {
-    const u = easeInOut((prog - 0.06) / 0.46);
-    lArmRot = [0.08, 0.14, -0.2];
-    rArmRot = [lerpVal(-0.85, -1.32, u), -0.14, lerpVal(-0.78, -0.18, u)];
-    bodyTiltX = lerpVal(0.02, 0.14, u);
-  } else if (pose === 'pick_up') {
-    if (prog < 0.42) {
-      const u = easeInOut(prog / 0.42);
-      lArmRot = [lerpVal(-0.35, -0.82, u), 0.18, lerpVal(-0.25, -0.18, u)];
-      rArmRot = [lerpVal(-0.35, -0.82, u), -0.18, lerpVal(-0.25, -0.18, u)];
-      bodyTiltX = lerpVal(0.0, 0.28, u);
-    } else {
-      const u2 = easeInOut((prog - 0.42) / 0.43);
-      lArmRot = [lerpVal(-0.82, -1.20, u2), 0.20, lerpVal(-0.18, -0.92, u2)];
-      rArmRot = [lerpVal(-0.82, -1.20, u2), -0.20, lerpVal(-0.18, -0.92, u2)];
-      bodyTiltX = lerpVal(0.28, 0.02, u2);
-    }
-  } else if (pose === 'stir_pot') {
-    lArmRot = [-0.62, 0.18, -0.68];
-    rArmRot = [-1.08 + Math.sin(t * 6.5) * 0.14, -0.16 + Math.cos(t * 6.5) * 0.14, -0.58];
-    bodyTiltX = 0.09;
-  } else if (pose === 'guard_stance') {
-    lArmRot = [-0.42, -0.26, -0.75];
-    rArmRot = [-0.42, 0.26, -0.75];
-  } else if (pose === 'open_door') {
-    if (prog < 0.35) {
-      const u = easeInOut(prog / 0.35);
-      lArmRot = [0.08, 0.14, -0.2];
-      rArmRot = [lerpVal(-0.35, -1.35, u), lerpVal(-0.16, -0.22, u), lerpVal(-0.25, -0.22, u)];
-      bodyTiltX = lerpVal(0.0, 0.10, u);
-    } else {
-      const u2 = easeInOut((prog - 0.35) / 0.40);
-      lArmRot = [0.08, 0.14, -0.2];
-      rArmRot = [lerpVal(-1.35, -1.12, u2), lerpVal(-0.22, -0.62, u2), lerpVal(-0.22, -0.45, u2)];
-      bodyTiltX = lerpVal(0.10, 0.04, u2);
-    }
-  } else if (pose === 'sit') {
-    lArmRot = [-0.55, 0.15, -0.65];
-    rArmRot = [-0.55, -0.15, -0.65];
-    lLegRotX = -1.48;
-    rLegRotX = -1.48;
-    lKneeRotX = 1.48;
-    rKneeRotX = 1.48;
-    sitDropY = -0.20;
-  } else if (pose === 'laugh_sit') {
-    const bounce = Math.abs(Math.sin(t * 7.5)) * 0.04;
-    lArmRot = [-0.72 + Math.sin(t * 7.5) * 0.08, 0.28, -0.95];
-    rArmRot = [-0.72 + Math.cos(t * 7.5) * 0.08, -0.28, -0.95];
-    lLegRotX = -1.48;
-    rLegRotX = -1.48;
-    lKneeRotX = 1.48;
-    rKneeRotX = 1.48;
-    bodyTiltX = -0.10 - bounce * 1.4;
-    headTiltX = -0.14;
-    sitDropY = -0.20 + bounce * 0.45;
-  } else if (pose === 'lean_forward_sit') {
-    lArmRot = [-0.88, 0.22, -0.92];
-    rArmRot = [-0.88, -0.22, -0.92];
-    lLegRotX = -1.48;
-    rLegRotX = -1.48;
-    lKneeRotX = 1.48;
-    rKneeRotX = 1.48;
-    bodyTiltX = 0.22;
-    sitDropY = -0.20;
-  } else if (pose === 'balcony_gaze') {
-    lArmRot = [-0.82, 0.22, -0.45];
-    rArmRot = [-0.82, -0.22, -0.45];
-    bodyTiltX = 0.14;
-    headTiltX = -0.20 + Math.sin(t * 1.4) * 0.04;
-    lKneeRotX = 0.06;
-    rKneeRotX = 0.06;
-  } else if (pose === 'low_grav_hop') {
-    const hop = Math.max(0, Math.sin(t * 2.15));
-    extraJumpY = hop * 0.42;
-    lArmRot = [-0.95 - hop * 0.65, 0.45 + hop * 0.25, -0.48];
-    rArmRot = [-0.95 - hop * 0.65, -0.45 - hop * 0.25, -0.48];
-    lLegRotX = -0.35 * hop;
-    rLegRotX = -0.58 * hop;
-    lKneeRotX = 0.55 * hop + 0.08;
-    rKneeRotX = 0.85 * hop + 0.08;
-    bodyTiltX = -0.06 + hop * 0.12;
-  } else if (pose === 'reach_object') {
-    const u = easeInOut(Math.min(1, prog * 1.4));
-    lArmRot = [0.12, 0.18, -0.22];
-    rArmRot = [lerpVal(-0.65, -1.42, u), lerpVal(-0.22, -0.14, u), lerpVal(-0.68, -0.15, u)];
-    bodyTiltX = lerpVal(0.02, 0.16, u);
-  } else if (pose === 'summon_holo') {
-    const hover = Math.sin(t * 3.2) * 0.07;
-    lArmRot = [-1.18 + hover, 0.28, -0.68];
-    rArmRot = [-1.18 - hover, -0.28, -0.68];
-    bodyTiltX = 0.04;
-    headTiltX = -0.12;
-  } else if (pose === 'operate_instrument') {
-    lArmRot = [-1.05 + Math.sin(t * 4.8) * 0.09, 0.22, -0.78];
-    rArmRot = [-1.08 + Math.cos(t * 5.2) * 0.09, -0.22, -0.75];
-    bodyTiltX = 0.12;
-    headTiltX = 0.08;
-  } else if (pose === 'send_beacon') {
-    const pulse = Math.sin(t * 5.0) * 0.06;
-    lArmRot = [-0.45, 0.22, -0.58];
-    rArmRot = [-2.42 + pulse, -0.20, -0.18];
-    bodyTiltX = -0.05;
-    headTiltX = -0.24;
-  } else if (pose === 'ride_horse') {
-    lArmRot = [-0.95, 0.16, -0.75];
-    rArmRot = [-0.95, -0.16, -0.75];
-    lLegRotX = -0.92;
-    rLegRotX = -0.92;
-    lKneeRotX = 0.96;
-    rKneeRotX = 0.96;
-  } else if (pose === 'hammer_forge') {
-    const swing = Math.pow(Math.abs(Math.sin(t * 7.5)), 2);
-    lArmRot = [-0.88, 0.22, -0.65];
-    rArmRot = [-1.45 + swing * 0.95, -0.18, -0.58 + swing * 0.28];
-    bodyTiltX = 0.14 + swing * 0.05;
-  } else if (pose === 'inspect_artifact') {
-    lArmRot = [-0.75, 0.22, -0.65];
-    rArmRot = [-1.25 + Math.sin(t * 3.0) * 0.05, -0.18, -0.95];
-    bodyTiltX = 0.20;
-  } else if (pose === 'kneel_dig') {
-    const dig = Math.sin(t * 5.5) * 0.16;
-    sitDropY = -0.32;
-    lLegRotX = -0.95;
-    rLegRotX = 0.68;
-    lKneeRotX = 1.25;
-    rKneeRotX = 1.35;
-    bodyTiltX = 0.30;
-    lArmRot = [-0.92 + dig, 0.20, -0.52];
-    rArmRot = [-1.05 - dig, -0.20, -0.58];
-  } else if (pose === 'hold_object') {
-    lArmRot = [-0.95, 0.16, -0.78];
-    rArmRot = [-0.95, -0.16, -0.78];
-  } else if (pose === 'argue_gesture') {
-    lArmRot = [-0.85 + Math.sin(t * 5.8) * 0.28, 0.32, -0.72];
-    rArmRot = [-0.95 + Math.cos(t * 5.2) * 0.30, -0.32, -0.68];
-    bodyTiltX = 0.06;
-  } else if (pose === 'cheer') {
-    lArmRot = [-2.45 + Math.sin(t * 8) * 0.18, 0.35, -0.3];
-    rArmRot = [-2.45 + Math.cos(t * 8) * 0.18, -0.35, -0.3];
-  }
+  const curPA = computePoseAngles(effPose);
+  const prvPA = (activeBeat && prevPose !== effPose && beatBlend < 0.999) ? computePoseAngles(prevPose) : curPA;
+  const blendV = (a, b) => lerpVal(a, b, beatBlend);
+  const lArmRot = [blendV(prvPA.la[0], curPA.la[0]), blendV(prvPA.la[1], curPA.la[1]), blendV(prvPA.la[2], curPA.la[2])];
+  const rArmRot = [blendV(prvPA.ra[0], curPA.ra[0]), blendV(prvPA.ra[1], curPA.ra[1]), blendV(prvPA.ra[2], curPA.ra[2])];
+  const bodyTiltX = blendV(prvPA.bt, curPA.bt);
+  const headTiltX = blendV(prvPA.ht, curPA.ht);
+  const lLegRotX = blendV(prvPA.ll, curPA.ll);
+  const rLegRotX = blendV(prvPA.rl, curPA.rl);
+  const lKneeRotX = blendV(prvPA.lk, curPA.lk);
+  const rKneeRotX = blendV(prvPA.rk, curPA.rk);
+  const sitDropY = blendV(prvPA.sdy, curPA.sdy);
+  const extraJumpY = blendV(prvPA.ejy, curPA.ejy);
+  const isSeatedPose = effPose === 'sit' || effPose === 'laugh_sit' || effPose === 'lean_forward_sit';
 
   // Paylaşılan geometriler (performans için memoize)
   const geo = useMemo(() => ({
@@ -321,16 +371,18 @@ export const StylizedCharacter3D = ({
     glassesLens: getSharedRoundedBox(0.16, 0.14, 0.04, 0.03, 2)
   }), []);
 
+  const isPhonePose = effPose === 'hold_phone' || effPose === 'show_phone' || effPose === 'tap_phone' || effPose === 'answer_phone' || effHeldProp === 'phone';
   const phoneTex = useMemo(() => {
-    if (pose !== 'hold_phone') return null;
-    return getScreenDisplayTexture({
-      badge: 'BREAKING',
-      title: phoneText || 'ALERT!',
-      subtitle: 'Tap to inspect',
-      bgColor: '#0B1120',
-      accentColor: '#38BDF8'
+    if (!isPhonePose) return null;
+    return getPhoneNotificationTexture({
+      theme: effPhoneTheme || 'generic',
+      badge: phoneBadge || (effPhoneTheme === 'security_alert' ? 'SECURITY ALERT' : (effPhoneTheme === 'bank_deposit' ? 'BANK ALERT' : (effPhoneTheme === 'incoming_call' ? 'CALL' : 'NOTIFICATION'))),
+      title: effPhoneText || 'ALERT',
+      subtitle: phoneSubtitle || '',
+      timeLabel: phoneTime || '09:41',
+      accentColor: effPhoneTheme === 'security_alert' ? '#EF4444' : (effPhoneTheme === 'bank_deposit' ? '#10B981' : '#38BDF8')
     });
-  }, [pose, phoneText]);
+  }, [isPhonePose, phoneBadge, effPhoneTheme, effPhoneText, phoneSubtitle, phoneTime]);
 
   const skinColor = spec.skinColor || (isAlien ? '#7DD3D8' : (isRobot ? '#CBD5E1' : '#F3CFB6'));
   const hairColor = spec.hairColor || (isAlien ? '#0F766E' : (effectiveAgeRole === 'elder' ? '#D1D5DB' : '#2B1F1B'));
@@ -344,13 +396,13 @@ export const StylizedCharacter3D = ({
   const headwear = spec.headwear || 'none';
   const headwearColor = spec.headwearColor || '#E2E8F0';
   const glasses = spec.glasses || 'none';
-  const effectiveHeld = heldItem || 'none';
+  const effectiveHeld = effHeldProp || 'none';
 
-  const eyeBrowRotL = expression === 'angry' ? -0.22 : (expression === 'worried' || expression === 'curious' ? 0.18 : 0.04);
+  const eyeBrowRotL = effExpression === 'angry' ? -0.22 : (effExpression === 'worried' || effExpression === 'curious' ? 0.18 : 0.04);
   const eyeBrowRotR = -eyeBrowRotL;
 
   return (
-    <group position={effPos} rotation={[0, effRotY, 0]} scale={effScale}>
+    <group position={effPos} rotation={[0, finalRotY, 0]} scale={effScale}>
       {/* Zemin Temas Gölge Halkası (gerçek directional shadow'a ek yumuşak AO) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]} receiveShadow>
         <circleGeometry args={[0.38, 24]} />
@@ -678,20 +730,30 @@ export const StylizedCharacter3D = ({
             </group>
           </group>
 
-          {/* ELDE TUTULAN 3D TELEFON (hold_phone pozu — ekran kameraya hafif açılı dönük) */}
-          {pose === 'hold_phone' ? (
-            <group position={[0.42, 0.48, 0.36]} rotation={[-0.18, -0.35, 0.08]}>
-              <mesh castShadow>
-                <boxGeometry args={[0.25, 0.44, 0.032]} />
-                <meshStandardMaterial color="#0F172A" roughness={0.25} metalness={0.75} />
-              </mesh>
-              <mesh position={[0, 0, 0.018]}>
-                <planeGeometry args={[0.22, 0.38]} />
-                <meshBasicMaterial map={phoneTex} />
-              </mesh>
-              <pointLight position={[0, 0.04, 0.22]} color="#38BDF8" intensity={1.1} distance={2.0} />
-            </group>
-          ) : null}
+          {/* ELDE TUTULAN 3D TELEFON (hold_phone / show_phone / tap_phone / answer_phone) */}
+          {isPhonePose ? (() => {
+            const pCfg = effPose === 'show_phone'
+              ? { pos: [0.24, 0.48, 0.40], rot: [-0.05, 0.12, 0.0], sc: 0.96 }
+              : effPose === 'tap_phone'
+                ? { pos: [-0.12, 0.44, 0.42], rot: [-0.52, 0.22, -0.05], sc: 1.0 }
+                : effPose === 'answer_phone'
+                  ? { pos: [0.34, 0.88, 0.12], rot: [0.0, 1.38, 0.16], sc: 0.9 }
+                  : { pos: [0.42, 0.48, 0.36], rot: [-0.18, -0.35, 0.08], sc: 1.0 };
+            const glowCol = effPhoneTheme === 'security_alert' ? '#EF4444' : (effPhoneTheme === 'bank_deposit' ? '#10B981' : '#38BDF8');
+            return (
+              <group position={pCfg.pos} rotation={pCfg.rot} scale={pCfg.sc}>
+                <mesh castShadow>
+                  <boxGeometry args={[0.25, 0.44, 0.032]} />
+                  <meshStandardMaterial color="#0F172A" roughness={0.25} metalness={0.75} />
+                </mesh>
+                <mesh position={[0, 0, 0.018]}>
+                  <planeGeometry args={[0.22, 0.38]} />
+                  <meshBasicMaterial map={phoneTex} />
+                </mesh>
+                <pointLight position={[0, 0.04, 0.22]} color={glowCol} intensity={1.2} distance={2.2} />
+              </group>
+            );
+          })() : null}
 
           {/* MODÜLER AKSESUARLAR (Satchel Çanta / Halo Yaka / Sinyal Küresi) */}
           {accMap.satchel ? (
@@ -732,7 +794,7 @@ export const StylizedCharacter3D = ({
             <meshStandardMaterial color={skinColor} roughness={0.55} metalness={isRobot ? 0.5 : 0.02} />
           </mesh>
 
-          <group position={[0, 0.94 + breath * 0.5, 0]} rotation={[headTiltX, headTurnY + headIdle, 0]}>
+          <group position={[0, 0.94 + breath * 0.5, 0]} rotation={[headTiltX, finalHeadTurnY + headIdle, 0]}>
             {/* Yumuşak Köşeli Kafa */}
             <mesh geometry={geo.head} castShadow receiveShadow>
               <meshStandardMaterial color={skinColor} roughness={isRobot ? 0.26 : 0.52} metalness={isRobot ? 0.65 : 0.02} />
@@ -814,15 +876,15 @@ export const StylizedCharacter3D = ({
                 <sphereGeometry args={[0.056, 14, 14]} />
                 <meshStandardMaterial color={isRobot ? '#0F172A' : '#FFFFFF'} roughness={0.18} />
               </mesh>
-              <mesh position={[lookX, lookY, 0.026]}>
+              <mesh position={[effLook[0], effLook[1], 0.026]}>
                 <sphereGeometry args={[0.038, 12, 12]} />
                 <meshStandardMaterial color={eyeIrisColor} emissive={isRobot ? glowColor : '#000000'} emissiveIntensity={isRobot ? 1.4 : 0} roughness={0.08} metalness={0.25} />
               </mesh>
-              <mesh position={[lookX + 0.015, lookY + 0.016, 0.056]}>
+              <mesh position={[effLook[0] + 0.015, effLook[1] + 0.016, 0.056]}>
                 <sphereGeometry args={[0.012, 8, 8]} />
                 <meshBasicMaterial color="#FFFFFF" />
               </mesh>
-              <mesh position={[lookX - 0.012, lookY - 0.014, 0.056]}>
+              <mesh position={[effLook[0] - 0.012, effLook[1] - 0.014, 0.056]}>
                 <sphereGeometry args={[0.006, 8, 8]} />
                 <meshBasicMaterial color="#BAE6FD" />
               </mesh>
@@ -832,15 +894,15 @@ export const StylizedCharacter3D = ({
                 <sphereGeometry args={[0.056, 14, 14]} />
                 <meshStandardMaterial color={isRobot ? '#0F172A' : '#FFFFFF'} roughness={0.18} />
               </mesh>
-              <mesh position={[lookX, lookY, 0.026]}>
+              <mesh position={[effLook[0], effLook[1], 0.026]}>
                 <sphereGeometry args={[0.038, 12, 12]} />
                 <meshStandardMaterial color={eyeIrisColor} emissive={isRobot ? glowColor : '#000000'} emissiveIntensity={isRobot ? 1.4 : 0} roughness={0.08} metalness={0.25} />
               </mesh>
-              <mesh position={[lookX + 0.015, lookY + 0.016, 0.056]}>
+              <mesh position={[effLook[0] + 0.015, effLook[1] + 0.016, 0.056]}>
                 <sphereGeometry args={[0.012, 8, 8]} />
                 <meshBasicMaterial color="#FFFFFF" />
               </mesh>
-              <mesh position={[lookX - 0.012, lookY - 0.014, 0.056]}>
+              <mesh position={[effLook[0] - 0.012, effLook[1] - 0.014, 0.056]}>
                 <sphereGeometry args={[0.006, 8, 8]} />
                 <meshBasicMaterial color="#BAE6FD" />
               </mesh>
@@ -881,7 +943,7 @@ export const StylizedCharacter3D = ({
                   <meshStandardMaterial color="#FB7185" roughness={0.5} />
                 </mesh>
               </group>
-            ) : expression === 'shocked' ? (
+            ) : effExpression === 'shocked' ? (
               <group position={[0, -0.148, 0.236]}>
                 <mesh>
                   <boxGeometry args={[0.068, 0.052, 0.025]} />
@@ -892,13 +954,13 @@ export const StylizedCharacter3D = ({
                   <meshStandardMaterial color="#FB7185" roughness={0.55} />
                 </mesh>
               </group>
-            ) : expression === 'happy' ? (
+            ) : effExpression === 'happy' ? (
               <mesh position={[0, -0.132, 0.238]} rotation={[0, 0, Math.PI]}>
                 <torusGeometry args={[0.046, 0.010, 8, 16, Math.PI]} />
                 <meshStandardMaterial color="#7C2D12" roughness={0.5} />
               </mesh>
-            ) : expression === 'worried' || expression === 'angry' ? (
-              <mesh position={[0, -0.152, 0.238]} rotation={[0, 0, expression === 'angry' ? -0.12 : 0.10]}>
+            ) : effExpression === 'worried' || effExpression === 'angry' ? (
+              <mesh position={[0, -0.152, 0.238]} rotation={[0, 0, effExpression === 'angry' ? -0.12 : 0.10]}>
                 <boxGeometry args={[0.095, 0.016, 0.02]} />
                 <meshStandardMaterial color="#7C2D12" roughness={0.5} />
               </mesh>

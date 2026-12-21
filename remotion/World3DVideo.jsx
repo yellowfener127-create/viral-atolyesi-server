@@ -87,6 +87,122 @@ const Punchy3DCaptions = ({ words = [], localFrame = 0, fps = 30, theme = 'gold'
   );
 };
 
+const OVERLAY_THEMES = {
+  bank_deposit: { border: '#10B981', glow: 'rgba(16, 185, 129, 0.38)', iconBg: '#065F46', glyph: '✓', badgeBg: '#10B981', badgeInk: '#052E16' },
+  security_alert: { border: '#EF4444', glow: 'rgba(239, 68, 68, 0.45)', iconBg: '#991B1B', glyph: '!', badgeBg: '#EF4444', badgeInk: '#FFFFFF' },
+  incoming_call: { border: '#38BDF8', glow: 'rgba(56, 189, 248, 0.42)', iconBg: '#0C4A6E', glyph: '☎', badgeBg: '#22C55E', badgeInk: '#052E16' },
+  message: { border: '#3B82F6', glow: 'rgba(59, 130, 246, 0.40)', iconBg: '#1E3A8A', glyph: '✉', badgeBg: '#3B82F6', badgeInk: '#FFFFFF' },
+  app_refresh: { border: '#0EA5E9', glow: 'rgba(14, 165, 233, 0.38)', iconBg: '#075985', glyph: '↻', badgeBg: '#0EA5E9', badgeInk: '#082F49' },
+  generic: { border: '#6366F1', glow: 'rgba(99, 102, 241, 0.35)', iconBg: '#312E81', glyph: '•', badgeBg: '#6366F1', badgeInk: '#FFFFFF' }
+};
+
+const PhoneNotificationOverlay = ({ spec = null, localFrame = 0, durationFrames = 90, fps = 30 }) => {
+  if (!spec || typeof spec !== 'object' || !spec.title) return null;
+  const durF = Math.max(15, Number(durationFrames) || 90);
+  const prog = Math.max(0, Math.min(1, localFrame / durF));
+  const trig = Math.max(0, Math.min(0.85, Number(spec.triggerAtPct) || 0.08));
+  if (prog < trig) return null;
+  const dtSec = (prog - trig) * (durF / Math.max(1, fps));
+  const slideIn = Math.min(1, dtSec / 0.28);
+  const ease = 1 - Math.pow(1 - slideIn, 3);
+  const pal = OVERLAY_THEMES[String(spec.theme || 'generic').toLowerCase()] || OVERLAY_THEMES.generic;
+  const pulse = (spec.theme === 'security_alert' || spec.theme === 'incoming_call')
+    ? (0.65 + 0.35 * Math.sin(dtSec * 12))
+    : 1;
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        top: 196,
+        left: 72,
+        right: 72,
+        display: 'flex',
+        justifyContent: 'center',
+        pointerEvents: 'none',
+        zIndex: 25,
+        transform: `translateY(${(1 - ease) * -36}px) scale(${0.92 + ease * 0.08})`,
+        opacity: ease
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 24,
+          width: '100%',
+          maxWidth: 880,
+          padding: '22px 28px',
+          borderRadius: 30,
+          backgroundColor: 'rgba(9, 13, 22, 0.84)',
+          border: `3px solid ${pal.border}`,
+          boxShadow: `0 18px 46px rgba(0, 0, 0, 0.52), 0 0 ${Math.round(28 * pulse)}px ${pal.glow}`,
+          backdropFilter: 'blur(14px)'
+        }}
+      >
+        <div
+          style={{
+            width: 78,
+            height: 78,
+            borderRadius: 22,
+            backgroundColor: pal.iconBg,
+            border: `2.5px solid ${pal.border}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 40,
+            fontWeight: 900,
+            color: '#FFFFFF',
+            flexShrink: 0,
+            boxShadow: `0 0 ${Math.round(18 * pulse)}px ${pal.glow}`
+          }}
+        >
+          {pal.glyph}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span
+              style={{
+                fontFamily: "'Segoe UI', Arial, sans-serif",
+                fontSize: 18,
+                fontWeight: 900,
+                letterSpacing: '0.08em',
+                padding: '3px 12px',
+                borderRadius: 999,
+                backgroundColor: pal.badgeBg,
+                color: pal.badgeInk,
+                textTransform: 'uppercase'
+              }}
+            >
+              {String(spec.badge || 'BİLDİRİM').slice(0, 22)}
+            </span>
+            <span style={{ fontFamily: "'Segoe UI', Arial, sans-serif", fontSize: 20, fontWeight: 700, color: '#94A3B8' }}>
+              {String(spec.timeLabel || '09:41').slice(0, 8)}
+            </span>
+          </div>
+          <div
+            style={{
+              fontFamily: "'Segoe UI', Arial, sans-serif",
+              fontSize: 38,
+              fontWeight: 900,
+              color: '#F8FAFC',
+              lineHeight: 1.08,
+              letterSpacing: '0.01em'
+            }}
+          >
+            {String(spec.title).slice(0, 34)}
+          </div>
+          {spec.subtitle ? (
+            <div style={{ fontFamily: "'Segoe UI', Arial, sans-serif", fontSize: 22, fontWeight: 700, color: '#CBD5E1', marginTop: 4 }}>
+              {String(spec.subtitle).slice(0, 56)}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const DEFAULT_WORLD3D_PROPS = {
   fps: 30,
   totalFrames: 360,
@@ -292,6 +408,22 @@ export const World3DVideo = (props) => {
   const sceneOverride = Boolean(activeScene.overrideLocks || camSpec.overrideLocks);
   const worldBounds = WORLD_BOUNDS_MAP[activeScene.worldId] || WORLD_BOUNDS_MAP.office_boardroom_3d;
 
+  // Çoklu cümle kamera vuruşları için dinamik hedef haritası (actor:<id>, prop:<id>, stage)
+  const beatTargets = { stage: [stageCenter, 0.0, 0.0] };
+  actors.forEach((a, idx) => {
+    const ap = Array.isArray(a.position) ? a.position : [0, 0, 0.3];
+    if (a.castId) beatTargets[`actor:${a.castId}`] = ap;
+    if (a.castId) beatTargets[`actor:${String(a.castId).toLowerCase()}`] = ap;
+    beatTargets[`actor:${idx}`] = ap;
+    if (idx === 0) beatTargets.actor = ap;
+  });
+  allPropsToRender.forEach((pr, idx) => {
+    const pp = Array.isArray(pr.position) ? pr.position : [0, 1.0, -0.3];
+    if (pr.id) beatTargets[`prop:${pr.id}`] = pp;
+    if (pr.customKey) beatTargets[`prop:${pr.customKey}`] = pp;
+    if (idx === 0) beatTargets.prop = pp;
+  });
+
   // Sinematik sahne geçişleri: yumuşak 5 kare fade-dip (non-portal kesmelerde göz yormayan sinema kesmesi)
   const isPortalEnter = camSpec.enterPortal === 'emerge_forward';
   const cutFadeOpacity = (!isPortalEnter && localFrame < 5) ? ((1 - localFrame / 5) * 0.42) : 0;
@@ -331,6 +463,7 @@ export const World3DVideo = (props) => {
           stageSpan={stageSpan}
           actorBounds={actorBounds}
           actorPoints={actors.map((a) => a.position || [0, 0, 0.3])}
+          beatTargets={beatTargets}
           hasLargeProp={hasLargeProp}
           worldBounds={worldBounds}
           overrideLocks={sceneOverride}
@@ -343,6 +476,7 @@ export const World3DVideo = (props) => {
           worldId={activeScene.worldId || 'office_boardroom_3d'}
           boardSpec={activeScene.board || null}
           vfx={activeScene.vfx || 'floating_dust'}
+          skyMood={activeScene.skyMood || null}
           frame={localFrame}
           fps={fps}
         />
@@ -382,7 +516,12 @@ export const World3DVideo = (props) => {
               walk={Boolean(act.walk)}
               heldItem={act.heldItem || 'none'}
               ageRole={act.ageRole || null}
-              phoneText={act.phoneText || '+$5,000,000'}
+              phoneText={act.phoneText || ''}
+              phoneBadge={act.phoneBadge || ''}
+              phoneTheme={act.phoneTheme || 'generic'}
+              phoneSubtitle={act.phoneSubtitle || ''}
+              phoneTime={act.phoneTime || '09:41'}
+              actionBeats={act.actionBeats || []}
               species={act.species || (customChar && customChar.species) || null}
               accessories={act.accessories || (customChar && customChar.accessories) || null}
               lookOffset={act.lookOffset || [0, 0]}
@@ -400,6 +539,7 @@ export const World3DVideo = (props) => {
               key={`prop-${idx}-${rp.id || rp.customKey || 'x'}`}
               propId={rp.id || 'lightbulb_glow'}
               customSpec={rpCustom}
+              badge={rp.badge || ''}
               label={rp.label || ''}
               subtitle={rp.subtitle || ''}
               accentColor={rp.accentColor || '#FACC15'}
@@ -410,6 +550,10 @@ export const World3DVideo = (props) => {
               animAction={rp.animAction || 'none'}
               placement={rp.placement || 'floating'}
               renderStyle={rp.renderStyle || 'solid'}
+              phoneTheme={rp.phoneTheme || 'generic'}
+              phoneTime={rp.phoneTime || '09:41'}
+              triggerAtPct={rp.triggerAtPct != null ? Number(rp.triggerAtPct) : 0.30}
+              appearAtPct={rp.appearAtPct != null ? Number(rp.appearAtPct) : 0}
               scale={Number(rp.scale) || 1.0}
               frame={localFrame}
               fps={fps}
@@ -502,6 +646,9 @@ export const World3DVideo = (props) => {
           </div>
         </div>
       ) : null}
+
+      {/* Dinamik Glassmorphic Telefon Bildirim Kartı (yalnızca telefon/mesaj/arama sahnelerinde) */}
+      <PhoneNotificationOverlay spec={activeScene.phoneOverlay || null} localFrame={localFrame} durationFrames={durF} fps={fps} />
 
       {/* Kelime Senkronlu Modern Sinema Altyazıları */}
       <Punchy3DCaptions words={words} localFrame={localFrame} fps={fps} theme={activeScene.captionTheme || captionTheme} />

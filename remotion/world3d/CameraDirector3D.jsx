@@ -42,6 +42,7 @@ export const CameraRig3D = ({
   stageSpan = 1.6,
   actorBounds = null,
   actorPoints = [],
+  beatTargets = {},
   hasLargeProp = false,
   worldBounds = DEFAULT_BOUNDS,
   overrideLocks = false,
@@ -204,7 +205,134 @@ export const CameraRig3D = ({
 
   // Tam Serbest Özel Kamera Koordinatları (customStartPos / customEndPos / customLookAt)
   const hasCustomCam = Array.isArray(cam.customStartPos) && cam.customStartPos.length >= 3;
-  if (hasCustomCam) {
+  // Çoklu cümle/vuruş kamera sistemi (cam.beats): her cümlede ilgili karaktere/nesneye yumuşak geçiş & canlı push-in!
+  const rawBeats = (!hasCustomCam && Array.isArray(cam.beats) && cam.beats.length > 0)
+    ? [...cam.beats]
+      .filter((b) => b && typeof b === 'object')
+      .map((b) => ({ ...b, startPct: clamp(Number(b.startPct) || 0, 0, 0.98) }))
+      .sort((a, b) => a.startPct - b.startPct)
+    : [];
+  const hasCameraBeats = rawBeats.length > 0;
+  let beatIsCloseup = false;
+
+  const resolveBeatPose = (b, localProg) => {
+    const tKey = String(b.target || 'stage');
+    const pt = (beatTargets && Array.isArray(beatTargets[tKey]))
+      ? beatTargets[tKey]
+      : (tKey === 'prop' ? [px, py, pz] : (tKey === 'actor' ? [ax, ay, az] : [stageCenter, 1.32, 0]));
+    const tx = Number(pt[0]) || 0;
+    const ty = Number(pt[1]) || 0;
+    const tz = Number(pt[2]) || 0;
+    const shot = String(b.shot || 'medium');
+    const sideDir = Number(b.side) || (tx > 0.15 ? 1 : (tx < -0.15 ? -1 : 0));
+    const driftZ = lerp(0.28, -0.14, localProg);
+    const driftX = lerp(-0.14, 0.14, localProg) * (sideDir !== 0 ? sideDir : 1);
+    if (shot === 'closeup') {
+      return {
+        x: tx * 0.88 + driftX * 0.65 + (b.offsetX || 0),
+        y: Math.max(1.38, ty + 1.48) + (b.offsetY || 0),
+        z: tz + 2.65 + driftZ * 0.8,
+        lx: tx,
+        ly: Math.max(1.22, ty + 1.38),
+        lz: tz,
+        fv: 43,
+        rl: 0,
+        isClose: true
+      };
+    }
+    if (shot === 'prop_closeup') {
+      return {
+        x: tx + driftX * 0.55 + (b.offsetX || 0),
+        y: Math.max(0.85, ty + 0.42) + (b.offsetY || 0),
+        z: tz + 2.25 + driftZ * 0.7,
+        lx: tx,
+        ly: Math.max(0.60, ty + 0.18),
+        lz: tz,
+        fv: 42,
+        rl: 0,
+        isClose: true
+      };
+    }
+    if (shot === 'low_hero') {
+      return {
+        x: tx * 0.55 + driftX + (b.offsetX || 0),
+        y: 0.92 + (b.offsetY || 0),
+        z: tz + 3.85 + driftZ,
+        lx: tx * 0.75,
+        ly: 1.44,
+        lz: tz,
+        fv: 48,
+        rl: 0,
+        isClose: false
+      };
+    }
+    if (shot === 'wide') {
+      return {
+        x: tx * 0.25 + driftX * 1.4 + (b.offsetX || 0),
+        y: 1.72 + (b.offsetY || 0),
+        z: Math.max(4.45, tz + 4.35) + driftZ * 1.1,
+        lx: tx * 0.35,
+        ly: 1.28,
+        lz: tz * 0.25,
+        fv: 47,
+        rl: 0,
+        isClose: false
+      };
+    }
+    // medium
+    return {
+      x: tx * 0.72 + driftX + (b.offsetX || 0),
+      y: 1.60 + (b.offsetY || 0),
+      z: tz + 3.75 + driftZ,
+      lx: tx * 0.85,
+      ly: Math.max(1.22, ty + 1.22),
+      lz: tz * 0.5,
+      fv: 45,
+      rl: 0,
+      isClose: false
+    };
+  };
+
+  if (hasCameraBeats) {
+    let bIdx = 0;
+    for (let i = 0; i < rawBeats.length; i++) {
+      if (p >= rawBeats[i].startPct) bIdx = i;
+    }
+    const curB = rawBeats[bIdx];
+    const nextStart = bIdx < rawBeats.length - 1 ? rawBeats[bIdx + 1].startPct : 1.0;
+    const bSpan = Math.max(0.05, nextStart - curB.startPct);
+    const localProg = clamp((p - curB.startPct) / bSpan, 0, 1);
+    const curPose = resolveBeatPose(curB, localProg);
+    const blendWin = Math.min(0.14, 0.42 / Math.max(0.6, durF / Math.max(1, Number(fps) || 30)));
+    if (bIdx > 0 && (p - curB.startPct) < blendWin) {
+      const prevB = rawBeats[bIdx - 1];
+      const prevPose = resolveBeatPose(prevB, 1);
+      const u = easeInOutCubic((p - curB.startPct) / Math.max(0.01, blendWin));
+      posX = lerp(prevPose.x, curPose.x, u);
+      posY = lerp(prevPose.y, curPose.y, u);
+      posZ = lerp(prevPose.z, curPose.z, u);
+      lookX = lerp(prevPose.lx, curPose.lx, u);
+      lookY = lerp(prevPose.ly, curPose.ly, u);
+      lookZ = lerp(prevPose.lz, curPose.lz, u);
+      fov = lerp(prevPose.fv, curPose.fv, u);
+      rollZ = lerp(prevPose.rl, curPose.rl, u);
+      beatIsCloseup = curPose.isClose;
+    } else {
+      posX = curPose.x; posY = curPose.y; posZ = curPose.z;
+      lookX = curPose.lx; lookY = curPose.ly; lookZ = curPose.lz;
+      fov = curPose.fv; rollZ = curPose.rl;
+      beatIsCloseup = curPose.isClose;
+    }
+    if (curB.shake) {
+      const beatDt = (p - curB.startPct) * (durF / Math.max(1, Number(fps) || 30));
+      if (beatDt >= 0 && beatDt <= 0.35) {
+        const dec = 1 - beatDt / 0.35;
+        posX += Math.sin(beatDt * 90) * 0.11 * dec;
+        posY += Math.cos(beatDt * 95) * 0.08 * dec;
+        rollZ += Math.sin(beatDt * 75) * 0.03 * dec;
+      }
+    }
+  } else if (hasCustomCam) {
     const sPos = cam.customStartPos;
     const ePos = (Array.isArray(cam.customEndPos) && cam.customEndPos.length >= 3) ? cam.customEndPos : sPos;
     posX = lerp(Number(sPos[0]) || 0, Number(ePos[0]) || 0, ep);
@@ -223,20 +351,20 @@ export const CameraRig3D = ({
   posX += Math.sin(t * 1.15) * 0.026;
   posY += Math.cos(t * 0.85) * 0.016;
 
-  // 9:16 Dikey Çerçeve Koruması: overrideLocks veya özel kamera aktifse Direktörün kadrajını ezme!
+  // 9:16 Dikey Çerçeve Koruması: overrideLocks, özel kamera veya closeup beat aktifse Direktörün kadrajını ezme!
   const centerClamped = clamp(Number(stageCenter) || 0, -0.55, 0.55);
-  if (!isUnrestricted && !hasCustomCam && move !== 'intimate_closeup_reaction' && move !== 'lens_warp_portal') {
-    if (move === 'dolly_push_in' || move === 'whip_pan_target' || move === 'over_the_shoulder') {
-      lookX = clamp(lookX, centerClamped - 0.30, centerClamped + 0.30);
-      posX = clamp(posX, centerClamped - 0.40, centerClamped + 0.40);
+  if (!isUnrestricted && !hasCustomCam && !beatIsCloseup && move !== 'intimate_closeup_reaction' && move !== 'lens_warp_portal') {
+    if (!hasCameraBeats && (move === 'dolly_push_in' || move === 'whip_pan_target' || move === 'over_the_shoulder')) {
+      lookX = clamp(lookX, centerClamped - 0.65, centerClamped + 0.65);
+      posX = clamp(posX, centerClamped - 0.85, centerClamped + 0.85);
     }
-    if (stageSpan > 1.35 || hasLargeProp) {
+    if (!hasCameraBeats && (stageSpan > 1.35 || hasLargeProp)) {
       const spanPull = Math.max(0, (Number(stageSpan) - 1.15) * 0.62);
       const propPull = hasLargeProp ? 0.35 : 0;
       const extraPull = Math.min(1.55, spanPull + propPull);
       posZ += extraPull;
-      lookX = lerp(lookX, centerClamped, 0.82);
-      posX = lerp(posX, centerClamped, 0.72);
+      lookX = lerp(lookX, centerClamped, 0.55);
+      posX = lerp(posX, centerClamped, 0.38);
     }
   }
 
@@ -260,18 +388,18 @@ export const CameraRig3D = ({
     posZ = lookZ + (posZ - lookZ) * zm;
   }
 
-  // Kesin 9:16 Perspektif Frustum Koruması: overrideLocks veya intimate_closeup / özel kamerada serbest bırak!
-  if (!isUnrestricted && !hasCustomCam && move !== 'intimate_closeup_reaction' && move !== 'lens_warp_portal') {
+  // Kesin 9:16 Perspektif Frustum Koruması: overrideLocks / closeup beat / özel kamerada serbest bırak!
+  if (!isUnrestricted && !hasCustomCam && !beatIsCloseup && move !== 'intimate_closeup_reaction' && move !== 'lens_warp_portal') {
     if (actorBounds && Number(actorBounds.count) === 0) {
       lookX = lerp(lookX, px, 0.78);
       lookY = lerp(lookY, clamp(py, 0.78, 1.85), 0.78);
       lookZ = lerp(lookZ, pz, 0.78);
       posX = lerp(posX, px * 0.85, 0.65);
       posZ = clamp(posZ, 3.4, 5.2);
-    } else if (actorBounds && Number(actorBounds.count) > 0) {
+    } else if (actorBounds && Number(actorBounds.count) > 0 && !hasCameraBeats) {
       const aCenterX = clamp(Number(actorBounds.centerX) || 0, -1.25, 1.25);
-      lookX = lerp(lookX, aCenterX, 0.85);
-      posX = lerp(posX, aCenterX, 0.72);
+      lookX = lerp(lookX, aCenterX, 0.55);
+      posX = lerp(posX, aCenterX, 0.38);
       const maxOffset = Math.max(
         Math.abs(Number(actorBounds.minX) - lookX),
         Math.abs(Number(actorBounds.maxX) - lookX)
@@ -294,7 +422,10 @@ export const CameraRig3D = ({
           minSafeZ = Math.min(Math.min(9.5, maxAllowedZ), Math.max(minSafeZ, reqZ));
         }
       }
-      if (posZ < minSafeZ) posZ = minSafeZ;
+      if (posZ < minSafeZ) {
+        const aliveDolly = move === 'dolly_push_in' ? lerp(0.85, 0.0, ep) : (move === 'crane_pull_reveal' ? lerp(0.0, 0.85, ep) : 0);
+        posZ = Math.min(Math.min(9.5, maxAllowedZ), minSafeZ + Math.max(0, posZ - minSafeZ) + aliveDolly);
+      }
     }
   }
 

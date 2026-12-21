@@ -202,10 +202,20 @@ export const World3DEnvironment = ({
   worldId = 'office_boardroom_3d',
   boardSpec = null,
   vfx = 'floating_dust',
+  skyMood = null,
   frame = 0,
   fps = 30
 }) => {
   const t = Math.max(0, Number(frame) || 0) / Math.max(1, Number(fps) || 30);
+  const normSky = String(skyMood || '').toLowerCase();
+  const isDayMood = normSky === 'dawn' || normSky === 'bright_day' || normSky === 'golden_hour';
+  const isMorningDawn = normSky === 'dawn' || normSky === 'golden_hour';
+  const isSunsetMood = normSky === 'sunset';
+  const isStormMood = normSky === 'stormy';
+  const isNightMood = normSky === 'starry_night' || normSky === 'neon_night' || normSky === 'twilight';
+  const windowGlassColor = isMorningDawn ? '#FDE68A' : (normSky === 'bright_day' ? '#7DD3FC' : (isSunsetMood ? '#FB923C' : (isStormMood ? '#475569' : (isNightMood ? '#1E293B' : '#7DD3FC'))));
+  const windowGlassEmissive = isMorningDawn ? '#F59E0B' : (normSky === 'bright_day' ? '#BAE6FD' : (isSunsetMood ? '#EA580C' : (isStormMood ? '#334155' : (isNightMood ? '#0F172A' : '#BAE6FD'))));
+  const windowGlassIntensity = isNightMood ? 0.35 : (isStormMood ? 0.38 : (isMorningDawn ? 0.72 : 0.62));
 
   const woodTex = useMemo(() => getWoodPlankTexture('#8B5A32', '#523218', 5, 5), []);
   const marbleTex = useMemo(() => getTileFloorTexture('#F8FAFC', '#CBD5E1', 6, 6), []);
@@ -566,7 +576,7 @@ export const World3DEnvironment = ({
         {/* Süpürgelik, Duvar Saati, Pencere & Perde */}
         <mesh position={[0, 0.14, -3.32]}><boxGeometry args={[14, 0.28, 0.08]} /><meshStandardMaterial color="#92400E" roughness={0.7} /></mesh>
         <group position={[-2.35, 2.65, -3.30]}>
-          <mesh><boxGeometry args={[1.65, 1.9, 0.06]} /><meshStandardMaterial color="#7DD3FC" emissive="#BAE6FD" emissiveIntensity={0.62} /></mesh>
+          <mesh><boxGeometry args={[1.65, 1.9, 0.06]} /><meshStandardMaterial color={windowGlassColor} emissive={windowGlassEmissive} emissiveIntensity={windowGlassIntensity} /></mesh>
           <mesh position={[-0.85, 0, 0.08]}><boxGeometry args={[0.32, 2.1, 0.1]} /><meshStandardMaterial color="#F59E0B" roughness={0.85} /></mesh>
           <mesh position={[0.85, 0, 0.08]}><boxGeometry args={[0.32, 2.1, 0.1]} /><meshStandardMaterial color="#F59E0B" roughness={0.85} /></mesh>
         </group>
@@ -788,28 +798,68 @@ export const World3DEnvironment = ({
   }
 
   if (worldId === 'bedroom_night_3d') {
+    const isMorningRoom = isDayMood;
+    const isSunsetRoom = isSunsetMood;
+    const wallHex = isMorningRoom ? '#F5ECD7' : (isSunsetRoom ? '#FDE6CC' : '#334155');
+    const bgHex = isMorningRoom ? '#FEF3C7' : (isSunsetRoom ? '#FDBA74' : '#1E293B');
+    const floorTint = isMorningRoom ? '#B48356' : (isSunsetRoom ? '#9C6B43' : '#64748B');
+    const curtainHex = isMorningRoom ? '#B45309' : (isSunsetRoom ? '#9A3412' : '#1E1B4B');
+    const quiltHex = isMorningRoom ? '#0284C7' : (isSunsetRoom ? '#7C2D12' : '#312E81');
+    const blanketHex = isMorningRoom ? '#38BDF8' : (isSunsetRoom ? '#EA580C' : '#4338CA');
     return (
       <group>
-        <color attach="background" args={['#1E293B']} />
-        <fog attach="fog" args={['#1E293B', 11, 26]} />
-        <hemisphereLight args={['#BAE6FD', '#312E81', 1.35]} />
-        <directionalLight position={[3, 7, 5]} intensity={1.55} color="#DBEAFE" castShadow shadow-mapSize={[1024, 1024]} />
-        <pointLight position={[1.6, 1.6, -0.8]} color="#FDE047" intensity={2.6} distance={8} />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[18, 18]} /><meshStandardMaterial map={woodTex} color="#64748B" roughness={0.65} /></mesh>
-        <mesh position={[0, 3.4, -3.5]} receiveShadow><boxGeometry args={[14, 7.2, 0.3]} /><meshStandardMaterial color="#334155" roughness={0.75} /></mesh>
-        {/* Ay Işıklı Çerçeveli Pencere + Perdeler + Yıldızlar */}
-        <mesh position={[-1.0, 2.85, -3.32]}><boxGeometry args={[2.1, 2.25, 0.10]} /><meshBasicMaterial map={nebulaTex} /></mesh>
-        <mesh position={[-0.75, 3.25, -3.26]}><sphereGeometry args={[0.28, 14, 14]} /><meshBasicMaterial color="#FEF08A" /></mesh>
+        <color attach="background" args={[bgHex]} />
+        <fog attach="fog" args={[bgHex, 11, 26]} />
+        <hemisphereLight args={[isMorningRoom ? '#FFFBEB' : '#BAE6FD', isMorningRoom ? '#D97706' : '#312E81', isMorningRoom ? 1.55 : 1.35]} />
+        <directionalLight position={[isMorningRoom ? -3.5 : 3, 7, 5]} intensity={isMorningRoom ? 2.1 : 1.55} color={isMorningRoom ? '#FEF3C7' : '#DBEAFE'} castShadow shadow-mapSize={[1024, 1024]} />
+        {isMorningRoom ? (
+          <pointLight position={[-1.0, 2.9, -1.2]} color="#FEF08A" intensity={2.2} distance={10} />
+        ) : (
+          <pointLight position={[1.6, 1.6, -0.8]} color="#FDE047" intensity={2.6} distance={8} />
+        )}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[18, 18]} /><meshStandardMaterial map={woodTex} color={floorTint} roughness={0.65} /></mesh>
+        <mesh position={[0, 3.4, -3.5]} receiveShadow><boxGeometry args={[14, 7.2, 0.3]} /><meshStandardMaterial color={wallHex} roughness={0.78} /></mesh>
+        {/* Pencere (Saat / Gökyüzü Duygusuna Göre Dinamik: Sabah Güneşi vs Gece Ayı!) */}
+        {isMorningRoom || isSunsetRoom ? (
+          <group>
+            <mesh position={[-1.0, 2.85, -3.32]}>
+              <boxGeometry args={[2.1, 2.25, 0.10]} />
+              <meshStandardMaterial color={isSunsetRoom ? '#FB923C' : '#7DD3FC'} emissive={isSunsetRoom ? '#EA580C' : '#FDE68A'} emissiveIntensity={0.78} />
+            </mesh>
+            {/* Altın ufuk şeridi + yükselen sabah güneşi */}
+            <mesh position={[-1.0, 2.15, -3.26]}>
+              <planeGeometry args={[2.02, 0.85]} />
+              <meshBasicMaterial color={isSunsetRoom ? '#FDBA74' : '#FEF3C7'} />
+            </mesh>
+            <mesh position={[-0.85, 2.58, -3.25]}>
+              <sphereGeometry args={[0.30, 16, 14]} />
+              <meshBasicMaterial color="#FEF08A" />
+            </mesh>
+            {/* Pencere doğraması */}
+            <mesh position={[-1.0, 2.85, -3.23]}><boxGeometry args={[2.14, 0.08, 0.06]} /><meshStandardMaterial color="#FFFFFF" roughness={0.5} /></mesh>
+            <mesh position={[-1.0, 2.85, -3.23]}><boxGeometry args={[0.08, 2.28, 0.06]} /><meshStandardMaterial color="#FFFFFF" roughness={0.5} /></mesh>
+            {/* Pencereden odaya süzülen diyagonal sabah güneş hüzmesi */}
+            <mesh position={[-0.25, 1.9, -1.65]} rotation={[0.42, 0.25, -0.35]}>
+              <coneGeometry args={[1.45, 3.8, 16, 1, true]} />
+              <meshBasicMaterial color="#FEF9C3" transparent opacity={0.14} side={2} depthWrite={false} />
+            </mesh>
+          </group>
+        ) : (
+          <group>
+            <mesh position={[-1.0, 2.85, -3.32]}><boxGeometry args={[2.1, 2.25, 0.10]} /><meshBasicMaterial map={nebulaTex} /></mesh>
+            <mesh position={[-0.75, 3.25, -3.26]}><sphereGeometry args={[0.28, 14, 14]} /><meshBasicMaterial color="#FEF08A" /></mesh>
+          </group>
+        )}
         {[-2.18, 0.18].map((cx, i) => (
-          <mesh key={`bc-${i}`} position={[cx, 2.85, -3.22]}><boxGeometry args={[0.42, 2.65, 0.14]} /><meshStandardMaterial color="#1E1B4B" roughness={0.9} /></mesh>
+          <mesh key={`bc-${i}`} position={[cx, 2.85, -3.22]}><boxGeometry args={[0.42, 2.65, 0.14]} /><meshStandardMaterial color={curtainHex} roughness={0.9} /></mesh>
         ))}
-        {/* Sıcak peri ışık dizisi */}
-        {Array.from({ length: 11 }, (_, i) => (
+        {/* Sıcak peri ışık dizisi (yalnızca gece/günbatımı) */}
+        {!isMorningRoom ? Array.from({ length: 11 }, (_, i) => (
           <mesh key={`fl-${i}`} position={[-3.0 + i * 0.6, 4.15 - Math.sin((i / 10) * Math.PI) * 0.45, -3.24]}>
             <sphereGeometry args={[0.065, 8, 8]} />
             <meshStandardMaterial color="#FEF08A" emissive="#FACC15" emissiveIntensity={1.9} />
           </mesh>
-        ))}
+        )) : null}
         {/* Kitaplık */}
         <group position={[-2.9, 0, -3.05]}>
           <mesh position={[0, 1.45, 0]} castShadow><boxGeometry args={[1.3, 2.9, 0.42]} /><meshStandardMaterial color="#451A03" roughness={0.72} /></mesh>
@@ -822,18 +872,21 @@ export const World3DEnvironment = ({
           ))}
         </group>
         {/* Yatak (ergonomik yükseklik y=0.56) & Başlık & Komodin & Lamba */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0.2]}><planeGeometry args={[4.4, 2.6]} /><meshStandardMaterial color="#475569" roughness={0.95} /></mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0.2]}><planeGeometry args={[4.4, 2.6]} /><meshStandardMaterial color={isMorningRoom ? '#D6C7B2' : '#475569'} roughness={0.95} /></mesh>
         <group position={[0, 0, -2.0]}>
           <mesh position={[0, 0.16, 0]} castShadow receiveShadow><boxGeometry args={[3.45, 0.28, 1.84]} /><meshStandardMaterial color="#451A03" roughness={0.72} /></mesh>
-          <mesh position={[0, 0.42, 0]} castShadow receiveShadow><boxGeometry args={[3.34, 0.28, 1.76]} /><meshStandardMaterial color="#312E81" roughness={0.85} /></mesh>
-          <mesh position={[0, 0.565, 0.25]} receiveShadow><boxGeometry args={[3.36, 0.06, 1.24]} /><meshStandardMaterial color="#4338CA" roughness={0.88} /></mesh>
+          <mesh position={[0, 0.42, 0]} castShadow receiveShadow><boxGeometry args={[3.34, 0.28, 1.76]} /><meshStandardMaterial color={quiltHex} roughness={0.85} /></mesh>
+          <mesh position={[0, 0.565, 0.25]} receiveShadow><boxGeometry args={[3.36, 0.06, 1.24]} /><meshStandardMaterial color={blanketHex} roughness={0.88} /></mesh>
           <mesh position={[0, 0.72, -0.88]} castShadow><boxGeometry args={[3.5, 1.25, 0.16]} /><meshStandardMaterial color="#78350F" roughness={0.7} /></mesh>
           <mesh position={[-0.78, 0.64, -0.58]} castShadow><boxGeometry args={[1.05, 0.20, 0.44]} /><meshStandardMaterial color="#F8FAFC" roughness={0.9} /></mesh>
           <mesh position={[0.78, 0.64, -0.58]} castShadow><boxGeometry args={[1.05, 0.20, 0.44]} /><meshStandardMaterial color="#F8FAFC" roughness={0.9} /></mesh>
         </group>
         <mesh position={[2.0, 0.35, -2.2]} castShadow><boxGeometry args={[0.72, 0.70, 0.65]} /><meshStandardMaterial color="#78350F" roughness={0.75} /></mesh>
-        <mesh position={[2.14, 0.87, -2.30]}><cylinderGeometry args={[0.12, 0.18, 0.32, 12]} /><meshStandardMaterial color="#FEF08A" emissive="#FDE047" emissiveIntensity={1.4} /></mesh>
-        <FramedArt3D position={[1.7, 2.85, -3.30]} w={1.15} h={0.85} sky="#1E3A8A" hill="#0F172A" sun="#FDE68A" />
+        <mesh position={[2.14, 0.87, -2.30]}>
+          <cylinderGeometry args={[0.12, 0.18, 0.32, 12]} />
+          <meshStandardMaterial color={isMorningRoom ? '#F5F5F4' : '#FEF08A'} emissive={isMorningRoom ? '#000000' : '#FDE047'} emissiveIntensity={isMorningRoom ? 0 : 1.4} />
+        </mesh>
+        <FramedArt3D position={[1.7, 2.85, -3.30]} w={1.15} h={0.85} sky={isMorningRoom ? '#7DD3FC' : '#1E3A8A'} hill={isMorningRoom ? '#15803D' : '#0F172A'} sun="#FDE68A" />
         <WorldVfx3D mode={vfx} frame={frame} fps={fps} />
       </group>
     );
@@ -1052,7 +1105,7 @@ export const World3DEnvironment = ({
         {/* 2 yüksek gün batımı penceresi + kadife perdeler */}
         {[-2.1, 2.1].map((wx, i) => (
           <group key={`mw-${i}`} position={[wx, 2.75, -3.42]}>
-            <mesh><boxGeometry args={[1.65, 2.9, 0.08]} /><meshStandardMaterial color="#FDE68A" emissive="#F59E0B" emissiveIntensity={0.48} /></mesh>
+            <mesh><boxGeometry args={[1.65, 2.9, 0.08]} /><meshStandardMaterial color={windowGlassColor} emissive={windowGlassEmissive} emissiveIntensity={windowGlassIntensity} /></mesh>
             <mesh position={[-0.92, 0, 0.06]}><boxGeometry args={[0.38, 3.25, 0.14]} /><meshStandardMaterial color="#991B1B" roughness={0.85} /></mesh>
             <mesh position={[0.92, 0, 0.06]}><boxGeometry args={[0.38, 3.25, 0.14]} /><meshStandardMaterial color="#991B1B" roughness={0.85} /></mesh>
           </group>
@@ -1186,7 +1239,7 @@ export const World3DEnvironment = ({
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[18, 18]} /><meshStandardMaterial map={marbleTex} roughness={0.28} /></mesh>
         <mesh position={[0, 3.4, -3.5]} receiveShadow><boxGeometry args={[14, 7.2, 0.3]} /><meshStandardMaterial color="#D1FAE5" roughness={0.65} /></mesh>
         {/* Panjurlu pencere & tavan panel ışıkları */}
-        <mesh position={[-2.6, 2.75, -3.32]}><boxGeometry args={[1.8, 2.1, 0.08]} /><meshStandardMaterial color="#BAE6FD" emissive="#E0F2FE" emissiveIntensity={0.7} /></mesh>
+        <mesh position={[-2.6, 2.75, -3.32]}><boxGeometry args={[1.8, 2.1, 0.08]} /><meshStandardMaterial color={windowGlassColor} emissive={windowGlassEmissive} emissiveIntensity={windowGlassIntensity} /></mesh>
         {[-0.6, 0, 0.6].map((by, i) => (
           <mesh key={`bl-${i}`} position={[-2.6, 2.75 + by, -3.26]}><boxGeometry args={[1.76, 0.08, 0.04]} /><meshStandardMaterial color="#FFFFFF" /></mesh>
         ))}
@@ -1270,7 +1323,7 @@ export const World3DEnvironment = ({
         <mesh position={[0, 3.4, -3.6]} receiveShadow><boxGeometry args={[14, 7.2, 0.3]} /><meshStandardMaterial color="#FCE7C8" roughness={0.85} /></mesh>
         <mesh position={[-5.4, 3.4, 1]} rotation={[0, Math.PI / 2, 0]} receiveShadow><boxGeometry args={[12, 7.2, 0.3]} /><meshStandardMaterial color="#F7DCB8" roughness={0.85} /></mesh>
         <mesh position={[5.4, 3.4, 1]} rotation={[0, Math.PI / 2, 0]} receiveShadow><boxGeometry args={[12, 7.2, 0.3]} /><meshStandardMaterial color="#F7DCB8" roughness={0.85} /></mesh>
-        <mesh position={[-2.6, 2.75, -3.4]}><boxGeometry args={[2.2, 2.8, 0.08]} /><meshStandardMaterial color="#7DD3FC" emissive="#BAE6FD" emissiveIntensity={0.65} roughness={0.1} /></mesh>
+        <mesh position={[-2.6, 2.75, -3.4]}><boxGeometry args={[2.2, 2.8, 0.08]} /><meshStandardMaterial color={windowGlassColor} emissive={windowGlassEmissive} emissiveIntensity={windowGlassIntensity} roughness={0.1} /></mesh>
         {cafeMenuTex ? (
           <mesh position={[0.42, 2.86, -3.4]} castShadow><boxGeometry args={[1.52, 0.94, 0.08]} /><meshStandardMaterial map={cafeMenuTex} roughness={0.45} /></mesh>
         ) : null}
@@ -1400,7 +1453,7 @@ export const World3DEnvironment = ({
         </group>
         {/* Gün Işığı Pencere & Perdeler */}
         <group position={[-2.1, 2.7, -3.30]}>
-          <mesh><boxGeometry args={[1.85, 1.9, 0.08]} /><meshStandardMaterial color="#7DD3FC" emissive="#BAE6FD" emissiveIntensity={0.6} /></mesh>
+          <mesh><boxGeometry args={[1.85, 1.9, 0.08]} /><meshStandardMaterial color={windowGlassColor} emissive={windowGlassEmissive} emissiveIntensity={windowGlassIntensity} /></mesh>
           <mesh position={[-0.95, 0, 0.08]}><boxGeometry args={[0.35, 2.15, 0.1]} /><meshStandardMaterial color="#F59E0B" roughness={0.85} /></mesh>
           <mesh position={[0.95, 0, 0.08]}><boxGeometry args={[0.35, 2.15, 0.1]} /><meshStandardMaterial color="#F59E0B" roughness={0.85} /></mesh>
         </group>
@@ -1895,20 +1948,27 @@ export const World3DEnvironment = ({
     );
   }
 
-  // office_boardroom_3d (varsayılan — ferah gün ışığı ofisi)
+  // office_boardroom_3d (varsayılan — gün/gece duyarlı modern ofis)
+  const officeSkyCol = isDayMood ? (isMorningDawn ? '#FDE68A' : '#93C5FD') : (isSunsetMood ? '#F59E0B' : (isStormMood ? '#334155' : (isNightMood ? '#0B1120' : '#93C5FD')));
+  const officeFogCol = isDayMood ? (isMorningDawn ? '#FEF3C7' : '#BFDBFE') : (isSunsetMood ? '#FDBA74' : (isStormMood ? '#475569' : (isNightMood ? '#0F172A' : '#BFDBFE')));
+  const officeCityTex = isNightMood || isStormMood ? cityTex : dayCityTex;
   return (
     <group>
-      <color attach="background" args={['#93C5FD']} />
-      <fog attach="fog" args={['#BFDBFE', 10, 26]} />
-      <hemisphereLight args={['#FFFFFF', '#64748B', 1.25]} />
-      <directionalLight position={[4.5, 8.0, 5.5]} intensity={1.75} color="#FFFBEB" castShadow shadow-mapSize={[1024, 1024]} />
+      <color attach="background" args={[officeSkyCol]} />
+      <fog attach="fog" args={[officeFogCol, 10, 26]} />
+      <mesh position={[0, 5.2, -16.5]}>
+        <planeGeometry args={[52, 26]} />
+        <meshBasicMaterial color={officeSkyCol} depthWrite={false} />
+      </mesh>
+      <hemisphereLight args={[isNightMood ? '#60A5FA' : '#FFFFFF', '#64748B', isNightMood ? 0.95 : 1.28]} />
+      <directionalLight position={[4.5, 8.0, 5.5]} intensity={isNightMood ? 1.2 : 1.78} color="#FFFBEB" castShadow shadow-mapSize={[1024, 1024]} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[18, 18]} /><meshStandardMaterial map={tileTex} color="#CBD5E1" roughness={0.38} metalness={0.14} /></mesh>
       <mesh position={[-5.2, 3.5, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow><boxGeometry args={[14, 7.2, 0.3]} /><meshStandardMaterial color="#F1F5F9" roughness={0.78} /></mesh>
       <mesh position={[5.2, 3.5, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow><boxGeometry args={[14, 7.2, 0.3]} /><meshStandardMaterial color="#F1F5F9" roughness={0.78} /></mesh>
       <mesh position={[0, 0.6, -3.5]} receiveShadow><boxGeometry args={[11, 1.2, 0.32]} /><meshStandardMaterial color="#475569" roughness={0.5} /></mesh>
       <mesh position={[0, 3.1, -3.5]}><boxGeometry args={[0.14, 4.2, 0.22]} /><meshStandardMaterial color="#334155" metalness={0.6} roughness={0.35} /></mesh>
       {[[-3.4, 2.5, -9.2, 1.8, 7.5], [-0.5, 3.2, -10.5, 2.2, 9.2], [2.8, 2.8, -9.0, 2.0, 8.0]].map((b, i) => (
-        <mesh key={i} position={[b[0], b[1], b[2]]}><boxGeometry args={[b[3], b[4], 1.5]} /><meshStandardMaterial map={dayCityTex} emissiveMap={dayCityTex} emissive="#E0F2FE" emissiveIntensity={0.22} roughness={0.35} /></mesh>
+        <mesh key={i} position={[b[0], b[1], b[2]]}><boxGeometry args={[b[3], b[4], 1.5]} /><meshStandardMaterial map={officeCityTex} emissiveMap={officeCityTex} emissive={isNightMood ? '#FDE68A' : '#E0F2FE'} emissiveIntensity={isNightMood ? 0.55 : 0.22} roughness={0.35} /></mesh>
       ))}
       {/* Yönetici Döner Koltuğu (masa arkasında gerçek oturma noktası z=-2.48) */}
       <group position={[0, 0, -2.48]}>

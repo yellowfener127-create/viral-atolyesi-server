@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { getBrickWallTexture, getScreenDisplayTexture, getEarthDetailedTexture, getEarthCloudsTexture } from './Textures3D.js';
+import { getBrickWallTexture, getScreenDisplayTexture, getPhoneNotificationTexture, getEarthDetailedTexture, getEarthCloudsTexture } from './Textures3D.js';
 
 function easeOutBack(x) {
   const t = Math.max(0, Math.min(1, x));
@@ -209,6 +209,7 @@ const HologramWrapper3D = ({ position = [0, 1.5, 0], t = 0, accentColor = '#38BD
 const HeroProp3DInner = ({
   propId = 'lightbulb_glow',
   customSpec = null,
+  badge = '',
   label = 'INSIGHT',
   subtitle = '',
   accentColor = '#FACC15',
@@ -219,6 +220,10 @@ const HeroProp3DInner = ({
   animAction = 'none',
   placement = 'floating',
   renderStyle = 'solid',
+  phoneTheme = 'generic',
+  phoneTime = '09:41',
+  triggerAtPct = 0.30,
+  appearAtPct = 0,
   scale = 1,
   frame = 0,
   fps = 30,
@@ -232,6 +237,9 @@ const HeroProp3DInner = ({
   const cloudTex = useMemo(() => (propId === 'earth_globe_3d' ? getEarthCloudsTexture() : null), [propId]);
 
   const prog = f / durF;
+  const effAppear = Math.max(0, Math.min(0.95, Number(appearAtPct) || 0));
+  const effTrig = Math.max(0, Math.min(0.98, Number(triggerAtPct) || 0.30));
+  const actionElapsedSec = Math.max(0, (prog - effTrig) * (durF / Math.max(1, Number(fps) || 30)));
   const mw0 = Array.isArray(moveWindow) ? Math.max(0, Math.min(0.95, Number(moveWindow[0]) || 0)) : 0;
   const mw1 = Array.isArray(moveWindow) ? Math.max(mw0 + 0.05, Math.min(1, Number(moveWindow[1]) || 0.6)) : 0.6;
   const hasMove = Array.isArray(moveTo) && moveTo.length >= 3;
@@ -289,22 +297,34 @@ const HeroProp3DInner = ({
     if (propId === 'bank_deeds_papers_3d') {
       return getScreenDisplayTexture({
         badge: 'PROPERTY DEED & BANK',
-        title: label || '$1,400,000,000',
-        subtitle: subtitle || 'VERIFIED TRUST · FULL OWNERSHIP',
+        title: label || 'OFFICIAL DEED',
+        subtitle: subtitle || 'VERIFIED DOCUMENT',
         bgColor: '#FEF3C7',
         accentColor: '#B45309'
       });
     }
+    if (propId === 'smartphone_alert') {
+      return getPhoneNotificationTexture({
+        theme: phoneTheme || 'generic',
+        badge: badge || (phoneTheme === 'security_alert' ? 'SECURITY ALERT' : (phoneTheme === 'bank_deposit' ? 'BANK ALERT' : (phoneTheme === 'incoming_call' ? 'CALL' : 'NOTIFICATION'))),
+        title: label || 'ALERT',
+        subtitle: subtitle || '',
+        timeLabel: phoneTime || '09:41',
+        accentColor: phoneTheme === 'security_alert' ? '#EF4444' : (phoneTheme === 'bank_deposit' ? '#10B981' : accentColor)
+      });
+    }
     return getScreenDisplayTexture({
-      badge: propId === 'hospital_monitor_3d' ? 'VITALS' : 'ALERT',
-      title: label || (propId === 'hospital_monitor_3d' ? '98 BPM' : '+$5,000,000'),
-      subtitle: subtitle || (propId === 'hospital_monitor_3d' ? 'SYNCED NORMAL' : '7:00 AM · BANK DEPOSIT'),
-      bgColor: propId === 'hospital_monitor_3d' ? '#052E16' : '#0B1120',
-      accentColor: propId === 'hospital_monitor_3d' ? '#22C55E' : accentColor
+      badge: 'VITALS',
+      title: label || '98 BPM',
+      subtitle: subtitle || 'SYNCED NORMAL',
+      bgColor: '#052E16',
+      accentColor: '#22C55E'
     });
-  }, [propId, label, subtitle, accentColor]);
+  }, [propId, badge, label, subtitle, accentColor, phoneTheme, phoneTime]);
 
   const roundedShieldGeo = useMemo(() => (propId === 'shield_metallic' ? new RoundedBoxGeometry(0.92, 1.08, 0.16, 4, 0.12) : null), [propId]);
+  if (effAppear > 0 && prog < effAppear) return null;
+  const appearPopScale = effAppear > 0 ? Math.min(1, easeOutBack(Math.min(1, (prog - effAppear) / 0.14))) : 1;
   const needsAnchorLift = (placement === 'ground' || placement === 'tabletop') && !GROUND_BUILT_PROP_IDS.has(propId) && !isHolo;
   const anchorLiftY = needsAnchorLift ? ((PROP_ANCHOR_HALF_HEIGHT[propId] != null ? PROP_ANCHOR_HALF_HEIGHT[propId] : 0.30) * sc) : 0;
   const p = [effPos[0], effPos[1] + bob + anchorLiftY, effPos[2]];
@@ -446,13 +466,31 @@ const HeroProp3DInner = ({
     const isHosp = propId === 'hospital_monitor_3d';
     const isAnchored = placement === 'tabletop' || placement === 'ground';
     const yBase = isAnchored ? (isHosp ? 0.40 : 0.63) : 0;
-    const effScale = isAnchored ? scale : sc;
+    const isRinging = !isHosp && animAction === 'phone_ring' && prog >= effTrig;
+    const isRefreshing = !isHosp && animAction === 'refresh_pulse';
+    const ringJitX = isRinging ? Math.sin(t * 62) * 0.032 : 0;
+    const ringJitZ = isRinging ? Math.cos(t * 58) * 0.14 : 0;
+    const refreshTiltX = isRefreshing ? Math.sin(t * 7.8) * 0.08 : 0;
+    const refreshPulseSc = isRefreshing ? (1 + Math.abs(Math.sin(t * 7.8)) * 0.04) : 1;
+    const effScale = (isAnchored ? scale : sc) * appearPopScale * refreshPulseSc;
+    const lightCol = isHosp ? '#22C55E' : (phoneTheme === 'security_alert' ? '#EF4444' : (phoneTheme === 'bank_deposit' ? '#10B981' : accentColor));
+    const basePos = isAnchored ? effPos : p;
     return (
-      <group position={isAnchored ? effPos : p} rotation={isAnchored ? [0, rotationY || 0, 0] : [-0.08, Math.sin(t * 1.4) * 0.2, 0]} scale={effScale}>
+      <group position={[basePos[0] + ringJitX, basePos[1], basePos[2]]} rotation={isAnchored ? [refreshTiltX, rotationY || 0, ringJitZ] : [-0.08 + refreshTiltX, Math.sin(t * 1.4) * 0.2, ringJitZ]} scale={effScale}>
         <group position={[0, yBase, 0]}>
           <mesh castShadow><boxGeometry args={[isHosp ? 1.05 : 0.68, isHosp ? 0.78 : 1.24, 0.1]} /><meshStandardMaterial color="#0F172A" metalness={0.78} roughness={0.22} /></mesh>
           <mesh position={[0, 0, 0.055]}><planeGeometry args={[isHosp ? 0.94 : 0.60, isHosp ? 0.66 : 1.08]} /><meshBasicMaterial map={phoneTex} /></mesh>
-          <pointLight position={[0, 0.1, 0.45]} color={isHosp ? '#22C55E' : accentColor} intensity={1.1} distance={2.5} />
+          {isRinging ? [0, 1].map((ri) => {
+            const rp = (t * 2.2 + ri * 0.5) % 1;
+            const ringR = 0.68 + rp * 0.75;
+            return (
+              <mesh key={`rng-${ri}`} position={[0, 0, 0.03]}>
+                <torusGeometry args={[ringR, 0.035, 8, 32]} />
+                <meshBasicMaterial color={lightCol} transparent opacity={(1 - rp) * 0.78} />
+              </mesh>
+            );
+          }) : null}
+          <pointLight position={[0, 0.1, 0.45]} color={lightCol} intensity={isRinging ? 2.1 : 1.1} distance={3.2} />
         </group>
       </group>
     );
@@ -472,22 +510,51 @@ const HeroProp3DInner = ({
     );
   }
   if (propId === 'coffee_cup_steam') {
-    const isAnchored = placement === 'tabletop' || placement === 'ground';
+    const isDrop = animAction === 'drop_fall';
+    const isFallingNow = isDrop && prog >= effTrig;
+    const isAnchored = !isDrop && (placement === 'tabletop' || placement === 'ground');
     const yBase = isAnchored ? 0.37 : 0;
-    const effScale = isAnchored ? Math.min(0.36, scale) : sc;
+    const effScale = (isAnchored || isDrop) ? Math.min(0.42, scale) : sc;
+    let cupPos = isAnchored ? effPos : [effPos[0], effPos[1] + bob * 0.5, effPos[2]];
+    let cupRot = [isAnchored ? 0 : 0.15, isAnchored ? (rotationY || 0.25) : t * 0.3, 0];
+    let puddleR = 0;
+    let showSteam = true;
+    if (isFallingNow) {
+      const startY = Number(effPos[1]) || 1.25;
+      const gFall = startY - 0.5 * 3.6 * actionElapsedSec * actionElapsedSec;
+      const hitFloor = gFall <= 0.14;
+      const impactT = Math.max(0, actionElapsedSec - Math.sqrt(Math.max(0, (2 * Math.max(0, startY - 0.14)) / 3.6)));
+      const bounce = hitFloor ? Math.abs(Math.sin(impactT * 18)) * 0.09 * Math.exp(-impactT * 6.5) : 0;
+      const fallY = hitFloor ? (0.14 + bounce) : gFall;
+      cupPos = [effPos[0] + Math.min(0.28, actionElapsedSec * 0.38), fallY, effPos[2] + Math.min(0.18, actionElapsedSec * 0.24)];
+      cupRot = [0.22, rotationY || 0.2, Math.min(1.42, actionElapsedSec * 3.8)];
+      showSteam = !hitFloor;
+      puddleR = hitFloor ? Math.min(0.46, 0.10 + impactT * 0.72) : 0;
+    }
     return (
-      <group position={isAnchored ? effPos : [effPos[0], effPos[1] + bob * 0.5, effPos[2]]} rotation={[isAnchored ? 0 : 0.15, isAnchored ? (rotationY || 0.25) : t * 0.3, 0]} scale={effScale}>
-        <group position={[0, yBase, 0]}>
-          <mesh position={[0, -0.34, 0]} castShadow><cylinderGeometry args={[0.48, 0.32, 0.06, 24]} /><meshStandardMaterial color="#F8FAFC" roughness={0.28} /></mesh>
-          <mesh castShadow><cylinderGeometry args={[0.34, 0.25, 0.58, 22]} /><meshStandardMaterial color="#FFFFFF" roughness={0.24} /></mesh>
-          <mesh position={[0, 0.26, 0]}><cylinderGeometry args={[0.30, 0.30, 0.04, 22]} /><meshStandardMaterial color="#451A03" roughness={0.18} /></mesh>
-          <mesh position={[0.34, 0.02, 0]} rotation={[0, 0, -Math.PI / 2]}><torusGeometry args={[0.15, 0.038, 10, 18, Math.PI]} /><meshStandardMaterial color="#FFFFFF" roughness={0.25} /></mesh>
-          {[0, 1, 2].map((i) => {
-            const sy = 0.42 + ((t * 0.45 + i * 0.33) % 1) * 0.55;
-            const op = Math.max(0.05, 0.55 * (1 - ((t * 0.45 + i * 0.33) % 1)));
-            return <mesh key={i} position={[Math.sin(t * 2 + i) * 0.08, sy, 0]}><sphereGeometry args={[0.09 + i * 0.02, 10, 10]} /><meshStandardMaterial color="#F8FAFC" transparent opacity={op} roughness={1} /></mesh>;
-          })}
+      <group>
+        <group position={cupPos} rotation={cupRot} scale={effScale}>
+          <group position={[0, yBase, 0]}>
+            {!isDrop ? (
+              <mesh position={[0, -0.34, 0]} castShadow><cylinderGeometry args={[0.48, 0.32, 0.06, 24]} /><meshStandardMaterial color="#F8FAFC" roughness={0.28} /></mesh>
+            ) : null}
+            <mesh castShadow><cylinderGeometry args={[0.34, 0.25, 0.58, 22]} /><meshStandardMaterial color="#FFFFFF" roughness={0.24} /></mesh>
+            <mesh position={[0, 0.26, 0]}><cylinderGeometry args={[0.30, 0.30, 0.04, 22]} /><meshStandardMaterial color="#451A03" roughness={0.18} /></mesh>
+            <mesh position={[0.34, 0.02, 0]} rotation={[0, 0, -Math.PI / 2]}><torusGeometry args={[0.15, 0.038, 10, 18, Math.PI]} /><meshStandardMaterial color="#FFFFFF" roughness={0.25} /></mesh>
+            {showSteam ? [0, 1, 2].map((i) => {
+              const sy = 0.42 + ((t * 0.45 + i * 0.33) % 1) * 0.55;
+              const op = Math.max(0.05, 0.55 * (1 - ((t * 0.45 + i * 0.33) % 1)));
+              return <mesh key={i} position={[Math.sin(t * 2 + i) * 0.08, sy, 0]}><sphereGeometry args={[0.09 + i * 0.02, 10, 10]} /><meshStandardMaterial color="#F8FAFC" transparent opacity={op} roughness={1} /></mesh>;
+            }) : null}
+          </group>
         </group>
+        {/* Yere dökülen kahve lekesi */}
+        {puddleR > 0.02 ? (
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cupPos[0] + 0.08, 0.015, cupPos[2] + 0.06]}>
+            <circleGeometry args={[puddleR, 24]} />
+            <meshStandardMaterial color="#3E1E0E" roughness={0.12} metalness={0.15} />
+          </mesh>
+        ) : null}
       </group>
     );
   }
@@ -855,25 +922,61 @@ const HeroProp3DInner = ({
   }
   if (propId === 'luxury_sports_car_3d') {
     const isGroundedCar = placement === 'ground';
-    const carPos = isGroundedCar ? effPos : p;
+    const isDrive = animAction === 'drive_pass';
+    const driveOffset = isDrive ? ((t * 1.4) % 6.0) - 3.0 : 0;
+    const carPos = isGroundedCar ? [effPos[0] + driveOffset, effPos[1], effPos[2]] : p;
     const carRot = isGroundedCar ? [0, rotationY, 0] : [0.08, Math.sin(t * 0.9) * 0.3 + 0.4, 0];
     const carScale = isGroundedCar ? scale * 1.45 : sc;
+    const wheelSpin = isDrive ? -t * 6.5 : 0;
     return (
       <group position={carPos} rotation={carRot} scale={carScale}>
         <group position={[0, isGroundedCar ? 0.27 : 0, 0]}>
-          <mesh castShadow receiveShadow><boxGeometry args={[1.15, 0.28, 0.56]} /><meshStandardMaterial color="#DC2626" metalness={0.62} roughness={0.20} /></mesh>
-          <mesh position={[-0.08, 0.22, 0]} castShadow><boxGeometry args={[0.58, 0.22, 0.48]} /><meshStandardMaterial color="#1E293B" metalness={0.75} roughness={0.14} /></mesh>
-          <mesh position={[-0.08, 0.22, 0]}><boxGeometry args={[0.60, 0.14, 0.50]} /><meshStandardMaterial color="#7DD3FC" metalness={0.45} roughness={0.12} opacity={0.85} transparent /></mesh>
-          {[-0.18, 0.18].map((fz, i) => (
-            <mesh key={i} position={[0.58, 0.02, fz]}>
-              <boxGeometry args={[0.03, 0.08, 0.14]} />
-              <meshStandardMaterial color="#FEF08A" emissive="#FEF08A" emissiveIntensity={1.8} />
+          {/* Alçak aerodinamik ana şasi gövdesi */}
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[1.28, 0.22, 0.58]} />
+            <meshStandardMaterial color="#DC2626" metalness={0.72} roughness={0.18} />
+          </mesh>
+          {/* Ön kaput eğimli burun & hava kanalları */}
+          <mesh position={[0.42, 0.06, 0]} rotation={[0, 0, -0.14]} castShadow>
+            <boxGeometry args={[0.46, 0.14, 0.54]} />
+            <meshStandardMaterial color="#B91C1C" metalness={0.72} roughness={0.18} />
+          </mesh>
+          <mesh position={[0.36, 0.135, 0]}><boxGeometry args={[0.20, 0.02, 0.28]} /><meshStandardMaterial color="#0F172A" roughness={0.6} /></mesh>
+          {/* Ön splitter & yan etekler */}
+          <mesh position={[0.62, -0.09, 0]}><boxGeometry args={[0.14, 0.04, 0.60]} /><meshStandardMaterial color="#0F172A" metalness={0.4} roughness={0.35} /></mesh>
+          <mesh position={[0, -0.10, 0.29]}><boxGeometry args={[0.88, 0.04, 0.04]} /><meshStandardMaterial color="#0F172A" /></mesh>
+          <mesh position={[0, -0.10, -0.29]}><boxGeometry args={[0.88, 0.04, 0.04]} /><meshStandardMaterial color="#0F172A" /></mesh>
+          {/* Eğimli cam kokpit kubbesi */}
+          <mesh position={[-0.08, 0.19, 0]} castShadow>
+            <boxGeometry args={[0.62, 0.19, 0.46]} />
+            <meshStandardMaterial color="#0F172A" metalness={0.85} roughness={0.10} />
+          </mesh>
+          <mesh position={[-0.08, 0.19, 0]}>
+            <boxGeometry args={[0.64, 0.12, 0.48]} />
+            <meshStandardMaterial color="#7DD3FC" metalness={0.5} roughness={0.08} opacity={0.86} transparent />
+          </mesh>
+          {/* Arka kanat (Spoiler + çift dikme) */}
+          <mesh position={[-0.56, 0.24, 0]} castShadow><boxGeometry args={[0.18, 0.03, 0.62]} /><meshStandardMaterial color="#0F172A" metalness={0.7} roughness={0.2} /></mesh>
+          {[-0.20, 0.20].map((sz, si) => (
+            <mesh key={`sp-${si}`} position={[-0.56, 0.16, sz]}><boxGeometry args={[0.06, 0.15, 0.04]} /><meshStandardMaterial color="#0F172A" /></mesh>
+          ))}
+          {/* LED ön farlar & tam genişlik kırmızı arka stop şeridi */}
+          {[-0.19, 0.19].map((fz, i) => (
+            <mesh key={i} position={[0.64, 0.02, fz]}>
+              <boxGeometry args={[0.03, 0.065, 0.14]} />
+              <meshStandardMaterial color="#FEF08A" emissive="#FEF08A" emissiveIntensity={2.0} />
             </mesh>
           ))}
-          {[[-0.36, -0.14, 0.28], [0.36, -0.14, 0.28], [-0.36, -0.14, -0.28], [0.36, -0.14, -0.28]].map((wp, i) => (
-            <group key={i} position={wp}>
-              <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.13, 0.13, 0.09, 16]} /><meshStandardMaterial color="#111827" roughness={0.75} /></mesh>
-              <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.075, 0.075, 0.095, 10]} /><meshStandardMaterial color="#E2E8F0" metalness={0.85} roughness={0.2} /></mesh>
+          <mesh position={[-0.64, 0.05, 0]}>
+            <boxGeometry args={[0.03, 0.045, 0.50]} />
+            <meshStandardMaterial color="#EF4444" emissive="#DC2626" emissiveIntensity={2.2} />
+          </mesh>
+          {/* 4 Alaşımlı Tekerlek + Kırmızı Fren Kaliperleri */}
+          {[[-0.38, -0.14, 0.29], [0.38, -0.14, 0.29], [-0.38, -0.14, -0.29], [0.38, -0.14, -0.29]].map((wp, i) => (
+            <group key={i} position={wp} rotation={[0, 0, wheelSpin]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.14, 0.14, 0.10, 18]} /><meshStandardMaterial color="#090D16" roughness={0.85} /></mesh>
+              <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.095, 0.095, 0.11, 12]} /><meshStandardMaterial color="#E2E8F0" metalness={0.92} roughness={0.18} /></mesh>
+              <mesh position={[0.02, 0, 0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.042, 0.042, 0.115, 8]} /><meshStandardMaterial color="#EF4444" roughness={0.35} /></mesh>
             </group>
           ))}
         </group>

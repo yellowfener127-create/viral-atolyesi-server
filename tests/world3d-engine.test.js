@@ -1320,8 +1320,8 @@ test('documentary-run defines music outside fallback block so cinema score path 
 test('rich 3D set dressing, sky moods, direct custom blueprint IDs, stamp clearance, topBanner sanitizer, anchor lift, and jersey/hair fixes', () => {
   const tmpBpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-3d-rich-'));
   try {
-    // 1) All 20 modular set-dressing elements & 10 sky moods exported
-    assert.equal(world3dDirector.SET_DRESSING_MODULES.size, 20);
+    // 1) All 21 modular set-dressing elements & 10 sky moods exported
+    assert.equal(world3dDirector.SET_DRESSING_MODULES.size, 21);
     assert.equal(world3dDirector.VALID_SKY_MOODS.size, 10);
 
     // 2) sanitizeTopBanner drops truncated narration sentences while keeping short punchy titles
@@ -1410,6 +1410,175 @@ test('rich 3D set dressing, sky moods, direct custom blueprint IDs, stamp cleara
     const setDressingSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'SetDressing3D.jsx'), 'utf8');
     assert.match(setDressingSrc, /SET_DRESSING_MODULE_IDS/);
     assert.match(setDressingSrc, /SKY_MOOD_PRESETS/);
+  } finally {
+    fs.rmSync(tmpBpDir, { recursive: true, force: true });
+  }
+});
+
+test('living intra-scene beats, morning skyMood override, dynamic phone UI (no stale $5M), drop_fall physics, and set-dressing compatibility matrix', () => {
+  const tmpBpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-3d-beats-'));
+  try {
+    // 1) derivePhoneScreenSpec never leaks stale +$5,000,000 into security/generic topics
+    const secPhone = world3dDirector.derivePhoneScreenSpec("Telefonun çalıyor: Ekranda 'BANKA GÜVENLİK' uyarısı yanıp sönüyor.", 'Five million', 'tr', 'stormy');
+    assert.equal(secPhone.theme, 'security_alert');
+    assert.equal(secPhone.title, 'BANKA GÜVENLİK');
+    assert.equal(secPhone.title.includes('5,000,000'), false);
+
+    const genericPhone = world3dDirector.derivePhoneScreenSpec('Arkadaşın sana bir fotoğraf gönderdi.', 'Tarihi keşif', 'tr', 'bright_day');
+    assert.equal(genericPhone.theme, 'generic');
+    assert.equal(genericPhone.title.includes('5,000,000'), false);
+
+    const morningPhone = world3dDirector.derivePhoneScreenSpec('Sabah yedide yatakta telefonunu açıyorsun ve banka hesabında tam beş milyon dolar duruyor.', 'Beş milyon dolar', 'tr', 'dawn');
+    assert.equal(morningPhone.theme, 'bank_deposit');
+    assert.equal(morningPhone.timeLabel, '07:00');
+    assert.equal(morningPhone.title, '+$5,000,000');
+
+    // 2) Full multi-scene sanitizeWorld3DPlan check
+    const plan = world3dDirector.sanitizeWorld3DPlan(
+      {
+        customBlueprints: {
+          modern_bed: { id: 'modern_bed', name: 'Bed', placement: 'ground', parts: [{ shape: 'box', pos: [0, 0.3, 0], size: [2, 0.6, 1.5], color: '#334155' }] }
+        },
+        castMap: {
+          host: { outfit: 'hoodie', topColor: '#2563EB' },
+          mom: { outfit: 'cardigan', topColor: '#EC4899' },
+          dad: { outfit: 'jacket', topColor: '#1E3A8A', glasses: 'round' }
+        },
+        scenes: [
+          {
+            sceneIndex: 0,
+            worldId: 'bedroom_night_3d',
+            skyMood: 'starry_night', // Wrong night sky on morning text — must override to dawn!
+            setDressing: ['dramatic_stage_spotlights', 'bookshelf_study_wall'],
+            actors: [{ isHost: true, castId: 'host', position: [0, 0, 0.4], pose: 'shock' }],
+            props: [{ id: 'custom', customKey: 'modern_bed', placement: 'ground', position: [0, 0, -0.6] }]
+          },
+          {
+            sceneIndex: 1,
+            worldId: 'dining_room_3d',
+            actors: [
+              { isHost: true, castId: 'host', position: [-0.8, 0, 0.1], pose: 'explain' },
+              { isHost: false, castId: 'mom', position: [0.0, 0, 0.1], pose: 'shock', heldItem: 'cup' },
+              { isHost: false, castId: 'dad', position: [0.85, 0, 0.1], pose: 'thinking' }
+            ],
+            props: [{ id: 'dining_table_set_3d', placement: 'ground', position: [0, 0, -0.8] }]
+          },
+          {
+            sceneIndex: 2,
+            worldId: 'office_boardroom_3d',
+            setDressing: ['hospital_medical_bay', 'city_skyline_lit'],
+            actors: [{ isHost: true, castId: 'host', position: [0, 0, 0.2], pose: 'explain' }],
+            props: [{ id: 'dining_table_set_3d', placement: 'ground', position: [0, 0, -0.8] }]
+          },
+          {
+            sceneIndex: 3,
+            worldId: 'city_street_park_3d',
+            actors: [{ isHost: true, castId: 'host', position: [-0.6, 0, 0.2], pose: 'explain' }],
+            props: [{ id: 'luxury_sports_car_3d', placement: 'ground', position: [1.3, 0, -1.5], scale: 1.0 }]
+          },
+          {
+            sceneIndex: 4,
+            worldId: 'cozy_living_room_3d',
+            setDressing: ['luxury_gallery_interior', 'bookshelf_study_wall'],
+            actors: [{ isHost: true, castId: 'host', position: [0, 0, 0.2], pose: 'shock' }],
+            props: [{ id: 'smartphone_alert', placement: 'tabletop', position: [0.55, 0.88, -0.4], label: '+$5,000,000' }]
+          }
+        ]
+      },
+      {
+        topic: 'Sabah yedide hesabında beş milyon dolar',
+        lang: 'tr',
+        timedScenes: [
+          {
+            startFrame: 0,
+            durationFrames: 180,
+            text: 'Sabah yedide yatakta telefonunu açıyorsun ve banka hesabında tam beş milyon dolar duruyor.',
+            words: [
+              { word: 'Sabah', start: 0.1, end: 0.4 },
+              { word: 'yedide', start: 0.4, end: 0.8 },
+              { word: 'telefonunu', start: 1.1, end: 1.6 },
+              { word: 'açıyorsun', start: 1.6, end: 2.1 },
+              { word: 'tam', start: 3.6, end: 3.9 },
+              { word: 'beş', start: 3.9, end: 4.3 },
+              { word: 'milyon', start: 4.3, end: 4.8 },
+              { word: 'dolar', start: 4.8, end: 5.2 }
+            ]
+          },
+          {
+            startFrame: 180,
+            durationFrames: 210,
+            text: 'Salona koşup ekranı gösterdiğinde annen fincanını düşürüyor, baban gözlüğünü düzeltip şokla bakakalıyor.',
+            words: [
+              { word: 'Salona', start: 0.0, end: 0.4 },
+              { word: 'ekranı', start: 0.7, end: 1.1 },
+              { word: 'gösterdiğinde', start: 1.1, end: 1.8 },
+              { word: 'annen', start: 2.0, end: 2.4 },
+              { word: 'fincanını', start: 2.5, end: 3.0 },
+              { word: 'düşürüyor,', start: 3.1, end: 3.7 },
+              { word: 'baban', start: 4.0, end: 4.4 },
+              { word: 'gözlüğünü', start: 4.4, end: 4.9 },
+              { word: 'düzeltip', start: 4.9, end: 5.5 }
+            ]
+          },
+          {
+            startFrame: 390,
+            durationFrames: 120,
+            text: 'Ofiste görevli durumu anlatıyor.',
+            words: [{ word: 'Ofiste', start: 0.0, end: 0.5 }, { word: 'görevli', start: 0.6, end: 1.1 }]
+          },
+          {
+            startFrame: 510,
+            durationFrames: 150,
+            text: 'Sokağa çıktığında vitrinlere ve lüks arabalara hayranlıkla bakıyorsun.',
+            words: [{ word: 'vitrinlere', start: 0.6, end: 1.2 }, { word: 'arabalara', start: 2.0, end: 2.6 }]
+          },
+          {
+            startFrame: 660,
+            durationFrames: 150,
+            text: "Telefonun çalıyor: Ekranda 'BANKA GÜVENLİK' uyarısı yanıp sönüyor.",
+            words: [{ word: 'Telefonun', start: 0.1, end: 0.6 }, { word: 'çalıyor:', start: 0.7, end: 1.3 }, { word: 'uyarısı', start: 2.8, end: 3.4 }]
+          }
+        ],
+        nicheId: 'whatif',
+        hostAccount: 'COSMOS',
+        blueprintsDir: tmpBpDir
+      }
+    );
+
+    // Scene 0: morning dawn override + no duplicate bed + no stage spotlights + no trophy cabinet + phoneOverlay
+    assert.equal(plan.scenes[0].skyMood, 'dawn');
+    assert.equal(plan.scenes[0].props.some((p) => p.customKey === 'modern_bed'), false, 'duplicate bed stripped in bedroom_night_3d');
+    assert.equal(plan.scenes[0].setDressing.includes('dramatic_stage_spotlights'), false, 'stage spotlights stripped in bedroom_night_3d');
+    assert.equal(plan.scenes[0].setDressing.includes('trophy_cabinet_wall'), false, 'trophy cabinet must not block bedroom window');
+    assert.ok(plan.scenes[0].phoneOverlay && plan.scenes[0].phoneOverlay.timeLabel === '07:00');
+    assert.ok(Array.isArray(plan.scenes[0].camera.beats) && plan.scenes[0].camera.beats.length >= 2);
+
+    // Scene 1: multi-beat family choreography (cup drop_fall + mom drop_item + dad adjust_glasses + camera beats + no purple overlay!)
+    const mom = plan.scenes[1].actors.find((a) => a.castId === 'mom');
+    const dad = plan.scenes[1].actors.find((a) => a.castId === 'dad');
+    assert.ok(mom && Array.isArray(mom.actionBeats) && mom.actionBeats.some((b) => b.pose === 'drop_item'), 'mom must drop_item');
+    assert.ok(dad && Array.isArray(dad.actionBeats) && dad.actionBeats.some((b) => b.pose === 'adjust_glasses'), 'dad must adjust_glasses');
+    const cup = plan.scenes[1].props.find((p) => p.id === 'coffee_cup_steam');
+    assert.ok(cup && cup.animAction === 'drop_fall' && cup.triggerAtPct > 0.3, 'coffee_cup_steam must drop_fall synced to word timestamp');
+    assert.ok(plan.scenes[1].camera.beats.length >= 3, `expected >= 3 camera beats (got ${plan.scenes[1].camera.beats.length})`);
+    assert.equal(plan.scenes[1].phoneOverlay, undefined, 'family reaction scene must stay clean without generic popup overlay');
+
+    // Scene 2: compatibility strips hospital_medical_bay & dining_table_set_3d (including heroProp!) in office_boardroom_3d
+    assert.equal(plan.scenes[2].setDressing.includes('hospital_medical_bay'), false, 'hospital bay forbidden in office');
+    assert.equal(plan.scenes[2].props.some((p) => p.id === 'dining_table_set_3d'), false, 'dining table forbidden in office');
+    assert.equal(plan.scenes[2].heroProp, null, 'stripped dining_table_set_3d must not resurrect via heroProp');
+
+    // Scene 3: showroom vitrine selected & supercar positioned clearly in frame
+    assert.ok(plan.scenes[3].setDressing.includes('luxury_showroom_vitrine'), 'storefront/car scene gets luxury_showroom_vitrine');
+    const car = plan.scenes[3].props.find((p) => p.id === 'luxury_sports_car_3d');
+    assert.ok(car && car.position[0] <= 0.85, 'supercar pulled inside portrait frame');
+
+    // Scene 4: stale +$5M stripped, security_alert + phone_ring applied, luxury_gallery_interior stripped from living room
+    assert.equal(plan.scenes[4].setDressing.includes('luxury_gallery_interior'), false, 'gallery forbidden in cozy_living_room_3d');
+    const phoneProp = plan.scenes[4].props.find((p) => p.id === 'smartphone_alert');
+    assert.ok(phoneProp && phoneProp.phoneTheme === 'security_alert' && phoneProp.animAction === 'phone_ring');
+    assert.equal(String(phoneProp.label).includes('5,000,000'), false, 'stale $5M must be replaced with BANKA GÜVENLİK');
+    assert.ok(plan.scenes[4].phoneOverlay && plan.scenes[4].phoneOverlay.theme === 'security_alert');
   } finally {
     fs.rmSync(tmpBpDir, { recursive: true, force: true });
   }

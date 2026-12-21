@@ -40,13 +40,14 @@ const NICHE_WORLD_POOLS = Object.freeze({
 const VALID_VFX = new Set(['none', 'floating_dust', 'sunbeams', 'neural_pulses', 'sparks', 'bubbles', 'lightning_storm', 'money_rain', 'confetti']);
 const VALID_POSES = new Set([
   'neutral', 'explain', 'point_up', 'point_target', 'shock', 'defensive', 'thinking', 'wave', 'hold_phone',
+  'show_phone', 'tap_phone', 'answer_phone', 'adjust_glasses', 'drop_item', 'admire_window', 'gasp_cover_mouth',
   'place_on_table', 'hand_over', 'pick_up', 'stir_pot', 'sit', 'guard_stance', 'open_door', 'ride_horse',
   'hammer_forge', 'inspect_artifact', 'kneel_dig', 'hold_object', 'argue_gesture', 'cheer',
   'balcony_gaze', 'low_grav_hop', 'reach_object', 'summon_holo', 'operate_instrument', 'send_beacon',
   'laugh_sit', 'lean_forward_sit'
 ]);
 const VALID_EXPRESSIONS = new Set(['neutral', 'happy', 'shocked', 'worried', 'curious', 'angry']);
-const VALID_HELD_ITEMS = new Set(['none', 'briefcase', 'paper', 'ladle', 'lantern', 'cup', 'bag', 'hammer', 'trowel', 'sword', 'shield']);
+const VALID_HELD_ITEMS = new Set(['none', 'briefcase', 'paper', 'ladle', 'lantern', 'cup', 'bag', 'hammer', 'trowel', 'sword', 'shield', 'phone']);
 const STAMP_FLOATING_PROP_IDS = new Set(['red_cross_stamp_3d', 'green_check_stamp_3d']);
 const PROP_ACTION_POSES = new Set(['hammer_forge', 'inspect_artifact', 'kneel_dig', 'stir_pot', 'place_on_table', 'open_door', 'pick_up']);
 
@@ -1374,13 +1375,59 @@ const SET_DRESSING_MODULES = new Set([
   'workshop_tools_wall',
   'market_stalls_awnings',
   'locker_room_lockers',
-  'dramatic_stage_spotlights'
+  'dramatic_stage_spotlights',
+  'luxury_showroom_vitrine'
 ]);
 
 const VALID_SKY_MOODS = new Set([
   'dawn', 'bright_day', 'golden_hour', 'sunset', 'twilight',
   'starry_night', 'neon_night', 'stormy', 'warm_indoor', 'dramatic_spot'
 ]);
+
+// Dünya bazlı uyumlu SetDressing beyaz listesi (ofise hastane, yatak odasına konser spotu, salona müze galerisi ASLA sızmaz!)
+const WORLD_COMPATIBLE_SET_DRESSING = {
+  football_stadium_3d: new Set(['dramatic_stage_spotlights', 'city_skyline_lit', 'mountain_peaks_vista']),
+  apartment_curb_3d: new Set(['neighborhood_street_houses', 'city_skyline_lit', 'market_stalls_awnings', 'luxury_showroom_vitrine', 'dense_forest_canopy']),
+  city_street_park_3d: new Set(['luxury_showroom_vitrine', 'city_skyline_lit', 'market_stalls_awnings', 'dense_forest_canopy', 'crowd_silhouettes_cheering']),
+  luxury_mansion_3d: new Set(['trophy_cabinet_wall', 'bookshelf_study_wall', 'luxury_gallery_interior', 'city_skyline_lit']),
+  modern_studio_3d: new Set(['dramatic_stage_spotlights', 'sci_fi_holo_panels', 'trophy_cabinet_wall', 'city_skyline_lit']),
+  dining_room_3d: new Set(['bookshelf_study_wall', 'trophy_cabinet_wall', 'cafe_bistro_decor']),
+  cozy_living_room_3d: new Set(['bookshelf_study_wall']),
+  office_boardroom_3d: new Set(['city_skyline_lit', 'bookshelf_study_wall', 'trophy_cabinet_wall', 'sci_fi_holo_panels']),
+  cafe_interior_3d: new Set(['cafe_bistro_decor', 'bookshelf_study_wall', 'city_skyline_lit', 'market_stalls_awnings']),
+  hospital_room_3d: new Set(['hospital_medical_bay', 'city_skyline_lit']),
+  bedroom_night_3d: new Set(['bookshelf_study_wall']),
+  rooftop_hero_3d: new Set(['city_skyline_lit', 'floating_celestial_planets', 'mountain_peaks_vista']),
+  ancient_arena_3d: new Set(['ancient_pillars_ruins', 'crowd_silhouettes_cheering', 'mountain_peaks_vista']),
+  great_wall_mountains_3d: new Set(['mountain_peaks_vista', 'ancient_pillars_ruins', 'dense_forest_canopy']),
+  forest_meadow_3d: new Set(['dense_forest_canopy', 'mountain_peaks_vista', 'ancient_pillars_ruins']),
+  village_path_exterior_3d: new Set(['neighborhood_street_houses', 'dense_forest_canopy', 'mountain_peaks_vista', 'market_stalls_awnings']),
+  cottage_fireplace_3d: new Set(['bookshelf_study_wall', 'workshop_tools_wall']),
+  historic_workshop_3d: new Set(['workshop_tools_wall', 'bookshelf_study_wall', 'ancient_pillars_ruins']),
+  museum_gallery_3d: new Set(['luxury_gallery_interior', 'ancient_pillars_ruins', 'trophy_cabinet_wall']),
+  science_lab_3d: new Set(['sci_fi_holo_panels', 'dramatic_stage_spotlights', 'bookshelf_study_wall']),
+  factory_floor_3d: new Set(['workshop_tools_wall', 'dramatic_stage_spotlights']),
+  bank_vault_3d: new Set(['dramatic_stage_spotlights', 'trophy_cabinet_wall']),
+  ocean_abyss_3d: new Set(['ocean_coral_reef', 'dramatic_stage_spotlights']),
+  space_cosmos_3d: new Set(['floating_celestial_planets', 'sci_fi_holo_panels']),
+  time_tunnel_3d: new Set(['floating_celestial_planets', 'sci_fi_holo_panels']),
+  brain_neural_tunnel_3d: new Set(['sci_fi_holo_panels', 'dramatic_stage_spotlights']),
+  stormy_skyline_3d: new Set(['city_skyline_lit', 'dramatic_stage_spotlights']),
+  split_comparison_stage_3d: new Set(['dramatic_stage_spotlights', 'sci_fi_holo_panels', 'trophy_cabinet_wall']),
+  alien_balcony_3d: new Set(['floating_celestial_planets', 'sci_fi_holo_panels']),
+  alien_plaza_3d: new Set(['floating_celestial_planets', 'sci_fi_holo_panels', 'ancient_pillars_ruins']),
+  hologram_classroom_3d: new Set(['sci_fi_holo_panels', 'bookshelf_study_wall']),
+  crystal_observatory_3d: new Set(['floating_celestial_planets', 'bookshelf_study_wall', 'mountain_peaks_vista']),
+  deep_space_signal_3d: new Set(['floating_celestial_planets', 'dramatic_stage_spotlights'])
+};
+
+// Dünya içinde zaten gömülü olan mobilyaların kopyalarını engelle
+const WORLD_BUILTIN_FURNITURE_BLOCK = {
+  bedroom_night_3d: /bed|yatak|mattress|karyola|nightstand|komodin/i,
+  hospital_room_3d: /bed|yatak|mattress|stretcher/i,
+  office_boardroom_3d: /dining_table_set_3d/i,
+  cozy_living_room_3d: /sofa|couch|kanepe/i
+};
 
 function hashStringSeed(str) {
   let h = 2166136261;
@@ -1394,10 +1441,19 @@ function hashStringSeed(str) {
 
 function pickAutoSetDressing({ worldId = '', sceneText = '', topic = '', sceneIndex = 0 } = {}) {
   const s = `${sceneText || ''} ${topic || ''}`.toLowerCase();
+  const sOnly = String(sceneText || '').toLowerCase();
+  const allowed = WORLD_COMPATIBLE_SET_DRESSING[worldId] || null;
   const out = [];
-  const add = (m) => { if (SET_DRESSING_MODULES.has(m) && !out.includes(m)) out.push(m); };
+  const add = (m) => {
+    if (!SET_DRESSING_MODULES.has(m)) return;
+    if (allowed && !allowed.has(m)) return;
+    if (!out.includes(m)) out.push(m);
+  };
 
-  // Context keyword enrichment
+  // Context keyword enrichment (yalnızca sahneye uyumlu modüller eklenir!)
+  if (/vitrin|showroom|storefront|shop|boutique|mağaza|alışveriş|lüks araba|spor araba|sports car|uçak bileti|flight ticket/.test(sOnly)) {
+    add('luxury_showroom_vitrine');
+  }
   if (/stadium|goal|match|soccer|football|stadyum|gol|maç|futbol|taraftar|tribün/.test(s)) {
     if (worldId !== 'football_stadium_3d') {
       add('stadium_grandstands_crowd');
@@ -1405,26 +1461,26 @@ function pickAutoSetDressing({ worldId = '', sceneText = '', topic = '', sceneIn
       add('crowd_silhouettes_cheering');
     }
   }
-  if (/trophy|trophies|champion|award|kupa|şampiyon|ödül/.test(s)) add('trophy_cabinet_wall');
-  if (/locker|soyunma|alone|dark room|karanlık oda|yalnız/.test(s) && /sport|football|match|futbol|stadyum/.test(s)) add('locker_room_lockers');
-  if (/neighbor|street|house|balcony|mahalle|sokak|komşu|balkon/.test(s)) add('neighborhood_street_houses');
-  if (/crowd|fan|cheer|kalabalık|hayran|alkış/.test(s) && worldId !== 'football_stadium_3d') add('crowd_silhouettes_cheering');
-  if (/book|library|study|kitap|kütüphane|çalışma/.test(s)) add('bookshelf_study_wall');
-  if (/market|bazaar|pazar|tezgah/.test(s)) add('market_stalls_awnings');
+  if (/trophy|trophies|champion|award|kupa|şampiyon|ödül/.test(sOnly)) add('trophy_cabinet_wall');
+  if (/locker|soyunma/.test(sOnly) && /sport|football|match|futbol|stadyum/.test(s)) add('locker_room_lockers');
+  if (/neighbor|balcony|mahalle|komşu|balkon/.test(sOnly)) add('neighborhood_street_houses');
+  if (/crowd|fan|cheer|kalabalık|hayran|alkış/.test(sOnly) && worldId !== 'football_stadium_3d') add('crowd_silhouettes_cheering');
+  if (/book|library|study|kitap|kütüphane|çalışma/.test(sOnly)) add('bookshelf_study_wall');
+  if (/market|bazaar|pazar|tezgah/.test(sOnly)) add('market_stalls_awnings');
 
   // World-based guaranteed backdrop layering (ensuring ZERO bare voids!)
   const BY_WORLD = {
     football_stadium_3d: ['dramatic_stage_spotlights', 'city_skyline_lit'],
     apartment_curb_3d: ['neighborhood_street_houses', 'city_skyline_lit'],
-    city_street_park_3d: ['neighborhood_street_houses', 'market_stalls_awnings'],
+    city_street_park_3d: ['luxury_showroom_vitrine', 'city_skyline_lit'],
     luxury_mansion_3d: ['trophy_cabinet_wall', 'bookshelf_study_wall'],
     modern_studio_3d: ['dramatic_stage_spotlights', 'sci_fi_holo_panels'],
     dining_room_3d: ['bookshelf_study_wall', 'cafe_bistro_decor'],
-    cozy_living_room_3d: ['bookshelf_study_wall', 'cafe_bistro_decor'],
+    cozy_living_room_3d: ['bookshelf_study_wall'],
     office_boardroom_3d: ['city_skyline_lit', 'bookshelf_study_wall'],
     cafe_interior_3d: ['cafe_bistro_decor', 'bookshelf_study_wall'],
     hospital_room_3d: ['hospital_medical_bay', 'city_skyline_lit'],
-    bedroom_night_3d: ['bookshelf_study_wall', 'dramatic_stage_spotlights'],
+    bedroom_night_3d: ['bookshelf_study_wall'],
     rooftop_hero_3d: ['city_skyline_lit', 'floating_celestial_planets'],
     ancient_arena_3d: ['ancient_pillars_ruins', 'crowd_silhouettes_cheering'],
     great_wall_mountains_3d: ['mountain_peaks_vista', 'ancient_pillars_ruins'],
@@ -1452,13 +1508,351 @@ function pickAutoSetDressing({ worldId = '', sceneText = '', topic = '', sceneIn
   defaults.forEach(add);
 
   const bgSeed = hashStringSeed(`${topic}|${worldId}|${sceneIndex}`);
-  const skyMood = /night|dark|gece|karanlık|uzay|space|alien|stadium|stadyum/.test(`${worldId} ${s}`)
-    ? 'starry_night'
-    : (/sunset|dusk|rooftop|günbatımı/.test(`${worldId} ${s}`)
-      ? 'sunset'
-      : (worldId === 'city_street_park_3d' ? 'bright_day' : null));
+  // SAAT / ZAMAN ÖNCELİĞİ: Sahne metnindeki sabah/öğle/günbatımı ifadeleri worldId'deki "night" kelimesini EZER!
+  let skyMood = null;
+  if (/sabah|07:00|7:00|yedide|morning|sunrise|dawn|uyan|kahvaltı|breakfast|güneş doğ/.test(sOnly)) {
+    skyMood = 'dawn';
+  } else if (/öğle|gündüz|noon|bright day|afternoon|sunny|güneşli|sokağa çık/.test(sOnly)) {
+    skyMood = 'bright_day';
+  } else if (/günbatımı|akşamüstü|sunset|dusk|rooftop/.test(sOnly)) {
+    skyMood = 'sunset';
+  } else if (/fırtına|storm|alarm|tehlike|şok|uyarı|güvenlik|security|jail|hapis|threat/.test(sOnly)) {
+    skyMood = 'stormy';
+  } else if (/night|dark|gece|karanlık|uzay|space|alien|stadium|stadyum/.test(`${worldId} ${sOnly}`)) {
+    skyMood = 'starry_night';
+  } else if (worldId === 'city_street_park_3d' || worldId === 'office_boardroom_3d') {
+    skyMood = 'bright_day';
+  } else if (worldId === 'dining_room_3d' || worldId === 'cozy_living_room_3d' || worldId === 'cafe_interior_3d') {
+    skyMood = 'warm_indoor';
+  }
 
   return { modules: out.slice(0, 4), skyMood, bgSeed };
+}
+
+/**
+ * Her sahnenin telefon / bildirim içeriğini gerçek anlatı metninden dinamik çıkarır.
+ * ASLA alakasız veya güvenlik/çağrı sahnelerine sabit "+$5,000,000" yazmaz!
+ */
+function derivePhoneScreenSpec(sceneText = '', topic = '', lang = 'en', skyMood = null) {
+  const txt = String(sceneText || '').trim();
+  const low = txt.toLowerCase();
+  const isTr = String(lang || 'en').toLowerCase() === 'tr';
+
+  // Saat tespiti
+  let timeLabel = '09:41';
+  const hmMatch = txt.match(/\b(\d{1,2})[:.](\d{2})\b/);
+  if (hmMatch) {
+    timeLabel = `${String(hmMatch[1]).padStart(2, '0')}:${hmMatch[2]}`;
+  } else if (/sabah yedide|7\s*am|at\s*7|yedide/.test(low)) {
+    timeLabel = '07:00';
+  } else if (/sabah|morning|dawn/.test(low)) {
+    timeLabel = '07:30';
+  } else if (/gece|night/.test(low)) {
+    timeLabel = '23:15';
+  } else if (skyMood === 'dawn') {
+    timeLabel = '07:00';
+  }
+
+  // Tırnak içi uyarı metni varsa öncelik ver
+  const quoteMatch = txt.match(/['"“”‘’]([^'"“”‘’]{3,28})['"“”‘’]/);
+  const quoted = quoteMatch ? quoteMatch[1].trim() : '';
+
+  // 1) Güvenlik uyarısı / dolandırıcılık / banka tehlikesi
+  if (/güvenlik|security|fraud|uyarı|warning|alert|bloke|blocked|suspicious|hata|error|şüpheli|tehlike|alarm|hapis|jail/.test(low)) {
+    return {
+      theme: 'security_alert',
+      badge: isTr ? 'GÜVENLİK UYARISI' : 'SECURITY ALERT',
+      title: (quoted || (isTr ? 'BANKA GÜVENLİK' : 'SECURITY ALERT')).toUpperCase(),
+      subtitle: isTr ? 'Şüpheli işlem · Acil arama' : 'Unusual activity · Urgent call',
+      timeLabel,
+      accentColor: '#EF4444'
+    };
+  }
+
+  // 2) Gelen arama
+  if (/çalıyor|ringing|arıyor|calling|incoming call|gelen arama|telefonu açtı|cevapla/.test(low)) {
+    return {
+      theme: 'incoming_call',
+      badge: isTr ? 'GELEN ARAMA' : 'INCOMING CALL',
+      title: quoted || (isTr ? 'BANKA YETKİLİSİ' : 'BANK OFFICER'),
+      subtitle: isTr ? 'ÇALINCA HEMEN AÇ...' : 'RINGING NOW...',
+      timeLabel,
+      accentColor: '#22C55E'
+    };
+  }
+
+  // 3) Uygulama yenileme / kontrol
+  if (/yeniliyorsun|yenile|refresh|reloading|uygulamayı|checking app|sıfırlar/.test(low)) {
+    return {
+      theme: 'app_refresh',
+      badge: isTr ? 'MOBİL BANKACILIK' : 'BANKING APP',
+      title: isTr ? 'YENİLENİYOR...' : 'REFRESHING...',
+      subtitle: isTr ? 'Bakiye doğrulanıyor' : 'Verifying balance',
+      timeLabel,
+      accentColor: '#0EA5E9'
+    };
+  }
+
+  // 4) Para yatma / bakiye / milyon dolar (sahnede para varsa VEYA ekranı gösterme sahnesinde konu para içeriyorsa!)
+  const showingScreenFromTopic = /ekranı göster|shows.*screen|show.*screen|ekranını göster/.test(low);
+  const topicLow = String(topic || '').toLowerCase();
+  const hasMoneyWord = /dolar|dollar|euro|tl|lira|₺|\$|€|milyon|million|milyar|billion|bakiye|balance|hesab|account|deposit|ödeme|payment|para|money/.test(low)
+    || (showingScreenFromTopic && /dolar|dollar|euro|tl|lira|₺|\$|€|milyon|million|milyar|billion|bakiye|balance|hesab|account|deposit/.test(topicLow));
+  if (hasMoneyWord) {
+    let amtTitle = '';
+    const numSym = txt.match(/(\$|€|₺)\s*[\d.,]+(?:\s*(?:million|billion|m|b|k|milyon|milyar))?/i);
+    if (numSym) amtTitle = numSym[0].replace(/\s+/g, ' ').trim();
+    else if (/beş milyon dolar|five million|\$5\s*m|5\s*milyon\s*dolar|5 million/i.test(`${low} ${topicLow}`)) {
+      amtTitle = '+$5,000,000';
+    } else if (/milyar|billion/i.test(low)) {
+      amtTitle = isTr ? '+1 MİLYAR $' : '+$1,000,000,000';
+    } else {
+      amtTitle = isTr ? 'YENİ BAKİYE' : 'NEW BALANCE';
+    }
+    return {
+      theme: 'bank_deposit',
+      badge: isTr ? 'BANKA BİLDİRİMİ' : 'BANK DEPOSIT',
+      title: amtTitle,
+      subtitle: isTr ? `${timeLabel} · Hesaba yatırıldı` : `${timeLabel} · Transfer completed`,
+      timeLabel,
+      accentColor: '#10B981'
+    };
+  }
+
+  // 5) Mesaj / SMS / e-posta / bildirim
+  if (/mesaj|message|text|sms|istifa|email|e-posta|bildirim|notification/.test(low)) {
+    return {
+      theme: 'message',
+      badge: isTr ? 'YENİ MESAJ' : 'NEW MESSAGE',
+      title: quoted || (isTr ? 'MESAJ ALINDI' : 'MESSAGE RECEIVED'),
+      subtitle: txt.slice(0, 44),
+      timeLabel,
+      accentColor: '#3B82F6'
+    };
+  }
+
+  // 6) Evrensel jenerik bildirim (ASLA "$5,000,000" veya kesik topic sızdırmaz!)
+  return {
+    theme: 'generic',
+    badge: isTr ? 'BİLDİRİM' : 'NOTIFICATION',
+    title: quoted || (isTr ? 'YENİ BİLDİRİM' : 'NEW ALERT'),
+    subtitle: `${timeLabel} · ${isTr ? 'Ekran bildirimi' : 'Screen alert'}`,
+    timeLabel,
+    accentColor: '#6366F1'
+  };
+}
+
+/**
+ * Kelime zaman damgalarından (ElevenLabs) tek sahne içinde çoklu cümle/vuruş koreografisi sentezler:
+ * - Her alt cümle için `actor.actionBeats` (fincan düşürme, gözlük düzeltme, telefon açma/gösterme/çalma/yenileme)
+ * - Her vuruş için `camera.beats` (wide -> closeup -> prop_closeup -> dad closeup gibi canlı sinema kesmeleri!)
+ * - Düşen fincan/nesne (`drop_fall`) & çalan telefon (`phone_ring`) için tam kelime anı `triggerAtPct`
+ */
+function synthesizeSceneBeats3D(scene = {}, timedScene = {}, { topic = '', lang = 'en', skyMood = null } = {}) {
+  const words = Array.isArray(timedScene && timedScene.words) ? timedScene.words : [];
+  const durSec = Math.max(1.0, (Number(timedScene && timedScene.durationFrames) || Number(scene.durationFrames) || 90) / 30);
+  const fullText = String((timedScene && timedScene.text) || scene.text || '').trim();
+  const lowFull = fullText.toLowerCase();
+  const actors = Array.isArray(scene.actors) ? scene.actors : [];
+  const props = Array.isArray(scene.props) ? scene.props : [];
+  const clampPct = (v) => Number(Math.max(0, Math.min(0.92, v)).toFixed(3));
+
+  const findWordPct = (regex, fallbackPct = 0.25) => {
+    for (const w of words) {
+      const wTxt = String(w && w.word || '').toLowerCase();
+      if (regex.test(wTxt)) return clampPct((Number(w.start) || 0) / durSec);
+    }
+    return clampPct(fallbackPct);
+  };
+
+  const phoneMentioned = /telefon|phone|ekran|screen|uygulama|app|bildirim|notification|mesaj|message|uyarı|alert|çalıyor|ringing|yeniliyorsun|refresh|banka hesab/.test(lowFull);
+  const phoneSpec = phoneMentioned ? derivePhoneScreenSpec(fullText, topic, lang, skyMood) : null;
+
+  // Telefon prop'larını ve elde tutulan telefonları her zaman senaryoya uygun gerçek metin + dil uyumlu badge ile güncelle
+  if (phoneSpec) {
+    props.forEach((pr) => {
+      if (pr && pr.id === 'smartphone_alert') {
+        if (!pr.label || /^\+?\$5[,.]?0{3}/.test(String(pr.label))) pr.label = phoneSpec.title;
+        if (!pr.subtitle || /7:00 AM.*BANK DEPOSIT/i.test(String(pr.subtitle))) pr.subtitle = phoneSpec.subtitle;
+        pr.badge = pr.badge || phoneSpec.badge;
+        pr.phoneTheme = pr.phoneTheme || phoneSpec.theme;
+        pr.phoneTime = pr.phoneTime || phoneSpec.timeLabel;
+        if (phoneSpec.theme === 'incoming_call' || phoneSpec.theme === 'security_alert') {
+          if (/çalıyor|ringing|arıyor|calling|yanıp sönüyor|flashing/.test(lowFull)) {
+            pr.animAction = 'phone_ring';
+            pr.triggerAtPct = pr.triggerAtPct != null ? pr.triggerAtPct : findWordPct(/çalıyor|ring|ekran|uyarı|alert|güvenlik/, 0.28);
+          }
+        } else if (phoneSpec.theme === 'app_refresh') {
+          pr.animAction = 'refresh_pulse';
+          pr.triggerAtPct = 0.08;
+        }
+      }
+    });
+  }
+
+  // Aktör rolü eşleştiricisi (anne/baba/host/arkadaş/görevli)
+  const findActorByRole = (roleRx) => actors.find((a) => roleRx.test(String(a && a.castId || '').toLowerCase())) || null;
+  const hostActor = actors.find((a) => a && a.isHost) || actors[0] || null;
+  const momActor = findActorByRole(/mom|mother|anne|wife|woman|elder_aunt|teyze/);
+  const dadActor = findActorByRole(/dad|father|baba|husband|uncle/);
+  const friendActor = findActorByRole(/friend|arkadaş|buddy|kanka/);
+
+  const camBeats = [];
+  const addCamBeat = (startPct, target, shot, shake = false) => {
+    const sp = clampPct(startPct);
+    if (camBeats.some((b) => Math.abs(b.startPct - sp) < 0.09)) return;
+    camBeats.push({ startPct: sp, target, shot, ...(shake ? { shake: true } : {}) });
+  };
+  const pushActorBeat = (act, beat) => {
+    if (!act) return;
+    if (!Array.isArray(act.actionBeats)) act.actionBeats = [];
+    const sp = clampPct(beat.startPct);
+    if (act.actionBeats.some((b) => Math.abs(b.startPct - sp) < 0.08)) return;
+    act.actionBeats.push({ ...beat, startPct: sp });
+  };
+
+  // 1) Anlık Eylem: Fincan / Bardak / Eşya Düşürme ("düşürüyor", "drops", "dropped", "spills")
+  const hasCupDrop = /fincan|cup|mug|bardak|glass/.test(lowFull) && /düşür|drop|dök|spill|kır|slip/.test(lowFull);
+  if (hasCupDrop) {
+    const momPct = findWordPct(/annen|mom|mother|fincan|cup|mug|bardak/, 0.30);
+    const dropPct = findWordPct(/düşür|drop|dök|spill|fırlat/, Math.min(0.55, momPct + 0.08));
+    const dropper = momActor || findActorByRole(/friend|guest|host/) || hostActor;
+    if (dropper) {
+      if (dropPct > 0.08) {
+        pushActorBeat(dropper, { startPct: 0.0, pose: 'hold_object', expression: 'curious', heldItem: 'cup' });
+      }
+      pushActorBeat(dropper, { startPct: dropPct, pose: 'drop_item', expression: 'shocked', heldItem: 'none' });
+      if (hostActor && hostActor !== dropper) {
+        pushActorBeat(hostActor, { startPct: Math.max(0.08, dropPct - 0.05), pose: 'shock', expression: 'shocked', heldItem: 'none' });
+      }
+      const dropPos = [Number(dropper.position[0]) || 0, 1.24, (Number(dropper.position[2]) || 0) + 0.32];
+      const existingCup = props.find((p) => p && p.id === 'coffee_cup_steam');
+      if (existingCup) {
+        existingCup.animAction = 'drop_fall';
+        existingCup.triggerAtPct = dropPct;
+        existingCup.position = dropPos;
+        existingCup.placement = 'floating';
+      } else {
+        props.push({
+          id: 'coffee_cup_steam',
+          label: '',
+          subtitle: '',
+          accentColor: '#F8FAFC',
+          position: dropPos,
+          moveTo: null,
+          moveWindow: [0, 0.6],
+          rotationY: 0,
+          animAction: 'drop_fall',
+          triggerAtPct: dropPct,
+          appearAtPct: 0,
+          placement: 'floating',
+          renderStyle: 'solid',
+          scale: 0.38
+        });
+      }
+      // 'medium' kadraj seçilir ki hem annenin şok olmuş elleri hem düşen/dökülen fincan birlikte görünsün!
+      addCamBeat(Math.max(0.18, momPct - 0.06), `actor:${dropper.castId || 'mom'}`, 'medium', true);
+    }
+  }
+
+  // 2) Anlık Eylem: Gözlük Düzeltme ("gözlüğünü düzeltip", "adjusts glasses", "pushes up glasses")
+  const hasGlassesAdj = /gözlüğ|gözlük|glasses|spectacles/.test(lowFull) && /düzelt|adjust|push|kaldır|dokun|it/.test(lowFull);
+  if (hasGlassesAdj) {
+    const gPct = findWordPct(/baban|dad|father|gözlüğ|gözlük|glasses|düzelt|adjust/, 0.56);
+    const adjuster = dadActor || actors.find((a) => a !== momActor && a !== hostActor) || hostActor;
+    if (adjuster) {
+      pushActorBeat(adjuster, { startPct: Math.max(0, gPct - 0.12), pose: 'explain', expression: 'curious' });
+      pushActorBeat(adjuster, { startPct: gPct, pose: 'adjust_glasses', expression: 'shocked' });
+      addCamBeat(Math.max(0.2, gPct - 0.05), `actor:${adjuster.castId || 'dad'}`, 'closeup', false);
+    }
+  }
+
+  // 3) Anlık Eylem: Ekran Gösterme / Telefona Bakma / Arama Yanıtlama / Yenileme
+  if (phoneSpec && hostActor) {
+    const showPct = findWordPct(/göster|show|display|ekranı/, 0.08);
+    if (/göster|show/.test(lowFull)) {
+      pushActorBeat(hostActor, { startPct: 0.0, pose: 'show_phone', expression: 'curious', heldItem: 'phone', phoneText: phoneSpec.title, phoneTheme: phoneSpec.theme });
+      hostActor.phoneText = phoneSpec.title;
+      hostActor.phoneBadge = phoneSpec.badge;
+      hostActor.phoneTheme = phoneSpec.theme;
+      hostActor.phoneSubtitle = phoneSpec.subtitle;
+      hostActor.phoneTime = phoneSpec.timeLabel;
+      if (showPct < 0.25) addCamBeat(0.0, `actor:${hostActor.castId || 'host'}`, 'medium', false);
+    } else if (/çalıyor|ringing|arıyor|calling|açıyorsun|açtın/.test(lowFull) && !/telefonunu açıyorsun/.test(lowFull)) {
+      const ringPct = findWordPct(/çalıyor|ring|uyarı|güvenlik|security/, 0.28);
+      pushActorBeat(hostActor, { startPct: 0.0, pose: 'tap_phone', expression: 'curious', heldItem: 'phone', phoneText: phoneSpec.title, phoneTheme: phoneSpec.theme });
+      pushActorBeat(hostActor, { startPct: ringPct, pose: 'shock', expression: 'shocked', heldItem: 'none' });
+      hostActor.phoneText = phoneSpec.title;
+      hostActor.phoneBadge = phoneSpec.badge;
+      hostActor.phoneTheme = phoneSpec.theme;
+      hostActor.phoneSubtitle = phoneSpec.subtitle;
+      hostActor.phoneTime = phoneSpec.timeLabel;
+      const phoneProp = props.find((p) => p && p.id === 'smartphone_alert');
+      if (phoneProp) {
+        addCamBeat(0.0, `actor:${hostActor.castId || 'host'}`, 'medium', false);
+        addCamBeat(ringPct, 'prop:smartphone_alert', 'prop_closeup', true);
+      }
+    } else if (/telefon|phone|uygulama|app|yeniliyorsun|refresh|açıyorsun/.test(lowFull)) {
+      const shockPct = findWordPct(/tam|beş|milyon|million|şok|shock|kesiliyor|sıfırlar|donuyor/, 0.45);
+      hostActor.phoneText = phoneSpec.title;
+      hostActor.phoneBadge = phoneSpec.badge;
+      hostActor.phoneTheme = phoneSpec.theme;
+      hostActor.phoneSubtitle = phoneSpec.subtitle;
+      hostActor.phoneTime = phoneSpec.timeLabel;
+      pushActorBeat(hostActor, { startPct: 0.0, pose: 'tap_phone', expression: 'curious', heldItem: 'phone', phoneText: phoneSpec.title, phoneTheme: phoneSpec.theme });
+      pushActorBeat(hostActor, { startPct: shockPct, pose: 'gasp_cover_mouth', expression: 'shocked', heldItem: 'phone', phoneText: phoneSpec.title, phoneTheme: phoneSpec.theme });
+      addCamBeat(0.0, `actor:${hostActor.castId || 'host'}`, 'wide', false);
+      addCamBeat(shockPct, `actor:${hostActor.castId || 'host'}`, 'closeup', true);
+    }
+  }
+
+  // 4) Anlık Eylem: Vitrine / Arabaya Hayranlıkla Bakma (büyük araç + kahraman + altın vitrin BİRLİKTE görünsün!)
+  if (/vitrin|showroom|lüks araba|spor araba|sports car|bakıyorsun|admiring/.test(lowFull) && hostActor) {
+    const carPct = findWordPct(/araba|car|vitrin|showroom|uçak/, 0.35);
+    pushActorBeat(hostActor, { startPct: 0.0, pose: 'admire_window', expression: 'happy' });
+    addCamBeat(0.0, 'stage', 'wide', false);
+    addCamBeat(carPct, 'stage', 'low_hero', false);
+  }
+
+  // 5) Hiçbir sahne tek/ölü kamera açısından donmasın: eğer >= 2.6s ve beat yoksa otomatik ritimli 2 beat!
+  const hasExplicitCamBeats = Boolean(scene.camera && Array.isArray(scene.camera.beats) && scene.camera.beats.length > 0);
+  if (!hasExplicitCamBeats && camBeats.length === 0 && durSec >= 2.6 && actors.length > 0) {
+    if (actors.length >= 2) {
+      addCamBeat(0.0, 'stage', 'wide', false);
+      addCamBeat(0.46, `actor:${(friendActor || momActor || dadActor || actors[1]).castId || '1'}`, 'closeup', false);
+    } else if (hostActor) {
+      addCamBeat(0.0, `actor:${hostActor.castId || 'host'}`, 'wide', false);
+      addCamBeat(0.50, `actor:${hostActor.castId || 'host'}`, 'closeup', false);
+    }
+  }
+
+  // Başı 0.0'dan başlatmayı garantile
+  if (!hasExplicitCamBeats && camBeats.length > 0) {
+    camBeats.sort((a, b) => a.startPct - b.startPct);
+    if (camBeats[0].startPct > 0.14) {
+      camBeats.unshift({ startPct: 0.0, target: 'stage', shot: actors.length >= 2 ? 'wide' : 'medium' });
+    } else {
+      camBeats[0].startPct = 0.0;
+    }
+    scene.camera = scene.camera || {};
+    scene.camera.beats = camBeats.slice(0, 5);
+  }
+
+  // Üst glassmorphic phoneOverlay yalnızca gerçek bildirim/uyarı sahnelerinde çıkar (aile tepki sahnelerini ASLA örtmez!)
+  const isFamilyReactionScene = Boolean(hasCupDrop || hasGlassesAdj);
+  const showOverlayNow = Boolean(
+    phoneSpec && phoneSpec.theme !== 'generic' && !isFamilyReactionScene && (
+      /ekran|screen|bildirim|notification|uyarı|alert|mesaj|message|çalıyor|ringing|banka hesab|account|yeniliyorsun|refresh/.test(lowFull)
+    )
+  );
+  if (showOverlayNow && !scene.phoneOverlay) {
+    scene.phoneOverlay = {
+      ...phoneSpec,
+      triggerAtPct: findWordPct(/uyarı|alert|güvenlik|security|beş|milyon|million|çalıyor|ring|ekran|screen|mesaj|message/, 0.10)
+    };
+  }
+
+  return scene;
 }
 
 function sanitizeTopBanner(rawBanner, spokenText = '') {
@@ -2229,11 +2623,14 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
 
     // Dinamik Zengin Arka Plan (SetDressing3D modülleri + skyMood + bgCustomKeys + benzersiz bgSeed)
     const autoDress = pickAutoSetDressing({ worldId, sceneText: spokenOnlyText || sceneText, topic, sceneIndex: idx });
+    const compatAllowed = WORLD_COMPATIBLE_SET_DRESSING[worldId] || null;
     const rawSetList = Array.isArray(raw.setDressing)
       ? raw.setDressing
       : (Array.isArray(raw.backgroundModules) ? raw.backgroundModules : null);
     const cleanSetList = rawSetList
-      ? rawSetList.map((m) => String(m || '').trim()).filter((m, mi, arr) => SET_DRESSING_MODULES.has(m) && arr.indexOf(m) === mi)
+      ? rawSetList
+        .map((m) => String(m || '').trim())
+        .filter((m, mi, arr) => SET_DRESSING_MODULES.has(m) && (sceneOverride || !compatAllowed || compatAllowed.has(m)) && arr.indexOf(m) === mi)
       : [];
     const allowEmptySet = sceneOverride && Array.isArray(raw.setDressing) && raw.setDressing.length === 0;
     const setDressing = allowEmptySet
@@ -2242,13 +2639,39 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
           ? cleanSetList.slice(0, 5)
           : cleanSetList.concat(autoDress.modules.filter((m) => !cleanSetList.includes(m))).slice(0, 4));
     const reqSky = String(raw.skyMood || '').trim().toLowerCase();
-    const skyMood = VALID_SKY_MOODS.has(reqSky) ? reqSky : autoDress.skyMood;
+    // Sabah/öğle gibi açık zaman ifadeleri varken AI yanlışlıkla "starry_night" göndermişse dawn/bright_day öncelikli!
+    const textDemandsMorning = /sabah|07:00|7:00|yedide|morning|sunrise|dawn|uyan/.test(String(spokenOnlyText || sceneText || '').toLowerCase());
+    const skyMood = (!sceneOverride && textDemandsMorning && (reqSky === 'starry_night' || reqSky === 'neon_night' || reqSky === 'twilight'))
+      ? 'dawn'
+      : (VALID_SKY_MOODS.has(reqSky) ? reqSky : autoDress.skyMood);
     const bgCustomKeys = Array.isArray(raw.bgCustomKeys)
       ? raw.bgCustomKeys.map((k) => world3dCatalog.sanitizeBlueprintId(k)).filter((k) => k && customBlueprints[k]).slice(0, 3)
       : [];
     const cleanBanner = sanitizeTopBanner(raw.topBanner, spokenOnlyText);
 
-    return {
+    // Gömülü mobilya tekrarlarını temizle (yatak odasında çift yatak, ofiste yemek masası vb.)
+    const furnBlockRx = !sceneOverride ? WORLD_BUILTIN_FURNITURE_BLOCK[worldId] : null;
+    const dedupedProps = furnBlockRx
+      ? props.filter((pr) => {
+          if (!pr || pr.overrideLocks === true) return true;
+          const key = `${pr.id || ''} ${pr.customKey || ''}`.trim();
+          return !furnBlockRx.test(key);
+        })
+      : props;
+
+    // Dış mekânda spor araba kadrajın sağından yarım kesilmesin — tam görünür 3/4 açıya oturt
+    if (!sceneOverride && (worldId === 'city_street_park_3d' || worldId === 'apartment_curb_3d')) {
+      dedupedProps.forEach((pr) => {
+        if (pr && pr.id === 'luxury_sports_car_3d' && pr.placement === 'ground' && pr.overrideLocks !== true) {
+          if ((Number(pr.position[0]) || 0) > 0.85) pr.position[0] = 0.58;
+          pr.position[2] = Math.min(-1.55, Number(pr.position[2]) || -1.68);
+          pr.rotationY = pr.rotationY && Math.abs(pr.rotationY) > 0.05 ? pr.rotationY : -0.45;
+          pr.scale = Math.min(0.9, Number(pr.scale) || 0.85);
+        }
+      });
+    }
+
+    const builtSceneObj = {
       index: idx,
       startFrame: Number(ts.startFrame) || 0,
       durationFrames: Math.max(24, Number(ts.durationFrames) || 90),
@@ -2271,6 +2694,7 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
         exitPortal,
         shakeAtSec: Number.isFinite(Number(rawCam.shakeAtSec)) ? Number(rawCam.shakeAtSec) : (vfx === 'lightning_storm' ? 0.5 : null),
         shakeIntensity: Number.isFinite(Number(rawCam.shakeIntensity)) ? Number(rawCam.shakeIntensity) : 1.0,
+        ...(Array.isArray(rawCam.beats) && rawCam.beats.length ? { beats: rawCam.beats } : {}),
         ...(rawCam.fov != null && Number.isFinite(Number(rawCam.fov)) ? { fov: Number(rawCam.fov) } : {}),
         ...(rawCam.zoomMultiplier != null && Number.isFinite(Number(rawCam.zoomMultiplier)) ? { zoomMultiplier: Number(rawCam.zoomMultiplier) } : {}),
         ...(rawCam.offsetX != null && Number.isFinite(Number(rawCam.offsetX)) ? { offsetX: Number(rawCam.offsetX) } : {}),
@@ -2284,11 +2708,17 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       },
       board,
       actors,
-      props,
-      heroProp,
+      props: dedupedProps,
+      heroProp: dedupedProps[0] || null,
       sfxEvents: Array.isArray(raw.sfxEvents) ? raw.sfxEvents : [],
-      words: Array.isArray(ts.words) ? ts.words : []
+      words: Array.isArray(ts.words) ? ts.words : [],
+      ...(raw.phoneOverlay && typeof raw.phoneOverlay === 'object' ? { phoneOverlay: raw.phoneOverlay } : {})
     };
+    // Evrensel çoklu cümle/vuruş sentezi: kelime zaman damgalarından canlı kamera, el/kol ve eşya aksiyonu üret!
+    if (!sceneOverride) {
+      synthesizeSceneBeats3D(builtSceneObj, ts, { topic, lang, skyMood: builtSceneObj.skyMood });
+    }
+    return builtSceneObj;
   });
 
   // Sinema Müziği Ruh Hali, UI Modu & Altyazı Teması
@@ -2395,11 +2825,13 @@ function buildEngineCapabilityManual({ catalogSummary = null } = {}) {
     `   - ALL 31 POSES: ${Array.from(VALID_POSES).join(', ')}`,
     `   - HELD ITEMS (11): ${Array.from(VALID_HELD_ITEMS).join(', ')}`,
     `4. DYNAMIC RICH BACKGROUND COMPOSITOR (SetDressing3D — NEVER LEAVE ANY BACKGROUND EMPTY!):`,
-    `   - Combine 2 to 5 per-scene "setDressing" modules (${Array.from(SET_DRESSING_MODULES).join(' | ')}) to pack mid & far backgrounds with depth, crowds, architecture, trophies, lighting, and life!`,
-    `   - Optional "skyMood": ${Array.from(VALID_SKY_MOODS).join(' | ')}`,
+    `   - Combine 2 to 5 per-scene "setDressing" modules (${Array.from(SET_DRESSING_MODULES).join(' | ')}) to pack mid & far backgrounds with depth, crowds, architecture, trophies, lighting, and life! (Only use modules compatible with the room/world — e.g. NEVER put hospital_medical_bay inside office_boardroom_3d or luxury_showroom_vitrine for storefront/car scenes!)`,
+    `   - Optional "skyMood": ${Array.from(VALID_SKY_MOODS).join(' | ')} (CRITICAL: indoor windows automatically match skyMood! Use "dawn"/"bright_day" for morning scenes — NEVER leave a moon/stars outside at 7:00 AM!)`,
     `   - Optional "bgCustomKeys": ["<customBlueprintKey>"] to spawn bespoke AI-sculpted background scenery (z = -3.5) behind actors!`,
-    `5. TRUE FILM CAMERA DIRECTOR (${cat.cameraMoves.length} moves + 5 portals + UNRESTRICTED CUSTOM COORDINATES):`,
+    `5. TRUE FILM CAMERA DIRECTOR (${cat.cameraMoves.length} moves + MULTI-BEAT camera.beats + 5 portals + UNRESTRICTED CUSTOM COORDINATES):`,
     `   - Moves: ${cat.cameraMoves.join(' | ')}`,
+    `   - MULTI-BEAT INTRA-SCENE CHOREOGRAPHY (VERY IMPORTANT!): Keep every scene alive! Provide "camera": { "beats": [{ "startPct": 0.0, "target": "stage|actor:<castId>|prop:<id>", "shot": "wide|medium|closeup|prop_closeup|low_hero", "shake": false }] } AND per-actor "actionBeats": [{ "startPct": 0.35, "pose": "drop_item|adjust_glasses|show_phone|tap_phone|answer_phone|admire_window|gasp_cover_mouth|...", "expression": "shocked|happy|curious|worried", "heldItem": "cup|phone|none", "phoneText": "...", "phoneTheme": "bank_deposit|security_alert|incoming_call|message|app_refresh|generic" }] so every clause inside a scene triggers visible movement & camera framing shifts!`,
+    `   - TRIGGERABLE PROP PHYSICS: "animAction": "none|open_lid|slide_out|door_open|trot_in|drop_fall|phone_ring|refresh_pulse|drive_pass", with "triggerAtPct": 0.0-0.95 and optional "appearAtPct": 0.0-0.90.`,
     `   - Portals: ${cat.portalTransitions.join(' | ')}`,
     `   - Bespoke Camera: "camera": { "move": "...", "customStartPos": [x,y,z], "customEndPos": [x,y,z], "customLookAt": [x,y,z], "customEndLookAt": [x,y,z], "fov": 24-90, "zoomMultiplier": 0.35-2.5, "offsetX": x, "offsetY": y, "lookOffsetY": y, "shakeAtSec": s, "shakeIntensity": 0.3-2.0, "overrideLocks": true }`,
     `6. PROCEDURAL STEREO CINEMA SCORE + SIDECHAIN DUCKING + 13 STEREO SFX:`,
@@ -3167,6 +3599,7 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, lang = 'en'
     `8. Floating tabletop prop hovering in mid-air without a real table/desk/bench/counter underneath, OR duplicate prop floating near an actor who already holds the matching heldItem.`,
     `9. Unmotivated random cast-swapping (inventing unrelated new protagonists across scenes instead of reusing one consistent hero unless narration introduces a distinct role).`,
     `10. EMPTY / FLAT / SPARSE BACKGROUND (CRITICAL!): Any scene whose mid/far background behind the character looks bare, empty grey/black void, flat single-color wall, or missing scenario-appropriate depth (e.g. empty stadium without bleachers/crowd/lights, bare mansion without chandelier/columns/trophies, empty street without houses/lamps). FIX IT by patching 2-4 "setDressing" modules + "skyMood" + "bgCustomKeys"!`,
+    `11. TIME-OF-DAY / STALE PHONE / INCOMPATIBLE SET / STATIC POSE MISMATCH (CRITICAL!): Morning/day scenes showing night moon/stars outside indoor windows (fix "skyMood": "dawn"/"bright_day"); phone screens showing wrong/stale "+$5,000,000" text during warnings/calls/unrelated topics (fix "label"/"subtitle"/"phoneTheme"); incompatible background modules (e.g. hospital bay inside office, stage spotlights inside bedroom); duplicate beds/tables; OR static frozen characters failing to perform narrated verbs (e.g. dropping cup, adjusting glasses, tapping/showing phone). FIX with "skyMood", "setDressing", "actionBeats", "camera.beats", and "animAction"!`,
     `NOTE: 0-actor showcase shots (actors: []) highlighting an artifact/world and 3/4 profile acting (characters facing each other or props instead of the camera) are INTENTIONAL cinematic storytelling — DO NOT penalize them!`,
     ``,
     buildEngineCapabilityManual({ catalogSummary }),
@@ -3705,16 +4138,32 @@ async function renderWorld3DFilm({
           });
         }
         const entries = plan.scenes.map((s) => ({ sceneIndex: s.index, path: path.join(qaDir, `scene_${s.index}.png`) }));
-        const audit = await auditWorld3DKeyframesWithVision({
-          plan,
-          timedScenes,
-          keyframeEntries: entries,
-          topic,
-          lang: effLang,
-          minScore: minQaScore,
-          apiKey: effDirectorKey,
-          apiKeys: effDirectorKeys
-        });
+        let audit;
+        try {
+          audit = await auditWorld3DKeyframesWithVision({
+            plan,
+            timedScenes,
+            keyframeEntries: entries,
+            topic,
+            lang: effLang,
+            minScore: minQaScore,
+            apiKey: effDirectorKey,
+            apiKeys: effDirectorKeys
+          });
+        } catch (firstQaErr) {
+          console.warn(`[world-3d] Stage A Vision QA geçici hata (${String(firstQaErr && firstQaErr.message || firstQaErr).slice(0, 90)}) → 2.5s sonra tekrar deneniyor...`);
+          await new Promise((res) => setTimeout(res, 2500));
+          audit = await auditWorld3DKeyframesWithVision({
+            plan,
+            timedScenes,
+            keyframeEntries: entries,
+            topic,
+            lang: effLang,
+            minScore: minQaScore,
+            apiKey: effDirectorKey,
+            apiKeys: effDirectorKeys
+          });
+        }
         if (isRubberStampQaVerdict(audit, audit.model, { round: r, hadDeterministicRepairs })) {
           console.warn(`[world-3d] ⚠️ Rubber-stamp Stage A onayı reddedildi (${audit.model} · ${audit.overallScore}/10, yama yok) — Stage B MP4 denetimi zorlanıyor.`);
           audit.approved = false;
@@ -3737,7 +4186,9 @@ async function renderWorld3DFilm({
         scenesToRender = revisedIndices;
         console.log(`[world-3d] Stage A yaması uygulandı & comp.props senkronlandı → yeniden render: [${scenesToRender.join(', ')}]`);
       } catch (qaErr) {
-        console.warn(`[world-3d] QA Stage A atlandı (${String(qaErr && qaErr.message || qaErr).slice(0, 120)}) — Katman 1+2 planı kullanılıyor.`);
+        const msg = String(qaErr && qaErr.message || qaErr).slice(0, 180);
+        qaHistory.push({ stage: 'pre_keyframes', round: r, error: msg, overallScore: 0, approved: false });
+        console.warn(`[world-3d] QA Stage A atlandı (${msg.slice(0, 120)}) — Katman 1+2 planı kullanılıyor.`);
         break;
       }
     }
@@ -3894,8 +4345,11 @@ module.exports = {
   PROP_FOOTPRINTS_3D,
   STAMP_FLOATING_PROP_IDS,
   SET_DRESSING_MODULES,
+  WORLD_COMPATIBLE_SET_DRESSING,
   VALID_SKY_MOODS,
   pickAutoSetDressing,
+  derivePhoneScreenSpec,
+  synthesizeSceneBeats3D,
   sanitizeTopBanner,
   syncCompProps,
   computeStoryRotationY,
