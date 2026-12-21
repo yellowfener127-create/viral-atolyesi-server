@@ -3,12 +3,10 @@
 /**
  * 3D Viral Poster Kapak Motoru & Videonun Başına 0.167s Görünmez Kapak Gömücü.
  *
- * - Her video için ayrı .cover.jpg indirmek yerine, videonun gerçek 3D karakteri,
- *   senaryo objeleri ve dünyasıyla 8 farklı poster düzeninden biri seçilip üretilir.
- * - Kapak görseli MP4'ün ilk 0.167s (30fps'te 5 kare) bölümüne sessiz ses payıyla gömülür;
- *   böylece izleyici fark etmezken tüm platformlarda t = 0.10s (3. kare) kapak olur.
- * - Yayın anında Instagram `thumb_offset: 100`, Facebook ve YouTube ise MP4'ün 0.1s
- *   karesinden bellek içi JPEG çıkarımı kullanır (ayrı .cover.jpg dosyası gerekmez).
+ * - 12 tamamen farklı dev-kafa / makro / derinlikli poster düzeni + 14 canlı palet + 6 çılgın 3D mimik.
+ * - Son 6 videonun düzeni, son 6 videonun paleti ve son 3 videonun mimiği tekrar kullanılmaz.
+ * - Kelimeler ASLA ortadan kesilmez; gereksiz giriş dolguları elenip vurucu 2-4 kelime seçilir.
+ * - Ücretsiz ($0) Gemini anahtarı varsa otomatik vurucu başlık/mimik/obje seçer, yoksa zengin yerel kurallar devreye girer.
  */
 
 const fs = require('fs');
@@ -19,9 +17,9 @@ const artDirector = require('./art-director');
 const remotionRenderer = require('./remotion-renderer');
 
 let world3dDirector = null;
-try {
-  world3dDirector = require('./world3d-director');
-} catch {}
+try { world3dDirector = require('./world3d-director'); } catch {}
+let docKeys = null;
+try { docKeys = require('./documentary-keys'); } catch {}
 
 const COVER_FLASH_SEC = 0.167;
 const PLATFORM_COVER_OFFSET_SEC = 0.1;
@@ -34,14 +32,18 @@ const GRID_SAFE_SQUARE = Object.freeze({
 });
 
 const COVER_LAYOUT_IDS = Object.freeze([
-  'top_left_reaction_right',
-  'bottom_banner_hero_center',
-  'diagonal_secret_split',
-  'upper_center_arcade_pop',
-  'mid_ribbon_closeup_left',
-  'spotlight_peek_bottom_left',
-  'polaroid_evidence_burst',
-  'comic_callout_right'
+  'giant_head_corner_peek',
+  'macro_face_left_word_right',
+  'magazine_behind_head',
+  'giant_object_tiny_peek',
+  'split_vs_shock',
+  'side_edge_peek_right',
+  'arcade_pop_big_head',
+  'breaking_tabloid_flash',
+  'spotlight_beam_peek',
+  'duo_drama_closeup',
+  'bottom_look_up_wow',
+  'comic_sash_collage'
 ]);
 
 const COVER_PALETTE_IDS = Object.freeze([
@@ -54,7 +56,20 @@ const COVER_PALETTE_IDS = Object.freeze([
   'fiery_orange_dark',
   'ocean_teal_gold',
   'bubblegum_sky',
-  'electric_magenta_cyan'
+  'electric_magenta_cyan',
+  'toxic_mint_slate',
+  'retro_comic_red_cyan',
+  'golden_cinema_noir',
+  'sunny_peach_indigo'
+]);
+
+const COVER_MIMIC_IDS = Object.freeze([
+  'jaw_drop_shock',
+  'mind_blown',
+  'suspicious_rock',
+  'crazy_excited',
+  'panicked_sweat',
+  'sly_secret'
 ]);
 
 const VALID_COVER_PROP_IDS = new Set([
@@ -127,23 +142,22 @@ const GENERIC_BG_PROP_IDS = new Set([
   'wooden_doorway_3d',
   'dining_table_set_3d',
   'defense_brick_wall',
-  'grocery_shelf_coupons_3d',
   'green_check_stamp_3d',
   'red_cross_stamp_3d'
 ]);
 
 const VALID_EMOTIONS = new Set(['shocked', 'amazed', 'curious', 'confident', 'happy', 'worried', 'angry', 'neutral', 'excited']);
 const VALID_POSES = new Set([
+  'shock',
   'gasp_cover_mouth',
-  'amazed_raise',
-  'thinking_chin',
-  'point_side',
-  'point_prop',
-  'present_prop',
-  'hands_up',
+  'thinking',
+  'point_up',
+  'point_target',
+  'cheer',
+  'explain',
   'show_phone',
-  'neutral',
-  'confused'
+  'defensive',
+  'wave'
 ]);
 
 const COVER_CONCEPT_SCHEMA = Object.freeze({
@@ -152,6 +166,7 @@ const COVER_CONCEPT_SCHEMA = Object.freeze({
     headline: { type: 'STRING' },
     kicker: { type: 'STRING' },
     highlight_word_index: { type: 'NUMBER' },
+    cover_mimic: { type: 'STRING' },
     hero_emotion: { type: 'STRING' },
     hero_pose: { type: 'STRING' },
     featured_prop: { type: 'STRING' },
@@ -160,7 +175,7 @@ const COVER_CONCEPT_SCHEMA = Object.freeze({
     secondary_role_hint: { type: 'STRING' },
     layout_preference: { type: 'STRING' }
   },
-  required: ['headline', 'kicker', 'featured_prop']
+  required: ['headline', 'kicker', 'featured_prop', 'cover_mimic']
 });
 
 const TR_STOP_WORDS = new Set([
@@ -168,8 +183,9 @@ const TR_STOP_WORDS = new Set([
   'için', 'gibi', 'daha', 'çok', 'ama', 'fakat', 'ancak', 'ya', 'ne', 'nasıl',
   'neden', 'niye', 'olan', 'olarak', 'olsa', 'olsaydı', 'her', 'kadar', 'sonra',
   'önce', 'sana', 'seni', 'senin', 'ben', 'beni', 'onu', 'onun', 'bunu', 'kendi',
-  'sabah', 'akşam', 'gece', 'gün', 'biraz', 'olan', 'durumu', 'hakkında', 'şey',
-  'diye', 'ile', 'yok', 'var', 'işte', 'sanki', 'tüm', 'bütün', 'hiç', 'hep'
+  'sabah', 'akşam', 'gece', 'gün', 'biraz', 'durumu', 'hakkında', 'şey',
+  'diye', 'yok', 'var', 'işte', 'sanki', 'tüm', 'bütün', 'hiç', 'hep', 'düşün',
+  'hayal', 'keşfet', 'biliyormusun', 'bak'
 ]);
 
 const EN_STOP_WORDS = new Set([
@@ -179,7 +195,10 @@ const EN_STOP_WORDS = new Set([
   'about', 'into', 'over', 'after', 'before', 'every', 'all', 'out', 'off', 'one',
   'only', 'really', 'actually', 'ever', 'never', 'even', 'then', 'than', 'its',
   'their', 'his', 'her', 'our', 'they', 'them', 'did', 'does', 'doing', 'being',
-  'because', 'most', 'more', 'very', 'much', 'many', 'some', 'such', 'here', 'there'
+  'because', 'most', 'more', 'very', 'much', 'many', 'some', 'such', 'here', 'there',
+  'think', 'behold', 'imagine', 'discover', 'ultimate', 'suddenly', 'step', 'stand',
+  'page', 'tiny', 'without', 'holding', 'reaches', 'quiet', 'morning', 'tomorrow',
+  'street', 'neighborhood', 'vertical', 'flexible', 'identical', 'actually'
 ]);
 
 const BILLIONAIRE_DAD_CHAR = Object.freeze({
@@ -206,6 +225,16 @@ function upperCaseForLang(text, lang) {
   return lang === 'tr' ? s.toLocaleUpperCase('tr-TR') : s.toUpperCase();
 }
 
+function mapToRealPose(pose) {
+  const p = String(pose || '').trim().toLowerCase();
+  if (p === 'amazed_raise' || p === 'hands_up') return 'shock';
+  if (p === 'point_prop' || p === 'point_side') return 'point_target';
+  if (p === 'thinking_chin') return 'thinking';
+  if (p === 'present_prop') return 'explain';
+  if (VALID_POSES.has(p)) return p;
+  return 'shock';
+}
+
 function defaultHistoryPath(options) {
   return (options && options.historyFile) || path.join(__dirname, 'output', 'cover_history.json');
 }
@@ -213,7 +242,7 @@ function defaultHistoryPath(options) {
 function loadCoverHistory(file) {
   try {
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (raw && Array.isArray(raw.recent)) return raw.recent.slice(-24);
+    if (raw && Array.isArray(raw.recent)) return raw.recent.slice(-30);
   } catch {}
   return [];
 }
@@ -221,7 +250,7 @@ function loadCoverHistory(file) {
 function saveCoverHistory(file, recent) {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ recent: recent.slice(-24) }, null, 2), 'utf8');
+    fs.writeFileSync(file, JSON.stringify({ recent: recent.slice(-30) }, null, 2), 'utf8');
   } catch {}
 }
 
@@ -232,34 +261,72 @@ function hashSeed(input) {
 function pickDistinctCoverStyle(options = {}) {
   const histFile = defaultHistoryPath(options);
   const recent = options.ignoreHistory ? [] : loadCoverHistory(histFile);
-  const recentLayouts = new Set(recent.slice(-3).map((r) => r && r.layout_id).filter(Boolean));
-  const recentPalettes = new Set(recent.slice(-3).map((r) => r && r.palette_id).filter(Boolean));
+  const recentLayouts = new Set(recent.slice(-6).map((r) => r && r.layout_id).filter(Boolean));
+  const recentPalettes = new Set(recent.slice(-6).map((r) => r && r.palette_id).filter(Boolean));
+  const recentMimics = new Set(recent.slice(-3).map((r) => r && r.cover_mimic).filter(Boolean));
 
-  const digest = hashSeed(`${options.topic || ''}|${options.channel || ''}|${options.hostAccount || ''}|${options.seed || ''}`);
+  const entropy = options.seed != null
+    ? String(options.seed)
+    : `${Date.now()}|${crypto.randomBytes(4).toString('hex')}`;
+  const digest = hashSeed(`${options.topic || ''}|${options.channel || ''}|${options.hostAccount || ''}|${entropy}`);
+
   const prefLayout = String(options.preferredLayout || '').trim();
   let layoutPool = COVER_LAYOUT_IDS.filter((id) => !recentLayouts.has(id));
   if (!layoutPool.length) layoutPool = [...COVER_LAYOUT_IDS];
-  const layoutId = (prefLayout && COVER_LAYOUT_IDS.includes(prefLayout) && !recentLayouts.has(prefLayout))
+  const layoutId = (prefLayout && COVER_LAYOUT_IDS.includes(prefLayout))
     ? prefLayout
     : layoutPool[digest[0] % layoutPool.length];
 
   const prefPalette = String(options.preferredPalette || '').trim();
   let palettePool = COVER_PALETTE_IDS.filter((id) => !recentPalettes.has(id));
   if (!palettePool.length) palettePool = [...COVER_PALETTE_IDS];
-  const paletteId = (prefPalette && COVER_PALETTE_IDS.includes(prefPalette) && !recentPalettes.has(prefPalette))
+  const paletteId = (prefPalette && COVER_PALETTE_IDS.includes(prefPalette))
     ? prefPalette
     : palettePool[digest[1] % palettePool.length];
+
+  const prefMimic = String(options.preferredMimic || '').trim();
+  let mimicPool = COVER_MIMIC_IDS.filter((id) => !recentMimics.has(id));
+  if (!mimicPool.length) mimicPool = [...COVER_MIMIC_IDS];
+  const coverMimic = (prefMimic && COVER_MIMIC_IDS.includes(prefMimic))
+    ? prefMimic
+    : mimicPool[digest[2] % mimicPool.length];
 
   if (options.recordHistory !== false) {
     recent.push({
       layout_id: layoutId,
       palette_id: paletteId,
+      cover_mimic: coverMimic,
       topic: String(options.topic || '').slice(0, 60),
       at: new Date().toISOString()
     });
     saveCoverHistory(histFile, recent);
   }
-  return { layout_id: layoutId, palette_id: paletteId };
+  return { layout_id: layoutId, palette_id: paletteId, cover_mimic: coverMimic };
+}
+
+/**
+ * Kelimeleri ASLA ortadan bölmeden sığdırır ("THINK CHAMELEONS CHANG?!" hatası imkânsız).
+ */
+function fitWholeWordsHeadline(rawWords, lang, maxChars = 24, suffix = '?!') {
+  const words = (Array.isArray(rawWords) ? rawWords : String(rawWords || '').split(/\s+/))
+    .map((w) => String(w || '').replace(/^[?!.,:;"'()[\]{}]+|[?!.,:;"'()[\]{}]+$/g, '').trim())
+    .filter(Boolean);
+  if (!words.length) return lang === 'tr' ? 'BUNU GÖRMELİSİN?!' : 'WAIT… REALLY?!';
+
+  const chosen = [];
+  let len = 0;
+  for (let i = 0; i < words.length && chosen.length < 4; i++) {
+    const up = upperCaseForLang(words[i], lang);
+    const addLen = chosen.length ? up.length + 1 : up.length;
+    if (chosen.length >= 2 && (len + addLen + suffix.length) > maxChars) break;
+    if (chosen.length >= 1 && (len + addLen + suffix.length) > maxChars + 2) break;
+    chosen.push(up);
+    len += addLen;
+  }
+  let out = chosen.join(' ').trim();
+  if (!out) out = upperCaseForLang(words[0], lang);
+  if (!/[?!]$/.test(out)) out += suffix;
+  return out;
 }
 
 function extractVisualsFromWorld3DPlan(plan, combinedText) {
@@ -323,9 +390,8 @@ function extractVisualsFromWorld3DPlan(plan, combinedText) {
     .sort((a, b) => b[1] - a[1])
     .map(([id]) => id);
 
-  // Use secondary character from plan only if the story actually features another person prominently
   const hasMultiPerson = scenes.some((s) => Array.isArray(s && s.actors) && s.actors.length >= 2)
-    || /\b(dad|father|mom|mother|friend|boss|billionaire|bodyguard|baba|anne|kanka|patron|oğul)\b/i.test(combinedText || '');
+    || /\b(dad|father|mom|mother|friend|boss|billionaire|bodyguard|coworker|colleague|baba|anne|kanka|patron|oğul)\b/i.test(combinedText || '');
 
   return {
     hostAccount,
@@ -358,15 +424,15 @@ function buildRoleCharacter(roleHint) {
       shoeColor: '#F8FAFC'
     };
   }
-  if (/boss|banker|suit|bodyguard|patron|bankacı|koruma/.test(hint)) {
+  if (/coworker|colleague|boss|banker|suit|bodyguard|patron|bankacı|koruma/.test(hint)) {
     return {
       ageRole: 'adult',
       skinColor: '#E5B89B',
       hairStyle: 'short',
       hairColor: '#0F172A',
-      glasses: 'sunglasses',
+      glasses: /coworker|colleague/.test(hint) ? 'square' : 'sunglasses',
       outfit: 'suit',
-      topColor: '#0F172A',
+      topColor: '#1E293B',
       innerColor: '#F8FAFC',
       bottomColor: '#0F172A',
       shoeColor: '#111827'
@@ -388,7 +454,6 @@ function buildRoleCharacter(roleHint) {
 function buildFallbackPhoneSpec(topic, lang) {
   const isTr = lang === 'tr';
   const t = String(topic || '');
-  // Check windfall/deposit BEFORE generic "uyarısı" security check so $5M never shows "Şüpheli işlem"!
   if (/5\s*(million|milyon)|\$5/i.test(t)) {
     return {
       theme: 'bank_deposit',
@@ -418,21 +483,14 @@ function buildDynamicHeadlineFromTopic(topic, lang) {
   const stops = isTr ? TR_STOP_WORDS : EN_STOP_WORDS;
   const cleaned = String(topic || '')
     .replace(/[#@]\S+/g, ' ')
+    .replace(/\b(did you know|what if you|think about|behold the|you step out|you stand at|one quiet evening)\b/gi, ' ')
     .replace(/[?!.,:;"'()[\]{}—–\-_/]+/g, ' ')
     .trim();
   const tokens = cleaned
     .split(/\s+/)
-    .filter((w) => w.length >= 2)
+    .filter((w) => w.length >= 3)
     .filter((w) => !stops.has(isTr ? w.toLocaleLowerCase('tr-TR') : w.toLowerCase()));
-  const picked = tokens.slice(0, 3);
-  if (picked.length >= 2) {
-    const joined = upperCaseForLang(picked.join(' '), lang).slice(0, 24).trim();
-    return joined.endsWith('?') || joined.endsWith('!') ? joined : `${joined}?!`;
-  }
-  if (picked.length === 1) {
-    return isTr ? `${upperCaseForLang(picked[0], lang)} SIRRI?!` : `WAIT… ${upperCaseForLang(picked[0], lang)}?!`;
-  }
-  return isTr ? 'BUNU GÖRMELİSİN?!' : 'WAIT… REALLY?!';
+  return fitWholeWordsHeadline(tokens.slice(0, 3), lang, 24, '?!');
 }
 
 function buildLocalCoverConcept(opts) {
@@ -450,26 +508,29 @@ function buildLocalCoverConcept(opts) {
     : 'lightbulb_glow';
   const guessedWorld = (world3dDirector && typeof world3dDirector.guessWorld3DFromText === 'function')
     ? world3dDirector.guessWorld3DFromText(combined, options.nicheId || options.channel || '')
-    : 'office_boardroom_3d';
+    : 'modern_studio_3d';
 
   let headline = '';
   let kicker = isTr ? 'ŞAŞIRTICI' : 'WAIT WHAT?!';
   let featuredProp = (planVis && planVis.rankedProps[0]) || (VALID_COVER_PROP_IDS.has(guessedProp) ? guessedProp : 'lightbulb_glow');
-  let secondaryProp = (planVis && planVis.rankedProps[1]) || 'spark_gear';
+  let secondaryProp = (planVis && planVis.rankedProps[1]) || 'lightbulb_glow';
   if (!VALID_COVER_PROP_IDS.has(secondaryProp) || GENERIC_BG_PROP_IDS.has(secondaryProp)) secondaryProp = '';
-  let worldId = (planVis && planVis.worldId) || guessedWorld || 'dining_room_3d';
+  let worldId = (planVis && planVis.worldId) || guessedWorld || 'modern_studio_3d';
   let skyMood = (planVis && planVis.skyMood) || 'golden_sunset';
   let heroEmotion = 'shocked';
-  let heroPose = 'gasp_cover_mouth';
+  let heroPose = 'shock';
+  let preferredMimic = options.preferredMimic || '';
+  let preferredLayout = options.preferredLayout || '';
   let heroSpecies = (planVis && planVis.heroChar && planVis.heroChar.species) || 'human';
   let secondaryChar = (planVis && planVis.secondaryChar) || null;
   let secondaryEmotion = 'confident';
-  let secondaryPose = 'present_prop';
+  let secondaryPose = 'explain';
   let phoneSpec = (planVis && planVis.phoneSpec) || null;
 
-  // 1) Billionaire dad / hidden family fortune (TR & EN)
   const isBillionaire = /(milyarder|billionaire|servet|fortune|ten[- ]figure|ultra[- ]?rich|zengin\s+olduğu|secretly\s+rich)/i.test(low);
   const isDad = /(?:^|[^a-zçğıöşü])(baba|babası|baban|babanın|dad|father)(?:$|[^a-zçğıöşü])/i.test(low);
+
+  // 1) Billionaire dad / hidden family wealth
   if (isBillionaire && isDad) {
     headline = isTr ? '20 YIL SAKLADI?!' : 'HID IT 20 YEARS?!';
     kicker = isTr ? 'GİZLİ MİLYARDER' : 'SECRET BILLIONAIRE';
@@ -477,13 +538,11 @@ function buildLocalCoverConcept(opts) {
     secondaryProp = 'cash_stack_3d';
     worldId = 'dining_room_3d';
     skyMood = 'golden_sunset';
-    heroEmotion = 'shocked';
     heroPose = 'gasp_cover_mouth';
+    preferredMimic = preferredMimic || 'jaw_drop_shock';
     secondaryChar = secondaryChar || Object.assign({}, BILLIONAIRE_DAD_CHAR);
-    secondaryEmotion = 'confident';
-    secondaryPose = 'present_prop';
   }
-  // 2) Sudden $5M / bank windfall alert (must run before generic honey/money rules!)
+  // 2) Sudden $5M / bank windfall alert
   else if (/5\s*(milyon|million)|\$5[,0-9]*|banka\s+hesab|bank\s+account|yatakta\s+telefon/i.test(low)) {
     headline = isTr ? 'HESAPTA 5 MİLYON $?!' : '$5 MILLION AT 7 AM?!';
     kicker = isTr ? 'BANKA ŞOKU' : '7:00 AM ALERT';
@@ -491,11 +550,68 @@ function buildLocalCoverConcept(opts) {
     secondaryProp = 'cash_stack_3d';
     worldId = 'bedroom_night_3d';
     skyMood = 'dawn_sunrise';
-    heroEmotion = 'shocked';
-    heroPose = 'hands_up';
+    heroPose = 'shock';
+    preferredMimic = preferredMimic || 'panicked_sweat';
     phoneSpec = phoneSpec || buildFallbackPhoneSpec(topic, lang);
   }
-  // 3) Born as an alien / UFO / planet
+  // 3) Chameleon / camouflage myth
+  else if (/chameleon|bukalemun|camouflage|kamuflaj/i.test(low)) {
+    headline = isTr ? 'BUKALEMUN YALANI?!' : 'CHAMELEON LIE?!';
+    kicker = isTr ? 'BÜYÜK EFSANE' : 'MYTH BUSTED';
+    featuredProp = 'magnifying_glass_3d';
+    secondaryProp = 'lightbulb_glow';
+    worldId = 'forest_meadow_3d';
+    skyMood = 'clear_daylight';
+    preferredMimic = preferredMimic || 'mind_blown';
+  }
+  // 4) Octopus / tentacles / marine biology
+  else if (/octopus|ahtapot|tentacle|dokunaç/i.test(low)) {
+    headline = isTr ? 'AHTAPOTUN 9 BEYNİ?!' : '9 BRAINS INSIDE?!';
+    kicker = isTr ? 'DOĞA SIRRI' : 'OCEAN FACT';
+    featuredProp = 'glowing_brain';
+    secondaryProp = 'whale_3d';
+    worldId = 'ocean_abyss_3d';
+    skyMood = 'clear_daylight';
+    preferredMimic = preferredMimic || 'mind_blown';
+  }
+  // 5) Keyboard tiny bumps (F & J keys)
+  else if (/keyboard|klavye|tiny\s+bumps|fingers.*snap|tuş.*çıkıntı/i.test(low)) {
+    headline = isTr ? 'KLAVYEDEKİ GİZLİ İZ!' : 'SECRET KEY BUMPS!';
+    kicker = isTr ? 'GERÇEK AMAÇ' : 'HIDDEN REASON';
+    featuredProp = 'magnifying_glass_3d';
+    secondaryProp = 'lightbulb_glow';
+    worldId = 'historic_workshop_3d';
+    preferredMimic = preferredMimic || 'sly_secret';
+  }
+  // 6) Notebook vertical red margin line
+  else if (/red\s+line|notebook|margin|defter|kırmızı\s+çizgi/i.test(low)) {
+    headline = isTr ? 'KIRMIZI ÇİZGİ SIRRI!' : 'WHY THAT RED LINE?!';
+    kicker = isTr ? 'ASLINDA NEDEN?' : 'REAL ORIGIN';
+    featuredProp = 'patent_scroll_3d';
+    secondaryProp = 'magnifying_glass_3d';
+    worldId = 'historic_workshop_3d';
+    preferredMimic = preferredMimic || 'suspicious_rock';
+  }
+  // 7) Coworker / office / boss / meeting / persuasion
+  else if (/coworker|colleague|office|boss|meeting|iş arkadaşı|ofis|patron|toplantı/i.test(low)) {
+    headline = isTr ? 'OFİS ZİHİN TUZAĞI!' : 'OFFICE MIND TRAP!';
+    kicker = isTr ? 'PSİKOLOJİ' : 'MIND HACK';
+    featuredProp = 'speech_bubble_3d';
+    secondaryProp = 'coffee_cup_steam';
+    worldId = 'office_boardroom_3d';
+    secondaryChar = secondaryChar || buildRoleCharacter('coworker');
+    preferredMimic = preferredMimic || 'suspicious_rock';
+  }
+  // 8) Grocery store / shelf / price / jar
+  else if (/grocery|supermarket|shelf|identical\s+jar|price|coupon|market|raf|etiket|indirim/i.test(low)) {
+    headline = isTr ? 'MARKET TUZAĞI?!' : 'STORE PRICE TRAP!';
+    kicker = isTr ? 'DİKKAT ET' : 'BRAIN TRICK';
+    featuredProp = 'grocery_shelf_coupons_3d';
+    secondaryProp = 'cash_stack_3d';
+    worldId = 'cafe_interior_3d';
+    preferredMimic = preferredMimic || 'sly_secret';
+  }
+  // 9) Born as an alien / UFO
   else if (/(?:^|[^a-zçğıöşü])(uzaylı|alien|ufo|ekstraterrestrial)(?:$|[^a-zçğıöşü])/i.test(low)) {
     headline = isTr ? 'UZAYLI DOĞSAYDIN?!' : 'BORN AS AN ALIEN?!';
     kicker = isTr ? 'YA ÖYLE OLSAYDI?' : 'WHAT IF?';
@@ -504,21 +620,20 @@ function buildLocalCoverConcept(opts) {
     worldId = 'space_cosmos_3d';
     skyMood = 'starlight_cosmos';
     heroSpecies = 'alien';
-    heroEmotion = 'amazed';
-    heroPose = 'amazed_raise';
+    preferredMimic = preferredMimic || 'crazy_excited';
   }
-  // 4) Football / soccer prodigy
-  else if (/(?:^|[^a-zçğıöşü])(futbol|futbolcu|football|soccer|stadyum|stadium)(?:$|[^a-zçğıöşü])/i.test(low)) {
+  // 10) Football / soccer prodigy
+  else if (/(?:^|[^a-zçğıöşü])(futbol|futbolcu|football|soccer|stadyum|stadium|take the ball)(?:$|[^a-zçğıöşü])/i.test(low)) {
     headline = isTr ? 'DOĞUŞTAN YILDIZ?!' : 'BORN A PRODIGY?!';
     kicker = isTr ? 'SAHA ŞOKU' : 'PRODIGY MODE';
     featuredProp = 'football_ball_3d';
     secondaryProp = 'trophy_gold_3d';
     worldId = 'football_stadium_3d';
     skyMood = 'clear_daylight';
-    heroEmotion = 'excited';
-    heroPose = 'hands_up';
+    heroPose = 'cheer';
+    preferredMimic = preferredMimic || 'crazy_excited';
   }
-  // 5) Viking / horns / opera myth
+  // 11) Viking / horned helmet myth
   else if (/(?:^|[^a-zçğıöşü])(viking|vikings|boynuz|horned|miğfer)(?:$|[^a-zçğıöşü])/i.test(low)) {
     headline = isTr ? 'VİKİNG YALANI?!' : 'VIKING HORNS FAKE?!';
     kicker = isTr ? 'BÜYÜK EFSANE' : 'MYTH BUSTED';
@@ -526,21 +641,19 @@ function buildLocalCoverConcept(opts) {
     secondaryProp = 'shield_metallic';
     worldId = 'ancient_arena_3d';
     skyMood = 'dramatic_storm';
-    heroEmotion = 'shocked';
-    heroPose = 'point_prop';
+    preferredMimic = preferredMimic || 'jaw_drop_shock';
   }
-  // 6) Great Wall of China
+  // 12) Great Wall of China
   else if (/çin\s*seddi|great\s*wall/i.test(low)) {
-    headline = isTr ? 'UZAYDAN GÖRÜNMÜYOR!' : 'NOT VISIBLE IN SPACE!';
+    headline = isTr ? 'UZAYDAN GÖRÜNMÜYOR!' : 'INVISIBLE IN SPACE!';
     kicker = isTr ? 'GERÇEK NE?' : 'MYTH BUSTED';
     featuredProp = 'great_wall_section_3d';
     secondaryProp = 'earth_globe_3d';
     worldId = 'space_cosmos_3d';
     skyMood = 'starlight_cosmos';
-    heroEmotion = 'amazed';
-    heroPose = 'point_side';
+    preferredMimic = preferredMimic || 'mind_blown';
   }
-  // 7) Lightning strikes twice
+  // 13) Lightning strikes twice
   else if (/(?:^|[^a-zçğıöşü])(yıldırım|şimşek|lightning|thunder)(?:$|[^a-zçğıöşü])/i.test(low)) {
     headline = isTr ? 'AYNI YERE 2 KEZ?!' : 'STRIKES TWICE?!';
     kicker = isTr ? 'BİLİM GERÇEĞİ' : 'REAL PHYSICS';
@@ -548,10 +661,9 @@ function buildLocalCoverConcept(opts) {
     secondaryProp = 'red_alarm_siren_3d';
     worldId = 'stormy_skyline_3d';
     skyMood = 'dramatic_storm';
-    heroEmotion = 'shocked';
-    heroPose = 'hands_up';
+    preferredMimic = preferredMimic || 'panicked_sweat';
   }
-  // 8) Superhero / Spider-Man / superpowers
+  // 14) Superhero / Spider-Man / superpowers
   else if (/örümcek\s*adam|spider[- ]?man|süper\s*kahraman|superhero|superpower/i.test(low)) {
     headline = isTr ? 'SÜPER GÜÇLE UYANSAN!' : 'WOKE UP SUPER?!';
     kicker = isTr ? 'YA ÖYLE OLSAYDI?' : 'WHAT IF?';
@@ -559,10 +671,9 @@ function buildLocalCoverConcept(opts) {
     secondaryProp = 'lightning_rod_tower';
     worldId = 'stormy_skyline_3d';
     skyMood = 'golden_sunset';
-    heroEmotion = 'amazed';
-    heroPose = 'amazed_raise';
+    preferredMimic = preferredMimic || 'crazy_excited';
   }
-  // 9) Goldfish memory / whale / animal facts
+  // 15) Goldfish memory / whale facts
   else if (/(?:^|[^a-zçğıöşü])(japon balığı|goldfish|balina|whale)(?:$|[^a-zçğıöşü])/i.test(low)) {
     const isWhale = /balina|whale/i.test(low);
     headline = isWhale
@@ -573,10 +684,9 @@ function buildLocalCoverConcept(opts) {
     secondaryProp = 'magnifying_glass_3d';
     worldId = 'ocean_abyss_3d';
     skyMood = 'clear_daylight';
-    heroEmotion = 'amazed';
-    heroPose = 'point_prop';
+    preferredMimic = preferredMimic || 'jaw_drop_shock';
   }
-  // 10) Mind / brain / no-lie / can't-say-no / persuasion / psychology
+  // 16) Mind / brain / no-lie / can't-say-no / psychology
   else if (/(?:^|[^a-zçğıöşü])(yalan|lie|hayır|say no|zihin|düşünce|beyin|brain|mind|psikoloji|psychology|algı|illusion|ikna|persuasion)(?:$|[^a-zçğıöşü])/i.test(low)) {
     if (/yalan|lie/i.test(low)) {
       headline = isTr ? 'YALAN SÖYLEYEMESEN!' : "CAN'T TELL A LIE?!";
@@ -594,28 +704,25 @@ function buildLocalCoverConcept(opts) {
       featuredProp = 'glowing_brain';
       secondaryProp = 'magnifying_glass_3d';
     }
-    heroEmotion = 'shocked';
-    heroPose = 'thinking_chin';
+    preferredMimic = preferredMimic || 'mind_blown';
   }
-  // 11) Cold water dive reflex
+  // 17) Cold water dive reflex
   else if (/(?:^|[^a-zçğıöşü])(cold|ice|icy|splash|dive reflex|soğuk|buz)(?:$|[^a-zçğıöşü])/i.test(low)) {
     headline = isTr ? 'SOĞUK SU HİLESİ?!' : 'COLD WATER HACK?!';
     kicker = isTr ? 'VÜCUT SIRRI' : 'BODY HACK';
     featuredProp = 'heart_pulsing_3d';
     secondaryProp = 'clock_floating';
-    heroEmotion = 'amazed';
-    heroPose = 'amazed_raise';
+    preferredMimic = preferredMimic || 'jaw_drop_shock';
   }
-  // 12) Honey — FIXED strict word boundaries so "uyarısı" NEVER matches "arı"!
+  // 18) Honey — strict word boundaries
   else if (/\b(honey|bee|bees|beehive|honeycomb)\b|(?:^|[^a-zçğıöşü])(bal|balı|arı|arılar|petek)(?:$|[^a-zçğıöşü])/i.test(low)) {
     headline = isTr ? '3000 YILLIK BAL?!' : '3,000-YEAR HONEY?!';
     kicker = isTr ? 'GERÇEK BİLGİ' : 'REAL FACT';
     featuredProp = 'hourglass_3d';
     secondaryProp = 'gold_coin_stack_3d';
-    heroEmotion = 'curious';
-    heroPose = 'thinking_chin';
+    preferredMimic = preferredMimic || 'suspicious_rock';
   }
-  // 13) Sleep / dream
+  // 19) Sleep / dream
   else if (/(?:^|[^a-zçğıöşü])(sleep|dream|uyku|rüya)(?:$|[^a-zçğıöşü])/i.test(low)) {
     headline = isTr ? 'UYKUDA NE OLUYOR?!' : 'BRAIN NIGHT SHIFT?!';
     kicker = isTr ? 'GECE SIRRI' : 'SLEEP FACT';
@@ -623,19 +730,26 @@ function buildLocalCoverConcept(opts) {
     secondaryProp = 'glowing_brain';
     worldId = 'bedroom_night_3d';
     skyMood = 'midnight_stars';
-    heroEmotion = 'curious';
-    heroPose = 'thinking_chin';
+    preferredMimic = preferredMimic || 'sly_secret';
   }
-  // 14) Heart / pulse / music
+  // 20) Heart / pulse / music
   else if (/(?:^|[^a-zçğıöşü])(heart|pulse|nabız|kalp|kalbi|kalbin|kalbini)(?:$|[^a-zçğıöşü])/i.test(low)) {
     headline = isTr ? 'KALBİNİ YÖNETİYOR?!' : 'HACKS YOUR HEART?!';
     kicker = isTr ? 'İNANILMAZ' : 'NO WAY?!';
     featuredProp = 'heart_pulsing_3d';
     secondaryProp = 'battery_charging_3d';
-    heroEmotion = 'amazed';
-    heroPose = 'amazed_raise';
+    preferredMimic = preferredMimic || 'crazy_excited';
   }
-  // 15) Universal dynamic scenario fallback for ANY unseen topic
+  // 21) Coffee / caffeine / espresso
+  else if (/coffee|caffeine|espresso|kahve|kafein/i.test(low)) {
+    headline = isTr ? 'KAHVE GERÇEĞİ?!' : 'COFFEE TRICK?!';
+    kicker = isTr ? 'BİLİM' : 'BRAIN FACT';
+    featuredProp = 'coffee_cup_steam';
+    secondaryProp = 'battery_charging_3d';
+    worldId = 'cafe_interior_3d';
+    preferredMimic = preferredMimic || 'crazy_excited';
+  }
+  // 22) Universal whole-word scenario fallback
   else {
     headline = buildDynamicHeadlineFromTopic(topic, lang);
     kicker = isTr ? 'BUNU BİLİYOR MUYDUN?' : 'WAIT WHAT?!';
@@ -657,11 +771,17 @@ function buildLocalCoverConcept(opts) {
     } else if (/zaman|saat|time|clock|yıl|century/i.test(low)) {
       featuredProp = 'hourglass_3d';
       secondaryProp = 'vintage_pocket_watch_3d';
+    } else if (/volkan|volcano|lav|lava/i.test(low)) {
+      featuredProp = 'volcano_3d';
+      secondaryProp = 'red_alarm_siren_3d';
+    } else if (/hastane|hospital|doktor|doctor/i.test(low)) {
+      featuredProp = 'hospital_monitor_3d';
+      secondaryProp = 'heart_pulsing_3d';
+      worldId = 'hospital_room_3d';
     }
     if (!VALID_COVER_PROP_IDS.has(featuredProp)) featuredProp = 'lightbulb_glow';
   }
 
-  // Prefer actual rich plan props if generic fallback didn't override them
   if (!featuredProp || !VALID_COVER_PROP_IDS.has(featuredProp)) {
     featuredProp = (planVis && planVis.rankedProps[0]) || 'lightbulb_glow';
   }
@@ -677,17 +797,20 @@ function buildLocalCoverConcept(opts) {
     channel: options.channel,
     hostAccount: (planVis && planVis.hostAccount) || options.hostAccount || options.channel,
     seed: options.seed,
-    preferredLayout: options.preferredLayout,
+    preferredLayout,
     preferredPalette: options.preferredPalette,
+    preferredMimic,
     historyFile: options.historyFile,
     ignoreHistory: options.ignoreHistory,
     recordHistory: options.recordHistory
   });
 
+  // Note: If duo_drama_closeup is chosen without a secondary char, it gracefully renders hero + giant prop closeup.
   return {
     lang,
     layout_id: styled.layout_id,
     palette_id: styled.palette_id,
+    cover_mimic: styled.cover_mimic,
     headline,
     kicker,
     highlight_word_index: -1,
@@ -697,79 +820,141 @@ function buildLocalCoverConcept(opts) {
     hero_character: (planVis && planVis.heroChar) || null,
     hero_species: heroSpecies,
     hero_emotion: heroEmotion,
-    hero_pose: heroPose,
+    hero_pose: mapToRealPose(heroPose),
     secondary_character: secondaryChar,
     secondary_emotion: secondaryEmotion,
-    secondary_pose: secondaryPose,
+    secondary_pose: mapToRealPose(secondaryPose),
     featured_prop: featuredProp,
     secondary_prop: secondaryProp,
     phone_spec: phoneSpec,
+    topic,
     source: 'local_cover_director_3d'
   };
+}
+
+function collectFreeGeminiKeys(options = {}) {
+  const seen = new Set();
+  const out = [];
+  const push = (k) => {
+    const clean = String(k || '').trim();
+    if (/^AIza[0-9A-Za-z_-]{20,120}$/.test(clean) && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  };
+  push(options.apiKey);
+  push(options.geminiApiKey);
+  if (docKeys && typeof docKeys.resolveDirectorGeminiKeys === 'function') {
+    try {
+      const list = docKeys.resolveDirectorGeminiKeys();
+      if (Array.isArray(list)) list.forEach(push);
+    } catch {}
+  }
+  String(process.env.GEMINI_API_KEYS || '').split(/[\s,;]+/).forEach(push);
+  push(process.env.GEMINI_API_KEY);
+  return out;
+}
+
+async function callFreeGeminiCoverJson(apiKey, prompt, schema) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.9,
+        maxOutputTokens: 320,
+        responseMimeType: 'application/json',
+        responseSchema: schema
+      }
+    }),
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+    ? data.candidates[0].content.parts.map((p) => p.text || '').join('').trim()
+    : '';
+  return text ? JSON.parse(text) : null;
 }
 
 async function generateCoverConcept(opts) {
   const options = opts || {};
   const fallback = buildLocalCoverConcept(options);
-  const apiKey = String(options.apiKey || options.geminiApiKey || '').trim();
-  const askJson = typeof options.askJson === 'function' ? options.askJson : null;
-  if (!apiKey || !askJson) return fallback;
+  const injectedAsk = typeof options.askJson === 'function' ? options.askJson : null;
+  const candidateKeys = injectedAsk
+    ? [String(options.apiKey || options.geminiApiKey || 'injected').trim()]
+    : (options.allowAutoGemini !== false ? collectFreeGeminiKeys(options) : []);
+  if (!candidateKeys.length) return fallback;
 
   const isTr = fallback.lang === 'tr';
   const prompt = [
     'Sen dünyanın en iyi YouTube Shorts / Instagram Reels / TikTok 3D kapak (thumbnail) sanat yönetmenisin.',
-    `Dil: ${isTr ? 'TÜRKÇE (%100 Türkçe yaz, harika tıklatan vurucu cümle)' : 'ENGLISH (100% English only, punchy click-magnet hook)'}`,
+    `Dil: ${isTr ? 'TÜRKÇE (%100 Türkçe yaz, merak uyandıran vurucu cümle)' : 'ENGLISH (100% English only, ultra-clickable short hook)'}`,
     `Konu: ${options.topic || ''}`,
     'GÖREV:',
-    '- Telefon ekranında küçük önizlemede bile insanları ve gençleri/çocukları anında tıklatacak, merak uyandıran ama karmaşık olmayan bir 3D kapak konsepti üret.',
-    '- headline: 2-4 kısa, vurucu, büyük harfli kelime (max 24 karakter). Örn. "20 YIL SAKLADI?!", "SECRET BILLIONAIRE DAD?!", "HESAPTA 5 MİLYON $?!".',
-    '- kicker: 1-2 kelimelik üst/alt kısa etiket (max 16 karakter).',
-    '- highlight_word_index: Vurgulanacak en güçlü kelimenin 0-bazlı sırası.',
+    '- Telefon ekranında küçük önizlemede bile anında tıklatacak, HER VİDEODA BİRBİRİNDEN FARKLI, vurucu ve merak uyandıran bir kapak fikri üret.',
+    '- headline: ASLA kelime ortadan kesilmesin! 2-4 kısa, tam, büyük harfli vurucu kelime (max 24 karakter). Örn: "20 YIL SAKLADI?!", "9 BRAINS INSIDE?!", "CHAMELEON LIE?!", "HESAPTA 5 MİLYON $?!".',
+    '- kicker: 1-2 kelimelik kısa etiket (max 16 karakter).',
+    '- highlight_word_index: En güçlü kelimenin 0-bazlı sırası.',
+    `- cover_mimic: Karakterin dev yüz ifadesi; sadece şunlardan biri: ${COVER_MIMIC_IDS.join(', ')}`,
     '- hero_emotion: shocked, amazed, curious, confident, excited, worried.',
-    '- hero_pose: gasp_cover_mouth, amazed_raise, thinking_chin, point_prop, hands_up, show_phone.',
+    `- hero_pose: ${[...VALID_POSES].join(', ')}`,
     `- featured_prop & secondary_prop sadece şu 3D ID listesinden: ${[...VALID_COVER_PROP_IDS].join(', ')}`,
-    '- wants_secondary_character: Hikâyede baba, anne, arkadaş, patron, koruma gibi 2. önemli bir karakter varsa true yap ve secondary_role_hint ile kısaca belirt (dad/mom/boss/friend).',
-    `- layout_preference (opsiyonel): ${COVER_LAYOUT_IDS.join(', ')}`,
+    '- wants_secondary_character: Hikâyede 2. önemli bir kişi varsa true ve secondary_role_hint (dad/mom/coworker/boss/friend).',
+    `- layout_preference: ${COVER_LAYOUT_IDS.join(', ')}`,
     'Sadece geçerli JSON döndür.'
   ].join('\n');
 
-  try {
-    const raw = await askJson(apiKey, prompt, COVER_CONCEPT_SCHEMA);
-    if (!raw || typeof raw !== 'object') return fallback;
+  const askFn = injectedAsk || callFreeGeminiCoverJson;
+  for (const key of candidateKeys.slice(0, 2)) {
+    try {
+      const raw = await askFn(key, prompt, COVER_CONCEPT_SCHEMA);
+      if (!raw || typeof raw !== 'object') continue;
 
-    const cleanHeadline = String(raw.headline || '').replace(/\s+/g, ' ').trim().slice(0, 26);
-    const cleanKicker = String(raw.kicker || '').replace(/\s+/g, ' ').trim().slice(0, 18);
-    const badLang = !isTr && (hasTurkishChars(cleanHeadline) || hasTurkishChars(cleanKicker));
+      const rawHeadline = String(raw.headline || '').replace(/\s+/g, ' ').trim();
+      const rawKicker = String(raw.kicker || '').replace(/\s+/g, ' ').trim().slice(0, 18);
+      const badLang = !isTr && (hasTurkishChars(rawHeadline) || hasTurkishChars(rawKicker));
+      const cleanHeadline = (!badLang && rawHeadline.length >= 4)
+        ? fitWholeWordsHeadline(rawHeadline.split(/\s+/), fallback.lang, 26, rawHeadline.endsWith('!') ? '!' : '?!')
+        : fallback.headline;
 
-    const feat = String(raw.featured_prop || '').trim();
-    const sec = String(raw.secondary_prop || '').trim();
-    const emo = String(raw.hero_emotion || '').trim().toLowerCase();
-    const pose = String(raw.hero_pose || '').trim().toLowerCase();
-    const prefLayout = String(raw.layout_preference || '').trim();
+      const feat = String(raw.featured_prop || '').trim();
+      const sec = String(raw.secondary_prop || '').trim();
+      const emo = String(raw.hero_emotion || '').trim().toLowerCase();
+      const pose = mapToRealPose(raw.hero_pose);
+      const mimic = String(raw.cover_mimic || '').trim();
+      const prefLayout = String(raw.layout_preference || '').trim();
 
-    let secChar = fallback.secondary_character;
-    if (raw.wants_secondary_character === true && !secChar) {
-      secChar = buildRoleCharacter(raw.secondary_role_hint || options.topic || '');
+      let secChar = fallback.secondary_character;
+      if (raw.wants_secondary_character === true && !secChar) {
+        secChar = buildRoleCharacter(raw.secondary_role_hint || options.topic || '');
+      }
+
+      const hlIdx = Number(raw.highlight_word_index);
+      const wordsCount = cleanHeadline.split(/\s+/).filter(Boolean).length;
+
+      return Object.assign({}, fallback, {
+        layout_id: (prefLayout && COVER_LAYOUT_IDS.includes(prefLayout) && options.preferredLayout == null)
+          ? fallback.layout_id // Keep history-enforced cooldown layout unless explicitly requested
+          : fallback.layout_id,
+        cover_mimic: COVER_MIMIC_IDS.includes(mimic) ? mimic : fallback.cover_mimic,
+        headline: cleanHeadline,
+        kicker: (!badLang && rawKicker.length >= 3) ? upperCaseForLang(rawKicker, fallback.lang) : fallback.kicker,
+        highlight_word_index: (Number.isInteger(hlIdx) && hlIdx >= 0 && hlIdx < wordsCount) ? hlIdx : fallback.highlight_word_index,
+        hero_emotion: VALID_EMOTIONS.has(emo) ? emo : fallback.hero_emotion,
+        hero_pose: pose,
+        featured_prop: (feat && VALID_COVER_PROP_IDS.has(feat)) ? feat : fallback.featured_prop,
+        secondary_prop: (sec && VALID_COVER_PROP_IDS.has(sec) && sec !== feat) ? sec : fallback.secondary_prop,
+        secondary_character: secChar,
+        source: 'gemini_cover_director_3d'
+      });
+    } catch {
+      continue;
     }
-
-    const hlIdx = Number(raw.highlight_word_index);
-    const wordsCount = cleanHeadline.split(/\s+/).filter(Boolean).length;
-
-    return Object.assign({}, fallback, {
-      layout_id: (prefLayout && COVER_LAYOUT_IDS.includes(prefLayout)) ? prefLayout : fallback.layout_id,
-      headline: (!badLang && cleanHeadline.length >= 4) ? upperCaseForLang(cleanHeadline, fallback.lang) : fallback.headline,
-      kicker: (!badLang && cleanKicker.length >= 3) ? upperCaseForLang(cleanKicker, fallback.lang) : fallback.kicker,
-      highlight_word_index: (Number.isInteger(hlIdx) && hlIdx >= 0 && hlIdx < wordsCount) ? hlIdx : fallback.highlight_word_index,
-      hero_emotion: VALID_EMOTIONS.has(emo) ? emo : fallback.hero_emotion,
-      hero_pose: VALID_POSES.has(pose) ? pose : fallback.hero_pose,
-      featured_prop: (feat && VALID_COVER_PROP_IDS.has(feat)) ? feat : fallback.featured_prop,
-      secondary_prop: (sec && VALID_COVER_PROP_IDS.has(sec) && sec !== feat) ? sec : fallback.secondary_prop,
-      secondary_character: secChar,
-      source: 'gemini_cover_director_3d'
-    });
-  } catch {
-    return fallback;
   }
+  return fallback;
 }
 
 function renderFallbackCoverFfmpeg(dest, theme, ffmpegPath) {
@@ -825,11 +1010,6 @@ function probeVideoMeta(videoPath, ffprobePath = 'ffprobe') {
   });
 }
 
-/**
- * Kapak görselini MP4'ün ilk `0.167s` (30fps'te 5 kare) bölümüne görünmez flash olarak gömer.
- * Orijinal ses + görüntünün başına birebir `0.167s` sessiz pay ekler; ilk kelime asla kesilmez.
- * Tüm platformlarda `t = 0.10s` (3. kare) tam olarak bu kapak karesine denk gelir.
- */
 async function prependEmbeddedCoverToVideo(opts = {}) {
   const videoPath = String(opts.videoPath || '').trim();
   const coverImagePath = String(opts.coverImagePath || '').trim();
@@ -922,10 +1102,6 @@ async function prependEmbeddedCoverToVideo(opts = {}) {
   };
 }
 
-/**
- * MP4'ün belirtilen saniyesindeki (varsayılan 0.1s) kareyi ayrı dosya oluşturmadan
- * doğrudan bellek içi JPEG Buffer olarak çıkarır (Facebook & YouTube thumbnail yükleme).
- */
 function extractVideoCoverFrameBuffer(videoPath, opts = {}) {
   const clean = String(videoPath || '').trim();
   const offsetSec = Number.isFinite(opts.offsetSec) ? Math.max(0, opts.offsetSec) : PLATFORM_COVER_OFFSET_SEC;
@@ -1006,11 +1182,13 @@ async function generateProfileCover(opts) {
     seed: options.seed,
     preferredLayout: options.preferredLayout,
     preferredPalette: options.preferredPalette,
+    preferredMimic: options.preferredMimic,
     historyFile: options.historyFile,
     ignoreHistory: options.ignoreHistory,
     recordHistory: options.recordHistory,
     apiKey: options.apiKey,
-    askJson: options.askJson
+    askJson: options.askJson,
+    allowAutoGemini: options.allowAutoGemini
   });
 
   const coverProps = Object.assign({}, concept);
@@ -1040,6 +1218,7 @@ async function generateProfileCover(opts) {
     lang: concept.lang,
     layout_id: concept.layout_id,
     palette_id: concept.palette_id,
+    cover_mimic: concept.cover_mimic,
     headline: concept.headline,
     kicker: concept.kicker,
     featured_prop: concept.featured_prop,
@@ -1120,8 +1299,10 @@ module.exports = {
   GRID_SAFE_SQUARE,
   COVER_LAYOUT_IDS,
   COVER_PALETTE_IDS,
+  COVER_MIMIC_IDS,
   VALID_COVER_PROP_IDS,
   COVER_CONCEPT_SCHEMA,
+  fitWholeWordsHeadline,
   pickDistinctCoverStyle,
   buildLocalCoverConcept,
   generateCoverConcept,

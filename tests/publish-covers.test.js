@@ -29,53 +29,40 @@ function makeJsonResponse(obj, status = 200, headers = {}) {
   };
 }
 
-test('profileCover rotates layouts and palettes across consecutive videos and matches scenarios accurately', () => {
+test('profileCover rotates 6 consecutive layouts/palettes/mimics, never chops words mid-word, and has zero hardcoded defaults', () => {
   const dir = makeTempDir();
   try {
     const historyFile = path.join(dir, 'cover_history.json');
-    const c1 = profileCover.buildLocalCoverConcept({
-      topic: 'bir babanın zengin olduğunu oğlundan saklayıp 20 yıl sonra açıkladığı ve oğlanın durumu',
-      lang: 'tr',
-      hostAccount: 'COSMOS',
-      historyFile
-    });
-    assert.equal(c1.lang, 'tr');
-    assert.equal(c1.featured_prop, 'black_briefcase_3d');
-    assert.ok(c1.secondary_character && c1.secondary_character.ageRole === 'elder', 'billionaire dad included');
-    assert.match(c1.headline, /20 YIL|MİLYARDER/i);
+    const topics = [
+      { topic: 'bir babanın zengin olduğunu oğlundan saklayıp 20 yıl sonra açıkladığı ve oğlanın durumu', lang: 'tr', hostAccount: 'COSMOS' },
+      { topic: 'Sabah yedide yatakta telefonunu açıyorsun ve banka hesabında 5 milyon dolar uyarısı', lang: 'tr', hostAccount: 'EPOCH' },
+      { topic: 'Think chameleons change color just to hide?', lang: 'en', hostAccount: 'LOGIC' },
+      { topic: 'Your coworker slams the folder on your desk', lang: 'en', hostAccount: 'CHAOS' },
+      { topic: 'An octopus reaches its flexible tentacles into a tight rock crevice', lang: 'en', hostAccount: 'THERAPY' },
+      { topic: 'That vertical red line on your notebook page is not just a decoration', lang: 'en', hostAccount: 'ORIGIN' }
+    ];
+    const results = topics.map((t) => profileCover.buildLocalCoverConcept({ ...t, historyFile }));
+    assert.equal(new Set(results.map((r) => r.layout_id)).size, 6, 'all 6 consecutive layouts must be unique');
+    assert.equal(new Set(results.map((r) => r.palette_id)).size, 6, 'all 6 consecutive palettes must be unique');
+    assert.ok(new Set(results.map((r) => r.cover_mimic)).size >= 4, 'consecutive mimics vary strongly');
+    assert.ok(!/CHANG\?/i.test(results[2].headline), 'no mid-word chopping on chameleons');
+    assert.match(results[0].headline, /20 YIL|MİLYARDER/i);
+    assert.equal(results[0].featured_prop, 'black_briefcase_3d');
+    assert.ok(results[0].secondary_character && results[0].secondary_character.ageRole === 'elder');
+    assert.equal(results[1].featured_prop, 'smartphone_alert');
+    assert.ok(!/BAL|HONEY/i.test(results[1].headline), 'Turkish uyarısı must not match honey');
 
-    const c2 = profileCover.buildLocalCoverConcept({
-      topic: 'Sabah yedide yatakta telefonunu açıyorsun ve banka hesabında 5 milyon dolar uyarısı',
-      lang: 'tr',
-      hostAccount: 'EPOCH',
-      historyFile
-    });
-    assert.equal(c2.featured_prop, 'smartphone_alert');
-    assert.ok(!/BAL|HONEY/i.test(c2.headline), 'Turkish uyarısı must not match bee/honey');
-    assert.notEqual(c2.layout_id, c1.layout_id, 'consecutive layout must differ');
-    assert.notEqual(c2.palette_id, c1.palette_id, 'consecutive palette must differ');
+    // Whole-word fitter regression check
+    assert.equal(
+      profileCover.fitWholeWordsHeadline(['THINK', 'CHAMELEONS', 'CHANGE', 'COLOR'], 'en', 20),
+      'THINK CHAMELEONS?!'
+    );
 
-    const c3 = profileCover.buildLocalCoverConcept({
-      topic: 'Viking helmets never had horns',
-      lang: 'en',
-      hostAccount: 'ORIGIN',
-      historyFile
-    });
-    assert.equal(c3.featured_prop, 'viking_helmet_3d');
-    assert.notEqual(c3.layout_id, c1.layout_id);
-    assert.notEqual(c3.layout_id, c2.layout_id);
-    assert.notEqual(c3.palette_id, c1.palette_id);
-    assert.notEqual(c3.palette_id, c2.palette_id);
-
-    const c4 = profileCover.buildLocalCoverConcept({
-      topic: 'Ya insan değil de bir uzaylı olarak doğsaydın?',
-      lang: 'tr',
-      hostAccount: 'SIGNAL',
-      historyFile
-    });
-    assert.equal(c4.hero_species, 'alien');
-    assert.equal(c4.featured_prop, 'ufo_saucer_3d');
-    assert.ok(![c1.layout_id, c2.layout_id, c3.layout_id].includes(c4.layout_id), '4th layout differs from last 3');
+    // ProfileCover.jsx must have ZERO hardcoded Billionaire-Dad defaults
+    const coverSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'ProfileCover.jsx'), 'utf8');
+    const defBlock = coverSrc.match(/export const DEFAULT_PROFILE_COVER_PROPS = \{[\s\S]*?\};/);
+    assert.ok(defBlock, 'DEFAULT_PROFILE_COVER_PROPS exists');
+    assert.ok(!/20 YEARS LATER|black_briefcase_3d|dining_room_3d/i.test(defBlock[0]), 'no hardcoded billionaire-dad defaults');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -55,7 +55,9 @@ export const StylizedCharacter3D = ({
   actionBeats = [],
   species = null,
   accessories = null,
-  lookOffset = [0, 0]
+  lookOffset = [0, 0],
+  coverMimic = '',
+  headRollZ = 0
 }) => {
   const baseSpec = isHost
     ? (ACCOUNT_MASCOTS[String(accountKey || 'EPOCH').toUpperCase()] || ACCOUNT_MASCOTS.EPOCH)
@@ -794,11 +796,60 @@ export const StylizedCharacter3D = ({
             <meshStandardMaterial color={skinColor} roughness={0.55} metalness={isRobot ? 0.5 : 0.02} />
           </mesh>
 
-          <group position={[0, 0.94 + breath * 0.5, 0]} rotation={[headTiltX, finalHeadTurnY + headIdle, 0]}>
+          <group
+            position={[0, 0.94 + breath * 0.5, 0]}
+            rotation={[
+              headTiltX + (coverMimic === 'jaw_drop_shock' || coverMimic === 'mind_blown' ? -0.06 : 0),
+              finalHeadTurnY + headIdle,
+              Number(headRollZ) || 0
+            ]}
+          >
             {/* Yumuşak Köşeli Kafa */}
             <mesh geometry={geo.head} castShadow receiveShadow>
               <meshStandardMaterial color={skinColor} roughness={isRobot ? 0.26 : 0.52} metalness={isRobot ? 0.65 : 0.02} />
             </mesh>
+
+            {/* Mind-Blown 3D Şok Kıvılcımları (sadece kapak mimiğinde) */}
+            {coverMimic === 'mind_blown' ? (
+              <>
+                {[[-0.36, 0.34, 0.14, 0.72, '#FDE047'], [-0.18, 0.46, 0.12, 0.28, '#22D3EE'], [0.18, 0.46, 0.12, -0.28, '#FDE047'], [0.36, 0.34, 0.14, -0.72, '#22D3EE']].map(([sx, sy, sz, sr, sc], si) => (
+                  <mesh key={`mb-${si}`} position={[sx, sy, sz]} rotation={[0, 0, sr]}>
+                    <coneGeometry args={[0.042, 0.16, 6]} />
+                    <meshBasicMaterial color={sc} />
+                  </mesh>
+                ))}
+              </>
+            ) : null}
+
+            {/* Parlak 3D Ter Damlaları (jaw_drop_shock & panicked_sweat) */}
+            {(coverMimic === 'jaw_drop_shock' || coverMimic === 'panicked_sweat') ? (
+              <group position={[0.265, 0.12, 0.22]} rotation={[0, 0, -0.24]}>
+                <mesh position={[0, -0.02, 0]}>
+                  <sphereGeometry args={[0.042, 12, 12]} />
+                  <meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={0.65} roughness={0.08} metalness={0.18} />
+                </mesh>
+                <mesh position={[0, 0.04, 0]}>
+                  <coneGeometry args={[0.036, 0.08, 12]} />
+                  <meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={0.65} roughness={0.08} metalness={0.18} />
+                </mesh>
+                <mesh position={[-0.012, -0.01, 0.036]}>
+                  <sphereGeometry args={[0.012, 8, 8]} />
+                  <meshBasicMaterial color="#FFFFFF" />
+                </mesh>
+              </group>
+            ) : null}
+            {coverMimic === 'panicked_sweat' ? (
+              <group position={[-0.275, 0.06, 0.21]} rotation={[0, 0, 0.22]} scale={0.78}>
+                <mesh position={[0, -0.02, 0]}>
+                  <sphereGeometry args={[0.042, 12, 12]} />
+                  <meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={0.65} roughness={0.08} />
+                </mesh>
+                <mesh position={[0, 0.04, 0]}>
+                  <coneGeometry args={[0.036, 0.08, 12]} />
+                  <meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={0.65} roughness={0.08} />
+                </mesh>
+              </group>
+            ) : null}
 
             {/* Kulaklar / Uzaylı Yüzgeç Kulaklar */}
             {accMap.earFins || isAlien ? (
@@ -851,13 +902,13 @@ export const StylizedCharacter3D = ({
               <sphereGeometry args={[0.032, 10, 10]} />
               <meshStandardMaterial color={skinColor} roughness={0.48} />
             </mesh>
-            <mesh position={[-0.14, -0.075, 0.228]} scale={[1.2, 0.65, 0.3]}>
+            <mesh position={[-0.145, -0.075, 0.228]} scale={[1.25, 0.68, 0.3]}>
               <sphereGeometry args={[0.042, 10, 10]} />
-              <meshStandardMaterial color={isAlien ? glowColor : '#F43F5E'} transparent opacity={isAlien ? 0.42 : 0.32} roughness={0.8} />
+              <meshStandardMaterial color={isAlien ? glowColor : '#F43F5E'} transparent opacity={coverMimic === 'crazy_excited' ? 0.56 : (isAlien ? 0.42 : 0.32)} roughness={0.8} />
             </mesh>
-            <mesh position={[0.14, -0.075, 0.228]} scale={[1.2, 0.65, 0.3]}>
+            <mesh position={[0.145, -0.075, 0.228]} scale={[1.25, 0.68, 0.3]}>
               <sphereGeometry args={[0.042, 10, 10]} />
-              <meshStandardMaterial color={isAlien ? glowColor : '#F43F5E'} transparent opacity={isAlien ? 0.42 : 0.32} roughness={0.8} />
+              <meshStandardMaterial color={isAlien ? glowColor : '#F43F5E'} transparent opacity={coverMimic === 'crazy_excited' ? 0.56 : (isAlien ? 0.42 : 0.32)} roughness={0.8} />
             </mesh>
             {accMap.freckles ? (
               <>
@@ -870,69 +921,164 @@ export const StylizedCharacter3D = ({
               </>
             ) : null}
 
-            {/* BÜYÜK PARLAK YARI-GERÇEKÇİ GÖZLER + GÖZ TAKİBİ (lookOffset) + ÇİFT IŞIK YANSIMASI */}
-            <group position={[-0.105, 0.045, 0.225]} scale={[1, eyeScaleY, 1]}>
-              <mesh>
-                <sphereGeometry args={[0.056, 14, 14]} />
-                <meshStandardMaterial color={isRobot ? '#0F172A' : '#FFFFFF'} roughness={0.18} />
-              </mesh>
-              <mesh position={[effLook[0], effLook[1], 0.026]}>
-                <sphereGeometry args={[0.038, 12, 12]} />
-                <meshStandardMaterial color={eyeIrisColor} emissive={isRobot ? glowColor : '#000000'} emissiveIntensity={isRobot ? 1.4 : 0} roughness={0.08} metalness={0.25} />
-              </mesh>
-              <mesh position={[effLook[0] + 0.015, effLook[1] + 0.016, 0.056]}>
-                <sphereGeometry args={[0.012, 8, 8]} />
-                <meshBasicMaterial color="#FFFFFF" />
-              </mesh>
-              <mesh position={[effLook[0] - 0.012, effLook[1] - 0.014, 0.056]}>
-                <sphereGeometry args={[0.006, 8, 8]} />
-                <meshBasicMaterial color="#BAE6FD" />
-              </mesh>
-            </group>
-            <group position={[0.105, 0.045, 0.225]} scale={[1, eyeScaleY, 1]}>
-              <mesh>
-                <sphereGeometry args={[0.056, 14, 14]} />
-                <meshStandardMaterial color={isRobot ? '#0F172A' : '#FFFFFF'} roughness={0.18} />
-              </mesh>
-              <mesh position={[effLook[0], effLook[1], 0.026]}>
-                <sphereGeometry args={[0.038, 12, 12]} />
-                <meshStandardMaterial color={eyeIrisColor} emissive={isRobot ? glowColor : '#000000'} emissiveIntensity={isRobot ? 1.4 : 0} roughness={0.08} metalness={0.25} />
-              </mesh>
-              <mesh position={[effLook[0] + 0.015, effLook[1] + 0.016, 0.056]}>
-                <sphereGeometry args={[0.012, 8, 8]} />
-                <meshBasicMaterial color="#FFFFFF" />
-              </mesh>
-              <mesh position={[effLook[0] - 0.012, effLook[1] - 0.014, 0.056]}>
-                <sphereGeometry args={[0.006, 8, 8]} />
-                <meshBasicMaterial color="#BAE6FD" />
-              </mesh>
-            </group>
-            {accMap.monocle ? (
-              <group position={[0.108, 0.045, 0.262]}>
-                <mesh>
-                  <torusGeometry args={[0.072, 0.012, 8, 22]} />
-                  <meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} />
+            {/* BÜYÜK PARLAK YARI-GERÇEKÇİ GÖZLER + KAPAK MİMİKLERİ */}
+            {(() => {
+              let lScale = [1, eyeScaleY, 1];
+              let rScale = [1, eyeScaleY, 1];
+              let irisSc = 1.0;
+              let lk = effLook;
+              let bLY = 0.135;
+              let bRY = 0.135;
+              let bLR = eyeBrowRotL;
+              let bRR = eyeBrowRotR;
+              let bThick = 0.022;
+              let bWidth = 0.10;
+              if (coverMimic === 'jaw_drop_shock') {
+                lScale = [1.34, 1.44, 1.05]; rScale = [1.34, 1.44, 1.05];
+                irisSc = 0.72; bLY = 0.172; bRY = 0.172; bLR = 0.34; bRR = -0.34; bThick = 0.032; bWidth = 0.12;
+              } else if (coverMimic === 'mind_blown') {
+                lScale = [1.38, 1.42, 1.05]; rScale = [1.38, 1.42, 1.05];
+                irisSc = 0.78; bLY = 0.178; bRY = 0.178; bLR = 0.30; bRR = -0.30; bThick = 0.032; bWidth = 0.12;
+              } else if (coverMimic === 'suspicious_rock') {
+                lScale = [1.06, 0.52, 1.0]; rScale = [1.32, 1.38, 1.05];
+                irisSc = 0.88; lk = [0.022, 0.006]; bLY = 0.114; bRY = 0.180; bLR = -0.22; bRR = -0.28; bThick = 0.032; bWidth = 0.125;
+              } else if (coverMimic === 'crazy_excited') {
+                lScale = [1.30, 1.36, 1.05]; rScale = [1.30, 1.36, 1.05];
+                irisSc = 1.02; bLY = 0.162; bRY = 0.162; bLR = 0.18; bRR = -0.18; bThick = 0.030; bWidth = 0.115;
+              } else if (coverMimic === 'panicked_sweat') {
+                lScale = [1.34, 1.42, 1.05]; rScale = [1.34, 1.42, 1.05];
+                irisSc = 0.74; lk = [-0.022, -0.006]; bLY = 0.158; bRY = 0.158; bLR = 0.38; bRR = -0.38; bThick = 0.030; bWidth = 0.12;
+              } else if (coverMimic === 'sly_secret') {
+                lScale = [1.14, 0.72, 1.0]; rScale = [1.14, 0.76, 1.0];
+                irisSc = 0.92; lk = [0.022, 0.0]; bLY = 0.122; bRY = 0.162; bLR = -0.14; bRR = -0.20; bThick = 0.030; bWidth = 0.115;
+              }
+              const irisZ = coverMimic ? 0.044 : 0.026;
+              const hiZ = coverMimic ? 0.072 : 0.056;
+              return (
+                <>
+                  <group position={[-0.105, 0.045, 0.225]} scale={lScale}>
+                    <mesh>
+                      <sphereGeometry args={[0.056, 14, 14]} />
+                      <meshStandardMaterial color={isRobot ? '#0F172A' : '#FFFFFF'} roughness={0.18} />
+                    </mesh>
+                    <mesh position={[lk[0], lk[1], irisZ]} scale={irisSc}>
+                      <sphereGeometry args={[0.036, 12, 12]} />
+                      <meshStandardMaterial color={eyeIrisColor} emissive={isRobot ? glowColor : '#000000'} emissiveIntensity={isRobot ? 1.4 : 0} roughness={0.08} metalness={0.25} />
+                    </mesh>
+                    <mesh position={[lk[0] + 0.012, lk[1] + 0.014, hiZ]}>
+                      <sphereGeometry args={[coverMimic === 'mind_blown' ? 0.013 : 0.011, 8, 8]} />
+                      <meshBasicMaterial color={coverMimic === 'mind_blown' ? '#FEF08A' : '#FFFFFF'} />
+                    </mesh>
+                    <mesh position={[lk[0] - 0.010, lk[1] - 0.012, hiZ]}>
+                      <sphereGeometry args={[0.006, 8, 8]} />
+                      <meshBasicMaterial color="#BAE6FD" />
+                    </mesh>
+                  </group>
+                  <group position={[0.105, 0.045, 0.225]} scale={rScale}>
+                    <mesh>
+                      <sphereGeometry args={[0.056, 14, 14]} />
+                      <meshStandardMaterial color={isRobot ? '#0F172A' : '#FFFFFF'} roughness={0.18} />
+                    </mesh>
+                    <mesh position={[lk[0], lk[1], irisZ]} scale={irisSc}>
+                      <sphereGeometry args={[0.036, 12, 12]} />
+                      <meshStandardMaterial color={eyeIrisColor} emissive={isRobot ? glowColor : '#000000'} emissiveIntensity={isRobot ? 1.4 : 0} roughness={0.08} metalness={0.25} />
+                    </mesh>
+                    <mesh position={[lk[0] + 0.012, lk[1] + 0.014, hiZ]}>
+                      <sphereGeometry args={[coverMimic === 'mind_blown' ? 0.013 : 0.011, 8, 8]} />
+                      <meshBasicMaterial color={coverMimic === 'mind_blown' ? '#FEF08A' : '#FFFFFF'} />
+                    </mesh>
+                    <mesh position={[lk[0] - 0.010, lk[1] - 0.012, hiZ]}>
+                      <sphereGeometry args={[0.006, 8, 8]} />
+                      <meshBasicMaterial color="#BAE6FD" />
+                    </mesh>
+                  </group>
+                  {accMap.monocle ? (
+                    <group position={[0.108, 0.045, 0.262]}>
+                      <mesh>
+                        <torusGeometry args={[0.072, 0.012, 8, 22]} />
+                        <meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.18} />
+                      </mesh>
+                      <mesh>
+                        <circleGeometry args={[0.068, 18]} />
+                        <meshStandardMaterial color="#BAE6FD" transparent opacity={0.22} roughness={0.08} metalness={0.5} />
+                      </mesh>
+                      <mesh position={[0.072, -0.10, 0]}><boxGeometry args={[0.008, 0.20, 0.008]} /><meshStandardMaterial color="#FACC15" metalness={0.9} /></mesh>
+                    </group>
+                  ) : null}
+
+                  {/* Kaşlar */}
+                  <mesh position={[-0.105, bLY, 0.242]} rotation={[0, 0, bLR]}>
+                    <boxGeometry args={[bWidth, bThick, 0.028]} />
+                    <meshStandardMaterial color={hairColor} roughness={0.6} />
+                  </mesh>
+                  <mesh position={[0.105, bRY, 0.242]} rotation={[0, 0, bRR]}>
+                    <boxGeometry args={[bWidth, bThick, 0.028]} />
+                    <meshStandardMaterial color={hairColor} roughness={0.6} />
+                  </mesh>
+                </>
+              );
+            })()}
+
+            {/* Ağız (kapak mimikleri -> devasa komik/şaşkın ifadeler!) */}
+            {(coverMimic === 'jaw_drop_shock' || coverMimic === 'mind_blown') ? (
+              <group position={[0, -0.145, 0.236]}>
+                <mesh rotation={[Math.PI / 2, 0, 0]} scale={[0.96, 1.0, coverMimic === 'jaw_drop_shock' ? 1.25 : 1.08]}>
+                  <cylinderGeometry args={[0.068, 0.068, 0.044, 20]} />
+                  <meshStandardMaterial color="#450A0A" roughness={0.35} />
                 </mesh>
-                <mesh>
-                  <circleGeometry args={[0.068, 18]} />
-                  <meshStandardMaterial color="#BAE6FD" transparent opacity={0.22} roughness={0.08} metalness={0.5} />
+                <mesh position={[0, 0.044, 0.018]}>
+                  <boxGeometry args={[0.092, 0.024, 0.016]} />
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.25} />
                 </mesh>
-                <mesh position={[0.072, -0.10, 0]}><boxGeometry args={[0.008, 0.20, 0.008]} /><meshStandardMaterial color="#FACC15" metalness={0.9} /></mesh>
+                <mesh position={[0, -0.040, 0.016]}>
+                  <sphereGeometry args={[0.036, 12, 10]} />
+                  <meshStandardMaterial color="#FB7185" roughness={0.45} />
+                </mesh>
               </group>
-            ) : null}
-
-            {/* Kaşlar */}
-            <mesh position={[-0.105, 0.135, 0.24]} rotation={[0, 0, eyeBrowRotL]}>
-              <boxGeometry args={[0.10, 0.022, 0.025]} />
-              <meshStandardMaterial color={hairColor} roughness={0.6} />
-            </mesh>
-            <mesh position={[0.105, 0.135, 0.24]} rotation={[0, 0, eyeBrowRotR]}>
-              <boxGeometry args={[0.10, 0.022, 0.025]} />
-              <meshStandardMaterial color={hairColor} roughness={0.6} />
-            </mesh>
-
-            {/* Ağız (konuşmada hareketli, sessiz anlatımda ifadeli kapalı) */}
-            {talking ? (
+            ) : coverMimic === 'crazy_excited' ? (
+              <group position={[0, -0.132, 0.242]}>
+                <mesh scale={[1.38, 0.85, 0.38]}>
+                  <sphereGeometry args={[0.072, 18, 14]} />
+                  <meshStandardMaterial color="#581C1C" roughness={0.35} />
+                </mesh>
+                <mesh position={[0, 0.026, 0.024]}>
+                  <boxGeometry args={[0.148, 0.026, 0.016]} />
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.22} />
+                </mesh>
+                <mesh position={[0, -0.030, 0.022]} scale={[1.25, 0.72, 0.65]}>
+                  <sphereGeometry args={[0.038, 12, 10]} />
+                  <meshStandardMaterial color="#FB7185" roughness={0.45} />
+                </mesh>
+              </group>
+            ) : coverMimic === 'panicked_sweat' ? (
+              <group position={[0, -0.145, 0.240]}>
+                <mesh>
+                  <boxGeometry args={[0.185, 0.072, 0.024]} />
+                  <meshStandardMaterial color="#090D16" roughness={0.4} />
+                </mesh>
+                <mesh position={[0, 0, 0.008]}>
+                  <boxGeometry args={[0.165, 0.052, 0.02]} />
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.2} />
+                </mesh>
+                <mesh position={[0, 0, 0.020]}>
+                  <boxGeometry args={[0.165, 0.008, 0.008]} />
+                  <meshStandardMaterial color="#334155" />
+                </mesh>
+                {[-0.042, 0, 0.042].map((tx, ti) => (
+                  <mesh key={`th-${ti}`} position={[tx, 0, 0.020]}>
+                    <boxGeometry args={[0.007, 0.052, 0.008]} />
+                    <meshStandardMaterial color="#334155" />
+                  </mesh>
+                ))}
+              </group>
+            ) : (coverMimic === 'suspicious_rock' || coverMimic === 'sly_secret') ? (
+              <group position={[0.015, -0.142, 0.240]} rotation={[0, 0, 0.24]}>
+                <mesh rotation={[0, 0, Math.PI]}>
+                  <torusGeometry args={[0.056, 0.013, 8, 16, Math.PI * 0.88]} />
+                  <meshStandardMaterial color="#7C2D12" roughness={0.45} />
+                </mesh>
+              </group>
+            ) : talking ? (
               <group position={[0, -0.145, 0.236]} scale={[1, talkOpen, 1]}>
                 <mesh>
                   <boxGeometry args={[0.105, 0.062, 0.025]} />
