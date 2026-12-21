@@ -118,6 +118,65 @@ export const CustomBlueprintProp3D = ({
 /**
  * 60 El Yapımı, PBR Materyalli ve Animasyonlu 3D Sahne Propu (5 Niş Tam Kapsam).
  */
+const GROUND_BUILT_PROP_IDS = new Set([
+  'dining_table_set_3d',
+  'black_briefcase_3d',
+  'bank_deeds_papers_3d',
+  'luxury_sedan_3d',
+  'old_rusty_car_3d',
+  'luxury_sports_car_3d',
+  'horse_3d',
+  'fireplace_hearth_3d',
+  'cooking_pot_stove_3d',
+  'wooden_doorway_3d',
+  'grocery_shelf_coupons_3d',
+  'great_wall_section_3d',
+  'lightning_rod_tower',
+  'gift_box_3d',
+  'camera_cinema_3d',
+  'glowing_brain',
+  'custom'
+]);
+
+const PROP_ANCHOR_HALF_HEIGHT = {
+  football_ball_3d: 0.38,
+  trophy_gold_3d: 0.44,
+  smartphone_alert: 0.44,
+  coffee_cup_steam: 0.25,
+  lightbulb_glow: 0.44,
+  earth_globe_3d: 0.48,
+  planet_saturn_3d: 0.45,
+  heart_pulsing_3d: 0.34,
+  crown_gold_3d: 0.28,
+  diamond_gem_3d: 0.40,
+  book_open_3d: 0.16,
+  goldfish_bowl_3d: 0.38,
+  beanie_pompom_3d: 0.32,
+  viking_helmet_3d: 0.32,
+  clock_floating: 0.44,
+  cash_stack_3d: 0.18,
+  gold_coin_stack_3d: 0.22,
+  megaphone_3d: 0.34,
+  microscope_3d: 0.40,
+  telescope_3d: 0.38,
+  scale_balance_3d: 0.42,
+  hourglass_3d: 0.48,
+  battery_charging_3d: 0.38,
+  lock_padlock_3d: 0.36,
+  key_gold_3d: 0.34,
+  shield_metallic: 0.54,
+  sword_medieval_3d: 0.52,
+  superhero_mask_3d: 0.28,
+  rocket_3d: 0.52,
+  ufo_saucer_3d: 0.26,
+  whale_3d: 0.30,
+  volcano_3d: 0.36,
+  pyramid_3d: 0.36,
+  ship_sailing_3d: 0.30,
+  dna_helix_3d: 0.48,
+  fire_flame_3d: 0.39
+};
+
 const HologramWrapper3D = ({ position = [0, 1.5, 0], t = 0, accentColor = '#38BDF8', children }) => {
   const pulse = 1 + Math.sin(t * 3.8) * 0.04;
   return (
@@ -246,7 +305,9 @@ const HeroProp3DInner = ({
   }, [propId, label, subtitle, accentColor]);
 
   const roundedShieldGeo = useMemo(() => (propId === 'shield_metallic' ? new RoundedBoxGeometry(0.92, 1.08, 0.16, 4, 0.12) : null), [propId]);
-  const p = [effPos[0], effPos[1] + bob, effPos[2]];
+  const needsAnchorLift = (placement === 'ground' || placement === 'tabletop') && !GROUND_BUILT_PROP_IDS.has(propId) && !isHolo;
+  const anchorLiftY = needsAnchorLift ? ((PROP_ANCHOR_HALF_HEIGHT[propId] != null ? PROP_ANCHOR_HALF_HEIGHT[propId] : 0.30) * sc) : 0;
+  const p = [effPos[0], effPos[1] + bob + anchorLiftY, effPos[2]];
 
   /* ---- FAZ 1: 15 ÇEKİRDEK PROP ---- */
   if (propId === 'defense_brick_wall') {

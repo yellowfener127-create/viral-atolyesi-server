@@ -942,7 +942,7 @@ function isFurniturePropEntry(p, customBlueprints = {}) {
   return false;
 }
 
-function resolvePropPlacements3D(actors = [], props = [], worldId = '', customBlueprints = {}) {
+function resolvePropPlacements3D(actors = [], props = [], worldId = '', customBlueprints = {}, cameraMove = '') {
   const isIndoor = INDOOR_WORLD_IDS.has(worldId);
   const nextProps = [];
   for (const p of (Array.isArray(props) ? props : [])) {
@@ -1006,6 +1006,7 @@ function resolvePropPlacements3D(actors = [], props = [], worldId = '', customBl
   // 4) Prop-Aktör kafa halesi + yüz/gövde örtüşme koruyucusu
   for (const idx of movableIndices) {
     const p = nextProps[idx];
+    if (p.overrideLocks === true) continue;
     if (p.id === 'black_briefcase_3d' || p.id === 'bank_deeds_papers_3d') continue;
     const isTabletop = p.placement === 'tabletop';
     const py = Number(p.position[1]) || 0;
@@ -1029,12 +1030,17 @@ function resolvePropPlacements3D(actors = [], props = [], worldId = '', customBl
         const dxHead = (Number(p.position[0]) || 0) - ax;
         if (Math.abs(dxHead) < 0.76 && p.position[1] >= 1.50 && p.position[1] <= 2.48) {
           const dir = dxHead >= 0 ? 1 : -1;
-          const candSide = Number(Math.max(-1.18, Math.min(1.18, ax + dir * 0.84)).toFixed(2));
-          const otherClear = actors.every((other) => other === act || Math.abs(candSide - (Number(other.position && other.position[0]) || 0)) >= 0.72);
-          if (otherClear && Math.abs(candSide - ax) >= 0.76) {
-            p.position[0] = candSide;
+          if (isStamp && cameraMove === 'intimate_closeup_reaction') {
+            p.position[1] = Math.max(2.58, p.position[1]);
+            p.position[0] = Number(Math.max(-0.45, Math.min(0.45, ax + dir * 0.34)).toFixed(2));
           } else {
-            p.position[1] = Math.max(2.60, p.position[1]);
+            const candSide = Number(Math.max(-1.18, Math.min(1.18, ax + dir * 0.84)).toFixed(2));
+            const otherClear = actors.every((other) => other === act || Math.abs(candSide - (Number(other.position && other.position[0]) || 0)) >= 0.72);
+            if (otherClear && Math.abs(candSide - ax) >= 0.76) {
+              p.position[0] = candSide;
+            } else {
+              p.position[1] = Math.max(2.60, p.position[1]);
+            }
           }
           if (Array.isArray(p.moveTo)) {
             p.moveTo[0] = p.position[0];
@@ -1348,7 +1354,133 @@ function bindUniversalNarrationEntities({ sceneText = '', worldId = '', actors =
   return { actors: nextActors, props: nextProps, customBlueprints };
 }
 
-const VALID_CUSTOM_OUTFITS = new Set(['apron', 'tunic_armor', 'robe_cape', 'scholar_robe', 'explorer_vest', 'lab_coat']);
+const SET_DRESSING_MODULES = new Set([
+  'stadium_grandstands_crowd',
+  'goal_post_net',
+  'city_skyline_lit',
+  'neighborhood_street_houses',
+  'luxury_gallery_interior',
+  'mountain_peaks_vista',
+  'ancient_pillars_ruins',
+  'dense_forest_canopy',
+  'bookshelf_study_wall',
+  'trophy_cabinet_wall',
+  'sci_fi_holo_panels',
+  'cafe_bistro_decor',
+  'hospital_medical_bay',
+  'crowd_silhouettes_cheering',
+  'floating_celestial_planets',
+  'ocean_coral_reef',
+  'workshop_tools_wall',
+  'market_stalls_awnings',
+  'locker_room_lockers',
+  'dramatic_stage_spotlights'
+]);
+
+const VALID_SKY_MOODS = new Set([
+  'dawn', 'bright_day', 'golden_hour', 'sunset', 'twilight',
+  'starry_night', 'neon_night', 'stormy', 'warm_indoor', 'dramatic_spot'
+]);
+
+function hashStringSeed(str) {
+  let h = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h % 99999) + 1;
+}
+
+function pickAutoSetDressing({ worldId = '', sceneText = '', topic = '', sceneIndex = 0 } = {}) {
+  const s = `${sceneText || ''} ${topic || ''}`.toLowerCase();
+  const out = [];
+  const add = (m) => { if (SET_DRESSING_MODULES.has(m) && !out.includes(m)) out.push(m); };
+
+  // Context keyword enrichment
+  if (/stadium|goal|match|soccer|football|stadyum|gol|maç|futbol|taraftar|tribün/.test(s)) {
+    if (worldId !== 'football_stadium_3d') {
+      add('stadium_grandstands_crowd');
+      add('goal_post_net');
+      add('crowd_silhouettes_cheering');
+    }
+  }
+  if (/trophy|trophies|champion|award|kupa|şampiyon|ödül/.test(s)) add('trophy_cabinet_wall');
+  if (/locker|soyunma|alone|dark room|karanlık oda|yalnız/.test(s) && /sport|football|match|futbol|stadyum/.test(s)) add('locker_room_lockers');
+  if (/neighbor|street|house|balcony|mahalle|sokak|komşu|balkon/.test(s)) add('neighborhood_street_houses');
+  if (/crowd|fan|cheer|kalabalık|hayran|alkış/.test(s) && worldId !== 'football_stadium_3d') add('crowd_silhouettes_cheering');
+  if (/book|library|study|kitap|kütüphane|çalışma/.test(s)) add('bookshelf_study_wall');
+  if (/market|bazaar|pazar|tezgah/.test(s)) add('market_stalls_awnings');
+
+  // World-based guaranteed backdrop layering (ensuring ZERO bare voids!)
+  const BY_WORLD = {
+    football_stadium_3d: ['dramatic_stage_spotlights', 'city_skyline_lit'],
+    apartment_curb_3d: ['neighborhood_street_houses', 'city_skyline_lit'],
+    city_street_park_3d: ['neighborhood_street_houses', 'market_stalls_awnings'],
+    luxury_mansion_3d: ['trophy_cabinet_wall', 'bookshelf_study_wall'],
+    modern_studio_3d: ['dramatic_stage_spotlights', 'sci_fi_holo_panels'],
+    dining_room_3d: ['bookshelf_study_wall', 'cafe_bistro_decor'],
+    cozy_living_room_3d: ['bookshelf_study_wall', 'cafe_bistro_decor'],
+    office_boardroom_3d: ['city_skyline_lit', 'bookshelf_study_wall'],
+    cafe_interior_3d: ['cafe_bistro_decor', 'bookshelf_study_wall'],
+    hospital_room_3d: ['hospital_medical_bay', 'city_skyline_lit'],
+    bedroom_night_3d: ['bookshelf_study_wall', 'dramatic_stage_spotlights'],
+    rooftop_hero_3d: ['city_skyline_lit', 'floating_celestial_planets'],
+    ancient_arena_3d: ['ancient_pillars_ruins', 'crowd_silhouettes_cheering'],
+    great_wall_mountains_3d: ['mountain_peaks_vista', 'ancient_pillars_ruins'],
+    forest_meadow_3d: ['dense_forest_canopy', 'mountain_peaks_vista'],
+    village_path_exterior_3d: ['neighborhood_street_houses', 'dense_forest_canopy'],
+    cottage_fireplace_3d: ['bookshelf_study_wall', 'workshop_tools_wall'],
+    historic_workshop_3d: ['workshop_tools_wall', 'bookshelf_study_wall'],
+    museum_gallery_3d: ['luxury_gallery_interior', 'ancient_pillars_ruins'],
+    science_lab_3d: ['sci_fi_holo_panels', 'dramatic_stage_spotlights'],
+    factory_floor_3d: ['workshop_tools_wall', 'dramatic_stage_spotlights'],
+    bank_vault_3d: ['dramatic_stage_spotlights', 'trophy_cabinet_wall'],
+    ocean_abyss_3d: ['ocean_coral_reef', 'dramatic_stage_spotlights'],
+    space_cosmos_3d: ['floating_celestial_planets', 'sci_fi_holo_panels'],
+    time_tunnel_3d: ['floating_celestial_planets', 'sci_fi_holo_panels'],
+    brain_neural_tunnel_3d: ['sci_fi_holo_panels', 'dramatic_stage_spotlights'],
+    stormy_skyline_3d: ['city_skyline_lit', 'dramatic_stage_spotlights'],
+    split_comparison_stage_3d: ['dramatic_stage_spotlights', 'sci_fi_holo_panels'],
+    alien_balcony_3d: ['floating_celestial_planets', 'sci_fi_holo_panels'],
+    alien_plaza_3d: ['floating_celestial_planets', 'sci_fi_holo_panels'],
+    hologram_classroom_3d: ['sci_fi_holo_panels', 'bookshelf_study_wall'],
+    crystal_observatory_3d: ['floating_celestial_planets', 'bookshelf_study_wall'],
+    deep_space_signal_3d: ['floating_celestial_planets', 'dramatic_stage_spotlights']
+  };
+  const defaults = BY_WORLD[worldId] || ['city_skyline_lit', 'dramatic_stage_spotlights'];
+  defaults.forEach(add);
+
+  const bgSeed = hashStringSeed(`${topic}|${worldId}|${sceneIndex}`);
+  const skyMood = /night|dark|gece|karanlık|uzay|space|alien|stadium|stadyum/.test(`${worldId} ${s}`)
+    ? 'starry_night'
+    : (/sunset|dusk|rooftop|günbatımı/.test(`${worldId} ${s}`)
+      ? 'sunset'
+      : (worldId === 'city_street_park_3d' ? 'bright_day' : null));
+
+  return { modules: out.slice(0, 4), skyMood, bgSeed };
+}
+
+function sanitizeTopBanner(rawBanner, spokenText = '') {
+  const b = String(rawBanner || '').trim();
+  if (!b) return '';
+  const words = b.split(/\s+/).filter(Boolean);
+  const sp = String(spokenText || '').trim().toLowerCase();
+  const bl = b.toLowerCase();
+  // Drop raw truncated narration sentences leaked into topBanner!
+  if (sp && (words.length >= 5 || b.length > 26)) {
+    const prefix = bl.replace(/[^a-zçğıöşü0-9\s]/gi, '').trim().slice(0, 18);
+    if (prefix.length >= 10 && sp.replace(/[^a-zçğıöşü0-9\s]/gi, '').includes(prefix)) {
+      return '';
+    }
+  }
+  if (words.length >= 4 && b.length >= 24 && !/[!?]$/.test(b) && /[a-zçğıöşü]/.test(b)) {
+    return '';
+  }
+  return b.slice(0, 28);
+}
+
+const VALID_CUSTOM_OUTFITS = new Set(['apron', 'tunic_armor', 'robe_cape', 'scholar_robe', 'jersey', 'explorer_vest', 'lab_coat']);
 const VALID_CUSTOM_HEADWEAR = new Set(['headscarf', 'iron_helmet', 'horned_helmet', 'crown', 'explorer_hat']);
 const VALID_SPECIES = new Set(['human', 'alien', 'robot']);
 
@@ -1517,10 +1649,20 @@ function normalizeVec3(val, fallback) {
 
 function sanitizePropEntry(rawProp, validPropIds, customBlueprints, hasTableInScene, idx = 0) {
   if (!rawProp || typeof rawProp !== 'object') return null;
-  const pid = String(rawProp.id || '').trim();
-  const cKey = rawProp.customKey ? world3dCatalog.sanitizeBlueprintId(rawProp.customKey) : '';
-  const customBp = cKey ? customBlueprints[cKey] : null;
-  const isCustom = pid === 'custom' && Boolean(customBp);
+  let pid = String(rawProp.id || '').trim();
+  let cKey = rawProp.customKey ? world3dCatalog.sanitizeBlueprintId(rawProp.customKey) : '';
+  let customBp = cKey ? customBlueprints[cKey] : null;
+  let isCustom = pid === 'custom' && Boolean(customBp);
+  // Fallback: AI passed a custom blueprint ID directly as `id` (e.g. { id: "goal_post" })
+  if (!isCustom && !validPropIds.has(pid) && pid) {
+    const directKey = world3dCatalog.sanitizeBlueprintId(pid);
+    if (directKey && customBlueprints && customBlueprints[directKey]) {
+      pid = 'custom';
+      cKey = directKey;
+      customBp = customBlueprints[directKey];
+      isCustom = true;
+    }
+  }
   if (!isCustom && !validPropIds.has(pid)) return null;
 
   const isOverride = rawProp.overrideLocks === true;
@@ -2013,7 +2155,8 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
     } else {
       const grav = enforceGravityAndSurfaces3D(boundActors, propsBeforeFilter, worldId, customBlueprints);
       collidedActors = resolveSceneCollisions3D(grav.actors, grav.props, worldId, customBlueprints);
-      props = resolvePropPlacements3D(collidedActors, grav.props, worldId, customBlueprints);
+      const rawCamMoveHint = (raw.camera && raw.camera.move) || choreo.suggestedCam || '';
+      props = resolvePropPlacements3D(collidedActors, grav.props, worldId, customBlueprints, rawCamMoveHint);
     }
 
     // Otomatik hikâye yönelimi (3/4 profil / prop odaklı dönüş / oturan aktör koltuk açısı) + baş açısı (headTurnY)
@@ -2084,13 +2227,38 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       ? String(raw.captionTheme).toLowerCase()
       : null;
 
+    // Dinamik Zengin Arka Plan (SetDressing3D modülleri + skyMood + bgCustomKeys + benzersiz bgSeed)
+    const autoDress = pickAutoSetDressing({ worldId, sceneText: spokenOnlyText || sceneText, topic, sceneIndex: idx });
+    const rawSetList = Array.isArray(raw.setDressing)
+      ? raw.setDressing
+      : (Array.isArray(raw.backgroundModules) ? raw.backgroundModules : null);
+    const cleanSetList = rawSetList
+      ? rawSetList.map((m) => String(m || '').trim()).filter((m, mi, arr) => SET_DRESSING_MODULES.has(m) && arr.indexOf(m) === mi)
+      : [];
+    const allowEmptySet = sceneOverride && Array.isArray(raw.setDressing) && raw.setDressing.length === 0;
+    const setDressing = allowEmptySet
+      ? []
+      : (cleanSetList.length >= 2
+          ? cleanSetList.slice(0, 5)
+          : cleanSetList.concat(autoDress.modules.filter((m) => !cleanSetList.includes(m))).slice(0, 4));
+    const reqSky = String(raw.skyMood || '').trim().toLowerCase();
+    const skyMood = VALID_SKY_MOODS.has(reqSky) ? reqSky : autoDress.skyMood;
+    const bgCustomKeys = Array.isArray(raw.bgCustomKeys)
+      ? raw.bgCustomKeys.map((k) => world3dCatalog.sanitizeBlueprintId(k)).filter((k) => k && customBlueprints[k]).slice(0, 3)
+      : [];
+    const cleanBanner = sanitizeTopBanner(raw.topBanner, spokenOnlyText);
+
     return {
       index: idx,
       startFrame: Number(ts.startFrame) || 0,
       durationFrames: Math.max(24, Number(ts.durationFrames) || 90),
       worldId,
       vfx,
-      topBanner: raw.topBanner ? String(raw.topBanner).slice(0, 32) : (idx === timedScenes.length - 1 ? (lang === 'tr' ? 'SEN NE YAPARDIN?' : 'SHARE YOUR THOUGHTS') : ''),
+      setDressing,
+      skyMood: skyMood || null,
+      bgCustomKeys,
+      bgSeed: autoDress.bgSeed,
+      topBanner: cleanBanner || (idx === timedScenes.length - 1 ? (lang === 'tr' ? 'SEN NE YAPARDIN?' : 'SHARE YOUR THOUGHTS') : ''),
       forceBanner: Boolean(raw.forceBanner),
       ...(sceneCaptionTheme ? { captionTheme: sceneCaptionTheme } : {}),
       ...(sceneOverride ? { overrideLocks: true } : {}),
@@ -2220,22 +2388,26 @@ function buildEngineCapabilityManual({ catalogSummary = null } = {}) {
     `3. NEXT-GEN 2-SEGMENT ARTICULATED CHARACTER RIG (arms + thighs + knees + shins + boots for ALL poses!):`,
     `   - species: "human" (default) | "alien" (bioluminescent skin, ear fins, glowing antennae) | "robot" (metallic chassis + visor eyes + antenna)`,
     `   - accessories: ["antennae", "earFins", "freckles", "monocle", "satchel", "haloCollar", "beaconGlow"]`,
-    `   - outfits: suit | jacket | cardigan | apron | tee | hoodie | tunic_armor | robe_cape | scholar_robe | explorer_vest | lab_coat`,
+    `   - outfits: suit | jacket | cardigan | apron | tee | hoodie | jersey | tunic_armor | robe_cape | scholar_robe | explorer_vest | lab_coat`,
     `   - headwear: none | cap | beanie | headscarf | iron_helmet | horned_helmet | crown | explorer_hat`,
     `   - glasses: none | round | square | sunglasses | ageRole: adult | elder | child`,
     `   - eye tracking: "lookOffset": [lx, ly] (-0.03..0.03) with dual specular catchlights`,
     `   - ALL 31 POSES: ${Array.from(VALID_POSES).join(', ')}`,
     `   - HELD ITEMS (11): ${Array.from(VALID_HELD_ITEMS).join(', ')}`,
-    `4. TRUE FILM CAMERA DIRECTOR (${cat.cameraMoves.length} moves + 5 portals + UNRESTRICTED CUSTOM COORDINATES):`,
+    `4. DYNAMIC RICH BACKGROUND COMPOSITOR (SetDressing3D — NEVER LEAVE ANY BACKGROUND EMPTY!):`,
+    `   - Combine 2 to 5 per-scene "setDressing" modules (${Array.from(SET_DRESSING_MODULES).join(' | ')}) to pack mid & far backgrounds with depth, crowds, architecture, trophies, lighting, and life!`,
+    `   - Optional "skyMood": ${Array.from(VALID_SKY_MOODS).join(' | ')}`,
+    `   - Optional "bgCustomKeys": ["<customBlueprintKey>"] to spawn bespoke AI-sculpted background scenery (z = -3.5) behind actors!`,
+    `5. TRUE FILM CAMERA DIRECTOR (${cat.cameraMoves.length} moves + 5 portals + UNRESTRICTED CUSTOM COORDINATES):`,
     `   - Moves: ${cat.cameraMoves.join(' | ')}`,
     `   - Portals: ${cat.portalTransitions.join(' | ')}`,
     `   - Bespoke Camera: "camera": { "move": "...", "customStartPos": [x,y,z], "customEndPos": [x,y,z], "customLookAt": [x,y,z], "customEndLookAt": [x,y,z], "fov": 24-90, "zoomMultiplier": 0.35-2.5, "offsetX": x, "offsetY": y, "lookOffsetY": y, "shakeAtSec": s, "shakeIntensity": 0.3-2.0, "overrideLocks": true }`,
-    `5. PROCEDURAL STEREO CINEMA SCORE + SIDECHAIN DUCKING + 13 STEREO SFX:`,
+    `6. PROCEDURAL STEREO CINEMA SCORE + SIDECHAIN DUCKING + 13 STEREO SFX:`,
     `   - Top-level "musicMood": ${moods} (automatically sidechain-ducked -7.5 dB during voice + climax swell!)`,
     `   - Top-level "cinematicUi": "clean" (default filmic look, hides distracting yellow topBanner) | "classic" (shows banners)`,
     `   - Top-level/scene "captionTheme": "mint" | "gold" | "cyan"`,
     `   - Scene/global "sfxEvents": [{ "name": "${sfxList}", "offsetSec": 0.2, "volume": 0.28, "pan": 0 }]`,
-    `6. UNRESTRICTED CREATIVE OVERRIDE AUTHORITY ("overrideLocks": true):`,
+    `7. UNRESTRICTED CREATIVE OVERRIDE AUTHORITY ("overrideLocks": true):`,
     `   - You (Writer #1 & Director #2, Gemini OR Local Open-Source AI) have FULL AUTHORITY to break ANY standard guardrail whenever your artistic vision requires it!`,
     `   - Set "overrideLocks": true on a SCENE, CAMERA, ACTOR, or PROP to bypass: indoor-prop bans, gravity/tabletop snapping, actor y=0 lock (e.g. flying/floating), collision/seat clamps, prop scale caps (up to 3.0x), frustum/world camera bounds (extreme close-ups, behind-actor angles), talking-during-narration lock, consecutive-same-world limit, or clean-UI banner hiding ("forceBanner": true).`,
     `   - Keep unflagged scenes clean/grounded; use "overrideLocks": true deliberately when it elevates storytelling to 10/10 cinema quality!`
@@ -2628,13 +2800,39 @@ function applyWorld3DQaPatch(plan, patchInput = [], opts = {}) {
       changed = true;
     }
 
+    if (Array.isArray(patch.setDressing)) {
+      sc.setDressing = patch.setDressing.map((m) => String(m || '').trim()).filter((m, mi, arr) => SET_DRESSING_MODULES.has(m) && arr.indexOf(m) === mi).slice(0, 6);
+      changed = true;
+    }
+    if (Array.isArray(patch.addSetDressing) && patch.addSetDressing.length) {
+      const cur = Array.isArray(sc.setDressing) ? sc.setDressing.slice() : [];
+      for (const m of patch.addSetDressing) {
+        const ms = String(m || '').trim();
+        if (SET_DRESSING_MODULES.has(ms) && !cur.includes(ms)) cur.push(ms);
+      }
+      sc.setDressing = cur.slice(0, 6);
+      changed = true;
+    }
+    if (patch.skyMood === null) {
+      sc.skyMood = null;
+      changed = true;
+    } else if (patch.skyMood && VALID_SKY_MOODS.has(String(patch.skyMood).toLowerCase())) {
+      sc.skyMood = String(patch.skyMood).toLowerCase();
+      changed = true;
+    }
+    if (Array.isArray(patch.bgCustomKeys)) {
+      sc.bgCustomKeys = patch.bgCustomKeys.map((k) => world3dCatalog.sanitizeBlueprintId(k)).filter((k) => k && customBlueprints[k]).slice(0, 3);
+      changed = true;
+    }
+
     if (patch.vfx && VALID_VFX.has(String(patch.vfx)) && sc.vfx !== String(patch.vfx)) {
       sc.vfx = String(patch.vfx);
       changed = true;
     }
 
     if (patch.topBanner != null) {
-      sc.topBanner = String(patch.topBanner).slice(0, 32);
+      const spokenRef = (opts && Array.isArray(opts.timedScenes) && opts.timedScenes[sIdx] && opts.timedScenes[sIdx].text) || '';
+      sc.topBanner = sanitizeTopBanner(patch.topBanner, spokenRef);
       changed = true;
     }
 
@@ -2968,6 +3166,7 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, lang = 'en'
     `7. Air-sitting / squatting character in mid-air without a real chair, sofa, bed, stool, or bench underneath.`,
     `8. Floating tabletop prop hovering in mid-air without a real table/desk/bench/counter underneath, OR duplicate prop floating near an actor who already holds the matching heldItem.`,
     `9. Unmotivated random cast-swapping (inventing unrelated new protagonists across scenes instead of reusing one consistent hero unless narration introduces a distinct role).`,
+    `10. EMPTY / FLAT / SPARSE BACKGROUND (CRITICAL!): Any scene whose mid/far background behind the character looks bare, empty grey/black void, flat single-color wall, or missing scenario-appropriate depth (e.g. empty stadium without bleachers/crowd/lights, bare mansion without chandelier/columns/trophies, empty street without houses/lamps). FIX IT by patching 2-4 "setDressing" modules + "skyMood" + "bgCustomKeys"!`,
     `NOTE: 0-actor showcase shots (actors: []) highlighting an artifact/world and 3/4 profile acting (characters facing each other or props instead of the camera) are INTENTIONAL cinematic storytelling — DO NOT penalize them!`,
     ``,
     buildEngineCapabilityManual({ catalogSummary }),
@@ -3694,6 +3893,10 @@ module.exports = {
   HELD_ITEM_PROP_FAMILIES,
   PROP_FOOTPRINTS_3D,
   STAMP_FLOATING_PROP_IDS,
+  SET_DRESSING_MODULES,
+  VALID_SKY_MOODS,
+  pickAutoSetDressing,
+  sanitizeTopBanner,
   syncCompProps,
   computeStoryRotationY,
   hasDirectDialogueCue,

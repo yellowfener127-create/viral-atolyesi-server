@@ -5,6 +5,7 @@ import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
 import { StylizedCharacter3D } from './world3d/StylizedCharacter3D.jsx';
 import { HeroProp3D } from './world3d/Props3DLibrary.jsx';
 import { World3DEnvironment, WORLD_BOUNDS_MAP } from './world3d/Worlds3DLibrary.jsx';
+import { SetDressing3D } from './world3d/SetDressing3D.jsx';
 import { CameraRig3D } from './world3d/CameraDirector3D.jsx';
 
 function chunkWords3(words) {
@@ -329,6 +330,7 @@ export const World3DVideo = (props) => {
           stageCenter={stageCenter}
           stageSpan={stageSpan}
           actorBounds={actorBounds}
+          actorPoints={actors.map((a) => a.position || [0, 0, 0.3])}
           hasLargeProp={hasLargeProp}
           worldBounds={worldBounds}
           overrideLocks={sceneOverride}
@@ -341,6 +343,16 @@ export const World3DVideo = (props) => {
           worldId={activeScene.worldId || 'office_boardroom_3d'}
           boardSpec={activeScene.board || null}
           vfx={activeScene.vfx || 'floating_dust'}
+          frame={localFrame}
+          fps={fps}
+        />
+
+        <SetDressing3D
+          modules={activeScene.setDressing || []}
+          skyMood={activeScene.skyMood || null}
+          seed={activeScene.bgSeed || ((Number(activeScene.index) || 0) + 1)}
+          customBlueprints={customBlueprints}
+          bgCustomKeys={activeScene.bgCustomKeys || []}
           frame={localFrame}
           fps={fps}
         />

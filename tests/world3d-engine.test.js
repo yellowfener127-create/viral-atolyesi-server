@@ -1316,3 +1316,101 @@ test('documentary-run defines music outside fallback block so cinema score path 
   assert.ok(returnMoodIdx > fallbackBlockIdx, 'music.mood return must follow the mix blocks');
   assert.equal(/if \(current === graded\) \{\s*const music =/.test(src), false, 'must not shadow music with const inside if (current === graded)');
 });
+
+test('rich 3D set dressing, sky moods, direct custom blueprint IDs, stamp clearance, topBanner sanitizer, anchor lift, and jersey/hair fixes', () => {
+  const tmpBpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va-3d-rich-'));
+  try {
+    // 1) All 20 modular set-dressing elements & 10 sky moods exported
+    assert.equal(world3dDirector.SET_DRESSING_MODULES.size, 20);
+    assert.equal(world3dDirector.VALID_SKY_MOODS.size, 10);
+
+    // 2) sanitizeTopBanner drops truncated narration sentences while keeping short punchy titles
+    assert.equal(world3dDirector.sanitizeTopBanner('Daha altı yaşındayken mahalle so'), '');
+    assert.equal(
+      world3dDirector.sanitizeTopBanner('Daha altı yaşındayken mahalle so', 'Daha altı yaşındayken mahalle sokağında topu ayağından kimse alamıyor.'),
+      ''
+    );
+    assert.equal(world3dDirector.sanitizeTopBanner('SEN NE YAPARDIN?'), 'SEN NE YAPARDIN?');
+    assert.equal(world3dDirector.sanitizeTopBanner('MAHALLE YILDIZI'), 'MAHALLE YILDIZI');
+
+    // 3) pickAutoSetDressing & sanitizeWorld3DPlan guarantee >= 2 modules + bgSeed and honor explicit AI overrides
+    const autoPlan = world3dDirector.sanitizeWorld3DPlan(
+      {
+        customBlueprints: {
+          goal_post: {
+            id: 'goal_post',
+            name: 'Goal Post',
+            placement: 'ground',
+            parts: [{ shape: 'box', pos: [0, 1.0, 0], size: [3.0, 0.1, 0.1], color: '#FFFFFF' }]
+          }
+        },
+        scenes: [
+          {
+            sceneIndex: 0,
+            worldId: 'apartment_curb_3d',
+            topBanner: 'Daha altı yaşındayken mahalle so',
+            actors: [{ isHost: false, castId: 'HERO_CHILD', position: [-0.6, 0, 0.3], pose: 'explain' }],
+            // Direct custom blueprint ID without id:'custom'
+            props: [{ id: 'goal_post', position: [0.4, 0, -1.8], scale: 1.0 }]
+          },
+          {
+            sceneIndex: 1,
+            worldId: 'luxury_mansion_3d',
+            setDressing: ['trophy_cabinet_wall', 'bookshelf_study_wall'],
+            skyMood: 'golden_hour',
+            actors: [{ isHost: true, castId: 'host', position: [0, 0, 0.2], pose: 'cheer' }],
+            props: [{ id: 'red_cross_stamp_3d', placement: 'floating', position: [0, 1.9, 0.1], scale: 0.48 }]
+          }
+        ]
+      },
+      {
+        topic: 'Mahallede yetişen genç futbol yıldızı',
+        lang: 'tr',
+        timedScenes: [
+          { startFrame: 0, durationFrames: 90, text: 'Daha altı yaşındayken mahalle sokağında topu ayağından kimse alamıyor.', words: [] },
+          { startFrame: 90, durationFrames: 90, text: 'Kupa odasında herkes onu alkışlıyor.', words: [] }
+        ],
+        nicheId: 'myths',
+        hostAccount: 'EPOCH',
+        blueprintsDir: tmpBpDir
+      }
+    );
+
+    assert.ok(autoPlan.scenes[0].setDressing.length >= 2, 'scene 0 must auto-populate >= 2 setDressing modules');
+    assert.ok(autoPlan.scenes[0].bgSeed > 0, 'scene 0 must get deterministic bgSeed');
+    assert.equal(autoPlan.scenes[0].topBanner, '', 'truncated narration leaked into topBanner must be stripped');
+    const goalProp = autoPlan.scenes[0].props.find((p) => p.customKey === 'goal_post');
+    assert.ok(goalProp && goalProp.id === 'custom', 'direct custom blueprint ID must resolve to { id: custom, customKey }');
+
+    assert.deepEqual(autoPlan.scenes[1].setDressing, ['trophy_cabinet_wall', 'bookshelf_study_wall']);
+    assert.equal(autoPlan.scenes[1].skyMood, 'golden_hour');
+    const stamp = autoPlan.scenes[1].props.find((p) => p.id === 'red_cross_stamp_3d');
+    assert.ok(stamp && (Math.abs(stamp.position[0]) >= 0.76 || stamp.position[1] >= 2.58), `stamp near actor must clear head horizontally or vertically (got ${JSON.stringify(stamp && stamp.position)})`);
+
+    // 4) Manual & static source invariants for Props3DLibrary, StylizedCharacter3D, CameraDirector3D, World3DVideo
+    const manual = world3dDirector.buildEngineCapabilityManual();
+    assert.match(manual, /setDressing/);
+    assert.match(manual, /skyMood/);
+    assert.match(manual, /stadium_grandstands_crowd/);
+    assert.match(manual, /trophy_cabinet_wall/);
+    assert.match(manual, /jersey/);
+
+    const propsSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'Props3DLibrary.jsx'), 'utf8');
+    assert.match(propsSrc, /PROP_ANCHOR_HALF_HEIGHT/);
+    assert.match(propsSrc, /GROUND_BUILT_PROP_IDS/);
+
+    const charSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'StylizedCharacter3D.jsx'), 'utf8');
+    assert.match(charSrc, /hairStyle === 'spiky' && headwear === 'none'/);
+    assert.match(charSrc, /outfit === 'jersey'/);
+
+    const w3dSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'World3DVideo.jsx'), 'utf8');
+    assert.match(w3dSrc, /<SetDressing3D/);
+    assert.match(w3dSrc, /actorPoints=/);
+
+    const setDressingSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'SetDressing3D.jsx'), 'utf8');
+    assert.match(setDressingSrc, /SET_DRESSING_MODULE_IDS/);
+    assert.match(setDressingSrc, /SKY_MOOD_PRESETS/);
+  } finally {
+    fs.rmSync(tmpBpDir, { recursive: true, force: true });
+  }
+});

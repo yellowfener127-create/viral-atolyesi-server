@@ -432,6 +432,26 @@ export const StylizedCharacter3D = ({
                 <meshStandardMaterial color="#64748B" metalness={0.82} roughness={0.28} />
               </mesh>
             </group>
+          ) : outfit === 'jersey' ? (
+            <group>
+              {/* Spor Forması (düzgün V-yaka + göğüs şeridi + yuvarlak arma + göğüs numarası) */}
+              <mesh position={[0, 0.54, 0.08]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.13, 0.026, 8, 18, Math.PI]} />
+                <meshStandardMaterial color={accentColor} roughness={0.42} />
+              </mesh>
+              <mesh position={[0, 0.32, 0.148]}>
+                <boxGeometry args={[0.46, 0.085, 0.014]} />
+                <meshStandardMaterial color={accentColor} roughness={0.44} />
+              </mesh>
+              <mesh position={[0.12, 0.43, 0.15]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.048, 0.048, 0.016, 14]} />
+                <meshStandardMaterial color={accentColor} roughness={0.35} />
+              </mesh>
+              <mesh position={[0, 0.18, 0.148]}>
+                <boxGeometry args={[0.13, 0.09, 0.014]} />
+                <meshStandardMaterial color="#FFFFFF" roughness={0.38} />
+              </mesh>
+            </group>
           ) : outfit === 'scholar_robe' ? (
             <group>
               {/* Bilge / Bilim / Tarih Cübbesi (flowing hem + parlak kuşak + yaka) */}
@@ -946,12 +966,12 @@ export const StylizedCharacter3D = ({
             {/* 3D SAÇ STİLLERİ (Kask/Şapka altında tepe saç taşmasını engelle) */}
             {hairStyle !== 'none' && headwear !== 'headscarf' ? (
               <group>
-                {!(headwear === 'iron_helmet' || headwear === 'horned_helmet' || headwear === 'explorer_hat') ? (
+                {headwear === 'none' || headwear === 'headband' || headwear === 'crown' ? (
                   <mesh geometry={geo.hairTop} position={[0, 0.21, -0.02]} castShadow>
                     <meshStandardMaterial color={hairColor} roughness={0.72} />
                   </mesh>
                 ) : null}
-                {hairStyle === 'spiky' && !(headwear === 'iron_helmet' || headwear === 'horned_helmet' || headwear === 'explorer_hat') ? (
+                {hairStyle === 'spiky' && headwear === 'none' ? (
                   <group position={[0, 0.30, 0.02]}>
                     {[-0.14, 0, 0.14].map((sx, idx) => (
                       <mesh key={idx} position={[sx, 0.05, 0.04]} rotation={[0.32, 0, -sx * 0.8]} castShadow>
@@ -961,7 +981,7 @@ export const StylizedCharacter3D = ({
                     ))}
                   </group>
                 ) : null}
-                {hairStyle === 'curly' ? (
+                {hairStyle === 'curly' && (headwear === 'none' || headwear === 'headband' || headwear === 'crown') ? (
                   <group position={[0, 0.25, 0]}>
                     {[
                       [-0.18, 0.04, 0.10], [0, 0.08, 0.12], [0.18, 0.04, 0.10],

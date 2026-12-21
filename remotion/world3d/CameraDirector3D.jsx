@@ -41,6 +41,7 @@ export const CameraRig3D = ({
   stageCenter = 0,
   stageSpan = 1.6,
   actorBounds = null,
+  actorPoints = [],
   hasLargeProp = false,
   worldBounds = DEFAULT_BOUNDS,
   overrideLocks = false,
@@ -174,12 +175,12 @@ export const CameraRig3D = ({
     fov = 48;
   } else if (move === 'intimate_closeup_reaction') {
     posX = lerp(ax * 0.85 + 0.12, ax * 0.96, ep);
-    posY = lerp(1.78, 1.88, ep);
-    posZ = lerp(2.75, 2.18, ep);
+    posY = lerp(1.74, 1.82, ep);
+    posZ = lerp(3.25, 2.75, ep);
     lookX = ax;
-    lookY = 1.72;
+    lookY = 1.68;
     lookZ = az;
-    fov = lerp(43, 39, ep);
+    fov = lerp(45, 42, ep);
   } else if (move === 'lens_warp_portal') {
     const wp = easeInCubic(p);
     posX = lerp(0, px * 0.65, wp);
@@ -279,7 +280,20 @@ export const CameraRig3D = ({
       const aspect = 9 / 16;
       const neededDist = maxOffset / Math.max(0.15, tanHalfV * aspect);
       const maxAllowedZ = (worldBounds && Number(worldBounds.maxZ)) ? Number(worldBounds.maxZ) : 9.0;
-      const minSafeZ = Math.min(Math.min(9.0, maxAllowedZ), (Number(actorBounds.maxZ) || 0.3) + neededDist);
+      let minSafeZ = Math.min(Math.min(9.0, maxAllowedZ), (Number(actorBounds.maxZ) || 0.3) + neededDist);
+      if (Array.isArray(actorPoints) && actorPoints.length) {
+        const fgPts = actorPoints.filter((pt) => Array.isArray(pt) && (Number(pt[2]) || 0) > -0.65);
+        if (fgPts.length > 0 && fgPts.length < actorPoints.length) {
+          const fgAvgX = fgPts.reduce((s, pt) => s + (Number(pt[0]) || 0), 0) / fgPts.length;
+          lookX = lerp(lookX, fgAvgX, 0.35);
+          posX = lerp(posX, fgAvgX, 0.3);
+        }
+        for (const pt of actorPoints) {
+          if (!Array.isArray(pt) || pt.length < 3) continue;
+          const reqZ = (Number(pt[2]) || 0) + (Math.abs((Number(pt[0]) || 0) - lookX) + 0.74) / Math.max(0.15, tanHalfV * aspect);
+          minSafeZ = Math.min(Math.min(9.5, maxAllowedZ), Math.max(minSafeZ, reqZ));
+        }
+      }
       if (posZ < minSafeZ) posZ = minSafeZ;
     }
   }
