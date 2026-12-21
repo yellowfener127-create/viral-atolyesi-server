@@ -1417,6 +1417,10 @@ async function produceRecipe(opts, config, deps) {
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
     '-c:a', 'copy', '-movflags', '+faststart', graded
   ]);
+  let music = {
+    mood: (appliedVariation.world3d_meta && appliedVariation.world3d_meta.musicMood) || plan.music_mood || 'cinema_score',
+    title: 'Procedural Stereo Cinema Score'
+  };
   let current = graded;
   if (directorCinemaScorePath && fs.existsSync(directorCinemaScorePath)) {
     const withCinemaScore = path.join(dir, 'mixed-cinema-score.mp4');
@@ -1435,7 +1439,7 @@ async function produceRecipe(opts, config, deps) {
     }
   }
   if (current === graded) {
-    const music = deps.musicFileForMood(plan.music_mood);
+    music = deps.musicFileForMood(plan.music_mood);
     const mixed = path.join(dir, 'mixed.mp4');
     await deps.mixMusicBed(ffmpegBin, ffprobe, graded, music.file, mixed, { volume: config.music_bed_level });
     current = mixed;

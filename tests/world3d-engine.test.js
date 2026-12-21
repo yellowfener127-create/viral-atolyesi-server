@@ -1305,3 +1305,14 @@ test('public/index.html and index.html stay byte-identical and all inline script
     new vm.Script(m[1], { filename: `inline-script-${i}.js` });
   });
 });
+
+test('documentary-run defines music outside fallback block so cinema score path never throws ReferenceError', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'documentary-run.js'), 'utf8');
+  const outerDeclIdx = src.indexOf('let music = {');
+  const fallbackBlockIdx = src.indexOf('if (current === graded) {');
+  const returnMoodIdx = src.indexOf('music_mood: music.mood');
+  assert.ok(outerDeclIdx > 0, 'documentary-run.js must declare let music outside if (current === graded)');
+  assert.ok(fallbackBlockIdx > outerDeclIdx, 'let music must precede if (current === graded)');
+  assert.ok(returnMoodIdx > fallbackBlockIdx, 'music.mood return must follow the mix blocks');
+  assert.equal(/if \(current === graded\) \{\s*const music =/.test(src), false, 'must not shadow music with const inside if (current === graded)');
+});
