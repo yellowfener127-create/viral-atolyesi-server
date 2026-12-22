@@ -15,7 +15,7 @@ const world3dCatalog = require('./world3d-catalog');
 const sfxSynthesizer = require('./sfx-synthesizer');
 const cinemaScoreEngine = require('./cinematic-score-engine');
 const remotionRenderer = require('./remotion-renderer');
-
+const shareNudgeLib = require('./share-nudge');
 const ACCOUNT_MASCOT_LIST = Object.freeze([
   { key: 'EPOCH', niche: 'myths', outfit: 'Bordo Hoodie + Yuvarlak Gözlük', topColor: '#9F1239' },
   { key: 'LOGIC', niche: 'myths', outfit: 'Gri Hoodie + Bere + Gözlük', topColor: '#F1F5F9' },
@@ -3991,6 +3991,13 @@ async function renderWorld3DFilm({
     hostAccount: pl.hostAccount,
     cinematicUi: pl.cinematicUi || 'clean',
     captionTheme: pl.captionTheme || 'gold',
+    shareNudge: shareNudgeLib.buildShareNudge({
+      durationSec: totalFrames / Math.max(1, fps),
+      nicheId,
+      lang: effLang,
+      topic,
+      scenes: timedScenes
+    }),
     castMap: pl.castMap,
     customBlueprints: pl.customBlueprints,
     scenes: pl.scenes

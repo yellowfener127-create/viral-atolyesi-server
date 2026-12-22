@@ -3518,7 +3518,7 @@ app.get('/documentary-active', (req, res) => {
   });
 });
 
-async function frameReelToBrand(inFile, brand, _hookText, captionText) {
+async function frameReelToBrand(inFile, brand, _hookText, captionText, nicheId) {
   const brandDir = getBrandDir(brand);
   fs.mkdirSync(brandDir, { recursive: true });
   const stem = captionAsFileStem(captionText) || String(captionText || '').trim() || `reel_${Date.now()}`;
@@ -3533,7 +3533,12 @@ async function frameReelToBrand(inFile, brand, _hookText, captionText) {
   await fs.promises.copyFile(inFile, framed);
   const fullCaption = String(captionText || '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
   if (fullCaption) {
-    try { fs.writeFileSync(`${framed}.caption.txt`, fullCaption, 'utf8'); } catch {}
+    // Açıklamada etiketle/gönder tetikleyicisi yoksa (Gemini unutursa) hashtag bloğundan önce otomatik ekle.
+    let sidecarCaption = fullCaption;
+    try {
+      sidecarCaption = require('./share-nudge').ensureShareCaption(fullCaption, { nicheId: nicheId || brand });
+    } catch {}
+    try { fs.writeFileSync(`${framed}.caption.txt`, sidecarCaption, 'utf8'); } catch {}
   }
   return {
     savedTo: brandDir,
@@ -3681,7 +3686,8 @@ app.post('/documentary', async (req, res) => {
       outFile,
       targetAccountObj ? targetAccountObj.key : normBrand(req.body?.brand || channel),
       req.body?.hook_text,
-      req.body?.caption_text
+      req.body?.caption_text,
+      resolvedNicheId || channel
     );
     try { fs.unlinkSync(outFile); } catch {}
     writeDocActive({ stage: 'frame', state: 'done', outPath: framed.absPath });

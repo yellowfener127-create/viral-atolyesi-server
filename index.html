@@ -7496,6 +7496,13 @@ const STORY_3D_DIRECTOR_HINT = [
   "- Any new concrete prop you name clearly in 2-4 words (e.g. wooden chest, village campfire, piano, stone well, bicycle, sailboat) will be auto-sculpted in 3D on the fly and placed firmly on the floor/table!"
 ].join("\n");
 
+const VIRAL_SHARE_PSYCHOLOGY_HINT = [
+  "RETENTION-FIRST FRIEND-SHARE & TAG RULE (CRITICAL FOR VIRAL REACH!):",
+  "- FIRST SECOND (Scene 1): NEVER beg for likes, follows, shares, or tags at the start (viewers swipe away instantly!). Instead open Scene 1 with immediate physical curiosity while subtly priming a relatable friend in the viewer's head whenever natural (e.g. 'You definitely know someone who still believes...', 'Think of the first friend you would call if...', 'Everyone has that one friend whose brain...').",
+  "- FINAL SCENE (Last Spoken Line): Close with ONE short, playful, natural spoken friend-send or friend-tag challenge tied DIRECTLY to the story twist (e.g. 'Send this to the friend who still argues about this and watch their face.', 'Send this to the friend you would split it with, or tag who would spend it in an hour.', 'Tag the friend whose brain does this at 2 AM.'). Keep it under 16 words and zero dashes so ElevenLabs reads it cleanly.",
+  "- CAPTION: Write one story-specific punchy sentence that naturally nudges tagging or sending to a specific friend (NOT generic 'share this'), followed by exactly 5 relevant hashtags."
+].join("\n");
+
 const THERAPY_DAILY_GEMINI_SYSTEM = [
   "You write gripping, actable 3D animated short-film stories for the 'Therapy Lab / Neuro' channel (style: vivid everyday storytelling with physical character actions, relatable scenes, and visual brain/science sequences).",
   "CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact topic and premise. Never drift off-topic or replace the core fact; dramatize a relatable mini-story around that exact subject.",
@@ -7520,9 +7527,10 @@ const THERAPY_DAILY_GEMINI_SYSTEM = [
   "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
   "  \"image_prompts\": [\"Scene 1 2.5D animated visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
-  "  \"caption\": \"One engaging English question followed by exactly 5 relevant hashtags\"",
+  "  \"caption\": \"One story-specific English line nudging viewers to send or tag a matching friend followed by exactly 5 relevant hashtags\"",
   "}",
-  STORY_3D_DIRECTOR_HINT
+  STORY_3D_DIRECTOR_HINT,
+  VIRAL_SHARE_PSYCHOLOGY_HINT
 ].join("\n");
 
 let tfSelectedId = "";
@@ -8913,9 +8921,10 @@ const CHAOS_DAILY_GEMINI_SYSTEM = [
   "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
   "  \"image_prompts\": [\"Scene 1 2.5D comic dialogue visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
-  "  \"caption\": \"One engaging English question followed by exactly 5 relevant hashtags\"",
+  "  \"caption\": \"One story-specific English line nudging viewers to send or tag a matching friend followed by exactly 5 relevant hashtags\"",
   "}",
-  STORY_3D_DIRECTOR_HINT
+  STORY_3D_DIRECTOR_HINT,
+  VIRAL_SHARE_PSYCHOLOGY_HINT
 ].join("\n");
 
 let cfSelectedId = "";
@@ -10135,9 +10144,10 @@ const ORIGINS_DAILY_GEMINI_SYSTEM = [
   "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
   "  \"image_prompts\": [\"Scene 1 2.5D origin visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
-  "  \"caption\": \"One engaging English question followed by exactly 5 relevant hashtags\"",
+  "  \"caption\": \"One story-specific English line nudging viewers to send or tag a matching friend followed by exactly 5 relevant hashtags\"",
   "}",
-  STORY_3D_DIRECTOR_HINT
+  STORY_3D_DIRECTOR_HINT,
+  VIRAL_SHARE_PSYCHOLOGY_HINT
 ].join("\n");
 
 /* ============================================================
@@ -10780,9 +10790,10 @@ const MYTHS_DAILY_GEMINI_SYSTEM = [
   "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
   "  \"image_prompts\": [\"Scene 1 2.5D animated visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
-  "  \"caption\": \"One engaging English question followed by exactly 5 relevant hashtags\"",
+  "  \"caption\": \"One story-specific English line nudging viewers to send or tag a matching friend followed by exactly 5 relevant hashtags\"",
   "}",
-  STORY_3D_DIRECTOR_HINT
+  STORY_3D_DIRECTOR_HINT,
+  VIRAL_SHARE_PSYCHOLOGY_HINT
 ].join("\n");
 
 let activeDailyNiche = "therapy";
@@ -11754,9 +11765,10 @@ const WHATIF_DAILY_GEMINI_SYSTEM = [
   "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
   "  \"image_prompts\": [\"Scene 1 visual\", \"Scene 2 visual\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp global English hook <= 50 chars with 1 emoji\",",
-  "  \"caption\": \"One punchy question for comments followed by exactly 5 hashtags (#whatif ...)\"",
+  "  \"caption\": \"One story-specific punchy English line nudging viewers to send or tag a friend (#whatif ...) followed by exactly 5 hashtags\"",
   "}",
-  STORY_3D_DIRECTOR_HINT
+  STORY_3D_DIRECTOR_HINT,
+  VIRAL_SHARE_PSYCHOLOGY_HINT
 ].join("\n");
 
 function buildLocalWhatIfFiveScenes(topicText) {

@@ -334,6 +334,93 @@ export const DEFAULT_WORLD3D_PROPS = {
   ]
 };
 
+const SHARE_PLANE_PATH = 'M2 21l21-9L2 3v7l15 2-15 2z';
+
+/**
+ * Paylaşım / Etiketleme ipucu (retention-güvenli):
+ *  - seed: ilk saniyelerde küçük "kimin için" etiketi (emir değil, merak),
+ *  - mid:  ana sürprizden sonra küçük hatırlatma,
+ *  - end:  son saniyelerde net etiketle/gönder tetikleyicisi.
+ * Küçük cam hap; altyazı (top:1568) ve yüzlerin üstüne binmez.
+ */
+const ShareNudgeLayer = ({ nudge = null, frame = 0, fps = 30, cinematicUi = 'clean', hasTopBanner = false, hasPhoneOverlay = false }) => {
+  if (!nudge || typeof nudge !== 'object') return null;
+  const t = frame / Math.max(1, fps);
+  const items = [
+    nudge.seed ? { ...nudge.seed, kind: 'seed' } : null,
+    nudge.mid ? { ...nudge.mid, kind: 'mid' } : null,
+    nudge.end ? { ...nudge.end, kind: 'end' } : null
+  ].filter((it) => it && it.text && Number.isFinite(Number(it.startSec)) && Number.isFinite(Number(it.endSec)));
+  const active = items.find((it) => t >= Number(it.startSec) && t <= Number(it.endSec));
+  if (!active) return null;
+
+  const start = Number(active.startSec);
+  const end = Number(active.endSec);
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const inP = clamp01((t - start) / 0.28);
+  const outP = clamp01((end - t) / 0.26);
+  const vis = Math.min(1 - Math.pow(1 - inP, 3), outP);
+  const isSeed = active.kind === 'seed';
+  const isEnd = active.kind === 'end';
+  const pulse = isEnd ? 1 + Math.sin((t - start) * 5.2) * 0.022 : 1;
+  const planeGlide = isEnd ? Math.sin((t - start) * 6.5) * 4.5 : 0;
+  const text = String(active.text);
+  const fontSize = isSeed
+    ? (text.length > 36 ? 21 : 24)
+    : (text.length > 42 ? 24 : (text.length > 34 ? 28 : 32));
+  const planeSize = isSeed ? 24 : 30;
+
+  // Position safely below channelLabel (44..86) AND above PhoneNotificationOverlay (196)
+  const seedTop = (cinematicUi !== 'clean' && hasTopBanner && !hasPhoneOverlay) ? 176 : 102;
+
+  const base = {
+    position: 'absolute',
+    zIndex: 27,
+    pointerEvents: 'none',
+    display: 'flex',
+    alignItems: 'center',
+    gap: isSeed ? 10 : 14,
+    maxWidth: 960,
+    padding: isSeed ? '8px 20px 8px 15px' : '12px 26px 12px 22px',
+    borderRadius: 999,
+    fontFamily: "'Segoe UI', 'Montserrat', 'Trebuchet MS', sans-serif",
+    fontWeight: 800,
+    fontSize,
+    letterSpacing: '0.01em',
+    whiteSpace: 'nowrap',
+    opacity: vis,
+    color: '#F8FAFC',
+    backgroundColor: isSeed ? 'rgba(9, 13, 22, 0.56)' : 'rgba(9, 13, 22, 0.80)',
+    border: isSeed ? '1.5px solid rgba(250, 204, 21, 0.55)' : '3px solid #FACC15',
+    boxShadow: isSeed
+      ? '0 6px 16px rgba(0, 0, 0, 0.32)'
+      : '0 10px 26px rgba(0, 0, 0, 0.52), 0 0 24px rgba(250, 204, 21, 0.42)',
+    backdropFilter: 'blur(8px)'
+  };
+  const pos = isSeed
+    ? { top: seedTop, left: 44, transform: `translateY(${(1 - vis) * -12}px)` }
+    : { top: 1466, left: 0, right: 0, margin: '0 auto', width: 'fit-content', transform: `translateY(${(1 - vis) * 18}px) scale(${pulse})` };
+
+  return (
+    <div style={{ ...base, ...pos }}>
+      <svg
+        width={planeSize}
+        height={planeSize}
+        viewBox="0 0 24 24"
+        style={{ flexShrink: 0, transform: isEnd ? `translateX(${planeGlide}px)` : undefined }}
+      >
+        <path d={SHARE_PLANE_PATH} fill="#FACC15" />
+      </svg>
+      <span>{text}</span>
+      {isEnd ? (
+        <span style={{ color: '#FACC15', fontSize: fontSize + 2, lineHeight: 1, fontWeight: 900, transform: `translateX(${planeGlide * 0.6}px)` }}>
+          ↗
+        </span>
+      ) : null}
+    </div>
+  );
+};
+
 export const World3DVideo = (props) => {
   const frame = useCurrentFrame();
   const cfg = useVideoConfig();
@@ -649,6 +736,16 @@ export const World3DVideo = (props) => {
 
       {/* Dinamik Glassmorphic Telefon Bildirim Kartı (yalnızca telefon/mesaj/arama sahnelerinde) */}
       <PhoneNotificationOverlay spec={activeScene.phoneOverlay || null} localFrame={localFrame} durationFrames={durF} fps={fps} />
+
+      {/* Retention-güvenli Paylaş / Etiketle ipucu (seed → mid → end) */}
+      <ShareNudgeLayer
+        nudge={(props && props.shareNudge) || null}
+        frame={frame}
+        fps={fps}
+        cinematicUi={cinematicUi}
+        hasTopBanner={Boolean(activeScene.topBanner && (cinematicUi !== 'clean' || activeScene.forceBanner === true || activeScene.overrideLocks === true))}
+        hasPhoneOverlay={Boolean(activeScene.phoneOverlay && activeScene.phoneOverlay.title)}
+      />
 
       {/* Kelime Senkronlu Modern Sinema Altyazıları */}
       <Punchy3DCaptions words={words} localFrame={localFrame} fps={fps} theme={activeScene.captionTheme || captionTheme} />

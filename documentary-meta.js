@@ -21,6 +21,9 @@ function clip(text, max) {
   return value.slice(0, max).replace(/\s+\S*$/, '').trim();
 }
 
+let shareNudge = null;
+try { shareNudge = require('./share-nudge'); } catch {}
+
 function buildMetadata({ channel, topic, bible, scriptWords, hookVariants, sources, graphicLanguage, topicTags }) {
   const title = clip(topic || (bible && bible.logline) || channel, 80);
   const isTherapy = String(channel || '').trim().toLowerCase() === 'therapy';
@@ -33,6 +36,10 @@ function buildMetadata({ channel, topic, bible, scriptWords, hookVariants, sourc
     ? clip(baseDesc ? `${baseDesc} (${therapyNote})` : therapyNote, 260)
     : baseDesc;
   const tags = topicHashtags(`${title} ${baseDesc}`, topicTags);
+  const rawReelsCaption = `${title} ${tags.join(' ')}`.trim();
+  const reelsCaption = (shareNudge && typeof shareNudge.ensureShareCaption === 'function')
+    ? shareNudge.ensureShareCaption(rawReelsCaption, { nicheId: channel, topic: title })
+    : rawReelsCaption;
   return {
     channel,
     title,
@@ -41,7 +48,7 @@ function buildMetadata({ channel, topic, bible, scriptWords, hookVariants, sourc
     source_hint: isTherapy ? ((Array.isArray(sources) && sources.length) ? sources[0] : 'Peer-reviewed cognitive / behavioral research summary') : '',
     hashtags: tags.slice(0, 5),
     platforms: {
-      reels: { caption: `${title} ${tags.join(' ')}`.trim() },
+      reels: { caption: reelsCaption },
       shorts: { title, description },
       x: { text: clip(`${title} ${tags.slice(0, 3).join(' ')}`, 240) }
     },
