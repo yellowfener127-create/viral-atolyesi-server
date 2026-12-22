@@ -113,7 +113,7 @@ test('Pillar 2 & 8: auditGeneratedSceneCode validates clean R3F JSX, catches syn
       <group>
         <LakeShoreBackdrop3D localTime={localTime} />
         <GroundedGroup3D position={[-0.3, 0, 0.2]} surfaceY={0}>
-          <StylizedCharacter3D spec={{ outfit: 'robe_cape', headwear: 'turban', headwearColor: '#F8FAFC' }} />
+          <StylizedCharacter3D isHost={false} character={{ outfit: 'scholar_robe', headwear: 'turban', headwearColor: '#F8FAFC' }} rotationY={0.2} />
         </GroundedGroup3D>
         <GroundedGroup3D position={[0.6, 0, 0.3]} surfaceY={0}>
           <ClayYogurtBowl3D />
@@ -143,6 +143,57 @@ test('Pillar 2 & 8: auditGeneratedSceneCode validates clean R3F JSX, catches syn
   const synRes = codegenStudio.auditGeneratedSceneCode(synBad, { sceneIndex: 2 });
   assert.equal(synRes.ok, false);
   assert.ok(synRes.errors.some((e) => e.includes('JSX derleme hatası')));
+
+  // Invalid lowercase R3F tag (<sky />)
+  const skyBad = validCode.replace('<group>', '<group><sky sunPosition={[100, 20, 100]} />');
+  const skyRes = codegenStudio.auditGeneratedSceneCode(skyBad, { sceneIndex: 1 });
+  assert.equal(skyRes.ok, false);
+  assert.ok(skyRes.errors.some((e) => e.includes('<sky>')));
+
+  // Texture spread ({...grassTexture})
+  const spreadBad = validCode.replace('<meshStandardMaterial color="#94A3B8" />', '<meshStandardMaterial {...grassTexture} />');
+  const spreadRes = codegenStudio.auditGeneratedSceneCode(spreadBad, { sceneIndex: 0 });
+  assert.equal(spreadRes.ok, false);
+  assert.ok(spreadRes.errors.some((e) => e.includes('spread edilemez')));
+
+  // useFrame() banned inside Remotion
+  const ufBad = validCode.replace('export const SceneComponent = ({ localTime = 0 }) => (', 'export const SceneComponent = ({ localTime = 0 }) => { useFrame(() => {}); return (').replace('    );\n  ', '    ); }\n  ');
+  const ufRes = codegenStudio.auditGeneratedSceneCode(ufBad, { sceneIndex: 0 });
+  assert.equal(ufRes.ok, false);
+  assert.ok(ufRes.errors.some((e) => e.includes('useFrame()')));
+
+  // StylizedCharacter3D flat prop misuse (missing character=)
+  const charBad = validCode.replace(
+    `<StylizedCharacter3D isHost={false} character={{ outfit: 'scholar_robe', headwear: 'turban', headwearColor: '#F8FAFC' }} rotationY={0.2} />`,
+    `<StylizedCharacter3D skinColor="#F3CFB6" outfit="scholar_robe" />`
+  );
+  const charRes = codegenStudio.auditGeneratedSceneCode(charBad, { sceneIndex: 0 });
+  assert.equal(charRes.ok, false);
+  assert.ok(charRes.errors.some((e) => e.includes('character={{')));
+
+  // Duplicate giant plane over LakeShoreBackdrop3D
+  const planeBad = validCode.replace('<mesh position', '<mesh><planeGeometry args={[20, 20]} /></mesh><mesh position');
+  const planeRes = codegenStudio.auditGeneratedSceneCode(planeBad, { sceneIndex: 0 });
+  assert.equal(planeRes.ok, false);
+  assert.ok(planeRes.errors.some((e) => e.includes('LakeShoreBackdrop3D')));
+});
+
+test('StylizedCharacter3D and CameraDirector3D compile cleanly with alias & frustum fixes', () => {
+  const charSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'StylizedCharacter3D.jsx'), 'utf8');
+  esbuild.transformSync(charSrc, { loader: 'jsx', format: 'esm', jsx: 'automatic', sourcefile: 'StylizedCharacter3D.jsx' });
+  assert.ok(charSrc.includes("kneeling: 'kneel_dig'"));
+  assert.ok(charSrc.includes("handlebar_mustache: 'curled_mustache'"));
+  assert.ok(charSrc.includes('flatCharOverrides'));
+
+  const camSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'CameraDirector3D.jsx'), 'utf8');
+  esbuild.transformSync(camSrc, { loader: 'jsx', format: 'esm', jsx: 'automatic', sourcefile: 'CameraDirector3D.jsx' });
+  assert.equal(camSrc.includes('actorBounds && Number(actorBounds.count) > 0 && !hasCameraBeats'), false);
+  assert.ok(camSrc.includes('else if (actorBounds && Number(actorBounds.count) > 0)'));
+
+  const dirSrc = fs.readFileSync(path.join(__dirname, '..', 'world3d-director.js'), 'utf8');
+  assert.ok(dirSrc.includes("lake_shore_3d: ['mountain_peaks_vista'],"));
+  assert.ok(dirSrc.includes('STYLE CALIBRATION:'));
+  assert.ok(dirSrc.includes('zoomMultiplier (> 1.0 pulls camera FURTHER BACK'));
 });
 
 test('Pillar 2: writeCodegenRemotionProject writes isolated project files without touching remotion/', () => {

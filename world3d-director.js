@@ -1512,7 +1512,7 @@ function pickAutoSetDressing({ worldId = '', customEnv = null, sceneText = '', t
   // Architecture-aware defaults for custom_stage_3d & balcony_facade_3d
   const arch = customEnv && typeof customEnv === 'object' ? String(customEnv.architecture || '').toLowerCase() : '';
   const BY_CUSTOM_ARCH = {
-    lake_shore_3d: ['mountain_peaks_vista', 'dense_forest_canopy'],
+    lake_shore_3d: ['mountain_peaks_vista'],
     courtyard_wall: ['neighborhood_street_houses', 'dense_forest_canopy'],
     desert_island: ['mountain_peaks_vista'],
     snow_peak: ['mountain_peaks_vista', 'dense_forest_canopy'],
@@ -3966,6 +3966,7 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, lang = 'en'
       ? `LANGUAGE LOCK: Video language is TURKISH — all topBanner/board/label text MUST be in Turkish (e.g. "SEN NE YAPARDIN?", NEVER English).`
       : `LANGUAGE LOCK: Write any topBanner/board/label text in concise English.`,
     `YOUR JOB: Inspect every single scene from start to finish and ONLY approve (score >= ${minScore}/10) if EVERY scene is genuinely defect-free, era-accurate, and publishable! If ANY defect remains, give it <= 7/10 and return the exact JSON patch that fixes it RIGHT NOW!`,
+    `STYLE CALIBRATION: The target visual style is intentionally stylized low-poly / Roblox-Toy 3D animation (NOT photorealistic Unreal Engine!). Grade relative to clean stylized 3D cartoons: if a scene has zero edge-cropping, zero mesh clipping, zero floating objects, period-accurate costumes/props, clear storytelling matching narration, and pleasant framing/background, you MUST score it 9/10 or 10/10! Reserve <= 6/10 for genuine visual defects (cropped faces, floating/buried objects, wrong modern props/costumes, blank void, or character collisions).`,
     ``,
     `AUTOMATIC FAIL (score <= 6) IF YOU SEE ANY OF THESE:`,
     `1. Edge-cropped / half-cut character (left or right edge slicing head/body).`,
@@ -3993,7 +3994,7 @@ function buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel, lang = 'en'
     `- "clearAllPhoneOverlays": true (global kill-switch removing EVERY modern phoneOverlay & smartphone_alert from historical/folk/unrelated videos!)`,
     `- "castMapUpdates": { "HERO": { "outfit": "...", "topColor": "#HEX", "headwear": "turban|...", "headwearColor": "#F8FAFC", "facialHair": "full_beard|...", "glasses": "..." } }`,
     `- "upsertCustomBlueprints": { "<key>": { "id": "<key>", "name": "...", "placement": "ground|tabletop|floating", "parts": [{ "shape": "cylinder|sphere|roundedBox|box|cone|torus|capsule", "pos": [x,y,z], "size": [w,h,d], "radiusTop": 0.22, "radiusBottom": 0.14, "rot": [rx,ry,rz], "color": "#HEX" }] } }`,
-    `- Per-scene patches: worldId (use "custom_stage_3d" + "customEnv": { "architecture": "lake_shore_3d|courtyard_wall|...", "floorMaterial": "grass|stone|wood|..." }), setDressing (array replacing modules), skyMood, clearPhoneOverlay (true to delete phoneOverlay + smartphone_alert), phoneOverlay (object or null), vfx, topBanner ("" to clear), board (object or null), cameraMove, camera ({ move, zoomMultiplier, offsetX, offsetY, lookOffsetY, fov, exitPortal, beats }), removeAllActors, replaceActors, addActors, actorAdjustments ([{ castId, position, moveTo, rotationY, pose, expression, talking, heldItem, actionBeats, remove }]), replaceProps, removePropIds, addProps, propAdjustments ([{ id, replaceId, position, moveTo, scale, placement, rotationY, animAction, label, subtitle }]), or replaceScene.`,
+    `- Per-scene patches: worldId (use "custom_stage_3d" + "customEnv": { "architecture": "lake_shore_3d|courtyard_wall|...", "floorMaterial": "grass|stone|wood|..." }), setDressing (array replacing modules), skyMood, clearPhoneOverlay (true to delete phoneOverlay + smartphone_alert), phoneOverlay (object or null), vfx, topBanner ("" to clear), board (object or null), cameraMove, camera ({ move, zoomMultiplier (> 1.0 pulls camera FURTHER BACK / zooms OUT to fix edge-cropping, e.g. 1.25..1.45; < 1.0 moves camera CLOSER / zooms IN!), offsetX, offsetY, lookOffsetY, fov, exitPortal, beats }), removeAllActors, replaceActors, addActors, actorAdjustments ([{ castId, position, moveTo, rotationY, pose, expression, talking, heldItem, actionBeats, remove }]), replaceProps, removePropIds, addProps, propAdjustments ([{ id, replaceId, position, moveTo, scale, placement, rotationY, animAction, label, subtitle }]), or replaceScene.`,
     `- ERA LOCK CHECK: On historical/folk/ancient stories (e.g. Nasreddin Hoca, Vikings, Ottoman, village tales), immediately fail (<= 5/10) ANY scene with modern phone alerts, skyscrapers (city_skyline_lit), stage spotlights, or boxy cube props — and patch them out directly!`,
     ``,
     `Return STRICT JSON ONLY:`,

@@ -29,12 +29,27 @@ const NEUTRAL_GUEST_CHAR = {
  */
 export const StylizedCharacter3D = ({
   accountKey = 'SIGNAL',
-  isHost = true,
+  isHost,
   character = null,
+  skinColor: flatSkinColor,
+  outfit: flatOutfit,
+  topColor: flatTopColor,
+  innerColor: flatInnerColor,
+  bottomColor: flatBottomColor,
+  shoeColor: flatShoeColor,
+  accentColor: flatAccentColor,
+  headwear: flatHeadwear,
+  headwearColor: flatHeadwearColor,
+  hairStyle: flatHairStyle,
+  hairColor: flatHairColor,
+  facialHair: flatFacialHair,
+  glasses: flatGlasses,
+  build: flatBuild,
   position = [0, 0, 0],
   moveTo = null,
   moveWindow = [0, 0.55],
   rotationY = 0,
+  rotation = null,
   toRotationY = null,
   headTurnY = 0,
   scale = 1,
@@ -59,10 +74,57 @@ export const StylizedCharacter3D = ({
   coverMimic = '',
   headRollZ = 0
 }) => {
-  const baseSpec = isHost
+  const flatCharOverrides = {};
+  if (flatSkinColor != null) flatCharOverrides.skinColor = flatSkinColor;
+  if (flatOutfit != null) flatCharOverrides.outfit = flatOutfit;
+  if (flatTopColor != null) flatCharOverrides.topColor = flatTopColor;
+  if (flatInnerColor != null) flatCharOverrides.innerColor = flatInnerColor;
+  if (flatBottomColor != null) flatCharOverrides.bottomColor = flatBottomColor;
+  if (flatShoeColor != null) flatCharOverrides.shoeColor = flatShoeColor;
+  if (flatAccentColor != null) flatCharOverrides.accentColor = flatAccentColor;
+  if (flatHeadwear != null) flatCharOverrides.headwear = flatHeadwear;
+  if (flatHeadwearColor != null) flatCharOverrides.headwearColor = flatHeadwearColor;
+  if (flatHairStyle != null) flatCharOverrides.hairStyle = flatHairStyle;
+  if (flatHairColor != null) flatCharOverrides.hairColor = flatHairColor;
+  if (flatFacialHair != null) flatCharOverrides.facialHair = flatFacialHair;
+  if (flatGlasses != null) flatCharOverrides.glasses = flatGlasses;
+  if (flatBuild != null) flatCharOverrides.build = flatBuild;
+
+  const hasCustomOverride = (character && typeof character === 'object') || Object.keys(flatCharOverrides).length > 0;
+  const resolvedIsHost = isHost === true ? true : (isHost === false || hasCustomOverride ? false : true);
+  const baseSpec = resolvedIsHost
     ? (ACCOUNT_MASCOTS[String(accountKey || 'EPOCH').toUpperCase()] || ACCOUNT_MASCOTS.EPOCH)
     : NEUTRAL_GUEST_CHAR;
-  const spec = character ? { ...baseSpec, ...character } : baseSpec;
+  const mergedSpec = { ...baseSpec, ...flatCharOverrides, ...(character && typeof character === 'object' ? character : {}) };
+  const OUTFIT_ALIASES = { robe: 'scholar_robe', caftan: 'scholar_robe', kaftan: 'scholar_robe' };
+  const FACIAL_ALIASES = { handlebar_mustache: 'curled_mustache', thick_mustache: 'curled_mustache', beard: 'full_beard', white_beard: 'full_beard' };
+  const HEADWEAR_ALIASES = { simple_cap: 'cap', peasant_cap: 'cap', turban_white: 'turban' };
+  const POSE_ALIASES = {
+    kneeling: 'kneel_dig', kneel: 'kneel_dig',
+    idle: 'neutral', standing: 'neutral', stand: 'neutral',
+    curious: 'thinking',
+    active: 'stir_pot', stirring: 'stir_pot', stir: 'stir_pot',
+    laughing: 'point_laugh', laugh: 'point_laugh',
+    shrugging: 'shrug_confused', shrug: 'shrug_confused',
+    cheering: 'cheer',
+    pointing: 'point_target',
+    explaining: 'explain',
+    shocked: 'shock'
+  };
+  const normOutfit = OUTFIT_ALIASES[String(mergedSpec.outfit || '').toLowerCase()] || mergedSpec.outfit;
+  const normFacial = FACIAL_ALIASES[String(mergedSpec.facialHair || '').toLowerCase()] || mergedSpec.facialHair;
+  const normHeadwear = HEADWEAR_ALIASES[String(mergedSpec.headwear || '').toLowerCase()] || mergedSpec.headwear;
+  const spec = {
+    ...mergedSpec,
+    outfit: normOutfit,
+    facialHair: normFacial,
+    headwear: normHeadwear,
+    ...(normHeadwear === 'turban' && !mergedSpec.headwearColor ? { headwearColor: '#F8FAFC' } : {})
+  };
+  const baseRotationY = (rotationY === 0 && Array.isArray(rotation) && Number.isFinite(Number(rotation[1])))
+    ? Number(rotation[1])
+    : rotationY;
+  const normalizedPose = POSE_ALIASES[String(pose || '').toLowerCase()] || pose;
   const effectiveAgeRole = ageRole || spec.ageRole || 'adult';
   const effectiveSpecies = String(species || spec.species || 'human').toLowerCase();
   const rawAcc = accessories || spec.accessories || {};
@@ -98,8 +160,8 @@ export const StylizedCharacter3D = ({
       ]
     : position;
   const effRotY = (hasMove && toRotationY != null && Number.isFinite(Number(toRotationY)))
-    ? ((Number(rotationY) || 0) + (Number(toRotationY) - (Number(rotationY) || 0)) * smoothMoveT)
-    : rotationY;
+    ? (Number(baseRotationY) + (Number(toRotationY) - Number(baseRotationY)) * smoothMoveT)
+    : baseRotationY;
 
   const effScale = Number(scale || 1) * (effectiveAgeRole === 'child' ? 0.78 : 1);
   const breath = Math.sin(t * 2.8) * 0.015;
@@ -130,8 +192,10 @@ export const StylizedCharacter3D = ({
     }
   }
 
-  const effPose = (activeBeat && activeBeat.pose) ? String(activeBeat.pose) : pose;
-  const prevPose = (prevBeat && prevBeat.pose) ? String(prevBeat.pose) : pose;
+  const rawEffPose = (activeBeat && activeBeat.pose) ? String(activeBeat.pose) : normalizedPose;
+  const rawPrevPose = (prevBeat && prevBeat.pose) ? String(prevBeat.pose) : normalizedPose;
+  const effPose = POSE_ALIASES[String(rawEffPose || '').toLowerCase()] || rawEffPose;
+  const prevPose = POSE_ALIASES[String(rawPrevPose || '').toLowerCase()] || rawPrevPose;
   const effExpression = (activeBeat && activeBeat.expression) ? String(activeBeat.expression) : expression;
   const effHeldProp = (activeBeat && activeBeat.heldItem != null) ? String(activeBeat.heldItem) : heldItem;
   const effPhoneText = (activeBeat && activeBeat.phoneText != null && activeBeat.phoneText !== '') ? String(activeBeat.phoneText) : phoneText;

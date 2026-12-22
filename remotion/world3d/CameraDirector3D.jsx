@@ -396,7 +396,7 @@ export const CameraRig3D = ({
       lookZ = lerp(lookZ, pz, 0.78);
       posX = lerp(posX, px * 0.85, 0.65);
       posZ = clamp(posZ, 3.4, 5.2);
-    } else if (actorBounds && Number(actorBounds.count) > 0 && !hasCameraBeats) {
+    } else if (actorBounds && Number(actorBounds.count) > 0) {
       const aCenterX = clamp(Number(actorBounds.centerX) || 0, -1.25, 1.25);
       lookX = lerp(lookX, aCenterX, 0.55);
       posX = lerp(posX, aCenterX, 0.38);

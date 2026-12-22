@@ -41,6 +41,17 @@ const HISTORICAL_FORBIDDEN_TOKENS = Object.freeze([
 ]);
 
 const ALLOWED_IMPORT_RE = /^(react|three|@react-three\/fiber|@remotion\/three|remotion|three\/examples\/jsm\/.+|@world3d\/.+)$/;
+const ALLOWED_R3F_INTRINSIC_TAGS = new Set([
+  'group', 'mesh', 'object3D', 'color', 'fog',
+  'ambientLight', 'hemisphereLight', 'directionalLight', 'pointLight', 'spotLight', 'rectAreaLight',
+  'meshStandardMaterial', 'meshBasicMaterial', 'meshPhysicalMaterial', 'meshPhongMaterial', 'meshLambertMaterial',
+  'meshToonMaterial', 'meshNormalMaterial', 'lineBasicMaterial', 'pointsMaterial', 'spriteMaterial',
+  'boxGeometry', 'sphereGeometry', 'cylinderGeometry', 'coneGeometry', 'planeGeometry', 'circleGeometry',
+  'ringGeometry', 'torusGeometry', 'torusKnotGeometry', 'capsuleGeometry', 'dodecahedronGeometry',
+  'icosahedronGeometry', 'octahedronGeometry', 'tetrahedronGeometry', 'latheGeometry', 'extrudeGeometry',
+  'tubeGeometry', 'bufferGeometry', 'bufferAttribute', 'edgesGeometry', 'wireframeGeometry',
+  'line', 'lineSegments', 'points', 'instancedMesh', 'primitive', 'sprite'
+]);
 const FORBIDDEN_CODE_PATTERNS = [
   { rx: /\beval\s*\(/, reason: 'Güvenlik: eval() yasak' },
   { rx: /\bnew\s+Function\b/, reason: 'Güvenlik: new Function yasak' },
@@ -140,14 +151,45 @@ function auditGeneratedSceneCode(code = '', opts = {}) {
     }
   }
 
-  // 6) Visual richness minimum primitive count
+  // 6) Lowercase R3F intrinsic JSX tag allowlist (blocks <sky>, <water>, <clouds> Chromium crashes!)
+  const lowerTags = [...src.matchAll(/<([a-z][a-zA-Z0-9]*)\b/g)].map((m) => m[1]);
+  const badTags = [...new Set(lowerTags.filter((t) => !ALLOWED_R3F_INTRINSIC_TAGS.has(t)))];
+  for (const tag of badTags) {
+    errors.push(`Geçersiz Three.js/R3F etiketi "<${tag}>" (sadece standart THREE intrinsic elemanları kullanılabilir; <sky>, <water>, <clouds> yasak!).`);
+  }
+
+  // 7) Block spreading THREE.CanvasTexture objects & calling R3F useFrame() inside Remotion
+  if (/\{\s*\.\.\.\s*[a-zA-Z_$][a-zA-Z0-9_$]*(?:Tex|Texture)\b/i.test(src)) {
+    errors.push('Doku nesnesi spread edilemez ({...tex} yasak) — <meshStandardMaterial map={tex} /> kullan.');
+  }
+  if (/\buseFrame\s*\(/.test(src)) {
+    errors.push('Remotion deterministik render için useFrame() yasak — animasyonları localTime ve frame prop\'ları ile sür.');
+  }
+
+  // 8) Enforce StylizedCharacter3D exact contract (require character= unless isHost={true})
+  const charTagMatches = [...src.matchAll(/<StylizedCharacter3D\b([\s\S]*?)\/?>/g)];
+  for (const cm of charTagMatches) {
+    const attrs = cm[1] || '';
+    const isExplicitHost = /\bisHost\s*=\s*\{\s*true\s*\}/.test(attrs);
+    if (!isExplicitHost && !/\bcharacter\s*=/.test(attrs)) {
+      errors.push('StylizedCharacter3D mutlaka character={{ ... }} ve isHost={false} prop\'ları ile çağrılmalı (düz skinColor/outfit prop\'ları kullanma!).');
+      break;
+    }
+  }
+
+  // 9) Block duplicate giant floor/water planes over LakeShoreBackdrop3D
+  if (src.includes('<LakeShoreBackdrop3D') && /<planeGeometry\s+args=\{\[\s*(?:1[2-9]|[2-9]\d)/i.test(src)) {
+    errors.push('LakeShoreBackdrop3D zaten göl, zemin, gökyüzü, evler ve ışıkları içerir — üzerine ikinci dev <planeGeometry> zemin/su ekleme!');
+  }
+
+  // 10) Visual richness minimum primitive count
   const primitiveHits = src.match(/<(mesh|StylizedCharacter3D|LakeShoreBackdrop3D|AnatolianCottage3D|TreeCluster3D|ClayYogurtBowl3D|WoodenLadle3D|OpenNotebook3D|ParchmentScroll3D|Campfire3D|CandleStick3D|BookRow3D|GlbAsset3D|GroundedGroup3D|SocketMount3D)\b/g) || [];
   const meshCount = primitiveHits.length;
   if (meshCount < 5) {
     errors.push(`Yetersiz sahne zenginliği (${meshCount} öge — en az 5 3D öge/karakter/kit gerekli).`);
   }
 
-  // 7) Common double-offset pitfall warning
+  // 11) Common double-offset pitfall warning
   if (/<SocketMount3D[\s\S]{0,180}<(?:OpenNotebook3D|ClayYogurtBowl3D|ParchmentScroll3D)[^>]*position=\{\[(?!\s*0\s*,\s*0\s*,\s*0\s*\])/.test(src)) {
     warnings.push('SocketMount3D içindeki çocuk bileşende sıfır dışı position tespit edildi (çift kayma riski).');
   }
@@ -194,7 +236,7 @@ async function planArtDirection({
     `  "palette": { "sky": "#HEX", "primary": "#HEX", "secondary": "#HEX", "accent": "#HEX" },`,
     `  "lightingMood": "bright_day | golden | candlelit | warm_indoor | studio | night",`,
     `  "forbiddenItems": ["..."],`,
-    `  "castMap": { "HODJA": { "skinColor": "#F3CFB6", "outfit": "robe_cape", "topColor": "#1E3A5F", "accentColor": "#10B981", "headwear": "turban", "headwearColor": "#F8FAFC", "facialHair": "full_beard", "hairColor": "#E5E7EB", "ageRole": "elder", "build": "stout" } },`,
+    `  "castMap": { "HODJA": { "skinColor": "#F3CFB6", "outfit": "scholar_robe", "topColor": "#1E3A5F", "accentColor": "#10B981", "headwear": "turban", "headwearColor": "#F8FAFC", "facialHair": "full_beard", "hairColor": "#E5E7EB", "ageRole": "elder", "build": "stout" } },`,
     `  "sceneBriefs": [ { "sceneIndex": 0, "setting": "...", "action": "...", "cameraIntent": "wide | medium | closeup | heroic_low | macro", "mood": "bright_day | golden | candlelit | warm_indoor" } ]`,
     `}`
   ].filter(Boolean).join('\n');
@@ -273,10 +315,20 @@ async function generateSingleSceneJsx({
       `- import { StylizedCharacter3D } from '@world3d/StylizedCharacter3D.jsx';`,
       `CC0 GLB ASSETS AVAILABLE:\n${glbCatalogPrompt || 'None'}`,
       ``,
+      `EXACT COMPONENT API CHEATSHEET (FOLLOW VERBATIM — WRONG PROPS OR INVALID TAGS CRASH CHROMIUM!):`,
+      `- StylizedCharacter3D (NEVER pass flat skinColor/outfit/rotation props! ALWAYS wrap in character={{...}} + isHost={false} + rotationY!):`,
+      `  <StylizedCharacter3D isHost={false} character={{ skinColor: '#F3CFB6', hairStyle: 'bald', hairColor: '#E5E7EB', facialHair: 'full_beard', outfit: 'scholar_robe', topColor: '#1E3A5F', innerColor: '#F8FAFC', bottomColor: '#111827', shoeColor: '#5C3A21', accentColor: '#10B981', headwear: 'turban', headwearColor: '#F8FAFC', glasses: 'none', ageRole: 'elder', build: 'stout' }} pose="kneel_dig|stir_pot|explain|point_laugh|gasp_cover_mouth|facepalm|shrug_confused|point_up|cheer|thinking|inspect_artifact|neutral" expression="happy|focused|curious|confident|shocked|confused|neutral" talking={false} heldItem="none|ladle|cup|lantern|bag|hammer|sword|shield" frame={frame} fps={fps} durationFrames={Math.round(shotDur * fps)} rotationY={0.25} scale={1.0} />`,
+      `- LakeShoreBackdrop3D (ALREADY includes sky, sun, clouds, grassy shore, blue lake, cottages, trees, dust, AND lights! NEVER add <sky>, extra giant <planeGeometry> floor/water, or extra scene lights!):`,
+      `  <LakeShoreBackdrop3D localTime={localTime} mood="bright_day|golden|night" yogurtRipple={true} ripplePos={[0, 0.015, -2.1]} />`,
+      `- StoryKit3D props (y=0 local origin): <ClayYogurtBowl3D position={[0,0,0]} scale={1.1} fillLevel={1.0} showSpoon={true} />, <WoodenLadle3D position={[0,0,0]} scale={1.0} yogurtTip={true} />, <AnatolianCottage3D position={[x,0,z]} rotationY={0} scale={1} />, <TreeCluster3D position={[x,0,z]} scale={1} variant="broadleaf|cypress" />, <GroundedGroup3D position={[x,0,z]} surfaceY={0}>...</GroundedGroup3D>`,
+      `- TextureFactory: every get*Texture() returns a THREE.CanvasTexture — ALWAYS write <meshStandardMaterial map={tex} />, NEVER {...tex}!`,
+      `- MANDATORY 9:16 PORTRAIT FRAMING: For 2-4 characters set camera z = 5.4..6.2, fov = 50, and place actors strictly within x = -1.15..+1.15 so zero heads/arms are edge-cropped!`,
+      `- FORBIDDEN: NEVER invent lowercase JSX tags like <sky>, <clouds>, <water>, <sun>. NEVER call useFrame() (Remotion is frame-driven — animate ONLY with localTime / frame props!).`,
+      ``,
       `MANDATORY MODULE CONTRACT:`,
-      `1. Export "export const SCENE_CAMERA = { startPos: [x,y,z], endPos: [x,y,z], startLook: [x,y,z], endLook: [x,y,z], fov: 46 };" (fov strictly 36-62, portrait 9:16 safe distance z=3.2..5.8 so zero edge-cropping!).`,
+      `1. Export "export const SCENE_CAMERA = { startPos: [x,y,z], endPos: [x,y,z], startLook: [x,y,z], endLook: [x,y,z], fov: 50 };" (fov strictly 36-62).`,
       `2. Export "export const SceneComponent = ({ localTime = 0, shotDur = 5.0, frame = 0, fps = 30 }) => { ... };"`,
-      `3. Ground EVERY table/character/bowl/prop cleanly at y=0 (or wrap with <GroundedGroup3D surfaceY={0}>). Keep trees on grass bank (z >= -0.45), NEVER in lake water.`,
+      `3. Ground EVERY table/character/bowl/prop cleanly at y=0 (wrap with <GroundedGroup3D position={[x,0,z]} surfaceY={0}>). Keep trees on grass bank (z >= -0.45), NEVER in lake water.`,
       `4. NO eval, fetch, require, process, or external URLs. Return ONLY the clean JSX module code.`,
       repairFeedback ? `\nDIRECTOR VISION QA FEEDBACK (FIX ALL OF THESE DIRECTLY!):\n${repairFeedback}` : '',
       lastErrors.length ? `\nPREVIOUS ATTEMPT FAILED AUDIT — FIX EVERY ERROR:\n- ${lastErrors.join('\n- ')}` : ''
@@ -587,19 +639,58 @@ async function renderCodegen3DFilm({
 
     const toRender = shots.map((s) => s.index).filter((i) => !lockedScenes.has(i));
     console.log(`[codegen-3d] Stage 4 (Tur ${r}/${maxQaRounds}): ${toRender.length} sahne karesi render ediliyor (kilitli=${lockedScenes.size})...`);
-    for (const sIdx of toRender) {
-      const sh = shots[sIdx];
-      const midFrame = Math.min(timeline.totalFrames - 1, sh.startFrame + Math.round(sh.durationFrames * 0.5));
-      await renderer.renderStill({
-        composition: comp, serveUrl, output: path.join(stillsDir, `scene_${sIdx}.png`),
-        frame: midFrame, inputProps: { timeline }, browserExecutable, chromiumOptions: { gl: chosenGl }, timeoutInMilliseconds: 120000
+    let pendingRender = [...toRender];
+    for (let rtTry = 0; rtTry <= 2 && pendingRender.length; rtTry++) {
+      const crashedScenes = [];
+      for (const sIdx of pendingRender) {
+        const sh = shots[sIdx];
+        const midFrame = Math.min(timeline.totalFrames - 1, sh.startFrame + Math.round(sh.durationFrames * 0.5));
+        try {
+          await renderer.renderStill({
+            composition: comp, serveUrl, output: path.join(stillsDir, `scene_${sIdx}.png`),
+            frame: midFrame, inputProps: { timeline }, browserExecutable, chromiumOptions: { gl: chosenGl }, timeoutInMilliseconds: 120000
+          });
+        } catch (rtErr) {
+          const errMsg = String((rtErr && rtErr.message) || rtErr).slice(0, 320);
+          console.warn(`[codegen-3d] Sahne ${sIdx} Chromium çalışma zamanı hatası (onarım ${rtTry}/2): ${errMsg}`);
+          crashedScenes.push({ sceneIndex: sIdx, error: errMsg });
+        }
+      }
+      if (!crashedScenes.length) break;
+      if (rtTry >= 2) {
+        throw new Error(`Sahne(ler) Chromium render sırasında çöktü: ${crashedScenes.map((c) => `Scene_${c.sceneIndex}: ${c.error}`).join(' | ')}`);
+      }
+      for (const cs of crashedScenes) {
+        const fixed = await generateSingleSceneJsx({
+          sceneIndex: cs.sceneIndex,
+          timedScene: shots[cs.sceneIndex],
+          artDirection,
+          prevSceneSummary: cs.sceneIndex > 0 ? `Scene ${cs.sceneIndex - 1}: "${shots[cs.sceneIndex - 1].text}"` : '',
+          glbCatalogPrompt,
+          repairFeedback: `CRITICAL CHROMIUM RUNTIME CRASH: ${cs.error}\nFix this exact crash immediately! Do NOT use invalid R3F tags (<sky>, <clouds>, <water>), undefined vars, {...tex} spreads, or useFrame().`,
+          lang: effLang,
+          apiKey: primaryKey,
+          apiKeys: mergedKeys,
+          localLlm
+        });
+        sceneCodes[cs.sceneIndex] = fixed.code;
+      }
+      const repairedEntry = writeCodegenRemotionProject({ projectDir, timeline, sceneCodes });
+      serveUrl = await bundler.bundle({
+        entryPoint: repairedEntry,
+        webpackOverride: makeCodegenWebpackOverride,
+        onProgress: () => {}
       });
+      comp = await renderer.selectComposition({ serveUrl, id: 'CodegenFilm', inputProps: { timeline }, browserExecutable, chromiumOptions: { gl: chosenGl }, timeoutInMilliseconds: 120000 });
+      comp = { ...comp, props: { timeline }, durationInFrames: timeline.totalFrames, fps, width: 1080, height: 1920 };
+      pendingRender = crashedScenes.map((c) => c.sceneIndex);
     }
 
     const parts = [{
       text: [
         `You are the SOLE SUPREME EXECUTIVE DIRECTOR grading ${shots.length} 1080x1920 3D stills (Round ${r}).`,
         `TOPIC: "${topic}" | ERA: ${artDirection.era}`,
+        `STYLE CALIBRATION: The target visual style is intentionally stylized low-poly / Roblox-Toy 3D animation (NOT photorealistic Unreal Engine!). Grade relative to clean stylized 3D cartoons: if a scene has zero edge-cropping, zero mesh clipping, zero floating objects, period-accurate costumes/props, clear storytelling matching narration, and pleasant framing/background, you MUST score it 9/10 or 10/10! Reserve <= 6/10 for genuine visual defects (cropped faces, floating/buried objects, wrong modern props/costumes, blank void, or character collisions).`,
         `SCORE each scene 1-10 strictly. Pass ONLY if score >= ${minQaScore}, zero clipping, zero floating objects, period-accurate, crisp composition, faithful to narration:`,
         ...shots.map((s) => `Scene ${s.index}: "${s.text}"`),
         `Return STRICT JSON: { "overall_score": 1-10, "approved": true|false, "summary": "...", "scenes": [ { "sceneIndex": 0, "score": 1-10, "defects": ["..."] } ] }`
