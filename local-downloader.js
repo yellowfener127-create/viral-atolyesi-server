@@ -2265,6 +2265,7 @@ app.get('/api/world3d/catalog', (req, res) => {
       portalTransitions: cat.portalTransitions,
       savedBlueprints: world3dCatalog.listSavedBlueprints(),
       glbModels: world3dCatalog.listGlbModels(),
+      glbAssets: require('./world3d-glb-registry').listGlbAssets(),
       mascots: world3dDirector.ACCOUNT_MASCOT_LIST,
       modelsFolder: world3dCatalog.MODELS_DIR
     });

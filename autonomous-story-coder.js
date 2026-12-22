@@ -1388,7 +1388,68 @@ async function generateAndRenderAutonomous2DStory({
   };
 }
 
+const STRONG_3D_MODELS = Object.freeze([
+  'gemini-3-flash-preview',
+  'gemini-3.1-pro-preview',
+  'gemini-2.5-pro',
+  'gemini-2.5-flash',
+  'gemini-3.6-flash',
+  'gemini-3.8-flash'
+]);
+
+function filterOutLiteModels(models = STRONG_3D_MODELS) {
+  const list = Array.isArray(models) && models.length ? models : STRONG_3D_MODELS;
+  const filtered = list.filter((m) => m && !/flash-lite/i.test(String(m)));
+  return filtered.length ? filtered : STRONG_3D_MODELS.slice();
+}
+
+async function callStrongCoderModel({
+  parts,
+  jsonMode = false,
+  maxOutputTokens = 16384,
+  temperature = 0.35,
+  apiKey = '',
+  apiKeys = null,
+  models = null,
+  localLlm = null,
+  timeoutMs = 45000,
+  keyOffset = 0
+} = {}) {
+  const safeModels = filterOutLiteModels(models || STRONG_3D_MODELS);
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      return await callGeminiModel({
+        parts,
+        jsonMode,
+        maxOutputTokens,
+        temperature,
+        apiKey,
+        apiKeys,
+        models: safeModels,
+        localLlm,
+        timeoutMs,
+        keyOffset: keyOffset + (attempt - 1)
+      });
+    } catch (err) {
+      lastErr = err;
+      const msg = String((err && err.message) || err);
+      const transient = /timeout|abort|503|429|UNAVAILABLE|overloaded|fetch failed|ECONNRESET/i.test(msg);
+      if (attempt < 2 && transient) {
+        console.warn(`[strong-coder] Geçici hata (${msg.slice(0, 90)}) → 3s sonra tekrar deneniyor (flash-lite yasak)...`);
+        await sleepMs(3000);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr || new Error('Güçlü kod/vision modeli yanıt döndürmedi.');
+}
+
 module.exports = {
+  STRONG_3D_MODELS,
+  filterOutLiteModels,
+  callStrongCoderModel,
   GENERATED_SLOT_PATH,
   NICHE_VISUAL_STYLES,
   resolveVisualStyleForNiche,

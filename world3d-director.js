@@ -3155,7 +3155,7 @@ async function planWorld3DFilm({
         temperature: 0.42,
         apiKey,
         apiKeys,
-        models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
+        models: ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-3.8-flash']
       });
       break;
     } catch (err) {
@@ -3201,7 +3201,7 @@ async function generateSingleCustomBlueprint({
     temperature: 0.4,
     apiKey,
     apiKeys,
-    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
+    models: ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-3.8-flash']
   });
 
   const parsed = JSON.parse(coder.stripCodeFences(res.text));
@@ -4078,7 +4078,7 @@ async function reviseWorld3DScenesWithWriter({
     temperature: 0.25,
     apiKey,
     apiKeys,
-    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
+    models: ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-3.8-flash']
   });
   const parsed = JSON.parse(coder.stripCodeFences(res.text));
   return {

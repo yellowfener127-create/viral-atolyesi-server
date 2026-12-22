@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "license": "CC0",
+  "notes": "Drop CC0 low-poly .glb/.gltf models (Poly Pizza, Kenney, Quaternius) into assets/3d/models/ and optionally add metadata here. Unlisted .glb files are auto-scanned by world3d-glb-registry.js.",
+  "models": []
+}
