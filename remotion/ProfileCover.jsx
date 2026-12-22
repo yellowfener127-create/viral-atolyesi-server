@@ -999,6 +999,7 @@ export const ProfileCover = (props) => {
               boardSpec={null}
               vfx="none"
               skyMood={p.sky_mood || 'golden_sunset'}
+              customEnv={p.custom_env || null}
               frame={12}
               fps={30}
             />
@@ -1028,7 +1029,7 @@ export const ProfileCover = (props) => {
           {/* Giant Expressive Protagonist Head & Shoulders */}
           <StylizedCharacter3D
             accountKey={hostAccount}
-            isHost={true}
+            isHost={p.hero_is_host !== false}
             character={heroChar}
             position={cfg.heroPos}
             rotationY={cfg.heroRotY}

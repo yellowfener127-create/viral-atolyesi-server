@@ -34,7 +34,8 @@ const NICHE_WORLD_POOLS = Object.freeze({
   chaos: ['office_boardroom_3d', 'cafe_interior_3d', 'dining_room_3d', 'cozy_living_room_3d', 'city_street_park_3d', 'split_comparison_stage_3d', 'alien_plaza_3d', 'modern_studio_3d'],
   therapy: ['brain_neural_tunnel_3d', 'ocean_abyss_3d', 'space_cosmos_3d', 'bedroom_night_3d', 'forest_meadow_3d', 'alien_balcony_3d', 'deep_space_signal_3d', 'cozy_living_room_3d', 'modern_studio_3d'],
   origins: ['historic_workshop_3d', 'airplane_cabin_3d', 'factory_floor_3d', 'time_tunnel_3d', 'village_path_exterior_3d', 'cottage_fireplace_3d', 'museum_gallery_3d', 'crystal_observatory_3d', 'hologram_classroom_3d'],
-  whatif: ['dining_room_3d', 'apartment_curb_3d', 'cozy_living_room_3d', 'luxury_mansion_3d', 'village_path_exterior_3d', 'cottage_fireplace_3d', 'rooftop_hero_3d', 'football_stadium_3d', 'hospital_room_3d', 'bank_vault_3d', 'office_boardroom_3d', 'alien_balcony_3d', 'alien_plaza_3d', 'hologram_classroom_3d', 'crystal_observatory_3d', 'deep_space_signal_3d']
+  whatif: ['dining_room_3d', 'apartment_curb_3d', 'cozy_living_room_3d', 'luxury_mansion_3d', 'village_path_exterior_3d', 'cottage_fireplace_3d', 'rooftop_hero_3d', 'football_stadium_3d', 'hospital_room_3d', 'bank_vault_3d', 'office_boardroom_3d', 'alien_balcony_3d', 'alien_plaza_3d', 'hologram_classroom_3d', 'crystal_observatory_3d', 'deep_space_signal_3d'],
+  jokes: ['balcony_facade_3d', 'custom_stage_3d', 'cafe_interior_3d', 'city_street_park_3d', 'dining_room_3d', 'cozy_living_room_3d', 'airplane_cabin_3d', 'hospital_room_3d', 'village_path_exterior_3d', 'cottage_fireplace_3d', 'office_boardroom_3d']
 });
 
 const VALID_VFX = new Set(['none', 'floating_dust', 'sunbeams', 'neural_pulses', 'sparks', 'bubbles', 'lightning_storm', 'money_rain', 'confetti']);
@@ -44,10 +45,14 @@ const VALID_POSES = new Set([
   'place_on_table', 'hand_over', 'pick_up', 'stir_pot', 'sit', 'guard_stance', 'open_door', 'ride_horse',
   'hammer_forge', 'inspect_artifact', 'kneel_dig', 'hold_object', 'argue_gesture', 'cheer',
   'balcony_gaze', 'low_grav_hop', 'reach_object', 'summon_holo', 'operate_instrument', 'send_beacon',
-  'laugh_sit', 'lean_forward_sit'
+  'laugh_sit', 'lean_forward_sit',
+  'fall_air', 'catch_arms', 'sip_tea', 'shrug_confused', 'facepalm', 'point_laugh'
 ]);
 const VALID_EXPRESSIONS = new Set(['neutral', 'happy', 'shocked', 'worried', 'curious', 'angry']);
-const VALID_HELD_ITEMS = new Set(['none', 'briefcase', 'paper', 'ladle', 'lantern', 'cup', 'bag', 'hammer', 'trowel', 'sword', 'shield', 'phone']);
+const VALID_HELD_ITEMS = new Set([
+  'none', 'briefcase', 'paper', 'ladle', 'lantern', 'cup', 'bag', 'hammer', 'trowel', 'sword', 'shield', 'phone',
+  'tea_glass', 'mug', 'broom', 'gavel', 'stethoscope', 'tray', 'newspaper'
+]);
 const STAMP_FLOATING_PROP_IDS = new Set(['red_cross_stamp_3d', 'green_check_stamp_3d']);
 const PROP_ACTION_POSES = new Set(['hammer_forge', 'inspect_artifact', 'kneel_dig', 'stir_pot', 'place_on_table', 'open_door', 'pick_up']);
 
@@ -774,7 +779,7 @@ function resolveSceneCollisions3D(actors = [], props = [], worldId = '', customB
 
   // 1) Handle real seating physics FIRST (exempt seated actors from their own furniture AABB; convert seatless air-sit!)
   const resolved = actors.map((act) => {
-    if (act && act.overrideLocks === true) {
+    if (act && (act.overrideLocks === true || act.pose === 'fall_air')) {
       return { ...act, _seatedExemptKind: 'override_all' };
     }
     const rawPos = Array.isArray(act.position) ? act.position : [0, 0, 0.35];
@@ -1418,7 +1423,9 @@ const WORLD_COMPATIBLE_SET_DRESSING = {
   alien_plaza_3d: new Set(['floating_celestial_planets', 'sci_fi_holo_panels', 'ancient_pillars_ruins']),
   hologram_classroom_3d: new Set(['sci_fi_holo_panels', 'bookshelf_study_wall']),
   crystal_observatory_3d: new Set(['floating_celestial_planets', 'bookshelf_study_wall', 'mountain_peaks_vista']),
-  deep_space_signal_3d: new Set(['floating_celestial_planets', 'dramatic_stage_spotlights'])
+  deep_space_signal_3d: new Set(['floating_celestial_planets', 'dramatic_stage_spotlights']),
+  balcony_facade_3d: new Set(['city_skyline_lit', 'hanging_fairy_lights', 'garden_trees_fence']),
+  custom_stage_3d: new Set(['bookshelf_study_wall', 'hanging_fairy_lights', 'city_skyline_lit', 'garden_trees_fence', 'dramatic_stage_spotlights', 'framed_art_gallery', 'mountain_peaks_vista', 'ancient_pillars_ruins'])
 };
 
 // Dünya içinde zaten gömülü olan mobilyaların kopyalarını engelle
@@ -1874,9 +1881,81 @@ function sanitizeTopBanner(rawBanner, spokenText = '') {
   return b.slice(0, 28);
 }
 
-const VALID_CUSTOM_OUTFITS = new Set(['apron', 'tunic_armor', 'robe_cape', 'scholar_robe', 'jersey', 'explorer_vest', 'lab_coat']);
-const VALID_CUSTOM_HEADWEAR = new Set(['headscarf', 'iron_helmet', 'horned_helmet', 'crown', 'explorer_hat']);
+const VALID_CUSTOM_OUTFITS = new Set([
+  'apron', 'tunic_armor', 'robe_cape', 'scholar_robe', 'jersey', 'explorer_vest', 'lab_coat',
+  'dress', 'chef', 'uniform', 'vest', 'tshirt'
+]);
+const VALID_CUSTOM_HEADWEAR = new Set([
+  'headscarf', 'iron_helmet', 'horned_helmet', 'crown', 'explorer_hat',
+  'beret', 'chef_hat', 'turban', 'police_cap', 'fez', 'bow'
+]);
+const VALID_FACIAL_HAIR = new Set(['none', 'mustache', 'curled_mustache', 'full_beard', 'goatee', 'stubble']);
+const VALID_BUILDS = new Set(['slim', 'average', 'stout']);
+const VALID_HAIR_STYLES = new Set(['short', 'spiky', 'buzz', 'curly', 'long', 'bob', 'ponytail', 'bun', 'bald', 'twin_buns', 'side_part']);
 const VALID_SPECIES = new Set(['human', 'alien', 'robot']);
+const VALID_CUSTOM_ARCH = new Set([
+  'balcony_facade', 'street_plaza', 'archway_cafe', 'clinic_room', 'court_bench',
+  'shop_counter', 'courtyard_wall', 'train_car', 'ship_deck', 'desert_island', 'snow_peak', 'stage_room'
+]);
+const VALID_FLOOR_MATERIALS = new Set(['wood', 'tile', 'grass', 'stone', 'sand', 'asphalt', 'carpet', 'water', 'snow']);
+
+function sanitizeHexColorSafe(val, fallback) {
+  const s = String(val || '').trim();
+  return /^#[0-9a-f]{6}$/i.test(s) ? s.toUpperCase() : fallback;
+}
+
+function inferCustomEnvFromWorldHint(rawWorldId = '', sceneText = '') {
+  const blob = `${String(rawWorldId || '')} ${String(sceneText || '')}`.toLowerCase();
+  if (/balcon|balkon|terrace|teras/.test(blob)) {
+    return { architecture: 'balcony_facade', floorMaterial: 'tile', floorColor: '#D6CFC2', wallColor: '#F5E6D3', trimColor: '#7C2D12', accentColor: '#DC2626' };
+  }
+  if (/court|judge|trial|gavel|lawyer|mahkeme|hâkim|hakim|dava/.test(blob)) {
+    return { architecture: 'court_bench', floorMaterial: 'wood', floorColor: '#8B5A32', wallColor: '#6D4C41', trimColor: '#451A03', accentColor: '#FACC15' };
+  }
+  if (/barber|shop|bakery|store|market|butcher|pharmacy|berber|fırın|dükkan|bakkal|mağaza/.test(blob)) {
+    return { architecture: 'shop_counter', floorMaterial: 'tile', floorColor: '#E2E8F0', wallColor: '#FEF3C7', trimColor: '#78350F', accentColor: '#DC2626' };
+  }
+  if (/train|metro|subway|bus|tram|compartment|tren|vagon|otobüs|kondüktör/.test(blob)) {
+    return { architecture: 'train_car', floorMaterial: 'carpet', floorColor: '#334155', wallColor: '#475569', trimColor: '#1E293B', accentColor: '#B91C1C' };
+  }
+  if (/ship|boat|yacht|ferry|pirate|deck|gemi|tekne|vapur|kaptan|korsan/.test(blob)) {
+    return { architecture: 'ship_deck', floorMaterial: 'wood', floorColor: '#92400E', wallColor: '#0EA5E9', trimColor: '#78350F', accentColor: '#EF4444' };
+  }
+  if (/island|beach|palm|desert|sand|ada|sahil|plaj|çöl|palmiye/.test(blob)) {
+    return { architecture: 'desert_island', floorMaterial: 'sand', floorColor: '#FDE68A', wallColor: '#38BDF8', trimColor: '#92400E', accentColor: '#16A34A' };
+  }
+  if (/snow|ski|alps|winter|glacier|kar|kayak|kış|buzul/.test(blob)) {
+    return { architecture: 'snow_peak', floorMaterial: 'snow', floorColor: '#F1F5F9', wallColor: '#BAE6FD', trimColor: '#475569', accentColor: '#0284C7' };
+  }
+  if (/clinic|dentist|doctor|exam|ward|klinik|dişçi|doktor|muayene/.test(blob)) {
+    return { architecture: 'clinic_room', floorMaterial: 'tile', floorColor: '#F1F5F9', wallColor: '#E0F2FE', trimColor: '#0284C7', accentColor: '#38BDF8' };
+  }
+  if (/courtyard|village|mosque|hodja|hoca|lake|avlu|köy|göl|bahçe/.test(blob)) {
+    return { architecture: 'courtyard_wall', floorMaterial: 'stone', floorColor: '#CBD5E1', wallColor: '#E7E5E4', trimColor: '#78350F', accentColor: '#10B981' };
+  }
+  if (/cafe|tavern|restaurant|bistro|diner|kafe|lokanta|restoran|çayhane|kahvehane/.test(blob)) {
+    return { architecture: 'archway_cafe', floorMaterial: 'tile', floorColor: '#E7E5E4', wallColor: '#F5E6D3', trimColor: '#7C2D12', accentColor: '#F59E0B' };
+  }
+  if (/street|plaza|square|alley|pazar|sokak|meydan|cadde/.test(blob)) {
+    return { architecture: 'street_plaza', floorMaterial: 'stone', floorColor: '#94A3B8', wallColor: '#F5D0A9', trimColor: '#475569', accentColor: '#F59E0B' };
+  }
+  return { architecture: 'stage_room', floorMaterial: 'wood', floorColor: '#B47A48', wallColor: '#F3E8D8', trimColor: '#5C3A21', accentColor: '#F59E0B' };
+}
+
+function sanitizeCustomEnv(rawEnv, rawWorldId = '', sceneText = '') {
+  const inferred = inferCustomEnvFromWorldHint(rawWorldId, sceneText);
+  if (!rawEnv || typeof rawEnv !== 'object') return inferred;
+  const reqArch = String(rawEnv.architecture || '').trim().toLowerCase();
+  const reqFloor = String(rawEnv.floorMaterial || '').trim().toLowerCase();
+  return {
+    architecture: VALID_CUSTOM_ARCH.has(reqArch) ? reqArch : inferred.architecture,
+    floorMaterial: VALID_FLOOR_MATERIALS.has(reqFloor) ? reqFloor : inferred.floorMaterial,
+    floorColor: sanitizeHexColorSafe(rawEnv.floorColor, inferred.floorColor),
+    wallColor: sanitizeHexColorSafe(rawEnv.wallColor, inferred.wallColor),
+    trimColor: sanitizeHexColorSafe(rawEnv.trimColor, inferred.trimColor),
+    accentColor: sanitizeHexColorSafe(rawEnv.accentColor, inferred.accentColor)
+  };
+}
 
 function sanitizeAccessories(rawAcc) {
   if (!rawAcc) return null;
@@ -1914,6 +1993,18 @@ function normalizeCastTraits(raw = {}, idx = 0) {
   if (VALID_CUSTOM_OUTFITS.has(reqOutfit)) {
     norm.outfit = reqOutfit;
   }
+  const reqHair = raw && raw.hairStyle ? String(raw.hairStyle).toLowerCase().trim() : '';
+  if (VALID_HAIR_STYLES.has(reqHair)) {
+    norm.hairStyle = reqHair;
+  }
+  const reqFacial = raw && raw.facialHair ? String(raw.facialHair).toLowerCase().trim() : '';
+  if (VALID_FACIAL_HAIR.has(reqFacial)) {
+    norm.facialHair = reqFacial;
+  }
+  const reqBuild = raw && raw.build ? String(raw.build).toLowerCase().trim() : '';
+  if (VALID_BUILDS.has(reqBuild)) {
+    norm.build = reqBuild;
+  }
   if (raw && (raw.ageRole === 'elder' || raw.ageRole === 'child' || raw.ageRole === 'adult')) {
     norm.ageRole = raw.ageRole;
     if (raw.ageRole === 'elder' && (!raw.hairColor || raw.hairColor === '#2B1F1B')) {
@@ -1938,7 +2029,8 @@ function normalizeCastTraits(raw = {}, idx = 0) {
 
 function guessWorld3DFromText(text, nicheId = 'chaos', fallbackIdx = 0) {
   const s = String(text || '').toLowerCase();
-  if (/balcony|twin moon|alien.*night|alien.*planet|uzaylı.*balkon|ikiz ay|yabancı gezegen/.test(s)) return 'alien_balcony_3d';
+  if (/balcony|twin moon|alien.*night|alien.*planet|uzaylı.*balkon|ikiz ay|yabancı gezegen/.test(s) && /alien|twin|uzaylı|planet|gezegen|ikiz/.test(s)) return 'alien_balcony_3d';
+  if (/balcony|balkon|camdan|pencereden.*atla|apartman.*balkon|jump.*balcony|caught.*balcony/.test(s)) return 'balcony_facade_3d';
   if (/alien.*city|alien.*plaza|bioluminesc|crystal arch|uzaylı şehir|kristal meydan/.test(s)) return 'alien_plaza_3d';
   if (/hologram.*class|classroom|amphitheater|teacher.*earth|sınıf|hologram.*ders|amfi/.test(s)) return 'hologram_classroom_3d';
   if (/observatory|telescope|star chart|gözlemevi|teleskop|yıldız harita/.test(s)) return 'crystal_observatory_3d';
@@ -2301,7 +2393,8 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
   const topic = String(opts.topic || '');
   const lang = String(opts.lang || 'en').trim().toLowerCase() === 'tr' ? 'tr' : 'en';
   const nicheId = String(opts.nicheId || 'chaos');
-  const hostAccount = String(opts.hostAccount || 'EPOCH').trim().split(/\s+/)[0].toUpperCase() || 'EPOCH';
+  const noFixedHost = /^(jokes|fikra|fıkra|comedy)$/i.test(nicheId.trim());
+  const hostAccount = String(opts.hostAccount || (noFixedHost ? 'FIKRA' : 'EPOCH')).trim().split(/\s+/)[0].toUpperCase() || 'EPOCH';
   const timedScenes = Array.isArray(opts.timedScenes) ? opts.timedScenes : [];
   const blueprintsDir = opts.blueprintsDir || world3dCatalog.BLUEPRINTS_DIR;
   const allowMoney = isMoneyTopic(topic);
@@ -2312,7 +2405,7 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
   Object.keys(rawCast).forEach((k, idx) => {
     castMap[k] = normalizeCastTraits(rawCast[k], idx);
   });
-  if (castMap.HERO && !castMap.host) {
+  if (!noFixedHost && castMap.HERO && !castMap.host) {
     castMap.host = { ...castMap.HERO };
   }
 
@@ -2359,12 +2452,23 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       : { suggestedWorld: null, suggestedCam: null, actors: null, props: null };
 
     const sceneOverride = raw.overrideLocks === true;
-    // Dünya seçimi: Aynı odada devam eden sahne (ör. aynı yemek odasında yakınlaşma) en fazla 2 ardışık sahne olabilir
-    let worldId = validWorldIds.has(raw.worldId) ? raw.worldId : (choreo.suggestedWorld || guessWorld3DFromText(sceneText || combined, nicheId, idx));
-    if (choreo.props && choreo.props.length && choreo.suggestedWorld && !validWorldIds.has(raw.worldId)) {
+    const rawWorldStr = String(raw.worldId || '').trim();
+    const isUnknownCreativeWorld = Boolean(rawWorldStr && !validWorldIds.has(rawWorldStr) && rawWorldStr !== 'custom_stage_3d');
+    // Dünya seçimi: Bilinmeyen yaratıcı dünyalar (ör. "courtroom_3d", "barbershop_3d", "desert_island_3d")
+    // artık office_boardroom_3d'ye ÇÖKMEZ — otomatik custom_stage_3d + parametrik customEnv olur!
+    let worldId = validWorldIds.has(rawWorldStr)
+      ? rawWorldStr
+      : (isUnknownCreativeWorld
+        ? 'custom_stage_3d'
+        : (choreo.suggestedWorld || guessWorld3DFromText(sceneText || combined, nicheId, idx)));
+    let customEnv = null;
+    if (worldId === 'custom_stage_3d' || (raw.customEnv && typeof raw.customEnv === 'object')) {
+      customEnv = sanitizeCustomEnv(raw.customEnv, rawWorldStr, sceneText || combined);
+    }
+    if (choreo.props && choreo.props.length && choreo.suggestedWorld && !rawWorldStr) {
       worldId = choreo.suggestedWorld;
     }
-    if (!sceneOverride && worldId === prevWorldId) {
+    if (!sceneOverride && worldId === prevWorldId && worldId !== 'custom_stage_3d' && worldId !== 'balcony_facade_3d') {
       sameWorldRun += 1;
       const isTableFollowup = /masa|tapu|evrak|döküm|çanta|table|deed|statement|briefcase|dinner|akşam yemeğ/i.test(spokenOnlyText);
       const allowSameRoom = (sameWorldRun <= 2 && (Boolean(raw.sameLocationContinuation) || worldId === 'dining_room_3d' || worldId === 'cottage_fireplace_3d' || worldId === 'cozy_living_room_3d'))
@@ -2394,13 +2498,21 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       ? []
       : (hasRawActors
         ? raw.actors.slice(0, 4)
-        : (choreo.actors && choreo.actors.length ? choreo.actors.slice(0, 4) : [{ isHost: true, pose: idx === 0 ? 'explain' : 'neutral', expression: 'curious' }]));
+        : (choreo.actors && choreo.actors.length
+          ? choreo.actors.slice(0, 4)
+          : [{ isHost: !noFixedHost, castId: noFixedHost ? `CHAR_${idx + 1}` : 'host', pose: idx === 0 ? 'explain' : 'neutral', expression: 'curious' }]));
 
     const actorCount = chosenRawActors.length;
     let dialogueAssigned = false;
     const rawActorsSanitized = chosenRawActors.map((a, aIdx) => {
-      const isHost = a.isHost !== false && (!a.castId || a.castId === 'host' || a.castId === hostAccount);
-      const castId = isHost ? 'host' : String(a.castId || `GUEST_${aIdx + 1}`);
+      const requestedHost = a.isHost !== false && (!a.castId || a.castId === 'host' || a.castId === hostAccount);
+      const isHost = noFixedHost ? false : requestedHost;
+      const rawCid = String(a.castId || '').trim();
+      const castId = isHost
+        ? 'host'
+        : ((rawCid && !(noFixedHost && (rawCid === 'host' || rawCid === hostAccount)))
+          ? rawCid
+          : (noFixedHost ? `CHAR_${aIdx + 1}` : `GUEST_${aIdx + 1}`));
       if (!isHost && !castMap[castId]) {
         castMap[castId] = normalizeCastTraits(a.character || {}, aIdx + idx + 1);
       }
@@ -2414,12 +2526,13 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
             : [[-1.25, 0, 0.55], [-0.35, 0, 0.15], [0.65, 0, -0.25], [1.45, 0, 0.25]];
       const defPos = spreadSlots[aIdx] || [0, 0, 0.35];
       const actorOverride = Boolean(sceneOverride || a.overrideLocks === true);
+      const isFallPose = String(a.pose || '') === 'fall_air';
       const pos = Array.isArray(a.position) && a.position.length >= 3 ? normalizeVec3(a.position, defPos) : defPos;
-      if (!actorOverride) pos[1] = 0; // Aktör ayak tabanı normalde yerde (overrideLocks: true ile uçma/yüksek poz serbest!)
+      if (!actorOverride && !isFallPose) pos[1] = 0; // fall_air havada düşebilir; diğerleri yerde!
       let moveTo = null;
       if (Array.isArray(a.moveTo) && a.moveTo.length >= 3) {
         moveTo = normalizeVec3(a.moveTo, pos);
-        if (!actorOverride) moveTo[1] = 0;
+        if (!actorOverride && !isFallPose) moveTo[1] = 0;
       }
 
       // Katı Konuşma Kapısı: Anlatım sırasında ağızlar KAPALI kalır (overrideLocks veya forceTalking ile Direktör açabilir)
@@ -2676,6 +2789,7 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
       startFrame: Number(ts.startFrame) || 0,
       durationFrames: Math.max(24, Number(ts.durationFrames) || 90),
       worldId,
+      ...(customEnv ? { customEnv } : {}),
       vfx,
       setDressing,
       skyMood: skyMood || null,
@@ -2732,7 +2846,8 @@ function sanitizeWorld3DPlan(rawPlan = {}, opts = {}) {
     warm_therapy: 'mint',
     tension_psychology: 'cyan',
     mystery_history: 'gold',
-    epic_reveal: 'gold'
+    epic_reveal: 'gold',
+    comedy_playful: 'gold'
   };
   const VALID_CAPTION_THEMES_TOP = new Set(['mint', 'gold', 'cyan']);
   const captionTheme = VALID_CAPTION_THEMES_TOP.has(String(rawPlan.captionTheme || '').toLowerCase())
@@ -2810,20 +2925,24 @@ function buildEngineCapabilityManual({ catalogSummary = null } = {}) {
   return [
     `=== FULL 3D CINEMA ENGINE CAPABILITY MANUAL (READ & USE EVERYTHING FREELY!) ===`,
     `1. WORLDS (${cat.worlds.length}): ${cat.worlds.map((w) => w.id).join(', ')}`,
-    `   - New Cinema Worlds: alien_balcony_3d (twin moons + nebula + railing), alien_plaza_3d (floating arches + lanterns), hologram_classroom_3d (curved amphitheater benches + central dais y=0.88), crystal_observatory_3d (brass telescope + star-chart desk y=0.92), deep_space_signal_3d (floating platform + pulsing radio beacon tower).`,
+    `   - New Cinema & Comedy Worlds: balcony_facade_3d (multi-story apartment facade + wrought-iron balcony railing + open French doors + sky drop below!), custom_stage_3d (INFINITE PARAMETRIC STAGE for ANY room/place via "customEnv": { "architecture": "balcony_facade|street_plaza|archway_cafe|clinic_room|court_bench|shop_counter|courtyard_wall|train_car|ship_deck|desert_island|snow_peak|stage_room", "floorMaterial": "wood|tile|grass|stone|sand|asphalt|carpet|water|snow", "floorColor": "#HEX", "wallColor": "#HEX", "trimColor": "#HEX", "accentColor": "#HEX" }), alien_balcony_3d, alien_plaza_3d, hologram_classroom_3d, crystal_observatory_3d, deep_space_signal_3d.`,
+    `   - UNLIMITED LOCATIONS: If a joke or story happens in ANY venue not in the built-in list (barbershop, courtroom, train compartment, bakery, desert island, ski slope, ship deck, courtyard), set "worldId": "custom_stage_3d" + "customEnv" + matching "setDressing" + optional "bgCustomKeys"!`,
     `2. PROPS (${cat.props.length} built-in + unlimited 28-part customBlueprints): ${cat.props.join(', ')}`,
     `   - UNIVERSAL HOLOGRAM MODE: Add "renderStyle": "hologram" to ANY built-in or custom prop to wrap it in a translucent glowing projector beam cone + orbiting cyan/gold rings!`,
     `   - UPGRADED LAYERED EARTH: earth_globe_3d now renders detailed continents + rotating cloud layer + atmospheric rim halo!`,
     `   - Custom 3D Sculptor ("customBlueprints"): shapes [roundedBox|box|sphere|cylinder|capsule|cone|torus], anims [none|spin|bob|pulse|swing|flicker|steam_rise|open_lid|wheel_spin|trot], lightColor/lightIntensity, placement [ground|tabletop|floating].`,
     `3. NEXT-GEN 2-SEGMENT ARTICULATED CHARACTER RIG (arms + thighs + knees + shins + boots for ALL poses!):`,
     `   - species: "human" (default) | "alien" (bioluminescent skin, ear fins, glowing antennae) | "robot" (metallic chassis + visor eyes + antenna)`,
+    `   - build: "slim" | "average" | "stout" (vary torso width so characters look unmistakably distinct!)`,
+    `   - facialHair: "none" | "mustache" | "curled_mustache" | "full_beard" | "goatee" | "stubble"`,
+    `   - hairStyle: short | spiky | buzz | curly | long | bob | ponytail | bun | bald | twin_buns | side_part`,
     `   - accessories: ["antennae", "earFins", "freckles", "monocle", "satchel", "haloCollar", "beaconGlow"]`,
-    `   - outfits: suit | jacket | cardigan | apron | tee | hoodie | jersey | tunic_armor | robe_cape | scholar_robe | explorer_vest | lab_coat`,
-    `   - headwear: none | cap | beanie | headscarf | iron_helmet | horned_helmet | crown | explorer_hat`,
+    `   - outfits: suit | jacket | cardigan | apron | tee | tshirt | hoodie | jersey | tunic_armor | robe_cape | scholar_robe | explorer_vest | lab_coat | dress | chef | uniform | vest`,
+    `   - headwear: none | cap | beanie | headscarf | iron_helmet | horned_helmet | crown | explorer_hat | beret | chef_hat | turban | police_cap | fez | bow`,
     `   - glasses: none | round | square | sunglasses | ageRole: adult | elder | child`,
     `   - eye tracking: "lookOffset": [lx, ly] (-0.03..0.03) with dual specular catchlights`,
-    `   - ALL 31 POSES: ${Array.from(VALID_POSES).join(', ')}`,
-    `   - HELD ITEMS (11): ${Array.from(VALID_HELD_ITEMS).join(', ')}`,
+    `   - ALL ${VALID_POSES.size} POSES (incl. slapstick fall_air/catch_arms/sip_tea/shrug_confused/facepalm/point_laugh): ${Array.from(VALID_POSES).join(', ')}`,
+    `   - HELD ITEMS (${VALID_HELD_ITEMS.size}, incl. Turkish tulip tea_glass!): ${Array.from(VALID_HELD_ITEMS).join(', ')}`,
     `4. DYNAMIC RICH BACKGROUND COMPOSITOR (SetDressing3D — NEVER LEAVE ANY BACKGROUND EMPTY!):`,
     `   - Combine 2 to 5 per-scene "setDressing" modules (${Array.from(SET_DRESSING_MODULES).join(' | ')}) to pack mid & far backgrounds with depth, crowds, architecture, trophies, lighting, and life! (Only use modules compatible with the room/world — e.g. NEVER put hospital_medical_bay inside office_boardroom_3d or luxury_showroom_vitrine for storefront/car scenes!)`,
     `   - Optional "skyMood": ${Array.from(VALID_SKY_MOODS).join(' | ')} (CRITICAL: indoor windows automatically match skyMood! Use "dawn"/"bright_day" for morning scenes — NEVER leave a moon/stars outside at 7:00 AM!)`,
@@ -2858,6 +2977,7 @@ async function planWorld3DFilm({
   apiKeys = null
 }) {
   const isTr = String(lang || 'en').trim().toLowerCase() === 'tr';
+  const noFixedHost = /^(jokes|fikra|fıkra|comedy)$/i.test(String(nicheId || '').trim());
   const catalogSummary = world3dCatalog.buildCatalogSummaryForPrompt();
   const promptLines = [
     `You are the Lead 3D Animated Film Director & Choreographer (Writer #1) for a 1080x1920 narrative short film.`,
@@ -2867,7 +2987,9 @@ async function planWorld3DFilm({
     `DO NOT build a boring 1-character TED-talk staring at the camera! Instead, DIRECT A LIVING MOVIE where the off-screen narrator speaks while events unfold naturally on screen:`,
     `- CINEMATIC 0-ACTOR SHOTS (VERY IMPORTANT!): Not every scene needs a character! For 1 to 2 scenes per video (especially museum artifacts, wide historical landscapes, ship voyages, close-ups of objects, discoveries), set "actors": [] so the camera showcases the rich 3D world and hero artifact cleanly!`,
     `- NATURAL 3/4 PROFILE & STORY FACING: Characters do NOT have to stare straight at the camera! Rotate characters toward each other during dialogue ("rotationY": 0.72..0.82 for left actor, -0.72..-0.82 for right actor) or toward the anvil/artifact/table/excavation they are interacting with.`,
-    `- PROTAGONIST CONTINUITY (CRITICAL!): Reuse ONE consistent protagonist ("isHost": true, "castId": "host") across the video! DO NOT invent a new random stranger name (e.g., TIRED_WOMAN, YOUNG_MAN, OFFICE_WOMAN, RELAXED_MAN, THINKING_PERSON) for every scene! Only create additional castMap entries when the narration explicitly names a distinct second role (e.g. "DAD", "MOM", "BOSS", "DOCTOR", "SCIENTIST").`,
+    noFixedHost
+      ? `- FRESH ENSEMBLE CAST PER JOKE (ZERO FIXED MASCOT! CRITICAL!): DO NOT use "isHost": true or any fixed channel mascot! ALWAYS set "isHost": false on EVERY actor and invent a 100% unique, hilarious castMap for THIS exact joke (e.g. "WOMAN", "ITALIAN_MAN", "GERMAN_MAN", "TURKISH_MAN", "HODJA", "WAITER", "BARBER", "JUDGE", "DOCTOR") with distinct build ("slim|average|stout"), facialHair ("none|mustache|curled_mustache|full_beard|goatee|stubble"), hairStyle ("short|spiky|buzz|curly|long|bob|ponytail|bun|bald|twin_buns|side_part"), outfits ("dress|vest|chef|uniform|tshirt|suit|jacket|cardigan|apron|scholar_robe"), headwear ("beret|chef_hat|turban|police_cap|fez|bow|headscarf|cap|beanie"), comedy poses ("fall_air" with y > 0 mid-air!, "catch_arms", "sip_tea", "shrug_confused", "facepalm", "point_laugh"), and held items ("tea_glass" Turkish tulip tea!, "mug", "broom", "gavel", "stethoscope", "tray", "newspaper").`
+      : `- PROTAGONIST CONTINUITY (CRITICAL!): Reuse ONE consistent protagonist ("isHost": true, "castId": "host") across the video! DO NOT invent a new random stranger name (e.g., TIRED_WOMAN, YOUNG_MAN, OFFICE_WOMAN, RELAXED_MAN, THINKING_PERSON) for every scene! Only create additional castMap entries when the narration explicitly names a distinct second role (e.g. "DAD", "MOM", "BOSS", "DOCTOR", "SCIENTIST").`,
     `- UNIVERSAL SEATING & SUPPORT-SURFACE RULES (CRITICAL!):`,
     `  * NEVER set "pose": "sit" unless the world actually has real seating (sofa in cozy_living_room_3d, bed in bedroom_night_3d/hospital_room_3d, bar stools in cafe_interior_3d, swivel chair in office_boardroom_3d, cabin seats in airplane_cabin_3d, park bench in city_street_park_3d, or dining_table_set_3d chairs). Otherwise use "explain" or "thinking"!`,
     `  * Every physical "tabletop" prop MUST sit on a real table/desk/bench/counter/pedestal surface (NEVER hover in mid-air without a surface!). If an actor already holds "heldItem": "cup"/"briefcase"/"paper", DO NOT spawn a duplicate floating copy of the same object!`,
@@ -2899,7 +3021,9 @@ async function planWorld3DFilm({
     ``,
     `TOPIC: "${topic}"`,
     fact ? `FACT/ESSENCE: "${fact}"` : '',
-    `NICHE: ${nicheId} | HOST MASCOT: ${hostAccount} (always keep isHost=true for narrator hero).`,
+    noFixedHost
+      ? `NICHE: ${nicheId} | COMEDY ENSEMBLE MODE: ZERO FIXED MASCOT! NEVER set isHost=true — invent 100% unique bespoke characters in castMap (with facialHair, build, outfit, headwear, hairStyle) for this exact joke.`
+      : `NICHE: ${nicheId} | HOST MASCOT: ${hostAccount} (always keep isHost=true for narrator hero).`,
     cameraPrompt ? `USER'S EXPLICIT 3D CAMERA INSTRUCTION (MUST FOLLOW FAITHFULLY): "${cameraPrompt}"` : '',
     ``,
     buildEngineCapabilityManual({ catalogSummary }),
@@ -4375,6 +4499,8 @@ module.exports = {
   watchAndGradeRenderedWorld3DVideo,
   bindUniversalNarrationEntities,
   buildEngineCapabilityManual,
+  inferCustomEnvFromWorldHint,
+  sanitizeCustomEnv,
   guessWorld3DFromText,
   guessProp3DFromText,
   sanitizeWorld3DPlan,

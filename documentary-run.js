@@ -221,6 +221,8 @@ async function produceRecipe(opts, config, deps) {
         opts.allowVariableScenes ||
         earlyNiche === 'whatif' ||
         earlyNiche === 'what_if' ||
+        earlyNiche === 'jokes' ||
+        earlyNiche === 'fikra' ||
         (Array.isArray(givenScenes) && givenScenes.length >= 4 && givenScenes.length <= 12)
       );
       if (!plan.scenes || (allowVariableScenes ? (plan.scenes.length < 3 || plan.scenes.length > 12) : plan.scenes.length !== 5)) {

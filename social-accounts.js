@@ -21,7 +21,8 @@ const BUILTIN_CHANNELS = Object.freeze([
   { key: 'ORIGIN',  name: 'Origin Lab',  folder: '04_Origins/Origin',  nicheId: 'origins', accent: 'origins', slot: '21:00', builtin: true, youtubeOnly: true  },
   { key: 'CHRONO',  name: 'Chrono Lab',  folder: '04_Origins/Chrono',  nicheId: 'origins', accent: 'origins', slot: '21:30', builtin: true, youtubeOnly: true  },
   { key: 'COSMOS',  name: 'Cosmos Lab',  folder: '05_WhatIf/Cosmos',   nicheId: 'whatif',  accent: 'whatif',  slot: '22:00', builtin: true, youtubeOnly: true  },
-  { key: 'BIO',     name: 'Bio Lab',     folder: '05_WhatIf/Bio',      nicheId: 'whatif',  accent: 'whatif',  slot: '22:30', builtin: true, youtubeOnly: true  }
+  { key: 'BIO',     name: 'Bio Lab',     folder: '05_WhatIf/Bio',      nicheId: 'whatif',  accent: 'whatif',  slot: '22:30', builtin: true, youtubeOnly: true  },
+  { key: 'FIKRA',   name: 'Fıkra Lab',   folder: '06_Jokes/Fikra',     nicheId: 'jokes',   accent: 'jokes',   slot: '23:00', builtin: true, youtubeOnly: true  }
 ]);
 
 const BUILTIN_BY_KEY = new Map(BUILTIN_CHANNELS.map((c) => [c.key, c]));

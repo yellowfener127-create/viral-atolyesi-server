@@ -157,7 +157,12 @@ const VALID_POSES = new Set([
   'explain',
   'show_phone',
   'defensive',
-  'wave'
+  'wave',
+  'shrug_confused',
+  'facepalm',
+  'point_laugh',
+  'sip_tea',
+  'catch_arms'
 ]);
 
 const COVER_CONCEPT_SCHEMA = Object.freeze({
@@ -334,12 +339,39 @@ function extractVisualsFromWorld3DPlan(plan, combinedText) {
   const castMap = plan.castMap && typeof plan.castMap === 'object' ? plan.castMap : {};
   const scenes = Array.isArray(plan.scenes) ? plan.scenes : [];
   const hostAccount = String(plan.hostAccount || '').trim().toUpperCase() || '';
-  const heroChar = castMap.host || castMap.HERO || castMap.hero || null;
+  const explicitHostChar = castMap.host || castMap.HERO || castMap.hero || null;
+  let heroIsHost = Boolean(explicitHostChar);
+  let heroChar = explicitHostChar;
+  let chosenHeroKey = explicitHostChar ? (castMap.host ? 'host' : (castMap.HERO ? 'HERO' : 'hero')) : '';
+
+  // Jokes / Zero-Fixed-Mascot plans: pick the first bespoke actor from scene 0 (or first key in castMap)
+  const firstSceneActors = (scenes[0] && Array.isArray(scenes[0].actors)) ? scenes[0].actors : [];
+  if (!heroChar && firstSceneActors.length) {
+    const a0 = firstSceneActors[0];
+    if (a0 && a0.castId && castMap[a0.castId]) {
+      heroChar = castMap[a0.castId];
+      chosenHeroKey = a0.castId;
+      heroIsHost = false;
+    } else if (a0 && a0.isHost === false && a0.character) {
+      heroChar = a0.character;
+      heroIsHost = false;
+    }
+  }
+  if (!heroChar) {
+    const castKeys = Object.keys(castMap).filter((k) => castMap[k] && typeof castMap[k] === 'object');
+    if (castKeys.length) {
+      chosenHeroKey = castKeys[0];
+      heroChar = castMap[chosenHeroKey];
+      heroIsHost = false;
+    }
+  } else if (firstSceneActors.length && firstSceneActors[0].isHost === false && !explicitHostChar) {
+    heroIsHost = false;
+  }
 
   let secondaryChar = null;
   const preferredSecKeys = ['DAD', 'dad', 'FATHER', 'father', 'MOM', 'mom', 'BOSS', 'boss', 'FRIEND', 'friend', 'MENTOR', 'BANKER'];
   for (const k of preferredSecKeys) {
-    if (castMap[k] && typeof castMap[k] === 'object') {
+    if (k !== chosenHeroKey && castMap[k] && typeof castMap[k] === 'object') {
       secondaryChar = castMap[k];
       break;
     }
@@ -347,7 +379,7 @@ function extractVisualsFromWorld3DPlan(plan, combinedText) {
   if (!secondaryChar) {
     for (const [k, v] of Object.entries(castMap)) {
       if (!v || typeof v !== 'object') continue;
-      if (/^(host|hero)$/i.test(k)) continue;
+      if (/^(host|hero)$/i.test(k) || k === chosenHeroKey) continue;
       secondaryChar = v;
       break;
     }
@@ -356,6 +388,7 @@ function extractVisualsFromWorld3DPlan(plan, combinedText) {
   const propCounts = new Map();
   let worldId = '';
   let skyMood = '';
+  let customEnv = null;
   let phoneSpec = null;
 
   for (let i = 0; i < scenes.length; i++) {
@@ -363,6 +396,7 @@ function extractVisualsFromWorld3DPlan(plan, combinedText) {
     if (!sc || typeof sc !== 'object') continue;
     if (!worldId && sc.worldId && sc.worldId !== 'office_boardroom_3d') {
       worldId = String(sc.worldId).trim();
+      if (sc.customEnv && typeof sc.customEnv === 'object') customEnv = sc.customEnv;
     }
     if (!skyMood && sc.skyMood) skyMood = String(sc.skyMood).trim();
     if (!phoneSpec && sc.phoneOverlay && sc.phoneOverlay.title) {
@@ -384,6 +418,7 @@ function extractVisualsFromWorld3DPlan(plan, combinedText) {
 
   if (!worldId && scenes[0] && scenes[0].worldId) {
     worldId = String(scenes[0].worldId).trim();
+    if (!customEnv && scenes[0].customEnv && typeof scenes[0].customEnv === 'object') customEnv = scenes[0].customEnv;
   }
 
   const rankedProps = [...propCounts.entries()]
@@ -396,9 +431,11 @@ function extractVisualsFromWorld3DPlan(plan, combinedText) {
   return {
     hostAccount,
     heroChar,
+    heroIsHost,
     secondaryChar: hasMultiPerson ? secondaryChar : null,
     worldId,
     skyMood,
+    customEnv,
     phoneSpec,
     rankedProps
   };
@@ -805,6 +842,11 @@ function buildLocalCoverConcept(opts) {
     recordHistory: options.recordHistory
   });
 
+  const isJokesNiche = /^(jokes|fikra|fıkra|comedy)$/i.test(String(options.nicheId || options.channel || '').trim());
+  const heroIsHost = isJokesNiche ? false : (planVis ? planVis.heroIsHost !== false : true);
+  if (isJokesNiche && (kicker === 'WAIT WHAT?!' || kicker === 'BUNU BİLİYOR MUYDUN?' || kicker === 'ŞAŞIRTICI')) {
+    kicker = isTr ? 'SONUNA BAK 😂' : 'WAIT FOR IT 😂';
+  }
   // Note: If duo_drama_closeup is chosen without a secondary char, it gracefully renders hero + giant prop closeup.
   return {
     lang,
@@ -816,7 +858,9 @@ function buildLocalCoverConcept(opts) {
     highlight_word_index: -1,
     world_id: worldId,
     sky_mood: skyMood,
-    host_account: String((planVis && planVis.hostAccount) || options.hostAccount || options.channel || 'EPOCH').trim().toUpperCase(),
+    custom_env: (planVis && planVis.customEnv) || null,
+    host_account: String((planVis && planVis.hostAccount) || options.hostAccount || options.channel || (isJokesNiche ? 'FIKRA' : 'EPOCH')).trim().toUpperCase(),
+    hero_is_host: heroIsHost,
     hero_character: (planVis && planVis.heroChar) || null,
     hero_species: heroSpecies,
     hero_emotion: heroEmotion,

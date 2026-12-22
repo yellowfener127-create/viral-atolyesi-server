@@ -469,7 +469,8 @@ const NICHE_DEFAULT_VOICE_PREFS = Object.freeze({
   chaos: { names: ['Josh', 'Liam', 'Charlie', 'Chris', 'Callum'], fallbackId: 'TxGEqnHWrfWFTfGW9XjX' },
   therapy: { names: ['Rachel', 'Bella', 'Matilda', 'Sarah', 'Grace'], fallbackId: '21m00Tcm4TlvDq8ikWAM' },
   origins: { names: ['Callum', 'Fin', 'Daniel', 'Dorothy', 'Michael'], fallbackId: 'N2lVS1w4EtoT3dr4eOWO' },
-  whatif: { names: ['Brian', 'Charlotte', 'Eric', 'Jessica', 'Liam'], fallbackId: 'nPczCjzI2devNBz1zQrb' }
+  whatif: { names: ['Brian', 'Charlotte', 'Eric', 'Jessica', 'Liam'], fallbackId: 'nPczCjzI2devNBz1zQrb' },
+  jokes: { names: ['Charlie', 'George', 'Liam', 'Callum', 'Brian'], fallbackId: 'JBFqnCBsd6RMkjVDRZzb' }
 });
 
 const VOICES_CACHE = { at: 0, voices: [] };
@@ -545,7 +546,7 @@ function pickDefaultVoiceForNiche(nicheId, availableVoices) {
     }
   }
   if (pool.length) {
-    const idxMap = { myths: 0, chaos: 1, therapy: 2, origins: 3, whatif: 4 };
+    const idxMap = { myths: 0, chaos: 1, therapy: 2, origins: 3, whatif: 4, jokes: 5 };
     const picked = pool[(idxMap[nid] || 0) % pool.length];
     return { voice_id: picked.voice_id, name: picked.name, category: picked.category, auto: true };
   }

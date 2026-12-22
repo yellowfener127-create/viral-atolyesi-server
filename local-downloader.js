@@ -2941,7 +2941,7 @@ function buildNicheVoiceAssignments(voices) {
   const saved = docKeys.getNicheVoices();
   const assignments = {};
   const list = Array.isArray(voices) ? voices : [];
-  ['myths', 'chaos', 'therapy', 'origins', 'whatif'].forEach((nid) => {
+  ['myths', 'chaos', 'therapy', 'origins', 'whatif', 'jokes'].forEach((nid) => {
     const savedId = saved[nid] || '';
     const autoPick = elevenHook.pickDefaultVoiceForNiche(nid, list);
     const activeId = savedId || autoPick.voice_id;
@@ -3428,7 +3428,7 @@ app.post('/api/render-autonomous-2d', async (req, res) => {
       topic,
       fact: String(body.fact || '').trim(),
       scenes,
-      channelLabel: String(body.channelLabel || (String(body.visualStyle || '').includes('whatif') ? 'WHAT IF LAB' : 'EPOCH LAB')),
+      channelLabel: String(body.channelLabel || (String(body.visualStyle || '').includes('jokes') || String(body.nicheId || '').includes('jokes') ? 'FIKRA LAB' : (String(body.visualStyle || '').includes('whatif') ? 'WHAT IF LAB' : 'EPOCH LAB'))),
       visualStyle: String(body.visualStyle || 'storybook_pastel'),
       lang: String(body.lang || 'tr').toLowerCase() === 'en' ? 'en' : 'tr',
       fps: 30,

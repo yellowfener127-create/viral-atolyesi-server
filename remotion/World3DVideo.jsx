@@ -564,6 +564,7 @@ export const World3DVideo = (props) => {
           boardSpec={activeScene.board || null}
           vfx={activeScene.vfx || 'floating_dust'}
           skyMood={activeScene.skyMood || null}
+          customEnv={activeScene.customEnv || null}
           frame={localFrame}
           fps={fps}
         />

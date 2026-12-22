@@ -166,6 +166,18 @@ const POOLS = {
       end: ['İlk arayacağın arkadaşı etiketle', 'En yakın arkadaşına gönder, tepkisi?']
     }
   },
+  jokes: {
+    en: {
+      seed: ['For the friend who laughs at everything 😂', 'Send this before the last twist 😂'],
+      mid: ['Wait for the last twist, send this to a friend', 'Tag the friend who would do this'],
+      end: ["Tag the friend who'd actually do this 😂", 'Send this to someone who needs a laugh 😂']
+    },
+    tr: {
+      seed: ['Her şeye gülen arkadaşın için 😂', 'Son cümleden önce arkadaşına at 😂'],
+      mid: ['Sonunu bekle, bir arkadaşına gönder', 'Bunu kesin yapacak arkadaşı etiketle'],
+      end: ['Bunu gerçekten yapacak arkadaşı etiketle 😂', 'Gülmeye ihtiyacı olan arkadaşına gönder 😂']
+    }
+  },
   generic: {
     en: {
       seed: ['For the friend who needs this 👀'],
@@ -190,6 +202,7 @@ function nicheFamily(nicheId) {
   if (/^(origin|chrono|koken|köken)/.test(k)) return 'origins';
   if (/^(myth|epoch|logic|efsane)/.test(k)) return 'myths';
   if (/^(what|cosmos|bio)/.test(k)) return 'whatif';
+  if (/^(joke|fikra|fıkra|comedy)/.test(k)) return 'jokes';
   return 'generic';
 }
 

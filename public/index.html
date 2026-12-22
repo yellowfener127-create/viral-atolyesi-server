@@ -763,7 +763,7 @@
   <div class="start">
     <p class="start-kicker">Stüdyo</p>
     <h1 class="start-title">Bugün bir video üret.</h1>
-    <p class="start-lead">Kaybolacak yer yok. 5 nişten birini seç: Epoch dahil Efsaneler vs. Gerçekler, Chaos iletişim sırları, Therapy günün bilgisi, Eşyaların Kökeni ya da Ya Öyle Olsaydı? (What If?).</p>
+    <p class="start-lead">Kaybolacak yer yok. 6 nişten birini seç: Epoch dahil Efsaneler vs. Gerçekler, Chaos iletişim sırları, Therapy günün bilgisi, Eşyaların Kökeni, Ya Öyle Olsaydı? (What If?) ya da Fıkralar (Jokes Lab).</p>
     <div class="start-grid">
       <button type="button" class="start-card myths-daily" onclick="openMythsDailyFact()">
         <span>01 · EPOCH LAB · EFSANELER VE GERÇEKLER</span>
@@ -789,6 +789,11 @@
         <span>05 · WHAT IF LAB · 2D ÇİZGİ FİLM</span>
         <strong>Ya Öyle Olsaydı? (What If?)</strong>
         <em>Çok-karakterli tutarlı kast, belirgin zemin ve detaylı mekânlarla 5–9 sahnelik (≤ 60 sn) İngilizce “Ya Öyle Olsaydı?” 2D çizgi film hikâyeleri üret.</em>
+      </button>
+      <button type="button" class="start-card chaos-daily" onclick="openJokesDailyFact()">
+        <span>06 · FIKRALAR · 3D KOMEDİ</span>
+        <strong>Fıkralar (Jokes Lab)</strong>
+        <em>Türkçe fıkraları global İngilizceye çevirerek her fıkrada sıfırdan üretilen özgün 3D karakterler ve sınırsız mekânlarla 7–9 sahnelik komedi videoları üret.</em>
       </button>
     </div>
   </div>
@@ -1397,9 +1402,61 @@
           <div class="tf-msg" id="wfStatusMsg"></div>
         </div>
       </div>
+      <div class="tf-card myths-mode" id="jokesDailyCard" style="display:none">
+        <div class="tf-head">
+          <div class="tf-title-wrap">
+            <span class="tf-title ch-chaos">Fıkralar (Jokes Lab · 3D Komedi)</span>
+            <span class="tf-pill" id="jfStylePill">Sabit Karakter Yok · Sınırsız 3D Mekân</span>
+            <span class="tf-stats" id="jfStats">Hazır: 0 · Kullanıldı: 0</span>
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" id="jfToggleBtn" onclick="toggleJokesDailyPanel()">Gizle</button>
+          </div>
+        </div>
+        <div class="tf-body" id="jokesDailyBody">
+          <div class="tool-desc" style="margin:0">
+            Hazır klasik Türkçe fıkra havuzundan seç ya da kendi fıkranı yaz. Sabit kanal maskotu kullanmadan her fıkra için <strong>sıfırdan özgün 3D karakterler</strong> (sakal, bıyık, elbise, şapka, sarık, bere, ince belli çay bardağı vb.) ve <strong>sınırsız 3D mekânlar</strong> (balkon cephesi, mahkeme, berber, tren, ada, avlu vb.) üretir; <strong>7–9 sahnelik (≤ 58 sn)</strong> global İngilizce komedi videosu oluşturur.
+          </div>
+          <div class="tf-row">
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickTodayJokesFact()">Günün Fıkrası</button>
+            <button type="button" class="tool-btn tf-btn-soft" onclick="pickRandomJokesFact()">Rastgele Yeni Fıkra</button>
+            <select class="tool-input tf-lang-select" id="jfNarrationLang" onchange="onJokesLangChange()" title="Sahne anlatım dili">
+              <option value="en" selected>Anlatım: English (Global)</option>
+              <option value="tr">Anlatım: Türkçe</option>
+            </select>
+            <label class="tf-filter">
+              <input type="checkbox" id="jfHideUsed" onchange="toggleJokesHideUsed()" />
+              Kullanılanları gizle
+            </label>
+          </div>
+          <div>
+            <textarea class="tool-input" id="jfManualTopic" rows="3" maxlength="1400" placeholder="Kendi Türkçe fıkranı buraya yaz (örn. Bir kadın camdan atlarken balkonunda çay içen İtalyan onu yakalar, konuşurlar, tekrar atlar Alman yakalar, en son Türk yakalar…)"></textarea>
+            <div class="tf-row" style="margin-top:8px">
+              <button type="button" class="tool-btn tf-btn-primary" id="jfBuildBtn" onclick="buildJokesDailyScenes()">Fıkrayı İngilizceye Çevir ve Sahneleri Doldur (7–9 Sahne)</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="jfSaveCustomBtn" onclick="saveManualJokesFact()">Havuza Kaydet</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="jfQuickVoiceBtn" onclick="quickVoiceJokesDaily()" style="display:none">Sesi Dinle</button>
+              <button type="button" class="tool-btn tf-btn-soft" id="jfQuickProduceBtn" onclick="quickProduceJokesDaily()" style="display:none">Kuyruğa Ekle ve Üret</button>
+            </div>
+          </div>
+          <div class="tf-active-box" id="jfActiveBox" style="display:none">
+            <div class="tf-active-top">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="tf-pill" id="jfActiveCat">Fıkra</span>
+                <span class="tf-active-title" id="jfActiveTitle"></span>
+                <span class="tf-pill used" id="jfActiveUsedPill" style="display:none">Kullanıldı</span>
+              </div>
+              <button type="button" class="tf-mini-btn" id="jfActiveMarkBtn" onclick="toggleActiveJokesUsed()">Kullanıldı İşaretle</button>
+            </div>
+            <div class="tf-active-text" id="jfActiveText"></div>
+          </div>
+          <div class="tf-cats" id="jfCatBar"></div>
+          <div class="tf-pool" id="jfPoolList"></div>
+          <div class="tf-msg" id="jfStatusMsg"></div>
+        </div>
+      </div>
       <input type="hidden" id="reelChannel" value="epoch">
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
-        <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:280px;max-width:460px;flex:1">Hedef Hesap &amp; Yayın Klasörü (5 Niş × 2 Hesap)
+        <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:280px;max-width:460px;flex:1">Hedef Hesap &amp; Yayın Klasörü (6 Niş)
           <select class="tool-input" id="reelTargetAccount"></select>
         </label>
       </div>
@@ -7597,9 +7654,11 @@ function setReelSceneLabels(dailyMode) {
         ? MYTHS_SCENE_LABELS_DAILY
         : dailyMode === "whatif"
           ? WHATIF_SCENE_LABELS_DAILY
-          : dailyMode
-            ? THERAPY_SCENE_LABELS_DAILY
-            : THERAPY_SCENE_LABELS_DEFAULT;
+          : dailyMode === "jokes"
+            ? JOKES_SCENE_LABELS_DAILY
+            : dailyMode
+              ? THERAPY_SCENE_LABELS_DAILY
+              : THERAPY_SCENE_LABELS_DEFAULT;
   const openLabel = document.getElementById("reelOpeningLabel");
   if (openLabel) {
     const suffix = String(labels[0] || "Giriş Kancası").replace(/^Sahne\s*1\s*·\s*/i, "").trim();
@@ -7614,10 +7673,11 @@ function setReelSceneLabels(dailyMode) {
 function onReelChannelChange() {
   const ch = String((document.getElementById("reelChannel") || {}).value || "epoch");
   if (ch === "epoch") {
-    const target = activeDailyNiche === "whatif" ? "whatif" : "myths";
+    const target = activeDailyNiche === "whatif" ? "whatif" : (activeDailyNiche === "jokes" ? "jokes" : "myths");
     activeDailyNiche = target;
     syncReelDailyPanels(target);
     if (target === "whatif") renderWhatIfDailyUi();
+    else if (target === "jokes") renderJokesDailyUi();
     else renderMythsDailyUi();
     if (reelPlan && reelPlan.fromDailyFact && reelPlan.dailyFactChannel === target) setReelSceneLabels(target);
     else setReelSceneLabels(false);
@@ -8998,29 +9058,34 @@ const NICHE_ACCOUNT_PAIRS = {
   whatif: [
     { key: "COSMOS", label: "Cosmos Lab (05_WhatIf/Cosmos · Sadece YT)" },
     { key: "BIO", label: "Bio Lab (05_WhatIf/Bio · Sadece YT)" }
+  ],
+  jokes: [
+    { key: "FIKRA", label: "Fıkra Lab (06_Jokes/Fikra · Sadece YT)" }
   ]
 };
 
 function syncTargetAccountDropdown(nicheId) {
   const sel = document.getElementById("reelTargetAccount");
   if (!sel) return;
-  const key = (nicheId === "chaos" || nicheId === "origins" || nicheId === "myths" || nicheId === "whatif") ? nicheId : "therapy";
+  const key = (nicheId === "chaos" || nicheId === "origins" || nicheId === "myths" || nicheId === "whatif" || nicheId === "jokes") ? nicheId : "therapy";
   const pair = NICHE_ACCOUNT_PAIRS[key] || NICHE_ACCOUNT_PAIRS.therapy;
   const prev = String(sel.value || "");
-  const opts = pair.map((a) => "<option value=\"" + a.key + "\">" + a.label + "</option>")
-    .concat(["<option value=\"AUTO\">Sırayla Dağıt (" + pair[0].key + " ↔ " + pair[1].key + ")</option>"]);
+  const baseOpts = pair.map((a) => "<option value=\"" + a.key + "\">" + a.label + "</option>");
+  const opts = pair.length >= 2
+    ? baseOpts.concat(["<option value=\"AUTO\">Sırayla Dağıt (" + pair[0].key + " ↔ " + pair[1].key + ")</option>"])
+    : baseOpts;
   sel.innerHTML = opts.join("");
-  if (prev === "AUTO" || pair.some((a) => a.key === prev)) sel.value = prev;
+  if ((pair.length >= 2 && prev === "AUTO") || pair.some((a) => a.key === prev)) sel.value = prev;
   else sel.value = pair[0].key;
 }
 
 function resolveTargetAccountForNiche(nicheId) {
-  const key = (nicheId === "chaos" || nicheId === "origins" || nicheId === "myths" || nicheId === "whatif") ? nicheId : "therapy";
+  const key = (nicheId === "chaos" || nicheId === "origins" || nicheId === "myths" || nicheId === "whatif" || nicheId === "jokes") ? nicheId : "therapy";
   const pair = NICHE_ACCOUNT_PAIRS[key] || NICHE_ACCOUNT_PAIRS.therapy;
   const sel = document.getElementById("reelTargetAccount");
   const chosen = String((sel && sel.value) || "").trim().toUpperCase();
   if (chosen && chosen !== "AUTO" && pair.some((a) => a.key === chosen)) return chosen;
-  if (chosen === "AUTO") {
+  if (chosen === "AUTO" && pair.length >= 2) {
     const lsKey = "va_ab_turn_" + key;
     let idx = 0;
     try { idx = Number(localStorage.getItem(lsKey) || 0) % pair.length; localStorage.setItem(lsKey, String((idx + 1) % pair.length)); } catch (e) {}
@@ -9031,13 +9096,14 @@ function resolveTargetAccountForNiche(nicheId) {
 
 function syncReelDailyPanels(mode) {
   const raw = String(mode || activeDailyNiche || (document.getElementById("reelChannel") || {}).value || "therapy");
-  const target = (raw === "chaos" || raw === "origins" || raw === "myths" || raw === "whatif") ? raw : "therapy";
+  const target = (raw === "chaos" || raw === "origins" || raw === "myths" || raw === "whatif" || raw === "jokes") ? raw : "therapy";
   const cards = {
     therapy: document.getElementById("therapyDailyCard"),
     chaos: document.getElementById("chaosDailyCard"),
     origins: document.getElementById("originsDailyCard"),
     myths: document.getElementById("mythsDailyCard"),
-    whatif: document.getElementById("whatifDailyCard")
+    whatif: document.getElementById("whatifDailyCard"),
+    jokes: document.getElementById("jokesDailyCard")
   };
   Object.keys(cards).forEach((key) => {
     if (cards[key]) cards[key].style.display = (key === target) ? "block" : "none";
@@ -11850,6 +11916,504 @@ const whatifDailyCtrl = makeDailyNicheController({
   buildLocal: buildLocalWhatIfFiveScenes
 });
 
+const JOKES_DAILY_STORAGE_KEY = "jokes_daily_stories_v1";
+const JOKES_SCENE_LABELS_DAILY = [
+  "Sahne 1 · Giriş & Kurulum",
+  "Sahne 2 · İlk Olay",
+  "Sahne 3 · 1. Karakter / Tepki",
+  "Sahne 4 · Gerilim / Tekrar",
+  "Sahne 5 · 2. Karakter / Kırılma",
+  "Sahne 6 · Final Karakter",
+  "Sahne 7 · Büyük Espri / Punchline",
+  "Sahne 8 · Kapanış & Kahkaha",
+  "Sahne 9 · Ek Not"
+];
+
+const JOKES_DAILY_FACTS = [
+  {
+    id: "jk-balcony-trio",
+    category: "İtalyan / Alman / Türk",
+    title: "Camdan Atlayan Kadın: İtalyan, Alman ve Türk Balkonu",
+    fact: "A dramatic woman leaps from a top floor apartment window three times, only to be caught mid air on three balconies by an Italian, a German, and a very calm Turkish neighbor sipping tea.",
+    opening: "A woman leaps from a high apartment window, and an Italian man catches her right beside his balcony espresso.",
+    hook: "Italian, German, and Turkish balcony catch! 😂",
+    caption: "Wait for the Turkish neighbor holding his tiny tulip glass of tea at the end. Send this to the friend who always stays calm. #jokes #comedy #funny #storytime #shorts",
+    scenes_tr: [
+      "Yüksek bir apartmanın üst katında tartışan kadın sinirlenip kendini balkondan aşağı bırakır.",
+      "Alt kat balkonunda espresso yudumlayan bıyıklı İtalyan onu son anda havada yakalar.",
+      "İtalyan kaşını kaldırıp, beni beğendiysen kahve içelim yoksa boş yere tuttum der.",
+      "Kadın kızıp tekrar aşağı atlar ve bir alt kattaki gözlüklü Alman onu sıkıca yakalar.",
+      "Alman kronometreye bakıp, kurallara göre önce form doldurman sonra kurtarılman gerek der.",
+      "Kadın iyice çıldırıp üçüncü kez atlar ve en alt balkonda ince belli çayını yudumlayan Türk onu yakalar.",
+      "Türk tek yudum çay alır, kadına sakinçe bakar ve çay soğumadan karar ver yukarı mı çıkalım bırakayım mı der.",
+      "İtalyan ve Alman yukarıdan ağzı açık bakarken kadın kahkahaya boğulup içeri çay istemeye yürür."
+    ],
+    scenes_en: [
+      "A furious woman leans out of a top floor apartment window and leaps straight into the sunny sky.",
+      "Two floors below, a mustached Italian man sipping espresso on his balcony lunges out and catches her in mid air.",
+      "He flashes a dramatic smile and says, tell me I am charming, or I am letting go right now.",
+      "Outraged, she wriggles free and jumps again, landing straight into the arms of a strict German neighbor on the balcony below.",
+      "Checking his clipboard, the German declares, before I rescue you, please sign safety form four and rate my grip.",
+      "Losing her patience completely, she leaps a third time and gets caught cleanly by a calm Turkish neighbor holding a tulip tea glass.",
+      "Without spilling a single drop of ruby tea, he glances at her and asks, decide fast before my tea gets cold, are you coming in for a cup or am I dropping you?",
+      "While the Italian and German stare down in shock, the woman bursts out laughing and calmly walks inside for fresh tea."
+    ],
+    image_prompts: [
+      "3D balcony_facade_3d sunny day, woman in red dress falling mid air outside apartment building facade",
+      "3D balcony_facade_3d, curled_mustache Italian man in vest and beret catching woman in red dress beside espresso mug on balcony",
+      "3D balcony_facade_3d, Italian man shrugging dramatically beside woman with annoyed expression on sunlit balcony",
+      "3D balcony_facade_3d, woman in red dress falling again into arms of neat German man wearing glasses and vest on balcony",
+      "3D balcony_facade_3d, German man holding paper clipboard with serious expression while woman facepalms on balcony",
+      "3D balcony_facade_3d, woman falling third time toward calm Turkish man with mustache holding ruby tulip tea_glass on balcony",
+      "3D balcony_facade_3d closeup, Turkish man calmly sipping tea_glass while woman stares wide eyed in disbelief",
+      "3D balcony_facade_3d, woman laughing happily pointing at Turkish man holding tea_glass while neighbors watch"
+    ]
+  },
+  {
+    id: "jk-hodja-cauldron",
+    category: "Nasreddin Hoca",
+    title: "Nasreddin Hoca: Kazan Doğurdu",
+    fact: "Nasreddin Hodja borrows a large copper cauldron from his greedy neighbor, returns it with a tiny pot inside, and later delivers a brilliant lesson when the neighbor asks for it back.",
+    opening: "Nasreddin Hodja returns his neighbor's giant pot with a tiny baby pot tucked inside.",
+    hook: "The cauldron gave birth, then vanished! 😂",
+    caption: "Never get greedy when borrowing from the cleverest neighbor in the village. Tag your sharpest friend. #jokes #nasreddinhodja #comedy #folktale #shorts",
+    scenes_tr: [
+      "Nasreddin Hoca cimri komşusundan büyük bir kazan ödünç alır ve ertesi gün içine küçük bir tencere koyarak geri götürür.",
+      "Komşu şaşkınlıkla bu küçük tencere de neyin nesi diye sorar.",
+      "Hoca ciddi bir yüzle, müjde komşu, senin kazan dün gece doğurdu der.",
+      "Açgözlü komşu hemen gülüp teşekkür eder ve iki tencereyi de koşa koşa içeri taşır.",
+      "Bir hafta sonra Hoca kazanı tekrar ödünç alır ama günler geçer hiç geri getirmez.",
+      "Meraklanan komşu kapıya dayanıp benim büyük kazan nerede diye bağırır.",
+      "Hoca başını sallayıp üzgün bir sesle, başın sağ olsun komşu, senin kazan öldü der.",
+      "Komşu kazan hiç ölür mü diye haykırınca Hoca gülümseyip, doğurduğuna inandın da öldüğüne mi inanmıyorsun der."
+    ],
+    scenes_en: [
+      "Nasreddin Hodja borrows a massive cooking pot from his greedy neighbor in the sunlit village courtyard.",
+      "The next morning he returns the big pot with a tiny baby saucepan resting neatly inside it.",
+      "When the confused neighbor asks why there is a second pot, the Hodja announces solemnly, congratulations, your pot gave birth last night.",
+      "Delighted by the free bonus, the greedy neighbor cheerfully nods and carries both pots straight indoors.",
+      "One week later the Hodja borrows the giant pot again, and this time days pass without a single word.",
+      "The angry neighbor marches to the courtyard door shouting, where is my big cooking pot?",
+      "Lowering his turban with a tragic sigh, the Hodja replies, I am so sorry my friend, your pot passed away.",
+      "When the neighbor yells that pots cannot die, the Hodja shrugs and smiles, you believed it gave birth, why not believe it died?"
+    ],
+    image_prompts: [
+      "3D courtyard_wall sunny village, turbaned Nasreddin Hodja with white beard borrowing huge pot from greedy neighbor",
+      "3D courtyard_wall, Hodja returning big pot with tiny pot inside while neighbor raises eyebrows in shock",
+      "3D courtyard_wall closeup, Hodja explaining seriously with hand gesture while neighbor stares amazed",
+      "3D courtyard_wall, grinning neighbor cheerfully carrying pots away while Hodja smiles knowingly",
+      "3D cottage_fireplace_3d, Hodja calmly sipping tea_glass beside wooden table days later",
+      "3D courtyard_wall, angry neighbor knocking loudly shouting at Hodja in doorway",
+      "3D courtyard_wall, Hodja putting on sad tragic face gesturing down with empty hands",
+      "3D courtyard_wall, Hodja shrugging with huge grin while neighbor facepalms in defeat"
+    ]
+  },
+  {
+    id: "jk-hodja-lake",
+    category: "Nasreddin Hoca",
+    title: "Nasreddin Hoca: Göle Maya Çalmak",
+    fact: "Villagers catch Nasreddin Hodja pouring a spoonful of yogurt into a massive lake, and his timeless answer still makes everyone grin centuries later.",
+    opening: "Villagers find Nasreddin Hodja pouring one tiny spoon of yogurt straight into a giant lake.",
+    hook: "Wait until you hear his logic! 😂",
+    caption: "The most optimistic logic ever recorded in comedy history. Send this to your dreamer friend. #jokes #comedy #funny #folktale #shorts",
+    scenes_tr: [
+      "Güneşli bir sabah köylüler göl kenarında Nasreddin Hoca'yı elinde bir kâse yoğurtla görür.",
+      "Hoca ciddiyetle bir kaşık yoğurdu koskoca gölün sularına boşaltıp karıştırmaya başlar.",
+      "Arkada toplanan köylüler kahkahayı basıp, Hoca Allah aşkına ne yapıyorsun diye sorar.",
+      "Hoca sakalını sıvazlayıp, göle maya çalıyorum, kocaman bir yoğurt yapacağım der.",
+      "Bir köylü başını tutup, koca göl hiç bir kaşık yoğurtla maya tutar mı diye bağırır.",
+      "Hoca yavaşça arkasını döner, elindeki kaşığı gökyüzüne kaldırır ve gülümser.",
+      "Biliyorum tutması zor ama ya tutarsa diye o efsane cevabı yapıştırır.",
+      "Bütün köy bir saniye susakalır, sonra herkes kahkahadan yerlere yatar."
+    ],
+    scenes_en: [
+      "One bright morning, villagers stroll past the sparkling blue lake and spot Nasreddin Hodja crouched by the shore.",
+      "With total concentration, the Hodja scoops one tiny ladle of yogurt and stirs it gently into the giant lake.",
+      "The crowd behind him bursts into laughter shouting, Hodja, what on earth are you doing to that lake?",
+      "Stroking his white beard proudly, he replies, I am fermenting the lake into the world's largest bowl of yogurt.",
+      "One villager slaps his forehead crying, nobody in history can turn an entire lake into yogurt with one spoon!",
+      "The Hodja pauses, stands tall with his turban shining in the sun, and raises his wooden ladle skyward.",
+      "Smiling brightly, he shrugs and says, yes I know it is unlikely, but what if it actually works?",
+      "The entire village freezes for one beat, then erupts in laughter echoing across the sunlit hills."
+    ],
+    image_prompts: [
+      "3D custom_stage_3d desert_island lake style bright sky, Hodja in turban and scholar_robe kneeling by blue water",
+      "3D lakeside, Hodja stirring water gently with wooden ladle while two curious villagers watch",
+      "3D lakeside, villagers pointing and laughing loudly behind Hodja",
+      "3D lakeside closeup, proud Hodja holding bowl explaining seriously",
+      "3D lakeside, stout villager facepalming in disbelief while slim villager shrugs",
+      "3D lakeside, Hodja standing tall raising ladle heroically against golden sunlight",
+      "3D lakeside closeup, Hodja shrugging with huge cheerful grin",
+      "3D lakeside wide shot, everyone laughing together waving arms happily"
+    ]
+  },
+  {
+    id: "jk-airplane-temel",
+    category: "Temel & Dursun",
+    title: "Temel ve Dursun: Uçak Motorları Durunca",
+    fact: "During a tense flight, the pilot announces that one engine has stopped and they will be delayed, until Temel makes a hilarious math calculation.",
+    opening: "Mid flight, the captain announces engine number one just failed and they will land one hour late.",
+    hook: "His airplane math is unbeatable! 😂",
+    caption: "Share this with the friend who always panics on airplanes. #jokes #aviation #comedy #funny #shorts",
+    scenes_tr: [
+      "Temel ile Dursun uzun bir uçak yolculuğunda yan yana koltukta keyifle çay beklerler.",
+      "Aniden hoparlörden kaptan anons eder: Birinci motorumuz durdu, bir saat geç ineceğiz.",
+      "Yarım saat sonra ikinci anons gelir: İkinci motor da durdu, iki saat rötarımız var.",
+      "Dursun panikle koltuğa yapışıp terlemeye başlar ama Temel gayet sakindir.",
+      "Üçüncü motor da durunca kaptan üç saat geç ineceğiz diye duyurur.",
+      "Temel kaşlarını çatıp pencereden dışarı bakar ve Dursun'a doğru eğilir.",
+      "İnşallah dördüncü motor da durmaz der, yoksa sabaha kadar burada havada asılı kalacağız.",
+      "Dursun gözlerini kocaman açıp elini alnına vururken bütün kabin gülmekten kırılır."
+    ],
+    scenes_en: [
+      "Two best friends sit side by side in a bright airplane cabin waiting calmly for their afternoon tea.",
+      "Suddenly the pilot announces over the speaker, engine one has stopped, so we will arrive one hour late.",
+      "Minutes later the voice returns, engine two has stopped as well, expect a two hour delay.",
+      "One friend grips his armrests sweating in pure panic, while his buddy calmly reads a newspaper.",
+      "When engine three fails too, the captain sighs and promises a three hour delay to their destination.",
+      "Folding his newspaper carefully, the calm friend peers out the oval window with deep concern.",
+      "He whispers nervously, I really hope that fourth engine stays alive, or we will be stuck up here in the sky forever.",
+      "His terrified friend stares wide eyed and slaps his forehead while the whole cabin bursts into laughter."
+    ],
+    image_prompts: [
+      "3D airplane_cabin_3d bright windows, two funny friends sitting calmly side by side",
+      "3D airplane_cabin_3d, captain in uniform cap speaking seriously near cockpit doorway",
+      "3D airplane_cabin_3d, flashing warning red glow outside cabin window",
+      "3D airplane_cabin_3d, panicked friend clutching seat while calm friend holds newspaper",
+      "3D airplane_cabin_3d, cabin overhead lights flickering as pilot gestures three fingers",
+      "3D airplane_cabin_3d closeup, calm friend leaning toward window looking deeply worried",
+      "3D airplane_cabin_3d, calm friend gesturing skyward explaining his hilarious math",
+      "3D airplane_cabin_3d, panicked friend facepalming hard while other passenger laughs"
+    ]
+  },
+  {
+    id: "jk-waiter-fly",
+    category: "Günlük Hayat",
+    title: "Çorbadaki Sinek ve Garson",
+    fact: "A picky diner complains loudly about a fly floating in his soup bowl, only to receive the calmest waiter comeback in restaurant history.",
+    opening: "A grumpy guest spots a tiny fly swimming inside his hot soup bowl and calls the waiter over.",
+    hook: "The waiter's comeback destroyed him! 😂",
+    caption: "Always tip waiters who survive customers like this. Tag a foodie friend. #jokes #waiter #comedy #restaurant #shorts",
+    scenes_tr: [
+      "Şık bir kafede papyonlu müşteri önüne gelen sıcak çorbadan büyük bir kaşık almak üzeredir.",
+      "Tam o anda çorbanın ortasında sırt üstü yüzen minicik bir sinek görür.",
+      "Öfkeyle elini kaldırıp bıyıklı garsonu masaya çağırır.",
+      "Garson elinde parlak gümüş tepsiyle koşa koşa gelip buyurun efendim der.",
+      "Müşteri kâseyi gösterip, garson bey benim çorbanın içinde sinek yüzüyor diye bağırır.",
+      "Garson hiç istifini bozmadan eğilip çorbaya dikkatlice bakar.",
+      "Sakinçe başını sallayıp, merak etmeyin efendim çok az içer zaten der.",
+      "Müşteri ağzı açık donakalırken yan masadaki herkes kahkahaya boğulur."
+    ],
+    scenes_en: [
+      "At a cozy corner restaurant, a fussy customer lifts his spoon over a steaming bowl of golden soup.",
+      "Before taking a single sip, his eyes widen at a tiny fly floating calmly right in the middle.",
+      "Furious, he waves frantically across the room and summons the mustached waiter to his table.",
+      "The waiter glides over balancing a shiny silver tray and bows politely asking how he can help.",
+      "Pointing dramatically at the bowl, the guest shouts, waiter, there is a fly swimming in my soup!",
+      "Remaining completely calm, the waiter leans down and inspects the steaming soup with intense focus.",
+      "He straightens up with a gentle smile and whispers, do not worry sir, he does not drink very much.",
+      "The guest freezes with his jaw on the floor while the neighboring tables explode into laughter."
+    ],
+    image_prompts: [
+      "3D cafe_interior_3d warm lamps, fussy customer in vest sitting at table with steaming bowl",
+      "3D cafe_interior_3d closeup, shocked customer staring down at soup bowl",
+      "3D cafe_interior_3d, angry customer waving arm high summoning staff",
+      "3D cafe_interior_3d, cheerful waiter with curled_mustache holding silver tray walking up",
+      "3D cafe_interior_3d, customer pointing indignantly toward table while waiter leans in",
+      "3D cafe_interior_3d, waiter squinting closely down at steaming soup bowl",
+      "3D cafe_interior_3d closeup, calm waiter smiling reassuringly with raised palm",
+      "3D cafe_interior_3d, stunned customer facepalming while diners point and laugh"
+    ]
+  },
+  {
+    id: "jk-doctor-forgetful",
+    category: "Doktor & Klinik",
+    title: "Unutkan Hasta ve Doktor",
+    fact: "A worried man visits a doctor complaining of terrible memory loss, leading to the shortest diagnosis ever.",
+    opening: "A panicked patient rushes into the clinic claiming he keeps forgetting everything instantly.",
+    hook: "Doctor asked one lethal question! 😂",
+    caption: "We all have that one friend who forgets things five seconds later. Tag them below. #jokes #doctor #comedy #funny #shorts",
+    scenes_tr: [
+      "Endişeli bir adam sabah erkenden nefes nefese doktorun muayenehanesine dalar.",
+      "Doktor bey çok kötü durumdayım, artık her şeyi saniyesinde unutuyorum der.",
+      "Gözlüklü doktor stetoskopunu düzeltip ciddi bir ifadeyle kalemini eline alır.",
+      "Bu hafıza kaybı durumunun önemli olduğunu söyleyip dosyayı önüne çeker.",
+      "Sakin ama kararlı bir sesle hastaya dönüp ilk sorusunu sorar.",
+      "Peki söyleyin bakalım, bu unutkanlık tam olarak ne zaman başladı?",
+      "Hasta kaşlarını çatıp saf saf doktora bakar ve, hangi unutkanlık doktor bey der.",
+      "Doktor gözlüğünü indirip çaresizce alnını ovarken sahne kahkahayla kapanır."
+    ],
+    scenes_en: [
+      "Early one morning, a frantic patient bursts straight into a bright neighborhood medical clinic.",
+      "He waves his arms crying, doctor, you have to help me, my memory has become completely terrible!",
+      "Adjusting his round glasses and stethoscope, the serious doctor reaches straight for his notepad.",
+      "Hmm, that sounds quite serious indeed, the doctor murmurs while flipping open his file.",
+      "He looks squarely across the desk and prepares the most important diagnostic question of the day.",
+      "Tell me honestly, he asks, when did you first start noticing this memory problem?",
+      "The patient blinks twice with a blank polite smile and asks, what memory problem, doctor?",
+      "The doctor freezes silently for two seconds, then buries his face in his palm while the nurse laughs."
+    ],
+    image_prompts: [
+      "3D custom_stage_3d clinic_room bright blue white, worried patient rushing in waving hands",
+      "3D clinic_room, distressed patient gesturing toward head while doctor sits attentive",
+      "3D clinic_room, elder doctor with beard glasses holding stethoscope and paper pad",
+      "3D clinic_room, doctor inspecting chart seriously across examination room",
+      "3D clinic_room closeup, doctor leaning forward asking key question",
+      "3D clinic_room, doctor pointing pen toward patient waiting for answer",
+      "3D clinic_room closeup, blank smiling patient shrugging completely clueless",
+      "3D clinic_room, doctor facepalming heavily while patient smiles cheerfully"
+    ]
+  },
+  {
+    id: "jk-barber-quiet",
+    category: "Esnaf & Berber",
+    title: "Çok Konuşan Berber",
+    fact: "A talkative barber asks a tired customer how he would like his haircut, and gets an instant three word masterpiece.",
+    opening: "A famously chatty barber asks his tired customer exactly how he wants his hair cut today.",
+    hook: "Best haircut answer in history! 😂",
+    caption: "Every single person knows a barber who never stops talking. Tag that friend. #jokes #barber #comedy #funny #shorts",
+    scenes_tr: [
+      "Yorgun bir müşteri mahalle berberinin koltuğuna oturup biraz dinlenmek ister.",
+      "Ama berber makasını şakırdatıp durmadan haberlerden, havadan ve futboldan konuşur.",
+      "Müşteri sadece başını sallayarak sabırla susmaya çalışır.",
+      "Sonunda berber aynadan bakıp neşeyle sorar: Saçınızı nasıl keselim beyefendi?",
+      "Müşteri gözlerini açıp derin bir nefes alır.",
+      "Hafifçe gülümseyip tek bir kelime bile fazla söylemeden cevabı verir.",
+      "Mümkünse tamamen sessiz keselim usta der.",
+      "Berberin makası havada donakalırken arkadaki çırak gülmemek için ağzını kapatır."
+    ],
+    scenes_en: [
+      "An exhausted customer sinks into a sunny barbershop chair hoping for twenty minutes of peace.",
+      "The hyper energetic barber starts talking non stop about weather, traffic, neighbors, and yesterday's match.",
+      "Gripping the armrests patiently, the tired man only manages a weak nod every thirty seconds.",
+      "Finally grabbing his gleaming scissors, the barber beams in the mirror and asks, how would you like it cut today?",
+      "The customer slowly cracks one eye open and takes a deep calm breath.",
+      "Looking straight back into the mirror, he chooses three unforgettable words.",
+      "He replies softly, if possible, in complete silence.",
+      "The barber freezes mid snip with his jaw wide open while the apprentice bursts out laughing."
+    ],
+    image_prompts: [
+      "3D custom_stage_3d shop_counter warm barbershop, tired customer relaxing beside counter shelves",
+      "3D shop_counter, cheerful mustached barber waving arms talking rapidly",
+      "3D shop_counter, exhausted customer squinting patiently while barber chatters",
+      "3D shop_counter closeup, smiling barber leaning forward asking customer",
+      "3D shop_counter closeup, deadpan tired customer opening eyes slowly",
+      "3D shop_counter, calm customer raising one finger delivering punchline",
+      "3D shop_counter, barber stunned silent with shocked eyes",
+      "3D shop_counter, apprentice pointing and laughing while barber shrugs helplessly"
+    ]
+  },
+  {
+    id: "jk-baker-court",
+    category: "Mahkeme",
+    title: "Fırıncı ve Yemek Kokusu Davası",
+    fact: "A greedy bakery owner drags a hungry poor man to court for smelling his fresh bread, until a wise judge pays him back in coin sound.",
+    opening: "A greedy baker drags a hungry traveler to court just for smelling his fresh bread outside.",
+    hook: "The judge paid him with sound! 😂",
+    caption: "Absolute justice served with a smile. Send this to your sharpest friend. #jokes #justice #comedy #folktale #shorts",
+    scenes_tr: [
+      "Cimri bir fırıncı dükkanının önünden geçen fakir yolcuyu yakalayıp doğru mahkemeye götürür.",
+      "Sayın hâkim, bu adam kuru ekmeğini sıcak ekmeklerimin kokusuna batırıp yedi, paramı isterim der.",
+      "Büyük sakallı hâkim tokmağını masaya vurup herkesi susturur.",
+      "Yolcuya dönüp sende hiç bozuk para var mı evladım diye sorar.",
+      "Yolcu cebinden üç beş küçük madeni para çıkarıp hâkime uzatır.",
+      "Hâkim paraları avucunda fırıncının kulağının dibinde şıngır şıngır sallar.",
+      "Şimdi ödeştiniz fırıncı der, o ekmeğin kokusunu aldı sen de paranın sesini aldın.",
+      "Mahkeme salonu kahkahayla inlerken fırıncı boş ellerine bakıp kalakalır."
+    ],
+    scenes_en: [
+      "A furious greedy baker drags a hungry traveler straight inside a grand wooden courtroom.",
+      "He yells at the bench, your honor, this man smelled my fresh bread for free, make him pay full price!",
+      "Raising a heavy wooden gavel, the bearded judge slams the desk to restore sudden silence.",
+      "He glances kindly at the poor traveler and asks, do you carry a few coins in your pocket?",
+      "The nervous traveler pulls three tiny coins out and hands them politely toward the bench.",
+      "Holding the coins right beside the baker's ear, the judge shakes them with a loud metallic jingle.",
+      "Case closed, booms the judge with a grin, he took the smell of your bread, so you just got the sound of his money.",
+      "The entire courtroom erupts in laughter while the stunned baker stares empty handed at his own palms."
+    ],
+    image_prompts: [
+      "3D custom_stage_3d court_bench grand wood wall, baker in chef_hat pointing accusingly at poor traveler",
+      "3D court_bench, furious baker arguing dramatically before tall bench",
+      "3D court_bench, bearded judge in scholar_robe holding wooden gavel above desk",
+      "3D court_bench, judge leaning forward calmly questioning nervous traveler",
+      "3D court_bench, traveler shrugging showing small pouch toward bench",
+      "3D court_bench closeup, smiling judge shaking hand beside baffled baker ear",
+      "3D court_bench, judge holding gavel announcing triumphant verdict",
+      "3D court_bench wide shot, baker facepalming while traveler cheers laughing"
+    ]
+  },
+  {
+    id: "jk-train-ticket",
+    category: "Tren & Yolculuk",
+    title: "Ters Yöndeki Koltuk ve Kondüktör",
+    fact: "Two clever friends buy only one train ticket to fool the conductor, until the conductor tries their exact trick back.",
+    opening: "Two mischievous friends board a long train carrying just one ticket between the both of them.",
+    hook: "Wait for the conductor's master move! 😂",
+    caption: "Outsmarting the conductor only works once. Tag your travel buddy. #jokes #train #comedy #funny #shorts",
+    scenes_tr: [
+      "İki kurnaz arkadaş uzun tren yolculuğu için iki bilet yerine tek bir bilet alırlar.",
+      "Kondüktör koridora girer girmez ikisi birden tek kabine saklanıp kapıyı kilitler.",
+      "Kondüktör kapıyı tıklatıp biletler lütfen dediğinde aralıktan tek bir bilet uzatırlar.",
+      "Bileti kontrol eden kondüktör hiçbir şey anlamadan yoluna devam eder.",
+      "Ertesi gün iki arkadaş bu sefer hiç bilet almadan yine aynı trene biner.",
+      "Kondüktör yaklaşınca bu kez tek başına seyahat eden iki kondüktör yan kabine girerler.",
+      "Kurnaz arkadaşlerden biri hemen gidip kapıyı tıklatıp biletler lütfen diye bağırır.",
+      "Aralıktan bir bilet uzanır ve iki arkadaş güle güle bileti kapıp kendi kabinlerine koşar."
+    ],
+    scenes_en: [
+      "Two cheeky best friends climb onto a cross country train carrying just one ticket between them.",
+      "When the conductor enters the railcar, both friends squeeze inside the tiny washroom together.",
+      "He knocks firmly shouting tickets please, and a single hand slides one valid ticket underneath the door.",
+      "Impressed by their sneaky luck, the conductor punches it and moves happily down the aisle.",
+      "On the return trip, the duo spots two conductors boarding and buys zero tickets at all.",
+      "Moments later, both conductors slip into a single closet room to test out the trick themselves.",
+      "Grinning ear to ear, one friend strolls over, knocks loudly, and shouts, tickets please!",
+      "One crisp ticket slides straight under the door, and both friends burst out laughing running away."
+    ],
+    image_prompts: [
+      "3D custom_stage_3d train_car warm windows, two grinning friends boarding with single paper ticket",
+      "3D train_car, two friends sneaking quietly behind cabin partition",
+      "3D train_car, uniformed conductor in police_cap knocking on door holding paper",
+      "3D train_car, conductor shrugging walking down train aisle",
+      "3D train_car, two cheerful friends whispering secret plan in train seats",
+      "3D train_car, two uniformed conductors slipping quietly into doorway",
+      "3D train_car closeup, grinning friend knocking mischievously on door",
+      "3D train_car, two friends laughing waving stolen paper ticket running down car"
+    ]
+  },
+  {
+    id: "jk-hodja-coat",
+    category: "Nasreddin Hoca",
+    title: "Nasreddin Hoca: Ye Kürküm Ye",
+    fact: "When a wealthy host ignores Nasreddin Hodja in worn clothes, the Hodja returns in a royal fur coat and delivers a timeless punchline at the feast.",
+    opening: "A rich host ignores Nasreddin Hodja at a grand banquet until he returns wearing a fancy coat.",
+    hook: "He fed his coat straight soup! 😂",
+    caption: "A timeless joke that hits even harder today. Share with someone real. #jokes #nasreddinhodja #comedy #wisdom #shorts",
+    scenes_tr: [
+      "Nasreddin Hoca eski kıyafetleriyle zengin bir adamın büyük akşam yemeğine davet edilir.",
+      "Kapıdan girdiğinde kimse yüzüne bakmaz, en ucuz köşedeki boş sandalyeye itilir.",
+      "Hoca sessizce eve döner, en gösterişli yeni kürkünü giyip hemen ziyafete geri gelir.",
+      "Bu kez ev sahibi kapıda eğilerek karşılar ve onu başköşedeki şeref koltuğuna oturtur.",
+      "Önüne sıcak çorba konduğunda Hoca kaşığı alır ama kendi ağzına götürmez.",
+      "Kürkünün geniş kolunu çorbaya yaklaştırıp yüksek sesle, ye kürküm ye diye seslenir.",
+      "Bütün misafirler şaşkınlık içinde susakalırken ev sahibi panikle neden böyle yaptınız der.",
+      "Hoca gülümseyip, saygıyı ben değil bu kürk gördü, o zaman yemeği de o yesin der."
+    ],
+    scenes_en: [
+      "Nasreddin Hodja arrives at a lavish village banquet wearing his plain dusty everyday cloak.",
+      "Nobody greets him at the door, and the wealthy host leaves him ignored in a dark back corner.",
+      "Calmly slipping home, the Hodja throws on his finest emerald embroidered fur coat and returns.",
+      "Instantly the host bows low at the entrance and escorts him straight to the royal head seat.",
+      "When steaming bowls of golden feast soup arrive, the Hodja refuses to take even one bite.",
+      "Instead, he dips the sleeve of his fancy coat right near the bowl chanting, eat, my dear coat, eat!",
+      "Every guest freezes in stunned silence until the embarrassed host begs to know why he is feeding cloth.",
+      "With a wicked twinkle in his eyes, the Hodja smiles, since the coat received all the honor, the coat deserves the dinner."
+    ],
+    image_prompts: [
+      "3D dining_room_3d grand feast, turbaned Hodja standing ignored in plain worn brown coat",
+      "3D dining_room_3d, wealthy stout host ignoring Hodja while gesturing to guests",
+      "3D dining_room_3d, Hodja entering proudly in shining emerald robe_cape coat",
+      "3D dining_room_3d, amazed host bowing low escorting Hodja to grand dining table",
+      "3D dining_room_3d, steaming soup bowl placed on dining_table_set_3d before Hodja",
+      "3D dining_room_3d closeup, Hodja mischievously tipping coat sleeve toward soup bowl",
+      "3D dining_room_3d, shocked host and guests staring wide eyed shrugging in disbelief",
+      "3D dining_room_3d, Hodja laughing cheerfully while host facepalms at banquet table"
+    ]
+  }
+];
+
+const JOKES_DAILY_GEMINI_SYSTEM = [
+  "You are a world-class comedy writer adapting classic Turkish jokes (or any user-supplied joke) into hilarious, crisp, physically actable 3D animated short films in GLOBAL ENGLISH.",
+  "CORE COMEDY RULES (CRITICAL!):",
+  "- PRESERVE EVERY CHARACTER, NATIONALITY, SETTING, AND THE EXACT PUNCHLINE! Unlike What If, nationalities (Italian, German, Turkish, French, etc.) and folk legends (Nasreddin Hodja, Temel, Dursun) ARE WELCOME whenever they belong to the joke!",
+  "- Keep the exact setup -> Rule-of-Three escalation -> razor-sharp twist punchline timing. NEVER explain the joke, soften it, or spoil the punchline early.",
+  "- Make EVERY scene visually actable by a 100% FRESH bespoke 3D cast (zero fixed channel mascot!): specify WHO is doing WHAT physical slapstick action (falling past a balcony, catching mid-air, sipping ruby tea in a tulip glass, checking a clipboard, banging a judge's gavel, waving a waiter tray, facepalming, shrugging, laughing!).",
+  "- Keep the joke clean, clever, and PG-13 family-friendly for YouTube Shorts / global audiences while staying 100% hilarious.",
+  "SCENE COUNT & LENGTH:",
+  "- Write between 7 and 9 complete scenes (NEVER squeeze into 5 scenes!).",
+  "- Total English word count across ALL scenes: 110 to 150 words (fast comedic pacing = 42 to 56 seconds, strictly <= 58 seconds!).",
+  "- ELEVENLABS CLEAN-SPEECH RULE: NEVER use em-dashes (—), en-dashes (–), mid-sentence hyphens (-), slashes (/), or parentheses anywhere in scenes_en, scenes_tr, opening, or caption! Use clean commas and periods only.",
+  "CRITICAL VISUAL RULES for image_prompts (EXACT SAME length as scenes_en, 7 to 9 items):",
+  "- Name the best 3D environment (e.g. balcony_facade_3d, custom_stage_3d with court_bench/shop_counter/train_car/clinic_room/courtyard_wall/desert_island/snow_peak/ship_deck, cafe_interior_3d, airplane_cabin_3d, dining_room_3d).",
+  "- Describe each distinct character's look (dress, vest, curled_mustache, mustache, full_beard, beret, chef_hat, turban, fez, police_cap, tea_glass, mug, gavel, tray, broom, newspaper) and slapstick pose (fall_air, catch_arms, sip_tea, shrug_confused, facepalm, point_laugh).",
+  "- Strictly NO watermarks, NO logos.",
+  "Return ONLY valid JSON with this exact shape:",
+  "{",
+  "  \"title\": \"Short punchy Turkish joke title (max 70 chars)\",",
+  "  \"category\": \"İtalyan / Alman / Türk|Nasreddin Hoca|Temel & Dursun|Günlük Hayat|Doktor & Klinik|Esnaf & Berber|Mahkeme|Tren & Yolculuk|Özel\",",
+  "  \"opening\": \"One punchy English setup sentence matching Scene 1\",",
+  "  \"scenes_tr\": [\"Sahne 1 TR\", \"Sahne 2 TR\", \"... (7 to 9 scenes)\"],",
+  "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
+  "  \"image_prompts\": [\"Scene 1 3D visual\", \"Scene 2 3D visual\", \"... (7 to 9 items)\"],",
+  "  \"hook\": \"One crisp English comedy hook <= 50 chars with 1 emoji\",",
+  "  \"caption\": \"One funny English line nudging viewers to send/tag a friend followed by 5 hashtags (#jokes #comedy #funny #storytime #shorts)\"",
+  "}",
+  STORY_3D_DIRECTOR_HINT,
+  VIRAL_SHARE_PSYCHOLOGY_HINT
+].join("\n");
+
+function buildLocalJokesScenes(topicText) {
+  const clean = String(topicText || "").replace(/\s+/g, " ").trim();
+  const shortT = clean.length > 68 ? clean.slice(0, 68).trim() : clean;
+  return {
+    title: shortT || "Klasik Fıkra",
+    category: "Özel",
+    opening: "You will not believe what happens next in this classic comedy story.",
+    scenes_tr: [
+      clean || "Büyük bir şehirde beklenmedik bir olay başlar.",
+      "İlk karakter olayı görüp hemen büyük bir güvenle araya girer.",
+      "Söylediği komik laftan sonra ortalık daha da karışır.",
+      "İkinci karakter kendi kurallarıyla durumu düzeltmeye çalışır.",
+      "Ama işler her zamanki gibi tersine döner.",
+      "Sonunda üçüncü ve en sakin karakter sahneye çıkar.",
+      "Kimsenin beklemediği o kısa ve vurucu cümleyi söyler.",
+      "Herkes donakalırken bütün ortam kahkahaya boğulur."
+    ],
+    scenes_en: [
+      "A hilarious everyday situation kicks off when " + (clean || "an unexpected twist surprises everyone nearby."),
+      "The first character steps right forward with total confidence, convinced he has the smartest answer.",
+      "His dramatic comment only makes the situation twice as ridiculous.",
+      "Next, a second strict character rushes in waving rules and trying to fix everything by the book.",
+      "Within three seconds, that plan backfires even harder than the first.",
+      "Finally, the calmest character in the entire scene steps forward without breaking a sweat.",
+      "With a straight face, he delivers the short punchline nobody saw coming.",
+      "Everyone freezes for one beat before bursting into unstoppable laughter."
+    ],
+    image_prompts: [
+      "3D custom_stage_3d street_plaza sunny day, lively bespoke comedy cast reacting",
+      "3D custom_stage_3d street_plaza, confident character in vest gesturing dramatically",
+      "3D custom_stage_3d street_plaza, surprised character shrugging wide eyed",
+      "3D custom_stage_3d street_plaza, strict glasses character pointing seriously holding paper",
+      "3D custom_stage_3d street_plaza, first two characters facepalming in comedy chaos",
+      "3D custom_stage_3d street_plaza, calm mustached character calmly holding ruby tea_glass",
+      "3D custom_stage_3d street_plaza closeup, calm character delivering dry punchline",
+      "3D custom_stage_3d street_plaza wide shot, entire ensemble laughing and pointing happily"
+    ],
+    hook: "Wait for that final punchline! 😂",
+    caption: "Send this to the friend who always stays calm in chaos. #jokes #comedy #funny #storytime #shorts"
+  };
+}
+
+const jokesDailyCtrl = makeDailyNicheController({
+  nicheId: "jokes",
+  label: "Fıkralar (Jokes Lab)",
+  storageKey: JOKES_DAILY_STORAGE_KEY,
+  facts: JOKES_DAILY_FACTS,
+  categories: ["İtalyan / Alman / Türk", "Nasreddin Hoca", "Temel & Dursun", "Günlük Hayat", "Doktor & Klinik", "Esnaf & Berber", "Mahkeme", "Tren & Yolculuk"],
+  defaultBadge: "Fıkra",
+  cardId: "jokesDailyCard",
+  bodyId: "jokesDailyBody",
+  prefix: "jf",
+  fnPrefix: "jokesDaily",
+  backendChannel: "epoch",
+  variableScenes: true,
+  buildBtnLabel: "Fıkrayı İngilizceye Çevir ve Sahneleri Doldur (7–9 Sahne)",
+  geminiSystem: JOKES_DAILY_GEMINI_SYSTEM,
+  geminiPrefix: "Turkish Joke to Adapt into Global English 3D Comedy (7-9 scenes, <= 58s, KEEP nationalities & punchline, ZERO fixed mascot):",
+  todayPickedMsg: "Günün fıkrası seçildi (Global İngilizce · Sabit Karakter Yok · Sınırsız 3D Mekân). “Fıkrayı İngilizceye Çevir ve Sahneleri Doldur” ile hemen başlayabilirsin.",
+  buildLocal: buildLocalJokesScenes
+});
+
 function onMythsSubChannelChange() {
   const sel = document.getElementById("mfSubChannel");
   const area = sel ? String(sel.value || "epoch") : "epoch";
@@ -11865,6 +12429,9 @@ function onMythsSubChannelChange() {
 function resolveEventDramaNicheMeta(channel, dailyFactChannel) {
   const ch = String(channel || "").trim().toLowerCase();
   const niche = String(dailyFactChannel || activeDailyNiche || "").trim().toLowerCase();
+  if (niche === "jokes") {
+    return { noHost: true, nicheId: "jokes" };
+  }
   if (niche === "whatif") {
     return { noHost: true, nicheId: "whatif" };
   }
@@ -11956,6 +12523,7 @@ function renderOtherDailyPanels(skipId) {
   if (skipId !== "origins") originsDailyCtrl.render();
   if (skipId !== "myths") mythsDailyCtrl.render();
   if (skipId !== "whatif") whatifDailyCtrl.render();
+  if (skipId !== "jokes") jokesDailyCtrl.render();
 }
 
 function openOriginsDailyFact() { originsDailyCtrl.openPanel(); }
@@ -12017,6 +12585,26 @@ function markWhatIfFactUsed(id, flag) { whatifDailyCtrl.markUsed(id, flag); }
 function renderWhatIfDailyUi() { whatifDailyCtrl.render(); }
 function quickVoiceWhatIfDaily() { syncTherapyDailyScenesIntoPlan(); voiceReelScenes(); }
 function quickProduceWhatIfDaily() { syncTherapyDailyScenesIntoPlan(); enqueueReelScenes(); }
+
+function openJokesDailyFact() { jokesDailyCtrl.openPanel(); }
+function toggleJokesDailyPanel() { jokesDailyCtrl.togglePanel(); }
+function toggleJokesHideUsed() { jokesDailyCtrl.toggleHideUsed(); }
+function onJokesLangChange() { jokesDailyCtrl.onLangChange(); }
+function pickTodayJokesFact(silent) { jokesDailyCtrl.pickToday(silent); }
+function pickRandomJokesFact() { jokesDailyCtrl.pickRandom(); }
+function buildJokesDailyScenes() { return jokesDailyCtrl.buildScenes(); }
+function saveManualJokesFact() { jokesDailyCtrl.saveManualFact(); }
+function toggleActiveJokesUsed() { jokesDailyCtrl.toggleActiveUsed(); }
+function jokesDailySelect(id, auto) { jokesDailyCtrl.selectFact(id, auto); }
+function jokesDailyToggleUsed(id) { jokesDailyCtrl.toggleFactUsed(id); }
+function jokesDailyDeleteCustom(id) { jokesDailyCtrl.deleteCustomFact(id); }
+function jokesDailySetCategory(cat) { jokesDailyCtrl.setCategory(cat); }
+function findJokesFact(id) { return jokesDailyCtrl.findFact(id); }
+function isJokesFactUsed(id) { return jokesDailyCtrl.isUsed(id); }
+function markJokesFactUsed(id, flag) { jokesDailyCtrl.markUsed(id, flag); }
+function renderJokesDailyUi() { jokesDailyCtrl.render(); }
+function quickVoiceJokesDaily() { syncTherapyDailyScenesIntoPlan(); voiceReelScenes(); }
+function quickProduceJokesDaily() { syncTherapyDailyScenesIntoPlan(); enqueueReelScenes(); }
 
 const reelQueue = [];
 let reelQueueSeq = 0;
@@ -12101,7 +12689,11 @@ function renderReelQueue() {
       ? "Köken · " + reelChannelLabel(item.channel)
       : item.dailyFactChannel === "myths"
         ? "Efsane vs. Gerçek · " + reelChannelLabel(item.channel)
-        : reelChannelLabel(item.channel);
+        : item.dailyFactChannel === "whatif"
+          ? "What If · " + reelChannelLabel(item.channel)
+          : item.dailyFactChannel === "jokes"
+            ? "Fıkra · " + reelChannelLabel(item.channel)
+            : reelChannelLabel(item.channel);
     return "<div class=\"rq-item" + cls + "\">" +
       "<div class=\"rq-main\">" +
         "<div class=\"rq-top\">" +
@@ -12133,6 +12725,8 @@ function findDailyFactByNiche(niche, id) {
   if (niche === "chaos") return findChaosFact(id);
   if (niche === "origins") return findOriginsFact(id);
   if (niche === "myths") return findMythsFact(id);
+  if (niche === "whatif") return findWhatIfFact(id);
+  if (niche === "jokes") return findJokesFact(id);
   return findTherapyFact(id);
 }
 
@@ -12141,6 +12735,8 @@ function isDailyFactUsedByNiche(niche, id) {
   if (niche === "chaos") return isChaosFactUsed(id);
   if (niche === "origins") return isOriginsFactUsed(id);
   if (niche === "myths") return isMythsFactUsed(id);
+  if (niche === "whatif") return isWhatIfFactUsed(id);
+  if (niche === "jokes") return isJokesFactUsed(id);
   return isTherapyFactUsed(id);
 }
 
@@ -12149,6 +12745,8 @@ function markDailyFactUsedByNiche(niche, id, flag) {
   if (niche === "chaos" && typeof markChaosFactUsed === "function") markChaosFactUsed(id, flag);
   else if (niche === "origins" && typeof markOriginsFactUsed === "function") markOriginsFactUsed(id, flag);
   else if (niche === "myths" && typeof markMythsFactUsed === "function") markMythsFactUsed(id, flag);
+  else if (niche === "whatif" && typeof markWhatIfFactUsed === "function") markWhatIfFactUsed(id, flag);
+  else if (niche === "jokes" && typeof markJokesFactUsed === "function") markJokesFactUsed(id, flag);
   else if (typeof markTherapyFactUsed === "function") markTherapyFactUsed(id, flag);
 }
 

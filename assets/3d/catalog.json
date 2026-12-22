@@ -273,6 +273,22 @@
       "mood": "epic_signal",
       "anchors": { "actorA": [-0.4, 0, 0.3], "actorB": [0.75, 0, 0.3], "heroProp": [0, 2.1, -0.5], "portalTarget": [0, 2.6, -2.4] },
       "cameraBounds": { "minX": -5.2, "maxX": 5.2, "minY": 0.5, "maxY": 6.8, "minZ": -1.8, "maxZ": 10.2 }
+    },
+    {
+      "id": "balcony_facade_3d",
+      "name": "Multi-Story Apartment Balcony Facade 3D",
+      "niches": ["jokes", "whatif", "chaos"],
+      "mood": "comedy_daylight",
+      "anchors": { "actorA": [-0.58, 0, -0.35], "actorB": [0.58, 0, -0.35], "heroProp": [0, 0.9, -0.45], "portalTarget": [0, 1.45, -1.9] },
+      "cameraBounds": { "minX": -4.6, "maxX": 4.6, "minY": 0.45, "maxY": 6.0, "minZ": -0.8, "maxZ": 9.4 }
+    },
+    {
+      "id": "custom_stage_3d",
+      "name": "Parametric Infinite Comedy & Story Stage 3D",
+      "niches": ["jokes", "whatif", "chaos", "therapy", "origins", "myths"],
+      "mood": "dynamic_custom",
+      "anchors": { "actorA": [-0.75, 0, 0.25], "actorB": [0.75, 0, 0.25], "heroProp": [0, 1.45, -0.4], "portalTarget": [0, 1.75, -1.8] },
+      "cameraBounds": { "minX": -5.0, "maxX": 5.0, "minY": 0.45, "maxY": 6.4, "minZ": -1.5, "maxZ": 9.8 }
     }
   ],
   "props": [

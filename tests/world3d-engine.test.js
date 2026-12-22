@@ -9,9 +9,9 @@ const world3dCatalog = require('../world3d-catalog');
 const world3dDirector = require('../world3d-director');
 const autonomousCoder = require('../autonomous-story-coder');
 
-test('world3d-catalog exposes Phase 4 34 3D worlds, 70 props, 17 camera moves, and 5 portal transitions', () => {
+test('world3d-catalog exposes Phase 4 36 3D worlds, 70 props, 17 camera moves, and 5 portal transitions', () => {
   const cat = world3dCatalog.getCatalog();
-  assert.equal(cat.worlds.length, 34);
+  assert.equal(cat.worlds.length, 36);
   assert.equal(cat.props.length, 70);
   assert.equal(cat.cameraMoves.length, 17);
   assert.equal(cat.portalTransitions.length, 5);
@@ -103,7 +103,7 @@ test('saveCustomBlueprint, loadCustomBlueprint, deleteCustomBlueprint, listGlbMo
     assert.equal(glbs[0].id, 'custom_rocket');
 
     const summary = world3dCatalog.buildCatalogSummaryForPrompt({ blueprintsDir: dir, modelsDir });
-    assert.equal(summary.worlds.length, 34);
+    assert.equal(summary.worlds.length, 36);
     assert.equal(summary.props.length, 70);
     assert.equal(summary.cameraMoves.length, 17);
     assert.ok(summary.savedCustomBlueprints.some((s) => s.startsWith('viking_helmet_3d')));
@@ -118,9 +118,9 @@ test('saveCustomBlueprint, loadCustomBlueprint, deleteCustomBlueprint, listGlbMo
   }
 });
 
-test('world3d-director exposes 10 account mascots, 5 niche pools, and keyword routing', () => {
+test('world3d-director exposes 10 account mascots, 6 niche pools, and keyword routing', () => {
   assert.equal(world3dDirector.ACCOUNT_MASCOT_LIST.length, 10);
-  assert.equal(Object.keys(world3dDirector.NICHE_WORLD_POOLS).length, 5);
+  assert.equal(Object.keys(world3dDirector.NICHE_WORLD_POOLS).length, 6);
   assert.equal(world3dDirector.guessWorld3DFromText('Deep under the ocean, one whale sings', 'therapy', 0), 'ocean_abyss_3d');
   assert.equal(world3dDirector.guessWorld3DFromText('Vikings in ancient arena battles', 'myths', 0), 'ancient_arena_3d');
   assert.equal(world3dDirector.guessProp3DFromText('Why airplane windows have a tiny pinhole', 0), 'airplane_window_pinhole_3d');
@@ -1119,9 +1119,9 @@ test('universal physics laws: blueprint LLM alias normalization, support-surface
   }
 });
 
-test('cinematic-score-engine synthesizes valid stereo WAV with all 5 moods and sidechain ducking', () => {
+test('cinematic-score-engine synthesizes valid stereo WAV with all 6 moods and sidechain ducking', () => {
   const scoreEngine = require('../cinematic-score-engine');
-  assert.equal(Object.keys(scoreEngine.MUSIC_MOODS).length, 5);
+  assert.equal(Object.keys(scoreEngine.MUSIC_MOODS).length, 6);
   assert.ok(scoreEngine.CINEMA_SFX_EVENTS.length >= 12);
 
   assert.equal(scoreEngine.pickMusicMoodForNicheAndTopic('whatif', 'Born as an alien on a glowing planet'), 'cosmic_wonder');

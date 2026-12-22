@@ -83,5 +83,5 @@ test('World3DVideo, world3d-director, local-downloader, and all 5 Studio prompts
   const pubIdx = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
   assert.equal(idx, pubIdx, 'public/index.html and index.html must stay byte-identical');
   const hintMatches = pubIdx.match(/VIRAL_SHARE_PSYCHOLOGY_HINT/g) || [];
-  assert.equal(hintMatches.length, 6, '1 declaration + 5 niche system prompt inclusions');
+  assert.equal(hintMatches.length, 7, '1 declaration + 6 niche system prompt inclusions');
 });

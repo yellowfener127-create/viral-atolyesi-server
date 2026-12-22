@@ -46,7 +46,9 @@ export const WORLD_BOUNDS_MAP = {
   alien_plaza_3d: { minX: -5.2, maxX: 5.2, minY: 0.5, maxY: 6.6, minZ: -1.8, maxZ: 10.0 },
   hologram_classroom_3d: { minX: -4.6, maxX: 4.6, minY: 0.5, maxY: 5.8, minZ: -1.4, maxZ: 9.0 },
   crystal_observatory_3d: { minX: -4.6, maxX: 4.6, minY: 0.5, maxY: 6.0, minZ: -1.5, maxZ: 9.2 },
-  deep_space_signal_3d: { minX: -5.2, maxX: 5.2, minY: 0.5, maxY: 6.8, minZ: -1.8, maxZ: 10.2 }
+  deep_space_signal_3d: { minX: -5.2, maxX: 5.2, minY: 0.5, maxY: 6.8, minZ: -1.8, maxZ: 10.2 },
+  balcony_facade_3d: { minX: -4.6, maxX: 4.6, minY: 0.45, maxY: 6.0, minZ: -0.8, maxZ: 9.4 },
+  custom_stage_3d: { minX: -5.0, maxX: 5.0, minY: 0.45, maxY: 6.4, minZ: -1.5, maxZ: 9.8 }
 };
 
 export const WorldVfx3D = ({ mode = 'none', frame = 0, fps = 30 }) => {
@@ -203,6 +205,7 @@ export const World3DEnvironment = ({
   boardSpec = null,
   vfx = 'floating_dust',
   skyMood = null,
+  customEnv = null,
   frame = 0,
   fps = 30
 }) => {
@@ -1896,6 +1899,309 @@ export const World3DEnvironment = ({
             </mesh>
           ))}
         </group>
+        <WorldVfx3D mode={vfx} frame={frame} fps={fps} />
+      </group>
+    );
+  }
+
+  if (worldId === 'balcony_facade_3d') {
+    const balSky = isNightMood ? '#0F172A' : (isSunsetMood ? '#FB923C' : (isMorningDawn ? '#FDE68A' : (isStormMood ? '#475569' : '#7DD3FC')));
+    const balFog = isNightMood ? '#1E293B' : (isSunsetMood ? '#FDBA74' : (isMorningDawn ? '#FEF3C7' : (isStormMood ? '#64748B' : '#BAE6FD')));
+    const balSun = isNightMood ? '#93C5FD' : (isSunsetMood ? '#FED7AA' : '#FFFBEB');
+    const balFacade = (customEnv && customEnv.wallColor) || '#F5E6D3';
+    const balTrim = (customEnv && customEnv.trimColor) || '#7C2D12';
+    const balRail = '#1E293B';
+    const balFloor = (customEnv && customEnv.floorColor) || '#D6CFC2';
+    const balAccent = (customEnv && customEnv.accentColor) || '#DC2626';
+    return (
+      <group>
+        <color attach="background" args={[balSky]} />
+        <fog attach="fog" args={[balFog, 12, 34]} />
+        <hemisphereLight args={[isNightMood ? '#60A5FA' : '#FFFFFF', '#78716C', isNightMood ? 0.92 : 1.32]} />
+        <directionalLight position={[4.5, 9.0, 6.5]} intensity={isNightMood ? 1.2 : 1.85} color={balSun} castShadow shadow-mapSize={[1024, 1024]} />
+        <pointLight position={[0, 2.7, -1.2]} color="#FEF3C7" intensity={isNightMood ? 2.4 : 0.8} distance={8} />
+
+        {/* Uzak Şehir Çatıları & Bulutlar (Balkon Düşüş Yüksekliği Hissi) */}
+        <mesh position={[0, 5.2, -16]}>
+          <planeGeometry args={[52, 26]} />
+          <meshBasicMaterial color={balSky} depthWrite={false} />
+        </mesh>
+        {[[-5.8, -1.8, -7.2, 2.8, 5.2, '#94A3B8'], [5.8, -2.0, -7.5, 3.0, 5.0, '#64748B'], [-2.8, -4.2, -9.8, 3.4, 4.2, '#CBD5E1'], [3.0, -4.0, -10.2, 3.8, 4.4, '#94A3B8']].map((b, i) => (
+          <group key={`bc-${i}`} position={[b[0], b[1], b[2]]}>
+            <mesh><boxGeometry args={[b[3], b[4], 2.0]} /><meshStandardMaterial map={isNightMood ? cityTex : dayCityTex} color={b[5]} roughness={0.62} /></mesh>
+            <mesh position={[0, b[4] * 0.5 + 0.12, 0]}><boxGeometry args={[b[3] + 0.25, 0.24, 2.2]} /><meshStandardMaterial color="#B45309" roughness={0.8} /></mesh>
+          </group>
+        ))}
+        {[[-4.2, 4.6, -11.5, 1.0], [3.6, 5.0, -12.0, 1.25], [0.2, 5.8, -13.5, 1.1]].map(([cx, cy, cz, cs], ci) => (
+          <group key={`cl-${ci}`} position={[cx, cy, cz]} scale={cs}>
+            <mesh><sphereGeometry args={[0.7, 10, 8]} /><meshBasicMaterial color={isNightMood ? '#334155' : (isSunsetMood ? '#FFEDD5' : '#FFFFFF')} transparent opacity={0.82} /></mesh>
+            <mesh position={[-0.65, -0.1, 0]}><sphereGeometry args={[0.52, 10, 8]} /><meshBasicMaterial color={isNightMood ? '#334155' : (isSunsetMood ? '#FFEDD5' : '#FFFFFF')} transparent opacity={0.82} /></mesh>
+            <mesh position={[0.65, -0.12, 0]}><sphereGeometry args={[0.50, 10, 8]} /><meshBasicMaterial color={isNightMood ? '#334155' : (isSunsetMood ? '#FFEDD5' : '#FFFFFF')} transparent opacity={0.82} /></mesh>
+          </group>
+        ))}
+
+        {/* Çok Katlı Apartman Cephesi (Arka Duvar) */}
+        <mesh position={[0, 1.4, -2.05]} receiveShadow>
+          <boxGeometry args={[9.2, 9.6, 0.36]} />
+          <meshStandardMaterial color={balFacade} roughness={0.82} />
+        </mesh>
+        {/* Kat Silmeleri / Kornişler */}
+        {[-0.22, 3.38].map((sy, si) => (
+          <mesh key={`sl-${si}`} position={[0, sy, -1.82]} receiveShadow>
+            <boxGeometry args={[9.3, 0.22, 0.28]} />
+            <meshStandardMaterial color={balTrim} roughness={0.68} />
+          </mesh>
+        ))}
+        {/* Üst Balkon Tavan Çıkıntısı */}
+        <mesh position={[0, 3.55, -0.65]} castShadow receiveShadow>
+          <boxGeometry args={[4.4, 0.24, 2.85]} />
+          <meshStandardMaterial color={balFacade} roughness={0.82} />
+        </mesh>
+        {/* Açık Fransız Balkon Kapısı & Perdeler */}
+        <group position={[0, 0, -1.86]}>
+          <mesh position={[0, 1.28, 0]}><boxGeometry args={[1.65, 2.56, 0.08]} /><meshStandardMaterial color="#1E293B" roughness={0.45} /></mesh>
+          <mesh position={[0, 1.28, -0.02]}><planeGeometry args={[1.42, 2.38]} /><meshStandardMaterial color={isNightMood ? '#FDE68A' : '#334155'} emissive={isNightMood ? '#F59E0B' : '#000000'} emissiveIntensity={isNightMood ? 0.55 : 0} /></mesh>
+          <mesh position={[-0.92, 1.28, 0.08]} castShadow><boxGeometry args={[0.18, 2.66, 0.14]} /><meshStandardMaterial color="#FFFFFF" roughness={0.45} /></mesh>
+          <mesh position={[0.92, 1.28, 0.08]} castShadow><boxGeometry args={[0.18, 2.66, 0.14]} /><meshStandardMaterial color="#FFFFFF" roughness={0.45} /></mesh>
+          <mesh position={[0, 2.62, 0.08]} castShadow><boxGeometry args={[2.04, 0.18, 0.16]} /><meshStandardMaterial color="#FFFFFF" roughness={0.45} /></mesh>
+          {/* Açık Kanat Kapı + Yan Perdeler (çakışmasız) */}
+          <mesh position={[-0.70, 1.28, 0.24]} rotation={[0, 0.95, 0]}><boxGeometry args={[0.58, 2.40, 0.05]} /><meshStandardMaterial color="#F8FAFC" roughness={0.4} /></mesh>
+          <mesh position={[1.14, 1.28, 0.06]}><boxGeometry args={[0.24, 2.38, 0.05]} /><meshStandardMaterial color={balAccent} roughness={0.85} /></mesh>
+          <mesh position={[-1.14, 1.28, 0.06]}><boxGeometry args={[0.24, 2.38, 0.05]} /><meshStandardMaterial color={balAccent} roughness={0.85} /></mesh>
+        </group>
+        {/* Yan Pencereler + Panjurlar */}
+        {[-2.85, 2.85].map((wx, wi) => (
+          <group key={`bw-${wi}`} position={[wx, 1.65, -1.84]}>
+            <mesh><boxGeometry args={[1.25, 1.55, 0.10]} /><meshStandardMaterial color="#FFFFFF" roughness={0.45} /></mesh>
+            <mesh position={[0, 0, 0.06]}><planeGeometry args={[1.02, 1.32]} /><meshStandardMaterial color={windowGlassColor} emissive={windowGlassEmissive} emissiveIntensity={windowGlassIntensity * 0.6} roughness={0.18} /></mesh>
+            <mesh position={[-0.74, 0, 0.05]}><boxGeometry args={[0.22, 1.55, 0.06]} /><meshStandardMaterial color={balAccent} roughness={0.78} /></mesh>
+            <mesh position={[0.74, 0, 0.05]}><boxGeometry args={[0.22, 1.55, 0.06]} /><meshStandardMaterial color={balAccent} roughness={0.78} /></mesh>
+          </group>
+        ))}
+
+        {/* Balkon Döşemesi (Karo Zemin) */}
+        <mesh position={[0, -0.14, -0.45]} receiveShadow castShadow>
+          <boxGeometry args={[4.4, 0.28, 3.05]} />
+          <meshStandardMaterial map={marbleTex} color={balFloor} roughness={0.48} />
+        </mesh>
+
+        {/* Ferforje Balkon Korkuluğu (Ön + Yanlar — alçak profil karakterleri kapatmaz!) */}
+        <group position={[0, 0, 0.96]}>
+          <mesh position={[0, 0.88, 0]} castShadow><boxGeometry args={[4.42, 0.065, 0.075]} /><meshStandardMaterial color={balRail} metalness={0.68} roughness={0.35} /></mesh>
+          <mesh position={[0, 0.10, 0]}><boxGeometry args={[4.42, 0.04, 0.05]} /><meshStandardMaterial color={balRail} metalness={0.68} roughness={0.35} /></mesh>
+          {[-2.14, -1.65, -1.16, -0.66, -0.16, 0.34, 0.84, 1.34, 1.84, 2.14].map((rx, ri) => (
+            <mesh key={`br-${ri}`} position={[rx, 0.48, 0]} castShadow><cylinderGeometry args={[0.02, 0.02, 0.80, 8]} /><meshStandardMaterial color={balRail} metalness={0.68} roughness={0.35} /></mesh>
+          ))}
+          {/* Korkuluk Çiçek Saksıları */}
+          {[-1.55, 1.55].map((fx, fi) => (
+            <group key={`fl-${fi}`} position={[fx, 0.88, -0.14]}>
+              <mesh position={[0, 0.09, 0]} castShadow><boxGeometry args={[0.88, 0.20, 0.24]} /><meshStandardMaterial color="#B45309" roughness={0.82} /></mesh>
+              {[-0.26, 0, 0.26].map((bx, bi) => (
+                <group key={`bl-${fi}-${bi}`} position={[bx, 0.24, 0]}>
+                  <mesh><sphereGeometry args={[0.12, 8, 8]} /><meshStandardMaterial color="#15803D" roughness={0.85} /></mesh>
+                  <mesh position={[0.02, 0.08, 0.05]}><sphereGeometry args={[0.052, 8, 8]} /><meshStandardMaterial color={bi % 2 === 0 ? '#EF4444' : '#FACC15'} roughness={0.6} /></mesh>
+                </group>
+              ))}
+            </group>
+          ))}
+        </group>
+        {/* Yan Korkuluklar */}
+        {[-2.14, 2.14].map((sx, si) => (
+          <group key={`bs-${si}`} position={[sx, 0, -0.45]}>
+            <mesh position={[0, 0.88, 0]} castShadow><boxGeometry args={[0.065, 0.065, 2.86]} /><meshStandardMaterial color={balRail} metalness={0.68} roughness={0.35} /></mesh>
+            {[-1.0, -0.4, 0.2, 0.8].map((sz, zi) => (
+              <mesh key={`bsb-${si}-${zi}`} position={[0, 0.48, sz]}><cylinderGeometry args={[0.02, 0.02, 0.80, 8]} /><meshStandardMaterial color={balRail} metalness={0.68} roughness={0.35} /></mesh>
+            ))}
+          </group>
+        ))}
+
+        {/* Bistro Sehpası (Sol Tarafta, Üst Yüzey y=0.76) */}
+        <group position={[-1.42, 0, -0.58]}>
+          <mesh position={[0, 0.03, 0]}><cylinderGeometry args={[0.24, 0.28, 0.05, 14]} /><meshStandardMaterial color={balRail} metalness={0.7} roughness={0.35} /></mesh>
+          <mesh position={[0, 0.39, 0]}><cylinderGeometry args={[0.035, 0.04, 0.72, 10]} /><meshStandardMaterial color={balRail} metalness={0.7} roughness={0.35} /></mesh>
+          <mesh position={[0, 0.74, 0]} castShadow receiveShadow><cylinderGeometry args={[0.38, 0.38, 0.045, 20]} /><meshStandardMaterial color="#F8FAFC" roughness={0.35} /></mesh>
+          <mesh position={[0, 0.76, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.37, 0.015, 6, 22]} /><meshStandardMaterial color={balRail} metalness={0.7} /></mesh>
+        </group>
+
+        <PottedPlant3D position={[1.55, 0, -1.28]} scale={0.92} potColor="#B45309" />
+        <WorldVfx3D mode={vfx} frame={frame} fps={fps} />
+      </group>
+    );
+  }
+
+  if (worldId === 'custom_stage_3d') {
+    const ce = customEnv && typeof customEnv === 'object' ? customEnv : {};
+    const arch = String(ce.architecture || 'stage_room').toLowerCase();
+    const floorMat = String(ce.floorMaterial || 'wood').toLowerCase();
+    const floorColor = ce.floorColor || (floorMat === 'grass' ? '#22C55E' : floorMat === 'sand' ? '#FDE68A' : floorMat === 'snow' ? '#F1F5F9' : floorMat === 'water' ? '#0284C7' : floorMat === 'asphalt' ? '#334155' : floorMat === 'carpet' ? '#7F1D1D' : floorMat === 'stone' ? '#94A3B8' : '#C28A5B');
+    const wallColor = ce.wallColor || (arch === 'clinic_room' ? '#E0F2FE' : arch === 'court_bench' ? '#78350F' : arch === 'desert_island' ? '#38BDF8' : arch === 'snow_peak' ? '#BAE6FD' : arch === 'train_car' ? '#334155' : arch === 'ship_deck' ? '#0EA5E9' : '#F3E8D8');
+    const trimColor = ce.trimColor || '#451A03';
+    const accentColor = ce.accentColor || '#F59E0B';
+    const isOutdoorArch = arch === 'street_plaza' || arch === 'courtyard_wall' || arch === 'ship_deck' || arch === 'desert_island' || arch === 'snow_peak' || arch === 'balcony_facade';
+    const skyCol = isNightMood ? '#0F172A' : (isSunsetMood ? '#F97316' : (isMorningDawn ? '#FDE68A' : (isStormMood ? '#475569' : (isOutdoorArch ? '#7DD3FC' : '#CBD5E1'))));
+    const fogCol = isNightMood ? '#1E293B' : (isSunsetMood ? '#FDBA74' : (isMorningDawn ? '#FEF3C7' : (isOutdoorArch ? '#BAE6FD' : wallColor)));
+    const floorTex = (floorMat === 'tile' || floorMat === 'snow') ? marbleTex : (floorMat === 'stone' || floorMat === 'asphalt') ? stoneTex : (floorMat === 'wood' ? woodTex : null);
+
+    return (
+      <group>
+        <color attach="background" args={[skyCol]} />
+        <fog attach="fog" args={[fogCol, 11, 30]} />
+        <hemisphereLight args={[isNightMood ? '#60A5FA' : '#FFFFFF', floorColor, isNightMood ? 0.95 : 1.28]} />
+        <directionalLight position={[4.5, 8.5, 6.0]} intensity={isNightMood ? 1.25 : 1.82} color={isSunsetMood ? '#FED7AA' : '#FFFBEB'} castShadow shadow-mapSize={[1024, 1024]} />
+        <pointLight position={[0, 3.1, -1.2]} color={accentColor} intensity={1.1} distance={10} />
+
+        {/* Zemin */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[26, 26]} />
+          <meshStandardMaterial
+            map={floorTex || undefined}
+            color={floorColor}
+            roughness={floorMat === 'water' ? 0.15 : (floorMat === 'tile' ? 0.35 : 0.78)}
+            metalness={floorMat === 'water' ? 0.35 : 0.05}
+          />
+        </mesh>
+
+        {/* Parametrik 12 Mimari İskelet */}
+        {arch === 'court_bench' ? (
+          <group>
+            <mesh position={[0, 2.8, -3.5]} receiveShadow><boxGeometry args={[12, 6.2, 0.3]} /><meshStandardMaterial color={wallColor} roughness={0.72} /></mesh>
+            {[-4.2, -1.4, 1.4, 4.2].map((px, i) => (
+              <mesh key={`cp-${i}`} position={[px, 2.8, -3.3]}><boxGeometry args={[0.32, 6.2, 0.2]} /><meshStandardMaterial color={trimColor} roughness={0.62} /></mesh>
+            ))}
+            <mesh position={[0, 0.75, -1.75]} castShadow receiveShadow><boxGeometry args={[4.4, 1.5, 1.2]} /><meshStandardMaterial map={woodTex} color={trimColor} roughness={0.52} /></mesh>
+            <mesh position={[0, 1.52, -1.68]}><boxGeometry args={[4.6, 0.10, 1.32]} /><meshStandardMaterial color={accentColor} roughness={0.45} /></mesh>
+            <mesh position={[0, 3.1, -3.26]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.68, 0.68, 0.12, 24]} /><meshStandardMaterial color={accentColor} metalness={0.7} roughness={0.28} /></mesh>
+          </group>
+        ) : arch === 'shop_counter' ? (
+          <group>
+            <mesh position={[0, 2.8, -3.4]} receiveShadow><boxGeometry args={[12, 6.2, 0.3]} /><meshStandardMaterial color={wallColor} roughness={0.75} /></mesh>
+            {[1.6, 2.45].map((sy, si) => (
+              <mesh key={`sh-${si}`} position={[0, sy, -3.1]} castShadow><boxGeometry args={[6.4, 0.12, 0.55]} /><meshStandardMaterial color={trimColor} roughness={0.6} /></mesh>
+            ))}
+            {[-2.2, -1.2, -0.2, 0.8, 1.8].map((bx, bi) => (
+              <mesh key={`bt-${bi}`} position={[bx, 1.86, -3.05]}><cylinderGeometry args={[0.14, 0.16, 0.38, 10]} /><meshStandardMaterial color={bi % 2 === 0 ? accentColor : '#38BDF8'} roughness={0.38} /></mesh>
+            ))}
+            <mesh position={[0, 0.52, -1.45]} castShadow receiveShadow><boxGeometry args={[4.8, 1.04, 0.92]} /><meshStandardMaterial color={trimColor} roughness={0.58} /></mesh>
+            <mesh position={[0, 1.06, -1.45]}><boxGeometry args={[5.0, 0.08, 1.04]} /><meshStandardMaterial color="#F8FAFC" roughness={0.3} /></mesh>
+            <mesh position={[0, 3.65, -2.1]} rotation={[0.28, 0, 0]}><boxGeometry args={[6.2, 0.18, 1.2]} /><meshStandardMaterial color={accentColor} roughness={0.72} /></mesh>
+          </group>
+        ) : arch === 'archway_cafe' ? (
+          <group>
+            <mesh position={[0, 2.8, -3.5]} receiveShadow><boxGeometry args={[12, 6.2, 0.3]} /><meshStandardMaterial color={wallColor} roughness={0.8} /></mesh>
+            {[-2.6, 0, 2.6].map((ax, ai) => (
+              <group key={`ac-${ai}`} position={[ax, 0, -3.22]}>
+                <mesh position={[0, 1.5, 0]}><boxGeometry args={[1.65, 2.8, 0.22]} /><meshStandardMaterial color={ai === 1 ? '#1E293B' : windowGlassColor} emissive={ai === 1 ? '#000000' : windowGlassEmissive} emissiveIntensity={0.45} /></mesh>
+                <mesh position={[0, 2.9, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.85, 0.85, 0.26, 16, 1, false, 0, Math.PI]} /><meshStandardMaterial color={accentColor} roughness={0.62} /></mesh>
+              </group>
+            ))}
+            <PottedPlant3D position={[-2.9, 0, -1.8]} scale={0.95} potColor="#B45309" />
+            <PottedPlant3D position={[2.9, 0, -1.8]} scale={0.95} potColor="#B45309" />
+          </group>
+        ) : arch === 'clinic_room' ? (
+          <group>
+            <mesh position={[0, 2.8, -3.4]} receiveShadow><boxGeometry args={[12, 6.2, 0.3]} /><meshStandardMaterial color={wallColor} roughness={0.65} /></mesh>
+            <mesh position={[0, 0.55, -3.22]}><boxGeometry args={[12, 1.1, 0.08]} /><meshStandardMaterial color="#38BDF8" roughness={0.5} /></mesh>
+            <mesh position={[0, 2.35, -3.20]}><boxGeometry args={[1.5, 1.0, 0.06]} /><meshStandardMaterial color="#FFFFFF" emissive="#BAE6FD" emissiveIntensity={0.35} /></mesh>
+            <mesh position={[0, 2.35, -3.16]}><boxGeometry args={[0.14, 0.56, 0.02]} /><meshStandardMaterial color="#EF4444" /></mesh>
+            <mesh position={[0, 2.35, -3.16]}><boxGeometry args={[0.56, 0.14, 0.02]} /><meshStandardMaterial color="#EF4444" /></mesh>
+            <mesh position={[-2.1, 0.42, -1.8]} castShadow><boxGeometry args={[2.1, 0.84, 0.92]} /><meshStandardMaterial color="#F8FAFC" roughness={0.45} /></mesh>
+            <mesh position={[2.2, 0.5, -2.5]} castShadow><boxGeometry args={[1.1, 1.0, 0.65]} /><meshStandardMaterial color="#CBD5E1" roughness={0.4} /></mesh>
+          </group>
+        ) : arch === 'train_car' ? (
+          <group>
+            <mesh position={[0, 2.4, -2.9]}><boxGeometry args={[11, 5.2, 0.25]} /><meshStandardMaterial color={wallColor} roughness={0.6} /></mesh>
+            <mesh position={[0, 4.3, 0]}><boxGeometry args={[11, 0.3, 6.4]} /><meshStandardMaterial color="#475569" roughness={0.65} /></mesh>
+            {[-3.0, -0.6, 1.8].map((wx, wi) => (
+              <mesh key={`tw-${wi}`} position={[wx, 2.15, -2.74]}>
+                <boxGeometry args={[1.7, 1.25, 0.08]} />
+                <meshStandardMaterial color={windowGlassColor} emissive={windowGlassEmissive} emissiveIntensity={0.65} roughness={0.18} />
+              </mesh>
+            ))}
+            {[-2.2, 2.2].map((sx, si) => (
+              <group key={`ts-${si}`} position={[sx, 0, -1.65]}>
+                <mesh position={[0, 0.38, 0]} castShadow><boxGeometry args={[1.4, 0.76, 0.95]} /><meshStandardMaterial color={accentColor} roughness={0.78} /></mesh>
+                <mesh position={[0, 0.95, -0.35]} castShadow><boxGeometry args={[1.4, 0.95, 0.24]} /><meshStandardMaterial color={accentColor} roughness={0.78} /></mesh>
+              </group>
+            ))}
+          </group>
+        ) : arch === 'ship_deck' ? (
+          <group>
+            <mesh position={[0, -0.05, -6.5]}><boxGeometry args={[28, 0.2, 10]} /><meshStandardMaterial color="#0284C7" roughness={0.22} metalness={0.35} /></mesh>
+            <mesh position={[0, 0.52, -2.2]} castShadow><boxGeometry args={[10, 1.04, 0.28]} /><meshStandardMaterial color="#F8FAFC" roughness={0.5} /></mesh>
+            <mesh position={[0, 1.08, -2.2]}><boxGeometry args={[10.2, 0.09, 0.34]} /><meshStandardMaterial color={trimColor} roughness={0.6} /></mesh>
+            {[-2.8, 2.8].map((px, pi) => (
+              <mesh key={`sr-${pi}`} position={[px, 1.38, -2.18]} rotation={[0, 0, 0]}><torusGeometry args={[0.38, 0.09, 10, 20]} /><meshStandardMaterial color="#EF4444" roughness={0.55} /></mesh>
+            ))}
+            <mesh position={[0, 3.2, -3.5]}><cylinderGeometry args={[0.14, 0.18, 6.2, 12]} /><meshStandardMaterial color="#F8FAFC" roughness={0.5} /></mesh>
+          </group>
+        ) : arch === 'desert_island' ? (
+          <group>
+            <mesh position={[0, -0.08, -8.5]}><boxGeometry args={[32, 0.18, 12]} /><meshStandardMaterial color="#0284C7" roughness={0.18} metalness={0.3} /></mesh>
+            <mesh position={[0, -0.1, -0.5]} receiveShadow><cylinderGeometry args={[4.4, 5.2, 0.45, 24]} /><meshStandardMaterial color="#FDE68A" roughness={0.9} /></mesh>
+            {[-2.35, 2.55].map((tx, ti) => (
+              <group key={`pm-${ti}`} position={[tx, 0, -2.1]} rotation={[0, ti ? -0.4 : 0.4, ti ? -0.12 : 0.12]}>
+                <mesh position={[0, 1.65, 0]} castShadow><cylinderGeometry args={[0.11, 0.18, 3.3, 10]} /><meshStandardMaterial color="#92400E" roughness={0.88} /></mesh>
+                {[0, 1.25, 2.5, 3.8, 5.1].map((ang, ai) => (
+                  <mesh key={`lf-${ti}-${ai}`} position={[Math.cos(ang) * 0.55, 3.32, Math.sin(ang) * 0.55]} rotation={[Math.sin(ang) * 0.55, 0, -Math.cos(ang) * 0.55]}>
+                    <boxGeometry args={[1.35, 0.08, 0.34]} />
+                    <meshStandardMaterial color="#16A34A" roughness={0.82} />
+                  </mesh>
+                ))}
+              </group>
+            ))}
+          </group>
+        ) : arch === 'snow_peak' ? (
+          <group>
+            {[[-4.2, 2.5, -8.2, 3.6, 6.2], [0.4, 3.2, -9.8, 4.4, 7.6], [4.5, 2.2, -8.0, 3.4, 5.8]].map((m, i) => (
+              <group key={`sn-${i}`} position={[m[0], m[1], m[2]]}>
+                <mesh><coneGeometry args={[m[3], m[4], 7]} /><meshStandardMaterial color="#64748B" roughness={0.85} /></mesh>
+                <mesh position={[0, m[4] * 0.28, 0]}><coneGeometry args={[m[3] * 0.46, m[4] * 0.44, 7]} /><meshStandardMaterial color="#F8FAFC" roughness={0.78} /></mesh>
+              </group>
+            ))}
+            <PottedPlant3D position={[-2.8, 0, -2.6]} scale={1.1} potColor="#78350F" />
+          </group>
+        ) : arch === 'street_plaza' ? (
+          <group>
+            {[[-3.8, 2.8, -5.5, 2.8, 5.8, '#F5D0A9'], [0, 3.4, -6.2, 3.4, 7.0, '#E2E8F0'], [3.8, 2.6, -5.5, 2.8, 5.4, '#BFDBFE']].map((b, i) => (
+              <mesh key={`st-${i}`} position={[b[0], b[1], b[2]]} castShadow receiveShadow>
+                <boxGeometry args={[b[3], b[4], 2.2]} />
+                <meshStandardMaterial map={isNightMood ? cityTex : dayCityTex} color={b[5]} roughness={0.72} />
+              </mesh>
+            ))}
+            <mesh position={[0, 0.04, -2.2]}><boxGeometry args={[14, 0.08, 0.35]} /><meshStandardMaterial color="#94A3B8" roughness={0.7} /></mesh>
+            <PottedPlant3D position={[-2.8, 0, -2.4]} scale={1.0} potColor="#78716C" />
+            <PottedPlant3D position={[2.8, 0, -2.4]} scale={1.0} potColor="#78716C" />
+          </group>
+        ) : arch === 'courtyard_wall' ? (
+          <group>
+            <mesh position={[0, 1.5, -3.5]} castShadow receiveShadow><boxGeometry args={[14, 3.2, 0.45]} /><meshStandardMaterial map={stoneTex} color={wallColor} roughness={0.86} /></mesh>
+            <mesh position={[0, 3.18, -3.48]}><boxGeometry args={[14.2, 0.18, 0.6]} /><meshStandardMaterial color={trimColor} roughness={0.78} /></mesh>
+            <mesh position={[0, 1.15, -3.22]}><boxGeometry args={[1.6, 2.3, 0.18]} /><meshStandardMaterial color={trimColor} roughness={0.72} /></mesh>
+            <PottedPlant3D position={[-2.4, 0, -2.4]} scale={1.05} potColor="#B45309" />
+            <PottedPlant3D position={[2.4, 0, -2.4]} scale={1.05} potColor="#B45309" />
+          </group>
+        ) : arch === 'balcony_facade' ? (
+          <group>
+            <mesh position={[0, 2.4, -2.3]} receiveShadow><boxGeometry args={[11, 7.6, 0.35]} /><meshStandardMaterial color={wallColor} roughness={0.82} /></mesh>
+            <mesh position={[0, 1.25, -2.08]}><boxGeometry args={[1.65, 2.5, 0.1]} /><meshStandardMaterial color={windowGlassColor} emissive={windowGlassEmissive} emissiveIntensity={0.45} /></mesh>
+            <mesh position={[0, 0.88, 0.92]}><boxGeometry args={[6.4, 0.07, 0.07]} /><meshStandardMaterial color="#1E293B" metalness={0.7} roughness={0.35} /></mesh>
+            {[-2.8, -1.8, -0.8, 0.2, 1.2, 2.2, 2.8].map((rx, ri) => (
+              <mesh key={`brs-${ri}`} position={[rx, 0.44, 0.92]}><cylinderGeometry args={[0.022, 0.022, 0.88, 8]} /><meshStandardMaterial color="#1E293B" metalness={0.7} roughness={0.35} /></mesh>
+            ))}
+          </group>
+        ) : (
+          /* stage_room (varsayılan çok yönlü tiyatro / oda) */
+          <group>
+            <mesh position={[0, 2.9, -3.5]} receiveShadow><boxGeometry args={[12, 6.4, 0.3]} /><meshStandardMaterial color={wallColor} roughness={0.78} /></mesh>
+            <mesh position={[-5.4, 2.9, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow><boxGeometry args={[10, 6.4, 0.28]} /><meshStandardMaterial color={wallColor} roughness={0.8} /></mesh>
+            <mesh position={[5.4, 2.9, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow><boxGeometry args={[10, 6.4, 0.28]} /><meshStandardMaterial color={wallColor} roughness={0.8} /></mesh>
+            <mesh position={[0, 0.45, -3.32]}><boxGeometry args={[12, 0.9, 0.1]} /><meshStandardMaterial color={trimColor} roughness={0.7} /></mesh>
+            <mesh position={[0, 2.55, -3.30]}><boxGeometry args={[2.2, 1.4, 0.08]} /><meshStandardMaterial color={windowGlassColor} emissive={windowGlassEmissive} emissiveIntensity={windowGlassIntensity * 0.55} /></mesh>
+            <PottedPlant3D position={[-2.9, 0, -2.5]} scale={0.95} potColor="#B45309" />
+            <PottedPlant3D position={[2.9, 0, -2.5]} scale={0.95} potColor="#B45309" />
+          </group>
+        )}
+
         <WorldVfx3D mode={vfx} frame={frame} fps={fps} />
       </group>
     );

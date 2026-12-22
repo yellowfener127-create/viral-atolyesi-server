@@ -99,6 +99,23 @@ const MUSIC_MOODS = Object.freeze({
     pulseHz: 1.25,
     padGain: 0.8,
     arpAmp: 0.06
+  },
+  comedy_playful: {
+    id: 'comedy_playful',
+    label: 'Comedy Playful',
+    chords: [
+      [130.81, 196.0, 261.63, 329.63],   // C
+      [98.00, 146.83, 196.0, 246.94],    // G
+      [110.00, 164.81, 220.0, 261.63],   // Am
+      [87.31, 130.81, 174.61, 220.0]     // F
+    ],
+    arpFreqs: [523.25, 659.25, 783.99, 659.25, 880.0, 783.99],
+    arpStepSec: 0.62,
+    baseLp: 0.072,
+    climaxLp: 0.13,
+    pulseHz: 2.1,
+    padGain: 0.64,
+    arpAmp: 0.068
   }
 });
 
@@ -127,6 +144,7 @@ function pickMusicMoodForNicheAndTopic(nicheId = 'chaos', topic = '') {
   if (/psych|brain|mind|habit|argue|boss|conversation|defensive|trap|psikoloji|beyin|tartışma|iletişim/.test(s)) return 'tension_psychology';
 
   const n = String(nicheId || '').toLowerCase();
+  if (n === 'jokes' || n === 'fikra' || n === 'comedy') return 'comedy_playful';
   if (n === 'myths' || n === 'origins' || n === 'epoch' || n === 'logic' || n === 'origin' || n === 'chrono') return 'mystery_history';
   if (n === 'therapy' || n === 'neuro') return 'warm_therapy';
   if (n === 'whatif' || n === 'cosmos' || n === 'bio') return 'cosmic_wonder';

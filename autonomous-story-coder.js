@@ -39,7 +39,9 @@ const NICHE_VISUAL_STYLES = Object.freeze({
   chrono: 'blueprint_timeline_evolution',
   whatif: 'whatif_front_cartoon',
   cosmos: 'whatif_front_cartoon',
-  bio: 'whatif_front_cartoon'
+  bio: 'whatif_front_cartoon',
+  jokes: 'whatif_front_cartoon',
+  fikra: 'whatif_front_cartoon'
 });
 
 const PALETTE_FAMILIES = Object.freeze([
@@ -80,6 +82,7 @@ const COMPOSITION_STYLES = Object.freeze([
 function resolveVisualStyleForNiche(nicheOrChannel) {
   const key = String(nicheOrChannel || '').trim().toLowerCase();
   if (NICHE_VISUAL_STYLES[key]) return NICHE_VISUAL_STYLES[key];
+  if (key.startsWith('joke') || key.startsWith('fikra')) return 'whatif_front_cartoon';
   if (key.startsWith('what')) return 'whatif_front_cartoon';
   if (key.startsWith('origin') || key.startsWith('chrono')) return 'blueprint_timeline_evolution';
   if (key.startsWith('chaos') || key.startsWith('signal')) return 'kinetic_dialogue_comic';
