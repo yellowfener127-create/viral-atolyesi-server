@@ -356,7 +356,7 @@ async function produceRecipe(opts, config, deps) {
           topic: subject,
           scenes: plan.scenes,
           channel: selected,
-          lang: language,
+          lang: String((opts && opts.lang) || language || 'en').trim().toLowerCase(),
           visualStyle: isRemotionV2 ? 'v2_instant' : 'v1_classic',
           enforceCooldown: true,
           apiKey: opts.geminiKey,
@@ -430,7 +430,7 @@ async function produceRecipe(opts, config, deps) {
           scenes: plan.scenes,
           storyboard: builtStoryboard || undefined,
           channel: selected,
-          lang: language,
+          lang: String((opts && opts.lang) || language || 'en').trim().toLowerCase(),
           apiKey: opts.geminiKey,
           askJson: deps.askGeminiJson
         });
@@ -716,7 +716,7 @@ async function produceRecipe(opts, config, deps) {
           scenes: plan.scenes,
           storyboard: builtStoryboard,
           channel: selected,
-          lang: language,
+          lang: String((opts && opts.lang) || language || 'en').trim().toLowerCase(),
           variationSeed: opts.variationSeed || `${selected}-${Date.now()}`,
           enforceUnique: true,
           recordUnique: true,
@@ -994,7 +994,7 @@ async function produceRecipe(opts, config, deps) {
             channelLabel,
             targetAccount: targetAccKey,
             nicheId: effectiveNiche || selected,
-            lang: String((opts && opts.lang) || lang || 'en').trim().toLowerCase(),
+            lang: String((opts && opts.lang) || language || 'en').trim().toLowerCase(),
             cameraPrompt: String((opts && opts.cameraPrompt) || '').trim(),
             fps: remotionRenderer.FPS || 30,
             jobDir: path.join(dir, 'world_3d'),
@@ -1027,6 +1027,7 @@ async function produceRecipe(opts, config, deps) {
             console.log(`[belgesel] Tam 3D Oyun Motoru Film tamamlandı (SFX=${w3dRes.sfxCount}, süre=${w3dRes.durationSec}s)`);
           }
         } catch (w3dErr) {
+          if (w3dErr && w3dErr.code === 'DIRECTOR_QA_REJECTED') throw w3dErr;
           console.warn(`[belgesel] Tam 3D Motor yedeğe düşüyor (2.5D Master): ${String(w3dErr && w3dErr.message || w3dErr).slice(0, 180)}`);
         }
       }
@@ -1640,7 +1641,7 @@ async function produceRecipe(opts, config, deps) {
         channel: selected,
         nicheId: coverNicheId,
         hostAccount: coverHostAccount,
-        lang: language,
+        lang: String((opts && opts.lang) || language || 'en').trim().toLowerCase(),
         artDirection: builtArtDirection,
         world3dPlan,
         dest: jobCoverPath,

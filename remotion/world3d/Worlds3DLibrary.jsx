@@ -2037,7 +2037,7 @@ export const World3DEnvironment = ({
     const wallColor = ce.wallColor || (arch === 'clinic_room' ? '#E0F2FE' : arch === 'court_bench' ? '#78350F' : arch === 'desert_island' ? '#38BDF8' : arch === 'snow_peak' ? '#BAE6FD' : arch === 'train_car' ? '#334155' : arch === 'ship_deck' ? '#0EA5E9' : '#F3E8D8');
     const trimColor = ce.trimColor || '#451A03';
     const accentColor = ce.accentColor || '#F59E0B';
-    const isOutdoorArch = arch === 'street_plaza' || arch === 'courtyard_wall' || arch === 'ship_deck' || arch === 'desert_island' || arch === 'snow_peak' || arch === 'balcony_facade';
+    const isOutdoorArch = arch === 'street_plaza' || arch === 'courtyard_wall' || arch === 'ship_deck' || arch === 'desert_island' || arch === 'snow_peak' || arch === 'balcony_facade' || arch === 'lake_shore_3d';
     const skyCol = isNightMood ? '#0F172A' : (isSunsetMood ? '#F97316' : (isMorningDawn ? '#FDE68A' : (isStormMood ? '#475569' : (isOutdoorArch ? '#7DD3FC' : '#CBD5E1'))));
     const fogCol = isNightMood ? '#1E293B' : (isSunsetMood ? '#FDBA74' : (isMorningDawn ? '#FEF3C7' : (isOutdoorArch ? '#BAE6FD' : wallColor)));
     const floorTex = (floorMat === 'tile' || floorMat === 'snow') ? marbleTex : (floorMat === 'stone' || floorMat === 'asphalt') ? stoneTex : (floorMat === 'wood' ? woodTex : null);
@@ -2051,18 +2051,84 @@ export const World3DEnvironment = ({
         <pointLight position={[0, 3.1, -1.2]} color={accentColor} intensity={1.1} distance={10} />
 
         {/* Zemin */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[26, 26]} />
-          <meshStandardMaterial
-            map={floorTex || undefined}
-            color={floorColor}
-            roughness={floorMat === 'water' ? 0.15 : (floorMat === 'tile' ? 0.35 : 0.78)}
-            metalness={floorMat === 'water' ? 0.35 : 0.05}
-          />
-        </mesh>
+        {arch === 'lake_shore_3d' ? (
+          <group>
+            {/* Çim/toprak kıyı zemin (ön bölge) */}
+            <mesh position={[0, 0, 2.8]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[28, 8.4]} />
+              <meshStandardMaterial color={floorMat === 'sand' ? '#FDE68A' : (floorMat === 'stone' ? '#94A3B8' : '#65A30D')} roughness={0.88} />
+            </mesh>
+            {/* Kıyı kum şeridi */}
+            <mesh position={[0, 0.015, -1.15]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[28, 1.35]} />
+              <meshStandardMaterial color="#E7C98A" roughness={0.92} />
+            </mesh>
+            {/* Parlak mavi göl yüzeyi (z <= -1.2) */}
+            <mesh position={[0, -0.02, -9.8]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[34, 16.6]} />
+              <meshStandardMaterial color={isNightMood ? '#1E3A5F' : (isSunsetMood ? '#0369A1' : '#0EA5E9')} roughness={0.14} metalness={0.32} />
+            </mesh>
+            {/* Göl parıltı şeritleri */}
+            {[[-3.4, -3.2, 2.4], [1.8, -4.6, 3.0], [-0.8, -6.5, 4.2], [3.6, -8.2, 2.8], [-4.2, -9.4, 3.2]].map(([rx, rz, rw], ri) => (
+              <mesh key={`lwr-${ri}`} position={[rx + Math.sin(frame / fps * 0.9 + ri) * 0.25, 0.005, rz]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[rw, 0.14]} />
+                <meshBasicMaterial color={isSunsetMood ? '#FDE68A' : '#E0F2FE'} transparent opacity={0.48} />
+              </mesh>
+            ))}
+          </group>
+        ) : (
+          <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <planeGeometry args={[26, 26]} />
+            <meshStandardMaterial
+              map={floorTex || undefined}
+              color={floorColor}
+              roughness={floorMat === 'water' ? 0.15 : (floorMat === 'tile' ? 0.35 : 0.78)}
+              metalness={floorMat === 'water' ? 0.35 : 0.05}
+            />
+          </mesh>
+        )}
 
-        {/* Parametrik 12 Mimari İskelet */}
-        {arch === 'court_bench' ? (
+        {/* Parametrik 13 Mimari İskelet */}
+        {arch === 'lake_shore_3d' ? (
+          <group>
+            {/* Uzak yeşil tepeler */}
+            {[[-7.5, -13.5, 5.2, 3.4, '#15803D'], [-1.8, -14.8, 6.4, 4.2, '#16A34A'], [4.6, -13.8, 5.8, 3.6, '#15803D'], [10.0, -14.2, 5.0, 3.0, '#166534']].map(([hx, hz, hr, hh, hc], hi) => (
+              <mesh key={`lh-${hi}`} position={[hx, hh * 0.38, hz]} scale={[1.4, 0.68, 0.9]}>
+                <sphereGeometry args={[hr * 0.72, 16, 12]} />
+                <meshStandardMaterial color={hc} roughness={0.92} />
+              </mesh>
+            ))}
+            {/* Uzak köy evleri silüeti */}
+            {[[-4.8, -12.6, 0.9, '#F5F0E1'], [-3.4, -12.8, 0.75, '#E7DEC8'], [3.2, -12.5, 0.85, '#F5F0E1'], [4.5, -12.9, 0.7, '#E7DEC8']].map(([vx, vz, vs, vc], vi) => (
+              <group key={`lv-${vi}`} position={[vx, 0.35, vz]} scale={vs}>
+                <mesh position={[0, 0.5, 0]}><boxGeometry args={[1.1, 1.0, 0.9]} /><meshStandardMaterial color={vc} roughness={0.85} /></mesh>
+                <mesh position={[0, 1.25, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[0.92, 0.65, 4]} /><meshStandardMaterial color="#B45309" roughness={0.8} /></mesh>
+              </group>
+            ))}
+            {/* Kıyı taşları */}
+            {[[-2.6, -0.95, 0.28], [-2.15, -1.25, 0.18], [2.45, -1.05, 0.32], [2.95, -0.82, 0.20], [-0.95, -1.32, 0.15]].map(([sx, sz, sr], si) => (
+              <mesh key={`lr-${si}`} position={[sx, sr * 0.36, sz]} scale={[1.35, 0.62, 1.0]} castShadow receiveShadow>
+                <sphereGeometry args={[sr, 12, 10]} />
+                <meshStandardMaterial color={si % 2 === 0 ? '#78716C' : '#94A3B8'} roughness={0.9} />
+              </mesh>
+            ))}
+            {/* Sazlıklar / kamışlar */}
+            {[[-3.0, -1.25], [-2.82, -1.38], [-2.68, -1.45], [2.75, -1.32], [2.96, -1.44], [3.12, -1.28]].map(([rx, rz], ri) => (
+              <group key={`lrd-${ri}`} position={[rx, 0, rz]} rotation={[0, 0, Math.sin(frame / fps * 1.4 + ri) * 0.06]}>
+                <mesh position={[0, 0.55, 0]}><cylinderGeometry args={[0.022, 0.03, 1.1, 6]} /><meshStandardMaterial color="#4D7C0F" roughness={0.85} /></mesh>
+                <mesh position={[0, 1.02, 0]}><capsuleGeometry args={[0.045, 0.16, 4, 8]} /><meshStandardMaterial color="#713F12" roughness={0.92} /></mesh>
+              </group>
+            ))}
+            {/* Sağ-sol ağaç çerçevesi */}
+            {[[-4.2, -0.5, 1.05], [4.3, -0.8, 0.95]].map(([tx, tz, ts], ti) => (
+              <group key={`ltr-${ti}`} position={[tx, 0, tz]} scale={ts}>
+                <mesh position={[0, 1.1, 0]} castShadow><cylinderGeometry args={[0.16, 0.24, 2.2, 8]} /><meshStandardMaterial color="#78350F" roughness={0.9} /></mesh>
+                <mesh position={[0, 2.5, 0]} castShadow><sphereGeometry args={[0.92, 12, 10]} /><meshStandardMaterial color="#16A34A" roughness={0.86} /></mesh>
+                <mesh position={[0.42, 2.95, 0.15]} castShadow><sphereGeometry args={[0.62, 12, 10]} /><meshStandardMaterial color="#22C55E" roughness={0.86} /></mesh>
+              </group>
+            ))}
+          </group>
+        ) : arch === 'court_bench' ? (
           <group>
             <mesh position={[0, 2.8, -3.5]} receiveShadow><boxGeometry args={[12, 6.2, 0.3]} /><meshStandardMaterial color={wallColor} roughness={0.72} /></mesh>
             {[-4.2, -1.4, 1.4, 4.2].map((px, i) => (

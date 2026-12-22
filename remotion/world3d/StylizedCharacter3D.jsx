@@ -1337,21 +1337,28 @@ export const StylizedCharacter3D = ({
                 </mesh>
               </group>
             ) : facialHair === 'full_beard' ? (
-              <group position={[0, -0.155, 0.165]}>
-                <mesh position={[0, -0.045, 0.02]} scale={[1.05, 0.85, 0.92]} castShadow>
-                  <boxGeometry args={[0.48, 0.18, 0.22]} />
-                  <meshStandardMaterial color={hairColor} roughness={0.85} />
+              <group position={[0, -0.145, 0.172]}>
+                {/* Yumuşak yuvarlatılmış çene sakalı (kutu/U-çerçeve yok) */}
+                <mesh position={[0, -0.052, 0.018]} scale={[1.28, 0.72, 0.68]} castShadow>
+                  <sphereGeometry args={[0.21, 18, 14]} />
+                  <meshStandardMaterial color={hairColor} roughness={0.86} />
                 </mesh>
-                <mesh position={[-0.22, 0.08, -0.01]} castShadow>
-                  <boxGeometry args={[0.085, 0.18, 0.18]} />
-                  <meshStandardMaterial color={hairColor} roughness={0.85} />
+                <mesh position={[0, -0.118, 0.008]} scale={[0.96, 0.64, 0.62]} castShadow>
+                  <sphereGeometry args={[0.16, 16, 12]} />
+                  <meshStandardMaterial color={hairColor} roughness={0.88} />
                 </mesh>
-                <mesh position={[0.22, 0.08, -0.01]} castShadow>
-                  <boxGeometry args={[0.085, 0.18, 0.18]} />
-                  <meshStandardMaterial color={hairColor} roughness={0.85} />
+                {/* İncelen yumuşak yanak favorileri */}
+                <mesh position={[-0.232, 0.068, -0.012]} rotation={[0, 0, -0.12]} castShadow>
+                  <capsuleGeometry args={[0.044, 0.13, 8, 12]} />
+                  <meshStandardMaterial color={hairColor} roughness={0.86} />
                 </mesh>
-                <mesh position={[0, 0.062, 0.09]} castShadow>
-                  <boxGeometry args={[0.17, 0.036, 0.032]} />
+                <mesh position={[0.232, 0.068, -0.012]} rotation={[0, 0, 0.12]} castShadow>
+                  <capsuleGeometry args={[0.044, 0.13, 8, 12]} />
+                  <meshStandardMaterial color={hairColor} roughness={0.86} />
+                </mesh>
+                {/* Yumuşak bıyık kıvrımı */}
+                <mesh position={[0, 0.062, 0.088]} rotation={[0, 0, Math.PI / 2]} castShadow>
+                  <capsuleGeometry args={[0.022, 0.14, 6, 10]} />
                   <meshStandardMaterial color={hairColor} roughness={0.82} />
                 </mesh>
               </group>

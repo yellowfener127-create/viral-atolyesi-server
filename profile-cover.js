@@ -75,7 +75,6 @@ const COVER_MIMIC_IDS = Object.freeze([
 const VALID_COVER_PROP_IDS = new Set([
   'airplane_window_pinhole_3d',
   'bank_deeds_papers_3d',
-  'bank_vault_door_3d',
   'battery_charging_3d',
   'beanie_pompom_3d',
   'black_briefcase_3d',
@@ -85,14 +84,11 @@ const VALID_COVER_PROP_IDS = new Set([
   'clock_floating',
   'coffee_cup_steam',
   'compass_3d',
-  'cooking_pot_stove_3d',
   'crown_gold_3d',
   'diamond_gem_3d',
-  'dining_table_set_3d',
   'dna_helix_3d',
   'earth_globe_3d',
   'espresso_beans_3d',
-  'fireplace_hearth_3d',
   'football_ball_3d',
   'gift_box_3d',
   'glowing_brain',
@@ -100,10 +96,8 @@ const VALID_COVER_PROP_IDS = new Set([
   'goldfish_bowl_3d',
   'great_wall_section_3d',
   'green_check_stamp_3d',
-  'grocery_shelf_coupons_3d',
   'heart_pulsing_3d',
   'horse_3d',
-  'hospital_monitor_3d',
   'hourglass_3d',
   'key_gold_3d',
   'lightbulb_glow',
@@ -134,8 +128,7 @@ const VALID_COVER_PROP_IDS = new Set([
   'viking_helmet_3d',
   'vintage_pocket_watch_3d',
   'volcano_3d',
-  'whale_3d',
-  'wooden_doorway_3d'
+  'whale_3d'
 ]);
 
 const GENERIC_BG_PROP_IDS = new Set([

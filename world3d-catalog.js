@@ -151,7 +151,24 @@ function synthesizePartSize(p, shape) {
     }
   }
 
+  if (p.scale != null) {
+    if (typeof p.scale === 'number' && Number.isFinite(p.scale)) {
+      const sv = clampNum(p.scale, 0.04, 2.6, 0.4);
+      return [sv, sv, sv];
+    }
+    const fromScale = coerceVec3Input(p.scale);
+    if (fromScale && fromScale.length >= 3) return fromScale;
+  }
+
   return [0.4, 0.4, 0.4];
+}
+
+function normalizeBlueprintRotAxis(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  // Derece gönderildiyse (|v| > 2π) radyana çevir; örn. 90° → 1.5708 rad
+  const rad = Math.abs(n) > (Math.PI * 2 + 0.01) ? (n * Math.PI) / 180 : n;
+  return clampNum(rad, -Math.PI * 2, Math.PI * 2, 0);
 }
 
 function sanitizeCustomBlueprint(spec) {
@@ -172,12 +189,19 @@ function sanitizeCustomBlueprint(spec) {
     const rawOpacity = p.opacity != null
       ? Number(p.opacity)
       : (p.transparent === true ? 0.48 : 1.0);
+    const normRot = Array.isArray(rawRot) && rawRot.length >= 3
+      ? [normalizeBlueprintRotAxis(rawRot[0]), normalizeBlueprintRotAxis(rawRot[1]), normalizeBlueprintRotAxis(rawRot[2])]
+      : [0, 0, 0];
+    const hasRadiusTop = shape === 'cylinder' && p.radiusTop != null && Number.isFinite(Number(p.radiusTop));
+    const hasRadiusBottom = shape === 'cylinder' && p.radiusBottom != null && Number.isFinite(Number(p.radiusBottom));
 
     parts.push({
       shape,
       pos: sanitizeTuple3(rawPos, -2.5, 2.5, [0, 0, 0]),
       size: sanitizeTuple3(rawSize, 0.04, 2.6, [0.4, 0.4, 0.4]),
-      rot: sanitizeTuple3(rawRot, -Math.PI * 2, Math.PI * 2, [0, 0, 0]),
+      rot: normRot,
+      ...(hasRadiusTop ? { radiusTop: clampNum(p.radiusTop, 0.02, 1.4, 0.2) } : {}),
+      ...(hasRadiusBottom ? { radiusBottom: clampNum(p.radiusBottom, 0.02, 1.4, 0.2) } : {}),
       color: sanitizeHexColor(p.color, '#38BDF8'),
       roughness: clampNum(p.roughness, 0.05, 1.0, p.transparent === true ? 0.14 : 0.42),
       metalness: clampNum(p.metalness, 0.0, 1.0, 0.12),

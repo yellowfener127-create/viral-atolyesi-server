@@ -82,12 +82,19 @@ export const CustomBlueprintProp3D = ({
           pRot[2] += Math.sin(t * 9.0 + idx * Math.PI) * 0.35;
         }
 
+        const sphereMax = Math.max(0.01, s[0], s[1], s[2]);
+        const meshScale = part.shape === 'sphere'
+          ? [pScale[0] * (s[0] / sphereMax), pScale[1] * (s[1] / sphereMax), pScale[2] * (s[2] / sphereMax)]
+          : pScale;
+        const cylTop = part.radiusTop != null ? Number(part.radiusTop) : s[0] * 0.5;
+        const cylBottom = part.radiusBottom != null ? Number(part.radiusBottom) : s[0] * 0.5;
+
         return (
-          <mesh key={idx} position={pPos} rotation={pRot} scale={pScale} castShadow receiveShadow>
+          <mesh key={idx} position={pPos} rotation={pRot} scale={meshScale} castShadow receiveShadow>
             {part.shape === 'sphere' ? (
-              <sphereGeometry args={[s[0] * 0.5, 18, 16]} />
+              <sphereGeometry args={[sphereMax * 0.5, 20, 16]} />
             ) : part.shape === 'cylinder' ? (
-              <cylinderGeometry args={[s[0] * 0.5, s[0] * 0.5, s[1], 16]} />
+              <cylinderGeometry args={[cylTop, cylBottom, s[1], 18]} />
             ) : part.shape === 'capsule' ? (
               <capsuleGeometry args={[s[0] * 0.45, Math.max(0.05, s[1] - s[0] * 0.9), 8, 14]} />
             ) : part.shape === 'cone' ? (
