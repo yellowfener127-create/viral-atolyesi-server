@@ -32,10 +32,10 @@ const PROVIDER_CATALOG = Object.freeze({
     endpoint: 'https://openrouter.ai/api/v1/chat/completions',
     keyPrefixHint: 'sk-or-v1-...',
     textModels: Object.freeze([
+      'nvidia/nemotron-3.5-lightning:free',
       'nvidia/nemotron-3-ultra-550b-a55b:free',
       'google/gemma-4-31b-it:free',
-      'z-ai/glm-5.3:free',
-      'nvidia/nemotron-3.5-lightning:free'
+      'z-ai/glm-5.3:free'
     ]),
     visionModels: Object.freeze([
       'google/gemma-4-31b-it:free',
@@ -821,15 +821,19 @@ async function testProviderConnection({
       }
       const latencyMs = Date.now() - started;
       if (!res.ok) {
+        const cleanErr = rawText.replace(/\s+/g, ' ').slice(0, 180);
+        const hint = (pid === 'mistral' && res.status === 402)
+          ? 'Mistral ücretsiz "Experiment" planı aktif değil. console.mistral.ai -> Billing bölümünden ücretsiz Experiment planını aç (kart gerekmez).'
+          : `HTTP ${res.status}: ${cleanErr}`;
         lastResult = {
           ok: false,
           provider: pid,
           model: chosenModel,
           latencyMs,
           status: res.status,
-          error: `HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 180)}`
+          error: hint
         };
-        if (res.status === 404) continue;
+        if (res.status === 404 || res.status === 429 || res.status >= 500) continue;
         return lastResult;
       }
       const parsed = JSON.parse(rawText);
