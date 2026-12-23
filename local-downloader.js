@@ -80,6 +80,22 @@ app.use(cors({
   }
 }));
 app.use(express.json({ limit: '256kb' }));
+// Her istekte gönderilen tüm Gemini anahtarlarını otomatik rotasyon havuzuna kaydet
+app.use((req, _res, next) => {
+  try {
+    const b = req.body;
+    if (b && typeof b === 'object' && typeof documentaryFactory.registerGeminiKeyPool === 'function') {
+      const incoming = []
+        .concat(b.gemini_api_key ? [b.gemini_api_key] : [])
+        .concat(b.geminiApiKey ? [b.geminiApiKey] : [])
+        .concat(Array.isArray(b.gemini_api_keys) ? b.gemini_api_keys : [])
+        .concat(b.director_gemini_api_key ? [b.director_gemini_api_key] : [])
+        .concat(Array.isArray(b.director_gemini_api_keys) ? b.director_gemini_api_keys : []);
+      if (incoming.length) documentaryFactory.registerGeminiKeyPool(incoming);
+    }
+  } catch {}
+  next();
+});
 
 const PORT = process.env.LOCAL_DOWNLOADER_PORT || 8787;
 const DEFAULT_DIR = path.join(process.env.USERPROFILE || process.cwd(), 'Videos', 'Viral Atölyesi İndirilenler');
@@ -3132,6 +3148,7 @@ app.post('/api/visual-storyboard', async (req, res) => {
       lang,
       visualStyle,
       enforceCooldown: true,
+      generateCustomSvgs: body.generate_custom_svgs === true,
       apiKey: geminiKey,
       askJson: documentaryFactory.askGeminiJson
     });

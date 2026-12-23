@@ -451,6 +451,28 @@ async function testLocalLlmConnection(overrideCfg = null) {
   return { ok: true, endpoint, models, activeModel, replyPreview, error: '' };
 }
 
+const DEAD_GEMINI_MODELS = new Set();
+const EXHAUSTED_GEMINI_KEYS = new Map();
+const EXHAUSTED_KEY_COOLDOWN_MS = 15 * 60 * 1000;
+
+function resetKeyAndModelCaches() {
+  DEAD_GEMINI_MODELS.clear();
+  EXHAUSTED_GEMINI_KEYS.clear();
+}
+
+function orderKeysByHealth(keys = []) {
+  const now = Date.now();
+  const healthy = [];
+  const cooling = [];
+  for (const k of keys) {
+    const until = EXHAUSTED_GEMINI_KEYS.get(k) || 0;
+    if (until > now) cooling.push({ k, until });
+    else healthy.push(k);
+  }
+  cooling.sort((a, b) => a.until - b.until);
+  return healthy.concat(cooling.map((x) => x.k));
+}
+
 async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 24576, temperature = 0.45, apiKey = '', apiKeys = null, models = null, keyOffset = 0, timeoutMs = 28000, localLlm = null }) {
   const localCfg = getEffectiveLocalLlmConfig(localLlm);
   if (localCfg && localCfg.mode === 'local') {
@@ -460,8 +482,8 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
 
   const rawCandidates = Array.isArray(models) && models.length
     ? models
-    : ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
-  const candidates = prioritizeAvailableModels(rawCandidates);
+    : ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.1-pro-preview'];
+  const candidates = prioritizeAvailableModels(rawCandidates).filter((m) => !DEAD_GEMINI_MODELS.has(m));
   const vertexAuth = await getVertexAuth().catch(() => null);
   const keyPool = []
     .concat(Array.isArray(apiKeys) ? apiKeys : [])
@@ -480,7 +502,7 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
   }
 
   let lastErr = '';
-  const keysToTry = vertexAuth ? [''] : keyPool;
+  const keysToTry = vertexAuth ? [''] : orderKeysByHealth(keyPool);
   const offset = keysToTry.length > 1 ? (Math.abs(Number(keyOffset) || 0) % keysToTry.length) : 0;
 
   for (const modelId of candidates) {
@@ -532,6 +554,13 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
           if (!res.ok) {
             lastErr = `${modelId} [${keyTag}] HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 220)}`;
             console.warn(`[autonomous-2d] ${lastErr}`);
+            if (res.status === 404) {
+              DEAD_GEMINI_MODELS.add(modelId);
+              console.warn(`[autonomous-2d] ${modelId} artık kullanılamıyor (HTTP 404) -> model kalıcı atlandı.`);
+              sawTransientFailOnModel = false;
+              step = keysToTry.length;
+              break;
+            }
             if (res.status === 403 && /free tier is not available|API_KEY_INVALID|permission/i.test(rawText)) {
               DEAD_GEMINI_KEYS.add(activeKey);
               console.warn(`[autonomous-2d] ${keyTag} projesinde ücretsiz katman kapalı/geçersiz -> bu anahtar devre dışı bırakıldı.`);
@@ -543,6 +572,11 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
               const rawSuggestedMs = retryMatch ? Math.ceil(Number(retryMatch[1]) * 1000) + 500 : 0;
               const isShort429 = res.status === 429 && rawSuggestedMs > 0 && rawSuggestedMs <= 15000;
               const isLastKey = step === keysToTry.length - 1;
+              if (res.status === 429 && !isShort429 && activeKey) {
+                EXHAUSTED_GEMINI_KEYS.set(activeKey, Date.now() + EXHAUSTED_KEY_COOLDOWN_MS);
+                console.warn(`[autonomous-2d] ${keyTag} kotası doldu (429) -> otomatik sonraki anahtara geçiliyor!`);
+                break;
+              }
               if (attempt < maxAttempts || (isShort429 && isLastKey && attempt === 1)) {
                 const waitMs = Math.min(16000, rawSuggestedMs || (res.status === 429 ? 10000 : 3000));
                 console.log(`[autonomous-2d] Ücretsiz API hız limiti/yoğunluk (${res.status}) [${keyTag}] -> ${Math.round(waitMs / 1000)} sn bekleniyor...`);
@@ -1391,9 +1425,7 @@ async function generateAndRenderAutonomous2DStory({
 }
 
 const STRONG_3D_MODELS = Object.freeze([
-  'gemini-2.5-flash',
   'gemini-3-flash-preview',
-  'gemini-2.5-pro',
   'gemini-3.6-flash',
   'gemini-3.8-flash',
   'gemini-3.1-pro-preview'
@@ -1450,6 +1482,9 @@ async function callStrongCoderModel({
 
 module.exports = {
   STRONG_3D_MODELS,
+  DEAD_GEMINI_MODELS,
+  EXHAUSTED_GEMINI_KEYS,
+  resetKeyAndModelCaches,
   filterOutLiteModels,
   callStrongCoderModel,
   GENERATED_SLOT_PATH,

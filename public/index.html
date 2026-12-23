@@ -12938,7 +12938,8 @@ async function prepareReelQueueAutoPlans(item, keys) {
             lang: detectedLang,
             render_mode: item.renderMode || getSelectedRenderMode(),
             visual_style: (item.renderMode || getSelectedRenderMode()) === "remotion_v2" ? "v2_instant" : "v1_classic",
-            gemini_api_key: keyList[i] || ""
+            gemini_api_key: keyList[i] || "",
+            gemini_api_keys: keyList
           })
         });
         const data = await res.json().catch(() => ({}));
@@ -13197,7 +13198,8 @@ async function buildReelVisualStoryboard() {
         lang: /[çğıöşüÇĞİÖŞÜ]/.test(filledLines.join(" ") || storyRaw) ? "tr" : "en",
         render_mode: getSelectedRenderMode(),
         visual_style: getSelectedRenderMode() === "remotion_v2" ? "v2_instant" : "v1_classic",
-        gemini_api_key: keys[0] || ""
+        gemini_api_key: keys[0] || "",
+        gemini_api_keys: keys
       })
     });
     const data = await res.json().catch(() => ({}));
@@ -13348,7 +13350,8 @@ async function buildReelVoiceTempoPlan() {
         lang: /[çğıöşüÇĞİÖŞÜ]/.test(filledLines.join(" ") || storyRaw) ? "tr" : "en",
         render_mode: getSelectedRenderMode(),
         visual_style: getSelectedRenderMode() === "remotion_v2" ? "v2_instant" : "v1_classic",
-        gemini_api_key: keys[0] || ""
+        gemini_api_key: keys[0] || "",
+        gemini_api_keys: keys
       })
     });
     const data = await res.json().catch(() => ({}));

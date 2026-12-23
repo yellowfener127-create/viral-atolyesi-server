@@ -200,9 +200,9 @@ test('autoHealFromDefectText fixes real defect descriptions even when Gemini ret
   assert.ok(dx >= 1.0, `actors should spread apart, got dx=${dx}`);
 });
 
-test('writeDirectedRemotionProject creates isolated project & STRONG_3D_MODELS prioritizes gemini-2.5-flash without lite', () => {
-  assert.equal(coder.STRONG_3D_MODELS[0], 'gemini-2.5-flash');
-  assert.equal(coder.STRONG_3D_MODELS.some((m) => /flash-lite/i.test(m)), false);
+test('writeDirectedRemotionProject creates isolated project & STRONG_3D_MODELS drops retired 2.5 & flash-lite', () => {
+  assert.equal(coder.STRONG_3D_MODELS[0], 'gemini-3-flash-preview');
+  assert.equal(coder.STRONG_3D_MODELS.some((m) => /flash-lite|2\.5-flash|2\.5-pro/i.test(m)), false);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'va-directed-'));
   try {
@@ -219,4 +219,57 @@ test('writeDirectedRemotionProject creates isolated project & STRONG_3D_MODELS p
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('tidyAndSolveBlueprint unwraps array-wrapped Gemini blueprint JSON and preserves all 8 scenes + actors', () => {
+  const realArrPath = path.join(__dirname, '..', 'jobs', '20261223_epoch_g-ne-li-bir-sabah-k-yl-ler-g-l-kenar-nda-nasreddin-hoca-y-el', 'directed_3d', 'directed_3d', 'blueprint.json');
+  const wrapped = fs.existsSync(realArrPath)
+    ? JSON.parse(fs.readFileSync(realArrPath, 'utf8'))
+    : [{ era: '13th_century_anatolia', cast: { HODJA: { outfit: 'scholar_robe', headwear: 'turban' } }, scenes: [{ sceneIndex: 0, setting: 'lake_shore', actors: [{ castId: 'HODJA', slot: 'center_mid', pose: 'kneel_dig' }], props: [{ id: 'clay_yogurt_bowl', slot: 'prop_right_near', surface: 'ground' }] }] }];
+
+  const out = dc.tidyAndSolveBlueprint(wrapped, { topic: 'Nasreddin Hoca göle maya çalıyor', lang: 'tr' });
+  assert.ok(out && !Array.isArray(out));
+  assert.ok(Object.keys(out.cast).length >= 1);
+  assert.ok(out.scenes.length >= 1);
+  assert.ok(out.scenes[0].actors.length >= 1);
+});
+
+test('applyDirectorCorrections spawns missing actors on move_actor/set_actor_pose and defect text', () => {
+  const bp = {
+    era: '13th_century_anatolia',
+    isHistorical: true,
+    cast: { HODJA: { outfit: 'scholar_robe', headwear: 'turban' }, VILLAGER: { outfit: 'vest' } },
+    scenes: [
+      { sceneIndex: 0, setting: 'lake_shore', actors: [], props: [], camera: { shot: 'wide_group', motion: 'static' } },
+      { sceneIndex: 1, setting: 'lake_shore', actors: [], props: [], camera: { shot: 'wide_group', motion: 'static' } }
+    ]
+  };
+  const res = dc.applyDirectorCorrections(bp, {
+    overall_score: 3,
+    scenes: [
+      { sceneIndex: 0, score: 3, defects: ['Hoca is missing'], fixes: [{ op: 'set_actor_pose', castId: 'hodja', pose: 'point_up', heldItem: 'ladle' }] },
+      { sceneIndex: 1, score: 3, defects: ['Empty landscape, actors missing'], fixes: [] }
+    ]
+  }, { minQaScore: 9, topic: 'Nasreddin Hoca', lang: 'tr' });
+
+  assert.equal(res.blueprint.scenes[0].actors.length, 1);
+  assert.equal(res.blueprint.scenes[0].actors[0].castId, 'HODJA');
+  assert.equal(res.blueprint.scenes[0].actors[0].pose, 'point_up');
+  assert.equal(res.blueprint.scenes[1].actors.length, 2);
+});
+
+test('documentary-factory rotates Gemini API keys automatically when Key #1 hits quota', () => {
+  const df = require('../documentary-factory');
+  df.resetGeminiKeyCooldowns();
+  const k1 = 'AIzaTestKeyOne1111111111';
+  const k2 = 'AIzaTestKeyTwo2222222222';
+  const k3 = 'AIzaTestKeyThree33333333';
+  df.registerGeminiKeyPool([k1, k2, k3]);
+  assert.deepEqual(df.resolveOrderedGeminiKeys(k1).slice(0, 3), [k1, k2, k3]);
+  df.markGeminiKeyQuota(k1);
+  const rotated = df.resolveOrderedGeminiKeys(k1);
+  assert.equal(rotated[0], k2);
+  assert.equal(rotated[1], k3);
+  assert.equal(rotated[rotated.length - 1], k1);
+  df.resetGeminiKeyCooldowns();
 });

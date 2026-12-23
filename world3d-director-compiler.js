@@ -108,6 +108,13 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+function unwrapJsonObject(val) {
+  if (Array.isArray(val)) {
+    return val.find((x) => x && typeof x === 'object' && !Array.isArray(x)) || {};
+  }
+  return (val && typeof val === 'object') ? val : {};
+}
+
 function getFfmpegExe(ffmpegBin = 'ffmpeg') {
   if (ffmpegBin && ffmpegBin !== 'ffmpeg' && fs.existsSync(ffmpegBin)) return ffmpegBin;
   try {
@@ -338,7 +345,7 @@ function solvePortraitCamera(scene) {
  * Role 2 — Deterministic Site Tidy & Mathematical Layout Solver (0 API calls!).
  */
 function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
-  const bp = JSON.parse(JSON.stringify(rawBlueprint || {}));
+  const bp = unwrapJsonObject(JSON.parse(JSON.stringify(rawBlueprint || {})));
   const topic = opts.topic || bp.topic || '';
   const timedScenes = Array.isArray(opts.timedScenes) ? opts.timedScenes : [];
   const allText = `${topic} ${bp.era || ''} ${timedScenes.map((s) => s.text || '').join(' ')}`;
@@ -368,7 +375,23 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
   }
   bp.cast = cast;
 
-  const rawScenes = Array.isArray(bp.scenes) ? bp.scenes : [];
+  const rawScenes = Array.isArray(bp.scenes) ? bp.scenes.slice() : [];
+  const leadCastId = Object.keys(cast)[0] || '';
+  if (timedScenes.length && rawScenes.length < timedScenes.length) {
+    const existingIdx = new Set(rawScenes.map((x, i) => Number(x && x.sceneIndex != null ? x.sceneIndex : i)));
+    for (let i = 0; i < timedScenes.length; i++) {
+      if (!existingIdx.has(i)) {
+        rawScenes.push({
+          sceneIndex: i,
+          setting: isLakesideStory ? 'lake_shore' : 'village_path_exterior_3d',
+          mood: isLakesideStory ? 'bright_day' : 'warm_indoor',
+          actors: leadCastId ? [{ castId: leadCastId, slot: 'center_mid', pose: 'neutral', expression: 'neutral', heldItem: 'none' }] : [],
+          props: []
+        });
+      }
+    }
+    rawScenes.sort((a, b) => (Number(a.sceneIndex) || 0) - (Number(b.sceneIndex) || 0));
+  }
   bp.scenes = rawScenes.map((sRaw, idx) => {
     const s = { ...sRaw, sceneIndex: Number(sRaw.sceneIndex != null ? sRaw.sceneIndex : idx) };
     const sceneText = (timedScenes[idx] && timedScenes[idx].text) || '';
@@ -517,6 +540,22 @@ function autoHealFromDefectText(scene, defects = [], blueprint = {}) {
     applied.push('auto:set_bright_day_mood');
   }
 
+  // 10) Missing actors / empty landscape -> auto-spawn lead cast onto stage!
+  if (/missing|eksik|empty landscape|no character|no actor|boş sahne|kimse yok/.test(low)) {
+    const castKeys = Object.keys(cast);
+    if ((!scene.actors || scene.actors.length === 0) && castKeys.length > 0) {
+      scene.actors = castKeys.slice(0, 2).map((cid, i) => ({
+        castId: cid,
+        x: i === 0 ? -0.45 : 0.55,
+        z: 0.15,
+        pose: i === 0 ? 'explain' : 'neutral',
+        expression: 'neutral',
+        heldItem: 'none'
+      }));
+      applied.push(`auto:spawn_missing_actors(${castKeys.slice(0, 2).join(',')})`);
+    }
+  }
+
   return applied;
 }
 
@@ -561,7 +600,13 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
         if (fx.motion) scene.camera.motion = String(fx.motion);
         sceneLog.push(`change_camera_shot(${fx.shot || ''}/${fx.motion || ''})`);
       } else if (op === 'move_actor') {
-        const ai = findActorById(scene, fx.castId);
+        let ai = findActorById(scene, fx.castId);
+        if (ai < 0 && fx.castId && (scene.actors || []).length < 4) {
+          const castKey = Object.keys(bp.cast || {}).find((k) => k.toLowerCase().includes(String(fx.castId).toLowerCase()) || String(fx.castId).toLowerCase().includes(k.toLowerCase())) || fx.castId;
+          scene.actors = Array.isArray(scene.actors) ? scene.actors : [];
+          scene.actors.push({ castId: castKey, x: 0, z: 0.15, pose: 'neutral', expression: 'neutral', heldItem: 'none' });
+          ai = scene.actors.length - 1;
+        }
         if (ai >= 0) {
           if (fx.slot && SLOT_COORDS[String(fx.slot).toLowerCase()]) {
             const [sx, sz] = SLOT_COORDS[String(fx.slot).toLowerCase()];
@@ -588,7 +633,13 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
           sceneLog.push(`spread_actors(gap=${gap})`);
         }
       } else if (op === 'set_actor_pose') {
-        const ai = findActorById(scene, fx.castId);
+        let ai = findActorById(scene, fx.castId);
+        if (ai < 0 && fx.castId && (scene.actors || []).length < 4) {
+          const castKey = Object.keys(bp.cast || {}).find((k) => k.toLowerCase().includes(String(fx.castId).toLowerCase()) || String(fx.castId).toLowerCase().includes(k.toLowerCase())) || fx.castId;
+          scene.actors = Array.isArray(scene.actors) ? scene.actors : [];
+          scene.actors.push({ castId: castKey, x: 0, z: 0.15, pose: 'neutral', expression: 'neutral', heldItem: 'none' });
+          ai = scene.actors.length - 1;
+        }
         if (ai >= 0) {
           if (fx.pose) scene.actors[ai].pose = String(fx.pose);
           if (fx.expression) scene.actors[ai].expression = String(fx.expression);
@@ -749,7 +800,7 @@ async function planDirectorStageBlueprint({
     apiKeys,
     localLlm
   });
-  const parsed = JSON.parse(coder.stripCodeFences(res.text));
+  const parsed = unwrapJsonObject(JSON.parse(coder.stripCodeFences(res.text)));
   return { blueprint: parsed, model: res.model };
 }
 
@@ -958,7 +1009,7 @@ async function renderDirected3DFilm({
       throw err;
     }
 
-    const verdict = JSON.parse(coder.stripCodeFences(qaRes.text));
+    const verdict = unwrapJsonObject(JSON.parse(coder.stripCodeFences(qaRes.text)));
     const scenesReport = Array.isArray(verdict.scenes) ? verdict.scenes : [];
     const scores = scenesReport.map((x) => Number(x && x.score) || 0).filter((n) => n > 0);
     lastOverall = Number(verdict.overall_score) || (scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0);

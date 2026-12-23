@@ -178,6 +178,17 @@ async function produceRecipe(opts, config, deps) {
     throw new deps.DocumentaryError('Konu en az birkaç kelime olsun.', 400);
   }
   const language = (pastedStory || givenScenes) ? 'en' : (opts.lang === 'tr' ? 'tr' : 'en');
+  try {
+    const df = require('./documentary-factory');
+    if (df && typeof df.registerGeminiKeyPool === 'function') {
+      df.registerGeminiKeyPool([
+        opts.geminiKey,
+        ...(Array.isArray(opts.geminiKeys) ? opts.geminiKeys : []),
+        opts.directorGeminiKey,
+        ...(Array.isArray(opts.directorGeminiKeys) ? opts.directorGeminiKeys : [])
+      ]);
+    }
+  } catch {}
   const langName = language === 'tr' ? 'Turkish' : 'English';
   const dir = opts.jobDir || job.jobDirFor(JOBS_ROOT, selected, subject);
   fs.mkdirSync(path.join(dir, 'audio'), { recursive: true });
@@ -623,7 +634,8 @@ async function produceRecipe(opts, config, deps) {
   let momentCount = 0;
   const spokenDur = sceneAudio.reduce((sum, audio) => sum + (Number(audio.duration) || 0), 0);
   const momentTarget = reelCut && config.reel_variable_cuts !== false ? reelQuality.shotCountFor(spokenDur) : 9;
-  if (rank(from) <= rank('images') && deps.askGeminiJson && opts.geminiKey) {
+  const skipMomentPhotosFor3D = Boolean(opts.world3d !== false && (config.render_mode === 'remotion_v2' || opts.renderMode === 'remotion_v2' || opts.render_mode === 'remotion_v2' || opts.visualVersion === 'v2'));
+  if (!skipMomentPhotosFor3D && rank(from) <= rank('images') && deps.askGeminiJson && opts.geminiKey) {
     try {
       const spoken = plan.scenes.map((scene) => scene.narration).join('\n');
       const sceneHints = (selected === 'therapy' || selected === 'chaos')

@@ -192,6 +192,68 @@ function geminiFailText(err) {
 
 const DOC_MODEL_COOLDOWN_UNTIL = new Map();
 const DOC_MODEL_COOLDOWN_MS = 180000;
+const GLOBAL_GEMINI_KEY_POOL = [];
+const GEMINI_KEY_COOLDOWN_UNTIL = new Map();
+const GEMINI_KEY_INVALID = new Set();
+
+function registerGeminiKeyPool(keys) {
+  const flat = []
+    .concat(Array.isArray(keys) ? keys : [])
+    .concat(typeof keys === 'string' ? keys.split(/[\s,;]+/) : []);
+  for (const raw of flat) {
+    const k = String(raw || '').trim();
+    if (k.length >= 15 && !GLOBAL_GEMINI_KEY_POOL.includes(k)) {
+      GLOBAL_GEMINI_KEY_POOL.push(k);
+    }
+  }
+  return GLOBAL_GEMINI_KEY_POOL.slice();
+}
+
+function markGeminiKeyQuota(key, ms = 15 * 60 * 1000) {
+  const k = String(key || '').trim();
+  if (k.length >= 15) GEMINI_KEY_COOLDOWN_UNTIL.set(k, Date.now() + ms);
+}
+
+function markGeminiKeyInvalid(key) {
+  const k = String(key || '').trim();
+  if (k.length >= 15) GEMINI_KEY_INVALID.add(k);
+}
+
+function resetGeminiKeyCooldowns() {
+  GLOBAL_GEMINI_KEY_POOL.length = 0;
+  GEMINI_KEY_COOLDOWN_UNTIL.clear();
+  GEMINI_KEY_INVALID.clear();
+}
+
+function resolveOrderedGeminiKeys(primaryKey = '') {
+  let dirKeys = [];
+  try {
+    const dk = require('./documentary-keys');
+    if (dk && typeof dk.resolveDirectorGeminiKeys === 'function') {
+      dirKeys = dk.resolveDirectorGeminiKeys() || [];
+    }
+  } catch {}
+  const merged = []
+    .concat(typeof primaryKey === 'string' ? primaryKey.split(/[\s,;]+/) : (Array.isArray(primaryKey) ? primaryKey : []))
+    .concat(GLOBAL_GEMINI_KEY_POOL)
+    .concat(dirKeys)
+    .concat(String(process.env.GEMINI_API_KEYS || '').split(/[\s,;]+/))
+    .concat([process.env.GEMINI_API_KEY || '', process.env.GOOGLE_API_KEY || ''])
+    .map((k) => String(k || '').trim())
+    .filter((k, idx, arr) => k.length >= 15 && arr.indexOf(k) === idx);
+  const valid = merged.filter((k) => !GEMINI_KEY_INVALID.has(k));
+  const pool = valid.length ? valid : merged;
+  const now = Date.now();
+  const healthy = [];
+  const cooling = [];
+  for (const k of pool) {
+    const until = GEMINI_KEY_COOLDOWN_UNTIL.get(k) || 0;
+    if (until > now) cooling.push({ k, until });
+    else healthy.push(k);
+  }
+  cooling.sort((a, b) => a.until - b.until);
+  return healthy.concat(cooling.map((x) => x.k));
+}
 
 function geminiCandidates() {
   const base = [...new Set(
@@ -1201,70 +1263,87 @@ async function askGeminiPlan(topic, lang, apiKey, retryNote, source, channel, va
     },
     required: ['music_mood', 'scenes']
   };
+  const candidateKeys = resolveOrderedGeminiKeys(apiKey);
+  if (!candidateKeys.length) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
   const models = geminiCandidates();
   let lastError = new DocumentaryError('Gemini şu an meşgul. Birkaç saniye bekleyip yeniden üret.', 503);
-  for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
-    const model = models[modelIndex];
-    let jsonMode = true;
-    let thinking = true;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const generationConfig = { maxOutputTokens: 8192 };
-      if (thinking) generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
-      if (jsonMode) {
-        generationConfig.responseMimeType = 'application/json';
-        generationConfig.responseSchema = schema;
-      }
-      let res;
-      let data;
-      try {
-        res = await geminiFetch(key, {
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig
-        }, 60000, model);
-        data = await res.json().catch(() => ({}));
-      } catch (err) {
-        console.log(`[belgesel] gemini senaryo model=${model} ${geminiFailReason(err)}`);
-        if (thinking) thinking = false;
-        else jsonMode = false;
-        if (attempt === 0) {
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          continue;
+  for (let ki = 0; ki < candidateKeys.length; ki++) {
+    const activeKey = candidateKeys[ki];
+    const keyTag = `...${activeKey.slice(-4)}`;
+    let keyQuotaHit = false;
+    let keyInvalidHit = false;
+    for (let modelIndex = 0; modelIndex < models.length && !keyQuotaHit && !keyInvalidHit; modelIndex++) {
+      const model = models[modelIndex];
+      let jsonMode = true;
+      let thinking = true;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const generationConfig = { maxOutputTokens: 8192 };
+        if (thinking) generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
+        if (jsonMode) {
+          generationConfig.responseMimeType = 'application/json';
+          generationConfig.responseSchema = schema;
         }
-        lastError = new DocumentaryError(geminiFailText(err), 503);
-        break;
-      }
-      if (res.ok) {
-        const text = visibleGeminiText(data);
-        if (!text) {
-          lastError = new DocumentaryError('Gemini boş bir senaryo döndürdü.');
+        let res;
+        let data;
+        try {
+          res = await geminiFetch(activeKey, {
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig
+          }, 60000, model);
+          data = await res.json().catch(() => ({}));
+        } catch (err) {
+          console.log(`[belgesel] gemini senaryo key=${keyTag} model=${model} ${geminiFailReason(err)}`);
+          if (thinking) thinking = false;
+          else jsonMode = false;
+          if (attempt === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            continue;
+          }
+          lastError = new DocumentaryError(geminiFailText(err), 503);
+          break;
+        }
+        if (res.ok) {
+          const text = visibleGeminiText(data);
+          if (!text) {
+            lastError = new DocumentaryError('Gemini boş bir senaryo döndürdü.');
+            jsonMode = false;
+            thinking = false;
+            continue;
+          }
+          if (model !== models[0] || ki > 0) console.log(`[belgesel] gemini senaryo key=${keyTag} model=${model}`);
+          return text;
+        }
+        const detail = geminiErrorMessage(data);
+        console.log(`[belgesel] gemini senaryo key=${keyTag} model=${model} http=${res.status} ${detail}`);
+        if (res.status === 400 && (jsonMode || thinking)) {
           jsonMode = false;
           thinking = false;
           continue;
         }
-        if (model !== models[0]) console.log(`[belgesel] gemini senaryo model=${model}`);
-        return text;
-      }
-      const detail = geminiErrorMessage(data);
-      console.log(`[belgesel] gemini senaryo model=${model} http=${res.status} ${detail}`);
-      if (res.status === 400 && (jsonMode || thinking)) {
-        jsonMode = false;
-        thinking = false;
-        continue;
-      }
-      if (geminiIsQuota(res.status, detail)) throw new DocumentaryError(quotaMessage(JSON.stringify(data).slice(0, 500)), 429);
-      if (res.status === 401 || res.status === 403) {
-        throw new DocumentaryError('Gemini API anahtarı geçersiz. Araçlar listesinden başka bir anahtar seç.', 401);
-      }
-      if (res.status === 404) break;
-      if (geminiIsDemand(res.status, detail)) {
-        lastError = new DocumentaryError('Gemini şu an meşgul. Birkaç saniye bekleyip yeniden üret.', 503);
-        if (attempt === 0) {
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          continue;
+        if (geminiIsQuota(res.status, detail)) {
+          markGeminiKeyQuota(activeKey);
+          keyQuotaHit = true;
+          lastError = new DocumentaryError(quotaMessage(JSON.stringify(data).slice(0, 500)), 429);
+          if (ki < candidateKeys.length - 1) console.log(`[belgesel] Gemini senaryo anahtarı (${keyTag}) kotası doldu -> sonraki anahtara otomatik geçiliyor!`);
+          break;
         }
-        break;
+        if (res.status === 401 || res.status === 403) {
+          markGeminiKeyInvalid(activeKey);
+          keyInvalidHit = true;
+          lastError = new DocumentaryError('Gemini API anahtarı geçersiz. Araçlar listesinden başka bir anahtar seç.', 401);
+          break;
+        }
+        if (res.status === 404) break;
+        if (geminiIsDemand(res.status, detail)) {
+          lastError = new DocumentaryError('Gemini şu an meşgul. Birkaç saniye bekleyip yeniden üret.', 503);
+          if (attempt === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            continue;
+          }
+          break;
+        }
+        throw new DocumentaryError(`Gemini senaryoyu yazamadı (${res.status}).`, res.status);
       }
-      throw new DocumentaryError(`Gemini senaryoyu yazamadı (${res.status}).`, res.status);
     }
   }
   throw lastError;
@@ -1864,86 +1943,116 @@ async function previewDocumentaryVoice({ narrator, lang, elevenKey, elevenKeys, 
 }
 
 async function askGeminiJson(apiKey, prompt, schema) {
-  const key = String(apiKey || '').trim();
-  if (!key) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
+  const candidateKeys = resolveOrderedGeminiKeys(apiKey);
+  if (!candidateKeys.length) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
   const models = geminiCandidates();
   let lastError = new DocumentaryError('Gemini şu an meşgul. Birkaç saniye bekleyip yeniden üret.', 503);
-  for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
-    const model = models[modelIndex];
-    let schemaOn = true;
-    let thinking = true;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const generationConfig = { maxOutputTokens: 8192 };
-      if (schemaOn) {
-        generationConfig.responseMimeType = 'application/json';
-        generationConfig.responseSchema = schema;
-      }
-      if (thinking) generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
-      try {
-        const res = await geminiFetch(key, { contents: [{ parts: [{ text: prompt }] }], generationConfig }, thinking ? 65000 : 45000, model);
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const detail = geminiErrorMessage(data);
-          console.log(`[belgesel] gemini json model=${model} http=${res.status} ${detail}`);
-          if (geminiIsQuota(res.status, detail)) throw new DocumentaryError(quotaMessage(JSON.stringify(data).slice(0, 500)), 429);
-          if (res.status === 401 || res.status === 403) throw new DocumentaryError('Gemini API anahtarı geçersiz. Araçlar listesinden başka bir anahtar seç.', 401);
-          if (res.status === 404) {
-            DOC_MODEL_COOLDOWN_UNTIL.set(model, Date.now() + DOC_MODEL_COOLDOWN_MS);
+  let sawQuota = false;
+  let sawInvalid = false;
+
+  for (let ki = 0; ki < candidateKeys.length; ki++) {
+    const key = candidateKeys[ki];
+    const keyTag = `...${key.slice(-4)}`;
+    let keyQuotaHit = false;
+    let keyInvalidHit = false;
+
+    for (let modelIndex = 0; modelIndex < models.length && !keyQuotaHit && !keyInvalidHit; modelIndex++) {
+      const model = models[modelIndex];
+      let schemaOn = true;
+      let thinking = true;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const generationConfig = { maxOutputTokens: 8192 };
+        if (schemaOn) {
+          generationConfig.responseMimeType = 'application/json';
+          generationConfig.responseSchema = schema;
+        }
+        if (thinking) generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
+        try {
+          const res = await geminiFetch(key, { contents: [{ parts: [{ text: prompt }] }], generationConfig }, thinking ? 65000 : 45000, model);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const detail = geminiErrorMessage(data);
+            console.log(`[belgesel] gemini json key=${keyTag} model=${model} http=${res.status} ${detail}`);
+            if (geminiIsQuota(res.status, detail)) {
+              markGeminiKeyQuota(key);
+              sawQuota = true;
+              keyQuotaHit = true;
+              lastError = new DocumentaryError(quotaMessage(JSON.stringify(data).slice(0, 500)), 429);
+              if (ki < candidateKeys.length - 1) console.log(`[belgesel] Gemini anahtarı (${keyTag}) kotası doldu -> sonraki anahtara otomatik geçiliyor!`);
+              break;
+            }
+            if (res.status === 401 || res.status === 403) {
+              markGeminiKeyInvalid(key);
+              sawInvalid = true;
+              keyInvalidHit = true;
+              lastError = new DocumentaryError('Gemini API anahtarı geçersiz. Araçlar listesinden başka bir anahtar seç.', 401);
+              if (ki < candidateKeys.length - 1) console.log(`[belgesel] Gemini anahtarı (${keyTag}) geçersiz -> sonraki anahtara otomatik geçiliyor!`);
+              break;
+            }
+            if (res.status === 404) {
+              DOC_MODEL_COOLDOWN_UNTIL.set(model, Date.now() + 24 * 60 * 60 * 1000);
+              break;
+            }
+            if (res.status === 400 && (schemaOn || thinking)) {
+              schemaOn = false;
+              thinking = false;
+              continue;
+            }
+            if (geminiIsDemand(res.status, detail)) {
+              DOC_MODEL_COOLDOWN_UNTIL.set(model, Date.now() + DOC_MODEL_COOLDOWN_MS);
+              lastError = new DocumentaryError('Gemini şu an meşgul. Birkaç saniye bekleyip yeniden üret.', 503);
+              break;
+            }
+            lastError = new DocumentaryError(`Gemini yanıt vermedi (${res.status}).`, 503);
+            if (attempt === 0) {
+              await new Promise((resolve) => setTimeout(resolve, 1200));
+              continue;
+            }
             break;
           }
-          if (res.status === 400 && (schemaOn || thinking)) {
+          const parsed = parseJsonLoose(visibleGeminiText(data));
+          if (!parsed) {
             schemaOn = false;
             thinking = false;
+            lastError = new DocumentaryError('Gemini JSON döndürmedi.');
             continue;
           }
-          if (geminiIsDemand(res.status, detail)) {
-            DOC_MODEL_COOLDOWN_UNTIL.set(model, Date.now() + DOC_MODEL_COOLDOWN_MS);
-            lastError = new DocumentaryError('Gemini şu an meşgul. Birkaç saniye bekleyip yeniden üret.', 503);
+          DOC_MODEL_COOLDOWN_UNTIL.delete(model);
+          if (model !== models[0] || ki > 0) console.log(`[belgesel] gemini json key=${keyTag} model=${model}`);
+          return parsed;
+        } catch (err) {
+          if (err && (err.statusCode === 401 || err.statusCode === 429)) {
+            if (err.statusCode === 429) { markGeminiKeyQuota(key); sawQuota = true; keyQuotaHit = true; }
+            else { markGeminiKeyInvalid(key); sawInvalid = true; keyInvalidHit = true; }
+            lastError = err;
             break;
           }
-          lastError = new DocumentaryError(`Gemini yanıt vermedi (${res.status}).`, 503);
+          if (err instanceof DocumentaryError) {
+            lastError = err;
+            continue;
+          }
+          const timedOut = err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(String(err.message || ''));
+          console.log(`[belgesel] gemini json key=${keyTag} model=${model} ${geminiFailReason(err)}`);
+          lastError = new DocumentaryError(geminiFailText(err), 503);
+          if (timedOut) {
+            DOC_MODEL_COOLDOWN_UNTIL.set(model, Date.now() + DOC_MODEL_COOLDOWN_MS);
+            break;
+          }
           if (attempt === 0) {
             await new Promise((resolve) => setTimeout(resolve, 1200));
             continue;
           }
-          break;
-        }
-        const parsed = parseJsonLoose(visibleGeminiText(data));
-        if (!parsed) {
-          schemaOn = false;
-          thinking = false;
-          lastError = new DocumentaryError('Gemini JSON döndürmedi.');
-          continue;
-        }
-        DOC_MODEL_COOLDOWN_UNTIL.delete(model);
-        if (model !== models[0]) console.log(`[belgesel] gemini json model=${model}`);
-        return parsed;
-      } catch (err) {
-        if (err && (err.statusCode === 401 || err.statusCode === 429)) throw err;
-        if (err instanceof DocumentaryError) {
-          lastError = err;
-          continue;
-        }
-        const timedOut = err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(String(err.message || ''));
-        console.log(`[belgesel] gemini json model=${model} ${geminiFailReason(err)}`);
-        lastError = new DocumentaryError(geminiFailText(err), 503);
-        if (timedOut) {
-          DOC_MODEL_COOLDOWN_UNTIL.set(model, Date.now() + DOC_MODEL_COOLDOWN_MS);
-          break;
-        }
-        if (attempt === 0) {
-          await new Promise((resolve) => setTimeout(resolve, 1200));
-          continue;
         }
       }
     }
   }
+  if (sawQuota && !sawInvalid) throw lastError;
   throw lastError;
 }
 
 async function askGeminiVision(apiKey, prompt, images) {
-  const key = String(apiKey || '').trim();
-  if (!key) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
+  const candidateKeys = resolveOrderedGeminiKeys(apiKey);
+  if (!candidateKeys.length) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
   const parts = [{ text: prompt }];
   (images || []).forEach((image) => {
     parts.push({ inlineData: { mimeType: 'image/jpeg', data: image } });
@@ -1951,33 +2060,55 @@ async function askGeminiVision(apiKey, prompt, images) {
   const schema = require('./documentary-vision').VISION_SCHEMA;
   const models = geminiCandidates();
   let lastError = new DocumentaryError('Gemini görsel puanı yazamadı.', 503);
-  for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
-    const model = models[modelIndex];
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const generationConfig = { maxOutputTokens: 2048, responseMimeType: 'application/json', responseSchema: schema };
-      if (attempt === 0) generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
-      try {
-        const res = await geminiFetch(key, { contents: [{ parts }], generationConfig }, 60000, model);
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const detail = geminiErrorMessage(data);
-          if (geminiIsQuota(res.status, detail)) throw new DocumentaryError(quotaMessage(JSON.stringify(data).slice(0, 500)), 429);
-          if (res.status === 401 || res.status === 403) throw new DocumentaryError('Gemini API anahtarı geçersiz. Araçlar listesinden başka bir anahtar seç.', 401);
-          if (res.status === 404) break;
-          lastError = new DocumentaryError('Gemini görsel puanı yazamadı.', 503);
-          if (attempt === 0) {
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            continue;
+  for (let ki = 0; ki < candidateKeys.length; ki++) {
+    const key = candidateKeys[ki];
+    const keyTag = `...${key.slice(-4)}`;
+    let keyQuotaHit = false;
+    let keyInvalidHit = false;
+    for (let modelIndex = 0; modelIndex < models.length && !keyQuotaHit && !keyInvalidHit; modelIndex++) {
+      const model = models[modelIndex];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const generationConfig = { maxOutputTokens: 2048, responseMimeType: 'application/json', responseSchema: schema };
+        if (attempt === 0) generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
+        try {
+          const res = await geminiFetch(key, { contents: [{ parts }], generationConfig }, 60000, model);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const detail = geminiErrorMessage(data);
+            if (geminiIsQuota(res.status, detail)) {
+              markGeminiKeyQuota(key);
+              keyQuotaHit = true;
+              lastError = new DocumentaryError(quotaMessage(JSON.stringify(data).slice(0, 500)), 429);
+              if (ki < candidateKeys.length - 1) console.log(`[belgesel] Gemini Vision anahtarı (${keyTag}) kotası doldu -> sonraki anahtara geçiliyor!`);
+              break;
+            }
+            if (res.status === 401 || res.status === 403) {
+              markGeminiKeyInvalid(key);
+              keyInvalidHit = true;
+              lastError = new DocumentaryError('Gemini API anahtarı geçersiz. Araçlar listesinden başka bir anahtar seç.', 401);
+              break;
+            }
+            if (res.status === 404) break;
+            lastError = new DocumentaryError('Gemini görsel puanı yazamadı.', 503);
+            if (attempt === 0) {
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+              continue;
+            }
+            break;
           }
-          break;
+          const parsed = parseJsonLoose(visibleGeminiText(data));
+          if (!parsed || !Array.isArray(parsed.frames)) throw new DocumentaryError('Gemini görsel puanı JSON döndürmedi.');
+          return parsed;
+        } catch (err) {
+          if (err && (err.statusCode === 401 || err.statusCode === 429)) {
+            if (err.statusCode === 429) { markGeminiKeyQuota(key); keyQuotaHit = true; }
+            else { markGeminiKeyInvalid(key); keyInvalidHit = true; }
+            lastError = err;
+            break;
+          }
+          lastError = err instanceof DocumentaryError ? err : new DocumentaryError(err && err.message ? err.message : 'Gemini görsel puanı yazamadı.', 503);
+          if (attempt === 0) continue;
         }
-        const parsed = parseJsonLoose(visibleGeminiText(data));
-        if (!parsed || !Array.isArray(parsed.frames)) throw new DocumentaryError('Gemini görsel puanı JSON döndürmedi.');
-        return parsed;
-      } catch (err) {
-        if (err && (err.statusCode === 401 || err.statusCode === 429)) throw err;
-        lastError = err instanceof DocumentaryError ? err : new DocumentaryError(err && err.message ? err.message : 'Gemini görsel puanı yazamadı.', 503);
-        if (attempt === 0) continue;
       }
     }
   }
@@ -2303,6 +2434,10 @@ module.exports = {
   planFromReelScenes,
   askGeminiJson,
   askGeminiVision,
+  registerGeminiKeyPool,
+  resolveOrderedGeminiKeys,
+  markGeminiKeyQuota,
+  resetGeminiKeyCooldowns,
   parseScenePlan,
   buildPanFilter,
   STYLE_LOCK,
