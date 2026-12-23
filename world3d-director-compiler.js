@@ -539,12 +539,24 @@ function autoHealFromDefectText(scene, defects = [], blueprint = {}) {
     applied.push('auto:fix_lake_trees');
   }
 
-  // 7) Ladle/spoon touching face/eye
-  if (/(ladle|spoon|kaşık).*(face|eye|head|yüz|göz|kafa)/.test(low)) {
+  // 7) Ladle/spoon touching face/eye (only if literally touching/poking/blocking face/eye, never on missing-prop or head-crop!)
+  if (/(ladle|spoon|kaşık).*(face|eye|yüz|göz).*(touch|pok|clip|block|overlap|cover|pierc|into|in front of|geliyor|değiyor)|(ladle|spoon|kaşık).*(touch|pok|clip|block|overlap|cover|pierc|into|in front of|geliyor|değiyor).*(face|eye|yüz|göz)/i.test(low)) {
     for (const a of (scene.actors || [])) {
       if (a.heldItem === 'ladle') a.heldItem = 'none';
     }
     applied.push('auto:clear_ladle_from_face');
+  }
+
+  // 7b) Missing ladle/spoon or empty hands when narration expects ladle
+  if (/missing.*(ladle|spoon|kaşık)|not holding.*(ladle|spoon)|hands are empty/i.test(low) && (scene.actors || []).length > 0) {
+    const hoca = scene.actors.find((a) => /hoca|hodja|hero|host/i.test(String(a.castId || ''))) || scene.actors[0];
+    if (hoca) {
+      hoca.heldItem = 'ladle';
+      if (!hoca.pose || hoca.pose === 'neutral' || hoca.pose === 'idle' || hoca.pose === 'stand') {
+        hoca.pose = 'cheer';
+      }
+      applied.push('auto:equip_ladle');
+    }
   }
 
   // 8) Empty / sparse background
@@ -609,8 +621,11 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
 
       if (op === 'pull_camera_back') {
         scene.camera = scene.camera || {};
-        scene.camera.zoomAdjust = (Number(scene.camera.zoomAdjust) || 0) + (Number(fx.amount) || 1.0);
-        scene.camera.fov = Math.min(54, Math.max(Number(scene.camera.fov) || 50, 50));
+        if (scene.camera.shot === 'closeup_hero' || scene.camera.shot === 'macro_prop' || scene.camera.shot === 'heroic_low') {
+          scene.camera.shot = (scene.actors || []).length >= 3 ? 'wide_group' : 'medium_two';
+        }
+        scene.camera.zoomAdjust = clamp((Number(scene.camera.zoomAdjust) || 0) + (Number(fx.amount) || 1.0), -0.5, 4.2);
+        scene.camera.fov = Math.min(56, Math.max(Number(scene.camera.fov) || 50, 52));
         sceneLog.push(`pull_camera_back(+${Number(fx.amount) || 1.0})`);
       } else if (op === 'push_camera_in') {
         scene.camera = scene.camera || {};
@@ -1026,15 +1041,17 @@ async function renderDirected3DFilm({
     ].join('\n');
 
     const ffExe = getFfmpegExe(ffmpegBin);
-    const useBatchedFreeVision = shots.length > 2 && aiProviderRouter.hasAnyFreeProvider(localLlm);
+    const unlockedShots = shots.filter((s) => !lockedScenes.has(s.index));
+    const inspectShots = unlockedShots.length ? unlockedShots : shots;
+    const useBatchedFreeVision = inspectShots.length > 2 && aiProviderRouter.hasAnyFreeProvider(localLlm);
     let verdict;
     let qaModelLabel = '';
     try {
       if (useBatchedFreeVision) {
         const batchResults = [];
-        for (let bStart = 0; bStart < shots.length; bStart += 2) {
+        for (let bStart = 0; bStart < inspectShots.length; bStart += 2) {
           if (bStart > 0) await new Promise((r) => setTimeout(r, 3500));
-          const batchShots = shots.slice(bStart, bStart + 2);
+          const batchShots = inspectShots.slice(bStart, bStart + 2);
           const batchParts = [{ text: buildQaPrompt(batchShots) }];
           for (const sh of batchShots) {
             const p = path.join(stillsDir, `scene_${sh.index}.png`);
@@ -1057,19 +1074,26 @@ async function renderDirected3DFilm({
           if (bv && Array.isArray(bv.scenes)) mergedScenes.push(...bv.scenes);
           if (bv && bv.summary) summaries.push(String(bv.summary));
         }
+        // Carry forward already-locked >=9/10 scenes so they never regress or waste API quota
+        for (const sh of shots) {
+          if (lockedScenes.has(sh.index) && !mergedScenes.some((ms) => Number(ms && ms.sceneIndex) === sh.index)) {
+            mergedScenes.push({ sceneIndex: sh.index, score: minQaScore, defects: [], fixes: [] });
+          }
+        }
+        mergedScenes.sort((a, b) => Number(a.sceneIndex) - Number(b.sceneIndex));
         const mScores = mergedScenes.map((x) => Number(x && x.score) || 0).filter((n) => n > 0);
         const avg = mScores.length ? Number((mScores.reduce((a, b) => a + b, 0) / mScores.length).toFixed(1)) : 0;
         verdict = {
           overall_score: avg,
-          approved: avg >= minQaScore && batchResults.every((b) => Boolean(b && b.approved)),
+          approved: avg >= minQaScore && mergedScenes.every((s) => (Number(s && s.score) || 0) >= minQaScore),
           summary: summaries.join(' | ').slice(0, 500),
           scenes: mergedScenes
         };
       } else {
-        const parts = [{ text: buildQaPrompt(shots) }];
-        for (const sh of shots) {
+        const parts = [{ text: buildQaPrompt(inspectShots) }];
+        for (const sh of inspectShots) {
           const p = path.join(stillsDir, `scene_${sh.index}.png`);
-          const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 540);
+          const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 384);
           if (prep && prep.data) {
             parts.push({ inlineData: { mimeType: prep.mimeType, data: prep.data } });
           } else if (fs.existsSync(p)) {
@@ -1077,11 +1101,26 @@ async function renderDirected3DFilm({
           }
         }
         const qaRes = await coder.callStrongCoderModel({
-          parts, jsonMode: true, maxOutputTokens: 4096, temperature: 0.15,
+          parts, jsonMode: true, maxOutputTokens: 1400, temperature: 0.15,
           apiKey: primaryKey, apiKeys: mergedKeys, localLlm
         });
         qaModelLabel = qaRes.model;
         verdict = unwrapJsonObject(JSON.parse(coder.stripCodeFences(qaRes.text)));
+        const vScenes = Array.isArray(verdict && verdict.scenes) ? verdict.scenes.slice() : [];
+        for (const sh of shots) {
+          if (lockedScenes.has(sh.index) && !vScenes.some((ms) => Number(ms && ms.sceneIndex) === sh.index)) {
+            vScenes.push({ sceneIndex: sh.index, score: minQaScore, defects: [], fixes: [] });
+          }
+        }
+        vScenes.sort((a, b) => Number(a.sceneIndex) - Number(b.sceneIndex));
+        const vScores = vScenes.map((x) => Number(x && x.score) || 0).filter((n) => n > 0);
+        const vAvg = vScores.length ? Number((vScores.reduce((a, b) => a + b, 0) / vScores.length).toFixed(1)) : Number(verdict.overall_score || 0);
+        verdict = {
+          ...verdict,
+          overall_score: vAvg,
+          approved: vAvg >= minQaScore && vScenes.every((s) => (Number(s && s.score) || 0) >= minQaScore),
+          scenes: vScenes
+        };
       }
     } catch (err) {
       const msg = String((err && err.message) || err);
