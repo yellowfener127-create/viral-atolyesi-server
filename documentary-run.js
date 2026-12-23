@@ -21,6 +21,7 @@ const autonomousStoryCoder = require('./autonomous-story-coder');
 const directorEngine = require('./director-engine');
 const world3dDirector = require('./world3d-director');
 const world3dCodegenStudio = require('./world3d-codegen-studio');
+const world3dDirectorCompiler = require('./world3d-director-compiler');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
@@ -985,7 +986,10 @@ async function produceRecipe(opts, config, deps) {
         opts.channelRecLabel || opts.pageLabel
       ) || (isWhatIfNiche ? 'WHAT IF LAB' : 'EPOCH LAB');
 
-      // 0A. CODEGEN 3D STUDIO (Pillar 2+7+8: Gerçek R3F JSX + esbuild Auditor + Locked Vision QA >= 9/10)
+      // 0A. 3-ROLLÜ DİREKTÖR-DERLEYİCİ MOTORU (VARSAYILAN):
+      //     Role 1 (Direktör): tek API çağrısıyla nereye ne koyulacağını söyler
+      //     Role 2 (Sitem): kostüm/dönem/çakışma/zemin/kamera düzeltip tek seferde bundle eder
+      //     Role 3 (Direktör QA + Otomatik Düzeltici): kareye bakar, düzeltir & sadece hatalı sahneyi tekrar çizdirir!
       const hasAnyAiEngine = Boolean(
         opts.geminiKey
         || (Array.isArray(opts.geminiKeys) && opts.geminiKeys.length > 0)
@@ -993,7 +997,50 @@ async function produceRecipe(opts, config, deps) {
         || (Array.isArray(opts.directorGeminiKeys) && opts.directorGeminiKeys.length > 0)
         || (autonomousStoryCoder.isLocalLlmEnabled && autonomousStoryCoder.isLocalLlmEnabled())
       );
-      if (isWorld3DPrimary && opts.world3dCodegen !== false && hasAnyAiEngine && autoScenes.length) {
+      if (isWorld3DPrimary && opts.world3dMode !== 'codegen' && hasAnyAiEngine && autoScenes.length) {
+        try {
+          console.log(`[belgesel] 3-Rollü Direktör-Derleyici 3D Motoru başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey}, sahne=${autoScenes.length})...`);
+          const dcRes = await world3dDirectorCompiler.renderDirected3DFilm({
+            topic: subject || (plan && plan.title) || '',
+            fact: String((plan && plan.fact) || (opts && opts.fact) || '').trim(),
+            scenes: autoScenes,
+            targetAccount: targetAccKey,
+            nicheId: effectiveNiche || selected,
+            lang: String((opts && opts.lang) || language || 'en').trim().toLowerCase(),
+            fps: remotionRenderer.FPS || 30,
+            jobDir: path.join(dir, 'directed_3d'),
+            outputVideoPath: joined,
+            apiKey: opts.geminiKey || '',
+            apiKeys: Array.isArray(opts.geminiKeys) ? opts.geminiKeys : [],
+            directorApiKey: (opts && opts.directorGeminiKey) || '',
+            directorApiKeys: Array.isArray(opts && opts.directorGeminiKeys) ? opts.directorGeminiKeys : [],
+            ffmpegBin
+          });
+          if (fs.existsSync(joined)) {
+            renderedFullStoryboard = true;
+            directorCinemaScorePath = dcRes.cinemaScorePath || '';
+            appliedVariation.remotion_used = true;
+            appliedVariation.render_mode = 'world3d_director_compiler';
+            appliedVariation.world3d_meta = {
+              model: dcRes.directorModel,
+              musicMood: dcRes.musicMood || '',
+              durationSec: dcRes.durationSec,
+              qaScore: dcRes.qaScore,
+              qaApproved: dcRes.qaApproved
+            };
+            appliedVariation.animated_rendered = autoScenes.length;
+            appliedVariation.animated_fallbacks = 0;
+            job.writeJson(dir, 'variation.json', appliedVariation);
+            console.log(`[belgesel] 3-Rollü Direktör-Derleyici Film tamamlandı (QA=${dcRes.qaScore}/10, süre=${dcRes.durationSec}s)`);
+          }
+        } catch (dcErr) {
+          if (dcErr && (dcErr.code === 'DIRECTOR_QA_REJECTED' || dcErr.code === 'API_QUOTA_EXHAUSTED')) throw dcErr;
+          console.warn(`[belgesel] Direktör-Derleyici altyapı hatası → Tam 3D Oyun Motoru deneniyor (2D'ye düşüş YOK): ${String(dcErr && dcErr.message || dcErr).slice(0, 180)}`);
+        }
+      }
+
+      // 0A-alt. CODEGEN 3D STUDIO (Açıkça opts.world3dMode === 'codegen' seçildiğinde çalışır)
+      if (!renderedFullStoryboard && isWorld3DPrimary && opts.world3dMode === 'codegen' && opts.world3dCodegen !== false && hasAnyAiEngine && autoScenes.length) {
         try {
           console.log(`[belgesel] Codegen 3D Studio (R3F JSX + esbuild + Vision QA >= 9/10) başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey}, sahne=${autoScenes.length})...`);
           const cgRes = await world3dCodegenStudio.renderCodegen3DFilm({
@@ -1030,7 +1077,7 @@ async function produceRecipe(opts, config, deps) {
             console.log(`[belgesel] Codegen 3D Studio Film tamamlandı (QA=${cgRes.qaScore}/10, süre=${cgRes.durationSec}s)`);
           }
         } catch (cgErr) {
-          if (cgErr && cgErr.code === 'DIRECTOR_QA_REJECTED') throw cgErr;
+          if (cgErr && (cgErr.code === 'DIRECTOR_QA_REJECTED' || cgErr.code === 'API_QUOTA_EXHAUSTED')) throw cgErr;
           console.warn(`[belgesel] Codegen 3D altyapı hatası → Tam 3D Oyun Motoru deneniyor (2D'ye düşüş YOK): ${String(cgErr && cgErr.message || cgErr).slice(0, 180)}`);
         }
       }
@@ -1228,7 +1275,7 @@ async function produceRecipe(opts, config, deps) {
       );
       }
     } catch (err) {
-      if (err && (err.code === 'DIRECTOR_QA_REJECTED' || err.code === 'WORLD3D_FATAL')) {
+      if (err && (err.code === 'DIRECTOR_QA_REJECTED' || err.code === 'WORLD3D_FATAL' || err.code === 'API_QUOTA_EXHAUSTED')) {
         job.markStage(dir, 'render', { state: 'needs_review', error: String(err.message || err.code).slice(0, 220) });
         throw err;
       }

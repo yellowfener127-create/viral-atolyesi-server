@@ -485,9 +485,9 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
 
   for (const modelId of candidates) {
     let sawTransientFailOnModel = false;
-    const genCfg = { maxOutputTokens: Math.max(24576, Number(maxOutputTokens) || 24576), temperature };
+    const genCfg = { maxOutputTokens: Math.max(1024, Number(maxOutputTokens) || 16384), temperature };
     if (/3\.8-flash|3\.6-flash|3\.1-pro|3-flash|2\.5-pro|2\.5-flash/i.test(modelId)) {
-      genCfg.thinkingConfig = { thinkingBudget: 4096 };
+      genCfg.thinkingConfig = { thinkingBudget: jsonMode ? 1024 : 2048 };
     }
     if (jsonMode) genCfg.responseMimeType = 'application/json';
     const body = JSON.stringify({
@@ -540,9 +540,11 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
             if (res.status === 429 || res.status === 503) {
               if (res.status === 503) sawTransientFailOnModel = true;
               const retryMatch = rawText.match(/retry in\s+(\d+(?:\.\d+)?)\s*s/i);
-              const suggestedMs = retryMatch ? Math.min(22000, Math.ceil(Number(retryMatch[1]) * 1000) + 500) : 0;
-              if (attempt < maxAttempts) {
-                const waitMs = suggestedMs || (res.status === 429 ? 10000 : 3000);
+              const rawSuggestedMs = retryMatch ? Math.ceil(Number(retryMatch[1]) * 1000) + 500 : 0;
+              const isShort429 = res.status === 429 && rawSuggestedMs > 0 && rawSuggestedMs <= 15000;
+              const isLastKey = step === keysToTry.length - 1;
+              if (attempt < maxAttempts || (isShort429 && isLastKey && attempt === 1)) {
+                const waitMs = Math.min(16000, rawSuggestedMs || (res.status === 429 ? 10000 : 3000));
                 console.log(`[autonomous-2d] Ücretsiz API hız limiti/yoğunluk (${res.status}) [${keyTag}] -> ${Math.round(waitMs / 1000)} sn bekleniyor...`);
                 await sleepMs(waitMs);
                 continue;
@@ -1389,12 +1391,12 @@ async function generateAndRenderAutonomous2DStory({
 }
 
 const STRONG_3D_MODELS = Object.freeze([
-  'gemini-3-flash-preview',
-  'gemini-3.1-pro-preview',
-  'gemini-2.5-pro',
   'gemini-2.5-flash',
+  'gemini-3-flash-preview',
+  'gemini-2.5-pro',
   'gemini-3.6-flash',
-  'gemini-3.8-flash'
+  'gemini-3.8-flash',
+  'gemini-3.1-pro-preview'
 ]);
 
 function filterOutLiteModels(models = STRONG_3D_MODELS) {

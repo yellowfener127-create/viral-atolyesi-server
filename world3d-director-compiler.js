@@ -1,0 +1,1066 @@
+'use strict';
+
+/**
+ * 3-Role Unified 3D Film Engine:
+ *   Role 1 (Director): Plans WHERE every character & prop goes (1 single Gemini JSON call).
+ *   Role 2 (Site Compiler): Deterministically tidies costumes, era lock, collisions, grounding,
+ *                           and 9:16 portrait camera frustum (0 API calls), then renders via DirectedFilm3D.jsx.
+ *   Role 3 (Director QA + Real Auto-Fixer): Inspects rendered stills in 1 Vision call per round,
+ *                           applies explicit fixes[] AND deterministic autoHealFromDefectText(),
+ *                           updates blueprint inputProps (NO re-bundling!), and re-renders ONLY fixed scenes!
+ */
+const fs = require('fs');
+const path = require('path');
+const cp = require('child_process');
+
+const coder = require('./autonomous-story-coder');
+const world3dDirector = require('./world3d-director');
+const glbRegistry = require('./world3d-glb-registry');
+const cinemaScoreEngine = require('./cinematic-score-engine');
+const remotionRenderer = require('./remotion-renderer');
+
+const WORLD3D_COMPONENTS_DIR = path.join(__dirname, 'remotion', 'world3d');
+const NODE_MODULES_DIR = path.join(__dirname, 'node_modules');
+
+const SLOT_COORDS = Object.freeze({
+  center_back: [0.0, -0.55],
+  center_mid: [0.0, -0.15],
+  center_front: [0.0, 0.30],
+  left_back: [-0.95, -0.45],
+  left_mid: [-0.88, 0.05],
+  left_front: [-1.02, 0.42],
+  right_back: [0.95, -0.45],
+  right_mid: [0.88, 0.05],
+  right_front: [1.02, 0.42],
+  far_left: [-1.14, 0.30],
+  far_right: [1.14, 0.30],
+  prop_front_center: [0.0, 0.65],
+  prop_right_near: [0.56, 0.20],
+  prop_left_near: [-0.56, 0.20]
+});
+
+const FACING_PRESETS = Object.freeze({
+  camera: 0,
+  front: 0,
+  front_right: 0.35,
+  front_left: -0.35,
+  right: 0.78,
+  left: -0.78,
+  back: 2.8
+});
+
+const STORYKIT_PROP_IDS = new Set([
+  'clay_yogurt_bowl',
+  'yogurt_bowl_3d',
+  'wooden_ladle',
+  'ladle_3d',
+  'anatolian_cottage',
+  'tree_cluster',
+  'open_notebook',
+  'parchment_scroll',
+  'campfire',
+  'candle_stick',
+  'book_row'
+]);
+
+const MODERN_FORBIDDEN_PROPS = new Set([
+  'smartphone_alert',
+  'smartphone',
+  'phone',
+  'laptop',
+  'computer_monitor',
+  'cash_stack_3d',
+  'megaphone_3d',
+  'lightning_rod_tower',
+  'tote_bag',
+  'grocery_shelf',
+  'office_boardroom_3d',
+  'hologram_classroom',
+  'neon_sign',
+  'car_sedan'
+]);
+
+const TABLE_SUPPORT_IDS = new Set([
+  'dining_table_set_3d',
+  'school_desk',
+  'study_desk',
+  'cafe_table',
+  'table',
+  'wooden_table'
+]);
+
+const CLEAR_HANDS_POSES = new Set([
+  'cheer',
+  'shrug_confused',
+  'facepalm',
+  'gasp_cover_mouth'
+]);
+
+const SHOT_PRESETS = Object.freeze({
+  wide_group: { y: 1.92, dist: 5.85, lookY: 1.15, fov: 50 },
+  medium_two: { y: 1.80, dist: 5.05, lookY: 1.18, fov: 48 },
+  closeup_hero: { y: 1.72, dist: 3.95, lookY: 1.28, fov: 46 },
+  heroic_low: { y: 1.32, dist: 4.35, lookY: 1.50, fov: 48 },
+  macro_prop: { y: 1.42, dist: 3.25, lookY: 0.55, fov: 44 }
+});
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function getFfmpegExe(ffmpegBin = 'ffmpeg') {
+  if (ffmpegBin && ffmpegBin !== 'ffmpeg' && fs.existsSync(ffmpegBin)) return ffmpegBin;
+  try {
+    const stat = require('ffmpeg-static');
+    if (stat && fs.existsSync(stat)) return stat;
+  } catch {}
+  return ffmpegBin || 'ffmpeg';
+}
+
+function findActorById(scene, castId) {
+  const list = Array.isArray(scene && scene.actors) ? scene.actors : [];
+  if (!castId || !list.length) return -1;
+  const target = String(castId).trim();
+  const low = target.toLowerCase();
+  let idx = list.findIndex((a) => String(a && a.castId || '') === target);
+  if (idx >= 0) return idx;
+  idx = list.findIndex((a) => String(a && a.castId || '').toLowerCase() === low);
+  if (idx >= 0) return idx;
+  idx = list.findIndex((a) => {
+    const cid = String(a && a.castId || '').toLowerCase();
+    return cid && (cid.includes(low) || low.includes(cid));
+  });
+  return idx;
+}
+
+function findPropById(scene, propId) {
+  const list = Array.isArray(scene && scene.props) ? scene.props : [];
+  if (!propId || !list.length) return -1;
+  const target = String(propId).trim();
+  const low = target.toLowerCase();
+  let idx = list.findIndex((p) => String(p && p.id || '') === target);
+  if (idx >= 0) return idx;
+  idx = list.findIndex((p) => String(p && p.id || '').toLowerCase() === low);
+  if (idx >= 0) return idx;
+  idx = list.findIndex((p) => {
+    const pid = String(p && p.id || '').toLowerCase();
+    return pid && (pid.includes(low) || low.includes(pid));
+  });
+  return idx;
+}
+
+function resolveActorCoords(act) {
+  const slot = act && act.slot ? String(act.slot).trim().toLowerCase() : '';
+  const slotPt = SLOT_COORDS[slot] || null;
+  let x = (act && act.x != null && Number.isFinite(Number(act.x)))
+    ? Number(act.x)
+    : (act && Array.isArray(act.position) && Number.isFinite(Number(act.position[0])) ? Number(act.position[0]) : (slotPt ? slotPt[0] : 0));
+  let z = (act && act.z != null && Number.isFinite(Number(act.z)))
+    ? Number(act.z)
+    : (act && Array.isArray(act.position) && Number.isFinite(Number(act.position[2])) ? Number(act.position[2]) : (slotPt ? slotPt[1] : 0));
+  return { x, z };
+}
+
+function solveActorLayout(actors = [], isLake = false) {
+  const list = (Array.isArray(actors) ? actors : []).slice(0, 4).map((a, idx) => {
+    const { x, z } = resolveActorCoords(a);
+    const minZ = isLake ? -0.62 : -0.65;
+    let rotY = 0;
+    if (a.rotationY != null && Number.isFinite(Number(a.rotationY))) rotY = Number(a.rotationY);
+    else if (a.facing && FACING_PRESETS[String(a.facing).toLowerCase()] != null) rotY = FACING_PRESETS[String(a.facing).toLowerCase()];
+    return {
+      ...a,
+      x: clamp(x, -1.22, 1.22),
+      z: clamp(z, minZ, 0.72),
+      rotationY: clamp(rotY, -3.14, 3.14),
+      _origIdx: idx
+    };
+  });
+
+  if (list.length <= 1) return list.map(({ _origIdx, ...rest }) => rest);
+
+  const minGap = list.length >= 4 ? 0.72 : (list.length === 3 ? 0.96 : 1.05);
+  let hasCollision = false;
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const dx = Math.abs(list[i].x - list[j].x);
+      const dz = Math.abs(list[i].z - list[j].z);
+      if (dx < minGap && dz < 0.75) {
+        hasCollision = true;
+        break;
+      }
+    }
+    if (hasCollision) break;
+  }
+
+  if (hasCollision) {
+    const sorted = list.slice().sort((a, b) => a.x - b.x || a._origIdx - b._origIdx);
+    const span = Math.min(2.38, minGap * (sorted.length - 1));
+    const startX = -span / 2;
+    const stepX = sorted.length > 1 ? span / (sorted.length - 1) : 0;
+    sorted.forEach((act, idx) => {
+      act.x = Number((startX + idx * stepX).toFixed(2));
+      // Subtle Z-staggering keeps center characters clear of outer shoulders
+      const stagger = sorted.length >= 3
+        ? (idx % 2 === 0 ? 0.30 : -0.22)
+        : (idx === 0 ? 0.14 : 0.10);
+      act.z = Number(clamp(stagger, isLake ? -0.58 : -0.60, 0.62).toFixed(2));
+      // Face gently inward so ensemble looks alive
+      if (Math.abs(act.rotationY) < 0.01) {
+        act.rotationY = act.x < -0.25 ? 0.35 : (act.x > 0.25 ? -0.35 : 0);
+      }
+    });
+    return sorted.map(({ _origIdx, ...rest }) => rest);
+  }
+
+  return list.map(({ _origIdx, ...rest }) => rest);
+}
+
+function solvePropLayout(props = [], actors = [], isLake = false) {
+  const safeProps = (Array.isArray(props) ? props : []).slice(0, 8);
+  const hasTable = safeProps.some((p) => p && TABLE_SUPPORT_IDS.has(String(p.id || '').toLowerCase()));
+
+  return safeProps.map((raw, idx) => {
+    const p = { ...raw };
+    const slotPt = p.slot && SLOT_COORDS[String(p.slot).toLowerCase()] ? SLOT_COORDS[String(p.slot).toLowerCase()] : null;
+    let x = (p.x != null && Number.isFinite(Number(p.x)))
+      ? Number(p.x)
+      : (Array.isArray(p.position) && Number.isFinite(Number(p.position[0])) ? Number(p.position[0]) : (slotPt ? slotPt[0] : (idx === 0 ? 0.52 : -0.52)));
+    let z = (p.z != null && Number.isFinite(Number(p.z)))
+      ? Number(p.z)
+      : (Array.isArray(p.position) && Number.isFinite(Number(p.position[2])) ? Number(p.position[2]) : (slotPt ? slotPt[1] : 0.42));
+
+    let surface = String(p.surface || p.placement || 'ground').toLowerCase();
+    if ((surface === 'table' || surface === 'tabletop') && !hasTable) {
+      surface = 'ground';
+    }
+    if (isLake && surface !== 'floating') {
+      z = Math.max(-0.42, z);
+    }
+
+    // Nudge prop clear of every grounded actor (prefer stepping slightly forward so bowls stay visible!)
+    if (surface === 'ground') {
+      for (let pass = 0; pass < 4; pass++) {
+        let hit = false;
+        for (const a of actors) {
+          const dx = x - a.x;
+          const dz = z - a.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.62) {
+            hit = true;
+            if (z < 0.68) {
+              z += 0.36;
+            } else {
+              x += dx >= 0 ? 0.42 : -0.42;
+            }
+          }
+        }
+        if (!hit) break;
+      }
+      x = clamp(x, -1.35, 1.35);
+      z = clamp(z, isLake ? -0.42 : -0.85, 0.92);
+    }
+
+    p.x = Number(x.toFixed(2));
+    p.z = Number(z.toFixed(2));
+    p.surface = surface;
+    p.scale = clamp(Number(p.scale) || 1.0, 0.35, 1.8);
+    return p;
+  });
+}
+
+function solvePortraitCamera(scene) {
+  const camIn = (scene.camera && typeof scene.camera === 'object') ? scene.camera : {};
+  const shotName = SHOT_PRESETS[camIn.shot] ? camIn.shot : (scene.actors.length >= 3 ? 'wide_group' : (scene.actors.length === 2 ? 'medium_two' : 'closeup_hero'));
+  const preset = SHOT_PRESETS[shotName];
+  const fov = clamp(Number(camIn.fov) || preset.fov, 38, 56);
+  const zoomAdjust = Number(camIn.zoomAdjust) || 0;
+  const motion = String(camIn.motion || 'push_in').toLowerCase();
+
+  let minX = 0;
+  let maxX = 0;
+  let minZ = 0;
+  let maxZ = 0;
+  const pts = [];
+  for (const a of (scene.actors || [])) pts.push({ x: a.x, z: a.z });
+  for (const p of (scene.props || [])) {
+    if (p.surface !== 'floating') pts.push({ x: p.x, z: p.z });
+  }
+  if (pts.length) {
+    minX = Math.min(...pts.map((t) => t.x));
+    maxX = Math.max(...pts.map((t) => t.x));
+    minZ = Math.min(...pts.map((t) => t.z));
+    maxZ = Math.max(...pts.map((t) => t.z));
+  }
+  const centerX = clamp((minX + maxX) * 0.5, -0.45, 0.45);
+  const aspect = 9 / 16;
+  const tanHalfV = Math.tan((fov * Math.PI) / 360);
+  const halfSpan = Math.max(Math.abs(minX - centerX), Math.abs(maxX - centerX)) + 0.72;
+  const minSafeZ = maxZ + halfSpan / Math.max(0.18, tanHalfV * aspect);
+
+  let baseDist = Math.max(preset.dist, scene.actors.length >= 2 ? minSafeZ : 3.4) + zoomAdjust;
+  baseDist = clamp(baseDist, 3.0, 8.2);
+  if (scene.actors.length >= 2 && baseDist < minSafeZ) {
+    baseDist = clamp(minSafeZ, 3.0, 8.2);
+  }
+
+  let startPos = [centerX, preset.y, baseDist];
+  let endPos = [centerX, preset.y - 0.08, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.45)];
+  const startLook = [centerX, preset.lookY, (minZ + maxZ) * 0.25];
+  const endLook = [centerX, preset.lookY + 0.03, (minZ + maxZ) * 0.25];
+
+  if (motion === 'pull_out') {
+    startPos = [centerX, preset.y - 0.06, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.35)];
+    endPos = [centerX, preset.y + 0.14, clamp(baseDist + 0.55, 3.2, 8.4)];
+  } else if (motion === 'pan_left') {
+    startPos = [centerX + 0.30, preset.y, baseDist];
+    endPos = [centerX - 0.22, preset.y - 0.05, baseDist - 0.15];
+  } else if (motion === 'pan_right') {
+    startPos = [centerX - 0.30, preset.y, baseDist];
+    endPos = [centerX + 0.22, preset.y - 0.05, baseDist - 0.15];
+  } else if (motion === 'static') {
+    endPos = [...startPos];
+  }
+
+  return {
+    shot: shotName,
+    motion,
+    fov,
+    zoomAdjust: Number(zoomAdjust.toFixed(2)),
+    startPos: startPos.map((n) => Number(n.toFixed(2))),
+    endPos: endPos.map((n) => Number(n.toFixed(2))),
+    startLook: startLook.map((n) => Number(n.toFixed(2))),
+    endLook: endLook.map((n) => Number(n.toFixed(2)))
+  };
+}
+
+/**
+ * Role 2 — Deterministic Site Tidy & Mathematical Layout Solver (0 API calls!).
+ */
+function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
+  const bp = JSON.parse(JSON.stringify(rawBlueprint || {}));
+  const topic = opts.topic || bp.topic || '';
+  const timedScenes = Array.isArray(opts.timedScenes) ? opts.timedScenes : [];
+  const allText = `${topic} ${bp.era || ''} ${timedScenes.map((s) => s.text || '').join(' ')}`;
+  const isHistorical = Boolean(bp.isHistorical) || world3dDirector.isHistoricalOrFolkTopic(allText);
+  const isLakesideStory = /göl|lake|aksehir|akşehir|maya|lakeside/i.test(allText);
+
+  bp.isHistorical = isHistorical;
+  bp.lang = String(opts.lang || bp.lang || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
+  bp.era = String(bp.era || (isHistorical ? 'historical_folk' : 'modern_everyday'));
+  bp.musicMood = String(bp.musicMood || (isHistorical ? 'comedy_playful' : 'mystery_history'));
+  bp.customBlueprints = bp.customBlueprints && typeof bp.customBlueprints === 'object' ? bp.customBlueprints : {};
+
+  // Tidy cast costumes & era accuracy
+  const cast = bp.cast && typeof bp.cast === 'object' ? bp.cast : {};
+  for (const [cid, specRaw] of Object.entries(cast)) {
+    const spec = specRaw && typeof specRaw === 'object' ? { ...specRaw } : {};
+    if (isHistorical && (spec.outfit === 'robe_cape' || spec.outfit === 'hoodie' || /hoca|hodja|scholar|bilge|derviş/i.test(cid))) {
+      spec.outfit = 'scholar_robe';
+    }
+    if (spec.headwear === 'turban' && !spec.headwearColor) {
+      spec.headwearColor = '#F8FAFC';
+    }
+    if (spec.headwear === 'headscarf' && (!spec.headwearColor || /^#f8fafc$|^#ffffff$/i.test(spec.headwearColor))) {
+      spec.headwearColor = '#BE123C';
+    }
+    cast[cid] = spec;
+  }
+  bp.cast = cast;
+
+  const rawScenes = Array.isArray(bp.scenes) ? bp.scenes : [];
+  bp.scenes = rawScenes.map((sRaw, idx) => {
+    const s = { ...sRaw, sceneIndex: Number(sRaw.sceneIndex != null ? sRaw.sceneIndex : idx) };
+    const sceneText = (timedScenes[idx] && timedScenes[idx].text) || '';
+    const isLake = s.setting === 'lake_shore'
+      || (s.customEnv && s.customEnv.architecture === 'lake_shore_3d')
+      || (isLakesideStory && /göl|lake|su|maya|kıyı|shore|kaşık/i.test(`${sceneText} ${s.setting || ''}`));
+
+    if (isLake) {
+      s.setting = 'lake_shore';
+    }
+    if (!s.mood) s.mood = isLake ? 'bright_day' : 'warm_indoor';
+
+    // Set dressing cleanup
+    let dressing = Array.isArray(s.setDressing) ? s.setDressing.map(String) : [];
+    if (isHistorical || isLake) {
+      dressing = dressing.filter((m) => !/city_skyline_lit|dramatic_stage_spotlights|sci_fi_holo_panels|hospital_medical_bay|dense_forest_canopy/i.test(m));
+    }
+    s.setDressing = dressing;
+
+    // Effects cleanup (keep yogurt swirl ripples strictly INSIDE water!)
+    const eff = s.effects && typeof s.effects === 'object' ? { ...s.effects } : {};
+    if (eff.yogurtRipple) {
+      const rp = Array.isArray(eff.ripplePos) && eff.ripplePos.length >= 3 ? [...eff.ripplePos] : [0, 0.015, -2.15];
+      rp[2] = Math.min(-1.95, Number(rp[2]) || -2.15);
+      eff.ripplePos = rp;
+    }
+    s.effects = eff;
+
+    // Actors tidy
+    let actors = (Array.isArray(s.actors) ? s.actors : []).slice(0, 4).map((a) => {
+      const ca = { ...a };
+      if (isHistorical && ca.pose === 'send_beacon') ca.pose = 'point_up';
+      if (CLEAR_HANDS_POSES.has(String(ca.pose || '').toLowerCase())) {
+        ca.heldItem = 'none';
+      }
+      return ca;
+    });
+    actors = solveActorLayout(actors, isLake);
+    s.actors = actors;
+
+    // Props tidy (strip forbidden modern props on historical stories!)
+    let props = Array.isArray(s.props) ? s.props : [];
+    if (isHistorical) {
+      props = props.filter((p) => {
+        const pid = String(p && p.id || '').toLowerCase();
+        return pid && !MODERN_FORBIDDEN_PROPS.has(pid) && !(bp.forbiddenItems || []).some((f) => f && pid.includes(String(f).toLowerCase()));
+      });
+    }
+    props = solvePropLayout(props, actors, isLake);
+    s.props = props;
+
+    // Mathematical 9:16 portrait camera frustum solver
+    s.camera = solvePortraitCamera(s);
+    return s;
+  });
+
+  return bp;
+}
+
+/**
+ * Guaranteed deterministic defect-text auto-healer (runs even when Gemini returns fixes: []!).
+ */
+function autoHealFromDefectText(scene, defects = [], blueprint = {}) {
+  const joined = (Array.isArray(defects) ? defects : [defects]).map((d) => String(d || '')).join(' | ');
+  if (!joined.trim()) return [];
+  const low = joined.toLowerCase();
+  const applied = [];
+  const cast = blueprint.cast || {};
+
+  // 1) Edge-cropping / too close
+  if (/crop|edge|cut|kesil|kadraj|sığm|slice|too close|yakın/.test(low)) {
+    scene.camera = scene.camera || {};
+    scene.camera.zoomAdjust = (Number(scene.camera.zoomAdjust) || 0) + 1.05;
+    scene.camera.shot = 'wide_group';
+    for (const a of (scene.actors || [])) {
+      a.x = Number((a.x * 0.88).toFixed(2));
+    }
+    applied.push('auto:pull_camera_back+inward_actors');
+  }
+
+  // 2) Overlap / clipping / occlusion
+  if (/overlap|clip|collid|occlud|block|crowd|çakış|üst üste|kapat/.test(low)) {
+    const sorted = (scene.actors || []).slice().sort((a, b) => a.x - b.x);
+    if (sorted.length >= 2) {
+      const span = Math.min(2.40, 1.08 * (sorted.length - 1));
+      const startX = -span / 2;
+      const stepX = span / (sorted.length - 1);
+      sorted.forEach((a, i) => {
+        a.x = Number((startX + i * stepX).toFixed(2));
+        a.z = Number((i % 2 === 0 ? 0.34 : -0.26).toFixed(2));
+      });
+      scene.actors = sorted;
+      applied.push('auto:spread_actors_minGap_1.08');
+    }
+  }
+
+  // 3) Floating / mid-air props
+  if (/float|hover|mid-air|havada|uçuyor/.test(low)) {
+    scene.props = (scene.props || []).filter((p) => p.surface !== 'floating').map((p) => ({ ...p, surface: 'ground' }));
+    applied.push('auto:ground_props_remove_floating');
+  }
+
+  // 4) Modern / era violations
+  if (/modern|phone|telefon|skyscraper|spotlight|cash|megaphone|laptop|tote|dönem dışı/.test(low)) {
+    scene.props = (scene.props || []).filter((p) => !MODERN_FORBIDDEN_PROPS.has(String(p.id || '').toLowerCase()));
+    scene.setDressing = (scene.setDressing || []).filter((m) => !/city_skyline_lit|dramatic_stage_spotlights|sci_fi_holo_panels/i.test(m));
+    blueprint.isHistorical = true;
+    applied.push('auto:strip_modern_props');
+  }
+
+  // 5) Superhero red cape on scholar/hodja
+  if (/cape|pelerin/.test(low)) {
+    for (const spec of Object.values(cast)) {
+      if (spec && spec.outfit === 'robe_cape') spec.outfit = 'scholar_robe';
+    }
+    applied.push('auto:replace_cape_with_scholar_robe');
+  }
+
+  // 6) Tree in lake water
+  if (/tree.*water|göl.*ağaç|suya.*ağaç|ağaç.*su/.test(low)) {
+    scene.setting = 'lake_shore';
+    scene.setDressing = (scene.setDressing || []).filter((m) => m !== 'dense_forest_canopy');
+    applied.push('auto:fix_lake_trees');
+  }
+
+  // 7) Ladle/spoon touching face/eye
+  if (/(ladle|spoon|kaşık).*(face|eye|head|yüz|göz|kafa)/.test(low)) {
+    for (const a of (scene.actors || [])) {
+      if (a.heldItem === 'ladle') a.heldItem = 'none';
+    }
+    applied.push('auto:clear_ladle_from_face');
+  }
+
+  // 8) Empty / sparse background
+  if (/empty|blank|sparse|boş|sade/.test(low)) {
+    scene.effects = { ...(scene.effects || {}), dustMotes: true };
+    if (scene.setting !== 'lake_shore' && (!scene.setDressing || !scene.setDressing.length)) {
+      scene.setDressing = ['bookshelf_study_wall', 'mountain_peaks_vista'];
+    }
+    applied.push('auto:enrich_background');
+  }
+
+  // 9) Wrong dark/night lighting on day scene
+  if (/too dark|karanlık|night.*day|gece/.test(low) && (scene.mood === 'night' || scene.mood === 'starry_night')) {
+    scene.mood = 'bright_day';
+    applied.push('auto:set_bright_day_mood');
+  }
+
+  return applied;
+}
+
+/**
+ * Role 3 — Executes structured Director fixes[] + guaranteed defect-text auto-healer,
+ * then re-runs tidyAndSolveBlueprint so geometry & camera frustum stay mathematically valid.
+ */
+function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
+  const bp = JSON.parse(JSON.stringify(blueprint || {}));
+  const minScore = Number(opts.minQaScore) || 9;
+  const fixedSet = new Set();
+  const fixLog = [];
+  const reports = Array.isArray(qaVerdict && qaVerdict.scenes) ? qaVerdict.scenes : [];
+
+  for (const rep of reports) {
+    const si = Number(rep && (rep.sceneIndex != null ? rep.sceneIndex : rep.scene_index));
+    if (!Number.isInteger(si)) continue;
+    const score = Number(rep && rep.score) || 0;
+    if (score >= minScore) continue;
+    const scene = (bp.scenes || []).find((s) => Number(s.sceneIndex) === si);
+    if (!scene) continue;
+
+    const sceneFixes = Array.isArray(rep.fixes) ? rep.fixes : [];
+    const sceneLog = [];
+
+    for (const fx of sceneFixes) {
+      if (!fx || typeof fx !== 'object') continue;
+      const op = String(fx.op || '').trim().toLowerCase();
+
+      if (op === 'pull_camera_back') {
+        scene.camera = scene.camera || {};
+        scene.camera.zoomAdjust = (Number(scene.camera.zoomAdjust) || 0) + (Number(fx.amount) || 1.0);
+        scene.camera.fov = Math.min(54, Math.max(Number(scene.camera.fov) || 50, 50));
+        sceneLog.push(`pull_camera_back(+${Number(fx.amount) || 1.0})`);
+      } else if (op === 'push_camera_in') {
+        scene.camera = scene.camera || {};
+        scene.camera.zoomAdjust = (Number(scene.camera.zoomAdjust) || 0) - (Number(fx.amount) || 0.5);
+        sceneLog.push(`push_camera_in(-${Number(fx.amount) || 0.5})`);
+      } else if (op === 'change_camera_shot') {
+        scene.camera = scene.camera || {};
+        if (fx.shot) scene.camera.shot = String(fx.shot);
+        if (fx.motion) scene.camera.motion = String(fx.motion);
+        sceneLog.push(`change_camera_shot(${fx.shot || ''}/${fx.motion || ''})`);
+      } else if (op === 'move_actor') {
+        const ai = findActorById(scene, fx.castId);
+        if (ai >= 0) {
+          if (fx.slot && SLOT_COORDS[String(fx.slot).toLowerCase()]) {
+            const [sx, sz] = SLOT_COORDS[String(fx.slot).toLowerCase()];
+            scene.actors[ai].x = sx;
+            scene.actors[ai].z = sz;
+          }
+          if (fx.x != null && Number.isFinite(Number(fx.x))) scene.actors[ai].x = Number(fx.x);
+          if (fx.z != null && Number.isFinite(Number(fx.z))) scene.actors[ai].z = Number(fx.z);
+          if (fx.rotationY != null && Number.isFinite(Number(fx.rotationY))) scene.actors[ai].rotationY = Number(fx.rotationY);
+          sceneLog.push(`move_actor(${fx.castId})`);
+        }
+      } else if (op === 'spread_actors') {
+        const gap = Math.max(0.85, Math.min(1.25, Number(fx.minGap) || 1.06));
+        const sorted = (scene.actors || []).slice().sort((a, b) => a.x - b.x);
+        if (sorted.length >= 2) {
+          const span = Math.min(2.40, gap * (sorted.length - 1));
+          const startX = -span / 2;
+          const stepX = span / (sorted.length - 1);
+          sorted.forEach((a, i) => {
+            a.x = Number((startX + i * stepX).toFixed(2));
+            a.z = Number((i % 2 === 0 ? 0.30 : -0.22).toFixed(2));
+          });
+          scene.actors = sorted;
+          sceneLog.push(`spread_actors(gap=${gap})`);
+        }
+      } else if (op === 'set_actor_pose') {
+        const ai = findActorById(scene, fx.castId);
+        if (ai >= 0) {
+          if (fx.pose) scene.actors[ai].pose = String(fx.pose);
+          if (fx.expression) scene.actors[ai].expression = String(fx.expression);
+          if (fx.heldItem != null) scene.actors[ai].heldItem = String(fx.heldItem);
+          if (typeof fx.talking === 'boolean') scene.actors[ai].talking = fx.talking;
+          if (fx.rotationY != null && Number.isFinite(Number(fx.rotationY))) scene.actors[ai].rotationY = Number(fx.rotationY);
+          sceneLog.push(`set_actor_pose(${fx.castId}:${fx.pose || ''})`);
+        }
+      } else if (op === 'update_cast') {
+        const cid = Object.keys(bp.cast || {}).find((k) => k.toLowerCase() === String(fx.castId || '').toLowerCase());
+        if (cid && fx.updates && typeof fx.updates === 'object') {
+          bp.cast[cid] = { ...bp.cast[cid], ...fx.updates };
+          sceneLog.push(`update_cast(${cid})`);
+        }
+      } else if (op === 'remove_actor') {
+        const ai = findActorById(scene, fx.castId);
+        if (ai >= 0) {
+          scene.actors.splice(ai, 1);
+          sceneLog.push(`remove_actor(${fx.castId})`);
+        }
+      } else if (op === 'add_actor' && fx.actor && typeof fx.actor === 'object') {
+        if ((scene.actors || []).length < 4) {
+          scene.actors.push({ ...fx.actor });
+          sceneLog.push(`add_actor(${fx.actor.castId || 'guest'})`);
+        }
+      } else if (op === 'remove_prop') {
+        const pi = findPropById(scene, fx.propId || fx.id);
+        if (pi >= 0) {
+          scene.props.splice(pi, 1);
+          sceneLog.push(`remove_prop(${fx.propId || fx.id})`);
+        }
+      } else if (op === 'add_prop' && fx.prop && typeof fx.prop === 'object') {
+        if ((scene.props || []).length < 8) {
+          scene.props.push({ ...fx.prop });
+          sceneLog.push(`add_prop(${fx.prop.id || 'prop'})`);
+        }
+      } else if (op === 'move_prop') {
+        const pi = findPropById(scene, fx.propId || fx.id);
+        if (pi >= 0) {
+          if (fx.x != null && Number.isFinite(Number(fx.x))) scene.props[pi].x = Number(fx.x);
+          if (fx.z != null && Number.isFinite(Number(fx.z))) scene.props[pi].z = Number(fx.z);
+          if (fx.surface) scene.props[pi].surface = String(fx.surface);
+          if (fx.scale != null && Number.isFinite(Number(fx.scale))) scene.props[pi].scale = Number(fx.scale);
+          sceneLog.push(`move_prop(${fx.propId || fx.id})`);
+        }
+      } else if (op === 'replace_prop') {
+        const pi = findPropById(scene, fx.propId || fx.id);
+        if (pi >= 0 && fx.newId) {
+          scene.props[pi].id = String(fx.newId);
+          sceneLog.push(`replace_prop(${fx.propId || fx.id}->${fx.newId})`);
+        }
+      } else if (op === 'ground_prop') {
+        const pi = findPropById(scene, fx.propId || fx.id);
+        if (pi >= 0) {
+          scene.props[pi].surface = 'ground';
+          sceneLog.push(`ground_prop(${fx.propId || fx.id})`);
+        } else {
+          for (const p of (scene.props || [])) p.surface = 'ground';
+          sceneLog.push('ground_prop(all)');
+        }
+      } else if (op === 'change_setting') {
+        if (fx.setting) scene.setting = String(fx.setting);
+        if (fx.mood) scene.mood = String(fx.mood);
+        scene.effects = { ...(scene.effects || {}) };
+        if (typeof fx.yogurtRipple === 'boolean') scene.effects.yogurtRipple = fx.yogurtRipple;
+        if (typeof fx.sunbeams === 'boolean') scene.effects.sunbeams = fx.sunbeams;
+        if (Array.isArray(fx.setDressing)) scene.setDressing = fx.setDressing.map(String);
+        sceneLog.push(`change_setting(${fx.setting || scene.setting})`);
+      }
+    }
+
+    // ALWAYS run deterministic defect-text auto-healer as well!
+    const healed = autoHealFromDefectText(scene, rep.defects || [], bp);
+    sceneLog.push(...healed);
+
+    if (sceneLog.length) {
+      fixedSet.add(si);
+      fixLog.push({ sceneIndex: si, score, applied: sceneLog });
+    }
+  }
+
+  const tidied = tidyAndSolveBlueprint(bp, opts);
+  return {
+    blueprint: tidied,
+    fixedSceneIndices: Array.from(fixedSet).sort((a, b) => a - b),
+    fixLog
+  };
+}
+
+/**
+ * Role 1 — Single Gemini call planning the ENTIRE stage blueprint (NO JSX coding!).
+ */
+async function planDirectorStageBlueprint({
+  topic = '',
+  fact = '',
+  timedScenes = [],
+  nicheId = 'chaos',
+  hostAccount = 'EPOCH',
+  lang = 'en',
+  apiKey = '',
+  apiKeys = null,
+  localLlm = null
+}) {
+  const isHistorical = world3dDirector.isHistoricalOrFolkTopic(`${topic} ${fact} ${timedScenes.map((s) => s.text || '').join(' ')}`);
+  const isTr = String(lang || 'en').toLowerCase() === 'tr';
+  const glbPrompt = glbRegistry.buildGlbCatalogPrompt();
+
+  const prompt = [
+    `You are the HEAD STAGE DIRECTOR for a stylized 1080x1920 3D animated short film.`,
+    `IMPORTANT ROLE: Tell the site WHERE each character and prop goes in every scene. Do NOT write code! The site handles all 3D drawing, grounding, collision separation, and portrait 9:16 camera framing automatically.`,
+    `TOPIC: "${topic}"`,
+    fact ? `FACT: "${fact}"` : '',
+    `LANGUAGE: ${isTr ? 'TURKISH' : 'ENGLISH'} | NICHE: ${nicheId} | HISTORICAL/FOLK: ${isHistorical ? 'YES (STRICT PERIOD LOCK!)' : 'NO'}`,
+    ``,
+    `AVAILABLE SETTINGS: lake_shore (recommended for lakeside/Akşehir/Nasreddin Hoca tales!), village_path_exterior_3d, cottage_fireplace_3d, historic_workshop_3d, ancient_arena_3d, great_wall_mountains_3d, forest_meadow_3d, dining_room_3d, cozy_living_room_3d, cafe_interior_3d, office_boardroom_3d, bedroom_night_3d, hospital_room_3d, science_lab_3d, space_cosmos_3d, football_stadium_3d, museum_gallery_3d, modern_studio_3d`,
+    `STORYKIT & COMMON PROPS: clay_yogurt_bowl, wooden_ladle, anatolian_cottage, tree_cluster, open_notebook, parchment_scroll, campfire, candle_stick, book_row, dining_table_set_3d, coffee_cup_steam, wooden_chair, briefcase_3d`,
+    glbPrompt ? `CC0 GLB PROPS: ${glbPrompt}` : '',
+    `SLOTS: center_back, center_mid, center_front, left_back, left_mid, left_front, right_back, right_mid, right_front, far_left, far_right, prop_front_center, prop_right_near, prop_left_near`,
+    `POSES: kneel_dig, stir_pot, explain, point_laugh, gasp_cover_mouth, facepalm, shrug_confused, point_up, cheer, thinking, inspect_artifact, neutral, sit, laugh_sit, wave, hold_phone, show_phone, place_on_table, hand_over`,
+    `OUTFITS: scholar_robe, vest, apron, dress, jacket, suit, hoodie, tshirt, lab_coat, tunic_armor, explorer_vest, chef, uniform, jersey`,
+    `HEADWEAR: none, turban, fez, headscarf, cap, beanie, iron_helmet, horned_helmet, crown, chef_hat`,
+    `FACIAL HAIR: none, full_beard, mustache, curled_mustache, goatee, stubble`,
+    `HELD ITEMS: none, ladle, cup, lantern, bag, hammer, trowel, sword, shield, phone`,
+    isHistorical ? `STRICT ERA LOCK: NEVER use smartphones, cash stacks, megaphones, skyscrapers, laptops, spotlights, or robe_cape (use scholar_robe!).` : '',
+    ``,
+    `SCENES (${timedScenes.length}):`,
+    ...timedScenes.map((s, i) => `  ${i}: "${s.text}"${s.visualHint ? ` [hint: ${s.visualHint}]` : ''}`),
+    ``,
+    `Return STRICT JSON ONLY:`,
+    `{`,
+    `  "era": "13th_century_anatolia | medieval_europe | modern_everyday",`,
+    `  "isHistorical": ${isHistorical},`,
+    `  "musicMood": "comedy_playful | mystery_history | science_wonder | warm_emotional | tense_drama | epic_reveal",`,
+    `  "forbiddenItems": [],`,
+    `  "cast": {`,
+    `    "HODJA": { "skinColor": "#F3CFB6", "outfit": "scholar_robe", "topColor": "#1E3A5F", "accentColor": "#10B981", "headwear": "turban", "headwearColor": "#F8FAFC", "facialHair": "full_beard", "hairColor": "#E5E7EB", "ageRole": "elder", "build": "stout" }`,
+    `  },`,
+    `  "scenes": [`,
+    `    {`,
+    `      "sceneIndex": 0,`,
+    `      "setting": "lake_shore",`,
+    `      "mood": "bright_day | golden | night | warm_indoor",`,
+    `      "effects": { "yogurtRipple": false, "sunbeams": false },`,
+    `      "camera": { "shot": "wide_group | medium_two | closeup_hero | heroic_low | macro_prop", "motion": "push_in | pull_out | pan_left | pan_right | static" },`,
+    `      "actors": [ { "castId": "HODJA", "slot": "center_mid", "facing": "front_right", "pose": "kneel_dig", "expression": "focused", "heldItem": "none", "talking": false } ],`,
+    `      "props": [ { "id": "clay_yogurt_bowl", "slot": "prop_right_near", "surface": "ground", "scale": 1.15, "fillLevel": 1.0, "showSpoon": true } ]`,
+    `    }`,
+    `  ]`,
+    `}`
+  ].filter(Boolean).join('\n');
+
+  const res = await coder.callStrongCoderModel({
+    parts: [{ text: prompt }],
+    jsonMode: true,
+    maxOutputTokens: 6144,
+    temperature: 0.30,
+    apiKey,
+    apiKeys,
+    localLlm
+  });
+  const parsed = JSON.parse(coder.stripCodeFences(res.text));
+  return { blueprint: parsed, model: res.model };
+}
+
+function writeDirectedRemotionProject({ projectDir, timeline, blueprint }) {
+  fs.mkdirSync(projectDir, { recursive: true });
+  fs.writeFileSync(path.join(projectDir, 'timeline.json'), JSON.stringify(timeline, null, 2), 'utf8');
+  fs.writeFileSync(path.join(projectDir, 'blueprint.json'), JSON.stringify(blueprint, null, 2), 'utf8');
+
+  const indexJs = `import React from 'react';
+import { Composition, registerRoot } from 'remotion';
+import { DirectedFilm3D } from '@world3d/DirectedFilm3D.jsx';
+
+export const Root = () => (
+  <Composition
+    id="DirectedFilm3D"
+    component={DirectedFilm3D}
+    durationInFrames={${Math.max(30, timeline.totalFrames || 150)}}
+    fps={${timeline.fps || 30}}
+    width={1080}
+    height={1920}
+    defaultProps={{ timeline: { fps: 30, totalFrames: 150, shots: [] }, blueprint: { scenes: [], cast: {} } }}
+  />
+);
+registerRoot(Root);
+`;
+  const entry = path.join(projectDir, 'index.js');
+  fs.writeFileSync(entry, indexJs, 'utf8');
+  return entry;
+}
+
+function makeDirectedWebpackOverride(currentConfig) {
+  const prevModules = (currentConfig.resolve && currentConfig.resolve.modules) || [];
+  const prevAlias = (currentConfig.resolve && currentConfig.resolve.alias) || {};
+  return {
+    ...currentConfig,
+    resolve: {
+      ...currentConfig.resolve,
+      modules: [NODE_MODULES_DIR, ...prevModules],
+      alias: {
+        ...prevAlias,
+        '@world3d': WORLD3D_COMPONENTS_DIR,
+        react: path.join(NODE_MODULES_DIR, 'react'),
+        'react-dom': path.join(NODE_MODULES_DIR, 'react-dom'),
+        three: path.join(NODE_MODULES_DIR, 'three'),
+        remotion: path.join(NODE_MODULES_DIR, 'remotion'),
+        '@react-three/fiber': path.join(NODE_MODULES_DIR, '@react-three', 'fiber'),
+        '@remotion/three': path.join(NODE_MODULES_DIR, '@remotion', 'three')
+      }
+    }
+  };
+}
+
+/**
+ * Full 3-Role Orchestrator:
+ *   1 Gemini call (Director plans blueprint)
+ *   + 0 API calls (Site tidies & solves layout/frustum + bundles ONCE)
+ *   + 1 Gemini Vision call per QA round (Director grades & returns concrete fixes[] -> Site applies & re-renders ONLY fixed scenes!)
+ */
+async function renderDirected3DFilm({
+  topic = '',
+  fact = '',
+  scenes = [],
+  targetAccount = 'EPOCH',
+  nicheId = 'chaos',
+  lang = 'en',
+  fps = 30,
+  jobDir,
+  outputVideoPath,
+  apiKey = '',
+  apiKeys = null,
+  directorApiKey = '',
+  directorApiKeys = null,
+  localLlm = null,
+  ffmpegBin = 'ffmpeg',
+  minQaScore = 9,
+  maxQaRounds = 4,
+  strictQaGate = true
+}) {
+  fs.mkdirSync(jobDir, { recursive: true });
+  const bundler = require('@remotion/bundler');
+  const renderer = require('@remotion/renderer');
+  const avail = remotionRenderer.checkRemotionAvailability();
+  const browserExecutable = avail.browserExecutable || undefined;
+
+  const mergedKeys = world3dDirector.mergeDirectorAndWriterKeys({ directorApiKey, directorApiKeys, apiKey, apiKeys });
+  const primaryKey = mergedKeys[0] || '';
+  const hostAccount = String(targetAccount || nicheId || 'EPOCH').trim().toUpperCase();
+  const effLang = String(lang || 'en').trim().toLowerCase() === 'tr' ? 'tr' : 'en';
+
+  // Stage 1: Exact timeline
+  let cursor = 0;
+  const shots = scenes.map((sc, i) => {
+    const text = String((sc && sc.text) || '').trim();
+    const visualHint = String((sc && (sc.visualHint || sc.visual_prompt || sc.image_prompt)) || '').trim();
+    const durSec = Number(sc && sc.durationSec) || Math.max(3.6, Math.min(7.0, text.split(/\s+/).length * 0.4 + 1.0));
+    const durationFrames = Math.max(18, Math.round(durSec * fps));
+    const startFrame = cursor;
+    cursor += durationFrames;
+    const words = Array.isArray(sc && sc.words) && sc.words.length ? sc.words : [];
+    return { index: i, id: `scene_${i}`, text, visualHint, startSec: Number((startFrame / fps).toFixed(3)), durationSec: Number(durSec.toFixed(3)), startFrame, durationFrames, words };
+  });
+  const timeline = { topic, fps, totalFrames: Math.max(30, cursor), shots };
+
+  // Stage 2 (Role 1): 1 single Gemini call for stage direction
+  console.log(`[directed-3d] Role 1 (Direktör): ${shots.length} sahne yerleşim planı hazırlanıyor (tek API çağrısı)...`);
+  let rawPlan;
+  let directorModel = 'local';
+  try {
+    const planned = await planDirectorStageBlueprint({
+      topic, fact, timedScenes: shots, nicheId, hostAccount, lang: effLang,
+      apiKey: primaryKey, apiKeys: mergedKeys, localLlm
+    });
+    rawPlan = planned.blueprint;
+    directorModel = planned.model;
+  } catch (err) {
+    const msg = String((err && err.message) || err);
+    if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) {
+      const qErr = new Error('Ücretsiz Gemini API kotası doldu (HTTP 429). Kısa bir süre bekleyip tekrar dene veya yeni ücretsiz anahtar ekle.');
+      qErr.code = 'API_QUOTA_EXHAUSTED';
+      throw qErr;
+    }
+    throw err;
+  }
+
+  // Stage 3 (Role 2): Deterministic tidy & layout solver + bundle ONCE!
+  let blueprint = tidyAndSolveBlueprint(rawPlan, { timedScenes: shots, topic, nicheId, hostAccount, lang: effLang });
+  const projectDir = path.join(jobDir, 'directed_3d');
+  const stillsDir = path.join(jobDir, 'directed_stills');
+  fs.mkdirSync(stillsDir, { recursive: true });
+
+  const entryPoint = writeDirectedRemotionProject({ projectDir, timeline, blueprint });
+  console.log(`[directed-3d] Role 2 (Sitem): Yerleşim/zemin/kamera çözüldü → tek seferlik bundle derleniyor...`);
+  const serveUrl = await bundler.bundle({
+    entryPoint,
+    webpackOverride: makeDirectedWebpackOverride,
+    onProgress: () => {}
+  });
+
+  let chosenGl = 'angle';
+  let comp;
+  try {
+    comp = await renderer.selectComposition({ serveUrl, id: 'DirectedFilm3D', inputProps: { timeline, blueprint }, browserExecutable, chromiumOptions: { gl: 'angle' }, timeoutInMilliseconds: 120000 });
+    chosenGl = 'angle';
+  } catch {
+    comp = await renderer.selectComposition({ serveUrl, id: 'DirectedFilm3D', inputProps: { timeline, blueprint }, browserExecutable, chromiumOptions: { gl: 'swiftshader' }, timeoutInMilliseconds: 120000 });
+    chosenGl = 'swiftshader';
+  }
+  comp = { ...comp, props: { timeline, blueprint }, durationInFrames: timeline.totalFrames, fps, width: 1080, height: 1920 };
+
+  // Stage 4 (Role 3): Vision QA inspect → concrete fixes[] + autoHeal → re-render ONLY fixed scenes (NO re-bundle!)
+  const lockedScenes = new Set();
+  const qaHistory = [];
+  let lastOverall = 0;
+  let allPassed = false;
+  let toRender = shots.map((s) => s.index);
+
+  for (let r = 1; r <= Math.max(1, maxQaRounds); r++) {
+    console.log(`[directed-3d] Role 3 (Tur ${r}/${maxQaRounds}): ${toRender.length} sahne karesi render ediliyor (kilitli=${lockedScenes.size}/${shots.length})...`);
+    const currentProps = { timeline, blueprint };
+    comp = { ...comp, props: currentProps };
+
+    for (const sIdx of toRender) {
+      const sh = shots[sIdx];
+      const midFrame = Math.min(timeline.totalFrames - 1, sh.startFrame + Math.round(sh.durationFrames * 0.5));
+      await renderer.renderStill({
+        composition: comp,
+        serveUrl,
+        output: path.join(stillsDir, `scene_${sIdx}.png`),
+        frame: midFrame,
+        inputProps: currentProps,
+        browserExecutable,
+        chromiumOptions: { gl: chosenGl },
+        timeoutInMilliseconds: 120000
+      });
+    }
+
+    const parts = [{
+      text: [
+        `You are the HEAD DIRECTOR inspecting ${shots.length} 1080x1920 stylized 3D stills (Round ${r}).`,
+        `TOPIC: "${topic}" | ERA: ${blueprint.era}`,
+        `STYLE CALIBRATION: The target visual style is intentionally stylized low-poly / Roblox-Toy 3D animation (NOT photorealistic Unreal Engine!). If a scene has zero edge-cropping, zero overlapping/clipping, zero floating props, period-accurate costumes/props, clear storytelling matching narration, and pleasant framing, you MUST score it 9/10 or 10/10!`,
+        `When scoring < ${minQaScore}, return concrete executable fixes[] so the site immediately repairs the scene:`,
+        `Available ops: { "op": "pull_camera_back", "amount": 1.0 } | { "op": "push_camera_in", "amount": 0.5 } | { "op": "change_camera_shot", "shot": "wide_group|medium_two|closeup_hero|heroic_low", "motion": "push_in|pull_out|pan_left|pan_right|static" } | { "op": "move_actor", "castId": "...", "slot": "...", "x": 0, "z": 0, "rotationY": 0 } | { "op": "spread_actors", "minGap": 1.08 } | { "op": "set_actor_pose", "castId": "...", "pose": "...", "expression": "...", "heldItem": "none|ladle|..." } | { "op": "update_cast", "castId": "...", "updates": { "outfit": "scholar_robe" } } | { "op": "remove_prop", "propId": "..." } | { "op": "ground_prop", "propId": "..." } | { "op": "change_setting", "setting": "lake_shore", "mood": "bright_day|golden", "yogurtRipple": true }`,
+        ...shots.map((s) => `Scene ${s.index}: "${s.text}"`),
+        `Return STRICT JSON: { "overall_score": 1-10, "approved": true|false, "summary": "...", "scenes": [ { "sceneIndex": 0, "score": 1-10, "defects": ["..."], "fixes": [] } ] }`
+      ].join('\n')
+    }];
+    for (const sh of shots) {
+      const p = path.join(stillsDir, `scene_${sh.index}.png`);
+      if (fs.existsSync(p)) parts.push({ inlineData: { mimeType: 'image/png', data: fs.readFileSync(p).toString('base64') } });
+    }
+
+    let qaRes;
+    try {
+      qaRes = await coder.callStrongCoderModel({
+        parts, jsonMode: true, maxOutputTokens: 4096, temperature: 0.15,
+        apiKey: primaryKey, apiKeys: mergedKeys, localLlm
+      });
+    } catch (err) {
+      const msg = String((err && err.message) || err);
+      if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) {
+        const qErr = new Error('Ücretsiz Gemini API kotası doldu (HTTP 429). Kısa bir süre bekleyip tekrar dene veya yeni ücretsiz anahtar ekle.');
+        qErr.code = 'API_QUOTA_EXHAUSTED';
+        throw qErr;
+      }
+      throw err;
+    }
+
+    const verdict = JSON.parse(coder.stripCodeFences(qaRes.text));
+    const scenesReport = Array.isArray(verdict.scenes) ? verdict.scenes : [];
+    const scores = scenesReport.map((x) => Number(x && x.score) || 0).filter((n) => n > 0);
+    lastOverall = Number(verdict.overall_score) || (scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0);
+
+    for (const sr of scenesReport) {
+      const si = Number(sr.sceneIndex);
+      if (Number.isInteger(si) && si >= 0 && si < shots.length && (Number(sr.score) || 0) >= minQaScore) {
+        lockedScenes.add(si);
+      }
+    }
+
+    if (lockedScenes.size === shots.length && lastOverall >= minQaScore) {
+      qaHistory.push({ round: r, model: qaRes.model, overallScore: lastOverall, summary: verdict.summary || '', scenes: scenesReport, appliedFixes: [] });
+      allPassed = true;
+      break;
+    }
+    if (r >= maxQaRounds) {
+      qaHistory.push({ round: r, model: qaRes.model, overallScore: lastOverall, summary: verdict.summary || '', scenes: scenesReport, appliedFixes: [] });
+      break;
+    }
+
+    const corrected = applyDirectorCorrections(blueprint, verdict, { minQaScore, timedScenes: shots, topic, nicheId, hostAccount, lang: effLang });
+    blueprint = corrected.blueprint;
+    fs.writeFileSync(path.join(projectDir, 'blueprint.json'), JSON.stringify(blueprint, null, 2), 'utf8');
+    qaHistory.push({ round: r, model: qaRes.model, overallScore: lastOverall, summary: verdict.summary || '', scenes: scenesReport, appliedFixes: corrected.fixLog });
+
+    toRender = corrected.fixedSceneIndices.filter((i) => !lockedScenes.has(i));
+    if (!toRender.length) {
+      toRender = shots.map((s) => s.index).filter((i) => !lockedScenes.has(i));
+    }
+    console.log(`[directed-3d] Tur ${r} (${lastOverall}/10): ${corrected.fixLog.length} sahne düzeltildi → tekrar render: [${toRender.join(', ')}]`);
+  }
+
+  const qaReportPath = path.join(jobDir, 'directed_qa_report.json');
+  fs.writeFileSync(qaReportPath, JSON.stringify({
+    topic, lang: effLang, era: blueprint.era, minQaScore, qaScore: lastOverall, qaApproved: allPassed,
+    lockedCount: lockedScenes.size, totalScenes: shots.length, history: qaHistory
+  }, null, 2), 'utf8');
+
+  if (strictQaGate && !allPassed) {
+    try { if (outputVideoPath && fs.existsSync(outputVideoPath)) fs.unlinkSync(outputVideoPath); } catch {}
+    const err = new Error(`Süper Direktör kalite kapısı geçilmedi (${lastOverall}/10 < ${minQaScore}/10). Video çıktıya verilmedi.`);
+    err.code = 'DIRECTOR_QA_REJECTED';
+    err.qaScore = lastOverall;
+    err.minQaScore = minQaScore;
+    err.qaReportPath = qaReportPath;
+    throw err;
+  }
+
+  // Stage 5: Full 1080x1920 @ 30fps MP4 Encode + Stereo Cinema Soundtrack
+  const finalProps = { timeline, blueprint };
+  comp = { ...comp, props: finalProps };
+  const framesDir = path.join(jobDir, 'directed_frames');
+  fs.rmSync(framesDir, { recursive: true, force: true });
+  fs.mkdirSync(framesDir, { recursive: true });
+  await renderer.renderFrames({
+    composition: comp, serveUrl, outputDir: framesDir, imageFormat: 'jpeg', jpegQuality: 92,
+    inputProps: finalProps, browserExecutable, chromiumOptions: { gl: chosenGl }, concurrency: 2, timeoutInMilliseconds: 600000
+  });
+  const firstFile = fs.readdirSync(framesDir).filter((f) => f.endsWith('.jpeg')).sort()[0] || 'element-000.jpeg';
+  const digits = (firstFile.match(/\d+/) || ['000'])[0].length;
+  const pat = /^element-/.test(firstFile) ? `element-%0${digits}d.jpeg` : `%0${digits}d.jpeg`;
+  const ffBin = getFfmpegExe(ffmpegBin);
+  cp.execFileSync(ffBin, ['-y', '-framerate', String(fps), '-i', path.join(framesDir, pat), '-c:v', 'libx264', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', outputVideoPath], { stdio: 'pipe' });
+  fs.rmSync(framesDir, { recursive: true, force: true });
+
+  let cinemaScorePath = '';
+  try {
+    const scoreOut = path.join(jobDir, 'cinema_score.wav');
+    const scoreRes = cinemaScoreEngine.renderCinemaScoreWav({
+      timedScenes: shots.map((s) => ({ startSec: s.startSec, words: s.words })),
+      totalDurationSec: timeline.totalFrames / fps,
+      musicMood: blueprint.musicMood || 'comedy_playful',
+      sfxEvents: [],
+      outWavPath: scoreOut,
+      hasVoice: true
+    });
+    if (scoreRes && scoreRes.ok && fs.existsSync(scoreOut)) cinemaScorePath = scoreOut;
+  } catch {}
+
+  return {
+    outputVideoPath,
+    cinemaScorePath,
+    musicMood: blueprint.musicMood || '',
+    directorModel: `directed3d:${directorModel}`,
+    totalFrames: timeline.totalFrames,
+    durationSec: Number((timeline.totalFrames / fps).toFixed(2)),
+    qaScore: lastOverall,
+    qaApproved: allPassed,
+    qaReportPath
+  };
+}
+
+module.exports = {
+  SLOT_COORDS,
+  STORYKIT_PROP_IDS,
+  MODERN_FORBIDDEN_PROPS,
+  planDirectorStageBlueprint,
+  tidyAndSolveBlueprint,
+  applyDirectorCorrections,
+  autoHealFromDefectText,
+  writeDirectedRemotionProject,
+  makeDirectedWebpackOverride,
+  renderDirected3DFilm
+};

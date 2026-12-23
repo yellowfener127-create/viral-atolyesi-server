@@ -1,0 +1,344 @@
+import React, { useMemo } from 'react';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { ThreeCanvas } from '@remotion/three';
+import { useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { SocketRegistryProvider, GroundedGroup3D } from './AnchorSocket3D.jsx';
+import { StylizedCharacter3D } from './StylizedCharacter3D.jsx';
+import { HeroProp3D } from './Props3DLibrary.jsx';
+import { World3DEnvironment } from './Worlds3DLibrary.jsx';
+import { SetDressing3D } from './SetDressing3D.jsx';
+import { GlbAsset3D } from './GlbAsset3D.jsx';
+import {
+  LakeShoreBackdrop3D,
+  ClayYogurtBowl3D,
+  WoodenLadle3D,
+  AnatolianCottage3D,
+  TreeCluster3D,
+  OpenNotebook3D,
+  ParchmentScroll3D,
+  Campfire3D,
+  CandleStick3D,
+  BookRow3D,
+  DustMotes3D
+} from './StoryKit3D.jsx';
+
+function easeInOutCubic(t) {
+  const x = Math.max(0, Math.min(1, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function lerp3(a, b, u) {
+  return [
+    a[0] + (b[0] - a[0]) * u,
+    a[1] + (b[1] - a[1]) * u,
+    a[2] + (b[2] - a[2]) * u
+  ];
+}
+
+const CameraRig = ({ camSpec, localTime, shotDur }) => {
+  const { camera } = useThree();
+  const fallback = { startPos: [0, 1.9, 5.4], endPos: [0, 1.8, 4.9], startLook: [0, 1.15, 0], endLook: [0, 1.15, 0], fov: 50 };
+  const spec = camSpec || fallback;
+  const u = easeInOutCubic(localTime / Math.max(0.5, shotDur));
+  const sp = Array.isArray(spec.startPos) && spec.startPos.length >= 3 ? spec.startPos : fallback.startPos;
+  const ep = Array.isArray(spec.endPos) && spec.endPos.length >= 3 ? spec.endPos : sp;
+  const sl = Array.isArray(spec.startLook) && spec.startLook.length >= 3 ? spec.startLook : fallback.startLook;
+  const el = Array.isArray(spec.endLook) && spec.endLook.length >= 3 ? spec.endLook : sl;
+  const p = lerp3(sp, ep, u);
+  const l = lerp3(sl, el, u);
+  const fov = Math.max(36, Math.min(62, Number(spec.fov) || 50));
+
+  camera.position.set(
+    p[0] + Math.sin(localTime * 0.75) * 0.025,
+    p[1] + Math.cos(localTime * 0.62) * 0.015,
+    p[2]
+  );
+  if (Math.abs(camera.fov - fov) > 0.05) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+  camera.lookAt(l[0], l[1], l[2]);
+  return null;
+};
+
+const DirectedPropItem = ({ prop, customBlueprints = {}, localTime = 0, localFrame = 0, fps = 30, durFrames = 90, idx = 0 }) => {
+  if (!prop || typeof prop !== 'object') return null;
+  const id = String(prop.id || '').trim();
+  const px = Number(prop.x != null ? prop.x : (Array.isArray(prop.position) ? prop.position[0] : 0)) || 0;
+  const pz = Number(prop.z != null ? prop.z : (Array.isArray(prop.position) ? prop.position[2] : 0.2)) || 0;
+  const surfaceY = prop.surface === 'table' || prop.surface === 'tabletop'
+    ? (Number(prop.surfaceY) || 0.85)
+    : (prop.surface === 'floating' ? (Number(prop.y) || 1.65) : 0);
+  const sc = Math.max(0.25, Math.min(2.6, Number(prop.scale) || 1.0));
+  const rotY = Number(prop.rotationY) || 0;
+  const customSpec = prop.customKey
+    ? (customBlueprints[prop.customKey] || null)
+    : (prop.customSpec || null);
+
+  if (prop.glbFile) {
+    return (
+      <GroundedGroup3D position={[px, 0, pz]} surfaceY={surfaceY}>
+        <GlbAsset3D url={prop.glbFile} targetHeight={Number(prop.targetHeight) || 0.8} rotationY={rotY} />
+      </GroundedGroup3D>
+    );
+  }
+
+  let body = null;
+  switch (id) {
+    case 'clay_yogurt_bowl':
+    case 'yogurt_bowl_3d':
+      body = <ClayYogurtBowl3D scale={sc} fillLevel={prop.fillLevel != null ? Number(prop.fillLevel) : 0.9} showSpoon={prop.showSpoon !== false} />;
+      break;
+    case 'wooden_ladle':
+    case 'ladle_3d':
+      body = <WoodenLadle3D scale={sc} rotation={Array.isArray(prop.rotation) ? prop.rotation : [0, 0, 0]} yogurtTip={prop.yogurtTip !== false} />;
+      break;
+    case 'anatolian_cottage':
+      body = <AnatolianCottage3D scale={sc} rotationY={rotY} />;
+      break;
+    case 'tree_cluster':
+      body = <TreeCluster3D scale={sc} variant={prop.variant || 'broadleaf'} />;
+      break;
+    case 'open_notebook':
+      body = <OpenNotebook3D scale={sc} redLineGlow={Boolean(prop.redLineGlow)} />;
+      break;
+    case 'parchment_scroll':
+      body = <ParchmentScroll3D scale={sc} chewedEdge={Boolean(prop.chewedEdge)} withInkLine={Boolean(prop.withInkLine)} />;
+      break;
+    case 'campfire':
+      body = <Campfire3D scale={sc} localTime={localTime} />;
+      break;
+    case 'candle_stick':
+      body = <CandleStick3D scale={sc} localTime={localTime} />;
+      break;
+    case 'book_row':
+      body = <BookRow3D width={Number(prop.width) || 2.2} seed={idx + 1} />;
+      break;
+    default:
+      body = (
+        <HeroProp3D
+          propId={id || 'clay_pot'}
+          customSpec={customSpec}
+          position={[0, 0, 0]}
+          placement={prop.surface === 'floating' ? 'floating' : 'ground'}
+          rotationY={rotY}
+          scale={sc}
+          label={prop.label || ''}
+          subtitle={prop.subtitle || ''}
+          frame={localFrame}
+          fps={fps}
+          durationFrames={durFrames}
+        />
+      );
+      break;
+  }
+
+  return (
+    <GroundedGroup3D position={[px, 0, pz]} surfaceY={surfaceY}>
+      {body}
+    </GroundedGroup3D>
+  );
+};
+
+const KaraokeCaptions = ({ shot, localTime, lang = 'en' }) => {
+  const words = useMemo(() => (shot && Array.isArray(shot.words) ? shot.words : []), [shot]);
+  const chunks = useMemo(() => {
+    const out = [];
+    for (let i = 0; i < words.length; i += 3) {
+      const group = words.slice(i, i + 3);
+      out.push({ words: group, start: Number(group[0].start) || 0, end: Number(group[group.length - 1].end) || 0 });
+    }
+    return out;
+  }, [words]);
+
+  if (!chunks.length) return null;
+  const active = chunks.find((c, idx) => {
+    const nextStart = chunks[idx + 1] ? chunks[idx + 1].start : c.end + 0.65;
+    return localTime >= c.start - 0.1 && localTime < nextStart - 0.02;
+  }) || null;
+  if (!active) return null;
+
+  const locale = String(lang || 'en').toLowerCase() === 'tr' ? 'tr-TR' : 'en-US';
+  return (
+    <div style={{
+      position: 'absolute',
+      left: 64,
+      right: 64,
+      bottom: 200,
+      display: 'flex',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: '12px 24px',
+      pointerEvents: 'none',
+      zIndex: 20
+    }}>
+      {active.words.map((w, i) => {
+        const cur = localTime >= ((Number(w.start) || 0) - 0.05) && localTime <= ((Number(w.end) || 0) + 0.10);
+        return (
+          <span key={i} style={{
+            display: 'inline-block',
+            fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
+            fontSize: 64,
+            fontWeight: 900,
+            lineHeight: 1.08,
+            color: cur ? '#FACC15' : '#FFFFFF',
+            transform: cur ? 'scale(1.08)' : 'scale(1)',
+            textShadow: '0 6px 24px rgba(0,0,0,0.88), 0 0 4px rgba(0,0,0,0.95)',
+            WebkitTextStroke: '3px rgba(10,12,18,0.88)'
+          }}>
+            {String(w.word || '').toLocaleUpperCase(locale)}
+          </span>
+        );
+      })}
+    </div>
+  );
+};
+
+export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
+  const frame = useCurrentFrame();
+  const { width, height, fps } = useVideoConfig();
+  const shots = Array.isArray(timeline.shots) ? timeline.shots : [];
+  const activeShot = shots.find((s) => frame >= s.startFrame && frame < s.startFrame + s.durationFrames)
+    || shots[shots.length - 1]
+    || { index: 0, startFrame: 0, durationFrames: 120, durationSec: 4, words: [] };
+
+  const localFrame = Math.max(0, frame - (Number(activeShot.startFrame) || 0));
+  const localTime = localFrame / Math.max(1, fps);
+  const durFrames = Math.max(15, Number(activeShot.durationFrames) || 90);
+  const shotDur = Math.max(0.5, Number(activeShot.durationSec) || durFrames / Math.max(1, fps));
+
+  const bpScenes = Array.isArray(blueprint.scenes) ? blueprint.scenes : [];
+  const scene = bpScenes.find((s) => Number(s.sceneIndex) === Number(activeShot.index))
+    || bpScenes[activeShot.index]
+    || { sceneIndex: activeShot.index, setting: 'lake_shore', mood: 'bright_day', actors: [], props: [], effects: {}, camera: null };
+
+  const castMap = (blueprint.cast && typeof blueprint.cast === 'object') ? blueprint.cast : {};
+  const customBlueprints = (blueprint.customBlueprints && typeof blueprint.customBlueprints === 'object') ? blueprint.customBlueprints : {};
+  const effects = (scene.effects && typeof scene.effects === 'object') ? scene.effects : {};
+
+  const words = Array.isArray(activeShot.words) ? activeShot.words : [];
+  const isSpeakingNow = words.length === 0 || words.some((w) => localTime >= ((Number(w.start) || 0) - 0.04) && localTime <= ((Number(w.end) || 0) + 0.06));
+
+  const isLakeShore = scene.setting === 'lake_shore' || (scene.customEnv && scene.customEnv.architecture === 'lake_shore_3d');
+  const fadeIn = Math.min(1, localFrame / 5);
+  const remFrames = Math.max(0, durFrames - localFrame);
+  const fadeOut = activeShot.index < shots.length - 1 ? Math.min(1, remFrames / 5) : 1;
+  const blackFade = 1 - Math.min(fadeIn, fadeOut);
+  const bgHex = isLakeShore
+    ? (scene.mood === 'golden' || scene.mood === 'sunset' ? '#FCD34D' : (scene.mood === 'night' ? '#0F172A' : '#7DD3FC'))
+    : '#0B1120';
+
+  return (
+    <AbsoluteFill style={{ backgroundColor: bgHex, overflow: 'hidden' }}>
+      <ThreeCanvas
+        width={width}
+        height={height}
+        shadows
+        dpr={1}
+        camera={{ fov: 50, near: 0.1, far: 80, position: [0, 1.9, 5.6] }}
+        gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
+      >
+        <CameraRig camSpec={scene.camera} localTime={localTime} shotDur={shotDur} />
+        <SocketRegistryProvider>
+          <group>
+            {isLakeShore ? (
+              <group>
+                <LakeShoreBackdrop3D
+                  localTime={localTime}
+                  mood={scene.mood || 'bright_day'}
+                  yogurtRipple={Boolean(effects.yogurtRipple)}
+                  ripplePos={Array.isArray(effects.ripplePos) ? effects.ripplePos : [0, 0.015, -2.15]}
+                />
+                {effects.sunbeams ? (
+                  <group>
+                    {[-0.42, 0, 0.42].map((ang, bi) => (
+                      <mesh key={`sb-${bi}`} position={[0, 3.1, -1.6]} rotation={[0, 0, ang]}>
+                        <planeGeometry args={[0.75, 8.2]} />
+                        <meshBasicMaterial color="#FEF08A" transparent opacity={0.11} depthWrite={false} />
+                      </mesh>
+                    ))}
+                  </group>
+                ) : null}
+              </group>
+            ) : (
+              <group>
+                <World3DEnvironment
+                  worldId={scene.setting || 'custom_stage_3d'}
+                  customEnv={scene.customEnv || null}
+                  skyMood={scene.mood || null}
+                  vfx={effects.vfx || 'floating_dust'}
+                  boardSpec={scene.board || null}
+                  frame={localFrame}
+                  fps={fps}
+                />
+                <SetDressing3D
+                  modules={Array.isArray(scene.setDressing) ? scene.setDressing : []}
+                  skyMood={scene.mood || null}
+                  seed={(Number(activeShot.index) || 0) + 1}
+                  customBlueprints={customBlueprints}
+                  bgCustomKeys={Array.isArray(scene.bgCustomKeys) ? scene.bgCustomKeys : []}
+                  frame={localFrame}
+                  fps={fps}
+                />
+                {effects.dustMotes ? <DustMotes3D count={18} localTime={localTime} /> : null}
+              </group>
+            )}
+
+            {(Array.isArray(scene.actors) ? scene.actors : []).slice(0, 4).map((act, idx) => {
+              const baseChar = castMap[act.castId] || null;
+              const resolvedChar = baseChar && act.character
+                ? { ...baseChar, ...act.character }
+                : (baseChar || act.character || {});
+              const ax = Number(act.x != null ? act.x : (Array.isArray(act.position) ? act.position[0] : 0)) || 0;
+              const az = Number(act.z != null ? act.z : (Array.isArray(act.position) ? act.position[2] : 0)) || 0;
+              return (
+                <GroundedGroup3D key={`act-${idx}-${act.castId || 'x'}`} position={[ax, 0, az]} surfaceY={0}>
+                  <StylizedCharacter3D
+                    isHost={false}
+                    character={resolvedChar}
+                    pose={act.pose || 'neutral'}
+                    expression={act.expression || 'neutral'}
+                    heldItem={act.heldItem || 'none'}
+                    talking={Boolean(act.talking) && isSpeakingNow}
+                    walk={Boolean(act.walk)}
+                    frame={localFrame}
+                    fps={fps}
+                    durationFrames={durFrames}
+                    rotationY={Number(act.rotationY) || 0}
+                    scale={Number(act.scale) || 1.0}
+                  />
+                </GroundedGroup3D>
+              );
+            })}
+
+            {(Array.isArray(scene.props) ? scene.props : []).slice(0, 8).map((prop, idx) => (
+              <DirectedPropItem
+                key={`pr-${idx}-${prop.id || 'x'}`}
+                prop={prop}
+                customBlueprints={customBlueprints}
+                localTime={localTime}
+                localFrame={localFrame}
+                fps={fps}
+                durFrames={durFrames}
+                idx={idx}
+              />
+            ))}
+          </group>
+        </SocketRegistryProvider>
+      </ThreeCanvas>
+
+      <div style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        background: 'linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 70%, rgba(0,0,0,0.40) 100%)',
+        zIndex: 10
+      }} />
+      <KaraokeCaptions shot={activeShot} localTime={localTime} lang={blueprint.lang || 'en'} />
+      {blackFade > 0.01 ? (
+        <div style={{ position: 'absolute', inset: 0, backgroundColor: '#05070D', opacity: blackFade * 0.55, pointerEvents: 'none', zIndex: 30 }} />
+      ) : null}
+    </AbsoluteFill>
+  );
+};
