@@ -100,16 +100,25 @@ export const StylizedCharacter3D = ({
   const FACIAL_ALIASES = { handlebar_mustache: 'curled_mustache', thick_mustache: 'curled_mustache', beard: 'full_beard', white_beard: 'full_beard' };
   const HEADWEAR_ALIASES = { simple_cap: 'cap', peasant_cap: 'cap', turban_white: 'turban' };
   const POSE_ALIASES = {
-    kneeling: 'kneel_dig', kneel: 'kneel_dig',
+    kneeling: 'kneel_dig', kneel: 'kneel_dig', kneeling_by_water: 'kneel_dig',
     idle: 'neutral', standing: 'neutral', stand: 'neutral',
-    curious: 'thinking',
-    active: 'stir_pot', stirring: 'stir_pot', stir: 'stir_pot',
-    laughing: 'point_laugh', laugh: 'point_laugh',
+    curious: 'thinking', stroking_beard: 'thinking',
+    active: 'stir_pot', stirring: 'stir_pot', stir: 'stir_pot', pouring: 'stir_pot',
+    laughing: 'point_laugh', laugh: 'point_laugh', rolling_on_floor: 'laugh_sit',
     shrugging: 'shrug_confused', shrug: 'shrug_confused',
-    cheering: 'cheer',
-    pointing: 'point_target',
+    cheering: 'cheer', triumph: 'cheer',
+    pointing: 'point_target', pointing_up: 'point_up',
     explaining: 'explain',
-    shocked: 'shock'
+    shocked: 'shock',
+    hands_on_head: 'facepalm',
+    shouting: 'argue_gesture',
+    holding_item: 'hold_object'
+  };
+  const EXPRESSION_ALIASES = {
+    smiling: 'happy', smile: 'happy', joy: 'happy', joyful: 'happy', cheerful: 'happy',
+    wise: 'curious', thoughtful: 'curious', focused: 'curious',
+    surprised: 'shocked', shocked: 'shocked',
+    confused: 'worried', sad: 'worried'
   };
   const normOutfit = OUTFIT_ALIASES[String(mergedSpec.outfit || '').toLowerCase()] || mergedSpec.outfit;
   const normFacial = FACIAL_ALIASES[String(mergedSpec.facialHair || '').toLowerCase()] || mergedSpec.facialHair;
@@ -196,7 +205,8 @@ export const StylizedCharacter3D = ({
   const rawPrevPose = (prevBeat && prevBeat.pose) ? String(prevBeat.pose) : normalizedPose;
   const effPose = POSE_ALIASES[String(rawEffPose || '').toLowerCase()] || rawEffPose;
   const prevPose = POSE_ALIASES[String(rawPrevPose || '').toLowerCase()] || rawPrevPose;
-  const effExpression = (activeBeat && activeBeat.expression) ? String(activeBeat.expression) : expression;
+  const rawEffExpr = (activeBeat && activeBeat.expression) ? String(activeBeat.expression) : expression;
+  const effExpression = EXPRESSION_ALIASES[String(rawEffExpr || '').toLowerCase()] || rawEffExpr;
   const effHeldProp = (activeBeat && activeBeat.heldItem != null) ? String(activeBeat.heldItem) : heldItem;
   const effPhoneText = (activeBeat && activeBeat.phoneText != null && activeBeat.phoneText !== '') ? String(activeBeat.phoneText) : phoneText;
   const effPhoneTheme = (activeBeat && activeBeat.phoneTheme) ? String(activeBeat.phoneTheme) : phoneTheme;

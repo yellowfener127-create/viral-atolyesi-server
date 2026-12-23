@@ -115,6 +115,21 @@ function unwrapJsonObject(val) {
   return (val && typeof val === 'object') ? val : {};
 }
 
+function normalizeActorRotationY(val, facing = '') {
+  const n = Number(val);
+  if (!Number.isFinite(n)) {
+    return (facing && FACING_PRESETS[String(facing).toLowerCase()] != null)
+      ? FACING_PRESETS[String(facing).toLowerCase()]
+      : 0;
+  }
+  // Gemini frequently outputs degrees (45, 90, 180, 220) instead of radians!
+  let rad = Math.abs(n) > 6.5 ? (n * Math.PI) / 180 : n;
+  while (rad > Math.PI) rad -= Math.PI * 2;
+  while (rad < -Math.PI) rad += Math.PI * 2;
+  const allowBack = String(facing || '').toLowerCase() === 'back';
+  return allowBack ? clamp(rad, -3.14, 3.14) : clamp(rad, -1.15, 1.15);
+}
+
 function getFfmpegExe(ffmpegBin = 'ffmpeg') {
   if (ffmpegBin && ffmpegBin !== 'ffmpeg' && fs.existsSync(ffmpegBin)) return ffmpegBin;
   try {
@@ -172,14 +187,14 @@ function solveActorLayout(actors = [], isLake = false) {
   const list = (Array.isArray(actors) ? actors : []).slice(0, 4).map((a, idx) => {
     const { x, z } = resolveActorCoords(a);
     const minZ = isLake ? -0.62 : -0.65;
-    let rotY = 0;
-    if (a.rotationY != null && Number.isFinite(Number(a.rotationY))) rotY = Number(a.rotationY);
-    else if (a.facing && FACING_PRESETS[String(a.facing).toLowerCase()] != null) rotY = FACING_PRESETS[String(a.facing).toLowerCase()];
+    const rotY = (a.rotationY != null && Number.isFinite(Number(a.rotationY)))
+      ? normalizeActorRotationY(a.rotationY, a.facing)
+      : normalizeActorRotationY(undefined, a.facing);
     return {
       ...a,
       x: clamp(x, -1.22, 1.22),
       z: clamp(z, minZ, 0.72),
-      rotationY: clamp(rotY, -3.14, 3.14),
+      rotationY: rotY,
       _origIdx: idx
     };
   });
@@ -370,6 +385,12 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     }
     if (spec.headwear === 'headscarf' && (!spec.headwearColor || /^#f8fafc$|^#ffffff$/i.test(spec.headwearColor))) {
       spec.headwearColor = '#BE123C';
+    }
+    if (!spec.species || spec.species === 'human') {
+      const sk = String(spec.skinColor || '').toUpperCase();
+      if (/^#(EAB308|FACC15|FDE047|F59E0B|3B82F6|8B5CF6|EF4444)$/i.test(sk)) {
+        spec.skinColor = '#EDBE9B';
+      }
     }
     cast[cid] = spec;
   }
@@ -602,10 +623,16 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
       } else if (op === 'move_actor') {
         let ai = findActorById(scene, fx.castId);
         if (ai < 0 && fx.castId && (scene.actors || []).length < 4) {
-          const castKey = Object.keys(bp.cast || {}).find((k) => k.toLowerCase().includes(String(fx.castId).toLowerCase()) || String(fx.castId).toLowerCase().includes(k.toLowerCase())) || fx.castId;
-          scene.actors = Array.isArray(scene.actors) ? scene.actors : [];
-          scene.actors.push({ castId: castKey, x: 0, z: 0.15, pose: 'neutral', expression: 'neutral', heldItem: 'none' });
-          ai = scene.actors.length - 1;
+          const lowCid = String(fx.castId).toLowerCase();
+          const castKey = Object.keys(bp.cast || {}).find((k) => {
+            const lk = k.toLowerCase();
+            return lk === lowCid || lk.includes(lowCid) || lowCid.includes(lk);
+          });
+          if (castKey) {
+            scene.actors = Array.isArray(scene.actors) ? scene.actors : [];
+            scene.actors.push({ castId: castKey, x: 0, z: 0.15, pose: 'neutral', expression: 'neutral', heldItem: 'none' });
+            ai = scene.actors.length - 1;
+          }
         }
         if (ai >= 0) {
           if (fx.slot && SLOT_COORDS[String(fx.slot).toLowerCase()]) {
@@ -615,7 +642,7 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
           }
           if (fx.x != null && Number.isFinite(Number(fx.x))) scene.actors[ai].x = Number(fx.x);
           if (fx.z != null && Number.isFinite(Number(fx.z))) scene.actors[ai].z = Number(fx.z);
-          if (fx.rotationY != null && Number.isFinite(Number(fx.rotationY))) scene.actors[ai].rotationY = Number(fx.rotationY);
+          if (fx.rotationY != null && Number.isFinite(Number(fx.rotationY))) scene.actors[ai].rotationY = normalizeActorRotationY(fx.rotationY);
           sceneLog.push(`move_actor(${fx.castId})`);
         }
       } else if (op === 'spread_actors') {
@@ -635,17 +662,26 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
       } else if (op === 'set_actor_pose') {
         let ai = findActorById(scene, fx.castId);
         if (ai < 0 && fx.castId && (scene.actors || []).length < 4) {
-          const castKey = Object.keys(bp.cast || {}).find((k) => k.toLowerCase().includes(String(fx.castId).toLowerCase()) || String(fx.castId).toLowerCase().includes(k.toLowerCase())) || fx.castId;
-          scene.actors = Array.isArray(scene.actors) ? scene.actors : [];
-          scene.actors.push({ castId: castKey, x: 0, z: 0.15, pose: 'neutral', expression: 'neutral', heldItem: 'none' });
-          ai = scene.actors.length - 1;
+          const lowCid = String(fx.castId).toLowerCase();
+          const castKey = Object.keys(bp.cast || {}).find((k) => {
+            const lk = k.toLowerCase();
+            return lk === lowCid || lk.includes(lowCid) || lowCid.includes(lk);
+          });
+          if (castKey) {
+            scene.actors = Array.isArray(scene.actors) ? scene.actors : [];
+            scene.actors.push({ castId: castKey, x: 0, z: 0.15, pose: 'neutral', expression: 'neutral', heldItem: 'none' });
+            ai = scene.actors.length - 1;
+          }
         }
         if (ai >= 0) {
           if (fx.pose) scene.actors[ai].pose = String(fx.pose);
           if (fx.expression) scene.actors[ai].expression = String(fx.expression);
-          if (fx.heldItem != null) scene.actors[ai].heldItem = String(fx.heldItem);
+          if (fx.heldItem != null) {
+            const hi = String(fx.heldItem).toLowerCase();
+            scene.actors[ai].heldItem = (hi === 'bowl' || hi === 'yogurt_bowl' || hi === 'clay_yogurt_bowl') ? 'ladle' : String(fx.heldItem);
+          }
           if (typeof fx.talking === 'boolean') scene.actors[ai].talking = fx.talking;
-          if (fx.rotationY != null && Number.isFinite(Number(fx.rotationY))) scene.actors[ai].rotationY = Number(fx.rotationY);
+          if (fx.rotationY != null && Number.isFinite(Number(fx.rotationY))) scene.actors[ai].rotationY = normalizeActorRotationY(fx.rotationY);
           sceneLog.push(`set_actor_pose(${fx.castId}:${fx.pose || ''})`);
         }
       } else if (op === 'update_cast') {
@@ -982,6 +1018,7 @@ async function renderDirected3DFilm({
         `You are the HEAD DIRECTOR inspecting ${shots.length} 1080x1920 stylized 3D stills (Round ${r}).`,
         `TOPIC: "${topic}" | ERA: ${blueprint.era}`,
         `STYLE CALIBRATION: The target visual style is intentionally stylized low-poly / Roblox-Toy 3D animation (NOT photorealistic Unreal Engine!). If a scene has zero edge-cropping, zero overlapping/clipping, zero floating props, period-accurate costumes/props, clear storytelling matching narration, and pleasant framing, you MUST score it 9/10 or 10/10!`,
+        `ENGINE CAPABILITIES NOTE: Characters hold only 'ladle|cup|lantern|bag|hammer|trowel|sword|shield' in hand — clay bowls/pots sit grounded on the shore/floor beside them (NEVER penalize a grounded bowl!). Characters express joy/laughter via 'cheer' (arms raised), 'point_laugh', or 'gasp_cover_mouth' + 'happy' smile (there is NO lying-on-floor pose — NEVER penalize standing laughter!).`,
         `When scoring < ${minQaScore}, return concrete executable fixes[] so the site immediately repairs the scene:`,
         `Available ops: { "op": "pull_camera_back", "amount": 1.0 } | { "op": "push_camera_in", "amount": 0.5 } | { "op": "change_camera_shot", "shot": "wide_group|medium_two|closeup_hero|heroic_low", "motion": "push_in|pull_out|pan_left|pan_right|static" } | { "op": "move_actor", "castId": "...", "slot": "...", "x": 0, "z": 0, "rotationY": 0 } | { "op": "spread_actors", "minGap": 1.08 } | { "op": "set_actor_pose", "castId": "...", "pose": "...", "expression": "...", "heldItem": "none|ladle|..." } | { "op": "update_cast", "castId": "...", "updates": { "outfit": "scholar_robe" } } | { "op": "remove_prop", "propId": "..." } | { "op": "ground_prop", "propId": "..." } | { "op": "change_setting", "setting": "lake_shore", "mood": "bright_day|golden", "yogurtRipple": true }`,
         ...shots.map((s) => `Scene ${s.index}: "${s.text}"`),

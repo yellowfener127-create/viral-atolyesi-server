@@ -256,6 +256,27 @@ test('applyDirectorCorrections spawns missing actors on move_actor/set_actor_pos
   assert.equal(res.blueprint.scenes[0].actors[0].castId, 'HODJA');
   assert.equal(res.blueprint.scenes[0].actors[0].pose, 'point_up');
   assert.equal(res.blueprint.scenes[1].actors.length, 2);
+
+  // Degree rotationY (180 -> never turns back to camera!) & non-existent clone rejection
+  const r2 = dc.applyDirectorCorrections(bp, {
+    overall_score: 6,
+    scenes: [
+      {
+        sceneIndex: 0,
+        score: 6,
+        defects: [],
+        fixes: [
+          { op: 'move_actor', castId: 'HODJA', rotationY: 180 },
+          { op: 'move_actor', castId: 'villager_orange', x: 0.5, z: 0 },
+          { op: 'set_actor_pose', castId: 'HODJA', pose: 'pointing_up', heldItem: 'yogurt_bowl' }
+        ]
+      }
+    ]
+  }, { minQaScore: 9, topic: 'Nasreddin Hoca', lang: 'tr' });
+  const h = r2.blueprint.scenes[0].actors.find((a) => a.castId === 'HODJA');
+  assert.ok(Math.abs(h.rotationY) <= 1.16, `rotationY=${h.rotationY} must not face backwards`);
+  assert.equal(h.heldItem, 'ladle');
+  assert.equal(r2.blueprint.scenes[0].actors.some((a) => a.castId === 'villager_orange'), false, 'must never spawn unknown clone outside bp.cast');
 });
 
 test('documentary-factory rotates Gemini API keys automatically when Key #1 hits quota', () => {
