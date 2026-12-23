@@ -2117,8 +2117,8 @@ async function askGeminiVision(apiKey, prompt, images) {
       const imgs = Array.isArray(images) ? images.filter(Boolean) : [];
       const mergedFrames = [];
       let lastModel = '';
-      for (let start = 0; start < Math.max(1, imgs.length); start += 4) {
-        const chunk = imgs.slice(start, start + 4);
+      for (let start = 0; start < Math.max(1, imgs.length); start += 3) {
+        const chunk = imgs.slice(start, start + 3);
         const res = await aiProviderRouter.callAiJson({
           prompt,
           images: chunk,

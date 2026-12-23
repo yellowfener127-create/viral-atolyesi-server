@@ -22,7 +22,7 @@ const PROVIDER_CATALOG = Object.freeze({
     visionModels: Object.freeze([
       'qwen/qwen3.8-27b'
     ]),
-    maxImagesPerCall: 4,
+    maxImagesPerCall: 3,
     extraHeaders: Object.freeze({})
   }),
   openrouter: Object.freeze({
@@ -426,14 +426,19 @@ async function callSingleEndpoint({
   if (apiKey && apiKey !== 'local') {
     headers.Authorization = `Bearer ${apiKey}`;
   }
+  const isGroq = String(endpoint || '').includes('api.groq.com');
+  const requestedTokens = Math.max(128, Math.min(16384, Number(maxOutputTokens) || 4096));
+  const safeTokens = isGroq
+    ? Math.min(requestedTokens, Array.isArray(content) ? 1400 : 2800)
+    : requestedTokens;
   const payload = {
     model,
     messages: [{ role: 'user', content }],
     temperature,
-    max_tokens: Math.max(128, Math.min(16384, Number(maxOutputTokens) || 4096))
+    max_tokens: safeTokens
   };
   if (reasoningEffort === 'auto') {
-    if (String(endpoint || '').includes('api.groq.com')) {
+    if (isGroq) {
       if (/qwen3/i.test(String(model || ''))) payload.reasoning_effort = 'none';
       else if (/gpt-oss/i.test(String(model || ''))) payload.reasoning_effort = 'low';
     }
@@ -599,7 +604,14 @@ async function callAiProvider({
             console.warn(`[ai-router] ${msg}`);
             if (attempt.res.status === 429) {
               sawQuota = true;
-              markProviderKeyQuota(pid, key, KEY_COOLDOWN_MS);
+              const isPerMinute = /per minute|OTPM|TPM|RPM|try again in \d+(\.\d+)?s/i.test(attempt.rawText)
+                && !/per day|TPD|RPD/i.test(attempt.rawText);
+              if (isPerMinute && mi < models.length - 1) {
+                // Per-model per-minute rate limit (e.g. Groq OTPM): cool this model briefly & try next model on the same key!
+                markProviderModelCooldown(pid, model, 20 * 1000);
+                continue;
+              }
+              markProviderKeyQuota(pid, key, isPerMinute ? 25 * 1000 : KEY_COOLDOWN_MS);
               keyBlocked = true;
               break;
             }
@@ -704,17 +716,17 @@ async function callAiVisionBatched({
   promptBuilder,
   stillPaths = [],
   imagesBase64 = [],
-  maxPerBatch = 4,
+  maxPerBatch = 3,
   ffmpegBin = 'ffmpeg',
   localLlm = null,
   providerOrder = DEFAULT_PROVIDER_ORDER,
   timeoutMs = 75000,
-  maxOutputTokens = 3072,
+  maxOutputTokens = 1400,
   temperature = 0.15,
   fetchImpl = fetch
 } = {}) {
   const total = Math.max(scenesMeta.length, stillPaths.length, imagesBase64.length);
-  const batchSize = Math.max(1, Math.min(4, Number(maxPerBatch) || 4));
+  const batchSize = Math.max(1, Math.min(3, Number(maxPerBatch) || 3));
   const results = [];
 
   for (let start = 0; start < total; start += batchSize) {

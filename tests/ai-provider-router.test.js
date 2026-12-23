@@ -102,7 +102,7 @@ test('ai-provider-router rotates keys on 429 inside Groq and retries 400 respons
   });
 });
 
-test('ai-provider-router skips 404 models and batches >4 vision images into chunks of 4', async () => {
+test('ai-provider-router skips 404 models and batches >3 vision images into chunks of 3', async () => {
   await withBackupKeys(async () => {
     aiRouter.resetRouterCaches();
     aiRouter.registerProviderKeys('groq', ['gsk_VISION_KEY_12345678901234']);
@@ -128,15 +128,16 @@ test('ai-provider-router skips 404 models and batches >4 vision images into chun
       scenesMeta: dummyImgs.map((_, i) => ({ index: i })),
       promptBuilder: (meta) => `Inspect ${meta.length} frames`,
       imagesBase64: dummyImgs,
-      maxPerBatch: 4,
+      maxPerBatch: 3,
       fetchImpl: mockFetch
     });
 
-    assert.equal(batches.length, 2);
-    assert.deepEqual(batchImageCounts, [4, 4]);
-    assert.deepEqual(seenProviders, ['openrouter', 'openrouter']);
-    assert.deepEqual(batches[0].batchIndices, [0, 1, 2, 3]);
-    assert.deepEqual(batches[1].batchIndices, [4, 5, 6, 7]);
+    assert.equal(batches.length, 3);
+    assert.deepEqual(batchImageCounts, [3, 3, 2]);
+    assert.deepEqual(seenProviders, ['openrouter', 'openrouter', 'openrouter']);
+    assert.deepEqual(batches[0].batchIndices, [0, 1, 2]);
+    assert.deepEqual(batches[1].batchIndices, [3, 4, 5]);
+    assert.deepEqual(batches[2].batchIndices, [6, 7]);
   });
 });
 
