@@ -19,6 +19,7 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const remotionRenderer = require('./remotion-renderer');
 const qa = require('./story-animation-qa');
+const aiProviderRouter = require('./ai-provider-router');
 let docKeys = null;
 try { docKeys = require('./documentary-keys'); } catch (_) {}
 
@@ -478,6 +479,20 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
   if (localCfg && localCfg.mode === 'local') {
     console.log(`[autonomous-2d] Yerel AI modu aktif -> ${localCfg.endpoint} (${localCfg.textModel})`);
     return await callLocalOpenAICompatModel({ parts, jsonMode, maxOutputTokens, temperature, localConfig: localCfg, timeoutMs });
+  }
+
+  // Gemini-free priority routing: Groq -> OpenRouter (:free) -> Mistral -> Local AI
+  if (aiProviderRouter.hasAnyFreeProvider(localCfg)) {
+    const res = await aiProviderRouter.callAiProvider({
+      parts,
+      jsonMode,
+      maxOutputTokens,
+      temperature,
+      timeoutMs: Math.max(45000, Number(timeoutMs) || 45000),
+      localLlm: localCfg
+    });
+    console.log(`[ai-router] yanıt alındı -> ${res.provider}/${res.model}`);
+    return { text: res.text, model: `${res.provider}/${res.model}`, provider: res.provider };
   }
 
   const rawCandidates = Array.isArray(models) && models.length

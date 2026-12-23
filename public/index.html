@@ -1795,40 +1795,75 @@
       </div>
       <div class="mcc-tabs" role="tablist">
         <button type="button" class="mcc-tab active" data-mcc="render" onclick="showMccTab('render')">Render</button>
-        <button type="button" class="mcc-tab" data-mcc="gemini" onclick="showMccTab('gemini')">Gemini</button>
+        <button type="button" class="mcc-tab" data-mcc="gemini" onclick="showMccTab('gemini')">⚡ AI Motoru (0 TL)</button>
         <button type="button" class="mcc-tab" data-mcc="blur" onclick="showMccTab('blur')">Önizleme &amp; Blur</button>
         <button type="button" class="mcc-tab" data-mcc="nudge" onclick="showMccTab('nudge')">Kaydırma</button>
         <button type="button" class="mcc-tab" data-mcc="hook" onclick="showMccTab('hook')">Hook</button>
       </div>
 
     <div class="mcc-panel" id="mcc-gemini">
-      <div class="tool-title" style="font-size:16px">🧠 Gemini API</div>
-      <div class="tool-desc">Birden fazla anahtar ekle. Sohbet, Voice Enjektör ve Belgesel Fabrikası yeşil rozetli olanı kullanır. Kota dolunca diğerine geç; sunucuyu yeniden başlatmana gerek yok.</div>
-      <input class="tool-input" id="geminiLabelInput" maxlength="40" placeholder="Etiket (Hesap 1, Yedek 2)" />
-      <input class="tool-input" type="password" id="geminiInput" placeholder="AIzaSy... Gemini API key" autocomplete="off" />
-      <button class="tool-btn" type="button" id="geminiSaveBtn" onclick="addGeminiKey()">Listeye Ekle / Kaydet</button>
-      <div id="geminiKeyList" class="gemini-key-list"></div>
-      <div class="tool-result" id="geminiStatus" style="display:block;margin-top:10px;font-size:12px;color:var(--muted)"></div>
-      <div id="directorGeminiCard" style="margin-top:16px;padding:14px;border-radius:12px;border:1px solid rgba(56,189,248,0.35);background:rgba(14,165,233,0.06)">
-        <div class="tool-title" style="font-size:15px;margin-bottom:4px">🎬 Görsel Direktör &amp; Denetçi Gemini API (2. Ayrı Gemini)</div>
-        <div class="tool-desc" style="margin-bottom:10px">Hikâyeyi yazan 1. Gemini'den tamamen ayrı bir anahtar ekle. Bu 2. Gemini render edilen tüm kareleri/videoyu izler, Yazar Gemini ile yazışır ve tam yetkiyle kamera, karakter, obje, kostüm ve sahne hatalarını düzeltir.</div>
-        <input class="tool-input" id="directorGeminiLabelInput" maxlength="40" placeholder="Etiket (Direktör Hesap 1)" />
-        <input class="tool-input" type="password" id="directorGeminiInput" placeholder="AIzaSy... 2. Ayrı Direktör Gemini API key" autocomplete="off" />
-        <button class="tool-btn" type="button" id="directorGeminiSaveBtn" onclick="addDirectorGeminiKey()">Direktör Anahtarını Ekle / Kaydet</button>
-        <div id="directorGeminiKeyList" class="gemini-key-list"></div>
-        <div class="tool-result" id="directorGeminiStatus" style="display:block;margin-top:8px;font-size:12px;color:var(--muted)"></div>
+      <div id="freeAiProvidersCard" style="padding:14px;border-radius:12px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.06);margin-bottom:14px">
+        <div class="tool-title" style="font-size:16px;margin-bottom:4px">⚡ Ücretsiz AI Motoru (0 TL · Gemini'siz Otomatik Geçiş)</div>
+        <div class="tool-desc" style="margin-bottom:12px">Sistem önce <strong>Groq</strong> (günde 1.000+ ücretsiz), kotası dolarsa <strong>OpenRouter (:free)</strong>, sonra <strong>Mistral AI</strong>, en son <strong>Yerel AI (Ollama/LM Studio)</strong> kullanır. Tek bir Groq anahtarı bile hemen yeterli; kredi kartı gerekmez.</div>
+        <div id="freeAiActiveBanner" style="margin-bottom:12px;padding:8px 10px;border-radius:8px;font-size:12px;background:rgba(15,23,42,0.12);border:1px solid var(--border);color:var(--muted)">Yükleniyor…</div>
+
+        <div style="padding:12px;border-radius:10px;border:1px solid rgba(249,115,22,0.35);background:rgba(249,115,22,0.05);margin-bottom:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+            <strong style="font-size:13px">🚀 1. Öncelik: Groq (Llama 3.3 70B + Llama 4 Scout Vision)</strong>
+            <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="font-size:11px;color:#fb923c;text-decoration:underline">Ücretsiz anahtar al ↗</a>
+          </div>
+          <input class="tool-input" id="groqLabelInput" maxlength="40" placeholder="Etiket (Groq 1, Yedek 2)" />
+          <input class="tool-input" type="password" id="groqKeyInput" placeholder="gsk_... Groq API key (çoklu için satır satır yapıştırabilirsin)" autocomplete="off" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="tool-btn" type="button" style="flex:1;min-width:140px" onclick="addFreeAiKey('groq')">Groq Kaydet</button>
+            <button class="tool-btn tf-btn-soft" type="button" style="flex:1;min-width:140px" onclick="testFreeAiProvider('groq')">Test Et</button>
+          </div>
+          <div id="groqKeyList" class="gemini-key-list" style="margin-top:8px"></div>
+          <div class="tool-result" id="groqStatus" style="display:block;margin-top:6px;font-size:12px;color:var(--muted)"></div>
+        </div>
+
+        <div style="padding:12px;border-radius:10px;border:1px solid rgba(56,189,248,0.35);background:rgba(56,189,248,0.05);margin-bottom:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+            <strong style="font-size:13px">🌐 2. Öncelik: OpenRouter (:free · DeepSeek V3 + Qwen2.5-VL 72B)</strong>
+            <a href="https://openrouter.ai/keys" target="_blank" rel="noopener" style="font-size:11px;color:#38bdf8;text-decoration:underline">Ücretsiz anahtar al ↗</a>
+          </div>
+          <input class="tool-input" id="openrouterLabelInput" maxlength="40" placeholder="Etiket (OpenRouter 1)" />
+          <input class="tool-input" type="password" id="openrouterKeyInput" placeholder="sk-or-v1-... OpenRouter API key" autocomplete="off" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="tool-btn" type="button" style="flex:1;min-width:140px" onclick="addFreeAiKey('openrouter')">OpenRouter Kaydet</button>
+            <button class="tool-btn tf-btn-soft" type="button" style="flex:1;min-width:140px" onclick="testFreeAiProvider('openrouter')">Test Et</button>
+          </div>
+          <div id="openrouterKeyList" class="gemini-key-list" style="margin-top:8px"></div>
+          <div class="tool-result" id="openrouterStatus" style="display:block;margin-top:6px;font-size:12px;color:var(--muted)"></div>
+        </div>
+
+        <div style="padding:12px;border-radius:10px;border:1px solid rgba(168,85,247,0.35);background:rgba(168,85,247,0.05)">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+            <strong style="font-size:13px">🌪️ 3. Öncelik: Mistral AI (Mistral Small + Pixtral 12B Vision)</strong>
+            <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener" style="font-size:11px;color:#c084fc;text-decoration:underline">Ücretsiz anahtar al ↗</a>
+          </div>
+          <input class="tool-input" id="mistralLabelInput" maxlength="40" placeholder="Etiket (Mistral 1)" />
+          <input class="tool-input" type="password" id="mistralKeyInput" placeholder="Mistral API key" autocomplete="off" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="tool-btn" type="button" style="flex:1;min-width:140px" onclick="addFreeAiKey('mistral')">Mistral Kaydet</button>
+            <button class="tool-btn tf-btn-soft" type="button" style="flex:1;min-width:140px" onclick="testFreeAiProvider('mistral')">Test Et</button>
+          </div>
+          <div id="mistralKeyList" class="gemini-key-list" style="margin-top:8px"></div>
+          <div class="tool-result" id="mistralStatus" style="display:block;margin-top:6px;font-size:12px;color:var(--muted)"></div>
+        </div>
       </div>
+
       <div id="localLlmCard" style="margin-top:16px;padding:14px;border-radius:12px;border:1px solid rgba(16,185,129,0.38);background:rgba(16,185,129,0.06)">
-        <div class="tool-title" style="font-size:15px;margin-bottom:4px">🖥️ Yerel Açık Kaynak AI (Ollama / LM Studio · RX 5600M Vulkan)</div>
+        <div class="tool-title" style="font-size:15px;margin-bottom:4px">🖥️ 4. Öncelik: Yerel Açık Kaynak AI (Ollama / LM Studio · RX 5600M Vulkan)</div>
         <div class="tool-desc" style="margin-bottom:10px">Kendi bilgisayarında ücretsiz &amp; sınırsız senarist ve görsel yönetmen çalıştır! LM Studio (<code>http://localhost:1234/v1</code>) veya Ollama (<code>http://localhost:11434/v1</code>) ile tam uyumlu. 6 GB VRAM (RX 5600M) için görsel QA kareleri otomatik dengeli gönderilir.</div>
         <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px">Çalışma Modu</label>
         <select class="tool-input" id="localLlmModeSelect">
-          <option value="gemini">Sadece Gemini (Bulut API)</option>
-          <option value="hybrid">Hibrit (Önce Gemini, kota/503 olursa Yerel AI devralır)</option>
+          <option value="gemini">Otomatik (Önce Groq → OpenRouter → Mistral)</option>
+          <option value="hybrid">Hibrit (Bulut ücretsizleri dolarsa Yerel AI devralır)</option>
           <option value="local">Sadece Yerel AI ($0 Çevrimdışı · Sınırsız)</option>
         </select>
         <input class="tool-input" id="localLlmEndpointInput" placeholder="http://localhost:1234/v1 (LM Studio) veya http://localhost:11434/v1 (Ollama)" />
-        <input class="tool-input" id="localLlmTextModelInput" placeholder="Senarist/Kod Modeli (örn. qwen2.5-coder-14b-instruct veya qwen3:8b)" />
+        <input class="tool-input" id="localLlmTextModelInput" placeholder="Senarist/Kod Modeli (örn. qwen2.5-7b-instruct veya qwen3:8b)" />
         <input class="tool-input" id="localLlmVisionModelInput" placeholder="Görsel Direktör Modeli (örn. qwen2.5-vl-7b-instruct veya gemma3:12b)" />
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <input class="tool-input" type="number" id="localLlmTimeoutInput" min="30" max="900" placeholder="Zaman aşımı sn (240)" style="flex:1;min-width:140px" />
@@ -1840,6 +1875,27 @@
         </div>
         <div class="tool-result" id="localLlmStatus" style="display:block;margin-top:8px;font-size:12px;color:var(--muted)"></div>
       </div>
+
+      <details id="legacyGeminiDetails" style="margin-top:16px;padding:12px;border-radius:12px;border:1px solid var(--border);background:rgba(15,23,42,0.06)">
+        <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)">⚙️ Eski / İsteğe Bağlı Gemini Anahtarları (Kullanılması Gerekmez)</summary>
+        <div style="margin-top:12px">
+          <div class="tool-title" style="font-size:15px">🧠 Gemini API (Yedek / Eski)</div>
+          <div class="tool-desc">Groq, OpenRouter veya Mistral eklediysen bu alanı doldurman gerekmez.</div>
+          <input class="tool-input" id="geminiLabelInput" maxlength="40" placeholder="Etiket (Hesap 1, Yedek 2)" />
+          <input class="tool-input" type="password" id="geminiInput" placeholder="AIzaSy... Gemini API key" autocomplete="off" />
+          <button class="tool-btn" type="button" id="geminiSaveBtn" onclick="addGeminiKey()">Listeye Ekle / Kaydet</button>
+          <div id="geminiKeyList" class="gemini-key-list"></div>
+          <div class="tool-result" id="geminiStatus" style="display:block;margin-top:10px;font-size:12px;color:var(--muted)"></div>
+          <div id="directorGeminiCard" style="margin-top:14px;padding:12px;border-radius:10px;border:1px solid rgba(56,189,248,0.25);background:rgba(14,165,233,0.04)">
+            <div class="tool-title" style="font-size:14px;margin-bottom:4px">🎬 Eski Direktör Gemini API (İsteğe Bağlı)</div>
+            <input class="tool-input" id="directorGeminiLabelInput" maxlength="40" placeholder="Etiket (Direktör Hesap 1)" />
+            <input class="tool-input" type="password" id="directorGeminiInput" placeholder="AIzaSy... 2. Ayrı Direktör Gemini API key" autocomplete="off" />
+            <button class="tool-btn" type="button" id="directorGeminiSaveBtn" onclick="addDirectorGeminiKey()">Direktör Anahtarını Ekle / Kaydet</button>
+            <div id="directorGeminiKeyList" class="gemini-key-list"></div>
+            <div class="tool-result" id="directorGeminiStatus" style="display:block;margin-top:8px;font-size:12px;color:var(--muted)"></div>
+          </div>
+        </div>
+      </details>
       <div id="geminiChatMissing" class="tool-desc" style="margin-top:16px">Listeye bir anahtar ekle. Sohbet ve kanca üretimi aktif olanı kullanır.</div>
       <div id="geminiChat" class="gemini-chat" style="display:none">
         <div class="gemini-chat-log" id="geminiChatLog"></div>
@@ -3794,8 +3850,8 @@ async function startHistoryCrawl() {
     return;
   }
   const keys = geminiKeysInOrder();
-  if (!keys.length) {
-    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+  if (!hasAnyAiEngineReady()) {
+    alert("Araçlar → ⚡ AI Motoru (0 TL) sekmesinden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.");
     return;
   }
   if (button) button.disabled = true;
@@ -3804,7 +3860,7 @@ async function startHistoryCrawl() {
     const res = await fetch(LOCAL_API + "/api/history/crawl-topic", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ topicUrl: query, brand: "therapy", gemini_api_key: keys[0] })
+      body: JSON.stringify({ topicUrl: query, brand: "therapy", gemini_api_key: keys[0] || "" })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
@@ -4333,18 +4389,19 @@ async function refineWikiDraft(id) {
     return;
   }
   const keys = geminiKeysInOrder();
-  if (!keys.length) {
-    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+  if (!hasAnyAiEngineReady()) {
+    alert("Araçlar → ⚡ AI Motoru (0 TL) sekmesinden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.");
     return;
   }
+  const attemptKeys = keys.length ? keys : [""];
   const button = document.querySelector("[data-wiki-refine=\"" + id + "\"]");
   const buttonLabel = button ? button.textContent : "5 sahneye böl";
   if (button) { button.disabled = true; button.textContent = "Bölünüyor…"; }
-  wikiToneNote(id, "Gemini olayı düz cümleyle kısaltıyor. İsim ve tarih satırdan gelir.");
+  wikiToneNote(id, "AI olayı düz cümleyle kısaltıyor. İsim ve tarih satırdan gelir.");
   try {
     let res;
     let data = {};
-    for (let i = 0; i < keys.length; i++) {
+    for (let i = 0; i < attemptKeys.length; i++) {
       res = await fetch(LOCAL_API + "/api/refine-script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -4355,12 +4412,12 @@ async function refineWikiDraft(id) {
           date: row.date || "",
           place: row.place || "",
           note: /history\.com/i.test(row.url || "") ? (row.story || "") : "",
-          gemini_api_key: keys[i]
+          gemini_api_key: attemptKeys[i]
         })
       });
       data = await res.json().catch(() => ({}));
       const errText = (data && data.error) ? data.error : "";
-      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === keys.length - 1) break;
+      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === attemptKeys.length - 1) break;
     }
     if (!res || !res.ok || !data.ok || !Array.isArray(data.scenes) || data.scenes.length !== 5) {
       throw new Error((data && data.error) ? data.error : "5 sahne gelmedi.");
@@ -4460,9 +4517,9 @@ async function enqueueWikiRow(id) {
     return;
   }
   const keys = geminiKeysInOrder();
-  if (!keys.length) {
+  if (!hasAnyAiEngineReady()) {
     delete wikiQueuePending[id];
-    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+    alert("Araçlar → ⚡ AI Motoru (0 TL) sekmesinden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.");
     return;
   }
   const priorError = existing ? existing.error : "";
@@ -4521,12 +4578,13 @@ async function enqueueWikiRow(id) {
 
 async function postWikiDocumentary(item, scenes, musicMood, hookText, captionText) {
   const keys = geminiKeysInOrder();
+  const attemptKeys = keys.length ? keys : [""];
   const variationSeed = rollAutoVariationSeed(false);
   let res;
   let data = {};
   for (let attempt = 0; attempt < 2; attempt++) {
     await waitDocumentaryIdle();
-    for (let i = 0; i < keys.length; i++) {
+    for (let i = 0; i < attemptKeys.length; i++) {
       res = await fetch(LOCAL_API + "/documentary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -4553,7 +4611,7 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           data_visuals: getV2VisualOptions().data_visuals,
           hook_mode: getV2VisualOptions().hook_mode,
           storyboard: item.storyboard || undefined,
-          gemini_api_key: keys[i],
+          gemini_api_key: attemptKeys[i],
           gemini_api_keys: keys,
           director_gemini_api_key: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder()[0] || "" : ""),
           director_gemini_api_keys: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder() : []),
@@ -4566,7 +4624,7 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
       });
       data = await res.json().catch(() => ({}));
       const errText = (data && data.error) ? data.error : "";
-      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === keys.length - 1) break;
+      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === attemptKeys.length - 1) break;
     }
     if (!(res && res.status === 409 && data.running)) break;
   }
@@ -4627,7 +4685,8 @@ async function produceWikiQueueItem(item) {
 
 async function produceWikiQueueItemBody(item) {
   const keys = geminiKeysInOrder();
-  if (!keys.length) throw new Error("Gemini anahtarı yok.");
+  if (!hasAnyAiEngineReady()) throw new Error("Aktif AI anahtarı yok. Araçlar → ⚡ AI Motoru (0 TL) sekmesinden Groq/OpenRouter/Mistral ekle.");
+  const attemptKeys = keys.length ? keys : [""];
   let scenes;
   let musicMood = "";
   if (item.authorDraft && Array.isArray(item.authorScenes) && item.authorScenes.length === 5) {
@@ -4641,15 +4700,15 @@ async function produceWikiQueueItemBody(item) {
   paintWikiQueueButtons();
   let scriptRes;
   let script = {};
-  for (let i = 0; i < keys.length; i++) {
+  for (let i = 0; i < attemptKeys.length; i++) {
     scriptRes = await fetch(LOCAL_API + "/story-reel-script", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ story: item.story, gemini_api_key: keys[i] })
+      body: JSON.stringify({ story: item.story, gemini_api_key: attemptKeys[i] })
     });
     script = await scriptRes.json().catch(() => ({}));
     const errText = (script && script.error) ? script.error : "";
-    if ((scriptRes.ok && script.ok) || !docGeminiRetryable(scriptRes.status, errText) || i === keys.length - 1) break;
+    if ((scriptRes.ok && script.ok) || !docGeminiRetryable(scriptRes.status, errText) || i === attemptKeys.length - 1) break;
   }
   if (!scriptRes.ok || !script.ok) throw new Error((script && script.error) ? script.error : "Senaryo yazılamadı.");
   scenes = script.scenes_en;
@@ -4766,6 +4825,7 @@ window.onload = function() {
   try { renderDirectorGeminiKeyList(); } catch(eDg) {}
   try { syncDirectorGeminiKeysFromServer(); } catch(eDgSync) {}
   try { loadLocalLlmSettings(); } catch(eLocalLlm) {}
+  try { loadFreeAiProviders(); } catch(eFreeAi) {}
   try { refreshGeminiChatGate(); } catch (eGem) {}
   try { wireCrushManualBlurUi(); } catch (e4) {}
   try { initCompilationMixerUi(); } catch (e6) {}
@@ -5672,13 +5732,13 @@ async function docRandomTopic() {
   const msg = document.getElementById("docMsg");
   const current = box ? String(box.value || "").trim() : "";
   const keys = geminiKeysInOrder();
-  if (channel !== "chaos" && !keys.length) {
-    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+  if (channel !== "chaos" && !hasAnyAiEngineReady()) {
+    alert("Araçlar → ⚡ AI Motoru (0 TL) sekmesinden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.");
     return;
   }
   if (btn) { btn.disabled = true; btn.textContent = channel === "chaos" ? "İletişim sırrı üretiliyor…" : "Konu yazılıyor…"; }
   try {
-    const attempts = keys.length ? keys : (channel === "chaos" ? [""] : []);
+    const attempts = keys.length ? keys : [""];
     let res;
     let data = {};
     for (let i = 0; i < attempts.length; i++) {
@@ -6096,21 +6156,22 @@ async function runDocumentary() {
     return;
   }
   const keys = geminiKeysInOrder();
-  if (!keys.length) {
-    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+  if (!hasAnyAiEngineReady()) {
+    alert("Araçlar → ⚡ AI Motoru (0 TL) sekmesinden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.");
     return;
   }
+  const attemptKeys = keys.length ? keys : [""];
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Belgesel üretiliyor…"; }
   if (msg) {
     msg.style.display = "block";
-    msg.textContent = "Senaryo, Pollinations görselleri, ElevenLabs sesi ve montaj sırayla çalışıyor. Bu birkaç dakika sürebilir.";
+    msg.textContent = "Senaryo, 3D sahne üretimi, ElevenLabs sesi ve montaj sırayla çalışıyor. Bu birkaç dakika sürebilir.";
   }
   const variationSeed = rollAutoVariationSeed(false);
   try {
     let res;
     let data = {};
-    for (let i = 0; i < keys.length; i++) {
-      if (i > 0 && msg) msg.textContent = "Bu Gemini anahtarı dolu. Sıradaki anahtarla yeniden üretiliyor…";
+    for (let i = 0; i < attemptKeys.length; i++) {
+      if (i > 0 && msg) msg.textContent = "Sıradaki anahtarla yeniden üretiliyor…";
       res = await fetch(LOCAL_API + "/documentary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -6125,7 +6186,7 @@ async function runDocumentary() {
           variation_seed: variationSeed,
           render_mode: getSelectedRenderMode(),
           visual_storyboard: true,
-          gemini_api_key: keys[i],
+          gemini_api_key: attemptKeys[i],
           gemini_api_keys: keys,
           director_gemini_api_key: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder()[0] || "" : ""),
           director_gemini_api_keys: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder() : []),
@@ -6134,7 +6195,7 @@ async function runDocumentary() {
       });
       data = await res.json().catch(() => ({}));
       const errText = (data && data.error) ? data.error : "";
-      if ((res.ok && data.ok) || (data && data.skipped) || !docGeminiRetryable(res.status, errText) || i === keys.length - 1) break;
+      if ((res.ok && data.ok) || (data && data.skipped) || !docGeminiRetryable(res.status, errText) || i === attemptKeys.length - 1) break;
     }
     if (data && data.skipped) {
       if (msg) msg.textContent = data.message || "Bu kanal şu an üretim yapmıyor.";
@@ -6205,25 +6266,26 @@ async function writeReelScript() {
     return;
   }
   const keys = geminiKeysInOrder();
-  if (!keys.length) {
-    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+  if (!hasAnyAiEngineReady()) {
+    alert("Araçlar → ⚡ AI Motoru (0 TL) sekmesinden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.");
     return;
   }
+  const attemptKeys = keys.length ? keys : [""];
   if (btn) { btn.disabled = true; btn.textContent = "Senaryo yazılıyor…"; }
-  if (msg) { msg.style.display = "block"; msg.textContent = "Gemini hikâyeyi okuyor. Ardından Reels promptuyla 80-85 kelimeye indirecek."; }
+  if (msg) { msg.style.display = "block"; msg.textContent = "AI hikâyeyi okuyor. Ardından Reels promptuyla 80-85 kelimeye indirecek."; }
   try {
     let res;
     let data = {};
-    for (let i = 0; i < keys.length; i++) {
+    for (let i = 0; i < attemptKeys.length; i++) {
       res = await fetch(LOCAL_API + "/story-reel-script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ story: story, gemini_api_key: keys[i] })
+        body: JSON.stringify({ story: story, gemini_api_key: attemptKeys[i] })
       });
       data = await res.json().catch(() => ({}));
       const errText = (data && data.error) ? data.error : "";
-      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === keys.length - 1) break;
-      if (msg) msg.textContent = "Bu Gemini anahtarı dolu. Sıradaki anahtarla yeniden yazılıyor…";
+      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === attemptKeys.length - 1) break;
+      if (msg) msg.textContent = "Sıradaki anahtarla yeniden yazılıyor…";
     }
     if (!res.ok || !data.ok) throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
     reelPlan = data;
@@ -6295,18 +6357,19 @@ async function refineReelScenes() {
     return;
   }
   const keys = geminiKeysInOrder();
-  if (!keys.length) {
-    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+  if (!hasAnyAiEngineReady()) {
+    alert("Araçlar → ⚡ AI Motoru (0 TL) sekmesinden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.");
     return;
   }
+  const attemptKeys = keys.length ? keys : [""];
   if (btn) { btn.disabled = true; btn.textContent = "5 sahne yazılıyor…"; }
   showReelSceneMsg(existingOpening
-    ? "İlk cümle korunuyor; Gemini Sahne 2–5 devamını yazıyor."
-    : "Gemini taslağı bu markanın anlatıcısına göre ilk cümle + Sahne 2–5 olarak bölüyor.");
+    ? "İlk cümle korunuyor; AI Sahne 2–5 devamını yazıyor."
+    : "AI taslağı bu markanın anlatıcısına göre ilk cümle + Sahne 2–5 olarak bölüyor.");
   try {
     let res;
     let data = {};
-    for (let i = 0; i < keys.length; i++) {
+    for (let i = 0; i < attemptKeys.length; i++) {
       res = await fetch(LOCAL_API + "/api/refine-script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -6314,13 +6377,13 @@ async function refineReelScenes() {
           brand: brand,
           draftText: draftText,
           openingLine: existingOpening,
-          gemini_api_key: keys[i]
+          gemini_api_key: attemptKeys[i]
         })
       });
       data = await res.json().catch(() => ({}));
       const errText = (data && data.error) ? data.error : "";
-      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === keys.length - 1) break;
-      showReelSceneMsg("Bu Gemini anahtarı dolu. Sıradaki anahtarla yeniden deneniyor…");
+      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === attemptKeys.length - 1) break;
+      showReelSceneMsg("Sıradaki anahtarla yeniden deneniyor…");
     }
     if (!res || !res.ok || !data.ok || !Array.isArray(data.scenes) || data.scenes.length !== 5) {
       throw new Error((data && data.error) ? data.error : "5 sahne gelmedi.");
@@ -6575,10 +6638,11 @@ async function runReel() {
     return;
   }
   const keys = geminiKeysInOrder();
-  if (!keys.length) {
-    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+  if (!hasAnyAiEngineReady()) {
+    alert("Araçlar → ⚡ AI Motoru (0 TL) sekmesinden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.");
     return;
   }
+  const attemptKeys = keys.length ? keys : [""];
   const story = String((document.getElementById("reelStory") || {}).value || "").trim();
   const channelEl = document.getElementById("reelChannel");
   const channel = channelEl ? channelEl.value : "epoch";
@@ -6596,7 +6660,7 @@ async function runReel() {
   try {
     let res;
     let data = {};
-    for (let i = 0; i < keys.length; i++) {
+    for (let i = 0; i < attemptKeys.length; i++) {
       const curOpening = String((document.getElementById("reelOpening") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 500);
       const curSig = channel + "|" + curOpening + "|" + spokenScenes.map((s) => String((s && s.narration) || "").trim()).join("||");
       const matchedSb = (reelStoryboardState && reelStoryboardState.data && reelStoryboardState.sig === curSig) ? reelStoryboardState.data : undefined;
@@ -6622,7 +6686,7 @@ async function runReel() {
         voice_tempo_plan: true,
         storyboard: matchedSb,
         voice_tempo_plan_data: matchedVp,
-        gemini_api_key: keys[i],
+        gemini_api_key: attemptKeys[i],
         director_gemini_api_key: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder()[0] || "" : ""),
         director_gemini_api_keys: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder() : []),
         elevenlabs_api_key: docElevenKeySaved(),
@@ -6641,8 +6705,8 @@ async function runReel() {
       });
       data = await res.json().catch(() => ({}));
       const errText = (data && data.error) ? data.error : "";
-      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === keys.length - 1) break;
-      if (msg) msg.textContent = "Bu Gemini anahtarı dolu. Sıradaki anahtarla sürdürülüyor…";
+      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === attemptKeys.length - 1) break;
+      if (msg) msg.textContent = "Sıradaki anahtarla sürdürülüyor…";
     }
     if (res.status === 409 && data.running) {
       paintReelProgress(data.percent || 4, data.label || "Üretim sürüyor");
@@ -6749,8 +6813,8 @@ async function sendReelGemini() {
   const msg = document.getElementById("reelFrameMsg");
   const spoken = reelPlan && reelPlan.scenes_en;
   const keys = geminiKeysInOrder();
-  if (!keys.length) {
-    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+  if (!hasAnyAiEngineReady()) {
+    alert("Araçlar → ⚡ AI Motoru (0 TL) sekmesinden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.");
     return;
   }
   if (!spoken || !spoken.length) {
@@ -6765,7 +6829,9 @@ async function sendReelGemini() {
   if (msg) { msg.style.display = "block"; msg.textContent = "Hook yazılıyor…"; }
   reelGeminiLine(note || "Senaryodan hook yaz.");
   try {
-    const reply = await geminiGenerate(keys[0], GEMINI_HOOK_SYSTEM, [{ role: "user", parts: [{ text: ask }] }]);
+    const reply = (__serverFreeAiInfo && __serverFreeAiInfo.hasAnyFreeProvider)
+      ? await callFreeAiChat(GEMINI_HOOK_SYSTEM, ask, { maxOutputTokens: 512, temperature: 0.6 })
+      : await geminiGenerate(keys[0], GEMINI_HOOK_SYSTEM, [{ role: "user", parts: [{ text: ask }] }]);
     reelGeminiLine(reply || "(boş yanıt)");
     const split = geminiSplitCopy(reply || "");
     if (!split) throw new Error("Hook ve açıklama ayrılamadı. Metni kutulara kendin yazabilirsin.");
@@ -12759,12 +12825,12 @@ async function enqueueReelScenes(forceLang) {
     return;
   }
   const keys = geminiKeysInOrder();
-  if (!keys.length) {
-    alert("Üstteki Viral Atölyesi yazısına tıklayıp bir Gemini anahtarını aktif yap.");
+  if (!hasAnyAiEngineReady()) {
+    alert("Araçlar → ⚡ AI Motoru (0 TL) sekmesinden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.");
     return;
   }
 
-  // Türkçe Üret seçildiyse: önce reelPlan.scenes_tr'yi kullan; yoksa Gemini ile hızlıca Türkçeye çevir
+  // Türkçe Üret seçildiyse: önce reelPlan.scenes_tr'yi kullan; yoksa ücretsiz AI ile Türkçeye çevir
   if (targetLang === "tr") {
     const trList = (reelPlan && Array.isArray(reelPlan.scenes_tr))
       ? reelPlan.scenes_tr.map((s) => String((s && s.narration) || s || "").trim()).filter(Boolean)
@@ -12776,11 +12842,14 @@ async function enqueueReelScenes(forceLang) {
       const trBtn = document.getElementById("reelQueueAddTrBtn");
       if (trBtn) { trBtn.disabled = true; trBtn.textContent = "Türkçeye çevriliyor…"; }
       try {
-        const reply = await geminiGenerate(
-          keys[0],
-          "Translate each English narration line into natural, punchy, conversational spoken Turkish for a short video voiceover. Keep the exact same array length and never use em-dashes (—). Return ONLY a JSON string array.",
-          [{ role: "user", parts: [{ text: JSON.stringify(lines) }] }]
-        );
+        const trSys = "Translate each English narration line into natural, punchy, conversational spoken Turkish for a short video voiceover. Keep the exact same array length and never use em-dashes (—). Return ONLY a JSON string array.";
+        const reply = (__serverFreeAiInfo && __serverFreeAiInfo.hasAnyFreeProvider)
+          ? await callFreeAiChat(trSys, JSON.stringify(lines), { maxOutputTokens: 1024, temperature: 0.3 })
+          : await geminiGenerate(
+              keys[0],
+              trSys,
+              [{ role: "user", parts: [{ text: JSON.stringify(lines) }] }]
+            );
         const parsed = tfParseJsonReply(reply);
         if (Array.isArray(parsed) && parsed.length === lines.length) {
           lines = parsed.map((s) => String(s || "").replace(/\s*[—–]+\s*/g, ", ").trim());
@@ -12990,12 +13059,13 @@ async function prepareReelQueueAutoPlans(item, keys) {
 
 async function postReelQueueDocumentary(item, hookText, captionText) {
   const keys = geminiKeysInOrder();
+  const attemptKeys = keys.length ? keys : [""];
   const variationSeed = rollAutoVariationSeed(false);
   let res;
   let data = {};
   for (let attempt = 0; attempt < 2; attempt++) {
     await waitDocumentaryIdle();
-    for (let i = 0; i < keys.length; i++) {
+    for (let i = 0; i < attemptKeys.length; i++) {
       res = await fetch(LOCAL_API + "/documentary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -13023,7 +13093,7 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           hook_mode: getV2VisualOptions().hook_mode,
           storyboard: item.storyboard || undefined,
           voice_tempo_plan_data: item.voiceTempoPlan || undefined,
-          gemini_api_key: keys[i],
+          gemini_api_key: attemptKeys[i],
           gemini_api_keys: keys,
           director_gemini_api_key: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder()[0] || "" : ""),
           director_gemini_api_keys: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder() : []),
@@ -13036,7 +13106,7 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
       });
       data = await res.json().catch(() => ({}));
       const errText = (data && data.error) ? data.error : "";
-      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === keys.length - 1) break;
+      if ((res.ok && data.ok) || !docGeminiRetryable(res.status, errText) || i === attemptKeys.length - 1) break;
     }
     if (!(res && res.status === 409 && data.running)) break;
   }
@@ -13068,7 +13138,7 @@ async function produceReelQueueItem(item) {
   reelBusy = true;
   try {
     const keys = geminiKeysInOrder();
-    if (!keys.length) throw new Error("Aktif Gemini anahtarı yok.");
+    if (!hasAnyAiEngineReady()) throw new Error("Aktif AI anahtarı yok. Araçlar → ⚡ AI Motoru (0 TL) sekmesinden Groq/OpenRouter/Mistral ekle.");
     item.status = "hook";
     item.error = "";
     item.hold = "";
@@ -13084,7 +13154,9 @@ async function produceReelQueueItem(item) {
       "The spoken script:\n" + spoken +
       "\nWrite the HOOK, the CAPTION sentences, and exactly 5 hashtags. Do not add any words after the caption emoji." + langNote;
     try {
-      const reply = await geminiGenerate(keys[0], GEMINI_HOOK_SYSTEM, [{ role: "user", parts: [{ text: ask }] }]);
+      const reply = (__serverFreeAiInfo && __serverFreeAiInfo.hasAnyFreeProvider)
+        ? await callFreeAiChat(GEMINI_HOOK_SYSTEM, ask, { maxOutputTokens: 512, temperature: 0.6 })
+        : await geminiGenerate(keys[0], GEMINI_HOOK_SYSTEM, [{ role: "user", parts: [{ text: ask }] }]);
       const split = geminiSplitCopy(reply || "");
       if (split && split.hook && split.caption) {
         hookText = split.hook;
@@ -14786,10 +14858,191 @@ function directorGeminiKeysInOrder() {
 }
 
 let __serverLocalLlmInfo = { mode: "gemini", endpoint: "http://localhost:1234/v1", textModel: "qwen2.5-coder-14b-instruct", visionModel: "qwen2.5-vl-7b-instruct", timeoutSec: 240, maxVisionFrames: 8 };
+let __serverFreeAiInfo = { hasAnyFreeProvider: false, activeProviders: [], groq: { keys: [] }, openrouter: { keys: [] }, mistral: { keys: [] } };
+
+function hasAnyAiEngineReady() {
+  try {
+    if (__serverFreeAiInfo && __serverFreeAiInfo.hasAnyFreeProvider) return true;
+    const lm = __serverLocalLlmInfo && __serverLocalLlmInfo.mode;
+    if (lm === "local" || lm === "hybrid") return true;
+    if (typeof geminiKeysInOrder === "function" && geminiKeysInOrder().length > 0) return true;
+  } catch (e) {}
+  return false;
+}
+
+async function callFreeAiChat(system, prompt, opts) {
+  const o = opts || {};
+  const res = await fetch(LOCAL_API + "/api/ai-providers/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      system: system || "",
+      prompt: prompt || "",
+      jsonMode: Boolean(o.jsonMode),
+      maxOutputTokens: o.maxOutputTokens || 1024,
+      temperature: o.temperature != null ? o.temperature : 0.4
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+  }
+  return String(data.text || "");
+}
+
+function renderFreeAiProviderLists() {
+  const banner = document.getElementById("freeAiActiveBanner");
+  const active = (__serverFreeAiInfo && Array.isArray(__serverFreeAiInfo.activeProviders)) ? __serverFreeAiInfo.activeProviders : [];
+  if (banner) {
+    if (active.length) {
+      const names = active.map((p) => p === "groq" ? "Groq" : p === "openrouter" ? "OpenRouter" : p === "mistral" ? "Mistral" : "Yerel AI");
+      banner.textContent = "✅ Aktif 0 TL AI Zinciri: " + names.join(" → ") + " (Gemini gerekmez!)";
+      banner.style.color = "#059669";
+      banner.style.borderColor = "rgba(16,185,129,0.45)";
+      banner.style.background = "rgba(16,185,129,0.1)";
+    } else {
+      banner.textContent = "⚠️ Henüz ücretsiz AI anahtarı eklenmedi. Hızlı başlangıç için yukarıdan bir Groq anahtarı ekle.";
+      banner.style.color = "var(--muted)";
+      banner.style.borderColor = "var(--border)";
+      banner.style.background = "rgba(15,23,42,0.12)";
+    }
+  }
+  ["groq", "openrouter", "mistral"].forEach((pid) => {
+    const host = document.getElementById(pid + "KeyList");
+    if (!host) return;
+    const info = __serverFreeAiInfo && __serverFreeAiInfo[pid] ? __serverFreeAiInfo[pid] : { keys: [] };
+    const list = Array.isArray(info.keys) ? info.keys : [];
+    if (!list.length) {
+      host.innerHTML = '<div style="font-size:11px;color:var(--muted)">Kayıtlı anahtar yok.</div>';
+      return;
+    }
+    host.innerHTML = list.map((k, idx) => {
+      const activeBadge = k.active
+        ? '<span class="pill" style="background:rgba(16,185,129,0.16);border-color:rgba(16,185,129,0.45);color:#059669">Aktif</span>'
+        : '<button type="button" class="tf-mini-btn go" onclick="activateFreeAiKey(\'' + pid + '\',\'' + accEsc(k.id) + '\')">Aktif Et</button>';
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.16);font-size:12px">'
+        + '<div><strong>' + accEsc(k.label || (pid + ' ' + (idx + 1))) + '</strong> <code>' + accEsc(k.mask || '') + '</code></div>'
+        + '<div style="display:flex;gap:6px;align-items:center">' + activeBadge
+        + '<button type="button" class="tf-mini-btn del" onclick="removeFreeAiKey(\'' + pid + '\',\'' + accEsc(k.id) + '\')">Sil</button></div></div>';
+    }).join("");
+  });
+}
+
+async function loadFreeAiProviders() {
+  try {
+    const res = await fetch(LOCAL_API + "/api/ai-providers");
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.ok) {
+      __serverFreeAiInfo = data;
+      renderFreeAiProviderLists();
+      updateDirectorApiPill();
+    }
+  } catch (e) {}
+}
+
+async function addFreeAiKey(provider) {
+  const keyEl = document.getElementById(provider + "KeyInput");
+  const labelEl = document.getElementById(provider + "LabelInput");
+  const stEl = document.getElementById(provider + "Status");
+  const rawKey = keyEl ? String(keyEl.value || "").trim() : "";
+  const label = labelEl ? String(labelEl.value || "").trim() : "";
+  if (rawKey.length < 20) {
+    if (stEl) stEl.textContent = "Geçerli bir API anahtarı yapıştır (en az 20 karakter).";
+    return;
+  }
+  if (stEl) stEl.textContent = "Kaydediliyor…";
+  try {
+    const res = await fetch(LOCAL_API + "/api/ai-providers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: provider, api_key: rawKey, label: label })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      if (stEl) stEl.textContent = "Hata: " + ((data && data.error) || "Kaydedilemedi");
+      return;
+    }
+    __serverFreeAiInfo = data;
+    if (keyEl) keyEl.value = "";
+    if (labelEl) labelEl.value = "";
+    renderFreeAiProviderLists();
+    updateDirectorApiPill();
+    if (stEl) stEl.textContent = "✅ Kaydedildi ve aktif edildi! Şimdi Test Et'e basabilirsin.";
+  } catch (e) {
+    if (stEl) stEl.textContent = "Hata: " + ((e && e.message) || "Sunucuya ulaşılamadı");
+  }
+}
+
+async function activateFreeAiKey(provider, id) {
+  const stEl = document.getElementById(provider + "Status");
+  try {
+    const res = await fetch(LOCAL_API + "/api/ai-providers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: provider, action: "activate", id: id })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      __serverFreeAiInfo = data;
+      renderFreeAiProviderLists();
+      updateDirectorApiPill();
+      if (stEl) stEl.textContent = "Aktif anahtar değiştirildi.";
+    }
+  } catch (e) {}
+}
+
+async function removeFreeAiKey(provider, id) {
+  const stEl = document.getElementById(provider + "Status");
+  try {
+    const res = await fetch(LOCAL_API + "/api/ai-providers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: provider, action: "remove", id: id })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      __serverFreeAiInfo = data;
+      renderFreeAiProviderLists();
+      updateDirectorApiPill();
+      if (stEl) stEl.textContent = "Anahtar silindi.";
+    }
+  } catch (e) {}
+}
+
+async function testFreeAiProvider(provider) {
+  const keyEl = document.getElementById(provider + "KeyInput");
+  const stEl = document.getElementById(provider + "Status");
+  const rawKey = keyEl ? String(keyEl.value || "").trim() : "";
+  if (stEl) stEl.textContent = "Bağlantı test ediliyor…";
+  try {
+    const res = await fetch(LOCAL_API + "/api/ai-providers/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: provider, api_key: rawKey })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      if (stEl) stEl.textContent = "✅ Çalışıyor! (" + data.model + " · " + data.latencyMs + "ms · Vision: " + (data.visionModel || "-") + ")";
+    } else {
+      if (stEl) stEl.textContent = "⚠️ Hata: " + ((data && data.error) || "Bağlantı başarısız");
+    }
+  } catch (e) {
+    if (stEl) stEl.textContent = "⚠️ Test hatası: " + ((e && e.message) || "Sunucuya ulaşılamadı");
+  }
+}
 
 function updateDirectorApiPill() {
   const pill = document.getElementById("w3dDirectorApiPill");
   if (!pill) return;
+  const activeFree = (__serverFreeAiInfo && Array.isArray(__serverFreeAiInfo.activeProviders)) ? __serverFreeAiInfo.activeProviders : [];
+  if (activeFree.length) {
+    const labels = activeFree.map((p) => p === "groq" ? "Groq" : p === "openrouter" ? "OpenRouter" : p === "mistral" ? "Mistral" : "Yerel");
+    pill.textContent = "⚡ AI: " + labels.join(" + ") + " (0 TL)";
+    pill.style.background = "rgba(16,185,129,0.16)";
+    pill.style.borderColor = "rgba(16,185,129,0.5)";
+    pill.style.color = "#059669";
+    return;
+  }
   const localMode = __serverLocalLlmInfo && __serverLocalLlmInfo.mode ? __serverLocalLlmInfo.mode : "gemini";
   if (localMode === "local") {
     pill.textContent = "🖥️ Yerel AI Aktif (" + (__serverLocalLlmInfo.visionModel || __serverLocalLlmInfo.textModel || "Ollama/LM Studio") + ")";

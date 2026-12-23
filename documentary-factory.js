@@ -21,6 +21,7 @@ const storyLib = require('./documentary-story');
 const reelQuality = require('./reel-quality');
 const therapyIntro = require('./therapy-intro');
 const { produceRecipe } = require('./documentary-run');
+const aiProviderRouter = require('./ai-provider-router');
 
 const OUT_W = 1080;
 const OUT_H = 1920;
@@ -946,7 +947,8 @@ async function suggestDocumentaryTopic({ lang, apiKey, avoid, channel }) {
   const chaos = resolved === 'chaos';
   const key = String(apiKey || '').trim();
   const history = storyLib.readTopicHistory(path.join(__dirname, 'jobs', 'topic_history.jsonl'));
-  if (!key) {
+  const freeReady = aiProviderRouter.hasAnyFreeProvider();
+  if (!key && !freeReady) {
     if (chaos) {
       const variationLib = require('./documentary-variation');
       const v = variationLib.pickChaosVariation({ remember: false });
@@ -958,7 +960,7 @@ async function suggestDocumentaryTopic({ lang, apiKey, avoid, channel }) {
         seed: v.seed
       }).topic;
     }
-    throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
+    throw new DocumentaryError('Aktif AI anahtarı yok. Araçlar → AI Motoru (0 TL) bölümünden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.', 401);
   }
   const language = lang === 'tr' ? 'Turkish' : 'English';
   const previous = cleanTopicLine(avoid);
@@ -1028,6 +1030,31 @@ async function suggestDocumentaryTopic({ lang, apiKey, avoid, channel }) {
     previous ? `Do not repeat: ${previous}` : '',
     history.length ? `Do not repeat these titles: ${history.slice(-12).join(' | ')}` : ''
   ]).filter(Boolean).join('\n');
+  if (freeReady) {
+    let lastFreeErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await aiProviderRouter.callAiJson({
+          prompt: attempt === 0 ? prompt : `${prompt}\nGive a completely different fresh title.`,
+          maxOutputTokens: 320,
+          temperature: attempt === 0 ? 0.7 : 0.9,
+          timeoutMs: 30000
+        });
+        const candidate = (res.data && typeof res.data.topic === 'string') ? res.data.topic : res.text;
+        const topic = cleanTopicLine(candidate);
+        if (topic.length >= 8 && topic.toLowerCase() !== previous.toLowerCase() && !storyLib.similarTopic(topic, history)) {
+          console.log(`[belgesel] konu (${res.provider}/${res.model})`);
+          storyLib.rememberTopic(path.join(__dirname, 'jobs', 'topic_history.jsonl'), topic);
+          return topic;
+        }
+        lastFreeErr = new DocumentaryError('AI çok kısa veya tekrarlı bir konu döndürdü.');
+      } catch (err) {
+        lastFreeErr = new DocumentaryError(err && err.message ? err.message : 'Ücretsiz AI konu yazamadı.', (err && err.statusCode) || 503);
+        break;
+      }
+    }
+    throw lastFreeErr || new DocumentaryError('Ücretsiz AI konu yazamadı.');
+  }
   let lastError = null;
   const models = geminiCandidates();
   for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
@@ -1212,7 +1239,8 @@ function chaosPlanPrompt(story, language, retryNote) {
 
 async function askGeminiPlan(topic, lang, apiKey, retryNote, source, channel, variationContext) {
   const key = String(apiKey || '').trim();
-  if (!key) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
+  const freeReady = aiProviderRouter.hasAnyFreeProvider();
+  if (!key && !freeReady) throw new DocumentaryError('Aktif AI anahtarı yok. Araçlar → AI Motoru (0 TL) bölümünden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.', 401);
   const language = lang === 'tr'
     ? 'Turkish'
     : 'English';
@@ -1263,8 +1291,23 @@ async function askGeminiPlan(topic, lang, apiKey, retryNote, source, channel, va
     },
     required: ['music_mood', 'scenes']
   };
+  if (freeReady) {
+    try {
+      const res = await aiProviderRouter.callAiProvider({
+        prompt: `${prompt}\n\nReturn strictly valid JSON matching this schema:\n${JSON.stringify(schema)}`,
+        jsonMode: true,
+        maxOutputTokens: 8192,
+        temperature: 0.45,
+        timeoutMs: 75000
+      });
+      console.log(`[belgesel] senaryo (${res.provider}/${res.model})`);
+      return res.text;
+    } catch (err) {
+      throw new DocumentaryError(err && err.message ? err.message : 'Ücretsiz AI senaryo yazamadı.', (err && err.statusCode) || 503);
+    }
+  }
   const candidateKeys = resolveOrderedGeminiKeys(apiKey);
-  if (!candidateKeys.length) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
+  if (!candidateKeys.length) throw new DocumentaryError('Aktif AI anahtarı yok. Araçlar → AI Motoru (0 TL) bölümünden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.', 401);
   const models = geminiCandidates();
   let lastError = new DocumentaryError('Gemini şu an meşgul. Birkaç saniye bekleyip yeniden üret.', 503);
   for (let ki = 0; ki < candidateKeys.length; ki++) {
@@ -1943,8 +1986,24 @@ async function previewDocumentaryVoice({ narrator, lang, elevenKey, elevenKeys, 
 }
 
 async function askGeminiJson(apiKey, prompt, schema) {
+  const freeReady = aiProviderRouter.hasAnyFreeProvider();
+  if (freeReady) {
+    try {
+      const res = await aiProviderRouter.callAiJson({
+        prompt,
+        schema,
+        maxOutputTokens: 8192,
+        temperature: 0.35,
+        timeoutMs: 75000
+      });
+      console.log(`[belgesel] json (${res.provider}/${res.model})`);
+      return res.data;
+    } catch (err) {
+      throw new DocumentaryError(err && err.message ? err.message : 'Ücretsiz AI JSON döndürmedi.', (err && err.statusCode) || 503);
+    }
+  }
   const candidateKeys = resolveOrderedGeminiKeys(apiKey);
-  if (!candidateKeys.length) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
+  if (!candidateKeys.length) throw new DocumentaryError('Aktif AI anahtarı yok. Araçlar → AI Motoru (0 TL) bölümünden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.', 401);
   const models = geminiCandidates();
   let lastError = new DocumentaryError('Gemini şu an meşgul. Birkaç saniye bekleyip yeniden üret.', 503);
   let sawQuota = false;
@@ -2051,13 +2110,41 @@ async function askGeminiJson(apiKey, prompt, schema) {
 }
 
 async function askGeminiVision(apiKey, prompt, images) {
+  const freeReady = aiProviderRouter.hasAnyFreeProvider();
+  const schema = require('./documentary-vision').VISION_SCHEMA;
+  if (freeReady) {
+    try {
+      const imgs = Array.isArray(images) ? images.filter(Boolean) : [];
+      const mergedFrames = [];
+      let lastModel = '';
+      for (let start = 0; start < Math.max(1, imgs.length); start += 4) {
+        const chunk = imgs.slice(start, start + 4);
+        const res = await aiProviderRouter.callAiJson({
+          prompt,
+          images: chunk,
+          schema,
+          maxOutputTokens: 2048,
+          temperature: 0.15,
+          timeoutMs: 75000
+        });
+        lastModel = `${res.provider}/${res.model}`;
+        if (res.data && Array.isArray(res.data.frames)) {
+          mergedFrames.push(...res.data.frames);
+        }
+      }
+      if (!mergedFrames.length) throw new DocumentaryError('Ücretsiz AI görsel puanı frames dizisi döndürmedi.');
+      console.log(`[belgesel] vision (${lastModel}, kare=${mergedFrames.length})`);
+      return { frames: mergedFrames };
+    } catch (err) {
+      throw new DocumentaryError(err && err.message ? err.message : 'Ücretsiz AI görsel puanı yazamadı.', (err && err.statusCode) || 503);
+    }
+  }
   const candidateKeys = resolveOrderedGeminiKeys(apiKey);
-  if (!candidateKeys.length) throw new DocumentaryError('Gemini API anahtarı yok. Araçlar → Gemini bölümünden bir anahtarı aktif yap.', 401);
+  if (!candidateKeys.length) throw new DocumentaryError('Aktif AI anahtarı yok. Araçlar → AI Motoru (0 TL) bölümünden ücretsiz bir Groq, OpenRouter veya Mistral anahtarı ekle.', 401);
   const parts = [{ text: prompt }];
   (images || []).forEach((image) => {
     parts.push({ inlineData: { mimeType: 'image/jpeg', data: image } });
   });
-  const schema = require('./documentary-vision').VISION_SCHEMA;
   const models = geminiCandidates();
   let lastError = new DocumentaryError('Gemini görsel puanı yazamadı.', 503);
   for (let ki = 0; ki < candidateKeys.length; ki++) {

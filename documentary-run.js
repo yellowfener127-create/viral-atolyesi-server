@@ -29,6 +29,7 @@ const artDirector = require('./art-director');
 const profileCover = require('./profile-cover');
 const audioPacing = require('./audio-pacing');
 const claimsCritic = require('./claims-critic');
+const aiProviderRouter = require('./ai-provider-router');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -635,7 +636,7 @@ async function produceRecipe(opts, config, deps) {
   const spokenDur = sceneAudio.reduce((sum, audio) => sum + (Number(audio.duration) || 0), 0);
   const momentTarget = reelCut && config.reel_variable_cuts !== false ? reelQuality.shotCountFor(spokenDur) : 9;
   const skipMomentPhotosFor3D = Boolean(opts.world3d !== false && (config.render_mode === 'remotion_v2' || opts.renderMode === 'remotion_v2' || opts.render_mode === 'remotion_v2' || opts.visualVersion === 'v2'));
-  if (!skipMomentPhotosFor3D && rank(from) <= rank('images') && deps.askGeminiJson && opts.geminiKey) {
+  if (!skipMomentPhotosFor3D && rank(from) <= rank('images') && deps.askGeminiJson && (opts.geminiKey || aiProviderRouter.hasAnyFreeProvider())) {
     try {
       const spoken = plan.scenes.map((scene) => scene.narration).join('\n');
       const sceneHints = (selected === 'therapy' || selected === 'chaos')
@@ -1003,7 +1004,8 @@ async function produceRecipe(opts, config, deps) {
       //     Role 2 (Sitem): kostüm/dönem/çakışma/zemin/kamera düzeltip tek seferde bundle eder
       //     Role 3 (Direktör QA + Otomatik Düzeltici): kareye bakar, düzeltir & sadece hatalı sahneyi tekrar çizdirir!
       const hasAnyAiEngine = Boolean(
-        opts.geminiKey
+        aiProviderRouter.hasAnyFreeProvider()
+        || opts.geminiKey
         || (Array.isArray(opts.geminiKeys) && opts.geminiKeys.length > 0)
         || opts.directorGeminiKey
         || (Array.isArray(opts.directorGeminiKeys) && opts.directorGeminiKeys.length > 0)
@@ -1248,7 +1250,7 @@ async function produceRecipe(opts, config, deps) {
         }
       }
       // 2. Öncelik (Eksik Kalan Ögeleri Tamamla): Sticker alamayan tek bir öge bile varsa SVG motoruyla doldur (kuru metin kutusu = 0!)
-      if (builtStoryboard && opts.geminiKey && deps.askGeminiJson) {
+      if (builtStoryboard && (opts.geminiKey || aiProviderRouter.hasAnyFreeProvider()) && deps.askGeminiJson) {
         const hasMissingArt = (builtStoryboard.blocks || []).some((b) =>
           (b && Array.isArray(b.instant_visuals) ? b.instant_visuals.slice(0, 2) : [])
             .some((c) => c && !c.sticker_data_uri && !(c.svg_spec && Array.isArray(c.svg_spec.layers) && c.svg_spec.layers.length >= 2))

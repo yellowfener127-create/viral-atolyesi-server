@@ -1,0 +1,830 @@
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const cp = require('child_process');
+
+const DEFAULT_PROVIDER_ORDER = Object.freeze(['groq', 'openrouter', 'mistral', 'local']);
+
+const PROVIDER_CATALOG = Object.freeze({
+  groq: Object.freeze({
+    id: 'groq',
+    label: 'Groq',
+    signupUrl: 'https://console.groq.com/keys',
+    endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+    keyPrefixHint: 'gsk_...',
+    textModels: Object.freeze([
+      'llama-3.3-70b-versatile',
+      'qwen/qwen3-32b',
+      'llama-3.1-8b-instant'
+    ]),
+    visionModels: Object.freeze([
+      'meta-llama/llama-4-scout-17b-16e-instruct',
+      'meta-llama/llama-4-maverick-17b-128e-instruct'
+    ]),
+    maxImagesPerCall: 4,
+    extraHeaders: Object.freeze({})
+  }),
+  openrouter: Object.freeze({
+    id: 'openrouter',
+    label: 'OpenRouter (:free)',
+    signupUrl: 'https://openrouter.ai/keys',
+    endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+    keyPrefixHint: 'sk-or-v1-...',
+    textModels: Object.freeze([
+      'deepseek/deepseek-chat-v3-0324:free',
+      'meta-llama/llama-3.3-70b-instruct:free',
+      'qwen/qwen3-32b:free',
+      'google/gemma-3-27b-it:free'
+    ]),
+    visionModels: Object.freeze([
+      'qwen/qwen2.5-vl-72b-instruct:free',
+      'google/gemma-3-27b-it:free',
+      'meta-llama/llama-4-scout:free'
+    ]),
+    maxImagesPerCall: 4,
+    extraHeaders: Object.freeze({
+      'HTTP-Referer': 'http://localhost:8787',
+      'X-Title': 'Viral Atolyesi'
+    })
+  }),
+  mistral: Object.freeze({
+    id: 'mistral',
+    label: 'Mistral AI',
+    signupUrl: 'https://console.mistral.ai/api-keys',
+    endpoint: 'https://api.mistral.ai/v1/chat/completions',
+    keyPrefixHint: 'API key...',
+    textModels: Object.freeze([
+      'mistral-small-latest',
+      'open-mistral-nemo'
+    ]),
+    visionModels: Object.freeze([
+      'pixtral-12b-2409',
+      'mistral-small-latest'
+    ]),
+    maxImagesPerCall: 4,
+    extraHeaders: Object.freeze({})
+  }),
+  local: Object.freeze({
+    id: 'local',
+    label: 'Yerel AI (Ollama / LM Studio)',
+    signupUrl: '',
+    endpoint: 'http://localhost:1234/v1/chat/completions',
+    keyPrefixHint: '',
+    textModels: Object.freeze([]),
+    visionModels: Object.freeze([]),
+    maxImagesPerCall: 4,
+    extraHeaders: Object.freeze({})
+  })
+});
+
+const KEY_COOLDOWN_MS = 15 * 60 * 1000;
+const MODEL_404_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const MODEL_TRANSIENT_COOLDOWN_MS = 3 * 60 * 1000;
+
+const KEY_COOLDOWN_UNTIL = new Map(); // `${provider}:${key}` -> timestamp
+const KEY_INVALID = new Set();        // `${provider}:${key}`
+const MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${model}` -> timestamp
+const RUNTIME_KEY_POOLS = new Map();  // provider -> string[]
+
+function getDocKeysSafe() {
+  try {
+    return require('./documentary-keys');
+  } catch {
+    return null;
+  }
+}
+
+function resetRouterCaches() {
+  KEY_COOLDOWN_UNTIL.clear();
+  KEY_INVALID.clear();
+  MODEL_COOLDOWN_UNTIL.clear();
+  RUNTIME_KEY_POOLS.clear();
+}
+
+function markProviderKeyQuota(provider, key, ms = KEY_COOLDOWN_MS) {
+  const pid = String(provider || '').trim().toLowerCase();
+  const k = String(key || '').trim();
+  if (!pid || !k) return;
+  KEY_COOLDOWN_UNTIL.set(`${pid}:${k}`, Date.now() + Math.max(1000, Number(ms) || KEY_COOLDOWN_MS));
+}
+
+function markProviderKeyInvalid(provider, key) {
+  const pid = String(provider || '').trim().toLowerCase();
+  const k = String(key || '').trim();
+  if (!pid || !k) return;
+  KEY_INVALID.add(`${pid}:${k}`);
+}
+
+function markProviderModelCooldown(provider, model, ms = MODEL_TRANSIENT_COOLDOWN_MS) {
+  const pid = String(provider || '').trim().toLowerCase();
+  const m = String(model || '').trim();
+  if (!pid || !m) return;
+  MODEL_COOLDOWN_UNTIL.set(`${pid}:${m}`, Date.now() + Math.max(1000, Number(ms) || MODEL_TRANSIENT_COOLDOWN_MS));
+}
+
+function registerProviderKeys(provider, keys) {
+  const pid = String(provider || '').trim().toLowerCase();
+  if (!pid || pid === 'local') return;
+  const arr = (Array.isArray(keys) ? keys : String(keys || '').split(/[\r\n,;]+/))
+    .map((k) => String(k || '').trim())
+    .filter((k) => k.length >= 10);
+  if (!arr.length) {
+    RUNTIME_KEY_POOLS.delete(pid);
+    return;
+  }
+  RUNTIME_KEY_POOLS.set(pid, [...new Set(arr)]);
+}
+
+function resolveOrderedKeys(provider) {
+  const pid = String(provider || '').trim().toLowerCase();
+  if (pid === 'local') return ['local'];
+  const merged = [];
+  const push = (k) => {
+    const s = String(k || '').trim();
+    if (s.length >= 10 && !merged.includes(s)) merged.push(s);
+  };
+  const runtime = RUNTIME_KEY_POOLS.get(pid) || [];
+  runtime.forEach(push);
+  const dk = getDocKeysSafe();
+  if (dk && typeof dk.resolveAiProviderKeys === 'function') {
+    (dk.resolveAiProviderKeys(pid) || []).forEach(push);
+  } else {
+    const envPrefix = pid.toUpperCase();
+    const envRaw = `${process.env[`${envPrefix}_API_KEY`] || ''}\n${process.env[`${envPrefix}_API_KEYS`] || ''}`;
+    envRaw.split(/[\r\n,;]+/).forEach(push);
+  }
+  const now = Date.now();
+  const healthy = [];
+  const cooling = [];
+  for (const k of merged) {
+    const tag = `${pid}:${k}`;
+    if (KEY_INVALID.has(tag)) continue;
+    const until = KEY_COOLDOWN_UNTIL.get(tag) || 0;
+    if (until > now) cooling.push({ k, until });
+    else healthy.push(k);
+  }
+  cooling.sort((a, b) => a.until - b.until);
+  return healthy.concat(cooling.map((x) => x.k));
+}
+
+function resolveLocalConfig(localLlmOverride) {
+  const dk = getDocKeysSafe();
+  if (localLlmOverride && typeof localLlmOverride === 'object') {
+    if (dk && typeof dk.normalizeLocalLlm === 'function') {
+      return dk.normalizeLocalLlm(localLlmOverride);
+    }
+    return {
+      mode: String(localLlmOverride.mode || 'gemini').toLowerCase(),
+      endpoint: String(localLlmOverride.endpoint || 'http://localhost:1234/v1').replace(/\/+$/, ''),
+      textModel: String(localLlmOverride.textModel || 'qwen2.5-7b-instruct'),
+      visionModel: String(localLlmOverride.visionModel || 'qwen2.5-vl-7b-instruct'),
+      apiKey: String(localLlmOverride.apiKey || ''),
+      timeoutSec: Number(localLlmOverride.timeoutSec) || 240,
+      maxVisionFrames: Number(localLlmOverride.maxVisionFrames) || 4
+    };
+  }
+  if (dk && typeof dk.getLocalLlmConfig === 'function') {
+    return dk.getLocalLlmConfig();
+  }
+  return { mode: 'gemini', endpoint: 'http://localhost:1234/v1', textModel: '', visionModel: '', apiKey: '', timeoutSec: 240, maxVisionFrames: 4 };
+}
+
+function isLocalProviderActive(localLlmOverride) {
+  const cfg = resolveLocalConfig(localLlmOverride);
+  return cfg && (cfg.mode === 'local' || cfg.mode === 'hybrid') && Boolean(cfg.endpoint);
+}
+
+function hasAnyFreeProvider(localLlmOverride) {
+  if (resolveOrderedKeys('groq').length > 0) return true;
+  if (resolveOrderedKeys('openrouter').length > 0) return true;
+  if (resolveOrderedKeys('mistral').length > 0) return true;
+  if (isLocalProviderActive(localLlmOverride)) return true;
+  return false;
+}
+
+function getConfiguredProvidersSummary(localLlmOverride) {
+  const summary = [];
+  for (const pid of ['groq', 'openrouter', 'mistral']) {
+    const keys = resolveOrderedKeys(pid);
+    if (keys.length > 0) {
+      summary.push({
+        id: pid,
+        label: PROVIDER_CATALOG[pid].label,
+        keyCount: keys.length,
+        textModel: PROVIDER_CATALOG[pid].textModels[0],
+        visionModel: PROVIDER_CATALOG[pid].visionModels[0]
+      });
+    }
+  }
+  if (isLocalProviderActive(localLlmOverride)) {
+    const cfg = resolveLocalConfig(localLlmOverride);
+    summary.push({
+      id: 'local',
+      label: PROVIDER_CATALOG.local.label,
+      keyCount: 1,
+      endpoint: cfg.endpoint,
+      textModel: cfg.textModel,
+      visionModel: cfg.visionModel
+    });
+  }
+  return summary;
+}
+
+function orderModelsForProvider(pid, models) {
+  const now = Date.now();
+  const ready = [];
+  const cooling = [];
+  for (const m of models) {
+    if (!m) continue;
+    const until = MODEL_COOLDOWN_UNTIL.get(`${pid}:${m}`) || 0;
+    if (until > now) cooling.push({ m, until });
+    else ready.push(m);
+  }
+  cooling.sort((a, b) => a.until - b.until);
+  return ready.concat(cooling.map((x) => x.m));
+}
+
+function hasVisionContent(parts, images) {
+  if (Array.isArray(images) && images.length > 0) return true;
+  if (Array.isArray(parts)) {
+    return parts.some((p) => p && (p.inlineData || p.image_url));
+  }
+  return false;
+}
+
+function partsToOpenAiContent({ parts, prompt, images }) {
+  const blocks = [];
+  if (Array.isArray(parts) && parts.length > 0) {
+    for (const p of parts) {
+      if (!p) continue;
+      if (typeof p.text === 'string' && p.text.length > 0) {
+        blocks.push({ type: 'text', text: p.text });
+      } else if (p.inlineData && p.inlineData.data) {
+        const mime = p.inlineData.mimeType || 'image/jpeg';
+        blocks.push({
+          type: 'image_url',
+          image_url: { url: `data:${mime};base64,${p.inlineData.data}` }
+        });
+      } else if (p.image_url && p.image_url.url) {
+        blocks.push({ type: 'image_url', image_url: { url: p.image_url.url } });
+      }
+    }
+  } else {
+    if (prompt) blocks.push({ type: 'text', text: String(prompt) });
+    if (Array.isArray(images)) {
+      for (const img of images) {
+        if (!img) continue;
+        if (typeof img === 'string') {
+          const url = img.startsWith('data:') ? img : `data:image/jpeg;base64,${img}`;
+          blocks.push({ type: 'image_url', image_url: { url } });
+        } else if (img && img.data) {
+          const mime = img.mimeType || 'image/jpeg';
+          blocks.push({ type: 'image_url', image_url: { url: `data:${mime};base64,${img.data}` } });
+        }
+      }
+    }
+  }
+  const hasImg = blocks.some((b) => b.type === 'image_url');
+  if (!hasImg && blocks.length === 1 && blocks[0].type === 'text') {
+    return blocks[0].text;
+  }
+  if (!hasImg) {
+    return blocks.map((b) => b.text).join('\n\n');
+  }
+  return blocks;
+}
+
+function unwrapJsonObject(value) {
+  let cur = value;
+  for (let i = 0; i < 3; i++) {
+    if (Array.isArray(cur) && cur.length === 1 && cur[0] && typeof cur[0] === 'object') {
+      cur = cur[0];
+      continue;
+    }
+    break;
+  }
+  return cur;
+}
+
+function stripThinkAndFences(rawText) {
+  let s = String(rawText || '').trim();
+  // Remove reasoning blocks from Qwen3 / DeepSeek models
+  s = s.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fenced = s.match(/```(?:json|javascript|js)?\s*\r?\n([\s\S]*?)```/i);
+  if (fenced && fenced[1]) s = fenced[1].trim();
+  return s;
+}
+
+function extractJsonClean(rawText, { unwrapObject = true } = {}) {
+  const cleaned = stripThinkAndFences(rawText);
+  if (!cleaned) return null;
+  try {
+    const direct = JSON.parse(cleaned);
+    return unwrapObject ? unwrapJsonObject(direct) : direct;
+  } catch {
+    // Try extracting outer JSON object or array
+    const objStart = cleaned.indexOf('{');
+    const objEnd = cleaned.lastIndexOf('}');
+    const arrStart = cleaned.indexOf('[');
+    const arrEnd = cleaned.lastIndexOf(']');
+    const candidates = [];
+    if (objStart >= 0 && objEnd > objStart) candidates.push(cleaned.slice(objStart, objEnd + 1));
+    if (arrStart >= 0 && arrEnd > arrStart) candidates.push(cleaned.slice(arrStart, arrEnd + 1));
+    candidates.sort((a, b) => b.length - a.length);
+    for (const slice of candidates) {
+      try {
+        const parsed = JSON.parse(slice);
+        return unwrapObject ? unwrapJsonObject(parsed) : parsed;
+      } catch {
+        // continue
+      }
+    }
+  }
+  return null;
+}
+
+function compactSchemaHint(schema) {
+  if (!schema || typeof schema !== 'object') return '';
+  try {
+    return `\n\nReturn strictly valid JSON matching this schema (no markdown, no explanation):\n${JSON.stringify(schema)}`;
+  } catch {
+    return '';
+  }
+}
+
+function extractMessageText(data) {
+  const choice = data && Array.isArray(data.choices) ? data.choices[0] : null;
+  const content = choice && choice.message ? choice.message.content : '';
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => (part && typeof part.text === 'string' ? part.text : ''))
+      .join('\n');
+  }
+  return '';
+}
+
+function resolveFfmpegBin(ffmpegBin) {
+  if (ffmpegBin && fs.existsSync(ffmpegBin)) return ffmpegBin;
+  try {
+    const ffStatic = require('ffmpeg-static');
+    if (ffStatic && fs.existsSync(ffStatic)) return ffStatic;
+  } catch {}
+  return ffmpegBin || 'ffmpeg';
+}
+
+function prepareVisionStillJpeg(filePath, ffmpegBin, width = 540) {
+  if (!filePath || !fs.existsSync(filePath)) return null;
+  const ff = resolveFfmpegBin(ffmpegBin);
+  const tmpOut = path.join(os.tmpdir(), `va_vision_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`);
+  try {
+    const res = cp.spawnSync(ff, [
+      '-y', '-i', filePath,
+      '-vf', `scale=${Math.max(320, Math.min(960, Number(width) || 540))}:-2`,
+      '-q:v', '6',
+      tmpOut
+    ], { stdio: 'ignore', windowsHide: true, timeout: 15000 });
+    if (res.status === 0 && fs.existsSync(tmpOut)) {
+      const buf = fs.readFileSync(tmpOut);
+      if (buf.length > 200) {
+        return { mimeType: 'image/jpeg', data: buf.toString('base64'), bytes: buf.length };
+      }
+    }
+  } catch {
+    // Fallback to raw image below
+  } finally {
+    try { if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut); } catch {}
+  }
+  try {
+    const buf = fs.readFileSync(filePath);
+    const ext = path.extname(filePath).toLowerCase();
+    const mimeType = ext === '.png' ? 'image/png' : 'image/jpeg';
+    return { mimeType, data: buf.toString('base64'), bytes: buf.length };
+  } catch {
+    return null;
+  }
+}
+
+async function callSingleEndpoint({
+  endpoint,
+  apiKey,
+  model,
+  content,
+  jsonMode = false,
+  maxOutputTokens = 4096,
+  temperature = 0.35,
+  timeoutMs = 60000,
+  extraHeaders = {},
+  fetchImpl = fetch
+}) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...extraHeaders
+  };
+  if (apiKey && apiKey !== 'local') {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
+  const payload = {
+    model,
+    messages: [{ role: 'user', content }],
+    temperature,
+    max_tokens: Math.max(128, Math.min(16384, Number(maxOutputTokens) || 4096))
+  };
+  if (jsonMode) {
+    payload.response_format = { type: 'json_object' };
+  }
+  const res = await fetchImpl(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  const rawText = await res.text();
+  return { res, rawText };
+}
+
+async function callAiProvider({
+  parts = null,
+  prompt = '',
+  images = null,
+  jsonMode = false,
+  maxOutputTokens = 4096,
+  temperature = 0.35,
+  timeoutMs = 65000,
+  localLlm = null,
+  providerOrder = DEFAULT_PROVIDER_ORDER,
+  fetchImpl = fetch
+} = {}) {
+  const needVision = hasVisionContent(parts, images);
+  const content = partsToOpenAiContent({ parts, prompt, images });
+  const order = Array.isArray(providerOrder) && providerOrder.length ? providerOrder : DEFAULT_PROVIDER_ORDER;
+  const errors = [];
+  let sawQuota = false;
+
+  for (const rawPid of order) {
+    const pid = String(rawPid || '').trim().toLowerCase();
+    const spec = PROVIDER_CATALOG[pid];
+    if (!spec) continue;
+
+    if (pid === 'local') {
+      if (!isLocalProviderActive(localLlm)) continue;
+      const cfg = resolveLocalConfig(localLlm);
+      const localModel = needVision
+        ? (cfg.visionModel || cfg.textModel)
+        : (cfg.textModel || cfg.visionModel);
+      if (!localModel) continue;
+      const localEndpoint = `${cfg.endpoint.replace(/\/+$/, '')}/chat/completions`;
+      const localTimeout = Math.max(timeoutMs, (Number(cfg.timeoutSec) || 240) * 1000);
+      try {
+        let attempt = await callSingleEndpoint({
+          endpoint: localEndpoint,
+          apiKey: cfg.apiKey || 'local',
+          model: localModel,
+          content,
+          jsonMode,
+          maxOutputTokens,
+          temperature,
+          timeoutMs: localTimeout,
+          fetchImpl
+        });
+        if (!attempt.res.ok && attempt.res.status === 400 && jsonMode && /response_format|json_object|unsupported|schema/i.test(attempt.rawText)) {
+          attempt = await callSingleEndpoint({
+            endpoint: localEndpoint,
+            apiKey: cfg.apiKey || 'local',
+            model: localModel,
+            content,
+            jsonMode: false,
+            maxOutputTokens,
+            temperature,
+            timeoutMs: localTimeout,
+            fetchImpl
+          });
+        }
+        if (!attempt.res.ok) {
+          const msg = `local/${localModel} HTTP ${attempt.res.status}: ${attempt.rawText.replace(/\s+/g, ' ').slice(0, 180)}`;
+          errors.push(msg);
+          console.warn(`[ai-router] ${msg}`);
+          continue;
+        }
+        const data = JSON.parse(attempt.rawText);
+        const text = stripThinkAndFences(extractMessageText(data));
+        if (!text.trim()) {
+          errors.push(`local/${localModel} boş yanıt döndürdü`);
+          continue;
+        }
+        return { text, rawText: extractMessageText(data), provider: 'local', model: localModel };
+      } catch (err) {
+        const msg = `local/${localModel}: ${String((err && err.message) || err).slice(0, 160)}`;
+        errors.push(msg);
+        console.warn(`[ai-router] ${msg}`);
+        continue;
+      }
+    }
+
+    const keys = resolveOrderedKeys(pid);
+    if (!keys.length) continue;
+
+    const rawModels = needVision ? spec.visionModels : spec.textModels;
+    const models = orderModelsForProvider(pid, rawModels);
+
+    for (let ki = 0; ki < keys.length; ki++) {
+      const key = keys[ki];
+      const keyTag = `...${key.slice(-4)}`;
+      let keyBlocked = false;
+
+      for (let mi = 0; mi < models.length && !keyBlocked; mi++) {
+        const model = models[mi];
+        try {
+          let useJsonMode = jsonMode;
+          let attempt = await callSingleEndpoint({
+            endpoint: spec.endpoint,
+            apiKey: key,
+            model,
+            content,
+            jsonMode: useJsonMode,
+            maxOutputTokens,
+            temperature,
+            timeoutMs,
+            extraHeaders: spec.extraHeaders,
+            fetchImpl
+          });
+
+          if (!attempt.res.ok && attempt.res.status === 400 && useJsonMode && /response_format|json_object|json mode|unsupported|failed to validate json/i.test(attempt.rawText)) {
+            useJsonMode = false;
+            attempt = await callSingleEndpoint({
+              endpoint: spec.endpoint,
+              apiKey: key,
+              model,
+              content,
+              jsonMode: false,
+              maxOutputTokens,
+              temperature,
+              timeoutMs,
+              extraHeaders: spec.extraHeaders,
+              fetchImpl
+            });
+          }
+
+          if (!attempt.res.ok) {
+            const snippet = attempt.rawText.replace(/\s+/g, ' ').slice(0, 180);
+            const msg = `${pid}/${model} [${keyTag}] HTTP ${attempt.res.status}: ${snippet}`;
+            errors.push(msg);
+            console.warn(`[ai-router] ${msg}`);
+            if (attempt.res.status === 429) {
+              sawQuota = true;
+              markProviderKeyQuota(pid, key, KEY_COOLDOWN_MS);
+              keyBlocked = true;
+              break;
+            }
+            if (attempt.res.status === 401 || attempt.res.status === 403) {
+              markProviderKeyInvalid(pid, key);
+              keyBlocked = true;
+              break;
+            }
+            if (attempt.res.status === 404) {
+              markProviderModelCooldown(pid, model, MODEL_404_COOLDOWN_MS);
+              continue;
+            }
+            if (attempt.res.status === 402) {
+              markProviderKeyQuota(pid, key, MODEL_404_COOLDOWN_MS);
+              keyBlocked = true;
+              break;
+            }
+            if (attempt.res.status === 500 || attempt.res.status === 502 || attempt.res.status === 503 || attempt.res.status === 504) {
+              markProviderModelCooldown(pid, model, MODEL_TRANSIENT_COOLDOWN_MS);
+              continue;
+            }
+            continue;
+          }
+
+          const data = JSON.parse(attempt.rawText);
+          const rawOut = extractMessageText(data);
+          const cleanOut = stripThinkAndFences(rawOut);
+          if (!cleanOut.trim()) {
+            errors.push(`${pid}/${model} [${keyTag}] boş yanıt döndürdü`);
+            continue;
+          }
+          MODEL_COOLDOWN_UNTIL.delete(`${pid}:${model}`);
+          return { text: cleanOut, rawText: rawOut, provider: pid, model };
+        } catch (err) {
+          const msg = `${pid}/${model} [${keyTag}]: ${String((err && err.message) || err).slice(0, 160)}`;
+          errors.push(msg);
+          console.warn(`[ai-router] ${msg}`);
+          if (err && (err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(String(err.message || '')))) {
+            markProviderModelCooldown(pid, model, MODEL_TRANSIENT_COOLDOWN_MS);
+          }
+        }
+      }
+    }
+  }
+
+  const err = new Error(
+    errors.length
+      ? `Tüm ücretsiz AI sağlayıcıları yanıt veremedi (${errors.slice(-3).join(' | ')})`
+      : 'Aktif ücretsiz AI sağlayıcısı yok. Araçlar → AI Motoru (0 TL) bölümünden Groq, OpenRouter veya Mistral anahtarı ekle.'
+  );
+  err.statusCode = errors.length ? (sawQuota ? 429 : 503) : 401;
+  err.code = sawQuota ? 'API_QUOTA_EXHAUSTED' : (errors.length ? 'AI_PROVIDERS_FAILED' : 'NO_AI_PROVIDER');
+  throw err;
+}
+
+async function callAiJson({
+  parts = null,
+  prompt = '',
+  images = null,
+  schema = null,
+  maxOutputTokens = 4096,
+  temperature = 0.35,
+  timeoutMs = 65000,
+  localLlm = null,
+  providerOrder = DEFAULT_PROVIDER_ORDER,
+  unwrapObject = true,
+  fetchImpl = fetch
+} = {}) {
+  const hint = schema ? compactSchemaHint(schema) : '';
+  const finalPrompt = prompt ? `${prompt}${hint}` : '';
+  const finalParts = Array.isArray(parts) && parts.length
+    ? (hint ? parts.concat([{ text: hint }]) : parts)
+    : null;
+  const res = await callAiProvider({
+    parts: finalParts,
+    prompt: finalPrompt,
+    images,
+    jsonMode: true,
+    maxOutputTokens,
+    temperature,
+    timeoutMs,
+    localLlm,
+    providerOrder,
+    fetchImpl
+  });
+  const data = extractJsonClean(res.rawText || res.text, { unwrapObject });
+  if (data == null) {
+    const err = new Error(`${res.provider}/${res.model} geçerli JSON döndürmedi.`);
+    err.statusCode = 502;
+    throw err;
+  }
+  return {
+    data,
+    text: res.text,
+    provider: res.provider,
+    model: res.model
+  };
+}
+
+async function callAiVisionBatched({
+  scenesMeta = [],
+  promptBuilder,
+  stillPaths = [],
+  imagesBase64 = [],
+  maxPerBatch = 4,
+  ffmpegBin = 'ffmpeg',
+  localLlm = null,
+  providerOrder = DEFAULT_PROVIDER_ORDER,
+  timeoutMs = 75000,
+  maxOutputTokens = 3072,
+  temperature = 0.15,
+  fetchImpl = fetch
+} = {}) {
+  const total = Math.max(scenesMeta.length, stillPaths.length, imagesBase64.length);
+  const batchSize = Math.max(1, Math.min(4, Number(maxPerBatch) || 4));
+  const results = [];
+
+  for (let start = 0; start < total; start += batchSize) {
+    const end = Math.min(total, start + batchSize);
+    const batchIndices = [];
+    const batchMeta = [];
+    const parts = [];
+
+    for (let i = start; i < end; i++) {
+      batchIndices.push(i);
+      if (scenesMeta[i] !== undefined) batchMeta.push(scenesMeta[i]);
+    }
+    const promptText = typeof promptBuilder === 'function'
+      ? promptBuilder(batchMeta, batchIndices)
+      : String(promptBuilder || 'Analyze these images and return strict JSON.');
+    parts.push({ text: promptText });
+
+    for (const i of batchIndices) {
+      if (stillPaths[i]) {
+        const prep = prepareVisionStillJpeg(stillPaths[i], ffmpegBin);
+        if (prep && prep.data) {
+          parts.push({ inlineData: { mimeType: prep.mimeType, data: prep.data } });
+          continue;
+        }
+      }
+      if (imagesBase64[i]) {
+        const item = imagesBase64[i];
+        if (typeof item === 'string') {
+          parts.push({ inlineData: { mimeType: 'image/jpeg', data: item } });
+        } else if (item && item.data) {
+          parts.push({ inlineData: { mimeType: item.mimeType || 'image/jpeg', data: item.data } });
+        }
+      }
+    }
+
+    const res = await callAiJson({
+      parts,
+      maxOutputTokens,
+      temperature,
+      timeoutMs,
+      localLlm,
+      providerOrder,
+      fetchImpl
+    });
+    results.push({
+      batchIndices,
+      data: res.data,
+      text: res.text,
+      provider: res.provider,
+      model: res.model
+    });
+  }
+  return results;
+}
+
+async function testProviderConnection({
+  provider,
+  apiKey = '',
+  model = '',
+  fetchImpl = fetch
+} = {}) {
+  const pid = String(provider || '').trim().toLowerCase();
+  const spec = PROVIDER_CATALOG[pid];
+  if (!spec || pid === 'local') {
+    return { ok: false, provider: pid, error: `Geçersiz sağlayıcı: ${pid}` };
+  }
+  const key = String(apiKey || '').trim() || resolveOrderedKeys(pid)[0] || '';
+  if (!key) {
+    return { ok: false, provider: pid, error: `${spec.label} API anahtarı bulunamadı.` };
+  }
+  const chosenModel = String(model || '').trim() || spec.textModels[0];
+  const started = Date.now();
+  try {
+    const { res, rawText } = await callSingleEndpoint({
+      endpoint: spec.endpoint,
+      apiKey: key,
+      model: chosenModel,
+      content: 'Reply strictly with OK',
+      jsonMode: false,
+      maxOutputTokens: 16,
+      temperature: 0,
+      timeoutMs: 20000,
+      extraHeaders: spec.extraHeaders,
+      fetchImpl
+    });
+    const latencyMs = Date.now() - started;
+    if (!res.ok) {
+      return {
+        ok: false,
+        provider: pid,
+        model: chosenModel,
+        latencyMs,
+        status: res.status,
+        error: `HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 180)}`
+      };
+    }
+    const parsed = JSON.parse(rawText);
+    const reply = stripThinkAndFences(extractMessageText(parsed)).slice(0, 60);
+    return {
+      ok: true,
+      provider: pid,
+      model: chosenModel,
+      visionModel: spec.visionModels[0] || '',
+      latencyMs,
+      replyPreview: reply || 'OK'
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      provider: pid,
+      model: chosenModel,
+      latencyMs: Date.now() - started,
+      error: String((err && err.message) || err).slice(0, 180)
+    };
+  }
+}
+
+module.exports = {
+  DEFAULT_PROVIDER_ORDER,
+  PROVIDER_CATALOG,
+  resetRouterCaches,
+  markProviderKeyQuota,
+  markProviderKeyInvalid,
+  markProviderModelCooldown,
+  registerProviderKeys,
+  resolveOrderedKeys,
+  hasAnyFreeProvider,
+  getConfiguredProvidersSummary,
+  partsToOpenAiContent,
+  stripThinkAndFences,
+  unwrapJsonObject,
+  extractJsonClean,
+  prepareVisionStillJpeg,
+  callAiProvider,
+  callAiJson,
+  callAiVisionBatched,
+  testProviderConnection
+};

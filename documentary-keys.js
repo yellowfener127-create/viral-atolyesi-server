@@ -50,6 +50,43 @@ function normalizeLocalLlm(raw) {
   return { mode, endpoint, textModel, visionModel, apiKey, timeoutSec, maxVisionFrames };
 }
 
+const AI_PROVIDER_IDS = Object.freeze(['groq', 'openrouter', 'mistral']);
+
+function usableAiProviderKey(provider, value) {
+  const pid = String(provider || '').trim().toLowerCase();
+  if (!AI_PROVIDER_IDS.includes(pid)) return false;
+  const s = String(value || '').trim();
+  return s.length >= 20 && s.length <= 320 && !/\s/.test(s);
+}
+
+function makeAiProviderKeyId(provider, key) {
+  const prefix = String(provider || 'ai').slice(0, 2).toLowerCase();
+  return `${prefix}_${crypto.createHash('sha1').update(String(key || '')).digest('hex').slice(0, 10)}`;
+}
+
+function normalizeAiProviderList(provider, rawList) {
+  const out = [];
+  const seen = new Set();
+  if (!Array.isArray(rawList)) return out;
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const k = String(item.key || '').trim();
+    if (!usableAiProviderKey(provider, k) || seen.has(k)) continue;
+    seen.add(k);
+    const labelPrefix = provider === 'groq' ? 'Groq' : (provider === 'openrouter' ? 'OpenRouter' : 'Mistral');
+    out.push({
+      id: String(item.id || makeAiProviderKeyId(provider, k)),
+      label: String(item.label || `${labelPrefix} ${out.length + 1}`).slice(0, 40),
+      key: k,
+      active: Boolean(item.active)
+    });
+  }
+  if (out.length > 0 && !out.some((x) => x.active)) {
+    out[0].active = true;
+  }
+  return out;
+}
+
 function makeDirectorKeyId(key) {
   return 'dg_' + crypto.createHash('sha1').update(String(key || '')).digest('hex').slice(0, 10);
 }
@@ -133,13 +170,20 @@ function normalizeStore(raw) {
   const activeObj = list.find((x) => x.active) || list[0] || null;
   const activeDgObj = dgList.find((x) => x.active) || dgList[0] || null;
   const localLlm = normalizeLocalLlm(data.localLlm);
+  const rawProviders = data.aiProviders && typeof data.aiProviders === 'object' ? data.aiProviders : {};
+  const aiProviders = {
+    groq: normalizeAiProviderList('groq', rawProviders.groq),
+    openrouter: normalizeAiProviderList('openrouter', rawProviders.openrouter),
+    mistral: normalizeAiProviderList('mistral', rawProviders.mistral)
+  };
   return {
     elevenlabs: activeObj ? activeObj.key : '',
     elevenlabsKeys: list,
     directorGemini: activeDgObj ? activeDgObj.key : '',
     directorGeminiKeys: dgList,
     nicheVoices,
-    localLlm
+    localLlm,
+    aiProviders
   };
 }
 
@@ -161,7 +205,8 @@ function writeStore(data) {
     directorGemini: norm.directorGemini,
     directorGeminiKeys: norm.directorGeminiKeys,
     nicheVoices: norm.nicheVoices,
-    localLlm: norm.localLlm
+    localLlm: norm.localLlm,
+    aiProviders: norm.aiProviders
   }, null, 2);
   fs.writeFileSync(FILE, body, { mode: 0o600 });
   return norm;
@@ -444,7 +489,8 @@ function publicKeys(storeOverride) {
     keys,
     nicheVoices: store.nicheVoices,
     directorGemini: publicDirectorGeminiKeys(store),
-    localLlm: publicLocalLlmConfig(store)
+    localLlm: publicLocalLlmConfig(store),
+    aiProviders: publicAiProviders(store)
   };
 }
 
@@ -520,10 +566,169 @@ function setNicheVoice(nicheId, voiceId) {
   return saved.nicheVoices;
 }
 
+function assertValidAiProvider(provider) {
+  const pid = String(provider || '').trim().toLowerCase();
+  if (!AI_PROVIDER_IDS.includes(pid)) {
+    const err = new Error(`Desteklenmeyen AI sağlayıcısı: ${pid}. Geçerliler: groq, openrouter, mistral.`);
+    err.statusCode = 400;
+    throw err;
+  }
+  return pid;
+}
+
+function resolveAiProviderKeys(provider) {
+  const pid = assertValidAiProvider(provider);
+  const store = readStore();
+  const list = (store.aiProviders && Array.isArray(store.aiProviders[pid])) ? store.aiProviders[pid] : [];
+  const out = [];
+  const seen = new Set();
+  const pushValid = (val) => {
+    const k = String(val || '').trim();
+    if (!usableAiProviderKey(pid, k) || seen.has(k)) return;
+    seen.add(k);
+    out.push(k);
+  };
+  list.filter((x) => x.active).forEach((x) => pushValid(x.key));
+  list.filter((x) => !x.active).forEach((x) => pushValid(x.key));
+  const envPrefix = pid.toUpperCase();
+  const envRaw = `${process.env[`${envPrefix}_API_KEY`] || ''}\n${process.env[`${envPrefix}_API_KEYS`] || ''}`;
+  parseKeyLines(envRaw).forEach(pushValid);
+  return out;
+}
+
+function hasAnyFreeAiProvider(storeOverride) {
+  const store = storeOverride || readStore();
+  for (const pid of AI_PROVIDER_IDS) {
+    const saved = (store.aiProviders && Array.isArray(store.aiProviders[pid])) ? store.aiProviders[pid] : [];
+    if (saved.length > 0) return true;
+    const envPrefix = pid.toUpperCase();
+    const envRaw = `${process.env[`${envPrefix}_API_KEY`] || ''}\n${process.env[`${envPrefix}_API_KEYS`] || ''}`;
+    if (parseKeyLines(envRaw).some((k) => usableAiProviderKey(pid, k))) return true;
+  }
+  const llm = storeOverride ? normalizeLocalLlm(storeOverride.localLlm) : getLocalLlmConfig();
+  return Boolean(llm && (llm.mode === 'local' || llm.mode === 'hybrid') && llm.endpoint);
+}
+
+function publicAiProviders(storeOverride) {
+  const store = storeOverride || readStore();
+  const out = {};
+  const activeProviders = [];
+  for (const pid of AI_PROVIDER_IDS) {
+    const rawList = (store.aiProviders && Array.isArray(store.aiProviders[pid])) ? store.aiProviders[pid] : [];
+    const keys = rawList.map((x) => ({
+      id: x.id,
+      label: x.label,
+      mask: maskKey(x.key),
+      active: Boolean(x.active)
+    }));
+    const active = keys.find((k) => k.active) || keys[0] || null;
+    const envPrefix = pid.toUpperCase();
+    const hasEnv = parseKeyLines(`${process.env[`${envPrefix}_API_KEY`] || ''}\n${process.env[`${envPrefix}_API_KEYS`] || ''}`)
+      .some((k) => usableAiProviderKey(pid, k));
+    out[pid] = {
+      activeMask: active ? active.mask : '',
+      hasEnv,
+      count: keys.length,
+      keys
+    };
+    if (keys.length > 0 || hasEnv) activeProviders.push(pid);
+  }
+  const llm = storeOverride ? normalizeLocalLlm(storeOverride.localLlm) : getLocalLlmConfig();
+  if (llm && (llm.mode === 'local' || llm.mode === 'hybrid') && llm.endpoint) {
+    activeProviders.push('local');
+  }
+  return {
+    ...out,
+    activeProviders,
+    hasAnyFreeProvider: activeProviders.length > 0
+  };
+}
+
+function saveAiProviderKey(provider, rawValue, label) {
+  const pid = assertValidAiProvider(provider);
+  const raw = String(rawValue || '').trim();
+  const store = readStore();
+  const currentList = (store.aiProviders && Array.isArray(store.aiProviders[pid])) ? store.aiProviders[pid].slice() : [];
+  if (!raw) {
+    const rest = currentList.filter((x) => !x.active);
+    if (rest.length) rest[0].active = true;
+    const saved = writeStore({ ...store, aiProviders: { ...store.aiProviders, [pid]: rest } });
+    return publicAiProviders(saved);
+  }
+  const lines = parseKeyLines(raw);
+  for (const k of lines) {
+    if (!usableAiProviderKey(pid, k)) {
+      const error = new Error(`Geçersiz ${pid} API anahtarı (en az 20 karakter olmalı ve boşluk içermemeli).`);
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+  const seen = new Set(currentList.map((x) => x.key));
+  const labelPrefix = pid === 'groq' ? 'Groq' : (pid === 'openrouter' ? 'OpenRouter' : 'Mistral');
+  let firstKey = '';
+  lines.forEach((k) => {
+    if (!firstKey) firstKey = k;
+    if (!seen.has(k)) {
+      seen.add(k);
+      const lbl = label && lines.length === 1
+        ? String(label).trim().slice(0, 40)
+        : `${labelPrefix} ${currentList.length + 1}`;
+      currentList.push({
+        id: makeAiProviderKeyId(pid, k),
+        label: lbl || `${labelPrefix} ${currentList.length + 1}`,
+        key: k,
+        active: false
+      });
+    }
+  });
+  if (firstKey) {
+    currentList.forEach((x) => { x.active = x.key === firstKey; });
+  }
+  const saved = writeStore({ ...store, aiProviders: { ...store.aiProviders, [pid]: currentList } });
+  return publicAiProviders(saved);
+}
+
+function setActiveAiProviderKey(provider, idOrKey) {
+  const pid = assertValidAiProvider(provider);
+  const needle = String(idOrKey || '').trim();
+  const store = readStore();
+  const list = (store.aiProviders && Array.isArray(store.aiProviders[pid])) ? store.aiProviders[pid] : [];
+  const found = list.find((x) => x.id === needle || x.key === needle);
+  if (!found) {
+    const error = new Error(`Seçilen ${pid} anahtarı bulunamadı.`);
+    error.statusCode = 404;
+    throw error;
+  }
+  const nextList = list.map((x) => ({ ...x, active: x.id === found.id }));
+  const saved = writeStore({ ...store, aiProviders: { ...store.aiProviders, [pid]: nextList } });
+  return publicAiProviders(saved);
+}
+
+function removeAiProviderKey(provider, idOrKey) {
+  const pid = assertValidAiProvider(provider);
+  const needle = String(idOrKey || '').trim();
+  const store = readStore();
+  const list = (store.aiProviders && Array.isArray(store.aiProviders[pid])) ? store.aiProviders[pid] : [];
+  const nextList = list.filter((x) => x.id !== needle && x.key !== needle);
+  if (nextList.length && !nextList.some((x) => x.active)) {
+    nextList[0].active = true;
+  }
+  const saved = writeStore({ ...store, aiProviders: { ...store.aiProviders, [pid]: nextList } });
+  return publicAiProviders(saved);
+}
+
 module.exports = {
   maskKey,
   usableElevenKey,
   usableGeminiKey,
+  AI_PROVIDER_IDS,
+  usableAiProviderKey,
+  saveAiProviderKey,
+  setActiveAiProviderKey,
+  removeAiProviderKey,
+  resolveAiProviderKeys,
+  hasAnyFreeAiProvider,
+  publicAiProviders,
   saveElevenKey,
   setActiveElevenKey,
   removeElevenKey,

@@ -40,6 +40,7 @@ const voiceTempoPlan = require('./voice-tempo-plan');
 const claimsCritic = require('./claims-critic');
 const artDirector = require('./art-director');
 const docKeys = require('./documentary-keys');
+const aiProviderRouter = require('./ai-provider-router');
 const { listJobs } = require('./documentary-job');
 const { JOBS_ROOT } = require('./documentary-run');
 const { fileNameFor } = require('./documentary-meta');
@@ -2908,6 +2909,76 @@ app.post('/api/local-llm/test', async (req, res) => {
     return res.status(result.ok ? 200 : 502).json(result);
   } catch (err) {
     return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Yerel AI bağlantı testi başarısız.' });
+  }
+});
+
+app.get('/api/ai-providers', (req, res) => {
+  try {
+    return res.json({
+      ok: true,
+      ...docKeys.publicAiProviders(),
+      providerOrder: aiProviderRouter.DEFAULT_PROVIDER_ORDER,
+      catalog: aiProviderRouter.PROVIDER_CATALOG
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Ücretsiz AI sağlayıcıları okunamadı.' });
+  }
+});
+
+app.post('/api/ai-providers', (req, res) => {
+  try {
+    const body = req.body || {};
+    const provider = String(body.provider || '').trim().toLowerCase();
+    const action = String(body.action || '').trim().toLowerCase();
+    let result;
+    if (action === 'activate') {
+      result = docKeys.setActiveAiProviderKey(provider, body.id || body.key || '');
+    } else if (action === 'remove' || action === 'delete') {
+      result = docKeys.removeAiProviderKey(provider, body.id || body.key || '');
+    } else {
+      const rawKey = body.api_key != null ? body.api_key : (body.key != null ? body.key : (Array.isArray(body.keys) ? body.keys.join('\n') : body.keys));
+      result = docKeys.saveAiProviderKey(provider, rawKey, body.label);
+    }
+    aiProviderRouter.resetRouterCaches();
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(err && err.statusCode ? err.statusCode : 400).json({ ok: false, error: err && err.message ? err.message : 'AI sağlayıcı anahtarı kaydedilemedi.' });
+  }
+});
+
+app.post('/api/ai-providers/test', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const provider = String(body.provider || '').trim().toLowerCase();
+    const rawKey = String(body.api_key || body.key || '').trim();
+    const result = await aiProviderRouter.testProviderConnection({
+      provider,
+      apiKey: rawKey,
+      model: String(body.model || '').trim()
+    });
+    return res.status(result.ok ? 200 : 502).json(result);
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'AI bağlantı testi başarısız.' });
+  }
+});
+
+app.post('/api/ai-providers/chat', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const system = String(body.system || '').trim();
+    const prompt = String(body.prompt || '').trim();
+    if (!prompt) return res.status(400).json({ ok: false, error: 'prompt gerekli.' });
+    const fullPrompt = system ? `${system}\n\n${prompt}` : prompt;
+    const out = await aiProviderRouter.callAiProvider({
+      prompt: fullPrompt,
+      jsonMode: Boolean(body.jsonMode),
+      maxOutputTokens: Math.min(4096, Math.max(128, Number(body.maxOutputTokens) || 1024)),
+      temperature: Number.isFinite(Number(body.temperature)) ? Number(body.temperature) : 0.4,
+      timeoutMs: 45000
+    });
+    return res.json({ ok: true, text: out.text, provider: out.provider, model: out.model });
+  } catch (err) {
+    return res.status((err && err.statusCode) || 503).json({ ok: false, error: err && err.message ? err.message : 'Ücretsiz AI yanıt veremedi.' });
   }
 });
 

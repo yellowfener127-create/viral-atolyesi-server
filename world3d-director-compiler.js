@@ -18,6 +18,7 @@ const world3dDirector = require('./world3d-director');
 const glbRegistry = require('./world3d-glb-registry');
 const cinemaScoreEngine = require('./cinematic-score-engine');
 const remotionRenderer = require('./remotion-renderer');
+const aiProviderRouter = require('./ai-provider-router');
 
 const WORLD3D_COMPONENTS_DIR = path.join(__dirname, 'remotion', 'world3d');
 const NODE_MODULES_DIR = path.join(__dirname, 'node_modules');
@@ -954,7 +955,7 @@ async function renderDirected3DFilm({
   } catch (err) {
     const msg = String((err && err.message) || err);
     if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) {
-      const qErr = new Error('Ücretsiz Gemini API kotası doldu (HTTP 429). Kısa bir süre bekleyip tekrar dene veya yeni ücretsiz anahtar ekle.');
+      const qErr = new Error('Ücretsiz AI API kotası/hız limiti doldu (HTTP 429). Araçlar → AI Motoru (0 TL) bölümünden yedek Groq / OpenRouter / Mistral anahtarı ekle veya kısa süre bekleyip tekrar dene.');
       qErr.code = 'API_QUOTA_EXHAUSTED';
       throw qErr;
     }
@@ -1013,40 +1014,85 @@ async function renderDirected3DFilm({
       });
     }
 
-    const parts = [{
-      text: [
-        `You are the HEAD DIRECTOR inspecting ${shots.length} 1080x1920 stylized 3D stills (Round ${r}).`,
-        `TOPIC: "${topic}" | ERA: ${blueprint.era}`,
-        `STYLE CALIBRATION: The target visual style is intentionally stylized low-poly / Roblox-Toy 3D animation (NOT photorealistic Unreal Engine!). If a scene has zero edge-cropping, zero overlapping/clipping, zero floating props, period-accurate costumes/props, clear storytelling matching narration, and pleasant framing, you MUST score it 9/10 or 10/10!`,
-        `ENGINE CAPABILITIES NOTE: Characters hold only 'ladle|cup|lantern|bag|hammer|trowel|sword|shield' in hand — clay bowls/pots sit grounded on the shore/floor beside them (NEVER penalize a grounded bowl!). Characters express joy/laughter via 'cheer' (arms raised), 'point_laugh', or 'gasp_cover_mouth' + 'happy' smile (there is NO lying-on-floor pose — NEVER penalize standing laughter!).`,
-        `When scoring < ${minQaScore}, return concrete executable fixes[] so the site immediately repairs the scene:`,
-        `Available ops: { "op": "pull_camera_back", "amount": 1.0 } | { "op": "push_camera_in", "amount": 0.5 } | { "op": "change_camera_shot", "shot": "wide_group|medium_two|closeup_hero|heroic_low", "motion": "push_in|pull_out|pan_left|pan_right|static" } | { "op": "move_actor", "castId": "...", "slot": "...", "x": 0, "z": 0, "rotationY": 0 } | { "op": "spread_actors", "minGap": 1.08 } | { "op": "set_actor_pose", "castId": "...", "pose": "...", "expression": "...", "heldItem": "none|ladle|..." } | { "op": "update_cast", "castId": "...", "updates": { "outfit": "scholar_robe" } } | { "op": "remove_prop", "propId": "..." } | { "op": "ground_prop", "propId": "..." } | { "op": "change_setting", "setting": "lake_shore", "mood": "bright_day|golden", "yogurtRipple": true }`,
-        ...shots.map((s) => `Scene ${s.index}: "${s.text}"`),
-        `Return STRICT JSON: { "overall_score": 1-10, "approved": true|false, "summary": "...", "scenes": [ { "sceneIndex": 0, "score": 1-10, "defects": ["..."], "fixes": [] } ] }`
-      ].join('\n')
-    }];
-    for (const sh of shots) {
-      const p = path.join(stillsDir, `scene_${sh.index}.png`);
-      if (fs.existsSync(p)) parts.push({ inlineData: { mimeType: 'image/png', data: fs.readFileSync(p).toString('base64') } });
-    }
+    const buildQaPrompt = (batchShots) => [
+      `You are the HEAD DIRECTOR inspecting ${batchShots.length} 1080x1920 stylized 3D stills (Round ${r}).`,
+      `TOPIC: "${topic}" | ERA: ${blueprint.era}`,
+      `STYLE CALIBRATION: The target visual style is intentionally stylized low-poly / Roblox-Toy 3D animation (NOT photorealistic Unreal Engine!). If a scene has zero edge-cropping, zero overlapping/clipping, zero floating props, period-accurate costumes/props, clear storytelling matching narration, and pleasant framing, you MUST score it 9/10 or 10/10!`,
+      `ENGINE CAPABILITIES NOTE: Characters hold only 'ladle|cup|lantern|bag|hammer|trowel|sword|shield' in hand — clay bowls/pots sit grounded on the shore/floor beside them (NEVER penalize a grounded bowl!). Characters express joy/laughter via 'cheer' (arms raised), 'point_laugh', or 'gasp_cover_mouth' + 'happy' smile (there is NO lying-on-floor pose — NEVER penalize standing laughter!).`,
+      `When scoring < ${minQaScore}, return concrete executable fixes[] so the site immediately repairs the scene:`,
+      `Available ops: { "op": "pull_camera_back", "amount": 1.0 } | { "op": "push_camera_in", "amount": 0.5 } | { "op": "change_camera_shot", "shot": "wide_group|medium_two|closeup_hero|heroic_low", "motion": "push_in|pull_out|pan_left|pan_right|static" } | { "op": "move_actor", "castId": "...", "slot": "...", "x": 0, "z": 0, "rotationY": 0 } | { "op": "spread_actors", "minGap": 1.08 } | { "op": "set_actor_pose", "castId": "...", "pose": "...", "expression": "...", "heldItem": "none|ladle|..." } | { "op": "update_cast", "castId": "...", "updates": { "outfit": "scholar_robe" } } | { "op": "remove_prop", "propId": "..." } | { "op": "ground_prop", "propId": "..." } | { "op": "change_setting", "setting": "lake_shore", "mood": "bright_day|golden", "yogurtRipple": true }`,
+      ...batchShots.map((s) => `Scene ${s.index}: "${s.text}"`),
+      `Return STRICT JSON: { "overall_score": 1-10, "approved": true|false, "summary": "...", "scenes": [ { "sceneIndex": ${batchShots[0] ? batchShots[0].index : 0}, "score": 1-10, "defects": ["..."], "fixes": [] } ] }`
+    ].join('\n');
 
-    let qaRes;
+    const ffExe = getFfmpegExe(ffmpegBin);
+    const useBatchedFreeVision = shots.length > 4 && aiProviderRouter.hasAnyFreeProvider(localLlm);
+    let verdict;
+    let qaModelLabel = '';
     try {
-      qaRes = await coder.callStrongCoderModel({
-        parts, jsonMode: true, maxOutputTokens: 4096, temperature: 0.15,
-        apiKey: primaryKey, apiKeys: mergedKeys, localLlm
-      });
+      if (useBatchedFreeVision) {
+        const batchResults = [];
+        for (let bStart = 0; bStart < shots.length; bStart += 4) {
+          const batchShots = shots.slice(bStart, bStart + 4);
+          const batchParts = [{ text: buildQaPrompt(batchShots) }];
+          for (const sh of batchShots) {
+            const p = path.join(stillsDir, `scene_${sh.index}.png`);
+            const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 540);
+            if (prep && prep.data) {
+              batchParts.push({ inlineData: { mimeType: prep.mimeType, data: prep.data } });
+            }
+          }
+          const bRes = await coder.callStrongCoderModel({
+            parts: batchParts, jsonMode: true, maxOutputTokens: 3072, temperature: 0.15,
+            apiKey: primaryKey, apiKeys: mergedKeys, localLlm
+          });
+          qaModelLabel = qaModelLabel || bRes.model;
+          const bVerdict = unwrapJsonObject(JSON.parse(coder.stripCodeFences(bRes.text)));
+          batchResults.push(bVerdict);
+        }
+        const mergedScenes = [];
+        const summaries = [];
+        for (const bv of batchResults) {
+          if (bv && Array.isArray(bv.scenes)) mergedScenes.push(...bv.scenes);
+          if (bv && bv.summary) summaries.push(String(bv.summary));
+        }
+        const mScores = mergedScenes.map((x) => Number(x && x.score) || 0).filter((n) => n > 0);
+        const avg = mScores.length ? Number((mScores.reduce((a, b) => a + b, 0) / mScores.length).toFixed(1)) : 0;
+        verdict = {
+          overall_score: avg,
+          approved: avg >= minQaScore && batchResults.every((b) => Boolean(b && b.approved)),
+          summary: summaries.join(' | ').slice(0, 500),
+          scenes: mergedScenes
+        };
+      } else {
+        const parts = [{ text: buildQaPrompt(shots) }];
+        for (const sh of shots) {
+          const p = path.join(stillsDir, `scene_${sh.index}.png`);
+          const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 540);
+          if (prep && prep.data) {
+            parts.push({ inlineData: { mimeType: prep.mimeType, data: prep.data } });
+          } else if (fs.existsSync(p)) {
+            parts.push({ inlineData: { mimeType: 'image/png', data: fs.readFileSync(p).toString('base64') } });
+          }
+        }
+        const qaRes = await coder.callStrongCoderModel({
+          parts, jsonMode: true, maxOutputTokens: 4096, temperature: 0.15,
+          apiKey: primaryKey, apiKeys: mergedKeys, localLlm
+        });
+        qaModelLabel = qaRes.model;
+        verdict = unwrapJsonObject(JSON.parse(coder.stripCodeFences(qaRes.text)));
+      }
     } catch (err) {
       const msg = String((err && err.message) || err);
       if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) {
-        const qErr = new Error('Ücretsiz Gemini API kotası doldu (HTTP 429). Kısa bir süre bekleyip tekrar dene veya yeni ücretsiz anahtar ekle.');
+        const qErr = new Error('Ücretsiz AI API kotası/hız limiti doldu (HTTP 429). Araçlar → AI Motoru (0 TL) bölümünden yedek Groq / OpenRouter / Mistral anahtarı ekle veya kısa süre bekleyip tekrar dene.');
         qErr.code = 'API_QUOTA_EXHAUSTED';
         throw qErr;
       }
       throw err;
     }
 
-    const verdict = unwrapJsonObject(JSON.parse(coder.stripCodeFences(qaRes.text)));
+    const qaRes = { model: qaModelLabel || 'ai-router' };
     const scenesReport = Array.isArray(verdict.scenes) ? verdict.scenes : [];
     const scores = scenesReport.map((x) => Number(x && x.score) || 0).filter((n) => n > 0);
     lastOverall = Number(verdict.overall_score) || (scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0);
