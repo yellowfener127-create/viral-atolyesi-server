@@ -429,7 +429,7 @@ async function callSingleEndpoint({
   const isGroq = String(endpoint || '').includes('api.groq.com');
   const requestedTokens = Math.max(128, Math.min(16384, Number(maxOutputTokens) || 4096));
   const safeTokens = isGroq
-    ? Math.min(requestedTokens, Array.isArray(content) ? 1400 : 2800)
+    ? Math.min(requestedTokens, Array.isArray(content) ? 750 : 2200)
     : requestedTokens;
   const payload = {
     model,
@@ -476,185 +476,207 @@ async function callAiProvider({
   const errors = [];
   let sawQuota = false;
 
-  for (const rawPid of order) {
-    const pid = String(rawPid || '').trim().toLowerCase();
-    const spec = PROVIDER_CATALOG[pid];
-    if (!spec) continue;
+  for (let pass = 0; pass < 2; pass++) {
+    let shortestPerMinuteWaitMs = 0;
+    for (const rawPid of order) {
+      const pid = String(rawPid || '').trim().toLowerCase();
+      const spec = PROVIDER_CATALOG[pid];
+      if (!spec) continue;
 
-    if (pid === 'local') {
-      if (!isLocalProviderActive(localLlm)) continue;
-      const cfg = resolveLocalConfig(localLlm);
-      const localModel = needVision
-        ? (cfg.visionModel || cfg.textModel)
-        : (cfg.textModel || cfg.visionModel);
-      if (!localModel) continue;
-      const localEndpoint = `${cfg.endpoint.replace(/\/+$/, '')}/chat/completions`;
-      const localTimeout = Math.max(timeoutMs, (Number(cfg.timeoutSec) || 240) * 1000);
-      try {
-        let attempt = await callSingleEndpoint({
-          endpoint: localEndpoint,
-          apiKey: cfg.apiKey || 'local',
-          model: localModel,
-          content,
-          jsonMode,
-          maxOutputTokens,
-          temperature,
-          timeoutMs: localTimeout,
-          fetchImpl
-        });
-        if (!attempt.res.ok && attempt.res.status === 400 && jsonMode && /response_format|json_object|unsupported|schema/i.test(attempt.rawText)) {
-          attempt = await callSingleEndpoint({
+      if (pid === 'local') {
+        if (!isLocalProviderActive(localLlm)) continue;
+        const cfg = resolveLocalConfig(localLlm);
+        const localModel = needVision
+          ? (cfg.visionModel || cfg.textModel)
+          : (cfg.textModel || cfg.visionModel);
+        if (!localModel) continue;
+        const localEndpoint = `${cfg.endpoint.replace(/\/+$/, '')}/chat/completions`;
+        const localTimeout = Math.max(timeoutMs, (Number(cfg.timeoutSec) || 240) * 1000);
+        try {
+          let attempt = await callSingleEndpoint({
             endpoint: localEndpoint,
             apiKey: cfg.apiKey || 'local',
             model: localModel,
             content,
-            jsonMode: false,
+            jsonMode,
             maxOutputTokens,
             temperature,
             timeoutMs: localTimeout,
             fetchImpl
           });
-        }
-        if (!attempt.res.ok) {
-          const msg = `local/${localModel} HTTP ${attempt.res.status}: ${attempt.rawText.replace(/\s+/g, ' ').slice(0, 180)}`;
+          if (!attempt.res.ok && attempt.res.status === 400 && jsonMode && /response_format|json_object|unsupported|schema/i.test(attempt.rawText)) {
+            attempt = await callSingleEndpoint({
+              endpoint: localEndpoint,
+              apiKey: cfg.apiKey || 'local',
+              model: localModel,
+              content,
+              jsonMode: false,
+              maxOutputTokens,
+              temperature,
+              timeoutMs: localTimeout,
+              fetchImpl
+            });
+          }
+          if (!attempt.res.ok) {
+            const msg = `local/${localModel} HTTP ${attempt.res.status}: ${attempt.rawText.replace(/\s+/g, ' ').slice(0, 180)}`;
+            errors.push(msg);
+            console.warn(`[ai-router] ${msg}`);
+            continue;
+          }
+          const data = JSON.parse(attempt.rawText);
+          const text = stripThinkAndFences(extractMessageText(data));
+          if (!text.trim()) {
+            errors.push(`local/${localModel} boş yanıt döndürdü`);
+            continue;
+          }
+          return { text, rawText: extractMessageText(data), provider: 'local', model: localModel };
+        } catch (err) {
+          const msg = `local/${localModel}: ${String((err && err.message) || err).slice(0, 160)}`;
           errors.push(msg);
           console.warn(`[ai-router] ${msg}`);
           continue;
         }
-        const data = JSON.parse(attempt.rawText);
-        const text = stripThinkAndFences(extractMessageText(data));
-        if (!text.trim()) {
-          errors.push(`local/${localModel} boş yanıt döndürdü`);
-          continue;
-        }
-        return { text, rawText: extractMessageText(data), provider: 'local', model: localModel };
-      } catch (err) {
-        const msg = `local/${localModel}: ${String((err && err.message) || err).slice(0, 160)}`;
-        errors.push(msg);
-        console.warn(`[ai-router] ${msg}`);
-        continue;
       }
-    }
 
-    const keys = resolveOrderedKeys(pid);
-    if (!keys.length) continue;
+      const keys = resolveOrderedKeys(pid);
+      if (!keys.length) continue;
 
-    const rawModels = needVision ? spec.visionModels : spec.textModels;
-    const models = orderModelsForProvider(pid, rawModels);
+      const rawModels = needVision ? spec.visionModels : spec.textModels;
+      const models = orderModelsForProvider(pid, rawModels);
 
-    for (let ki = 0; ki < keys.length; ki++) {
-      const key = keys[ki];
-      const keyTag = `...${key.slice(-4)}`;
-      let keyBlocked = false;
+      for (let ki = 0; ki < keys.length; ki++) {
+        const key = keys[ki];
+        const keyTag = `...${key.slice(-4)}`;
+        let keyBlocked = false;
 
-      for (let mi = 0; mi < models.length && !keyBlocked; mi++) {
-        const model = models[mi];
-        try {
-          let useJsonMode = jsonMode;
-          let attempt = await callSingleEndpoint({
-            endpoint: spec.endpoint,
-            apiKey: key,
-            model,
-            content,
-            jsonMode: useJsonMode,
-            maxOutputTokens,
-            temperature,
-            timeoutMs,
-            extraHeaders: spec.extraHeaders,
-            fetchImpl
-          });
-
-          if (!attempt.res.ok && attempt.res.status === 400 && /reasoning_effort/i.test(attempt.rawText)) {
-            attempt = await callSingleEndpoint({
+        for (let mi = 0; mi < models.length && !keyBlocked; mi++) {
+          const model = models[mi];
+          try {
+            let useJsonMode = jsonMode;
+            let attempt = await callSingleEndpoint({
               endpoint: spec.endpoint,
               apiKey: key,
               model,
               content,
               jsonMode: useJsonMode,
-              reasoningEffort: null,
               maxOutputTokens,
               temperature,
               timeoutMs,
               extraHeaders: spec.extraHeaders,
               fetchImpl
             });
-          }
 
-          if (!attempt.res.ok && attempt.res.status === 400 && useJsonMode && /response_format|json_object|json mode|unsupported|failed to validate json/i.test(attempt.rawText)) {
-            useJsonMode = false;
-            attempt = await callSingleEndpoint({
-              endpoint: spec.endpoint,
-              apiKey: key,
-              model,
-              content,
-              jsonMode: false,
-              reasoningEffort: null,
-              maxOutputTokens,
-              temperature,
-              timeoutMs,
-              extraHeaders: spec.extraHeaders,
-              fetchImpl
-            });
-          }
+            if (!attempt.res.ok && attempt.res.status === 400 && /reasoning_effort/i.test(attempt.rawText)) {
+              attempt = await callSingleEndpoint({
+                endpoint: spec.endpoint,
+                apiKey: key,
+                model,
+                content,
+                jsonMode: useJsonMode,
+                reasoningEffort: null,
+                maxOutputTokens,
+                temperature,
+                timeoutMs,
+                extraHeaders: spec.extraHeaders,
+                fetchImpl
+              });
+            }
 
-          if (!attempt.res.ok) {
-            const snippet = attempt.rawText.replace(/\s+/g, ' ').slice(0, 180);
-            const msg = `${pid}/${model} [${keyTag}] HTTP ${attempt.res.status}: ${snippet}`;
-            errors.push(msg);
-            console.warn(`[ai-router] ${msg}`);
-            if (attempt.res.status === 429) {
-              sawQuota = true;
-              const isPerMinute = /per minute|OTPM|TPM|RPM|try again in \d+(\.\d+)?s/i.test(attempt.rawText)
-                && !/per day|TPD|RPD/i.test(attempt.rawText);
-              if (isPerMinute && mi < models.length - 1) {
-                // Per-model per-minute rate limit (e.g. Groq OTPM): cool this model briefly & try next model on the same key!
-                markProviderModelCooldown(pid, model, 20 * 1000);
+            if (!attempt.res.ok && attempt.res.status === 400 && useJsonMode && /response_format|json_object|json mode|unsupported|failed to validate json/i.test(attempt.rawText)) {
+              useJsonMode = false;
+              attempt = await callSingleEndpoint({
+                endpoint: spec.endpoint,
+                apiKey: key,
+                model,
+                content,
+                jsonMode: false,
+                reasoningEffort: null,
+                maxOutputTokens,
+                temperature,
+                timeoutMs,
+                extraHeaders: spec.extraHeaders,
+                fetchImpl
+              });
+            }
+
+            if (!attempt.res.ok) {
+              const snippet = attempt.rawText.replace(/\s+/g, ' ').slice(0, 180);
+              const msg = `${pid}/${model} [${keyTag}] HTTP ${attempt.res.status}: ${snippet}`;
+              errors.push(msg);
+              console.warn(`[ai-router] ${msg}`);
+              if (attempt.res.status === 429) {
+                sawQuota = true;
+                const isPerMinute = /per minute|OTPM|ITPM|TPM|RPM|try again in \d+(\.\d+)?s/i.test(attempt.rawText)
+                  && !/per day|TPD|RPD/i.test(attempt.rawText);
+                if (isPerMinute) {
+                  const retryM = attempt.rawText.match(/try again in\s+(\d+(?:\.\d+)?)\s*s/i);
+                  const waitMs = retryM ? Math.min(45000, Math.max(4000, Math.ceil(Number(retryM[1]) * 1000) + 1200)) : 16000;
+                  if (!shortestPerMinuteWaitMs || waitMs < shortestPerMinuteWaitMs) {
+                    shortestPerMinuteWaitMs = waitMs;
+                  }
+                  if (mi < models.length - 1) {
+                    markProviderModelCooldown(pid, model, waitMs);
+                    continue;
+                  }
+                  markProviderKeyQuota(pid, key, waitMs);
+                  keyBlocked = true;
+                  break;
+                }
+                markProviderKeyQuota(pid, key, KEY_COOLDOWN_MS);
+                keyBlocked = true;
+                break;
+              }
+              if (attempt.res.status === 401 || attempt.res.status === 403) {
+                markProviderKeyInvalid(pid, key);
+                keyBlocked = true;
+                break;
+              }
+              if (attempt.res.status === 404) {
+                markProviderModelCooldown(pid, model, MODEL_404_COOLDOWN_MS);
                 continue;
               }
-              markProviderKeyQuota(pid, key, isPerMinute ? 25 * 1000 : KEY_COOLDOWN_MS);
-              keyBlocked = true;
-              break;
-            }
-            if (attempt.res.status === 401 || attempt.res.status === 403) {
-              markProviderKeyInvalid(pid, key);
-              keyBlocked = true;
-              break;
-            }
-            if (attempt.res.status === 404) {
-              markProviderModelCooldown(pid, model, MODEL_404_COOLDOWN_MS);
+              if (attempt.res.status === 402) {
+                markProviderKeyQuota(pid, key, MODEL_404_COOLDOWN_MS);
+                keyBlocked = true;
+                break;
+              }
+              if (attempt.res.status === 500 || attempt.res.status === 502 || attempt.res.status === 503 || attempt.res.status === 504) {
+                markProviderModelCooldown(pid, model, MODEL_TRANSIENT_COOLDOWN_MS);
+                continue;
+              }
               continue;
             }
-            if (attempt.res.status === 402) {
-              markProviderKeyQuota(pid, key, MODEL_404_COOLDOWN_MS);
-              keyBlocked = true;
-              break;
-            }
-            if (attempt.res.status === 500 || attempt.res.status === 502 || attempt.res.status === 503 || attempt.res.status === 504) {
-              markProviderModelCooldown(pid, model, MODEL_TRANSIENT_COOLDOWN_MS);
-              continue;
-            }
-            continue;
-          }
 
-          const data = JSON.parse(attempt.rawText);
-          const rawOut = extractMessageText(data);
-          const cleanOut = stripThinkAndFences(rawOut);
-          if (!cleanOut.trim()) {
-            errors.push(`${pid}/${model} [${keyTag}] boş yanıt döndürdü`);
-            continue;
-          }
-          MODEL_COOLDOWN_UNTIL.delete(`${pid}:${model}`);
-          return { text: cleanOut, rawText: rawOut, provider: pid, model };
-        } catch (err) {
-          const msg = `${pid}/${model} [${keyTag}]: ${String((err && err.message) || err).slice(0, 160)}`;
-          errors.push(msg);
-          console.warn(`[ai-router] ${msg}`);
-          if (err && (err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(String(err.message || '')))) {
-            markProviderModelCooldown(pid, model, MODEL_TRANSIENT_COOLDOWN_MS);
+            const data = JSON.parse(attempt.rawText);
+            const rawOut = extractMessageText(data);
+            const cleanOut = stripThinkAndFences(rawOut);
+            if (!cleanOut.trim()) {
+              errors.push(`${pid}/${model} [${keyTag}] boş yanıt döndürdü`);
+              continue;
+            }
+            MODEL_COOLDOWN_UNTIL.delete(`${pid}:${model}`);
+            return { text: cleanOut, rawText: rawOut, provider: pid, model };
+          } catch (err) {
+            const msg = `${pid}/${model} [${keyTag}]: ${String((err && err.message) || err).slice(0, 160)}`;
+            errors.push(msg);
+            console.warn(`[ai-router] ${msg}`);
+            if (err && (err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(String(err.message || '')))) {
+              markProviderModelCooldown(pid, model, MODEL_TRANSIENT_COOLDOWN_MS);
+            }
           }
         }
       }
     }
+    if (pass === 0 && shortestPerMinuteWaitMs > 0) {
+      // Only wait in real production (skip long wait if caller injected a mock fetchImpl in unit tests)
+      const isLiveFetch = fetchImpl === fetch;
+      if (isLiveFetch) {
+        console.log(`[ai-router] Dakikalık hız limiti (OTPM/ITPM) -> ${Math.round(shortestPerMinuteWaitMs / 1000)}s beklenip tekrar deneniyor...`);
+        await new Promise((r) => setTimeout(r, shortestPerMinuteWaitMs));
+        continue;
+      }
+    }
+    break;
   }
 
   const err = new Error(

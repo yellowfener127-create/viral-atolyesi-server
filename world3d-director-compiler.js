@@ -1026,24 +1026,25 @@ async function renderDirected3DFilm({
     ].join('\n');
 
     const ffExe = getFfmpegExe(ffmpegBin);
-    const useBatchedFreeVision = shots.length > 3 && aiProviderRouter.hasAnyFreeProvider(localLlm);
+    const useBatchedFreeVision = shots.length > 2 && aiProviderRouter.hasAnyFreeProvider(localLlm);
     let verdict;
     let qaModelLabel = '';
     try {
       if (useBatchedFreeVision) {
         const batchResults = [];
-        for (let bStart = 0; bStart < shots.length; bStart += 3) {
-          const batchShots = shots.slice(bStart, bStart + 3);
+        for (let bStart = 0; bStart < shots.length; bStart += 2) {
+          if (bStart > 0) await new Promise((r) => setTimeout(r, 3500));
+          const batchShots = shots.slice(bStart, bStart + 2);
           const batchParts = [{ text: buildQaPrompt(batchShots) }];
           for (const sh of batchShots) {
             const p = path.join(stillsDir, `scene_${sh.index}.png`);
-            const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 540);
+            const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 384);
             if (prep && prep.data) {
               batchParts.push({ inlineData: { mimeType: prep.mimeType, data: prep.data } });
             }
           }
           const bRes = await coder.callStrongCoderModel({
-            parts: batchParts, jsonMode: true, maxOutputTokens: 1400, temperature: 0.15,
+            parts: batchParts, jsonMode: true, maxOutputTokens: 750, temperature: 0.15,
             apiKey: primaryKey, apiKeys: mergedKeys, localLlm
           });
           qaModelLabel = qaModelLabel || bRes.model;
