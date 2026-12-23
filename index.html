@@ -1809,7 +1809,7 @@
 
         <div style="padding:12px;border-radius:10px;border:1px solid rgba(249,115,22,0.35);background:rgba(249,115,22,0.05);margin-bottom:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-            <strong style="font-size:13px">🚀 1. Öncelik: Groq (Llama 3.3 70B + Llama 4 Scout Vision)</strong>
+            <strong style="font-size:13px">🚀 1. Öncelik: Groq (Qwen 3.8 27B Vision + GPT-OSS 120B)</strong>
             <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="font-size:11px;color:#fb923c;text-decoration:underline">Ücretsiz anahtar al ↗</a>
           </div>
           <input class="tool-input" id="groqLabelInput" maxlength="40" placeholder="Etiket (Groq 1, Yedek 2)" />
@@ -1824,7 +1824,7 @@
 
         <div style="padding:12px;border-radius:10px;border:1px solid rgba(56,189,248,0.35);background:rgba(56,189,248,0.05);margin-bottom:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-            <strong style="font-size:13px">🌐 2. Öncelik: OpenRouter (:free · DeepSeek V3 + Qwen2.5-VL 72B)</strong>
+            <strong style="font-size:13px">🌐 2. Öncelik: OpenRouter (:free · Nemotron 3 Ultra 550B + Gemma 4 31B Vision)</strong>
             <a href="https://openrouter.ai/keys" target="_blank" rel="noopener" style="font-size:11px;color:#38bdf8;text-decoration:underline">Ücretsiz anahtar al ↗</a>
           </div>
           <input class="tool-input" id="openrouterLabelInput" maxlength="40" placeholder="Etiket (OpenRouter 1)" />
@@ -14959,7 +14959,10 @@ async function addFreeAiKey(provider) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
-      if (stEl) stEl.textContent = "Hata: " + ((data && data.error) || "Kaydedilemedi");
+      const msg = res.status === 404
+        ? "Sunucu eski sürümde (HTTP 404) — local-downloader.js yeniden başlatılmalı."
+        : ((data && data.error) || "Kaydedilemedi");
+      if (stEl) stEl.textContent = "Hata: " + msg;
       return;
     }
     __serverFreeAiInfo = data;
@@ -15024,7 +15027,10 @@ async function testFreeAiProvider(provider) {
     if (res.ok && data.ok) {
       if (stEl) stEl.textContent = "✅ Çalışıyor! (" + data.model + " · " + data.latencyMs + "ms · Vision: " + (data.visionModel || "-") + ")";
     } else {
-      if (stEl) stEl.textContent = "⚠️ Hata: " + ((data && data.error) || "Bağlantı başarısız");
+      const msg = res.status === 404
+        ? "Sunucu eski sürümde (HTTP 404) — local-downloader.js yeniden başlatılmalı."
+        : ((data && data.error) || "Bağlantı başarısız");
+      if (stEl) stEl.textContent = "⚠️ Hata: " + msg;
     }
   } catch (e) {
     if (stEl) stEl.textContent = "⚠️ Test hatası: " + ((e && e.message) || "Sunucuya ulaşılamadı");

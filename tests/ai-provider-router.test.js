@@ -26,6 +26,10 @@ function makeMockResponse(status, payload) {
 function withBackupKeys(fn) {
   const hadFile = fs.existsSync(KEYS_FILE);
   const prev = hadFile ? fs.readFileSync(KEYS_FILE) : null;
+  try {
+    fs.mkdirSync(path.dirname(KEYS_FILE), { recursive: true });
+    fs.writeFileSync(KEYS_FILE, JSON.stringify({ aiProviders: { groq: [], openrouter: [], mistral: [] } }));
+  } catch {}
   return Promise.resolve()
     .then(fn)
     .finally(() => {
@@ -102,13 +106,16 @@ test('ai-provider-router skips 404 models and batches >4 vision images into chun
   await withBackupKeys(async () => {
     aiRouter.resetRouterCaches();
     aiRouter.registerProviderKeys('groq', ['gsk_VISION_KEY_12345678901234']);
+    aiRouter.registerProviderKeys('openrouter', ['sk-or-v1-VISION_FALLBACK_KEY_12345']);
 
     const batchImageCounts = [];
+    const seenProviders = [];
     const mockFetch = async (url, opts) => {
       const body = JSON.parse(opts.body);
-      if (body.model === 'meta-llama/llama-4-scout-17b-16e-instruct') {
+      if (url.includes('api.groq.com') && body.model === 'qwen/qwen3.8-27b') {
         return makeMockResponse(404, { error: 'model not found' });
       }
+      seenProviders.push(url.includes('openrouter.ai') ? 'openrouter' : 'other');
       const imgCount = body.messages[0].content.filter((b) => b.type === 'image_url').length;
       batchImageCounts.push(imgCount);
       return makeMockResponse(200, {
@@ -127,6 +134,7 @@ test('ai-provider-router skips 404 models and batches >4 vision images into chun
 
     assert.equal(batches.length, 2);
     assert.deepEqual(batchImageCounts, [4, 4]);
+    assert.deepEqual(seenProviders, ['openrouter', 'openrouter']);
     assert.deepEqual(batches[0].batchIndices, [0, 1, 2, 3]);
     assert.deepEqual(batches[1].batchIndices, [4, 5, 6, 7]);
   });

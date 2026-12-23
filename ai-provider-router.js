@@ -15,13 +15,12 @@ const PROVIDER_CATALOG = Object.freeze({
     endpoint: 'https://api.groq.com/openai/v1/chat/completions',
     keyPrefixHint: 'gsk_...',
     textModels: Object.freeze([
-      'llama-3.3-70b-versatile',
-      'qwen/qwen3-32b',
-      'llama-3.1-8b-instant'
+      'qwen/qwen3.8-27b',
+      'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b'
     ]),
     visionModels: Object.freeze([
-      'meta-llama/llama-4-scout-17b-16e-instruct',
-      'meta-llama/llama-4-maverick-17b-128e-instruct'
+      'qwen/qwen3.8-27b'
     ]),
     maxImagesPerCall: 4,
     extraHeaders: Object.freeze({})
@@ -33,15 +32,15 @@ const PROVIDER_CATALOG = Object.freeze({
     endpoint: 'https://openrouter.ai/api/v1/chat/completions',
     keyPrefixHint: 'sk-or-v1-...',
     textModels: Object.freeze([
-      'deepseek/deepseek-chat-v3-0324:free',
-      'meta-llama/llama-3.3-70b-instruct:free',
-      'qwen/qwen3-32b:free',
-      'google/gemma-3-27b-it:free'
+      'nvidia/nemotron-3-ultra-550b-a55b:free',
+      'google/gemma-4-31b-it:free',
+      'z-ai/glm-5.3:free',
+      'nvidia/nemotron-3.5-lightning:free'
     ]),
     visionModels: Object.freeze([
-      'qwen/qwen2.5-vl-72b-instruct:free',
-      'google/gemma-3-27b-it:free',
-      'meta-llama/llama-4-scout:free'
+      'google/gemma-4-31b-it:free',
+      'google/gemma-4-26b-a4b-it:free',
+      'nvidia/nemotron-3.5-super-vl:free'
     ]),
     maxImagesPerCall: 4,
     extraHeaders: Object.freeze({
@@ -413,6 +412,7 @@ async function callSingleEndpoint({
   model,
   content,
   jsonMode = false,
+  reasoningEffort = 'auto',
   maxOutputTokens = 4096,
   temperature = 0.35,
   timeoutMs = 60000,
@@ -432,6 +432,14 @@ async function callSingleEndpoint({
     temperature,
     max_tokens: Math.max(128, Math.min(16384, Number(maxOutputTokens) || 4096))
   };
+  if (reasoningEffort === 'auto') {
+    if (String(endpoint || '').includes('api.groq.com')) {
+      if (/qwen3/i.test(String(model || ''))) payload.reasoning_effort = 'none';
+      else if (/gpt-oss/i.test(String(model || ''))) payload.reasoning_effort = 'low';
+    }
+  } else if (typeof reasoningEffort === 'string' && reasoningEffort.trim()) {
+    payload.reasoning_effort = reasoningEffort.trim();
+  }
   if (jsonMode) {
     payload.response_format = { type: 'json_object' };
   }
@@ -551,6 +559,22 @@ async function callAiProvider({
             fetchImpl
           });
 
+          if (!attempt.res.ok && attempt.res.status === 400 && /reasoning_effort/i.test(attempt.rawText)) {
+            attempt = await callSingleEndpoint({
+              endpoint: spec.endpoint,
+              apiKey: key,
+              model,
+              content,
+              jsonMode: useJsonMode,
+              reasoningEffort: null,
+              maxOutputTokens,
+              temperature,
+              timeoutMs,
+              extraHeaders: spec.extraHeaders,
+              fetchImpl
+            });
+          }
+
           if (!attempt.res.ok && attempt.res.status === 400 && useJsonMode && /response_format|json_object|json mode|unsupported|failed to validate json/i.test(attempt.rawText)) {
             useJsonMode = false;
             attempt = await callSingleEndpoint({
@@ -559,6 +583,7 @@ async function callAiProvider({
               model,
               content,
               jsonMode: false,
+              reasoningEffort: null,
               maxOutputTokens,
               temperature,
               timeoutMs,
@@ -760,51 +785,74 @@ async function testProviderConnection({
   if (!key) {
     return { ok: false, provider: pid, error: `${spec.label} API anahtarı bulunamadı.` };
   }
-  const chosenModel = String(model || '').trim() || spec.textModels[0];
+  const modelList = String(model || '').trim()
+    ? [String(model).trim()]
+    : spec.textModels.slice();
   const started = Date.now();
-  try {
-    const { res, rawText } = await callSingleEndpoint({
-      endpoint: spec.endpoint,
-      apiKey: key,
-      model: chosenModel,
-      content: 'Reply strictly with OK',
-      jsonMode: false,
-      maxOutputTokens: 16,
-      temperature: 0,
-      timeoutMs: 20000,
-      extraHeaders: spec.extraHeaders,
-      fetchImpl
-    });
-    const latencyMs = Date.now() - started;
-    if (!res.ok) {
+  let lastResult = null;
+  for (const chosenModel of modelList) {
+    try {
+      let { res, rawText } = await callSingleEndpoint({
+        endpoint: spec.endpoint,
+        apiKey: key,
+        model: chosenModel,
+        content: 'Reply strictly with OK',
+        jsonMode: false,
+        maxOutputTokens: 128,
+        temperature: 0,
+        timeoutMs: 20000,
+        extraHeaders: spec.extraHeaders,
+        fetchImpl
+      });
+      if (!res.ok && res.status === 400 && /reasoning_effort/i.test(rawText)) {
+        ({ res, rawText } = await callSingleEndpoint({
+          endpoint: spec.endpoint,
+          apiKey: key,
+          model: chosenModel,
+          content: 'Reply strictly with OK',
+          jsonMode: false,
+          reasoningEffort: null,
+          maxOutputTokens: 128,
+          temperature: 0,
+          timeoutMs: 20000,
+          extraHeaders: spec.extraHeaders,
+          fetchImpl
+        }));
+      }
+      const latencyMs = Date.now() - started;
+      if (!res.ok) {
+        lastResult = {
+          ok: false,
+          provider: pid,
+          model: chosenModel,
+          latencyMs,
+          status: res.status,
+          error: `HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 180)}`
+        };
+        if (res.status === 404) continue;
+        return lastResult;
+      }
+      const parsed = JSON.parse(rawText);
+      const reply = stripThinkAndFences(extractMessageText(parsed)).slice(0, 60);
       return {
+        ok: true,
+        provider: pid,
+        model: chosenModel,
+        visionModel: spec.visionModels[0] || '',
+        latencyMs,
+        replyPreview: reply || 'OK'
+      };
+    } catch (err) {
+      lastResult = {
         ok: false,
         provider: pid,
         model: chosenModel,
-        latencyMs,
-        status: res.status,
-        error: `HTTP ${res.status}: ${rawText.replace(/\s+/g, ' ').slice(0, 180)}`
+        latencyMs: Date.now() - started,
+        error: String((err && err.message) || err).slice(0, 180)
       };
     }
-    const parsed = JSON.parse(rawText);
-    const reply = stripThinkAndFences(extractMessageText(parsed)).slice(0, 60);
-    return {
-      ok: true,
-      provider: pid,
-      model: chosenModel,
-      visionModel: spec.visionModels[0] || '',
-      latencyMs,
-      replyPreview: reply || 'OK'
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      provider: pid,
-      model: chosenModel,
-      latencyMs: Date.now() - started,
-      error: String((err && err.message) || err).slice(0, 180)
-    };
   }
+  return lastResult || { ok: false, provider: pid, error: `${spec.label} test edilemedi.` };
 }
 
 module.exports = {
