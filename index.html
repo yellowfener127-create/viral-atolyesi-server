@@ -1866,8 +1866,8 @@
         <input class="tool-input" id="localLlmTextModelInput" placeholder="Senarist/Kod Modeli (örn. qwen2.5-7b-instruct veya qwen3:8b)" />
         <input class="tool-input" id="localLlmVisionModelInput" placeholder="Görsel Direktör Modeli (örn. qwen2.5-vl-7b-instruct veya gemma3:12b)" />
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input class="tool-input" type="number" id="localLlmTimeoutInput" min="30" max="900" placeholder="Zaman aşımı sn (240)" style="flex:1;min-width:140px" />
-          <input class="tool-input" type="number" id="localLlmMaxFramesInput" min="4" max="16" placeholder="Max Vision Kare (8)" style="flex:1;min-width:140px" />
+          <input class="tool-input" type="number" id="localLlmTimeoutInput" min="30" max="900" placeholder="Zaman aşımı sn (600)" style="flex:1;min-width:140px" />
+          <input class="tool-input" type="number" id="localLlmMaxFramesInput" min="4" max="16" placeholder="Max Vision Kare (4)" style="flex:1;min-width:140px" />
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
           <button class="tool-btn" type="button" id="localLlmSaveBtn" style="flex:1;min-width:140px" onclick="saveLocalLlmSettings()">Yerel AI Ayarlarını Kaydet</button>
@@ -14857,7 +14857,7 @@ function directorGeminiKeysInOrder() {
   return keys;
 }
 
-let __serverLocalLlmInfo = { mode: "gemini", endpoint: "http://localhost:1234/v1", textModel: "qwen2.5-coder-14b-instruct", visionModel: "qwen2.5-vl-7b-instruct", timeoutSec: 240, maxVisionFrames: 8 };
+let __serverLocalLlmInfo = { mode: "gemini", endpoint: "http://localhost:1234/v1", textModel: "qwen2.5-coder-14b-instruct", visionModel: "qwen2.5-vl-7b-instruct", timeoutSec: 600, maxVisionFrames: 4 };
 let __serverFreeAiInfo = { hasAnyFreeProvider: false, activeProviders: [], groq: { keys: [] }, openrouter: { keys: [] }, mistral: { keys: [] } };
 
 function hasAnyAiEngineReady() {
@@ -15238,8 +15238,8 @@ function readLocalLlmInputs() {
     endpoint: epEl ? String(epEl.value || "").trim() : "http://localhost:1234/v1",
     textModel: textEl ? String(textEl.value || "").trim() : "qwen2.5-coder-14b-instruct",
     visionModel: visEl ? String(visEl.value || "").trim() : "qwen2.5-vl-7b-instruct",
-    timeoutSec: toEl && toEl.value ? Number(toEl.value) : 240,
-    maxVisionFrames: mfEl && mfEl.value ? Number(mfEl.value) : 8
+    timeoutSec: toEl && toEl.value ? Number(toEl.value) : 600,
+    maxVisionFrames: mfEl && mfEl.value ? Number(mfEl.value) : 4
   };
 }
 

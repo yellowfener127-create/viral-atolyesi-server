@@ -30,8 +30,8 @@ const DEFAULT_LOCAL_LLM = Object.freeze({
   textModel: 'qwen2.5-coder-14b-instruct',
   visionModel: 'qwen2.5-vl-7b-instruct',
   apiKey: '',
-  timeoutSec: 240,
-  maxVisionFrames: 8
+  timeoutSec: 600,
+  maxVisionFrames: 4
 });
 
 function normalizeLocalLlm(raw) {
