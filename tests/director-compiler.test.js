@@ -72,9 +72,9 @@ test('tidyAndSolveBlueprint enforces era lock, separates overlapping actors, gro
   assert.equal(s0.props[0].surface, 'ground');
   assert.ok(s0.props[0].z >= -0.42, 'shore props must stay out of water');
 
-  // Poses & hand hygiene
+  // Poses & hand hygiene (cheer preserves ladle; gasp_cover_mouth clears hands)
   assert.equal(s0.actors.find((a) => a.castId === 'HODJA').pose, 'point_up');
-  assert.equal(s0.actors.find((a) => a.castId === 'V1').heldItem, 'none');
+  assert.equal(s0.actors.find((a) => a.castId === 'V1').heldItem, 'ladle');
   assert.equal(s0.actors.find((a) => a.castId === 'WOMAN').heldItem, 'none');
 
   // Actors separated cleanly (no stacking at x=0)

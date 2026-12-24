@@ -232,7 +232,7 @@ function getConfiguredProvidersSummary(localLlmOverride) {
   return summary;
 }
 
-function orderModelsForProvider(pid, models) {
+function orderModelsForProvider(pid, models, { includeCooling = true } = {}) {
   const now = Date.now();
   const ready = [];
   const cooling = [];
@@ -243,6 +243,7 @@ function orderModelsForProvider(pid, models) {
     if (until > now) cooling.push({ m, until });
     else ready.push(m);
   }
+  if (!includeCooling) return ready;
   cooling.sort((a, b) => a.until - b.until);
   return ready.concat(cooling.map((x) => x.m));
 }
@@ -469,7 +470,7 @@ async function callSingleEndpoint({
   const isGroq = String(endpoint || '').includes('api.groq.com');
   const requestedTokens = Math.max(128, Math.min(16384, Number(maxOutputTokens) || 4096));
   const safeTokens = isGroq
-    ? Math.min(requestedTokens, Array.isArray(content) ? 750 : 2200)
+    ? Math.min(requestedTokens, Array.isArray(content) ? 950 : 3800)
     : requestedTokens;
   const payload = {
     model,
@@ -571,7 +572,15 @@ async function callAiProvider({
       if (!keys.length) continue;
 
       const rawModels = needVision ? spec.visionModels : spec.textModels;
-      const models = orderModelsForProvider(pid, rawModels);
+      const hasOtherConfiguredProvider = order.some((otherPid) => {
+        const op = String(otherPid || '').trim().toLowerCase();
+        if (!op || op === pid) return false;
+        if (op === 'local') return isLocalProviderActive(localLlm);
+        return resolveOrderedKeys(op).length > 0;
+      });
+      const skipCoolingOpenRouter = pass === 0 && pid === 'openrouter' && hasOtherConfiguredProvider;
+      const models = orderModelsForProvider(pid, rawModels, { includeCooling: !skipCoolingOpenRouter });
+      if (!models.length) continue;
 
       for (let ki = 0; ki < keys.length; ki++) {
         const key = keys[ki];

@@ -140,3 +140,110 @@ test('public/index.html and index.html stay byte-identical and include Live Prod
   }
   assert.ok(html.includes('/api/live-preview-frame'), 'UI must fetch live preview frame');
 });
+
+test('resolveCastKey, applyDirectorCorrections, and autoHealFromDefectText apply exact positional/cast/prop fixes and preserve ladle on cheer', () => {
+  const dc = require('../world3d-director-compiler');
+  const cast = {
+    HODJA: { outfit: 'scholar_robe', headwear: 'turban' },
+    VILLAGER_STOUT: { outfit: 'vest' },
+    VILLAGER_SLIM: { outfit: 'tshirt' }
+  };
+
+  assert.equal(dc.resolveCastKey(cast, 'nasreddin_hoca'), 'HODJA');
+  assert.equal(dc.resolveCastKey(cast, 'hoca'), 'HODJA');
+  assert.equal(dc.resolveCastKey(cast, 'villager1'), 'VILLAGER_STOUT');
+  assert.equal(dc.resolveCastKey(cast, 'villager2'), 'VILLAGER_SLIM');
+
+  const bp = {
+    era: '13th_century_anatolia',
+    isHistorical: true,
+    cast,
+    scenes: [
+      {
+        sceneIndex: 5,
+        setting: 'lake_shore',
+        mood: 'bright_day|golden',
+        actors: [{ castId: 'HODJA', x: 0, z: -0.15, pose: 'neutral', expression: 'neutral', heldItem: 'hammer' }],
+        props: []
+      },
+      {
+        sceneIndex: 7,
+        setting: 'lake_shore',
+        mood: 'bright_day',
+        actors: [{ castId: 'HODJA', x: 0, z: -0.15, pose: 'neutral', expression: 'neutral', heldItem: 'none' }],
+        props: []
+      }
+    ]
+  };
+
+  const verdict = {
+    overall_score: 5,
+    scenes: [
+      {
+        sceneIndex: 5,
+        score: 6,
+        defects: ['Character is holding a hammer instead of a ladle', 'Character turns back'],
+        fixes: [
+          { op: 'set_actor_pose', castId: 'nasreddin_hoca', pose: 'cheer', expression: 'happy', heldItem: 'ladle' },
+          { op: 'add_prop', propId: 'clay_yogurt_bowl', slot: 'prop_front_center', x: 0, z: 0.65, surface: 'ground' }
+        ]
+      },
+      {
+        sceneIndex: 7,
+        score: 4,
+        defects: ["Missing cast: 'whole village' is not present to laugh.", "Poor framing: feet are cut off at the bottom.", "Character is standing still"],
+        fixes: [
+          { op: 'add_actor', castId: 'villager1', slot: 'left_mid', x: -0.9, z: 0.2, pose: 'laugh_doubled_over', expression: 'happy' }
+        ]
+      }
+    ]
+  };
+
+  const out = dc.applyDirectorCorrections(bp, verdict, { minQaScore: 9, timedScenes: [{ text: '' }] });
+  const sc5 = out.blueprint.scenes.find((s) => s.sceneIndex === 5);
+  assert.equal(sc5.mood, 'bright_day', 'pipe-delimited mood must sanitize');
+  const hoca5 = sc5.actors.find((a) => a.castId === 'HODJA');
+  assert.equal(hoca5.pose, 'cheer');
+  assert.equal(hoca5.heldItem, 'ladle', 'cheer must NOT wipe ladle');
+  assert.ok(sc5.props.some((p) => p.id === 'clay_yogurt_bowl'), 'flat add_prop must add clay_yogurt_bowl');
+
+  const sc7 = out.blueprint.scenes.find((s) => s.sceneIndex === 7);
+  assert.ok(sc7.actors.length >= 3, `missing crowd auto-heal must add villagers even when HODJA is present, got ${sc7.actors.length}`);
+  assert.ok(sc7.actors.some((a) => a.castId === 'VILLAGER_STOUT' && a.pose === 'laugh_doubled_over'));
+  const hoca7 = sc7.actors.find((a) => a.castId === 'HODJA');
+  assert.notEqual(hoca7.pose, 'neutral', 'static neutral pose must upgrade');
+  assert.equal(sc7.camera.shot, 'wide_group', 'cropped feet must pull camera wide');
+
+  const fl7 = out.fixLog.find((f) => f.sceneIndex === 7);
+  assert.ok(fl7 && Array.isArray(fl7.appliedTr) && fl7.appliedTr.length > 0, 'Turkish appliedTr descriptions must be generated');
+});
+
+test('ai-provider-router allows Groq text up to 3800 tokens and skips cooling OpenRouter models when other providers exist', async () => {
+  aiRouter.resetRouterCaches();
+  aiRouter.registerProviderKeys('groq', ['gsk_cap_test_111111111111']);
+  aiRouter.registerProviderKeys('openrouter', ['sk-or-test_222222222222']);
+
+  let groqMaxTokens = 0;
+  const openRouterCalls = [];
+  const mockFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (url.includes('api.groq.com')) {
+      groqMaxTokens = Math.max(groqMaxTokens, body.max_tokens || 0);
+      return new Response('{"error":{"message":"rate limit per day exceeded"}}', { status: 429 });
+    }
+    if (url.includes('openrouter.ai')) {
+      openRouterCalls.push(body.model);
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
+    }
+    return new Response('err', { status: 500 });
+  };
+
+  // Cool down the first OpenRouter text model
+  aiRouter.markProviderModelCooldown('openrouter', 'nvidia/nemotron-3.5-lightning:free', 180000);
+  await aiRouter.callAiProvider({ prompt: 'Plan 8 scenes', jsonMode: true, maxOutputTokens: 6144, fetchImpl: mockFetch });
+
+  assert.equal(groqMaxTokens, 3800, 'Groq non-vision cap must allow 3800 tokens for 8-scene blueprints');
+  assert.ok(!openRouterCalls.includes('nvidia/nemotron-3.5-lightning:free'), 'cooling OpenRouter model must be skipped on pass 0 when Groq is configured');
+
+  aiRouter.resetRouterCaches();
+});
