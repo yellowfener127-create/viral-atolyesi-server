@@ -1,6 +1,282 @@
 {
-  "version": 1,
+  "version": 2,
   "license": "CC0",
-  "notes": "Drop CC0 low-poly .glb/.gltf models (Poly Pizza, Kenney, Quaternius) into assets/3d/models/ and optionally add metadata here. Unlisted .glb files are auto-scanned by world3d-glb-registry.js.",
-  "models": []
+  "notes": "Auto-populated starter pack of lightweight CC0-1.0 low-poly .glb assets (Kenney.nl via shorepine/kenney) for all 6 visual styles.",
+  "models": [
+    {
+      "id": "tree_pine",
+      "file": "tree_pine.glb",
+      "targetHeight": 3.1,
+      "category": "nature",
+      "era": "any",
+      "tags": [
+        "tree",
+        "pine",
+        "forest",
+        "lake",
+        "ağaç",
+        "çam",
+        "orman",
+        "göl"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/nature/tree_cone.glb"
+    },
+    {
+      "id": "tree_oak",
+      "file": "tree_oak.glb",
+      "targetHeight": 2.8,
+      "category": "nature",
+      "era": "any",
+      "tags": [
+        "tree",
+        "park",
+        "nature",
+        "ağaç",
+        "park",
+        "doğa"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/nature/tree_blocks.glb"
+    },
+    {
+      "id": "campfire_glb",
+      "file": "campfire_glb.glb",
+      "targetHeight": 0.45,
+      "category": "nature",
+      "era": "any",
+      "tags": [
+        "campfire",
+        "fire",
+        "camp",
+        "ateş",
+        "kamp"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/nature/campfire_logs.glb"
+    },
+    {
+      "id": "lake_canoe",
+      "file": "lake_canoe.glb",
+      "targetHeight": 0.65,
+      "category": "vehicle",
+      "era": "any",
+      "tags": [
+        "canoe",
+        "boat",
+        "lake",
+        "kayık",
+        "sandal",
+        "göl"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/nature/canoe.glb"
+    },
+    {
+      "id": "fishing_boat",
+      "file": "fishing_boat.glb",
+      "targetHeight": 1.5,
+      "category": "vehicle",
+      "era": "any",
+      "tags": [
+        "boat",
+        "ship",
+        "fishing",
+        "tekne",
+        "gemi",
+        "balık"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/watercraft/boat-fishing-small.glb"
+    },
+    {
+      "id": "lantern_glb",
+      "file": "lantern_glb.glb",
+      "targetHeight": 0.6,
+      "category": "prop",
+      "era": "any",
+      "tags": [
+        "lantern",
+        "lamp",
+        "night",
+        "fener",
+        "lamba",
+        "gece"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/fantasy-town/lantern.glb"
+    },
+    {
+      "id": "village_windmill",
+      "file": "village_windmill.glb",
+      "targetHeight": 4,
+      "category": "building",
+      "era": "historical",
+      "tags": [
+        "windmill",
+        "village",
+        "farm",
+        "değirmen",
+        "köy"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/fantasy-town/windmill.glb"
+    },
+    {
+      "id": "suburban_house",
+      "file": "suburban_house.glb",
+      "targetHeight": 3.4,
+      "category": "building",
+      "era": "modern",
+      "tags": [
+        "house",
+        "home",
+        "building",
+        "ev",
+        "bina",
+        "mahalle"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/city-suburban/building-type-a.glb"
+    },
+    {
+      "id": "chair_wood",
+      "file": "chair_wood.glb",
+      "targetHeight": 0.95,
+      "category": "furniture",
+      "era": "any",
+      "tags": [
+        "chair",
+        "seat",
+        "furniture",
+        "sandalye",
+        "mobilya"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/furniture/chair.glb"
+    },
+    {
+      "id": "desk_office",
+      "file": "desk_office.glb",
+      "targetHeight": 0.85,
+      "category": "furniture",
+      "era": "modern",
+      "tags": [
+        "desk",
+        "table",
+        "office",
+        "study",
+        "masa",
+        "ofis"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/furniture/desk.glb"
+    },
+    {
+      "id": "sofa_lounge",
+      "file": "sofa_lounge.glb",
+      "targetHeight": 0.9,
+      "category": "furniture",
+      "era": "modern",
+      "tags": [
+        "sofa",
+        "couch",
+        "living",
+        "koltuk",
+        "salon",
+        "kanepe"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/furniture/loungeSofa.glb"
+    },
+    {
+      "id": "sports_car",
+      "file": "sports_car.glb",
+      "targetHeight": 1.4,
+      "category": "vehicle",
+      "era": "modern",
+      "tags": [
+        "car",
+        "sports",
+        "luxury",
+        "sedan",
+        "araba",
+        "otomobil"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/car/sedan-sports.glb"
+    },
+    {
+      "id": "suv_luxury",
+      "file": "suv_luxury.glb",
+      "targetHeight": 1.72,
+      "category": "vehicle",
+      "era": "modern",
+      "tags": [
+        "suv",
+        "luxury",
+        "car",
+        "vehicle",
+        "cip",
+        "lüks",
+        "araba"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/car/suv-luxury.glb"
+    },
+    {
+      "id": "food_bowl",
+      "file": "food_bowl.glb",
+      "targetHeight": 0.34,
+      "category": "prop",
+      "era": "any",
+      "tags": [
+        "bowl",
+        "soup",
+        "food",
+        "yogurt",
+        "kase",
+        "çorba",
+        "yoğurt"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/food/bowl-soup.glb"
+    },
+    {
+      "id": "castle_gate",
+      "file": "castle_gate.glb",
+      "targetHeight": 3.5,
+      "category": "building",
+      "era": "historical",
+      "tags": [
+        "castle",
+        "gate",
+        "history",
+        "medieval",
+        "kale",
+        "kapı",
+        "tarih"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/castle/gate.glb"
+    },
+    {
+      "id": "space_cargo",
+      "file": "space_cargo.glb",
+      "targetHeight": 1.85,
+      "category": "vehicle",
+      "era": "scifi",
+      "tags": [
+        "space",
+        "craft",
+        "spaceship",
+        "cosmos",
+        "uzay",
+        "gemi",
+        "roket"
+      ],
+      "license": "CC0-1.0",
+      "source": "https://raw.githubusercontent.com/shorepine/kenney/main/3d/space/craft_cargoA.glb"
+    }
+  ]
 }

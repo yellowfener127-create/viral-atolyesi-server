@@ -23,14 +23,121 @@ const NEUTRAL_GUEST_CHAR = {
   accentColor: '#FACC15'
 };
 
+export const CHARACTER_VISUAL_STYLES = Object.freeze({
+  roblox_toy: {
+    id: 'roblox_toy',
+    label: 'Roblox / Toy Blocky',
+    headType: 'box',
+    headScale: [1, 1, 1],
+    torsoType: 'box',
+    torsoScale: [1, 1, 1],
+    materialType: 'standard',
+    skinRoughness: 0.52,
+    fabricRoughness: 0.58,
+    metalness: 0.05,
+    outline: false,
+    steppedFps: 0
+  },
+  pixar_oval: {
+    id: 'pixar_oval',
+    label: 'Pixar Smooth Oval',
+    headType: 'oval',
+    headScale: [0.95, 1.09, 0.92],
+    torsoType: 'lathe',
+    torsoScale: [1.0, 1.02, 0.92],
+    materialType: 'standard',
+    skinRoughness: 0.44,
+    fabricRoughness: 0.50,
+    metalness: 0.04,
+    outline: false,
+    steppedFps: 0
+  },
+  clay_stopmotion: {
+    id: 'clay_stopmotion',
+    label: 'Clay Stop-Motion',
+    headType: 'oval',
+    headScale: [1.02, 1.02, 0.98],
+    torsoType: 'capsule',
+    torsoScale: [1.06, 1.0, 1.04],
+    materialType: 'standard',
+    skinRoughness: 0.92,
+    fabricRoughness: 0.94,
+    metalness: 0.0,
+    outline: false,
+    steppedFps: 2
+  },
+  toon_comic: {
+    id: 'toon_comic',
+    label: '3D Toon Comic (Cel-Shaded)',
+    headType: 'oval',
+    headScale: [0.98, 1.04, 0.95],
+    torsoType: 'box',
+    torsoScale: [1.0, 1.0, 0.98],
+    materialType: 'toon',
+    skinRoughness: 0.65,
+    fabricRoughness: 0.65,
+    metalness: 0.0,
+    outline: true,
+    steppedFps: 0
+  },
+  ceramic_diorama: {
+    id: 'ceramic_diorama',
+    label: 'Ceramic / Vinyl Diorama',
+    headType: 'oval',
+    headScale: [0.90, 1.06, 0.88],
+    torsoType: 'capsule',
+    torsoScale: [0.92, 1.02, 0.90],
+    materialType: 'standard',
+    skinRoughness: 0.20,
+    fabricRoughness: 0.24,
+    metalness: 0.14,
+    outline: false,
+    steppedFps: 0
+  },
+  sculpted_noir: {
+    id: 'sculpted_noir',
+    label: 'Sculpted Editorial Noir',
+    headType: 'oval',
+    headScale: [0.86, 1.13, 0.86],
+    torsoType: 'lathe',
+    torsoScale: [0.92, 1.08, 0.88],
+    materialType: 'standard',
+    skinRoughness: 0.36,
+    fabricRoughness: 0.38,
+    metalness: 0.16,
+    outline: false,
+    steppedFps: 0
+  }
+});
+
+export function resolveVisualStyleForNiche(nicheId = '', accountKey = '') {
+  const n = String(nicheId || '').trim().toLowerCase();
+  const a = String(accountKey || '').trim().toUpperCase();
+  if (n === 'jokes' || n === 'fikra' || a === 'FIKRA') return 'pixar_oval';
+  if (n === 'myths' || n === 'history' || n === 'epoch' || n === 'logic' || a === 'EPOCH' || a === 'LOGIC') return 'clay_stopmotion';
+  if (n === 'chaos' || n === 'signal' || a === 'CHAOS' || a === 'SIGNAL') return 'toon_comic';
+  if (n === 'therapy' || n === 'bio' || n === 'science' || a === 'THERAPY' || a === 'BIO') return 'ceramic_diorama';
+  if (n === 'chrono' || n === 'chorono' || n === 'neuro' || a === 'CHORONO' || a === 'CHRONO' || a === 'NEURO') return 'sculpted_noir';
+  return 'roblox_toy';
+}
+
+const StyleSurfaceMaterial = ({ styleSpec, color, roughness, metalness = 0.04 }) => {
+  if (styleSpec && styleSpec.materialType === 'toon') {
+    return <meshToonMaterial color={color} />;
+  }
+  return <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} />;
+};
+
 /**
- * 3D Stilize Semi-Realistik Karakter Rig'i (Hafif yuvarlatılmış heykelsi Roblox/Pixar-lite hibrit).
+ * 3D Stilize Semi-Realistik Karakter Rig'i — 6 görsel tarz (roblox_toy, pixar_oval,
+ * clay_stopmotion, toon_comic, ceramic_diorama, sculpted_noir) + ortak evrensel animasyon motoru.
  * Ayak tabanı y = 0 hizasındadır (~2.15 birim boy). Tüm hareketler `frame` ve `fps` üzerinden deterministiktir.
  */
 export const StylizedCharacter3D = ({
   accountKey = 'SIGNAL',
   isHost,
   character = null,
+  visualStyle = null,
   skinColor: flatSkinColor,
   outfit: flatOutfit,
   topColor: flatTopColor,
@@ -104,7 +211,14 @@ export const StylizedCharacter3D = ({
     idle: 'neutral', standing: 'neutral', stand: 'neutral',
     curious: 'thinking', stroking_beard: 'thinking',
     active: 'stir_pot', stirring: 'stir_pot', stir: 'stir_pot', pouring: 'stir_pot',
-    laughing: 'point_laugh', laugh: 'point_laugh', rolling_on_floor: 'laugh_sit',
+    laughing: 'point_laugh', laugh: 'point_laugh', rolling_on_floor: 'laugh_doubled_over',
+    belly_laugh: 'laugh_doubled_over', rofl: 'laugh_doubled_over', hysterical_laugh: 'laugh_doubled_over',
+    kahkaha: 'laugh_doubled_over', yerlere_yat: 'laugh_doubled_over',
+    squat: 'crouch', duck: 'crouch', crouching: 'crouch', 'çömel': 'crouch', 'çömelme': 'crouch',
+    double_wave: 'wave_both', el_salla_iki: 'wave_both', el_salla: 'wave', selam: 'wave',
+    cold: 'shiver_cold', freezing: 'shiver_cold', 'üşüme': 'shiver_cold',
+    block_rain: 'shield_rain', shield_eyes: 'shield_rain', 'yağmur_korun': 'shield_rain',
+    otur: 'sit', oturma: 'sit',
     shrugging: 'shrug_confused', shrug: 'shrug_confused',
     cheering: 'cheer', triumph: 'cheer',
     pointing: 'point_target', pointing_up: 'point_up',
@@ -147,7 +261,12 @@ export const StylizedCharacter3D = ({
   const lookX = Array.isArray(lookOffset) ? Math.max(-0.028, Math.min(0.028, Number(lookOffset[0]) || 0)) : 0;
   const lookY = Array.isArray(lookOffset) ? Math.max(-0.022, Math.min(0.022, Number(lookOffset[1]) || 0)) : 0;
 
-  const f = Math.max(0, Number(frame) || 0);
+  const resolvedStyleId = String(
+    visualStyle || spec.visualStyle || 'roblox_toy'
+  ).trim().toLowerCase();
+  const styleSpec = CHARACTER_VISUAL_STYLES[resolvedStyleId] || CHARACTER_VISUAL_STYLES.roblox_toy;
+  const rawFrame = Math.max(0, Number(frame) || 0);
+  const f = styleSpec.steppedFps > 1 ? Math.floor(rawFrame / styleSpec.steppedFps) * styleSpec.steppedFps : rawFrame;
   const durF = Math.max(15, Number(durationFrames) || 90);
   const t = f / Math.max(1, Number(fps) || 30);
 
@@ -446,6 +565,38 @@ export const StylizedCharacter3D = ({
       ra = [-1.38, -0.18, -0.22];
       bt = -0.08 + Math.abs(Math.sin(t * 10)) * 0.06;
       ht = -0.10 + Math.sin(t * 12) * 0.05;
+    } else if (pName === 'crouch') {
+      sdy = -0.36;
+      ll = -1.15; rl = -1.15;
+      lk = 1.65; rk = 1.65;
+      bt = 0.22;
+      ht = -0.14;
+      la = [-0.85, 0.22, -0.65];
+      ra = [-0.85, -0.22, -0.65];
+    } else if (pName === 'laugh_doubled_over') {
+      const shake = Math.sin(t * 14) * 0.08;
+      sdy = -0.18;
+      ll = -0.32; rl = -0.32;
+      lk = 0.45; rk = 0.45;
+      bt = 0.44 + shake;
+      ht = -0.18 + Math.cos(t * 14) * 0.07;
+      la = [-0.95, 0.26, -1.12];
+      ra = [-0.95, -0.26, -1.12];
+    } else if (pName === 'wave_both') {
+      la = [-2.25, 0.35 + Math.sin(t * 8.5) * 0.26, -0.58];
+      ra = [-2.25, -0.35 - Math.sin(t * 8.5) * 0.26, -0.58];
+      bt = -0.04;
+    } else if (pName === 'shiver_cold') {
+      const shiver = Math.sin(t * 24) * 0.03;
+      la = [-0.95, -0.52 + shiver, -1.32];
+      ra = [-0.95, 0.52 - shiver, -1.32];
+      bt = 0.14 + Math.abs(shiver) * 0.8;
+      ht = 0.08;
+    } else if (pName === 'shield_rain') {
+      la = [-0.35, 0.18, -0.55];
+      ra = [-2.05, -0.22, -1.58];
+      bt = 0.08;
+      ht = 0.12;
     }
     return { la, ra, bt, ht, ll, rl, lk, rk, sdy, ejy };
   };
@@ -465,18 +616,39 @@ export const StylizedCharacter3D = ({
   const extraJumpY = blendV(prvPA.ejy, curPA.ejy);
   const isSeatedPose = effPose === 'sit' || effPose === 'laugh_sit' || effPose === 'lean_forward_sit';
 
-  // Paylaşılan geometriler (performans için memoize)
-  const geo = useMemo(() => ({
-    head: getSharedRoundedBox(0.56, 0.52, 0.48, 0.14, 5),
-    torso: getSharedRoundedBox(0.52, 0.64, 0.30, 0.09, 4),
-    lapel: getSharedRoundedBox(0.16, 0.60, 0.315, 0.04, 3),
-    pelvis: getSharedRoundedBox(0.48, 0.18, 0.28, 0.06, 3),
-    shoe: getSharedRoundedBox(0.19, 0.13, 0.29, 0.05, 3),
-    sole: getSharedRoundedBox(0.20, 0.045, 0.31, 0.02, 2),
-    hairTop: getSharedRoundedBox(0.60, 0.20, 0.52, 0.08, 4),
-    hairBack: getSharedRoundedBox(0.58, 0.34, 0.20, 0.07, 4),
-    glassesLens: getSharedRoundedBox(0.16, 0.14, 0.04, 0.03, 2)
-  }), []);
+  // Paylaşılan geometriler (performans için memoize — 6 görsel tarz için ayrı organik/kutu siluetler!)
+  const geo = useMemo(() => {
+    const lathePts = [
+      new THREE.Vector2(0.0, -0.32),
+      new THREE.Vector2(0.18, -0.30),
+      new THREE.Vector2(0.22, -0.14),
+      new THREE.Vector2(0.19, 0.05),
+      new THREE.Vector2(0.27, 0.24),
+      new THREE.Vector2(0.23, 0.32),
+      new THREE.Vector2(0.0, 0.34)
+    ];
+    return {
+      headBox: getSharedRoundedBox(0.56, 0.52, 0.48, 0.14, 5),
+      headOval: new THREE.SphereGeometry(0.295, 22, 18),
+      torsoBox: getSharedRoundedBox(0.52, 0.64, 0.30, 0.09, 4),
+      torsoCapsule: new THREE.CapsuleGeometry(0.22, 0.28, 10, 18),
+      torsoLathe: new THREE.LatheGeometry(lathePts, 20),
+      lapel: getSharedRoundedBox(0.16, 0.60, 0.315, 0.04, 3),
+      pelvis: getSharedRoundedBox(0.48, 0.18, 0.28, 0.06, 3),
+      shoe: getSharedRoundedBox(0.19, 0.13, 0.29, 0.05, 3),
+      sole: getSharedRoundedBox(0.20, 0.045, 0.31, 0.02, 2),
+      hairTop: getSharedRoundedBox(0.60, 0.20, 0.52, 0.08, 4),
+      hairBack: getSharedRoundedBox(0.58, 0.34, 0.20, 0.07, 4),
+      glassesLens: getSharedRoundedBox(0.16, 0.14, 0.04, 0.03, 2)
+    };
+  }, []);
+  const activeHeadGeo = styleSpec.headType === 'oval' ? geo.headOval : geo.headBox;
+  const activeTorsoGeo = styleSpec.torsoType === 'lathe'
+    ? geo.torsoLathe
+    : (styleSpec.torsoType === 'capsule' ? geo.torsoCapsule : geo.torsoBox);
+  const effSkinRough = isRobot ? 0.26 : styleSpec.skinRoughness;
+  const effFabricRough = styleSpec.fabricRoughness;
+  const effMetalness = isRobot ? 0.55 : styleSpec.metalness;
 
   const isPhonePose = effPose === 'hold_phone' || effPose === 'show_phone' || effPose === 'tap_phone' || effPose === 'answer_phone' || effHeldProp === 'phone';
   const phoneTex = useMemo(() => {
@@ -561,15 +733,35 @@ export const StylizedCharacter3D = ({
 
         {/* BEL / KEMER HALKASI */}
         <mesh geometry={geo.pelvis} position={[0, 0.75, 0]} scale={[buildX, 1, 1]} castShadow receiveShadow>
-          <meshStandardMaterial color="#1E293B" roughness={0.65} />
+          <StyleSurfaceMaterial styleSpec={styleSpec} color="#1E293B" roughness={effFabricRough} metalness={effMetalness} />
         </mesh>
 
         {/* ÜST GÖVDE & KOLLAR & KAFA */}
         <group position={[0, 0.78 + breath, 0]} rotation={[bodyTiltX, 0, 0]}>
-          {/* Ana Gövde */}
-          <mesh geometry={geo.torso} position={[0, 0.30, 0]} scale={[buildX, 1, 1]} castShadow receiveShadow>
-            <meshStandardMaterial color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={0.58} metalness={0.06} />
+          {/* Ana Gövde (style'a göre kutu / organik lathe / yuvarlak kapsül + toon outline) */}
+          <mesh
+            geometry={activeTorsoGeo}
+            position={[0, 0.30, 0]}
+            scale={[buildX * styleSpec.torsoScale[0], styleSpec.torsoScale[1], styleSpec.torsoScale[2]]}
+            castShadow
+            receiveShadow
+          >
+            <StyleSurfaceMaterial
+              styleSpec={styleSpec}
+              color={outfit === 'chef' ? '#F8FAFC' : topColor}
+              roughness={effFabricRough}
+              metalness={effMetalness}
+            />
           </mesh>
+          {styleSpec.outline ? (
+            <mesh
+              geometry={activeTorsoGeo}
+              position={[0, 0.30, 0]}
+              scale={[buildX * styleSpec.torsoScale[0] * 1.07, styleSpec.torsoScale[1] * 1.05, styleSpec.torsoScale[2] * 1.09]}
+            >
+              <meshBasicMaterial color="#0F172A" side={THREE.BackSide} />
+            </mesh>
+          ) : null}
 
           {/* İç Tişört / Ceket / Hoodie / Kravat / Mutfak Önlüğü / Dönem Kostümü / Komedi Kostümleri */}
           {outfit === 'dress' ? (
@@ -1076,10 +1268,23 @@ export const StylizedCharacter3D = ({
               Number(headRollZ) || 0
             ]}
           >
-            {/* Yumuşak Köşeli Kafa */}
-            <mesh geometry={geo.head} castShadow receiveShadow>
-              <meshStandardMaterial color={skinColor} roughness={isRobot ? 0.26 : 0.52} metalness={isRobot ? 0.65 : 0.02} />
+            {/* Stilize Kafa (style'a göre kutu / oval + toon outline) */}
+            <mesh geometry={activeHeadGeo} scale={styleSpec.headScale} castShadow receiveShadow>
+              <StyleSurfaceMaterial
+                styleSpec={styleSpec}
+                color={skinColor}
+                roughness={effSkinRough}
+                metalness={isRobot ? 0.65 : (styleSpec.metalness * 0.5)}
+              />
             </mesh>
+            {styleSpec.outline ? (
+              <mesh
+                geometry={activeHeadGeo}
+                scale={[styleSpec.headScale[0] * 1.06, styleSpec.headScale[1] * 1.06, styleSpec.headScale[2] * 1.06]}
+              >
+                <meshBasicMaterial color="#0F172A" side={THREE.BackSide} />
+              </mesh>
+            ) : null}
 
             {/* Mind-Blown 3D Şok Kıvılcımları (sadece kapak mimiğinde) */}
             {coverMimic === 'mind_blown' ? (

@@ -81,6 +81,7 @@ app.use(cors({
   }
 }));
 app.use(express.json({ limit: '256kb' }));
+app.use('/assets/3d/models', express.static(path.join(__dirname, 'assets', '3d', 'models')));
 // Her istekte gönderilen tüm Gemini anahtarlarını otomatik rotasyon havuzuna kaydet
 app.use((req, _res, next) => {
   try {

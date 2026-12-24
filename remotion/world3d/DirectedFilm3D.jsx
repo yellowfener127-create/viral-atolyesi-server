@@ -9,6 +9,7 @@ import { HeroProp3D } from './Props3DLibrary.jsx';
 import { World3DEnvironment } from './Worlds3DLibrary.jsx';
 import { SetDressing3D } from './SetDressing3D.jsx';
 import { GlbAsset3D } from './GlbAsset3D.jsx';
+import { WeatherAtmosphere3D } from './WeatherAtmosphere3D.jsx';
 import {
   LakeShoreBackdrop3D,
   ClayYogurtBowl3D,
@@ -221,13 +222,27 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
   const isSpeakingNow = words.length === 0 || words.some((w) => localTime >= ((Number(w.start) || 0) - 0.04) && localTime <= ((Number(w.end) || 0) + 0.06));
 
   const isLakeShore = scene.setting === 'lake_shore' || (scene.customEnv && scene.customEnv.architecture === 'lake_shore_3d');
+  const effWeather = String(scene.weather || effects.weather || '').trim().toLowerCase();
+  const effVisualStyle = String(blueprint.visualStyle || 'roblox_toy').trim().toLowerCase();
   const fadeIn = Math.min(1, localFrame / 5);
   const remFrames = Math.max(0, durFrames - localFrame);
   const fadeOut = activeShot.index < shots.length - 1 ? Math.min(1, remFrames / 5) : 1;
   const blackFade = 1 - Math.min(fadeIn, fadeOut);
-  const bgHex = isLakeShore
-    ? (scene.mood === 'golden' || scene.mood === 'sunset' ? '#FCD34D' : (scene.mood === 'night' ? '#0F172A' : '#7DD3FC'))
-    : '#0B1120';
+  const bgHex = effWeather === 'storm'
+    ? '#1E293B'
+    : (effWeather === 'rain'
+      ? '#334155'
+      : (effWeather === 'snow'
+        ? '#CBD5E1'
+        : (effWeather === 'fog'
+          ? '#94A3B8'
+          : (effWeather === 'night_lantern'
+            ? '#0B1224'
+            : (effWeather === 'golden_sunset'
+              ? '#F59E0B'
+              : (isLakeShore
+                ? (scene.mood === 'golden' || scene.mood === 'sunset' ? '#FCD34D' : (scene.mood === 'night' ? '#0F172A' : '#7DD3FC'))
+                : '#0B1120'))))));
 
   return (
     <AbsoluteFill style={{ backgroundColor: bgHex, overflow: 'hidden' }}>
@@ -240,6 +255,14 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
         gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
       >
         <CameraRig camSpec={scene.camera} localTime={localTime} shotDur={shotDur} />
+        <WeatherAtmosphere3D
+          weather={effWeather}
+          mood={scene.mood || 'bright_day'}
+          visualStyle={effVisualStyle}
+          localTime={localTime}
+          frame={localFrame}
+          fps={fps}
+        />
         <SocketRegistryProvider>
           <group>
             {isLakeShore ? (
@@ -297,6 +320,7 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                   <StylizedCharacter3D
                     isHost={false}
                     character={resolvedChar}
+                    visualStyle={act.visualStyle || effVisualStyle}
                     pose={act.pose || 'neutral'}
                     expression={act.expression || 'neutral'}
                     heldItem={act.heldItem || 'none'}

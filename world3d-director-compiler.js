@@ -105,6 +105,60 @@ const SHOT_PRESETS = Object.freeze({
   macro_prop: { y: 1.42, dist: 3.25, lookY: 0.55, fov: 44 }
 });
 
+const NICHE_VISUAL_STYLE_MAP = Object.freeze({
+  whatif: 'roblox_toy',
+  cosmos: 'roblox_toy',
+  origin: 'roblox_toy',
+  jokes: 'pixar_oval',
+  fikra: 'pixar_oval',
+  myths: 'clay_stopmotion',
+  history: 'clay_stopmotion',
+  epoch: 'clay_stopmotion',
+  logic: 'clay_stopmotion',
+  chaos: 'toon_comic',
+  signal: 'toon_comic',
+  therapy: 'ceramic_diorama',
+  bio: 'ceramic_diorama',
+  science: 'ceramic_diorama',
+  chrono: 'sculpted_noir',
+  chorono: 'sculpted_noir',
+  neuro: 'sculpted_noir'
+});
+
+const VALID_WEATHER_MODES = new Set([
+  'sunny',
+  'golden_sunset',
+  'rain',
+  'storm',
+  'snow',
+  'fog',
+  'night_lantern'
+]);
+
+function resolveNicheVisualStyle(nicheId = '', hostAccount = '') {
+  const n = String(nicheId || '').trim().toLowerCase();
+  const a = String(hostAccount || '').trim().toLowerCase();
+  return NICHE_VISUAL_STYLE_MAP[n] || NICHE_VISUAL_STYLE_MAP[a] || 'roblox_toy';
+}
+
+function inferWeatherFromText(text = '', mood = '') {
+  const low = String(text || '').toLowerCase();
+  if (/(storm|thunder|lightning|fırtına|şimşek|yıldırım)/i.test(low)) return 'storm';
+  if (/(rain|drizzle|umbrella|yağmur|yağış|ıslan|şemsiye)/i.test(low)) return 'rain';
+  if (/(snow|blizzard|winter|frost|kar\b|karlı|kış\b|don\b|buz)/i.test(low)) return 'snow';
+  if (/(fog|mist|haze|sis\b|sisli|puslu)/i.test(low)) return 'fog';
+  if (/(sunset|golden hour|dusk|gün batımı|akşamüstü|kızıl)/i.test(low)) return 'golden_sunset';
+  if (/(night|midnight|moon|lantern|gece|ay ışığı|fener|karanlık)/i.test(low)) return 'night_lantern';
+  const m = String(mood || '').toLowerCase();
+  if (m === 'golden' || m === 'sunset' || m === 'golden_hour') return 'golden_sunset';
+  if (m === 'night' || m === 'starry_night') return 'night_lantern';
+  if (m === 'storm' || m === 'stormy') return 'storm';
+  if (m === 'rain' || m === 'rainy') return 'rain';
+  if (m === 'snow') return 'snow';
+  if (m === 'fog') return 'fog';
+  return 'sunny';
+}
+
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -371,8 +425,11 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
   bp.isHistorical = isHistorical;
   bp.lang = String(opts.lang || bp.lang || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
   bp.era = String(bp.era || (isHistorical ? 'historical_folk' : 'modern_everyday'));
+  bp.visualStyle = String(bp.visualStyle || resolveNicheVisualStyle(opts.nicheId, opts.hostAccount));
   bp.musicMood = String(bp.musicMood || (isHistorical ? 'comedy_playful' : 'mystery_history'));
   bp.customBlueprints = bp.customBlueprints && typeof bp.customBlueprints === 'object' ? bp.customBlueprints : {};
+  const installedGlbs = glbRegistry.listGlbAssets();
+  const glbById = new Map(installedGlbs.map((g) => [String(g.id || '').toLowerCase(), g]));
 
   // Tidy cast costumes & era accuracy
   const cast = bp.cast && typeof bp.cast === 'object' ? bp.cast : {};
@@ -425,6 +482,8 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
       s.setting = 'lake_shore';
     }
     if (!s.mood) s.mood = isLake ? 'bright_day' : 'warm_indoor';
+    const rawWeather = String(s.weather || (s.effects && s.effects.weather) || '').trim().toLowerCase();
+    s.weather = VALID_WEATHER_MODES.has(rawWeather) ? rawWeather : inferWeatherFromText(sceneText, s.mood);
 
     // Set dressing cleanup
     let dressing = Array.isArray(s.setDressing) ? s.setDressing.map(String) : [];
@@ -462,7 +521,14 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
         return pid && !MODERN_FORBIDDEN_PROPS.has(pid) && !(bp.forbiddenItems || []).some((f) => f && pid.includes(String(f).toLowerCase()));
       });
     }
-    props = solvePropLayout(props, actors, isLake);
+    props = solvePropLayout(props, actors, isLake).map((p) => {
+      const pid = String(p && p.id || '').toLowerCase();
+      const matchedGlb = glbById.get(pid);
+      if (matchedGlb && !p.glbFile) {
+        return { ...p, glbFile: matchedGlb.publicPath, targetHeight: p.targetHeight || matchedGlb.targetHeight };
+      }
+      return p;
+    });
     s.props = props;
 
     // Mathematical 9:16 portrait camera frustum solver
@@ -755,6 +821,10 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
       } else if (op === 'change_setting') {
         if (fx.setting) scene.setting = String(fx.setting);
         if (fx.mood) scene.mood = String(fx.mood);
+        if (fx.weather && VALID_WEATHER_MODES.has(String(fx.weather).toLowerCase())) {
+          scene.weather = String(fx.weather).toLowerCase();
+        }
+        if (fx.visualStyle) bp.visualStyle = String(fx.visualStyle);
         scene.effects = { ...(scene.effects || {}) };
         if (typeof fx.yogurtRipple === 'boolean') scene.effects.yogurtRipple = fx.yogurtRipple;
         if (typeof fx.sunbeams === 'boolean') scene.effects.sunbeams = fx.sunbeams;
@@ -798,19 +868,21 @@ async function planDirectorStageBlueprint({
   const isHistorical = world3dDirector.isHistoricalOrFolkTopic(`${topic} ${fact} ${timedScenes.map((s) => s.text || '').join(' ')}`);
   const isTr = String(lang || 'en').toLowerCase() === 'tr';
   const glbPrompt = glbRegistry.buildGlbCatalogPrompt();
+  const visualStyle = resolveNicheVisualStyle(nicheId, hostAccount);
 
   const prompt = [
     `You are the HEAD STAGE DIRECTOR for a stylized 1080x1920 3D animated short film.`,
     `IMPORTANT ROLE: Tell the site WHERE each character and prop goes in every scene. Do NOT write code! The site handles all 3D drawing, grounding, collision separation, and portrait 9:16 camera framing automatically.`,
     `TOPIC: "${topic}"`,
     fact ? `FACT: "${fact}"` : '',
-    `LANGUAGE: ${isTr ? 'TURKISH' : 'ENGLISH'} | NICHE: ${nicheId} | HISTORICAL/FOLK: ${isHistorical ? 'YES (STRICT PERIOD LOCK!)' : 'NO'}`,
+    `LANGUAGE: ${isTr ? 'TURKISH' : 'ENGLISH'} | NICHE: ${nicheId} | VISUAL STYLE: ${visualStyle} | HISTORICAL/FOLK: ${isHistorical ? 'YES (STRICT PERIOD LOCK!)' : 'NO'}`,
     ``,
     `AVAILABLE SETTINGS: lake_shore (recommended for lakeside/Akşehir/Nasreddin Hoca tales!), village_path_exterior_3d, cottage_fireplace_3d, historic_workshop_3d, ancient_arena_3d, great_wall_mountains_3d, forest_meadow_3d, dining_room_3d, cozy_living_room_3d, cafe_interior_3d, office_boardroom_3d, bedroom_night_3d, hospital_room_3d, science_lab_3d, space_cosmos_3d, football_stadium_3d, museum_gallery_3d, modern_studio_3d`,
+    `WEATHER MODES: sunny | golden_sunset | rain | storm | snow | fog | night_lantern`,
     `STORYKIT & COMMON PROPS: clay_yogurt_bowl, wooden_ladle, anatolian_cottage, tree_cluster, open_notebook, parchment_scroll, campfire, candle_stick, book_row, dining_table_set_3d, coffee_cup_steam, wooden_chair, briefcase_3d`,
     glbPrompt ? `CC0 GLB PROPS: ${glbPrompt}` : '',
     `SLOTS: center_back, center_mid, center_front, left_back, left_mid, left_front, right_back, right_mid, right_front, far_left, far_right, prop_front_center, prop_right_near, prop_left_near`,
-    `POSES: kneel_dig, stir_pot, explain, point_laugh, gasp_cover_mouth, facepalm, shrug_confused, point_up, cheer, thinking, inspect_artifact, neutral, sit, laugh_sit, wave, hold_phone, show_phone, place_on_table, hand_over`,
+    `POSES: kneel_dig, crouch, laugh_doubled_over, stir_pot, explain, point_laugh, gasp_cover_mouth, facepalm, shrug_confused, point_up, cheer, thinking, inspect_artifact, neutral, sit, laugh_sit, wave, wave_both, shiver_cold, shield_rain, hold_phone, show_phone, place_on_table, hand_over`,
     `OUTFITS: scholar_robe, vest, apron, dress, jacket, suit, hoodie, tshirt, lab_coat, tunic_armor, explorer_vest, chef, uniform, jersey`,
     `HEADWEAR: none, turban, fez, headscarf, cap, beanie, iron_helmet, horned_helmet, crown, chef_hat`,
     `FACIAL HAIR: none, full_beard, mustache, curled_mustache, goatee, stubble`,
@@ -987,6 +1059,7 @@ async function renderDirected3DFilm({
   console.log(`[directed-3d] Role 2 (Sitem): Yerleşim/zemin/kamera çözüldü → tek seferlik bundle derleniyor...`);
   const serveUrl = await bundler.bundle({
     entryPoint,
+    publicDir: path.join(__dirname, 'assets'),
     webpackOverride: makeDirectedWebpackOverride,
     onProgress: () => {}
   });
@@ -1230,6 +1303,9 @@ module.exports = {
   SLOT_COORDS,
   STORYKIT_PROP_IDS,
   MODERN_FORBIDDEN_PROPS,
+  NICHE_VISUAL_STYLE_MAP,
+  resolveNicheVisualStyle,
+  inferWeatherFromText,
   planDirectorStageBlueprint,
   tidyAndSolveBlueprint,
   applyDirectorCorrections,
