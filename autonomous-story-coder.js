@@ -633,8 +633,13 @@ async function callGeminiModel({ parts, jsonMode = false, maxOutputTokens = 2457
 
 function stripCodeFences(raw) {
   let s = String(raw || '').trim();
-  const fenced = s.match(/```(?:jsx|javascript|js|tsx)?\s*\r?\n([\s\S]*?)```/i);
-  if (fenced && fenced[1]) s = fenced[1].trim();
+  s = s.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fenced = s.match(/```(?:json|jsx|javascript|js|tsx)?\s*\r?\n([\s\S]*?)```/i);
+  if (fenced && fenced[1]) {
+    s = fenced[1].trim();
+  } else {
+    s = s.replace(/^```(?:json|jsx|javascript|js|tsx)?\s*\r?\n/i, '').replace(/\r?\n?```\s*$/, '').trim();
+  }
   // Strip any accidental import/export lines from per-scene snippets
   s = s.replace(/^\s*import\s+[\s\S]*?;\s*$/gm, '').trim();
   s = s.replace(/^\s*export\s+default\s+/gm, '').trim();

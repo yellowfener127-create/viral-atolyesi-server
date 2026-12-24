@@ -30,6 +30,7 @@ const profileCover = require('./profile-cover');
 const audioPacing = require('./audio-pacing');
 const claimsCritic = require('./claims-critic');
 const aiProviderRouter = require('./ai-provider-router');
+const telemetry = require('./production-telemetry');
 
 const JOBS_ROOT = path.join(__dirname, 'jobs');
 const HISTORY_FILE = path.join(JOBS_ROOT, 'topic_history.jsonl');
@@ -197,6 +198,8 @@ async function produceRecipe(opts, config, deps) {
   const from = opts.fromStage || 'topic';
   const rank = (name) => job.STAGES.indexOf(name);
   job.markStage(dir, 'topic', { state: 'running', inputHash: job.hashValue(subject) });
+  telemetry.update({ stage: 'topic', label: 'Konu hazırlanıyor', percent: 6 });
+  telemetry.event('📝 Konu ve senaryo hazırlanıyor...', 'info');
   job.writeJson(dir, 'topic.json', { topic: subject, channel: selected, lang: language, reddit: reddit ? { id: reddit.id, subreddit: reddit.subreddit } : null });
   story.rememberTopic(HISTORY_FILE, subject);
   job.markStage(dir, 'topic', { state: 'done', inputHash: job.hashValue(subject), file: 'topic.json' });
@@ -287,6 +290,8 @@ async function produceRecipe(opts, config, deps) {
     }
     job.writeJson(dir, 'script.json', plan);
     job.markStage(dir, 'script', { state: 'done', file: 'script.json' });
+    telemetry.update({ stage: 'tts', label: 'ElevenLabs seslendirme yapılıyor', percent: 16 });
+    telemetry.event('🎙️ ElevenLabs seslendirme yapılıyor...', 'info');
   } else {
     plan = job.readJson(dir, 'script.json');
     bible = job.readJson(dir, 'bible.json');
@@ -533,6 +538,8 @@ async function produceRecipe(opts, config, deps) {
     throw error;
   }
   job.markStage(dir, 'tts', { state: 'done' });
+  telemetry.update({ stage: 'tts', label: 'Seslendirme tamamlandı', percent: 24 });
+  telemetry.event('✅ ElevenLabs seslendirme tamamlandı', 'ok');
 
   let openingSpeech = null;
   if (therapyOpening) {
@@ -1807,6 +1814,8 @@ async function produceRecipe(opts, config, deps) {
   await fs.promises.copyFile(finalVideoToExport, opts.outFile);
 
   job.markStage(dir, 'metadata', { state: 'done', file: 'metadata.json' });
+  telemetry.update({ stage: 'metadata', label: 'Son kontroller tamamlandı', percent: 98 });
+  telemetry.event('✅ Ses ölçümü ve final kontroller tamamlandı', 'ok');
   const variationSummary = variationLib.summarizeVariation(appliedVariation);
   logRun({ at: new Date().toISOString(), job: path.basename(dir), state: 'done', variation_seed: appliedVariation.seed });
   return {

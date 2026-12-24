@@ -41,6 +41,7 @@ const claimsCritic = require('./claims-critic');
 const artDirector = require('./art-director');
 const docKeys = require('./documentary-keys');
 const aiProviderRouter = require('./ai-provider-router');
+const telemetry = require('./production-telemetry');
 const { listJobs } = require('./documentary-job');
 const { JOBS_ROOT } = require('./documentary-run');
 const { fileNameFor } = require('./documentary-meta');
@@ -3599,13 +3600,35 @@ app.get('/documentary-active', (req, res) => {
   const active = readDocActive();
   const row = DOC_PROGRESS[active.stage] || [4, 'Hazırlanıyor'];
   const running = __docInProgress;
+  const snap = telemetry.getSnapshot();
+  const useLivePct = running && snap.running && snap.percent > 0;
+  const effPct = !running && active.outPath ? 100 : (useLivePct ? snap.percent : row[0]);
+  const effLabel = !running && active.outPath ? 'İndi' : (useLivePct && snap.label ? snap.label : row[1]);
   res.json({
+    ...snap,
     running,
-    stage: active.stage || '',
-    percent: !running && active.outPath ? 100 : row[0],
-    label: !running && active.outPath ? 'İndi' : row[1],
-    outPath: active.outPath || ''
+    stage: (useLivePct && snap.stage) ? snap.stage : (active.stage || ''),
+    percent: effPct,
+    label: effLabel,
+    outPath: active.outPath || snap.outPath || ''
   });
+});
+
+app.get('/api/live-preview-frame', (req, res) => {
+  try {
+    const p = telemetry.getPreviewPath();
+    if (!p || !fs.existsSync(p)) return res.status(404).end();
+    const resolved = path.resolve(p);
+    const rootResolved = path.resolve(JOBS_ROOT);
+    if (!resolved.startsWith(rootResolved + path.sep)) return res.status(403).end();
+    const ext = path.extname(resolved).toLowerCase();
+    if (ext !== '.png' && ext !== '.jpg' && ext !== '.jpeg') return res.status(403).end();
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Content-Type', ext === '.png' ? 'image/png' : 'image/jpeg');
+    return res.sendFile(resolved);
+  } catch {
+    return res.status(404).end();
+  }
 });
 
 async function frameReelToBrand(inFile, brand, _hookText, captionText, nicheId) {
@@ -3680,6 +3703,13 @@ app.post('/documentary', async (req, res) => {
   }
   __docInProgress = true;
   writeDocActive({ stage: 'topic', state: 'running', outPath: '' });
+  telemetry.startJob({
+    title: topic || storyText.slice(0, 90),
+    sceneTotal: Array.isArray(scriptScenes) ? scriptScenes.length : 0,
+    stage: 'topic',
+    label: 'Video üretimi başlatılıyor',
+    jobsRoot: JOBS_ROOT
+  });
   const targetAccountRaw = String(req.body?.target_account || req.body?.targetAccount || '').trim().toUpperCase();
   const targetAccountObj = targetAccountRaw ? socialAccounts.getChannelByKey(targetAccountRaw) : null;
   let docDir = getMixDir();
@@ -3760,6 +3790,7 @@ app.post('/documentary', async (req, res) => {
     const hasEmbeddedCover = Boolean(info && info.profile_cover && info.profile_cover.embedded_in_video);
     if (!wantFrame) {
       writeDocActive({ stage: 'metadata', state: 'done', outPath: outFile });
+      telemetry.finishJob({ ok: true, outPath: outFile });
       return res.json({
         ok: true,
         savedTo: docDir,
@@ -3772,6 +3803,7 @@ app.post('/documentary', async (req, res) => {
       });
     }
     writeDocActive({ stage: 'frame', state: 'running', outPath: '' });
+    telemetry.update({ stage: 'frame', label: 'Klasöre kaydediliyor ve kapak ayarlanıyor', percent: 99 });
     const framed = await frameReelToBrand(
       outFile,
       targetAccountObj ? targetAccountObj.key : normBrand(req.body?.brand || channel),
@@ -3781,6 +3813,7 @@ app.post('/documentary', async (req, res) => {
     );
     try { fs.unlinkSync(outFile); } catch {}
     writeDocActive({ stage: 'frame', state: 'done', outPath: framed.absPath });
+    telemetry.finishJob({ ok: true, outPath: framed.absPath });
     return res.json({
       ok: true,
       framed: true,
@@ -3796,8 +3829,10 @@ app.post('/documentary', async (req, res) => {
     if (!producedOk) {
       try { if (fs.existsSync(outFile)) fs.unlinkSync(outFile); } catch {}
     }
+    const errMsg = (e && e.message) ? e.message : String(e);
+    telemetry.finishJob({ ok: false, error: errMsg });
     const code = e && e.statusCode ? e.statusCode : 500;
-    return res.status(code).json({ error: (e && e.message) ? e.message : String(e) });
+    return res.status(code).json({ error: errMsg });
   } finally {
     __docInProgress = false;
   }

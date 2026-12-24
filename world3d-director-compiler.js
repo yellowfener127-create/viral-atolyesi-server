@@ -19,6 +19,7 @@ const glbRegistry = require('./world3d-glb-registry');
 const cinemaScoreEngine = require('./cinematic-score-engine');
 const remotionRenderer = require('./remotion-renderer');
 const aiProviderRouter = require('./ai-provider-router');
+const telemetry = require('./production-telemetry');
 
 const WORLD3D_COMPONENTS_DIR = path.join(__dirname, 'remotion', 'world3d');
 const NODE_MODULES_DIR = path.join(__dirname, 'node_modules');
@@ -924,8 +925,23 @@ async function planDirectorStageBlueprint({
     apiKeys,
     localLlm
   });
-  const parsed = unwrapJsonObject(JSON.parse(coder.stripCodeFences(res.text)));
-  return { blueprint: parsed, model: res.model };
+  let parsed = aiProviderRouter.extractJsonClean(res.text);
+  if (!parsed || typeof parsed !== 'object') {
+    const retryRes = await coder.callStrongCoderModel({
+      parts: [{ text: `${prompt}\n\nIMPORTANT: Return ONLY a raw JSON object starting with { and ending with }. NO markdown code fences.` }],
+      jsonMode: true,
+      maxOutputTokens: 6144,
+      temperature: 0.15,
+      apiKey,
+      apiKeys,
+      localLlm
+    });
+    parsed = aiProviderRouter.extractJsonClean(retryRes.text);
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error(`Direktör JSON yanıtı çözümlenemedi (${res.model}).`);
+  }
+  return { blueprint: unwrapJsonObject(parsed), model: res.model };
 }
 
 function writeDirectedRemotionProject({ projectDir, timeline, blueprint }) {
@@ -1028,8 +1044,19 @@ async function renderDirected3DFilm({
   });
   const timeline = { topic, fps, totalFrames: Math.max(30, cursor), shots };
 
-  // Stage 2 (Role 1): 1 single Gemini call for stage direction
+  // Stage 2 (Role 1): 1 single AI call for stage direction
   console.log(`[directed-3d] Role 1 (Direktör): ${shots.length} sahne yerleşim planı hazırlanıyor (tek API çağrısı)...`);
+  telemetry.update({
+    stage: 'render',
+    label: '3D sahne yerleşim planı yazılıyor',
+    percent: 25,
+    sceneCurrent: 0,
+    sceneTotal: shots.length,
+    round: 0,
+    maxRounds: Math.max(1, maxQaRounds),
+    lockedCount: 0
+  });
+  telemetry.event(`🎬 ${shots.length} sahnelik 3D yerleşim planı hazırlanıyor...`, 'info');
   let rawPlan;
   let directorModel = 'local';
   try {
@@ -1039,6 +1066,8 @@ async function renderDirected3DFilm({
     });
     rawPlan = planned.blueprint;
     directorModel = planned.model;
+    telemetry.update({ percent: 30, activeModel: telemetry.formatFriendlyModelName(directorModel) });
+    telemetry.event(`✅ 3D yerleşim planı hazır (${telemetry.formatFriendlyModelName(directorModel)})`, 'ok');
   } catch (err) {
     const msg = String((err && err.message) || err);
     if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) {
@@ -1057,6 +1086,8 @@ async function renderDirected3DFilm({
 
   const entryPoint = writeDirectedRemotionProject({ projectDir, timeline, blueprint });
   console.log(`[directed-3d] Role 2 (Sitem): Yerleşim/zemin/kamera çözüldü → tek seferlik bundle derleniyor...`);
+  telemetry.update({ stage: 'render', label: '3D sahne motoru derleniyor', percent: 34 });
+  telemetry.event('⚙️ 3D motor derleniyor (tek seferlik paket)...', 'info');
   const serveUrl = await bundler.bundle({
     entryPoint,
     publicDir: path.join(__dirname, 'assets'),
@@ -1087,19 +1118,38 @@ async function renderDirected3DFilm({
     const currentProps = { timeline, blueprint };
     comp = { ...comp, props: currentProps };
 
-    for (const sIdx of toRender) {
+    for (let ti = 0; ti < toRender.length; ti++) {
+      const sIdx = toRender[ti];
       const sh = shots[sIdx];
       const midFrame = Math.min(timeline.totalFrames - 1, sh.startFrame + Math.round(sh.durationFrames * 0.5));
+      const stillOutPath = path.join(stillsDir, `scene_${sIdx}.png`);
+      const stagePct = 36 + Math.round(((lockedScenes.size + (ti / Math.max(1, toRender.length)) * Math.max(1, shots.length - lockedScenes.size) * 0.6) / Math.max(1, shots.length)) * 32);
+      telemetry.update({
+        stage: 'render',
+        label: `Tur ${r}/${maxQaRounds} · Sahne ${sIdx + 1}/${shots.length} renderlanıyor`,
+        percent: Math.min(68, stagePct),
+        sceneCurrent: sIdx + 1,
+        sceneTotal: shots.length,
+        round: r,
+        maxRounds: maxQaRounds,
+        lockedCount: lockedScenes.size
+      });
+      telemetry.event(`🎨 ${sIdx + 1}/${shots.length} sahne renderlanıyor (Tur ${r})...`, 'info');
       await renderer.renderStill({
         composition: comp,
         serveUrl,
-        output: path.join(stillsDir, `scene_${sIdx}.png`),
+        output: stillOutPath,
         frame: midFrame,
         inputProps: currentProps,
         browserExecutable,
         chromiumOptions: { gl: chosenGl },
         timeoutInMilliseconds: 120000
       });
+      telemetry.update({
+        previewPath: stillOutPath,
+        previewLabel: `Sahne ${sIdx + 1}/${shots.length} · Tur ${r}`
+      });
+      telemetry.event(`📸 ${sIdx + 1}/${shots.length} kare alındı`, 'info');
     }
 
     const buildQaPrompt = (batchShots) => [
@@ -1119,12 +1169,36 @@ async function renderDirected3DFilm({
     const useBatchedFreeVision = inspectShots.length > 2 && aiProviderRouter.hasAnyFreeProvider(localLlm);
     let verdict;
     let qaModelLabel = '';
+    const parseQaJson = async (rawRes, retryParts) => {
+      const clean = aiProviderRouter.extractJsonClean(rawRes && rawRes.text);
+      if (clean && typeof clean === 'object') return { parsed: clean, model: rawRes.model };
+      const retryRes = await coder.callStrongCoderModel({
+        parts: [{ text: `${retryParts[0].text}\n\nIMPORTANT: Output ONLY raw valid JSON starting with { and ending with }. NO markdown fences, NO commentary.` }, ...retryParts.slice(1)],
+        jsonMode: true,
+        maxOutputTokens: 1600,
+        temperature: 0.1,
+        apiKey: primaryKey,
+        apiKeys: mergedKeys,
+        localLlm
+      });
+      const clean2 = aiProviderRouter.extractJsonClean(retryRes && retryRes.text);
+      if (clean2 && typeof clean2 === 'object') return { parsed: clean2, model: retryRes.model };
+      throw new Error(`Direktör Vision JSON çözümlenemedi (${retryRes.model || rawRes.model}).`);
+    };
+
     try {
       if (useBatchedFreeVision) {
         const batchResults = [];
         for (let bStart = 0; bStart < inspectShots.length; bStart += 2) {
           if (bStart > 0) await new Promise((r) => setTimeout(r, 3500));
           const batchShots = inspectShots.slice(bStart, bStart + 2);
+          const batchLabel = batchShots.map((s) => `${s.index + 1}/${shots.length}`).join(' & ');
+          telemetry.update({
+            label: `Sahne ${batchLabel} yapay zekâ tarafından inceleniyor`,
+            sceneCurrent: batchShots[0] ? batchShots[0].index + 1 : 0,
+            sceneTotal: shots.length
+          });
+          telemetry.event(`👁️ ${batchLabel} yapay zekâ tarafından inceleniyor...`, 'info');
           const batchParts = [{ text: buildQaPrompt(batchShots) }];
           for (const sh of batchShots) {
             const p = path.join(stillsDir, `scene_${sh.index}.png`);
@@ -1134,12 +1208,24 @@ async function renderDirected3DFilm({
             }
           }
           const bRes = await coder.callStrongCoderModel({
-            parts: batchParts, jsonMode: true, maxOutputTokens: 750, temperature: 0.15,
+            parts: batchParts, jsonMode: true, maxOutputTokens: 1200, temperature: 0.15,
             apiKey: primaryKey, apiKeys: mergedKeys, localLlm
           });
-          qaModelLabel = qaModelLabel || bRes.model;
-          const bVerdict = unwrapJsonObject(JSON.parse(coder.stripCodeFences(bRes.text)));
-          batchResults.push(bVerdict);
+          const parsedBatch = await parseQaJson(bRes, batchParts);
+          qaModelLabel = qaModelLabel || parsedBatch.model;
+          const bVerdict = unwrapJsonObject(parsedBatch.parsed);
+          batchResults.push({ ...bVerdict, _model: parsedBatch.model });
+          const friendly = telemetry.formatFriendlyModelName(parsedBatch.model);
+          for (const sr of (Array.isArray(bVerdict.scenes) ? bVerdict.scenes : [])) {
+            const si = Number(sr && sr.sceneIndex);
+            const scScore = Number(sr && sr.score) || 0;
+            const defectText = Array.isArray(sr && sr.defects) && sr.defects.length ? sr.defects.join('; ').slice(0, 140) : '';
+            if (scScore >= minQaScore) {
+              telemetry.event(`✅ ${si + 1}/${shots.length} ${friendly} tarafından onaylandı (${scScore}/10 — kilitlendi!)`, 'ok');
+            } else {
+              telemetry.event(`❌ ${si + 1}/${shots.length} ${friendly} tarafından beğenilmedi (${scScore}/10${defectText ? ` — sebebi: ${defectText}` : ''}) → düzeltiliyor`, 'warn');
+            }
+          }
         }
         const mergedScenes = [];
         const summaries = [];
@@ -1163,6 +1249,8 @@ async function renderDirected3DFilm({
           scenes: mergedScenes
         };
       } else {
+        const inspectLabel = inspectShots.map((s) => `${s.index + 1}/${shots.length}`).join(', ');
+        telemetry.event(`👁️ ${inspectLabel} yapay zekâ tarafından inceleniyor...`, 'info');
         const parts = [{ text: buildQaPrompt(inspectShots) }];
         for (const sh of inspectShots) {
           const p = path.join(stillsDir, `scene_${sh.index}.png`);
@@ -1174,12 +1262,26 @@ async function renderDirected3DFilm({
           }
         }
         const qaRes = await coder.callStrongCoderModel({
-          parts, jsonMode: true, maxOutputTokens: 1400, temperature: 0.15,
+          parts, jsonMode: true, maxOutputTokens: 1600, temperature: 0.15,
           apiKey: primaryKey, apiKeys: mergedKeys, localLlm
         });
-        qaModelLabel = qaRes.model;
-        verdict = unwrapJsonObject(JSON.parse(coder.stripCodeFences(qaRes.text)));
+        const parsedFull = await parseQaJson(qaRes, parts);
+        qaModelLabel = parsedFull.model;
+        verdict = unwrapJsonObject(parsedFull.parsed);
+        const friendly = telemetry.formatFriendlyModelName(qaModelLabel);
         const vScenes = Array.isArray(verdict && verdict.scenes) ? verdict.scenes.slice() : [];
+        for (const sr of vScenes) {
+          const si = Number(sr && sr.sceneIndex);
+          if (!lockedScenes.has(si)) {
+            const scScore = Number(sr && sr.score) || 0;
+            const defectText = Array.isArray(sr && sr.defects) && sr.defects.length ? sr.defects.join('; ').slice(0, 140) : '';
+            if (scScore >= minQaScore) {
+              telemetry.event(`✅ ${si + 1}/${shots.length} ${friendly} tarafından onaylandı (${scScore}/10 — kilitlendi!)`, 'ok');
+            } else {
+              telemetry.event(`❌ ${si + 1}/${shots.length} ${friendly} tarafından beğenilmedi (${scScore}/10${defectText ? ` — sebebi: ${defectText}` : ''}) → düzeltiliyor`, 'warn');
+            }
+          }
+        }
         for (const sh of shots) {
           if (lockedScenes.has(sh.index) && !vScenes.some((ms) => Number(ms && ms.sceneIndex) === sh.index)) {
             vScenes.push({ sceneIndex: sh.index, score: minQaScore, defects: [], fixes: [] });
@@ -1261,14 +1363,44 @@ async function renderDirected3DFilm({
   const framesDir = path.join(jobDir, 'directed_frames');
   fs.rmSync(framesDir, { recursive: true, force: true });
   fs.mkdirSync(framesDir, { recursive: true });
+  telemetry.update({
+    stage: 'render',
+    label: `Final 3D video renderlanıyor (0/${timeline.totalFrames} kare)`,
+    percent: 72,
+    frameCurrent: 0,
+    frameTotal: timeline.totalFrames,
+    lockedCount: lockedScenes.size
+  });
+  telemetry.event(`🎞️ Tüm sahneler onaylandı! Final video (${timeline.totalFrames} kare) renderlanıyor...`, 'ok');
+  let lastMilestone = 0;
   await renderer.renderFrames({
     composition: comp, serveUrl, outputDir: framesDir, imageFormat: 'jpeg', jpegQuality: 92,
-    inputProps: finalProps, browserExecutable, chromiumOptions: { gl: chosenGl }, concurrency: 2, timeoutInMilliseconds: 600000
+    inputProps: finalProps, browserExecutable, chromiumOptions: { gl: chosenGl }, concurrency: 2, timeoutInMilliseconds: 600000,
+    onProgress: ({ renderedFrames }) => {
+      const rf = Math.max(0, Math.min(timeline.totalFrames, Number(renderedFrames) || 0));
+      const frac = rf / Math.max(1, timeline.totalFrames);
+      const pct = 72 + Math.round(frac * 22);
+      const activeShot = shots.find((s) => rf >= s.startFrame && rf < s.startFrame + s.durationFrames) || shots[shots.length - 1];
+      telemetry.update({
+        percent: pct,
+        frameCurrent: rf,
+        frameTotal: timeline.totalFrames,
+        sceneCurrent: activeShot ? activeShot.index + 1 : shots.length,
+        label: `Final 3D render: ${rf}/${timeline.totalFrames} kare`
+      });
+      const m = Math.floor(frac * 4) * 25;
+      if (m >= 25 && m > lastMilestone) {
+        lastMilestone = m;
+        telemetry.event(`🎞️ Final render %${m} (${rf}/${timeline.totalFrames} kare)`, 'info');
+      }
+    }
   });
   const firstFile = fs.readdirSync(framesDir).filter((f) => f.endsWith('.jpeg')).sort()[0] || 'element-000.jpeg';
   const digits = (firstFile.match(/\d+/) || ['000'])[0].length;
   const pat = /^element-/.test(firstFile) ? `element-%0${digits}d.jpeg` : `%0${digits}d.jpeg`;
   const ffBin = getFfmpegExe(ffmpegBin);
+  telemetry.update({ stage: 'render', label: 'Sinematik müzik ve MP4 birleştiriliyor', percent: 96 });
+  telemetry.event('🎵 Sinematik müzik ve MP4 birleştiriliyor...', 'info');
   cp.execFileSync(ffBin, ['-y', '-framerate', String(fps), '-i', path.join(framesDir, pat), '-c:v', 'libx264', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', outputVideoPath], { stdio: 'pipe' });
   fs.rmSync(framesDir, { recursive: true, force: true });
 

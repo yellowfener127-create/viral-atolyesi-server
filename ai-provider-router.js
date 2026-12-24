@@ -33,7 +33,6 @@ const PROVIDER_CATALOG = Object.freeze({
     keyPrefixHint: 'sk-or-v1-...',
     textModels: Object.freeze([
       'nvidia/nemotron-3.5-lightning:free',
-      'nvidia/nemotron-3-ultra-550b-a55b:free',
       'google/gemma-4-31b-it:free',
       'z-ai/glm-5.3:free'
     ]),
@@ -85,6 +84,7 @@ const MODEL_TRANSIENT_COOLDOWN_MS = 3 * 60 * 1000;
 const KEY_COOLDOWN_UNTIL = new Map(); // `${provider}:${key}` -> timestamp
 const KEY_INVALID = new Set();        // `${provider}:${key}`
 const MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${model}` -> timestamp
+const MODEL_DEAD = new Set();         // `${provider}:${model}` -> permanently retired/404
 const RUNTIME_KEY_POOLS = new Map();  // provider -> string[]
 
 function getDocKeysSafe() {
@@ -99,6 +99,7 @@ function resetRouterCaches() {
   KEY_COOLDOWN_UNTIL.clear();
   KEY_INVALID.clear();
   MODEL_COOLDOWN_UNTIL.clear();
+  MODEL_DEAD.clear();
   RUNTIME_KEY_POOLS.clear();
 }
 
@@ -237,6 +238,7 @@ function orderModelsForProvider(pid, models) {
   const cooling = [];
   for (const m of models) {
     if (!m) continue;
+    if (MODEL_DEAD.has(`${pid}:${m}`)) continue;
     const until = MODEL_COOLDOWN_UNTIL.get(`${pid}:${m}`) || 0;
     if (until > now) cooling.push({ m, until });
     else ready.push(m);
@@ -312,8 +314,39 @@ function stripThinkAndFences(rawText) {
   // Remove reasoning blocks from Qwen3 / DeepSeek models
   s = s.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   const fenced = s.match(/```(?:json|javascript|js)?\s*\r?\n([\s\S]*?)```/i);
-  if (fenced && fenced[1]) s = fenced[1].trim();
+  if (fenced && fenced[1]) {
+    s = fenced[1].trim();
+  } else {
+    s = s.replace(/^```(?:json|javascript|js)?\s*\r?\n/i, '').replace(/\r?\n?```\s*$/, '').trim();
+  }
   return s;
+}
+
+function repairTruncatedJson(str) {
+  const src = String(str || '').trim();
+  if (!src || (src[0] !== '{' && src[0] !== '[')) return null;
+  let inStr = false;
+  let escaped = false;
+  const stack = [];
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (escaped) { escaped = false; continue; }
+    if (ch === '\\' && inStr) { escaped = true; continue; }
+    if (ch === '"') { inStr = !inStr; continue; }
+    if (inStr) continue;
+    if (ch === '{') stack.push('}');
+    else if (ch === '[') stack.push(']');
+    else if ((ch === '}' || ch === ']') && stack.length && stack[stack.length - 1] === ch) stack.pop();
+  }
+  let patched = src.replace(/,\s*$/, '');
+  if (inStr) patched += '"';
+  patched = patched.replace(/:\s*$/, ': null').replace(/,\s*$/, '');
+  while (stack.length) patched += stack.pop();
+  try {
+    return JSON.parse(patched);
+  } catch {
+    return null;
+  }
 }
 
 function extractJsonClean(rawText, { unwrapObject = true } = {}) {
@@ -330,7 +363,9 @@ function extractJsonClean(rawText, { unwrapObject = true } = {}) {
     const arrEnd = cleaned.lastIndexOf(']');
     const candidates = [];
     if (objStart >= 0 && objEnd > objStart) candidates.push(cleaned.slice(objStart, objEnd + 1));
-    if (arrStart >= 0 && arrEnd > arrStart) candidates.push(cleaned.slice(arrStart, arrEnd + 1));
+    if (arrStart >= 0 && arrEnd > arrStart && (objStart < 0 || arrStart < objStart)) {
+      candidates.push(cleaned.slice(arrStart, arrEnd + 1));
+    }
     candidates.sort((a, b) => b.length - a.length);
     for (const slice of candidates) {
       try {
@@ -339,6 +374,11 @@ function extractJsonClean(rawText, { unwrapObject = true } = {}) {
       } catch {
         // continue
       }
+    }
+    const startIdx = objStart >= 0 ? objStart : arrStart;
+    if (startIdx >= 0) {
+      const repaired = repairTruncatedJson(cleaned.slice(startIdx));
+      if (repaired != null) return unwrapObject ? unwrapJsonObject(repaired) : repaired;
     }
   }
   return null;
@@ -492,31 +532,20 @@ async function callAiProvider({
         if (!localModel) continue;
         const localEndpoint = `${cfg.endpoint.replace(/\/+$/, '')}/chat/completions`;
         const localTimeout = Math.max(timeoutMs, (Number(cfg.timeoutSec) || 240) * 1000);
+        const localMaxTokens = jsonMode ? Math.max(1600, Number(maxOutputTokens) || 1600) : maxOutputTokens;
         try {
-          let attempt = await callSingleEndpoint({
+          // Never send response_format: json_object to LM Studio (causes HTTP 400/500 on Gemma-3)
+          const attempt = await callSingleEndpoint({
             endpoint: localEndpoint,
             apiKey: cfg.apiKey || 'local',
             model: localModel,
             content,
-            jsonMode,
-            maxOutputTokens,
+            jsonMode: false,
+            maxOutputTokens: localMaxTokens,
             temperature,
             timeoutMs: localTimeout,
             fetchImpl
           });
-          if (!attempt.res.ok && attempt.res.status === 400 && jsonMode && /response_format|json_object|unsupported|schema/i.test(attempt.rawText)) {
-            attempt = await callSingleEndpoint({
-              endpoint: localEndpoint,
-              apiKey: cfg.apiKey || 'local',
-              model: localModel,
-              content,
-              jsonMode: false,
-              maxOutputTokens,
-              temperature,
-              timeoutMs: localTimeout,
-              fetchImpl
-            });
-          }
           if (!attempt.res.ok) {
             const msg = `local/${localModel} HTTP ${attempt.res.status}: ${attempt.rawText.replace(/\s+/g, ' ').slice(0, 180)}`;
             errors.push(msg);
@@ -549,6 +578,7 @@ async function callAiProvider({
         const keyTag = `...${key.slice(-4)}`;
         let keyBlocked = false;
 
+        const perModelTimeoutMs = pid === 'openrouter' ? Math.min(timeoutMs, 30000) : timeoutMs;
         for (let mi = 0; mi < models.length && !keyBlocked; mi++) {
           const model = models[mi];
           try {
@@ -561,7 +591,7 @@ async function callAiProvider({
               jsonMode: useJsonMode,
               maxOutputTokens,
               temperature,
-              timeoutMs,
+              timeoutMs: perModelTimeoutMs,
               extraHeaders: spec.extraHeaders,
               fetchImpl
             });
@@ -576,7 +606,7 @@ async function callAiProvider({
                 reasoningEffort: null,
                 maxOutputTokens,
                 temperature,
-                timeoutMs,
+                timeoutMs: perModelTimeoutMs,
                 extraHeaders: spec.extraHeaders,
                 fetchImpl
               });
@@ -593,7 +623,7 @@ async function callAiProvider({
                 reasoningEffort: null,
                 maxOutputTokens,
                 temperature,
-                timeoutMs,
+                timeoutMs: perModelTimeoutMs,
                 extraHeaders: spec.extraHeaders,
                 fetchImpl
               });
@@ -604,6 +634,9 @@ async function callAiProvider({
               const msg = `${pid}/${model} [${keyTag}] HTTP ${attempt.res.status}: ${snippet}`;
               errors.push(msg);
               console.warn(`[ai-router] ${msg}`);
+              if (attempt.res.status === 413) {
+                continue;
+              }
               if (attempt.res.status === 429) {
                 sawQuota = true;
                 const isPerMinute = /per minute|OTPM|ITPM|TPM|RPM|try again in \d+(\.\d+)?s/i.test(attempt.rawText)
@@ -626,19 +659,15 @@ async function callAiProvider({
                 keyBlocked = true;
                 break;
               }
-              if (attempt.res.status === 401 || attempt.res.status === 403) {
+              if (attempt.res.status === 401 || attempt.res.status === 403 || attempt.res.status === 402) {
                 markProviderKeyInvalid(pid, key);
                 keyBlocked = true;
                 break;
               }
               if (attempt.res.status === 404) {
+                MODEL_DEAD.add(`${pid}:${model}`);
                 markProviderModelCooldown(pid, model, MODEL_404_COOLDOWN_MS);
                 continue;
-              }
-              if (attempt.res.status === 402) {
-                markProviderKeyQuota(pid, key, MODEL_404_COOLDOWN_MS);
-                keyBlocked = true;
-                break;
               }
               if (attempt.res.status === 500 || attempt.res.status === 502 || attempt.res.status === 503 || attempt.res.status === 504) {
                 markProviderModelCooldown(pid, model, MODEL_TRANSIENT_COOLDOWN_MS);
@@ -661,7 +690,7 @@ async function callAiProvider({
             errors.push(msg);
             console.warn(`[ai-router] ${msg}`);
             if (err && (err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(String(err.message || '')))) {
-              markProviderModelCooldown(pid, model, MODEL_TRANSIENT_COOLDOWN_MS);
+              markProviderModelCooldown(pid, model, 5 * 60 * 1000);
             }
           }
         }

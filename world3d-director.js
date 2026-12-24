@@ -4100,30 +4100,56 @@ async function auditWorld3DKeyframesWithVision({
   lang = 'en',
   minScore = 9,
   apiKey = '',
-  apiKeys = null
+  apiKeys = null,
+  ffmpegBin = 'ffmpeg'
 }) {
-  const parts = [{ text: buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel: 'Pre-Render Scene Keyframes', lang, minScore }) }];
-  for (const kf of keyframeEntries) {
-    if (!kf || !kf.path || !fs.existsSync(kf.path)) continue;
-    parts.push({
-      inlineData: {
-        mimeType: 'image/png',
-        data: fs.readFileSync(kf.path).toString('base64')
+  const aiRouter = require('./ai-provider-router');
+  const validEntries = (Array.isArray(keyframeEntries) ? keyframeEntries : []).filter((kf) => kf && kf.path && fs.existsSync(kf.path));
+  const useBatched = validEntries.length > 2 && aiRouter.hasAnyFreeProvider();
+  const runOneBatch = async (entries) => {
+    const parts = [{ text: buildWorld3DQaPrompt({ topic, timedScenes, plan, modeLabel: 'Pre-Render Scene Keyframes', lang, minScore }) }];
+    for (const kf of entries) {
+      const prep = aiRouter.prepareVisionStillJpeg(kf.path, ffmpegBin, 384);
+      if (prep && prep.data) {
+        parts.push({ inlineData: { mimeType: prep.mimeType, data: prep.data } });
+      } else {
+        parts.push({ inlineData: { mimeType: 'image/png', data: fs.readFileSync(kf.path).toString('base64') } });
       }
+    }
+    const res = await coder.callGeminiModel({
+      parts,
+      jsonMode: true,
+      maxOutputTokens: 1600,
+      temperature: 0.15,
+      apiKey,
+      apiKeys,
+      models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash']
     });
+    const parsed = aiRouter.extractJsonClean(res.text);
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error(`Vision QA JSON çözümlenemedi (${res.model}).`);
+    }
+    return { parsed, model: res.model };
+  };
+
+  if (useBatched) {
+    const mergedScenes = [];
+    const summaries = [];
+    let modelName = '';
+    for (let i = 0; i < validEntries.length; i += 2) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 3000));
+      const b = await runOneBatch(validEntries.slice(i, i + 2));
+      modelName = modelName || b.model;
+      if (Array.isArray(b.parsed.scenes)) mergedScenes.push(...b.parsed.scenes);
+      if (b.parsed.summary) summaries.push(String(b.parsed.summary));
+    }
+    const verdict = evaluateQaVerdict({ scenes: mergedScenes, summary: summaries.join(' | ') }, timedScenes.length, minScore);
+    return { ok: true, model: modelName || 'ai-router', mode: 'keyframes_jpeg_batched', ...verdict };
   }
-  const res = await coder.callGeminiModel({
-    parts,
-    jsonMode: true,
-    maxOutputTokens: 4096,
-    temperature: 0.15,
-    apiKey,
-    apiKeys,
-    models: ['gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.8-flash']
-  });
-  const parsed = JSON.parse(coder.stripCodeFences(res.text));
-  const verdict = evaluateQaVerdict(parsed, timedScenes.length, minScore);
-  return { ok: true, model: res.model, mode: 'keyframes_png', ...verdict };
+
+  const single = await runOneBatch(validEntries);
+  const verdict = evaluateQaVerdict(single.parsed, timedScenes.length, minScore);
+  return { ok: true, model: single.model, mode: 'keyframes_jpeg', ...verdict };
 }
 
 function createWatchProxyMp4(inputMp4Path, proxyMp4Path, ffmpegBin = 'ffmpeg') {
