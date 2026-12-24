@@ -215,7 +215,28 @@ export const World3DEnvironment = ({
   const isMorningDawn = normSky === 'dawn' || normSky === 'golden_hour';
   const isSunsetMood = normSky === 'sunset';
   const isStormMood = normSky === 'stormy';
-  const isNightMood = normSky === 'starry_night' || normSky === 'neon_night' || normSky === 'twilight';
+  const isNightMood = normSky === 'starry_night' || normSky === 'neon_night' || normSky === 'twilight' || normSky === 'night' || normSky === 'night_lantern';
+  const weatherSky = (() => {
+    if (normSky === 'golden_sunset' || normSky === 'golden' || normSky === 'sunset' || normSky === 'golden_hour') {
+      return { sky: '#F97316', fog: '#FDBA74', fogNear: 9, fogFar: 24, hemiTop: '#FED7AA', hemiInt: 0.82, dirColor: '#FB923C', dirInt: 1.55 };
+    }
+    if (normSky === 'rain' || normSky === 'rainy') {
+      return { sky: '#475569', fog: '#64748B', fogNear: 7.5, fogFar: 20, hemiTop: '#94A3B8', hemiInt: 0.72, dirColor: '#CBD5E1', dirInt: 0.85 };
+    }
+    if (normSky === 'storm' || normSky === 'stormy') {
+      return { sky: '#1E293B', fog: '#334155', fogNear: 6.5, fogFar: 18, hemiTop: '#64748B', hemiInt: 0.55, dirColor: '#93C5FD', dirInt: 0.65 };
+    }
+    if (normSky === 'snow' || normSky === 'winter') {
+      return { sky: '#CBD5E1', fog: '#E2E8F0', fogNear: 8.5, fogFar: 22, hemiTop: '#F0F9FF', hemiInt: 1.05, dirColor: '#E0F2FE', dirInt: 1.2, groundSnow: '#E2E8F0' };
+    }
+    if (normSky === 'fog' || normSky === 'mist') {
+      return { sky: '#94A3B8', fog: '#CBD5E1', fogNear: 4.8, fogFar: 14.5, hemiTop: '#E2E8F0', hemiInt: 0.82, dirColor: '#E2E8F0', dirInt: 0.82 };
+    }
+    if (normSky === 'night' || normSky === 'night_lantern' || normSky === 'starry_night') {
+      return { sky: '#0B1224', fog: '#0F172A', fogNear: 8, fogFar: 21, hemiTop: '#1E3A8A', hemiInt: 0.42, dirColor: '#60A5FA', dirInt: 0.55 };
+    }
+    return null;
+  })();
   const windowGlassColor = isMorningDawn ? '#FDE68A' : (normSky === 'bright_day' ? '#7DD3FC' : (isSunsetMood ? '#FB923C' : (isStormMood ? '#475569' : (isNightMood ? '#1E293B' : '#7DD3FC'))));
   const windowGlassEmissive = isMorningDawn ? '#F59E0B' : (normSky === 'bright_day' ? '#BAE6FD' : (isSunsetMood ? '#EA580C' : (isStormMood ? '#334155' : (isNightMood ? '#0F172A' : '#BAE6FD'))));
   const windowGlassIntensity = isNightMood ? 0.35 : (isStormMood ? 0.38 : (isMorningDawn ? 0.72 : 0.62));
@@ -344,11 +365,11 @@ export const World3DEnvironment = ({
   if (worldId === 'ancient_arena_3d') {
     return (
       <group>
-        <color attach="background" args={['#7DD3FC']} />
-        <mesh><sphereGeometry args={[32, 18, 12]} /><meshBasicMaterial color="#BAE6FD" side={THREE.BackSide} /></mesh>
-        <fog attach="fog" args={['#FDE68A', 12, 32]} />
-        <hemisphereLight args={['#FFFBEB', '#B45309', 1.35]} />
-        <directionalLight position={[5, 9, 5]} intensity={1.9} color="#FEF3C7" castShadow shadow-mapSize={[1024, 1024]} />
+        <color attach="background" args={[weatherSky ? weatherSky.sky : '#7DD3FC']} />
+        <mesh><sphereGeometry args={[32, 18, 12]} /><meshBasicMaterial color={weatherSky ? weatherSky.sky : '#BAE6FD'} side={THREE.BackSide} /></mesh>
+        <fog attach="fog" args={[weatherSky ? weatherSky.fog : '#FDE68A', weatherSky ? weatherSky.fogNear : 12, weatherSky ? weatherSky.fogFar : 32]} />
+        <hemisphereLight args={[weatherSky ? weatherSky.hemiTop : '#FFFBEB', '#B45309', weatherSky ? weatherSky.hemiInt : 1.35]} />
+        <directionalLight position={[5, 9, 5]} intensity={weatherSky ? weatherSky.dirInt : 1.9} color={weatherSky ? weatherSky.dirColor : '#FEF3C7'} castShadow shadow-mapSize={[1024, 1024]} />
         <mesh position={[4.2, 6.2, -16]}><sphereGeometry args={[1.4, 18, 14]} /><meshBasicMaterial color="#FEF08A" /></mesh>
         <CloudPuff3D position={[-2.8, 5.8, -12]} scale={1.15} drift={0} />
         <CloudPuff3D position={[2.6, 6.4, -14]} scale={0.95} drift={1.8} />
@@ -629,14 +650,14 @@ export const World3DEnvironment = ({
   if (worldId === 'city_street_park_3d') {
     return (
       <group>
-        <color attach="background" args={['#7DD3FC']} />
-        <fog attach="fog" args={['#BAE6FD', 11, 28]} />
+        <color attach="background" args={[weatherSky ? weatherSky.sky : '#7DD3FC']} />
+        <fog attach="fog" args={[weatherSky ? weatherSky.fog : '#BAE6FD', weatherSky ? weatherSky.fogNear : 11, weatherSky ? weatherSky.fogFar : 28]} />
         <mesh position={[0, 6.2, -17.5]}>
           <planeGeometry args={[52, 26]} />
-          <meshBasicMaterial color="#7DD3FC" depthWrite={false} />
+          <meshBasicMaterial color={weatherSky ? weatherSky.sky : '#7DD3FC'} depthWrite={false} />
         </mesh>
-        <hemisphereLight args={['#FFFFFF', '#15803D', 1.25]} />
-        <directionalLight position={[5, 9, 5]} intensity={1.8} color="#FFFBEB" castShadow shadow-mapSize={[1024, 1024]} />
+        <hemisphereLight args={[weatherSky ? weatherSky.hemiTop : '#FFFFFF', '#15803D', weatherSky ? weatherSky.hemiInt : 1.25]} />
+        <directionalLight position={[5, 9, 5]} intensity={weatherSky ? weatherSky.dirInt : 1.8} color={weatherSky ? weatherSky.dirColor : '#FFFBEB'} castShadow shadow-mapSize={[1024, 1024]} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <planeGeometry args={[22, 22]} />
           <meshStandardMaterial map={tileTex} color="#94A3B8" roughness={0.75} />
@@ -898,11 +919,11 @@ export const World3DEnvironment = ({
   if (worldId === 'forest_meadow_3d') {
     return (
       <group>
-        <color attach="background" args={['#BAE6FD']} />
-        <fog attach="fog" args={['#D1FAE5', 11, 28]} />
-        <hemisphereLight args={['#FFFFFF', '#16A34A', 1.35]} />
-        <directionalLight position={[5, 8.5, 4]} intensity={1.75} color="#FEF3C7" castShadow shadow-mapSize={[1024, 1024]} />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[26, 26]} /><meshStandardMaterial color="#4ADE80" roughness={0.9} /></mesh>
+        <color attach="background" args={[weatherSky ? weatherSky.sky : '#BAE6FD']} />
+        <fog attach="fog" args={[weatherSky ? weatherSky.fog : '#D1FAE5', weatherSky ? weatherSky.fogNear : 11, weatherSky ? weatherSky.fogFar : 28]} />
+        <hemisphereLight args={[weatherSky ? weatherSky.hemiTop : '#FFFFFF', weatherSky && weatherSky.groundSnow ? '#CBD5E1' : '#16A34A', weatherSky ? weatherSky.hemiInt : 1.35]} />
+        <directionalLight position={[5, 8.5, 4]} intensity={weatherSky ? weatherSky.dirInt : 1.75} color={weatherSky ? weatherSky.dirColor : '#FEF3C7'} castShadow shadow-mapSize={[1024, 1024]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[26, 26]} /><meshStandardMaterial color={weatherSky && weatherSky.groundSnow ? weatherSky.groundSnow : '#4ADE80'} roughness={0.9} /></mesh>
         {/* Katmanlı yeşil tepeler */}
         {[[-4.5, 0.2, -10.5, 5.2], [0.5, 0.4, -12.0, 6.4], [5.2, 0.3, -10.8, 5.4]].map(([hx, hy, hz, hs], i) => (
           <mesh key={`hl-${i}`} position={[hx, hy, hz]} scale={[1.6, 0.55, 0.9]}><sphereGeometry args={[hs, 18, 12]} /><meshStandardMaterial color={i % 2 ? '#16A34A' : '#22C55E'} roughness={0.95} /></mesh>

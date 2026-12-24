@@ -255,14 +255,6 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
         gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
       >
         <CameraRig camSpec={scene.camera} localTime={localTime} shotDur={shotDur} />
-        <WeatherAtmosphere3D
-          weather={effWeather}
-          mood={scene.mood || 'bright_day'}
-          visualStyle={effVisualStyle}
-          localTime={localTime}
-          frame={localFrame}
-          fps={fps}
-        />
         <SocketRegistryProvider>
           <group>
             {isLakeShore ? (
@@ -289,7 +281,7 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                 <World3DEnvironment
                   worldId={scene.setting || 'custom_stage_3d'}
                   customEnv={scene.customEnv || null}
-                  skyMood={scene.mood || null}
+                  skyMood={effWeather && effWeather !== 'sunny' ? effWeather : (scene.mood || null)}
                   vfx={effects.vfx || 'floating_dust'}
                   boardSpec={scene.board || null}
                   frame={localFrame}
@@ -350,6 +342,14 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
             ))}
           </group>
         </SocketRegistryProvider>
+        <WeatherAtmosphere3D
+          weather={effWeather}
+          mood={scene.mood || 'bright_day'}
+          visualStyle={effVisualStyle}
+          localTime={localTime}
+          frame={localFrame}
+          fps={fps}
+        />
       </ThreeCanvas>
 
       <div style={{

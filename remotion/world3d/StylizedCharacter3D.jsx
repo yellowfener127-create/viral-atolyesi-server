@@ -389,7 +389,7 @@ export const StylizedCharacter3D = ({
       ra = [-1.55, 0.18, -1.35];
     } else if (pName === 'wave') {
       la = [0.08, 0.14, -0.2];
-      ra = [-2.15, -0.35 + Math.sin(t * 8) * 0.25, -0.65];
+      ra = [-2.25, 0.48 + Math.sin(t * 8) * 0.22, -0.42];
     } else if (pName === 'hold_phone') {
       la = [0.08, 0.16, -0.22];
       ra = [-1.18, -0.22, -0.78];
@@ -583,18 +583,18 @@ export const StylizedCharacter3D = ({
       la = [-0.95, 0.26, -1.12];
       ra = [-0.95, -0.26, -1.12];
     } else if (pName === 'wave_both') {
-      la = [-2.25, 0.35 + Math.sin(t * 8.5) * 0.26, -0.58];
-      ra = [-2.25, -0.35 - Math.sin(t * 8.5) * 0.26, -0.58];
+      la = [-2.52, -0.56 - Math.sin(t * 8.5) * 0.22, -0.32];
+      ra = [-2.52, 0.56 + Math.sin(t * 8.5) * 0.22, -0.32];
       bt = -0.04;
     } else if (pName === 'shiver_cold') {
       const shiver = Math.sin(t * 24) * 0.03;
-      la = [-0.95, -0.52 + shiver, -1.32];
-      ra = [-0.95, 0.52 - shiver, -1.32];
+      la = [-0.95, 0.44 + shiver, -1.35];
+      ra = [-0.95, -0.44 - shiver, -1.35];
       bt = 0.14 + Math.abs(shiver) * 0.8;
       ht = 0.08;
     } else if (pName === 'shield_rain') {
-      la = [-0.35, 0.18, -0.55];
-      ra = [-2.05, -0.22, -1.58];
+      la = [-0.35, -0.18, -0.55];
+      ra = [-2.35, 0.14, -1.28];
       bt = 0.08;
       ht = 0.12;
     }
@@ -638,6 +638,7 @@ export const StylizedCharacter3D = ({
       shoe: getSharedRoundedBox(0.19, 0.13, 0.29, 0.05, 3),
       sole: getSharedRoundedBox(0.20, 0.045, 0.31, 0.02, 2),
       hairTop: getSharedRoundedBox(0.60, 0.20, 0.52, 0.08, 4),
+      hairDome: new THREE.SphereGeometry(0.312, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.36),
       hairBack: getSharedRoundedBox(0.58, 0.34, 0.20, 0.07, 4),
       glassesLens: getSharedRoundedBox(0.16, 0.14, 0.04, 0.03, 2)
     };
@@ -681,6 +682,11 @@ export const StylizedCharacter3D = ({
   const facialHair = String(spec.facialHair || 'none').toLowerCase();
   const isAirborne = (Number(effPos && effPos[1]) || 0) > 0.25;
 
+  const isOrganicTorso = styleSpec.torsoType === 'capsule' || styleSpec.torsoType === 'lathe';
+  const chestFrontZ = styleSpec.torsoType === 'lathe'
+    ? 0.228 * styleSpec.torsoScale[2]
+    : (styleSpec.torsoType === 'capsule' ? 0.212 * styleSpec.torsoScale[2] : 0.155);
+
   const eyeBrowRotL = effExpression === 'angry' ? -0.22 : (effExpression === 'worried' || effExpression === 'curious' ? 0.18 : 0.04);
   const eyeBrowRotR = -eyeBrowRotL;
 
@@ -705,23 +711,23 @@ export const StylizedCharacter3D = ({
             {/* Üst uyluk */}
             <mesh position={[0, -0.16, 0]} castShadow receiveShadow>
               <capsuleGeometry args={[0.088, 0.19, 6, 12]} />
-              <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={isRobot ? 0.45 : 0.05} />
+              <StyleSurfaceMaterial styleSpec={styleSpec} color={bottomColor} roughness={Math.max(0.28, effFabricRough)} metalness={isRobot ? 0.45 : effMetalness} />
             </mesh>
             {/* Diz eklemi pivotu */}
             <group position={[0, -0.32, 0]} rotation={[leg.kneeX, 0, 0]}>
               <mesh position={[0, 0, 0]} castShadow>
                 <sphereGeometry args={[0.078, 10, 10]} />
-                <meshStandardMaterial color={isRobot ? '#475569' : bottomColor} roughness={0.62} metalness={isRobot ? 0.6 : 0.06} />
+                <StyleSurfaceMaterial styleSpec={styleSpec} color={isRobot ? '#475569' : bottomColor} roughness={Math.max(0.28, effFabricRough)} metalness={isRobot ? 0.6 : effMetalness} />
               </mesh>
               {/* Alt bacak */}
               <mesh position={[0, -0.16, 0]} castShadow receiveShadow>
                 <capsuleGeometry args={[0.08, 0.18, 6, 12]} />
-                <meshStandardMaterial color={bottomColor} roughness={0.72} metalness={isRobot ? 0.45 : 0.05} />
+                <StyleSurfaceMaterial styleSpec={styleSpec} color={bottomColor} roughness={Math.max(0.28, effFabricRough)} metalness={isRobot ? 0.45 : effMetalness} />
               </mesh>
               {/* Ayakkabı / Bot */}
               <group position={[0, -0.31, 0.04]} rotation={[isSeatedPose ? 0.02 : 0, 0, 0]}>
                 <mesh geometry={geo.shoe} position={[0, 0.02, 0]} castShadow receiveShadow>
-                  <meshStandardMaterial color={shoeColor} roughness={0.45} metalness={isRobot ? 0.5 : 0.08} />
+                  <StyleSurfaceMaterial styleSpec={styleSpec} color={shoeColor} roughness={Math.max(0.24, effFabricRough * 0.85)} metalness={isRobot ? 0.5 : effMetalness} />
                 </mesh>
                 <mesh geometry={geo.sole} position={[0, -0.05, 0]} castShadow receiveShadow>
                   <meshStandardMaterial color={isAlien ? glowColor : '#FFFFFF'} emissive={isAlien ? glowColor : '#000000'} emissiveIntensity={isAlien ? 0.35 : 0} roughness={0.55} />
@@ -757,9 +763,9 @@ export const StylizedCharacter3D = ({
             <mesh
               geometry={activeTorsoGeo}
               position={[0, 0.30, 0]}
-              scale={[buildX * styleSpec.torsoScale[0] * 1.07, styleSpec.torsoScale[1] * 1.05, styleSpec.torsoScale[2] * 1.09]}
+              scale={[buildX * styleSpec.torsoScale[0] * 1.075, styleSpec.torsoScale[1] * 1.075, styleSpec.torsoScale[2] * 1.075]}
             >
-              <meshBasicMaterial color="#0F172A" side={THREE.BackSide} />
+              <meshBasicMaterial color="#090D16" side={THREE.BackSide} />
             </mesh>
           ) : null}
 
@@ -966,24 +972,54 @@ export const StylizedCharacter3D = ({
               <mesh position={[0.14, 0.21, 0.045]}><boxGeometry args={[0.02, 0.08, 0.02]} /><meshStandardMaterial color="#2563EB" /></mesh>
             </group>
           ) : outfit === 'jacket' || outfit === 'suit' || outfit === 'cardigan' ? (
-            <group position={[0, 0.30, 0.13]}>
-              <mesh position={[0, 0.01, 0.01]} castShadow>
-                <boxGeometry args={[0.20, 0.56, 0.05]} />
-                <meshStandardMaterial color={innerColor} roughness={0.65} />
-              </mesh>
-              <mesh geometry={geo.lapel} position={[-0.17, 0.0, -0.12]} castShadow>
-                <meshStandardMaterial color={topColor} roughness={0.52} />
-              </mesh>
-              <mesh geometry={geo.lapel} position={[0.17, 0.0, -0.12]} castShadow>
-                <meshStandardMaterial color={topColor} roughness={0.52} />
-              </mesh>
-              {outfit === 'suit' ? (
-                <mesh position={[0, -0.02, 0.04]} castShadow>
-                  <boxGeometry args={[0.065, 0.36, 0.025]} />
-                  <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.18} />
+            isOrganicTorso ? (
+              <group>
+                <mesh position={[0, 0.33, chestFrontZ]} castShadow>
+                  <boxGeometry args={[0.15, 0.36, 0.024]} />
+                  <StyleSurfaceMaterial styleSpec={styleSpec} color={innerColor} roughness={effFabricRough} metalness={effMetalness * 0.4} />
                 </mesh>
-              ) : null}
-            </group>
+                <mesh position={[0, 0.55, 0.03]} rotation={[Math.PI / 2, 0, 0]}>
+                  <torusGeometry args={[0.135, 0.026, 8, 20]} />
+                  <StyleSurfaceMaterial styleSpec={styleSpec} color={topColor} roughness={effFabricRough} metalness={effMetalness} />
+                </mesh>
+                {outfit === 'suit' ? (
+                  <mesh position={[0, 0.31, chestFrontZ + 0.018]} castShadow>
+                    <boxGeometry args={[0.055, 0.30, 0.02]} />
+                    <StyleSurfaceMaterial styleSpec={styleSpec} color={accentColor} roughness={Math.max(0.22, effFabricRough * 0.7)} metalness={Math.max(0.18, effMetalness)} />
+                  </mesh>
+                ) : (
+                  <>
+                    <mesh position={[0, 0.36, chestFrontZ + 0.016]}>
+                      <sphereGeometry args={[0.016, 8, 8]} />
+                      <StyleSurfaceMaterial styleSpec={styleSpec} color={accentColor} roughness={0.35} metalness={0.3} />
+                    </mesh>
+                    <mesh position={[0, 0.25, chestFrontZ + 0.016]}>
+                      <sphereGeometry args={[0.016, 8, 8]} />
+                      <StyleSurfaceMaterial styleSpec={styleSpec} color={accentColor} roughness={0.35} metalness={0.3} />
+                    </mesh>
+                  </>
+                )}
+              </group>
+            ) : (
+              <group position={[0, 0.30, 0.13]}>
+                <mesh position={[0, 0.01, 0.01]} castShadow>
+                  <boxGeometry args={[0.20, 0.56, 0.05]} />
+                  <StyleSurfaceMaterial styleSpec={styleSpec} color={innerColor} roughness={effFabricRough} metalness={effMetalness * 0.4} />
+                </mesh>
+                <mesh geometry={geo.lapel} position={[-0.17, 0.0, -0.12]} castShadow>
+                  <StyleSurfaceMaterial styleSpec={styleSpec} color={topColor} roughness={effFabricRough} metalness={effMetalness} />
+                </mesh>
+                <mesh geometry={geo.lapel} position={[0.17, 0.0, -0.12]} castShadow>
+                  <StyleSurfaceMaterial styleSpec={styleSpec} color={topColor} roughness={effFabricRough} metalness={effMetalness} />
+                </mesh>
+                {outfit === 'suit' ? (
+                  <mesh position={[0, -0.02, 0.04]} castShadow>
+                    <boxGeometry args={[0.065, 0.36, 0.025]} />
+                    <StyleSurfaceMaterial styleSpec={styleSpec} color={accentColor} roughness={0.35} metalness={0.18} />
+                  </mesh>
+                ) : null}
+              </group>
+            )
           ) : outfit === 'apron' ? (
             <group position={[0, 0.12, 0.155]}>
               <mesh position={[0, 0.06, 0]} castShadow>
@@ -1006,21 +1042,21 @@ export const StylizedCharacter3D = ({
           ) : (
             /* Hoodie ön cep + kapüşon yakası */
             <group>
-              <mesh position={[0, 0.14, 0.145]} castShadow>
-                <boxGeometry args={[0.30, 0.17, 0.04]} />
-                <meshStandardMaterial color={topColor} roughness={0.68} />
+              <mesh position={[0, isOrganicTorso ? 0.15 : 0.14, isOrganicTorso ? chestFrontZ + 0.008 : 0.145]} castShadow>
+                <boxGeometry args={[isOrganicTorso ? 0.24 : 0.30, 0.16, 0.036]} />
+                <StyleSurfaceMaterial styleSpec={styleSpec} color={topColor} roughness={effFabricRough} metalness={effMetalness} />
               </mesh>
               <mesh position={[0, 0.60, -0.05]} rotation={[0.22, 0, 0]} castShadow>
                 <torusGeometry args={[0.15, 0.055, 10, 20]} />
-                <meshStandardMaterial color={topColor} roughness={0.68} />
+                <StyleSurfaceMaterial styleSpec={styleSpec} color={topColor} roughness={effFabricRough} metalness={effMetalness} />
               </mesh>
-              <mesh position={[-0.06, 0.44, 0.155]}>
+              <mesh position={[-0.06, 0.44, isOrganicTorso ? chestFrontZ + 0.014 : 0.155]}>
                 <cylinderGeometry args={[0.012, 0.012, 0.18, 8]} />
-                <meshStandardMaterial color={innerColor} roughness={0.5} />
+                <StyleSurfaceMaterial styleSpec={styleSpec} color={innerColor} roughness={effFabricRough} metalness={effMetalness * 0.4} />
               </mesh>
-              <mesh position={[0.06, 0.44, 0.155]}>
+              <mesh position={[0.06, 0.44, isOrganicTorso ? chestFrontZ + 0.014 : 0.155]}>
                 <cylinderGeometry args={[0.012, 0.012, 0.18, 8]} />
-                <meshStandardMaterial color={innerColor} roughness={0.5} />
+                <StyleSurfaceMaterial styleSpec={styleSpec} color={innerColor} roughness={effFabricRough} metalness={effMetalness * 0.4} />
               </mesh>
             </group>
           )}
@@ -1029,20 +1065,20 @@ export const StylizedCharacter3D = ({
           <group position={[-0.33 * buildX, 0.52, 0]} rotation={[lArmRot[0], 0, lArmRot[1]]}>
             <mesh castShadow>
               <sphereGeometry args={[0.085, 12, 12]} />
-              <meshStandardMaterial color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={0.58} />
+              <StyleSurfaceMaterial styleSpec={styleSpec} color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={effFabricRough} metalness={effMetalness} />
             </mesh>
             <mesh position={[0, -0.14, 0]} castShadow>
               <capsuleGeometry args={[0.068, 0.18, 6, 10]} />
-              <meshStandardMaterial color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={0.58} />
+              <StyleSurfaceMaterial styleSpec={styleSpec} color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={effFabricRough} metalness={effMetalness} />
             </mesh>
             <group position={[0, -0.26, 0]} rotation={[lArmRot[2], 0, 0]}>
               <mesh position={[0, -0.12, 0]} castShadow>
                 <capsuleGeometry args={[0.058, 0.16, 6, 10]} />
-                <meshStandardMaterial color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={0.58} />
+                <StyleSurfaceMaterial styleSpec={styleSpec} color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={effFabricRough} metalness={effMetalness} />
               </mesh>
               <mesh position={[0, -0.25, 0]} castShadow>
                 <sphereGeometry args={[0.068, 12, 12]} />
-                <meshStandardMaterial color={skinColor} roughness={0.55} />
+                <StyleSurfaceMaterial styleSpec={styleSpec} color={skinColor} roughness={effSkinRough} metalness={isRobot ? 0.55 : effMetalness * 0.4} />
               </mesh>
             </group>
           </group>
@@ -1051,20 +1087,20 @@ export const StylizedCharacter3D = ({
           <group position={[0.33 * buildX, 0.52, 0]} rotation={[rArmRot[0], 0, rArmRot[1]]}>
             <mesh castShadow>
               <sphereGeometry args={[0.085, 12, 12]} />
-              <meshStandardMaterial color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={0.58} />
+              <StyleSurfaceMaterial styleSpec={styleSpec} color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={effFabricRough} metalness={effMetalness} />
             </mesh>
             <mesh position={[0, -0.14, 0]} castShadow>
               <capsuleGeometry args={[0.068, 0.18, 6, 10]} />
-              <meshStandardMaterial color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={0.58} />
+              <StyleSurfaceMaterial styleSpec={styleSpec} color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={effFabricRough} metalness={effMetalness} />
             </mesh>
             <group position={[0, -0.26, 0]} rotation={[rArmRot[2], 0, 0]}>
               <mesh position={[0, -0.12, 0]} castShadow>
                 <capsuleGeometry args={[0.058, 0.16, 6, 10]} />
-                <meshStandardMaterial color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={0.58} />
+                <StyleSurfaceMaterial styleSpec={styleSpec} color={outfit === 'chef' ? '#F8FAFC' : topColor} roughness={effFabricRough} metalness={effMetalness} />
               </mesh>
               <mesh position={[0, -0.25, 0]} castShadow>
                 <sphereGeometry args={[0.068, 12, 12]} />
-                <meshStandardMaterial color={skinColor} roughness={0.55} />
+                <StyleSurfaceMaterial styleSpec={styleSpec} color={skinColor} roughness={effSkinRough} metalness={isRobot ? 0.55 : effMetalness * 0.4} />
               </mesh>
               {/* ELDE TAŞINAN ÖYKÜ EŞYALARI */}
               {effectiveHeld === 'tea_glass' ? (
@@ -1280,9 +1316,9 @@ export const StylizedCharacter3D = ({
             {styleSpec.outline ? (
               <mesh
                 geometry={activeHeadGeo}
-                scale={[styleSpec.headScale[0] * 1.06, styleSpec.headScale[1] * 1.06, styleSpec.headScale[2] * 1.06]}
+                scale={[styleSpec.headScale[0] * 1.075, styleSpec.headScale[1] * 1.075, styleSpec.headScale[2] * 1.075]}
               >
-                <meshBasicMaterial color="#0F172A" side={THREE.BackSide} />
+                <meshBasicMaterial color="#090D16" side={THREE.BackSide} />
               </mesh>
             ) : null}
 
@@ -1723,8 +1759,32 @@ export const StylizedCharacter3D = ({
             ) : hairStyle !== 'none' && hairStyle !== 'bald' && headwear !== 'headscarf' ? (
               <group>
                 {headwear === 'none' || headwear === 'headband' || headwear === 'crown' || headwear === 'bow' ? (
-                  <mesh geometry={geo.hairTop} position={[0, 0.21, -0.02]} castShadow>
-                    <meshStandardMaterial color={hairColor} roughness={0.72} />
+                  styleSpec.headType === 'oval' ? (
+                    <group>
+                      <mesh
+                        geometry={geo.hairDome}
+                        position={[0, 0.035, -0.02]}
+                        rotation={[-0.24, 0, 0]}
+                        scale={[styleSpec.headScale[0] * 1.04, styleSpec.headScale[1] * 1.05, styleSpec.headScale[2] * 1.04]}
+                        castShadow
+                      >
+                        <StyleSurfaceMaterial styleSpec={styleSpec} color={hairColor} roughness={Math.max(0.25, effFabricRough)} metalness={effMetalness * 0.4} />
+                      </mesh>
+                      <mesh position={[0, 0.245, 0.14]} scale={[1.25, 0.34, 0.42]} castShadow>
+                        <sphereGeometry args={[0.16, 14, 10]} />
+                        <StyleSurfaceMaterial styleSpec={styleSpec} color={hairColor} roughness={Math.max(0.25, effFabricRough)} metalness={effMetalness * 0.4} />
+                      </mesh>
+                    </group>
+                  ) : (
+                    <mesh geometry={geo.hairTop} position={[0, 0.21, -0.02]} castShadow>
+                      <StyleSurfaceMaterial styleSpec={styleSpec} color={hairColor} roughness={Math.max(0.25, effFabricRough)} metalness={effMetalness * 0.4} />
+                    </mesh>
+                  )
+                ) : null}
+                {hairStyle === 'bun' && (headwear === 'none' || headwear === 'headband' || headwear === 'bow') ? (
+                  <mesh position={[0, 0.29, -0.22]} castShadow>
+                    <sphereGeometry args={[0.115, 14, 12]} />
+                    <StyleSurfaceMaterial styleSpec={styleSpec} color={hairColor} roughness={Math.max(0.25, effFabricRough)} metalness={effMetalness * 0.4} />
                   </mesh>
                 ) : null}
                 {hairStyle === 'side_part' && (headwear === 'none' || headwear === 'bow') ? (
