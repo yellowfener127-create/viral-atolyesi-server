@@ -517,9 +517,11 @@ async function callAiProvider({
   const errors = [];
   let sawQuota = false;
 
+  let groqRetriedAfterWait = false;
   for (let pass = 0; pass < 2; pass++) {
     let shortestPerMinuteWaitMs = 0;
-    for (const rawPid of order) {
+    for (let oi = 0; oi < order.length; oi++) {
+      const rawPid = order[oi];
       const pid = String(rawPid || '').trim().toLowerCase();
       const spec = PROVIDER_CATALOG[pid];
       if (!spec) continue;
@@ -582,6 +584,7 @@ async function callAiProvider({
       const models = orderModelsForProvider(pid, rawModels, { includeCooling: !skipCoolingOpenRouter });
       if (!models.length) continue;
 
+      let groqPerMinuteWaitMs = 0;
       for (let ki = 0; ki < keys.length; ki++) {
         const key = keys[ki];
         const keyTag = `...${key.slice(-4)}`;
@@ -656,6 +659,9 @@ async function callAiProvider({
                   if (!shortestPerMinuteWaitMs || waitMs < shortestPerMinuteWaitMs) {
                     shortestPerMinuteWaitMs = waitMs;
                   }
+                  if (pid === 'groq' && (!groqPerMinuteWaitMs || waitMs < groqPerMinuteWaitMs)) {
+                    groqPerMinuteWaitMs = waitMs;
+                  }
                   if (mi < models.length - 1) {
                     markProviderModelCooldown(pid, model, waitMs);
                     continue;
@@ -703,6 +709,18 @@ async function callAiProvider({
             }
           }
         }
+      }
+      // Avoid 4+ minute local Gemma-3 failover when Groq just hit a short per-minute 429 bucket!
+      if (pid === 'groq' && !groqRetriedAfterWait && groqPerMinuteWaitMs > 0 && groqPerMinuteWaitMs <= 45000 && fetchImpl === fetch) {
+        groqRetriedAfterWait = true;
+        const waitSec = Math.round(groqPerMinuteWaitMs / 1000);
+        console.log(`[ai-router] Groq dakikalık hız limiti -> ${waitSec}s beklenip Groq tekrar deneniyor (yerel 4 dk beklemek yerine)...`);
+        try {
+          require('./production-telemetry').event(`⏳ Groq hız limiti: ${waitSec}s bekleniyor...`, 'info');
+        } catch {}
+        await new Promise((r) => setTimeout(r, groqPerMinuteWaitMs));
+        oi -= 1;
+        continue;
       }
     }
     if (pass === 0 && shortestPerMinuteWaitMs > 0) {

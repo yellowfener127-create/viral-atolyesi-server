@@ -350,12 +350,24 @@ function solveActorLayout(actors = [], isLake = false) {
   return list.map(({ _origIdx, ...rest }) => rest);
 }
 
+const BACKDROP_TALL_PROP_IDS = new Set([
+  'tree_pine',
+  'tree_oak',
+  'tree_cluster',
+  'anatolian_cottage',
+  'suburban_house',
+  'castle_gate',
+  'village_windmill'
+]);
+
 function solvePropLayout(props = [], actors = [], isLake = false) {
   const safeProps = (Array.isArray(props) ? props : []).slice(0, 8);
   const hasTable = safeProps.some((p) => p && TABLE_SUPPORT_IDS.has(String(p.id || '').toLowerCase()));
 
   return safeProps.map((raw, idx) => {
     const p = { ...raw };
+    const pidLow = String(p.id || '').toLowerCase();
+    const isBackdropProp = BACKDROP_TALL_PROP_IDS.has(pidLow);
     const slotPt = p.slot && SLOT_COORDS[String(p.slot).toLowerCase()] ? SLOT_COORDS[String(p.slot).toLowerCase()] : null;
     let x = (p.x != null && Number.isFinite(Number(p.x)))
       ? Number(p.x)
@@ -367,6 +379,17 @@ function solvePropLayout(props = [], actors = [], isLake = false) {
     let surface = String(p.surface || p.placement || 'ground').toLowerCase();
     if ((surface === 'table' || surface === 'tabletop') && !hasTable) {
       surface = 'ground';
+    }
+    if (isBackdropProp) {
+      // Tall backdrop props (trees/houses/gates) ALWAYS stay behind actors so they never occlude faces or push into front foreground!
+      z = Math.min(-1.15, z);
+      if (Math.abs(x) < 0.85) x = x < 0 ? -1.18 : 1.18;
+      x = clamp(x, -1.85, 1.85);
+      p.x = Number(x.toFixed(2));
+      p.z = Number(z.toFixed(2));
+      p.surface = 'ground';
+      p.scale = clamp(Number(p.scale) || 1.0, 0.35, 1.8);
+      return p;
     }
     if (isLake && surface !== 'floating') {
       z = Math.max(-0.42, z);
@@ -914,7 +937,7 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
           if (fx.expression) scene.actors[ai].expression = String(fx.expression);
           if (fx.heldItem != null) {
             const hi = String(fx.heldItem).toLowerCase();
-            scene.actors[ai].heldItem = (hi === 'bowl' || hi === 'yogurt_bowl' || hi === 'clay_yogurt_bowl') ? 'ladle' : String(fx.heldItem);
+            scene.actors[ai].heldItem = (hi === 'bowl' || hi === 'yogurt_bowl' || hi === 'clay_yogurt_bowl') ? 'yogurt_bowl' : String(fx.heldItem);
           }
           if (typeof fx.talking === 'boolean') scene.actors[ai].talking = fx.talking;
           if (fx.facing) {
@@ -1111,7 +1134,7 @@ async function planDirectorStageBlueprint({
     `OUTFITS: scholar_robe, vest, apron, dress, jacket, suit, hoodie, tshirt, lab_coat, tunic_armor, explorer_vest, chef, uniform, jersey`,
     `HEADWEAR: none, turban, fez, headscarf, cap, beanie, iron_helmet, horned_helmet, crown, chef_hat`,
     `FACIAL HAIR: none, full_beard, mustache, curled_mustache, goatee, stubble`,
-    `HELD ITEMS: none, ladle, cup, lantern, bag, hammer, trowel, sword, shield, phone`,
+    `HELD ITEMS: none, ladle, yogurt_bowl, cup, lantern, bag, hammer, trowel, sword, shield, phone`,
     isHistorical ? `STRICT ERA LOCK: NEVER use smartphones, cash stacks, megaphones, skyscrapers, laptops, spotlights, or robe_cape (use scholar_robe!).` : '',
     ``,
     `SCENES (${timedScenes.length}):`,
@@ -1240,7 +1263,7 @@ async function renderDirected3DFilm({
   localLlm = null,
   ffmpegBin = 'ffmpeg',
   minQaScore = 9,
-  maxQaRounds = 4,
+  maxQaRounds = 6,
   strictQaGate = true
 }) {
   fs.mkdirSync(jobDir, { recursive: true });
@@ -1390,10 +1413,12 @@ async function renderDirected3DFilm({
       `TOPIC: "${topic}" | ERA: ${blueprint.era}`,
       `LANGUAGE RULE: Write ALL strings inside "summary" and "defects[]" in clear, natural TURKISH (Türkçe)! Example: "Eksik oyuncu kadrosu: Bütün köy gülmek için sahnede yok." Keep JSON keys, op names, castId, propId, pose, expression, slot, and shot values in English.`,
       `AVAILABLE CAST IDs (USE THESE EXACT IDs!): ${castKeysList}`,
-      `STYLE CALIBRATION: Stylized low-poly / Roblox-Toy / Pixar-Oval 3D animation (NOT photorealistic!). If a scene has zero edge-cropping, zero clipping, zero floating props, period-accurate costumes/props, clear storytelling matching narration, and pleasant framing, score it 9/10 or 10/10!`,
-      `ENGINE CAPABILITIES: Hand items: 'none|ladle|cup|lantern|bag|hammer|trowel|sword|shield'. Clay bowls ('clay_yogurt_bowl') sit grounded on shore/floor. Poses: 'neutral|explain|point_up|point_laugh|cheer|laugh_doubled_over|crouch|kneel_dig|facepalm|shrug_confused|gasp_cover_mouth|thinking|wave|wave_both|shiver_cold|shield_rain'. Facing: 'front|front_left|front_right|left|right|back'.`,
+      `STYLE CALIBRATION: Stylized low-poly / Roblox-Toy / Pixar-Oval 3D animation (NOT photorealistic!).`,
+      `IMPORTANT GRADING RULE: NEVER deduct points for stylized low-poly house simplicity, spoon/ladle size, or grounded clay bowls. Focus ONLY on real defects: edge cropping (head/feet cut off), character overlap/clipping, floating props, missing narration characters, completely wrong pose/expression, or era errors. If those are clean, you MUST score 9/10 or 10/10!`,
+      `YOGURT BOWL RULE: NEVER delete clay_yogurt_bowl when narration mentions yogurt — either keep it grounded or set heldItem: 'yogurt_bowl'.`,
+      `ENGINE CAPABILITIES: Hand items: 'none|ladle|yogurt_bowl|cup|lantern|bag|hammer|trowel|sword|shield'. Clay bowls ('clay_yogurt_bowl') sit grounded on shore/floor. Poses: 'neutral|explain|point_up|point_laugh|cheer|laugh_doubled_over|crouch|kneel_dig|facepalm|shrug_confused|gasp_cover_mouth|thinking|wave|wave_both|shiver_cold|shield_rain'. Facing: 'front|front_left|front_right|left|right|back'.`,
       `When scoring < ${minQaScore}, return concrete positional fixes[] using ONLY the AVAILABLE CAST IDs above:`,
-      `Available ops: { "op": "pull_camera_back", "amount": 1.0 } | { "op": "push_camera_in", "amount": 0.5 } | { "op": "change_camera_shot", "shot": "wide_group|medium_two|closeup_hero|heroic_low", "motion": "push_in|pull_out|pan_left|pan_right|static" } | { "op": "add_actor", "castId": "...", "slot": "left_mid|right_mid|center_mid", "x": -0.9, "z": 0.2, "pose": "laugh_doubled_over", "expression": "happy" } | { "op": "remove_actor", "castId": "..." } | { "op": "move_actor", "castId": "...", "slot": "...", "x": 0, "z": 0, "facing": "front|back", "rotationY": 0 } | { "op": "spread_actors", "minGap": 1.08 } | { "op": "set_actor_pose", "castId": "...", "pose": "...", "expression": "...", "heldItem": "none|ladle|...", "facing": "front|back" } | { "op": "add_prop", "propId": "clay_yogurt_bowl", "slot": "prop_front_center", "x": 0, "z": 0.65, "surface": "ground" } | { "op": "move_prop", "propId": "...", "x": 0, "z": 0.65 } | { "op": "remove_prop", "propId": "..." } | { "op": "ground_prop", "propId": "..." } | { "op": "change_setting", "setting": "lake_shore", "mood": "bright_day", "yogurtRipple": true }`,
+      `Available ops: { "op": "pull_camera_back", "amount": 1.0 } | { "op": "push_camera_in", "amount": 0.5 } | { "op": "change_camera_shot", "shot": "wide_group|medium_two|closeup_hero|heroic_low", "motion": "push_in|pull_out|pan_left|pan_right|static" } | { "op": "add_actor", "castId": "...", "slot": "left_mid|right_mid|center_mid", "x": -0.9, "z": 0.2, "pose": "laugh_doubled_over", "expression": "happy" } | { "op": "remove_actor", "castId": "..." } | { "op": "move_actor", "castId": "...", "slot": "...", "x": 0, "z": 0, "facing": "front|back", "rotationY": 0 } | { "op": "spread_actors", "minGap": 1.08 } | { "op": "set_actor_pose", "castId": "...", "pose": "...", "expression": "...", "heldItem": "none|ladle|yogurt_bowl|...", "facing": "front|back" } | { "op": "add_prop", "propId": "clay_yogurt_bowl", "slot": "prop_front_center", "x": 0, "z": 0.65, "surface": "ground" } | { "op": "move_prop", "propId": "...", "x": 0, "z": 0.65 } | { "op": "remove_prop", "propId": "..." } | { "op": "ground_prop", "propId": "..." } | { "op": "change_setting", "setting": "lake_shore", "mood": "bright_day", "yogurtRipple": true }`,
       ...batchShots.map((s) => `Scene ${s.index}: "${s.text}" ${describeSceneState(s.index)}`),
       `Return STRICT JSON: { "overall_score": 1-10, "approved": true|false, "summary": "Türkçe özet", "scenes": [ { "sceneIndex": ${batchShots[0] ? batchShots[0].index : 0}, "score": 1-10, "defects": ["Türkçe hata açıklaması"], "fixes": [] } ] }`
     ].join('\n');

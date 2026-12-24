@@ -247,3 +247,45 @@ test('ai-provider-router allows Groq text up to 3800 tokens and skips cooling Op
 
   aiRouter.resetRouterCaches();
 });
+
+test('handheld yogurt_bowl, bowl contact shadow, and backdrop tree z-clamping work cleanly', () => {
+  const esbuild = require('esbuild');
+  const dc = require('../world3d-director-compiler');
+  const charSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'StylizedCharacter3D.jsx'), 'utf8');
+  assert.ok(charSrc.includes("effectiveHeld === 'yogurt_bowl'"), 'StylizedCharacter3D must render handheld yogurt_bowl');
+
+  for (const fname of ['StylizedCharacter3D.jsx', 'StoryKit3D.jsx']) {
+    const file = path.join(__dirname, '..', 'remotion', 'world3d', fname);
+    const out = esbuild.buildSync({ entryPoints: [file], bundle: false, format: 'esm', loader: { '.jsx': 'jsx', '.js': 'js' }, write: false });
+    assert.ok(out.outputFiles.length > 0 && out.outputFiles[0].text.length > 200, `${fname} must compile via esbuild`);
+  }
+
+  const bp = {
+    era: '13th_century_anatolia',
+    isHistorical: true,
+    cast: { HODJA: { outfit: 'scholar_robe', headwear: 'turban' } },
+    scenes: [
+      {
+        sceneIndex: 0,
+        setting: 'lake_shore',
+        actors: [{ castId: 'HODJA', x: 0, z: 0, pose: 'neutral', heldItem: 'none' }],
+        props: [{ id: 'tree_pine', slot: 'far_left', surface: 'ground', z: 0.92 }]
+      }
+    ]
+  };
+  const out = dc.applyDirectorCorrections(bp, {
+    overall_score: 7,
+    scenes: [
+      {
+        sceneIndex: 0,
+        score: 7,
+        defects: [],
+        fixes: [{ op: 'set_actor_pose', castId: 'HODJA', pose: 'explain', expression: 'happy', heldItem: 'bowl' }]
+      }
+    ]
+  }, { minQaScore: 9, timedScenes: [{ text: 'Hoca elinde yoğurt kasesi tutar.' }] });
+
+  assert.equal(out.blueprint.scenes[0].actors[0].heldItem, 'yogurt_bowl', 'bowl alias must map to handheld yogurt_bowl');
+  const tree = out.blueprint.scenes[0].props.find((p) => p.id === 'tree_pine');
+  assert.ok(tree && tree.z <= -1.0, `tree_pine must stay behind actors (z <= -1.0), got z=${tree && tree.z}`);
+});

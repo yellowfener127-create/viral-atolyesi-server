@@ -1187,6 +1187,27 @@ export const StylizedCharacter3D = ({
                   <mesh position={[0, -0.26, 0.02]} castShadow><sphereGeometry args={[0.065, 10, 10]} /><meshStandardMaterial color="#78350F" roughness={0.7} /></mesh>
                 </group>
               ) : null}
+              {effectiveHeld === 'yogurt_bowl' || effectiveHeld === 'bowl' ? (
+                <group position={[0, -0.32, 0.14]}>
+                  {/* Terracotta clay yogurt bowl held cleanly in hand */}
+                  <mesh castShadow receiveShadow>
+                    <cylinderGeometry args={[0.135, 0.095, 0.11, 16]} />
+                    <StyleSurfaceMaterial styleSpec={styleSpec} color="#B45309" roughness={0.68} metalness={0.04} />
+                  </mesh>
+                  <mesh position={[0, 0.055, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                    <torusGeometry args={[0.132, 0.015, 8, 20]} />
+                    <StyleSurfaceMaterial styleSpec={styleSpec} color="#92400E" roughness={0.62} metalness={0.04} />
+                  </mesh>
+                  <mesh position={[0, 0.048, 0]}>
+                    <cylinderGeometry args={[0.12, 0.115, 0.02, 16]} />
+                    <meshStandardMaterial color="#FEFCE8" roughness={0.22} />
+                  </mesh>
+                  <mesh position={[0.045, 0.095, 0.01]} rotation={[0, 0, -0.45]} castShadow>
+                    <cylinderGeometry args={[0.011, 0.011, 0.18, 8]} />
+                    <meshStandardMaterial color="#78350F" roughness={0.65} />
+                  </mesh>
+                </group>
+              ) : null}
               {effectiveHeld === 'cup' ? (
                 <mesh position={[0, -0.30, 0.08]} castShadow>
                   <cylinderGeometry args={[0.065, 0.055, 0.13, 12]} /><meshStandardMaterial color="#F8FAFC" roughness={0.35} />

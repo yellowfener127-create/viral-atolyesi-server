@@ -154,6 +154,11 @@ export const ClayYogurtBowl3D = ({ position = [0, 0, 0], scale = 1, fillLevel = 
   const clayTex = useMemo(() => getClayCeramicTexture('#B45309'), []);
   return (
     <group position={position} scale={scale}>
+      {/* Soft dark ground contact shadow so clay bowl never reads as floating */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
+        <circleGeometry args={[0.30, 20]} />
+        <meshBasicMaterial color="#090D16" transparent opacity={0.32} />
+      </mesh>
       {/* Tapered sculpted clay bowl sitting flush at y=0 */}
       <mesh position={[0, 0.16, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.28, 0.16, 0.32, 24]} />

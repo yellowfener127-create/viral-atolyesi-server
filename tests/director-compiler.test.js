@@ -275,7 +275,7 @@ test('applyDirectorCorrections spawns missing actors on move_actor/set_actor_pos
   }, { minQaScore: 9, topic: 'Nasreddin Hoca', lang: 'tr' });
   const h = r2.blueprint.scenes[0].actors.find((a) => a.castId === 'HODJA');
   assert.ok(Math.abs(h.rotationY) <= 1.16, `rotationY=${h.rotationY} must not face backwards`);
-  assert.equal(h.heldItem, 'ladle');
+  assert.equal(h.heldItem, 'yogurt_bowl');
   assert.equal(r2.blueprint.scenes[0].actors.some((a) => a.castId === 'villager_orange'), false, 'must never spawn unknown clone outside bp.cast');
 });
 
