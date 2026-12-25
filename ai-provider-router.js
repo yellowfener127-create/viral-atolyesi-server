@@ -98,6 +98,7 @@ const MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${model}` -> timestamp
 const MODEL_DEAD = new Set();         // `${provider}:${model}` -> permanently retired/404
 const DAILY_MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${model}` -> timestamp (TPD/RPD)
 const DAILY_KEY_COOLDOWN_UNTIL = new Map();   // `${provider}:${key}` -> timestamp (free-models-per-day)
+const PROVIDER_RR_CURSOR = new Map();         // provider -> next start index
 const RUNTIME_KEY_POOLS = new Map();  // provider -> string[]
 
 function getDocKeysSafe() {
@@ -116,7 +117,17 @@ function resetRouterCaches() {
   MODEL_DEAD.clear();
   DAILY_MODEL_COOLDOWN_UNTIL.clear();
   DAILY_KEY_COOLDOWN_UNTIL.clear();
+  PROVIDER_RR_CURSOR.clear();
   RUNTIME_KEY_POOLS.clear();
+}
+
+function rotateHealthyKeysRoundRobin(provider, keys) {
+  const pid = String(provider || '').trim().toLowerCase();
+  const list = Array.isArray(keys) ? keys : [];
+  if (list.length <= 1) return list;
+  const offset = (PROVIDER_RR_CURSOR.get(pid) || 0) % list.length;
+  PROVIDER_RR_CURSOR.set(pid, (offset + 1) % list.length);
+  return offset === 0 ? list : list.slice(offset).concat(list.slice(0, offset));
 }
 
 function markProviderKeyQuota(provider, key, ms = KEY_COOLDOWN_MS) {
@@ -1227,6 +1238,9 @@ async function callAiProvider({
       let keys = resolveOrderedKeys(pid);
       if (pass === 0 && hasOtherConfiguredProvider) {
         keys = keys.filter((k) => (DAILY_KEY_COOLDOWN_UNTIL.get(`${pid}:${k}`) || 0) <= nowTs);
+      }
+      if (pass === 0 && pid === 'groq' && keys.length > 1) {
+        keys = rotateHealthyKeysRoundRobin(pid, keys);
       }
       if (!keys.length) continue;
 

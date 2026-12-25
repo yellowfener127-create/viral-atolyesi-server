@@ -469,9 +469,17 @@ export const StylizedCharacter3D = ({
     ? (ACCOUNT_MASCOTS[String(accountKey || 'EPOCH').toUpperCase()] || ACCOUNT_MASCOTS.EPOCH)
     : NEUTRAL_GUEST_CHAR;
   const mergedSpec = { ...baseSpec, ...flatCharOverrides, ...(character && typeof character === 'object' ? character : {}) };
-  const OUTFIT_ALIASES = { robe: 'scholar_robe', caftan: 'scholar_robe', kaftan: 'scholar_robe' };
+  const OUTFIT_ALIASES = {
+    robe: 'scholar_robe', caftan: 'scholar_robe', kaftan: 'scholar_robe', villager_robe: 'scholar_robe',
+    villager_tunic: 'vest', peasant_tunic: 'vest', tunic: 'vest', waistcoat: 'vest',
+    villager_dress: 'dress', peasant_dress: 'dress', gown: 'dress', skirt: 'dress',
+    coat: 'jacket', overcoat: 'jacket', blazer: 'jacket', doctor_coat: 'lab_coat'
+  };
   const FACIAL_ALIASES = { handlebar_mustache: 'curled_mustache', thick_mustache: 'curled_mustache', beard: 'full_beard', white_beard: 'full_beard' };
-  const HEADWEAR_ALIASES = { simple_cap: 'cap', peasant_cap: 'cap', turban_white: 'turban' };
+  const HEADWEAR_ALIASES = {
+    simple_cap: 'cap', peasant_cap: 'beanie', felt_cap: 'beanie', wool_cap: 'beanie',
+    knit_cap: 'beanie', skullcap: 'beanie', turban_white: 'turban', scarf: 'headscarf', veil: 'headscarf'
+  };
   const POSE_ALIASES = {
     kneeling: 'kneel_dig', kneel: 'kneel_dig', kneeling_by_water: 'kneel_dig',
     idle: 'neutral', standing: 'neutral', stand: 'neutral',
@@ -496,9 +504,11 @@ export const StylizedCharacter3D = ({
   };
   const EXPRESSION_ALIASES = {
     smiling: 'happy', smile: 'happy', joy: 'happy', joyful: 'happy', cheerful: 'happy',
+    laughing: 'happy', amused: 'happy', grinning: 'happy', excited: 'happy', delighted: 'happy',
     wise: 'curious', thoughtful: 'curious', focused: 'curious',
-    surprised: 'shocked', shocked: 'shocked',
-    confused: 'worried', sad: 'worried'
+    surprised: 'shocked', shocked: 'shocked', amazed: 'shocked', stunned: 'shocked', disbelief: 'shocked', astonished: 'shocked',
+    furious: 'angry', mad: 'angry', frustrated: 'angry', annoyed: 'angry',
+    confused: 'worried', sad: 'worried', scared: 'worried', anxious: 'worried', nervous: 'worried'
   };
   const normOutfit = OUTFIT_ALIASES[String(mergedSpec.outfit || '').toLowerCase()] || mergedSpec.outfit;
   const normFacial = FACIAL_ALIASES[String(mergedSpec.facialHair || '').toLowerCase()] || mergedSpec.facialHair;
@@ -611,10 +621,11 @@ export const StylizedCharacter3D = ({
   const finalExtHeadTiltX = (activeBeat && activeBeat.headTiltX != null && Number.isFinite(Number(activeBeat.headTiltX))) ? Number(activeBeat.headTiltX) : (Number(extHeadTiltX) || 0);
   const effLook = (activeBeat && Array.isArray(activeBeat.lookOffset) && activeBeat.lookOffset.length >= 2) ? activeBeat.lookOffset : [lookX, lookY];
 
-  // Deterministik göz kırpma
+  // Deterministik göz kırpma + gülüşte doğal göz kısılması
+  const isFullLaughPose = effPose === 'laugh_doubled_over' || effPose === 'point_laugh' || effPose === 'laugh_sit';
   const blinkMod = (f % 108);
   const isBlinking = blinkMod >= 104;
-  const eyeScaleY = isBlinking ? 0.08 : (effExpression === 'shocked' ? 1.15 : 1.0);
+  const eyeScaleY = isBlinking ? 0.08 : (effExpression === 'shocked' ? 1.18 : (isFullLaughPose ? 0.72 : 1.0));
 
   // Konuşma çene/ağız animasyonu (sessiz anlatımda ağız kapalı / ifadeli)
   const talkOpen = effTalking ? (0.28 + Math.abs(Math.sin(t * 15)) * 0.62) : 0;
@@ -963,8 +974,9 @@ export const StylizedCharacter3D = ({
     ? 0.228 * styleSpec.torsoScale[2]
     : (styleSpec.torsoType === 'capsule' ? 0.212 * styleSpec.torsoScale[2] : 0.155);
 
-  const eyeBrowRotL = effExpression === 'angry' ? -0.22 : (effExpression === 'worried' || effExpression === 'curious' ? 0.18 : 0.04);
+  const eyeBrowRotL = effExpression === 'angry' ? -0.28 : (effExpression === 'shocked' ? 0.24 : (effExpression === 'worried' || effExpression === 'curious' ? 0.18 : (effExpression === 'happy' || isFullLaughPose ? 0.12 : 0.04)));
   const eyeBrowRotR = -eyeBrowRotL;
+  const eyeBrowYOffset = effExpression === 'shocked' ? 0.022 : (effExpression === 'happy' || isFullLaughPose ? 0.012 : (effExpression === 'angry' ? -0.014 : 0));
 
   return (
     <group position={effPos} rotation={[0, finalRotY, 0]} scale={effScale}>
@@ -1612,8 +1624,8 @@ export const StylizedCharacter3D = ({
               let rScale = [1, eyeScaleY, 1];
               let irisSc = 1.0;
               let lk = effLook;
-              let bLY = 0.135;
-              let bRY = 0.135;
+              let bLY = 0.135 + eyeBrowYOffset;
+              let bRY = 0.135 + eyeBrowYOffset;
               let bLR = eyeBrowRotL;
               let bRR = eyeBrowRotR;
               let bThick = 0.022;
@@ -1785,11 +1797,23 @@ export const StylizedCharacter3D = ({
                   <meshStandardMaterial color="#FB7185" roughness={0.55} />
                 </mesh>
               </group>
-            ) : effExpression === 'happy' ? (
-              <mesh position={[0, -0.132, 0.238]} rotation={[0, 0, Math.PI]}>
-                <torusGeometry args={[0.046, 0.010, 8, 16, Math.PI]} />
-                <meshStandardMaterial color="#7C2D12" roughness={0.5} />
-              </mesh>
+            ) : (effExpression === 'happy' || isFullLaughPose) ? (
+              <group position={[0, -0.140, 0.238]}>
+                <mesh scale={[isFullLaughPose ? 1.24 : 1.05, isFullLaughPose ? 0.78 : 0.56, 0.32]}>
+                  <sphereGeometry args={[0.068, 16, 12]} />
+                  <meshStandardMaterial color="#581C1C" roughness={0.38} />
+                </mesh>
+                <mesh position={[0, 0.020, 0.020]}>
+                  <boxGeometry args={[isFullLaughPose ? 0.118 : 0.098, 0.020, 0.012]} />
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.22} />
+                </mesh>
+                {isFullLaughPose ? (
+                  <mesh position={[0, -0.022, 0.018]} scale={[1.1, 0.65, 0.55]}>
+                    <sphereGeometry args={[0.032, 10, 8]} />
+                    <meshStandardMaterial color="#FB7185" roughness={0.45} />
+                  </mesh>
+                ) : null}
+              </group>
             ) : effExpression === 'worried' || effExpression === 'angry' ? (
               <mesh position={[0, -0.152, 0.238]} rotation={[0, 0, effExpression === 'angry' ? -0.12 : 0.10]}>
                 <boxGeometry args={[0.095, 0.016, 0.02]} />

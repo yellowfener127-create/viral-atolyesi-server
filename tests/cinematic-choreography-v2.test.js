@@ -315,3 +315,51 @@ test('Fix #4: solveActorLayout prevents same-X front/back visual occlusion for 4
     }
   }
 });
+
+test('Cinematic upgrades: StoryKit3D & WeatherAtmosphere3D compile cleanly, costume/headwear/hair/expression normalization works, and camera travels dynamically', () => {
+  for (const file of ['StoryKit3D.jsx', 'WeatherAtmosphere3D.jsx', 'StylizedCharacter3D.jsx', 'DirectedFilm3D.jsx']) {
+    const code = fs.readFileSync(path.join(ROOT, 'remotion', 'world3d', file), 'utf8');
+    assert.doesNotThrow(() => esbuild.transformSync(code, { loader: 'jsx', jsx: 'automatic' }), `${file} must compile cleanly`);
+  }
+
+  assert.equal(compiler.normalizeOutfitId('villager_tunic', true, false, false, 'V1', 0), 'vest');
+  assert.equal(compiler.normalizeOutfitId('villager_dress', true, false, false, 'V2', 1), 'dress');
+  assert.equal(compiler.normalizeHeadwearId('felt_cap'), 'beanie');
+  assert.equal(compiler.normalizeHeadwearId('sarık'), 'turban');
+  assert.equal(compiler.normalizeExpressionId('joyful'), 'happy');
+  assert.equal(compiler.normalizeExpressionId('disbelief'), 'shocked');
+
+  const bp = compiler.tidyAndSolveBlueprint({
+    era: '13th_century_anatolia',
+    isHistorical: true,
+    cast: {
+      HERO: { outfit: 'villager_robe', headwear: 'sarık', ageRole: 'elder' },
+      V1: { outfit: 'villager_tunic', headwear: 'felt_cap' },
+      V2: { outfit: 'villager_dress', headwear: 'scarf' }
+    },
+    scenes: [
+      { sceneIndex: 0, setting: 'lake_shore', camera: { shot: 'wide_group', motion: 'push_in' }, actors: [{ castId: 'HERO', slot: 'center_mid', bodyTarget: 'lake', expression: 'joyful' }], props: [] },
+      { sceneIndex: 1, setting: 'lake_shore', camera: { shot: 'wide_group', motion: 'push_in' }, actors: [{ castId: 'V1', slot: 'left_mid', expression: 'amused' }, { castId: 'V2', slot: 'right_mid', expression: 'disbelief' }], props: [] }
+    ]
+  }, { topic: 'Nasreddin Hoca göle maya çalıyor', timedScenes: [{ text: 'Hoca göle döker.' }, { text: 'Köylüler güler.' }] });
+
+  assert.equal(bp.cast.HERO.outfit, 'scholar_robe');
+  assert.equal(bp.cast.HERO.headwear, 'turban');
+  assert.equal(bp.cast.V1.outfit, 'vest');
+  assert.equal(bp.cast.V1.headwear, 'beanie');
+  assert.ok(bp.cast.V1.hairStyle && bp.cast.V1.hairStyle !== 'bald');
+  assert.equal(bp.cast.V2.outfit, 'dress');
+  assert.equal(bp.cast.V2.headwear, 'headscarf');
+  assert.equal(bp.scenes[0].actors[0].expression, 'happy');
+  assert.equal(bp.scenes[1].actors[0].expression, 'happy');
+  assert.equal(bp.scenes[1].actors[1].expression, 'shocked');
+
+  // Auto 3/4 diagonal angle on lakeside when actor faces away (-Z) + real camera travel (>= 0.7m)
+  assert.ok(Math.abs(bp.scenes[0].camera.startPos[0]) >= 2.0, `Expected 3/4 side angle when HERO faces lake, got ${bp.scenes[0].camera.startPos[0]}`);
+  const cam0 = bp.scenes[0].camera;
+  const travel0 = Math.hypot(cam0.endPos[0] - cam0.startPos[0], cam0.endPos[1] - cam0.startPos[1], cam0.endPos[2] - cam0.startPos[2]);
+  assert.ok(travel0 >= 0.7, `Expected real cinematic camera travel >= 0.7m, got ${travel0.toFixed(2)}m`);
+
+  // Consecutive wide_group scenes must vary shot/motion
+  assert.notEqual(`${bp.scenes[0].camera.shot}:${bp.scenes[0].camera.motion}`, `${bp.scenes[1].camera.shot}:${bp.scenes[1].camera.motion}`);
+});

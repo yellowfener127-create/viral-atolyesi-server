@@ -482,4 +482,38 @@ test('Stage B reports fallback_2s_local_sheet telemetry and clear error text whe
   assert.ok(routerSrc.includes("'Connection': 'close'"));
   assert.ok(routerSrc.includes('VIDEO_KEY_UNSUPPORTED'));
   assert.ok(routerSrc.includes('DAILY_MODEL_COOLDOWN_UNTIL'));
+  assert.ok(routerSrc.includes('PROVIDER_RR_CURSOR'));
+});
+
+test('Groq 3-key round-robin rotates evenly across calls & Stage B screenplay self-repair loop is wired', async () => {
+  router.resetRouterCaches();
+  const k1 = 'gsk_roundrobin_key_one_111111';
+  const k2 = 'gsk_roundrobin_key_two_222222';
+  const k3 = 'gsk_roundrobin_key_three_333333';
+  router.registerProviderKeys('groq', [k1, k2, k3]);
+  try {
+    const expectedTail = router.resolveOrderedKeys('groq').map((k) => k.slice(-6));
+    const usedAuth = [];
+    const fakeFetch = async (url, init) => {
+      usedAuth.push(init.headers.Authorization.slice(-6));
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: 'OK' } }]
+      }), { status: 200 });
+    };
+    for (let i = 0; i < expectedTail.length + 1; i++) {
+      await router.callAiProvider({ prompt: `call-${i}`, providerOrder: ['groq'], fetchImpl: fakeFetch });
+    }
+    for (let i = 0; i < expectedTail.length; i++) {
+      assert.equal(usedAuth[i], expectedTail[i], `Call #${i} should rotate to key ${expectedTail[i]}`);
+    }
+    assert.equal(usedAuth[expectedTail.length], expectedTail[0], 'Round-robin must wrap back to first key');
+  } finally {
+    router.resetRouterCaches();
+  }
+
+  const planner = require('../cinematic-screenplay-planner');
+  assert.equal(typeof planner.repairFaultyScenesInScreenplay, 'function');
+  const dcSrc = fs.readFileSync(path.join(__dirname, '..', 'world3d-director-compiler.js'), 'utf8');
+  assert.ok(dcSrc.includes('screenplayPlanner.repairFaultyScenesInScreenplay('));
+  assert.ok(dcSrc.includes('const qaBatchSize = groqKeyCount >= 2 ? 3 : 2;'));
 });

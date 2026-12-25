@@ -376,6 +376,71 @@ async function generateCinematicVisualScreenplay({
   }
 }
 
+async function repairFaultyScenesInScreenplay({
+  topic = '',
+  era = 'modern_everyday',
+  isHistorical = false,
+  cast = {},
+  scenes = [],
+  failedFeedback = [],
+  lang = 'en',
+  localLlm = null,
+  fetchImpl = fetch
+} = {}) {
+  const feedback = (Array.isArray(failedFeedback) ? failedFeedback : []).filter((f) => f && Number.isFinite(Number(f.sceneIndex)));
+  if (!feedback.length) return { ok: false, repairedScenes: [], source: '' };
+  const isTr = String(lang || 'en').toLowerCase() === 'tr';
+  const castDesc = Object.entries(cast || {}).map(([id, spec]) => `${id}(${spec && spec.outfit || 'vest'}, ${spec && spec.headwear || 'none'})`).join(', ');
+  const sceneLines = feedback.map((f) => {
+    const idx = Number(f.sceneIndex);
+    const cur = f.currentScene ? JSON.stringify(f.currentScene).slice(0, 750) : '{}';
+    const defs = Array.isArray(f.defects) && f.defects.length ? f.defects.join('; ') : (f.motionNotes || 'Improve visual clarity, motion, and framing');
+    return `SCENE ${idx} (score=${Number(f.score) || 0}/10)\n  NARRATION: "${String(f.narration || '').trim()}"\n  DEFECTS TO FIX: ${defs}\n  CURRENT JSON: ${cur}`;
+  }).join('\n\n');
+
+  const prompt = [
+    `You are the HEAD 3D FILM DIRECTOR fixing ONLY the faulty scenes in an animated short film.`,
+    `TOPIC: "${topic}" | ERA: ${era} | HISTORICAL: ${isHistorical ? 'YES' : 'NO'} | LANG: ${isTr ? 'TURKISH' : 'ENGLISH'}`,
+    `LOCKED CAST IDs (use EXACT IDs): ${castDesc || 'HERO'}`,
+    ``,
+    `STRICT REPAIR RULES:`,
+    `1. Fix EVERY defect listed below directly inside each scene's actors, poses, dual hands (leftHandItem/rightHandItem/leftArmPose/rightArmPose), interactions[], camera, props, and summaryTr.`,
+    `2. NEVER use "profile_left" or "profile_right" — always aim bodyTarget at a REAL target ("lake", "table", "window", "camera", or another castId).`,
+    `3. NEVER use "sit", "laugh_sit", or "lean_forward_sit" unless an explicit chair/bench/sofa prop is in the scene — use "laugh_doubled_over" or "crouch" instead.`,
+    `4. Give characters vivid 2-beat progression (actionBeats[0..1]), matching expressions ("happy", "shocked", "angry", "worried", "curious"), and real 3/4 cinematic cameras (${VALID_CAM_SHOTS.join('|')}) with motion (${VALID_CAM_MOTIONS.join('|')}).`,
+    `5. VALID HAND ITEMS: ${VALID_HAND_ITEMS.join(', ')}`,
+    `6. VALID ARM POSES: ${VALID_ARM_POSES.join(', ')}`,
+    `7. VALID INTERACTIONS: ${VALID_INTERACTIONS.join(', ')}`,
+    ``,
+    sceneLines,
+    ``,
+    `Return STRICT JSON ONLY:`,
+    `{ "scenes": [ { "sceneIndex": ${Number(feedback[0].sceneIndex)}, "setting": "lake_shore", "weather": "sunny", "mood": "bright_day", "setDressing": [], "camera": { "shot": "three_quarter_action", "motion": "orbit_left", "focusActor": "" }, "actors": [], "interactions": [], "props": [], "summaryTr": "..." } ] }`
+  ].join('\n');
+
+  try {
+    const res = await aiProviderRouter.callAiJson({
+      prompt,
+      maxOutputTokens: 2800,
+      temperature: 0.25,
+      timeoutMs: 75000,
+      localLlm,
+      fetchImpl
+    });
+    const norm = normalizeScreenplayObject({ era, isHistorical, cast, scenes: res.data && res.data.scenes }, scenes, topic);
+    const wanted = new Set(feedback.map((f) => Number(f.sceneIndex)));
+    const repairedScenes = norm.scenes.filter((sc) => wanted.has(Number(sc.sceneIndex)) && Array.isArray(sc.actors) && sc.actors.length > 0);
+    return {
+      ok: repairedScenes.length > 0,
+      repairedScenes,
+      source: `${res.provider}/${res.model}`
+    };
+  } catch (err) {
+    console.warn(`[screenplay-planner] repairFaultyScenesInScreenplay atlandı: ${String((err && err.message) || err).slice(0, 140)}`);
+    return { ok: false, repairedScenes: [], source: '' };
+  }
+}
+
 module.exports = {
   VALID_CAM_SHOTS,
   VALID_CAM_MOTIONS,
@@ -386,5 +451,6 @@ module.exports = {
   formatSceneContractForQa,
   formatVisualScreenplayReadable,
   buildFallbackVisualScreenplay,
-  generateCinematicVisualScreenplay
+  generateCinematicVisualScreenplay,
+  repairFaultyScenesInScreenplay
 };

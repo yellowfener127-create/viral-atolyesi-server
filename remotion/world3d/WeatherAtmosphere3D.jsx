@@ -189,22 +189,27 @@ export const WeatherAtmosphere3D = ({
         <fog attach="fog" args={[preset.fogColor, preset.fogNear, preset.fogFar]} />
       ) : null}
 
-      {/* Style-aware Ambient + Key + Fill + Rim Lighting */}
-      <ambientLight color={preset.ambientColor} intensity={preset.ambient * 0.42} />
+      {/* Style-aware Ambient + Hemisphere Bounce + Key Shadow + Fill + Crisp Rim Lighting */}
+      <ambientLight color={preset.ambientColor} intensity={preset.ambient * 0.36} />
+      <hemisphereLight args={[preset.ambientColor, '#334155', preset.ambient * 0.35]} />
       <directionalLight
         position={preset.keyPos}
         color={preset.keyColor}
-        intensity={preset.keyIntensity * 0.55 + lightningFlash}
+        intensity={preset.keyIntensity * 0.62 + lightningFlash}
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.04}
       />
       <directionalLight
         position={[-preset.keyPos[0] * 0.7, 2.8, 3.2]}
         color={preset.fillColor}
-        intensity={preset.fillIntensity * 0.45}
+        intensity={preset.fillIntensity * 0.48}
       />
       <directionalLight
         position={rim.rimPos}
         color={rim.rimColor}
-        intensity={rim.rimIntensity}
+        intensity={rim.rimIntensity * 1.35}
       />
 
       {/* GOLDEN SUNSET HORIZON GLOW */}

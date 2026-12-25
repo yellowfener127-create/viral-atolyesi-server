@@ -295,6 +295,60 @@ const DEFAULT_SET_DRESSING_BY_WORLD = Object.freeze({
 
 const CIVILIAN_OUTFITS_POOL = Object.freeze(['vest', 'apron', 'dress', 'jacket', 'tshirt']);
 const CIVILIAN_COLORS_POOL = Object.freeze(['#B45309', '#0F766E', '#9F1239', '#334155', '#4D7C0F', '#1D4ED8', '#7C2D12']);
+const VALID_HAIR_STYLES = new Set(['short', 'side_part', 'curly', 'bob', 'bun', 'twin_buns', 'spiky', 'long', 'ponytail', 'bald']);
+const DEFAULT_HAIR_COLORS = Object.freeze(['#2B1F1B', '#4A2E1B', '#1F2937', '#78350F', '#92400E']);
+const DEFAULT_HAIR_POOL = Object.freeze(['short', 'side_part', 'curly', 'spiky', 'bob', 'bun']);
+
+function normalizeOutfitId(raw, isHistorical = false, isWarriorStory = false, isSoldierName = false, cid = '', civIdx = 0) {
+  const low = String(raw || '').trim().toLowerCase();
+  if (isHistorical && (low === 'robe_cape' || low === 'hoodie' || /hoca|hodja|scholar|bilge|derviş/i.test(String(cid || '')))) {
+    return 'scholar_robe';
+  }
+  if (/^(villager_tunic|peasant_tunic|tunic|peasant_shirt|shirt|waistcoat)$/.test(low)) return 'vest';
+  if (/^(villager_dress|peasant_dress|gown|skirt)$/.test(low)) return 'dress';
+  if (/^(villager_robe|robe|kaftan|cloak|cape|robe_cape)$/.test(low)) return 'scholar_robe';
+  if (/^(coat|overcoat|blazer|trench)$/.test(low)) return 'jacket';
+  if (/^(business_suit|tuxedo)$/.test(low)) return 'suit';
+  if (/^(doctor_coat|labcoat)$/.test(low)) return 'lab_coat';
+  if (/^(armor|knight_armor|chainmail|tunic_armor)$/.test(low)) {
+    return (isWarriorStory || isSoldierName) ? 'tunic_armor' : CIVILIAN_OUTFITS_POOL[civIdx % CIVILIAN_OUTFITS_POOL.length];
+  }
+  const valid = new Set(['scholar_robe', 'vest', 'apron', 'dress', 'jacket', 'suit', 'hoodie', 'tshirt', 'lab_coat', 'tunic_armor', 'explorer_vest', 'chef', 'uniform', 'jersey', 'cardigan']);
+  if (valid.has(low)) return low;
+  return isHistorical ? CIVILIAN_OUTFITS_POOL[civIdx % CIVILIAN_OUTFITS_POOL.length] : 'jacket';
+}
+
+function normalizeHeadwearId(raw) {
+  const low = String(raw || '').trim().toLowerCase();
+  if (!low || low === 'none' || low === 'no') return 'none';
+  if (/^(felt_cap|wool_cap|peasant_cap|knit_cap|skullcap|beanie)$/.test(low)) return 'beanie';
+  if (/^(baseball_cap|flat_cap|hat|cap)$/.test(low)) return 'cap';
+  if (/^(straw_hat|sun_hat|fedora|cowboy_hat|explorer_hat)$/.test(low)) return 'explorer_hat';
+  if (/^(scarf|veil|shawl|kerchief|headscarf)$/.test(low)) return 'headscarf';
+  if (/^(sarık|sarik|turban)$/.test(low)) return 'turban';
+  if (/^(fes|fez)$/.test(low)) return 'fez';
+  const valid = new Set(['none', 'headband', 'beanie', 'cap', 'headscarf', 'iron_helmet', 'horned_helmet', 'crown', 'explorer_hat', 'beret', 'chef_hat', 'turban', 'police_cap', 'fez', 'bow']);
+  return valid.has(low) ? low : 'none';
+}
+
+function normalizeExpressionId(raw) {
+  const low = String(raw || '').trim().toLowerCase();
+  if (/^(joyful|laughing|amused|cheerful|grinning|excited|delighted|happy|smile|smiling)$/.test(low)) return 'happy';
+  if (/^(surprised|amazed|stunned|disbelief|astonished|shocked|gasp)$/.test(low)) return 'shocked';
+  if (/^(furious|mad|frustrated|annoyed|angry|stern)$/.test(low)) return 'angry';
+  if (/^(sad|scared|anxious|nervous|confused|worried|embarrassed)$/.test(low)) return 'worried';
+  if (/^(curious|thinking|focused|serious|smug|proud|neutral)$/.test(low)) return low;
+  return low || 'curious';
+}
+
+function normalizeHairStyle(raw, outfit = '', headwear = '', idx = 0, ageRole = '') {
+  const low = String(raw || '').trim().toLowerCase();
+  if (low === 'bald') return 'bald';
+  if (VALID_HAIR_STYLES.has(low)) return low;
+  if (String(ageRole || '').toLowerCase() === 'elder' && headwear === 'turban') return 'short';
+  if (outfit === 'dress' || headwear === 'headscarf') return idx % 2 === 0 ? 'bob' : 'bun';
+  return DEFAULT_HAIR_POOL[idx % DEFAULT_HAIR_POOL.length];
+}
 
 function normalizeSettingId(raw, isLake = false) {
   if (isLake) return 'lake_shore';
@@ -951,32 +1005,39 @@ function solvePortraitCamera(scene) {
   }
 
   const angleOffX = Number(preset.angleOffsetX) || 0;
-  // Cinema auto-side: when actors deliberately face AWAY (-Z, e.g. toward lake), swing three_quarter_action / side_two_shot
-  // onto the lakeside diagonal so faces, dual hands, pouring stream, and talking mouth are ALL clearly visible!
+  // Cinema auto-side: whenever ANY actor faces AWAY (-Z, e.g. toward the lake), swing onto a scenic 3/4 side-diagonal
+  // angle so faces, dual hands, pouring stream, lake, and villagers are ALL clearly visible instead of staring at backs!
   const anyBackFacing = (scene.actors || []).some((a) => Math.abs(Number(a.rotationY) || 0) > 2.0);
-  const isDiagonalShot = shotName === 'three_quarter_action' || shotName === 'side_two_shot';
-  let startPos = [centerX + angleOffX, preset.y, baseDist];
-  let endPos = [centerX + angleOffX * 0.85, preset.y - 0.06, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.42)];
+  const sideSign = centerX >= 0 ? -1 : 1;
+  let startPos = [centerX + angleOffX, preset.y, baseDist + 0.45];
+  let endPos = [centerX + angleOffX * 0.72, preset.y - 0.10, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.55)];
   const startLook = [centerX, preset.lookY, (minZ + maxZ) * 0.25];
-  const endLook = [centerX, preset.lookY + 0.03, (minZ + maxZ) * 0.25];
+  const endLook = [centerX, preset.lookY + 0.04, (minZ + maxZ) * 0.25];
 
-  if (anyBackFacing && isDiagonalShot) {
-    startPos = [centerX - 3.05, 2.02, -4.45];
-    endPos = [centerX - 2.65, 1.94, -4.05];
+  if (anyBackFacing && scene.setting === 'lake_shore') {
+    const diagX = centerX + sideSign * 2.95;
+    startPos = [diagX, 1.98, Math.max(2.6, Math.min(4.8, baseDist * 0.62))];
+    endPos = [diagX - sideSign * 0.75, 1.88, Math.max(2.2, Math.min(4.2, baseDist * 0.52))];
+  } else if (anyBackFacing && (shotName === 'three_quarter_action' || shotName === 'side_two_shot')) {
+    startPos = [centerX - 2.95, 1.98, -3.95];
+    endPos = [centerX - 2.25, 1.88, -3.35];
   } else if (motion === 'pull_out') {
-    startPos = [centerX + angleOffX * 0.85, preset.y - 0.06, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.35)];
-    endPos = [centerX + angleOffX, preset.y + 0.14, clamp(baseDist + 0.55, 3.2, 8.4)];
+    startPos = [centerX + angleOffX * 0.80, preset.y - 0.08, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.45)];
+    endPos = [centerX + angleOffX * 1.1, preset.y + 0.16, clamp(baseDist + 0.65, 3.4, 8.6)];
   } else if (motion === 'pan_left') {
-    startPos = [centerX + angleOffX + 0.30, preset.y, baseDist];
-    endPos = [centerX + angleOffX - 0.22, preset.y - 0.05, baseDist - 0.15];
+    startPos = [centerX + angleOffX + 0.65, preset.y, baseDist + 0.15];
+    endPos = [centerX + angleOffX - 0.65, preset.y - 0.06, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.20)];
   } else if (motion === 'pan_right') {
-    startPos = [centerX + angleOffX - 0.30, preset.y, baseDist];
-    endPos = [centerX + angleOffX + 0.22, preset.y - 0.05, baseDist - 0.15];
+    startPos = [centerX + angleOffX - 0.65, preset.y, baseDist + 0.15];
+    endPos = [centerX + angleOffX + 0.65, preset.y - 0.06, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.20)];
   } else if (motion === 'orbit_left' || motion === 'orbit_right' || motion === 'crane_up') {
-    endPos = [centerX + angleOffX, preset.y - 0.05, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.30)];
+    const dir = motion === 'orbit_right' ? -1 : 1;
+    startPos = [centerX + angleOffX + dir * 0.45, preset.y, baseDist + 0.25];
+    endPos = [centerX + angleOffX - dir * 0.45, preset.y - 0.08, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.45)];
   } else if (motion === 'static') {
-    // Keep scenes alive with subtle gentle push_in instead of frozen camera
-    endPos = [centerX + angleOffX, preset.y - 0.04, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.24)];
+    // Keep scenes alive with clear smooth dolly push_in instead of frozen camera
+    startPos = [centerX + angleOffX, preset.y + 0.04, baseDist + 0.35];
+    endPos = [centerX + angleOffX, preset.y - 0.06, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.45)];
   }
 
   return {
@@ -1012,27 +1073,33 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
   const installedGlbs = glbRegistry.listGlbAssets();
   const glbById = new Map(installedGlbs.map((g) => [String(g.id || '').toLowerCase(), g]));
 
-  // Tidy cast costumes & era accuracy (NEVER dress civilians/villagers in tunic_armor!)
+  // Tidy cast costumes, headwear, hair & era accuracy (NEVER dress civilians/villagers in tunic_armor or leave unknown IDs!)
   const isWarriorStory = /\b(knight|viking|warrior|soldier|gladiator|roman\s+army|spartan|battle|sword|armor|armour|şövalye|asker|savaş|gladyatör)\b/i.test(allText);
   const cast = bp.cast && typeof bp.cast === 'object' ? bp.cast : {};
   let civIdx = 0;
   for (const [cid, specRaw] of Object.entries(cast)) {
     const spec = specRaw && typeof specRaw === 'object' ? { ...specRaw } : {};
     const isSoldierName = /(knight|soldier|warrior|guard|viking|gladiator|spartan|asker|sovalye|şövalye)/i.test(cid);
-    if (isHistorical && (spec.outfit === 'robe_cape' || spec.outfit === 'hoodie' || /hoca|hodja|scholar|bilge|derviş/i.test(cid))) {
-      spec.outfit = 'scholar_robe';
-    } else if (spec.outfit === 'tunic_armor' && !isWarriorStory && !isSoldierName) {
-      spec.outfit = CIVILIAN_OUTFITS_POOL[civIdx % CIVILIAN_OUTFITS_POOL.length];
+    const origOutfit = String(spec.outfit || '').toLowerCase();
+    spec.outfit = normalizeOutfitId(spec.outfit, isHistorical, isWarriorStory, isSoldierName, cid, civIdx);
+    if ((origOutfit === 'tunic_armor' || spec.outfit !== origOutfit) && !isWarriorStory && !isSoldierName) {
       if (!spec.topColor || /^#(64748b|475569|334155)$/i.test(String(spec.topColor))) {
         spec.topColor = CIVILIAN_COLORS_POOL[civIdx % CIVILIAN_COLORS_POOL.length];
       }
       civIdx += 1;
     }
+    spec.headwear = normalizeHeadwearId(spec.headwear);
     if (spec.headwear === 'turban' && !spec.headwearColor) {
       spec.headwearColor = '#F8FAFC';
     }
     if (spec.headwear === 'headscarf' && (!spec.headwearColor || /^#f8fafc$|^#ffffff$/i.test(spec.headwearColor))) {
       spec.headwearColor = '#BE123C';
+    }
+    spec.hairStyle = normalizeHairStyle(spec.hairStyle, spec.outfit, spec.headwear, civIdx, spec.ageRole);
+    if (!spec.hairColor) {
+      spec.hairColor = String(spec.ageRole || '').toLowerCase() === 'elder'
+        ? '#E5E7EB'
+        : DEFAULT_HAIR_COLORS[civIdx % DEFAULT_HAIR_COLORS.length];
     }
     if (!spec.species || spec.species === 'human') {
       const sk = String(spec.skinColor || '').toUpperCase();
@@ -1136,11 +1203,12 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     const hasSeating = SEATING_SETTING_RE.test(String(s.setting || ''))
       || rawProps.some((p) => p && SEATING_PROP_RE.test(String(p.id || '')));
 
-    // Actors tidy + chairless sitting ban + intra-scene actionBeats & moveTo safety clamping
+    // Actors tidy + chairless sitting ban + expression normalization + intra-scene actionBeats & moveTo safety clamping
     let actors = (Array.isArray(s.actors) ? s.actors : []).slice(0, 4).map((a) => {
       const ca = { ...a };
       if (isHistorical && ca.pose === 'send_beacon') ca.pose = 'point_up';
       if (!hasSeating) ca.pose = sanitizeChairlessPose(ca.pose, isLake, sceneText);
+      ca.expression = normalizeExpressionId(ca.expression);
       if (CLEAR_HANDS_POSES.has(String(ca.pose || '').toLowerCase())) {
         ca.heldItem = 'none';
       }
@@ -1157,7 +1225,7 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
               ...b,
               startPct: clamp(Number(b.startPct != null ? b.startPct : bi * 0.42), 0, 0.92),
               pose: safePose,
-              expression: String(b.expression || ca.expression || 'curious').trim().toLowerCase(),
+              expression: normalizeExpressionId(b.expression || ca.expression || 'curious'),
               heldItem: CLEAR_HANDS_POSES.has(safePose) ? 'none' : rawHeld
             };
           })
@@ -1203,10 +1271,23 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     });
     s.props = props;
 
-    // Mathematical 9:16 portrait camera frustum solver
+    // Mathematical 9:16 portrait camera frustum solver (with consecutive shot variety!)
     s.camera = solvePortraitCamera(s);
     return s;
   });
+
+  // Consecutive shot & motion variety pass so adjacent scenes never look like a static repeat
+  const altShots = ['three_quarter_action', 'medium_two', 'side_two_shot', 'wide_group'];
+  const altMotions = ['push_in', 'orbit_left', 'pan_right', 'pull_out', 'orbit_right', 'pan_left'];
+  for (let i = 1; i < bp.scenes.length; i++) {
+    const prevCam = bp.scenes[i - 1].camera;
+    const curCam = bp.scenes[i].camera;
+    if (prevCam && curCam && curCam.shot === prevCam.shot && curCam.shot === 'wide_group' && curCam.motion === prevCam.motion) {
+      curCam.shot = altShots[i % (altShots.length - 1)];
+      curCam.motion = altMotions[i % altMotions.length];
+      bp.scenes[i].camera = solvePortraitCamera(bp.scenes[i]);
+    }
+  }
 
   return bp;
 }
@@ -2179,7 +2260,10 @@ async function renderDirected3DFilm({
     const ffExe = getFfmpegExe(ffmpegBin);
     const unlockedShots = shots.filter((s) => !lockedScenes.has(s.index));
     const inspectShots = unlockedShots.length ? unlockedShots : shots;
-    const useBatchedFreeVision = inspectShots.length > 2 && aiProviderRouter.hasAnyFreeProvider(localLlm);
+    const groqKeyCount = aiProviderRouter.resolveOrderedKeys('groq').length;
+    const qaBatchSize = groqKeyCount >= 2 ? 3 : 2;
+    const qaBatchDelayMs = groqKeyCount >= 3 ? 600 : (groqKeyCount === 2 ? 1800 : 4000);
+    const useBatchedFreeVision = inspectShots.length > qaBatchSize && aiProviderRouter.hasAnyFreeProvider(localLlm);
     let verdict;
     let qaModelLabel = '';
     const parseQaJson = async (rawRes, retryParts) => {
@@ -2202,9 +2286,9 @@ async function renderDirected3DFilm({
     try {
       if (useBatchedFreeVision) {
         const batchResults = [];
-        for (let bStart = 0; bStart < inspectShots.length; bStart += 2) {
-          if (bStart > 0) await new Promise((r) => setTimeout(r, 5000));
-          const batchShots = inspectShots.slice(bStart, bStart + 2);
+        for (let bStart = 0; bStart < inspectShots.length; bStart += qaBatchSize) {
+          if (bStart > 0) await new Promise((r) => setTimeout(r, qaBatchDelayMs));
+          const batchShots = inspectShots.slice(bStart, bStart + qaBatchSize);
           const batchLabel = batchShots.map((s) => `${s.index + 1}/${shots.length}`).join(' & ');
           telemetry.update({
             label: `Sahne ${batchLabel} yapay zekâ tarafından inceleniyor`,
@@ -2564,9 +2648,73 @@ async function renderDirected3DFilm({
       }
 
       if (vr < rounds) {
-        telemetry.event(`❌ Final Video Direktörü (${friendly} [${modeTag}]) sorun buldu (${vScore}/10${vSummary ? `: ${vSummary}` : ''}) → düzeltilip MP4 yenileniyor...`, 'warn');
+        telemetry.event(`❌ Final Video Direktörü (${friendly} [${modeTag}]) sorun buldu (${vScore}/10${vSummary ? `: ${vSummary}` : ''}) → görsel senaryo düzenlenip MP4 yenileniyor...`, 'warn');
         const repaired = applyDirectorCorrections(blueprint, { scenes: vScenes }, { minQaScore, timedScenes: shots, topic, nicheId, hostAccount, lang: effLang });
         blueprint = repaired.blueprint;
+
+        // Real Stage B visual-screenplay self-repair loop for failing scenes!
+        const faultyFeedback = vScenes
+          .filter((vs) => vs && (Number(vs.score) || 0) < minQaScore && Number.isFinite(Number(vs.sceneIndex)))
+          .map((vs) => {
+            const idx = Number(vs.sceneIndex);
+            const curBp = (blueprint.scenes || []).find((sc) => Number(sc.sceneIndex) === idx) || null;
+            return {
+              sceneIndex: idx,
+              narration: (shots[idx] && shots[idx].text) || '',
+              currentScene: (shots[idx] && shots[idx].visualScreenplay) || curBp,
+              score: Number(vs.score) || 0,
+              defects: Array.isArray(vs.defects) ? vs.defects : [],
+              motionNotes: String(vObj.motion_notes || '')
+            };
+          });
+        if (!faultyFeedback.length && shots.length > 0) {
+          const fallbackIdx = [0, Math.max(0, shots.length - 1)];
+          for (const idx of [...new Set(fallbackIdx)]) {
+            const curBp = (blueprint.scenes || []).find((sc) => Number(sc.sceneIndex) === idx) || null;
+            faultyFeedback.push({
+              sceneIndex: idx,
+              narration: (shots[idx] && shots[idx].text) || '',
+              currentScene: (shots[idx] && shots[idx].visualScreenplay) || curBp,
+              score: vScore,
+              defects: vSummary ? [vSummary] : ['Hareket, kamera açısı ve oyunculuk kalitesini güçlendir.'],
+              motionNotes: String(vObj.motion_notes || '')
+            });
+          }
+        }
+        if (faultyFeedback.length > 0 && typeof screenplayPlanner.repairFaultyScenesInScreenplay === 'function') {
+          try {
+            const spFix = await screenplayPlanner.repairFaultyScenesInScreenplay({
+              topic,
+              era: blueprint.era,
+              isHistorical: Boolean(blueprint.isHistorical),
+              cast: blueprint.cast || {},
+              scenes: shots.map((s) => ({ narration: s.text, text: s.text })),
+              failedFeedback: faultyFeedback.slice(0, 4),
+              lang: effLang,
+              localLlm
+            });
+            if (spFix && spFix.ok && Array.isArray(spFix.repairedScenes) && spFix.repairedScenes.length > 0) {
+              const patchedIds = [];
+              for (const rep of spFix.repairedScenes) {
+                const ri = Number(rep.sceneIndex);
+                if (!Number.isFinite(ri) || !shots[ri]) continue;
+                shots[ri].visualScreenplay = rep;
+                const bpIdx = (blueprint.scenes || []).findIndex((sc) => Number(sc.sceneIndex) === ri);
+                if (bpIdx >= 0) {
+                  blueprint.scenes[bpIdx] = { ...blueprint.scenes[bpIdx], ...rep, sceneIndex: ri };
+                } else {
+                  blueprint.scenes.push({ ...rep, sceneIndex: ri });
+                }
+                patchedIds.push(ri + 1);
+              }
+              if (patchedIds.length > 0) {
+                blueprint = tidyAndSolveBlueprint(blueprint, { timedScenes: shots, topic, nicheId, hostAccount, lang: effLang });
+                telemetry.event(`✍️ Final Video Direktörü hatalı sahnelerin (Sahne ${patchedIds.join(', ')}) görsel senaryosunu baştan düzenledi (${telemetry.formatFriendlyModelName(spFix.source)}) → MP4 yenileniyor...`, 'info');
+              }
+            }
+          } catch {}
+        }
+
         fs.writeFileSync(path.join(projectDir, 'blueprint.json'), JSON.stringify(blueprint, null, 2), 'utf8');
         await encodeFinalMp4AndScore(` (Onarım ${vr + 1})`);
       } else {
@@ -2632,6 +2780,9 @@ module.exports = {
   VALID_WORLD_IDS,
   VALID_SET_DRESSING_IDS,
   normalizeSettingId,
+  normalizeOutfitId,
+  normalizeHeadwearId,
+  normalizeExpressionId,
   resolveNicheVisualStyle,
   inferWeatherFromText,
   resolveCastKey,

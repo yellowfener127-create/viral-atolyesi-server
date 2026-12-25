@@ -364,6 +364,22 @@ export const LakeShoreBackdrop3D = ({
         );
       }) : null}
 
+      {/* Distant blue-tinted mountain ridge silhouettes for atmospheric depth */}
+      {[[-10.5, 2.2, -24.5, 5.8, 4.6], [-3.2, 2.9, -25.8, 7.2, 5.8], [4.5, 2.4, -24.8, 6.2, 5.0], [11.2, 2.6, -25.5, 5.9, 5.2]].map(([mx, my, mz, mw, mh], mi) => (
+        <mesh key={`mt-${mi}`} position={[mx, my, mz]} scale={[1.35, 1.0, 0.45]}>
+          <coneGeometry args={[mw * 0.75, mh, 6]} />
+          <meshStandardMaterial color={isGolden ? '#92400E' : (mood === 'night' ? '#1E293B' : '#64748B')} roughness={0.96} transparent opacity={isGolden ? 0.52 : 0.42} />
+        </mesh>
+      ))}
+
+      {/* Subtle golden sun reflection shimmer path across the lake */}
+      {[0, 1, 2, 3, 4].map((gi) => (
+        <mesh key={`sr-${gi}`} position={[(isGolden ? -1.1 : 0.85) + Math.sin(localTime * 1.1 + gi) * 0.14, -0.012, -2.5 - gi * 1.9]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[1.65 - gi * 0.16, 0.22]} />
+          <meshBasicMaterial color={isGolden ? '#FDE68A' : '#FEF9C3'} transparent opacity={isGolden ? 0.34 - gi * 0.04 : 0.20 - gi * 0.025} depthWrite={false} />
+        </mesh>
+      ))}
+
       {/* Distant far bank shoreline strip so Anatolian cottages visibly sit on land */}
       <mesh position={[0, 0.04, -13.6]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[38, 6.2]} />
@@ -385,6 +401,18 @@ export const LakeShoreBackdrop3D = ({
       <TreeCluster3D position={[-0.75, 0.04, -12.6]} scale={0.74} variant="broadleaf" />
       <TreeCluster3D position={[3.75, 0.04, -11.6]} scale={0.86} variant="cypress" />
 
+      {/* Rustic wooden dock pilings & shoreline fence posts on outer edges */}
+      {[[-2.95, -0.78, 0.56], [-2.95, -1.55, 0.48], [2.98, -0.82, 0.54], [3.55, -0.42, 0.62]].map(([px, pz, ph], pi) => (
+        <mesh key={`dk-${pi}`} position={[px, ph / 2 - 0.04, pz]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.065, 0.075, ph, 8]} />
+          <meshStandardMaterial color="#78350F" roughness={0.88} />
+        </mesh>
+      ))}
+      <mesh position={[-2.95, 0.06, -1.16]} castShadow receiveShadow>
+        <boxGeometry args={[0.52, 0.06, 1.05]} />
+        <meshStandardMaterial color="#92400E" roughness={0.85} />
+      </mesh>
+
       {/* Shore smooth pebbles & swaying reeds right along water boundary z ≈ -0.82 */}
       {[[-2.55, -0.68, 0.24], [-1.95, -0.86, 0.16], [2.25, -0.76, 0.26], [2.75, -0.58, 0.18]].map(([sx, sz, sr], i) => (
         <mesh key={`st-${i}`} position={[sx, sr * 0.34, sz]} scale={[1.3, 0.6, 1.0]} castShadow receiveShadow>
@@ -396,6 +424,18 @@ export const LakeShoreBackdrop3D = ({
         <group key={`rd-${i}`} position={[rx, 0, rz]} rotation={[0, 0, Math.sin(localTime * 1.4 + i) * 0.05]}>
           <mesh position={[0, 0.52, 0]}><cylinderGeometry args={[0.02, 0.028, 1.04, 6]} /><meshStandardMaterial color="#4D7C0F" roughness={0.86} /></mesh>
           <mesh position={[0, 0.98, 0]}><capsuleGeometry args={[0.04, 0.15, 4, 8]} /><meshStandardMaterial color="#713F12" roughness={0.92} /></mesh>
+        </group>
+      ))}
+
+      {/* Foreground grass tufts & wildflowers (outer edges only — never occlude actors!) */}
+      {[
+        [-2.25, 1.55, '#FACC15'], [-1.72, 2.25, '#FB7185'], [-2.55, 2.65, '#FFFFFF'],
+        [2.15, 1.62, '#F472B6'], [1.85, 2.38, '#FACC15'], [2.55, 2.15, '#FFFFFF']
+      ].map(([fx, fz, fc], fi) => (
+        <group key={`fg-${fi}`} position={[fx, 0, fz]}>
+          <mesh position={[-0.06, 0.10, 0]} rotation={[0, 0, 0.25]}><coneGeometry args={[0.035, 0.22, 5]} /><meshStandardMaterial color="#4D7C0F" roughness={0.85} /></mesh>
+          <mesh position={[0.05, 0.12, 0.03]} rotation={[0, 0, -0.22]}><coneGeometry args={[0.035, 0.26, 5]} /><meshStandardMaterial color="#65A30D" roughness={0.85} /></mesh>
+          <mesh position={[0, 0.22, 0]}><sphereGeometry args={[0.042, 8, 8]} /><meshStandardMaterial color={fc} roughness={0.5} /></mesh>
         </group>
       ))}
 
