@@ -1035,6 +1035,7 @@ async function produceRecipe(opts, config, deps) {
             apiKeys: Array.isArray(opts.geminiKeys) ? opts.geminiKeys : [],
             directorApiKey: (opts && opts.directorGeminiKey) || '',
             directorApiKeys: Array.isArray(opts && opts.directorGeminiKeys) ? opts.directorGeminiKeys : [],
+            narrationPath: narration,
             ffmpegBin
           });
           if (fs.existsSync(joined)) {
@@ -1078,6 +1079,7 @@ async function produceRecipe(opts, config, deps) {
             apiKeys: Array.isArray(opts.geminiKeys) ? opts.geminiKeys : [],
             directorApiKey: (opts && opts.directorGeminiKey) || '',
             directorApiKeys: Array.isArray(opts && opts.directorGeminiKeys) ? opts.directorGeminiKeys : [],
+            narrationPath: narration,
             ffmpegBin
           });
           if (fs.existsSync(joined)) {
@@ -1123,6 +1125,7 @@ async function produceRecipe(opts, config, deps) {
             apiKeys: Array.isArray(opts.geminiKeys) ? opts.geminiKeys : [],
             directorApiKey: (opts && opts.directorGeminiKey) || '',
             directorApiKeys: Array.isArray(opts && opts.directorGeminiKeys) ? opts.directorGeminiKeys : [],
+            narrationPath: narration,
             ffmpegBin
           });
           if (fs.existsSync(joined)) {

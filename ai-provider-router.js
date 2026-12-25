@@ -39,7 +39,15 @@ const PROVIDER_CATALOG = Object.freeze({
     visionModels: Object.freeze([
       'google/gemma-4-31b-it:free',
       'google/gemma-4-26b-a4b-it:free',
-      'nvidia/nemotron-3.5-super-vl:free'
+      'nvidia/nemotron-3.5-super-vl:free',
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
+    ]),
+    // Live-verified OpenRouter :free video models (audio+video Omni FIRST, then video-only)
+    videoModels: Object.freeze([
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+      'nvidia/nemotron-3.5-super-vl:free',
+      'google/gemma-4-31b-it:free',
+      'google/gemma-4-26b-a4b-it:free'
     ]),
     maxImagesPerCall: 4,
     extraHeaders: Object.freeze({
@@ -256,6 +264,14 @@ function hasVisionContent(parts, images) {
   return false;
 }
 
+function hasVideoContent(parts) {
+  if (!Array.isArray(parts)) return false;
+  return parts.some((p) => p && (
+    (p.videoData && p.videoData.data) ||
+    (p.video_url && p.video_url.url)
+  ));
+}
+
 function partsToOpenAiContent({ parts, prompt, images }) {
   const blocks = [];
   if (Array.isArray(parts) && parts.length > 0) {
@@ -263,6 +279,14 @@ function partsToOpenAiContent({ parts, prompt, images }) {
       if (!p) continue;
       if (typeof p.text === 'string' && p.text.length > 0) {
         blocks.push({ type: 'text', text: p.text });
+      } else if (p.videoData && p.videoData.data) {
+        const mime = p.videoData.mimeType || 'video/mp4';
+        blocks.push({
+          type: 'video_url',
+          video_url: { url: `data:${mime};base64,${p.videoData.data}` }
+        });
+      } else if (p.video_url && p.video_url.url) {
+        blocks.push({ type: 'video_url', video_url: { url: p.video_url.url } });
       } else if (p.inlineData && p.inlineData.data) {
         const mime = p.inlineData.mimeType || 'image/jpeg';
         blocks.push({
@@ -288,11 +312,11 @@ function partsToOpenAiContent({ parts, prompt, images }) {
       }
     }
   }
-  const hasImg = blocks.some((b) => b.type === 'image_url');
-  if (!hasImg && blocks.length === 1 && blocks[0].type === 'text') {
+  const hasMedia = blocks.some((b) => b.type === 'image_url' || b.type === 'video_url');
+  if (!hasMedia && blocks.length === 1 && blocks[0].type === 'text') {
     return blocks[0].text;
   }
-  if (!hasImg) {
+  if (!hasMedia) {
     return blocks.map((b) => b.text).join('\n\n');
   }
   return blocks;
@@ -413,6 +437,422 @@ function resolveFfmpegBin(ffmpegBin) {
     if (ffStatic && fs.existsSync(ffStatic)) return ffStatic;
   } catch {}
   return ffmpegBin || 'ffmpeg';
+}
+
+function stitchThreePanelFilmstrip(framePaths = [], outPath, ffmpegBin = 'ffmpeg') {
+  const valid = (Array.isArray(framePaths) ? framePaths : []).filter((p) => p && fs.existsSync(p)).slice(0, 3);
+  if (!valid.length) return null;
+  if (valid.length === 1) {
+    const single = prepareVisionStillJpeg(valid[0], ffmpegBin, 540);
+    return single ? { ...single, panelCount: 1, path: outPath || '' } : null;
+  }
+  const ff = resolveFfmpegBin(ffmpegBin);
+  const targetOut = outPath || path.join(os.tmpdir(), `va_strip_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`);
+  const shouldCleanup = !outPath;
+  try {
+    fs.mkdirSync(path.dirname(targetOut), { recursive: true });
+    const inputs = [];
+    const filterParts = [];
+    valid.forEach((p, idx) => {
+      inputs.push('-i', p);
+      const padRight = idx < valid.length - 1 ? 4 : 0;
+      filterParts.push(`[${idx}:v]scale=360:640:force_original_aspect_ratio=increase,crop=360:640,setsar=1${padRight ? `,pad=iw+${padRight}:ih:0:0:color=0x111827` : ''}[v${idx}]`);
+    });
+    const labels = valid.map((_, idx) => `[v${idx}]`).join('');
+    const filter = `${filterParts.join(';')};${labels}hstack=inputs=${valid.length}[out]`;
+    const res = cp.spawnSync(ff, [
+      '-y', ...inputs,
+      '-filter_complex', filter,
+      '-map', '[out]',
+      '-frames:v', '1',
+      '-q:v', '5',
+      targetOut
+    ], { stdio: 'ignore', windowsHide: true, timeout: 25000 });
+    if (res.status === 0 && fs.existsSync(targetOut)) {
+      const buf = fs.readFileSync(targetOut);
+      if (buf.length > 300) {
+        return { mimeType: 'image/jpeg', data: buf.toString('base64'), bytes: buf.length, panelCount: valid.length, path: shouldCleanup ? '' : targetOut };
+      }
+    }
+  } catch {
+    // fallback below
+  } finally {
+    if (shouldCleanup) {
+      try { if (fs.existsSync(targetOut)) fs.unlinkSync(targetOut); } catch {}
+    }
+  }
+  const fb = prepareVisionStillJpeg(valid[Math.floor(valid.length / 2)] || valid[0], ffmpegBin, 540);
+  return fb ? { ...fb, panelCount: 1, path: '' } : null;
+}
+
+function prepareVideoProxyMp4({
+  videoPath,
+  audioPath = '',
+  outPath = '',
+  ffmpegBin = 'ffmpeg',
+  fps = 4,
+  width = 360,
+  maxBytes = 4 * 1024 * 1024
+} = {}) {
+  if (!videoPath || !fs.existsSync(videoPath)) {
+    throw new Error(`Proxy MP4 için kaynak video bulunamadı: ${videoPath}`);
+  }
+  const ff = resolveFfmpegBin(ffmpegBin);
+  const targetOut = outPath || path.join(os.tmpdir(), `va_proxy_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.mp4`);
+  fs.mkdirSync(path.dirname(targetOut), { recursive: true });
+  const hasAudio = Boolean(audioPath && fs.existsSync(audioPath));
+
+  const encodeAttempt = (w, r, crf, aBr) => {
+    const args = ['-y', '-i', videoPath];
+    if (hasAudio) {
+      args.push('-i', audioPath);
+    }
+    args.push('-vf', `scale=${w}:-2`, '-r', String(r));
+    if (hasAudio) {
+      args.push('-map', '0:v:0', '-map', '1:a:0', '-c:a', 'aac', '-ac', '1', '-b:a', aBr, '-shortest');
+    } else {
+      args.push('-an');
+    }
+    args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', targetOut);
+    return cp.spawnSync(ff, args, { stdio: 'pipe', windowsHide: true, timeout: 120000 });
+  };
+
+  let res = encodeAttempt(width, fps, 28, '48k');
+  if (res.status !== 0 || !fs.existsSync(targetOut)) {
+    const errTxt = String((res && res.stderr) || '').slice(-300);
+    throw new Error(`Proxy MP4 kodlanamadı: ${errTxt}`);
+  }
+  let buf = fs.readFileSync(targetOut);
+  if (buf.length > maxBytes) {
+    res = encodeAttempt(288, 2.5, 32, '32k');
+    if (res.status === 0 && fs.existsSync(targetOut)) {
+      buf = fs.readFileSync(targetOut);
+    }
+  }
+  return {
+    path: targetOut,
+    mimeType: 'video/mp4',
+    data: buf.toString('base64'),
+    bytes: buf.length,
+    hasAudio
+  };
+}
+
+function extractTwoSecondContactSheets({
+  videoPath,
+  workDir = '',
+  ffmpegBin = 'ffmpeg',
+  intervalSec = 2,
+  maxSheets = 3
+} = {}) {
+  if (!videoPath || !fs.existsSync(videoPath)) {
+    throw new Error(`2 saniyelik kare çıkarma için video bulunamadı: ${videoPath}`);
+  }
+  const ff = resolveFfmpegBin(ffmpegBin);
+  const safeInterval = Math.max(1, Number(intervalSec) || 2);
+  const safeMaxSheets = Math.max(1, Math.min(3, Number(maxSheets) || 3));
+  const baseDir = workDir || path.join(os.tmpdir(), `va_2s_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+  const framesDir = path.join(baseDir, 'frames_2s');
+  fs.rmSync(framesDir, { recursive: true, force: true });
+  fs.mkdirSync(framesDir, { recursive: true });
+
+  const ex = cp.spawnSync(ff, [
+    '-y', '-i', videoPath,
+    '-vf', `fps=1/${safeInterval},scale=270:480:force_original_aspect_ratio=increase,crop=270:480`,
+    '-q:v', '5',
+    path.join(framesDir, 'f_%03d.jpg')
+  ], { stdio: 'pipe', windowsHide: true, timeout: 90000 });
+  if (ex.status !== 0) {
+    throw new Error(`2s kareler çıkarılamadı: ${String(ex.stderr || '').slice(-240)}`);
+  }
+
+  let files = fs.readdirSync(framesDir).filter((f) => f.endsWith('.jpg')).sort();
+  if (!files.length) {
+    // Fallback for very short videos (< intervalSec)
+    cp.spawnSync(ff, [
+      '-y', '-i', videoPath,
+      '-vf', 'scale=270:480:force_original_aspect_ratio=increase,crop=270:480',
+      '-frames:v', '1',
+      '-q:v', '5',
+      path.join(framesDir, 'f_001.jpg')
+    ], { stdio: 'ignore', windowsHide: true, timeout: 30000 });
+    files = fs.readdirSync(framesDir).filter((f) => f.endsWith('.jpg')).sort();
+  }
+  if (!files.length) {
+    throw new Error('Videodan hiçbir 2s kare çıkarılamadı.');
+  }
+
+  const totalFrames = files.length;
+  const maxPerSheet = totalFrames <= safeMaxSheets * 8 ? 8 : 12;
+  const targetChunk = Math.min(maxPerSheet, Math.max(1, Math.ceil(totalFrames / safeMaxSheets)));
+  const sheets = [];
+
+  for (let start = 0, si = 0; start < totalFrames && si < safeMaxSheets; start += targetChunk, si++) {
+    const slice = files.slice(start, start + targetChunk);
+    const cols = slice.length <= 2 ? slice.length : (slice.length <= 4 ? 2 : 4);
+    const rows = Math.max(1, Math.ceil(slice.length / cols));
+    const chunkDir = path.join(baseDir, `chunk_${si}`);
+    fs.rmSync(chunkDir, { recursive: true, force: true });
+    fs.mkdirSync(chunkDir, { recursive: true });
+    slice.forEach((fn, idx) => {
+      fs.copyFileSync(path.join(framesDir, fn), path.join(chunkDir, `c_${String(idx + 1).padStart(3, '0')}.jpg`));
+    });
+    const sheetPath = path.join(baseDir, `sheet_${si}.jpg`);
+    const tileRes = cp.spawnSync(ff, [
+      '-y',
+      '-framerate', '1',
+      '-i', path.join(chunkDir, 'c_%03d.jpg'),
+      '-vf', `tile=${cols}x${rows}:padding=4:margin=4:color=0x0f172a`,
+      '-frames:v', '1',
+      '-q:v', '6',
+      sheetPath
+    ], { stdio: 'pipe', windowsHide: true, timeout: 30000 });
+    if (tileRes.status === 0 && fs.existsSync(sheetPath)) {
+      const buf = fs.readFileSync(sheetPath);
+      if (buf.length > 200) {
+        sheets.push({
+          mimeType: 'image/jpeg',
+          data: buf.toString('base64'),
+          bytes: buf.length,
+          path: sheetPath,
+          startSec: start * safeInterval,
+          endSec: (start + slice.length - 1) * safeInterval,
+          frameCount: slice.length,
+          cols,
+          rows
+        });
+      }
+    }
+  }
+
+  return { sheets, totalFrames, intervalSec: safeInterval };
+}
+
+async function callAiVideoWatch({
+  videoPath,
+  audioPath = '',
+  prompt = '',
+  workDir = '',
+  jsonMode = true,
+  maxOutputTokens = 2000,
+  temperature = 0.15,
+  ffmpegBin = 'ffmpeg',
+  localLlm = null,
+  maxNativeWaves = 4,
+  waveDelaysMs = [15000, 30000, 45000, 60000],
+  nativeTimeoutMs = 120000,
+  onStatus = null,
+  fetchImpl = fetch
+} = {}) {
+  const safeWork = workDir || path.join(os.tmpdir(), `va_vidwatch_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+  fs.mkdirSync(safeWork, { recursive: true });
+  const errors = [];
+
+  // Phase 1: Native Video+Audio Watch via OpenRouter :free (patient cooldown waves!)
+  const openrouterSpec = PROVIDER_CATALOG.openrouter;
+  const openrouterKeys = resolveOrderedKeys('openrouter');
+  const videoModels = (openrouterSpec.videoModels || []).filter((m) => !MODEL_DEAD.has(`openrouter:${m}`));
+
+  if (openrouterKeys.length > 0 && videoModels.length > 0) {
+    let proxy = null;
+    try {
+      const proxyPath = path.join(safeWork, 'proxy_watch.mp4');
+      proxy = prepareVideoProxyMp4({ videoPath, audioPath, outPath: proxyPath, ffmpegBin });
+    } catch (pxErr) {
+      errors.push(`proxy_mp4: ${String((pxErr && pxErr.message) || pxErr).slice(0, 160)}`);
+    }
+
+    if (proxy && proxy.data) {
+      const nativeContent = [
+        { type: 'text', text: String(prompt || 'Watch this entire video carefully and audit it in strict JSON.') },
+        { type: 'video_url', video_url: { url: `data:${proxy.mimeType};base64,${proxy.data}` } }
+      ];
+      const waves = Math.max(1, Number(maxNativeWaves) || 4);
+      for (let wave = 1; wave <= waves; wave++) {
+        const waveKeys = resolveOrderedKeys('openrouter');
+        const waveModels = (openrouterSpec.videoModels || []).filter((m) => !MODEL_DEAD.has(`openrouter:${m}`));
+        if (!waveKeys.length || !waveModels.length) break;
+
+        for (let ki = 0; ki < waveKeys.length; ki++) {
+          const key = waveKeys[ki];
+          const keyTag = `...${key.slice(-4)}`;
+          let keyBlocked = false;
+
+          for (let mi = 0; mi < waveModels.length && !keyBlocked; mi++) {
+            const model = waveModels[mi];
+            if (typeof onStatus === 'function') {
+              onStatus({
+                phase: 'trying_native',
+                wave,
+                maxWaves: waves,
+                model,
+                keyTag,
+                hasAudio: proxy.hasAudio
+              });
+            }
+            try {
+              let useJson = jsonMode;
+              let attempt = await callSingleEndpoint({
+                endpoint: openrouterSpec.endpoint,
+                apiKey: key,
+                model,
+                content: nativeContent,
+                jsonMode: useJson,
+                maxOutputTokens,
+                temperature,
+                timeoutMs: nativeTimeoutMs,
+                extraHeaders: openrouterSpec.extraHeaders,
+                fetchImpl
+              });
+              if (!attempt.res.ok && attempt.res.status === 400 && /reasoning_effort/i.test(attempt.rawText)) {
+                attempt = await callSingleEndpoint({
+                  endpoint: openrouterSpec.endpoint,
+                  apiKey: key,
+                  model,
+                  content: nativeContent,
+                  jsonMode: useJson,
+                  reasoningEffort: null,
+                  maxOutputTokens,
+                  temperature,
+                  timeoutMs: nativeTimeoutMs,
+                  extraHeaders: openrouterSpec.extraHeaders,
+                  fetchImpl
+                });
+              }
+              if (!attempt.res.ok && attempt.res.status === 400 && useJson && /response_format|json_object|json mode|unsupported/i.test(attempt.rawText)) {
+                useJson = false;
+                attempt = await callSingleEndpoint({
+                  endpoint: openrouterSpec.endpoint,
+                  apiKey: key,
+                  model,
+                  content: nativeContent,
+                  jsonMode: false,
+                  reasoningEffort: null,
+                  maxOutputTokens,
+                  temperature,
+                  timeoutMs: nativeTimeoutMs,
+                  extraHeaders: openrouterSpec.extraHeaders,
+                  fetchImpl
+                });
+              }
+
+              if (!attempt.res.ok) {
+                const snippet = attempt.rawText.replace(/\s+/g, ' ').slice(0, 180);
+                const msg = `openrouter/${model} [${keyTag}] HTTP ${attempt.res.status}: ${snippet}`;
+                errors.push(msg);
+                console.warn(`[video-watch] ${msg}`);
+                if (attempt.res.status === 401 || attempt.res.status === 402 || attempt.res.status === 403) {
+                  markProviderKeyInvalid('openrouter', key);
+                  keyBlocked = true;
+                  break;
+                }
+                if (attempt.res.status === 404) {
+                  MODEL_DEAD.add(`openrouter:${model}`);
+                  markProviderModelCooldown('openrouter', model, MODEL_404_COOLDOWN_MS);
+                }
+                continue;
+              }
+
+              const data = JSON.parse(attempt.rawText);
+              const rawOut = extractMessageText(data);
+              const cleanOut = stripThinkAndFences(rawOut);
+              if (!cleanOut.trim()) {
+                errors.push(`openrouter/${model} [${keyTag}] boş yanıt döndürdü`);
+                continue;
+              }
+              MODEL_COOLDOWN_UNTIL.delete(`openrouter:${model}`);
+              return {
+                ok: true,
+                mode: (proxy.hasAudio && /omni/i.test(model)) ? 'native_video_audio' : 'native_video',
+                provider: 'openrouter',
+                model,
+                text: cleanOut,
+                rawText: rawOut,
+                wavesUsed: wave,
+                hasAudio: proxy.hasAudio,
+                proxyBytes: proxy.bytes
+              };
+            } catch (err) {
+              const msg = `openrouter/${model} [${keyTag}]: ${String((err && err.message) || err).slice(0, 160)}`;
+              errors.push(msg);
+              console.warn(`[video-watch] ${msg}`);
+            }
+          }
+        }
+
+        if (wave < waves) {
+          const delayMs = Number(Array.isArray(waveDelaysMs) ? (waveDelaysMs[wave - 1] != null ? waveDelaysMs[wave - 1] : 30000) : 30000);
+          const lastError = errors[errors.length - 1] || 'HTTP 429/meşgul';
+          if (typeof onStatus === 'function') {
+            onStatus({
+              phase: 'cooldown',
+              wave,
+              maxWaves: waves,
+              delaySec: Math.max(0, Math.round(delayMs / 1000)),
+              lastError
+            });
+          }
+          if (delayMs > 0) {
+            await new Promise((r) => setTimeout(r, delayMs));
+          }
+        }
+      }
+    }
+  } else {
+    errors.push('OpenRouter video izleme anahtarı veya modeli yok');
+  }
+
+  // Phase 2: Last resort ONLY after ALL native video waves fail -> 2-second frame contact sheets -> Groq Qwen 3.8!
+  if (typeof onStatus === 'function') {
+    onStatus({
+      phase: 'fallback_2s',
+      message: 'Video+Ses izleyiciler tüm denemelerde meşgul kaldı — son çare olarak her 2 saniyeden 1 kare alınıp Qwen 3.8\'e izletiliyor...'
+    });
+  }
+  const sheetPack = extractTwoSecondContactSheets({
+    videoPath,
+    workDir: safeWork,
+    ffmpegBin,
+    intervalSec: 2,
+    maxSheets: 3
+  });
+  const sheetLegend = sheetPack.sheets.map((s, idx) =>
+    `Sheet ${idx + 1}: ${s.frameCount} chronological frames (${s.cols}x${s.rows} grid, left-to-right, top-to-bottom) covering ${s.startSec}s–${s.endSec}s (1 frame every ${sheetPack.intervalSec}s).`
+  ).join('\n');
+  const fallbackParts = [
+    {
+      text: [
+        `CHRONOLOGICAL 2-SECOND VIDEO CONTACT SHEETS (${sheetPack.totalFrames} frames total, 1 frame every ${sheetPack.intervalSec} seconds):`,
+        sheetLegend,
+        '',
+        String(prompt || 'Inspect all frames chronologically and audit the entire video in strict JSON.')
+      ].join('\n')
+    }
+  ];
+  for (const s of sheetPack.sheets) {
+    fallbackParts.push({ inlineData: { mimeType: s.mimeType, data: s.data } });
+  }
+  const fbRes = await callAiProvider({
+    parts: fallbackParts,
+    jsonMode,
+    maxOutputTokens: Math.min(maxOutputTokens, 1600),
+    temperature,
+    timeoutMs: 90000,
+    localLlm,
+    providerOrder: ['groq', 'openrouter', 'local'],
+    fetchImpl
+  });
+  return {
+    ok: true,
+    mode: 'fallback_2s_frames',
+    provider: fbRes.provider,
+    model: fbRes.model,
+    text: fbRes.text,
+    rawText: fbRes.rawText,
+    totalFrames: sheetPack.totalFrames,
+    intervalSec: sheetPack.intervalSec,
+    nativeErrors: errors.slice(-6)
+  };
 }
 
 function prepareVisionStillJpeg(filePath, ffmpegBin, width = 540) {
@@ -959,12 +1399,17 @@ module.exports = {
   registerProviderKeys,
   resolveOrderedKeys,
   hasAnyFreeProvider,
+  hasVideoContent,
   getConfiguredProvidersSummary,
   partsToOpenAiContent,
   stripThinkAndFences,
   unwrapJsonObject,
   extractJsonClean,
   prepareVisionStillJpeg,
+  stitchThreePanelFilmstrip,
+  prepareVideoProxyMp4,
+  extractTwoSecondContactSheets,
+  callAiVideoWatch,
   callAiProvider,
   callAiJson,
   callAiVisionBatched,

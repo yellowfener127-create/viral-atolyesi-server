@@ -6309,7 +6309,11 @@ function paintReelCard(id, scenes, empty) {
     return;
   }
   const words = scenes.reduce((sum, scene) => sum + String(scene.narration || "").trim().split(/\s+/).filter(Boolean).length, 0);
-  view.textContent = scenes.map((scene, index) => (index + 1) + ". " + scene.narration).join("\n\n") + "\n\nKelime: " + words;
+  view.textContent = scenes.map((scene, index) => {
+    const line = (index + 1) + ". " + scene.narration;
+    const vp = String(scene.image_prompt || scene.visual_prompt || "").trim();
+    return vp ? (line + "\n   🎬 3D Görsel Plan: " + vp) : line;
+  }).join("\n\n") + "\n\nKelime: " + words;
 }
 
 function paintReelScript() {
@@ -7674,11 +7678,42 @@ const THERAPY_DAILY_FACTS = [
 ];
 
 const STORY_3D_DIRECTOR_HINT = [
-  "3D STORYTELLING VISUAL MICRO-DESCRIPTION FORMAT (CRITICAL FOR AUTOMATIC 3D SCENE BUILDING):",
-  "- In image_prompts[], describe every beat in crisp visual shorthand: \"[LOCATION] | [WHO + PHYSICAL ACTION + GROUNDED OBJECTS]\".",
-  "- Examples: \"dining_room_3d | Dad places black briefcase onto oak dining table while mom watches from doorway\", \"village_path_exterior_3d | Traveler dismounts brown horse beside stone cottage\", \"cottage_fireplace_3d | Elder aunt stirs steaming stew pot beside crackling fireplace\".",
-  "- Any new concrete prop you name clearly in 2-4 words (e.g. wooden chest, village campfire, piano, stone well, bicycle, sailboat) will be auto-sculpted in 3D on the fly and placed firmly on the floor/table!"
+  "STRICT VOICEOVER vs. 3D VISUAL SCREENPLAY SEPARATION (CRITICAL!):",
+  "- SPOKEN NARRATION (scenes_en[] / scenes_tr[]): Write like a captivating human storyteller (Zack D. Films / Pixar / Veritasium energy). Natural hook, clear cause-and-effect, curiosity tension, crisp payoff.",
+  "- NEVER leak stage directions or room labels into spoken narration! FORBIDDEN starters in scenes_en/scenes_tr: 'In the living room...', 'On the balcony...', 'At the kitchen table...', 'Inside the brain animation...', 'In this scene...', 'Camera zooms...'. Keep narration 100% pure spoken story!",
+  "- WORLD CONTINUITY: Stay inside 1 to 2 coherent connected locations across the video instead of randomly teleporting every single sentence.",
+  "",
+  "RICH 3D VISUAL SCREENPLAY FORMAT FOR image_prompts[] (35 to 65 words EACH — NEVER a 10-word fragment!):",
+  "- Format EVERY item in image_prompts[] EXACTLY like this:",
+  "  SETTING: <valid 3D world ID> | WEATHER/LIGHT: <sunny|golden_sunset|rain|storm|snow|fog|night_lantern> | BACKGROUND: <2-3 vivid background details> | ACTION BEATS: (Start) <character + opening pose/look> -> (Mid) <physical action with grounded/held prop> -> (End) <reaction/expression> | CAMERA: <wide_group|medium_two|closeup_hero|heroic_low + push_in|pull_out|pan_left|pan_right|orbit_left|orbit_right|crane_up>",
+  "- VALID 3D WORLD IDs (USE ONLY THESE EXACT IDs!): lake_shore, village_path_exterior_3d, cottage_fireplace_3d, historic_workshop_3d, ancient_arena_3d, great_wall_mountains_3d, forest_meadow_3d, dining_room_3d, cozy_living_room_3d, cafe_interior_3d, bedroom_night_3d, hospital_room_3d, science_lab_3d, brain_neural_tunnel_3d, space_cosmos_3d, ocean_abyss_3d, airplane_cabin_3d, factory_floor_3d, luxury_mansion_3d, football_stadium_3d, bank_vault_3d, museum_gallery_3d, stormy_skyline_3d, city_street_park_3d, apartment_curb_3d, balcony_facade_3d, rooftop_hero_3d, modern_studio_3d.",
+  "- Example: \"SETTING: dining_room_3d | WEATHER/LIGHT: golden_sunset | BACKGROUND: warm bookshelf wall, framed photos, soft sunlit window | ACTION BEATS: (Start) Dad stands beside oak table holding black briefcase calmly -> (Mid) Dad places briefcase firmly on table and clicks latch open while mom watches from doorway -> (End) Son leans back with wide shocked expression | CAMERA: medium_two push_in\""
 ].join("\n");
+
+async function generateStudioScriptAi(systemText, userPrompt, fallbackGeminiKeys) {
+  // 1) Try $0 free AI providers FIRST (Groq Qwen 3.8 / GPT-OSS-120B / OpenRouter / Local LM Studio)
+  if (typeof callFreeAiChat === "function") {
+    try {
+      const freeReply = await callFreeAiChat(systemText, userPrompt, {
+        jsonMode: true,
+        maxOutputTokens: 3200,
+        temperature: 0.45
+      });
+      if (freeReply && String(freeReply).trim().length > 20) return freeReply;
+    } catch (eFree) {
+      console.warn("Studio free AI script fallback:", eFree);
+    }
+  }
+  // 2) Optional fallback to direct Gemini only if user has Gemini keys configured
+  const keys = Array.isArray(fallbackGeminiKeys) ? fallbackGeminiKeys : (typeof geminiKeysInOrder === "function" ? geminiKeysInOrder() : []);
+  if (keys.length && typeof geminiGenerate === "function") {
+    return await geminiGenerate(keys[0], systemText, [{
+      role: "user",
+      parts: [{ text: userPrompt }]
+    }]);
+  }
+  throw new Error("Aktif ücretsiz AI sağlayıcısı yanıt vermedi.");
+}
 
 const VIRAL_SHARE_PSYCHOLOGY_HINT = [
   "RETENTION-FIRST FRIEND-SHARE & TAG RULE (CRITICAL FOR VIRAL REACH!):",
@@ -7688,28 +7723,28 @@ const VIRAL_SHARE_PSYCHOLOGY_HINT = [
 ].join("\n");
 
 const THERAPY_DAILY_GEMINI_SYSTEM = [
-  "You write gripping, actable 3D animated short-film stories for the 'Therapy Lab / Neuro' channel (style: vivid everyday storytelling with physical character actions, relatable scenes, and visual brain/science sequences).",
-  "CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact topic and premise. Never drift off-topic or replace the core fact; dramatize a relatable mini-story around that exact subject.",
-  "ACTABLE 3D STORYTELLING RULE (CRITICAL!): Write EVERY single scene so it shows a concrete physical moment (who is there, where they are, what object they touch/place/look at, and what happens inside the body/brain) — NEVER write vague abstract commentary!",
+  "You are a master short-form science storyteller and 3D film director for 'Therapy Lab / Neuro'.",
+  "CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact topic and scientific fact. Never drift off-topic or invent fake studies.",
+  "NATURAL SPOKEN STORYTELLING RULE: Write scenes_en[] and scenes_tr[] purely as gripping, natural spoken narration (like Zack D. Films or Veritasium). Build curiosity, tension, and a crystal-clear payoff. NEVER start spoken lines with location labels or stage notes like 'In the living room...', 'On the balcony...', or 'Inside the brain animation...'.",
   "GLOBAL AUDIENCE RULE: Never mention specific cities, countries, or local currencies so every viewer worldwide immediately relates.",
   "SCENE COUNT & STORY ARC RULE (7 to 9 scenes — NEVER cramp into 5 scenes!):",
   "- ALWAYS write between 7 and 9 complete scenes (scenes_tr, scenes_en, and image_prompts MUST all have the exact same length between 7 and 9).",
-  "- Narrative Arc: (1) Everyday Relatable Action Hook -> (2) Concrete Character Moment in Bedroom/Living Room/Street -> (3) Surprising Brain/Body Turn -> (4) Inside the Mind/Mechanism Visualized -> (5) Vivid Real-World Example -> (6) Why It Happens to You -> (7) Actionable Shift -> (8) Punchy Closing Question for Comments.",
+  "- Narrative Arc: (1) Surprising Human Curiosity Hook -> (2) Relatable Everyday Moment -> (3) Surprising Twist / Contrast -> (4) How the Body/Brain Actually Works -> (5) Vivid Concrete Proof -> (6) Why You Notice This -> (7) Actionable Takeaway -> (8) Natural Friend-Send / Tag Closing.",
   "ELEVENLABS CLEAN-SPEECH RULE (CRITICAL FOR PERFECT VOICEOVER):",
   "- Total English word count across ALL 7 to 9 scenes: 105 to 140 words (<= 60 seconds when spoken). Keep each scene 11 to 18 words with crisp, conversational rhythm.",
   "- NEVER use em-dashes (—), en-dashes (–), mid-sentence hyphens (-), slashes (/), or parentheses anywhere in scenes_en, scenes_tr, opening, or caption. Always use simple commas (,) and periods (.).",
   "- Write spoken numbers/percentages cleanly (e.g. '18 to 35 percent', '4 times faster') so ElevenLabs reads them effortlessly with zero glitches.",
   "CRITICAL VISUAL RULES for image_prompts (array with the EXACT SAME length as scenes_en, 7 to 9 items):",
-  "- Describe concrete 3D short-film stage choreography (WHO + WHAT physical action + WHICH grounded props + WHICH 3D room/world: dining room, cozy living room, ocean, neural tunnel, street, bedroom).",
+  "- Put ALL visual choreography, setting IDs, weather, background set dressing, start->mid->end character ACTION BEATS, grounded props, and camera motion strictly inside image_prompts[] (following the exact SETTING | WEATHER/LIGHT | BACKGROUND | ACTION BEATS | CAMERA template below).",
   "- Strictly NO watermarks, NO logos, NO dark horror aesthetics.",
   "Return ONLY valid JSON with this exact shape (scenes_tr, scenes_en, and image_prompts MUST all have 7 to 9 items):",
   "{",
   "  \"title\": \"Short Turkish title (max 70 chars)\",",
   "  \"category\": \"Psikoloji|Beyin|Bilim|Doğa|Beden|Genel\",",
   "  \"opening\": \"One short punchy English opening sentence matching Scene 1 (max 110 chars)\",",
-  "  \"scenes_tr\": [\"Scene 1 TR\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
-  "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
-  "  \"image_prompts\": [\"Scene 1 2.5D animated visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
+  "  \"scenes_tr\": [\"Scene 1 TR pure spoken narration\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
+  "  \"scenes_en\": [\"Scene 1 EN pure spoken narration\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
+  "  \"image_prompts\": [\"SETTING: cozy_living_room_3d | WEATHER/LIGHT: sunny | BACKGROUND: ... | ACTION BEATS: (Start) ... -> (Mid) ... -> (End) ... | CAMERA: medium_two push_in\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One story-specific English line nudging viewers to send or tag a matching friend followed by exactly 5 relevant hashtags\"",
   "}",
@@ -8302,23 +8337,18 @@ async function buildTherapyDailyScenes() {
   try {
     const keys = geminiKeysInOrder();
     let bundle = null;
-    if (keys.length) {
-      setTherapyStatus("Therapy tonuyla 7–9 sahneli tam hikâye (≤ 60 sn) Gemini ile yazılıyor…", "");
-      try {
-        const reply = await geminiGenerate(keys[0], THERAPY_DAILY_GEMINI_SYSTEM, [{
-          role: "user",
-          parts: [{ text: "Topic / Fact:\n" + raw }]
-        }]);
-        const parsed = tfParseJsonReply(reply);
-        if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length >= 6 && parsed.scenes_en.length <= 10) {
-          if (!Array.isArray(parsed.scenes_tr) || parsed.scenes_tr.length !== parsed.scenes_en.length) {
-            parsed.scenes_tr = parsed.scenes_en.slice();
-          }
-          bundle = parsed;
+    setTherapyStatus("Therapy tonuyla 7–9 sahneli tam hikâye ve 3D görsel senaryo (0 TL AI) yazılıyor…", "");
+    try {
+      const reply = await generateStudioScriptAi(THERAPY_DAILY_GEMINI_SYSTEM, "Topic / Fact:\n" + raw, keys);
+      const parsed = tfParseJsonReply(reply);
+      if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length >= 6 && parsed.scenes_en.length <= 10) {
+        if (!Array.isArray(parsed.scenes_tr) || parsed.scenes_tr.length !== parsed.scenes_en.length) {
+          parsed.scenes_tr = parsed.scenes_en.slice();
         }
-      } catch (eGem) {
-        bundle = null;
+        bundle = parsed;
       }
+    } catch (eAi) {
+      bundle = null;
     }
     const usedFallback = !bundle;
     if (!bundle) bundle = (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 5) ? matched : buildLocalTherapyFiveScenes(raw);
@@ -8326,8 +8356,8 @@ async function buildTherapyDailyScenes() {
     const cnt = Array.isArray(bundle.scenes_en) ? bundle.scenes_en.length : 5;
     setTherapyStatus(
       usedFallback
-        ? cnt + " sahne yerel Therapy şablonuyla dolduruldu (Gemini anahtarı ekli değil veya yanıt dönmedi). Kutularda dilediğin gibi düzeltip üretebilirsin."
-        : cnt + " sahne Gemini ile Therapy tonunda oluşturuldu ve kutulara dolduruldu. Sesi dinleyebilir veya doğrudan videoyu üretebilirsin.",
+        ? cnt + " sahne yerel Therapy şablonuyla dolduruldu (AI sağlayıcıları yanıt vermedi). Kutularda dilediğin gibi düzeltip üretebilirsin."
+        : cnt + " sahne + detaylı 3D görsel senaryo oluşturuldu ve kutulara dolduruldu. Sesi dinleyebilir veya doğrudan videoyu üretebilirsin.",
       "ok"
     );
     const boxes = document.getElementById("reelSceneBoxes");
@@ -9085,28 +9115,28 @@ const CHAOS_DAILY_FACTS = [
 ];
 
 const CHAOS_DAILY_GEMINI_SYSTEM = [
-  "You write crisp, actable 3D animated short-film stories for the 'Chaos Lab / Signal' channel about subtle speech cues, persuasion framing, and hidden everyday communication dynamics.",
-  "CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact topic and premise. Build a vivid real-life two-character encounter directly acting out that exact insight.",
-  "ACTABLE 3D STORYTELLING RULE (CRITICAL!): Write EVERY single scene so it shows two or more people physically talking, reacting, slamming/placing an object, walking into a cafe/office/dining room, or noticing a shift — NEVER vague abstract lecturing!",
+  "You are a master short-form psychology storyteller and 3D film director for 'Chaos Lab / Signal' about subtle speech cues, persuasion framing, and hidden everyday communication dynamics.",
+  "CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact topic and insight.",
+  "NATURAL SPOKEN STORYTELLING RULE: Write scenes_en[] and scenes_tr[] purely as gripping, natural spoken narration. Never leak room labels or stage directions into spoken lines (no 'In the cafe...', 'At the office desk...', 'Scene 1:'). Build curiosity, tension, contrast, and payoff seamlessly.",
   "GLOBAL AUDIENCE RULE: Never mention specific cities, countries, or local currencies so every viewer worldwide immediately relates.",
   "SCENE COUNT & STORY ARC RULE (7 to 9 scenes — NEVER cramp into 5 scenes!):",
   "- ALWAYS write between 7 and 9 complete scenes (scenes_tr, scenes_en, and image_prompts MUST all have the exact same length between 7 and 9).",
-  "- Narrative Arc: (1) Instant Curiosity Hook -> (2) Real-Life Two-Person Dialogue Confrontation -> (3) Surprising Psych Reaction -> (4) Inside the Listener's Mind -> (5) Second Encounter Using the New Phrase -> (6) Immediate Shift in Reaction -> (7) Practical Takeaway -> (8) Punchy Closing Question for Comments.",
+  "- Narrative Arc: (1) Instant Curiosity Hook -> (2) Relatable Everyday Moment -> (3) Surprising Psych Turn -> (4) Why It Triggers Resistance or Trust -> (5) Smarter Phrase Swap -> (6) Immediate Shift in Reaction -> (7) Practical Takeaway -> (8) Natural Friend-Send / Tag Closing.",
   "ELEVENLABS CLEAN-SPEECH RULE (CRITICAL FOR PERFECT VOICEOVER):",
   "- Total English word count across ALL 7 to 9 scenes: 100 to 135 words (<= 58 seconds when spoken). Keep each scene 11 to 17 words with lively conversational cadence.",
   "- NEVER use em-dashes (—), en-dashes (–), mid-sentence hyphens (-), slashes (/), or parentheses anywhere in scenes_en, scenes_tr, opening, or caption. Use clean commas (,) and periods (.).",
   "- Write spoken numbers/percentages naturally (e.g. '70 percent', '2 seconds') so ElevenLabs reads them smoothly without stumbles.",
   "CRITICAL VISUAL RULES for image_prompts (array with the EXACT SAME length as scenes_en, 7 to 9 items):",
-  "- Describe concrete 3D character choreography: WHO faces WHOM, physical gestures/props (coffee cups, brick wall, documents, phone alert, doorway), and exact 3D room/street setting.",
+  "- Put ALL visual choreography, setting IDs, weather, background dressing, start->mid->end ACTION BEATS, grounded props, and camera motion strictly inside image_prompts[] using the exact SETTING | WEATHER/LIGHT | BACKGROUND | ACTION BEATS | CAMERA format below.",
   "- Strictly NO watermarks, NO logos, NO dark horror aesthetics.",
   "Return ONLY valid JSON with this exact shape (scenes_tr, scenes_en, and image_prompts MUST all have 7 to 9 items):",
   "{",
   "  \"title\": \"Short Turkish title (max 70 chars)\",",
   "  \"category\": \"Konuşma İpuçları|İkna & Yanılgı|Anlam Kaymaları|Gizli Dinamikler|Özel\",",
   "  \"opening\": \"One short punchy English opening sentence matching Scene 1 (max 105 chars)\",",
-  "  \"scenes_tr\": [\"Scene 1 TR\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
-  "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
-  "  \"image_prompts\": [\"Scene 1 2.5D comic dialogue visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
+  "  \"scenes_tr\": [\"Scene 1 TR pure spoken narration\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
+  "  \"scenes_en\": [\"Scene 1 EN pure spoken narration\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
+  "  \"image_prompts\": [\"SETTING: cafe_interior_3d | WEATHER/LIGHT: golden_sunset | BACKGROUND: ... | ACTION BEATS: (Start) ... -> (Mid) ... -> (End) ... | CAMERA: medium_two push_in\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One story-specific English line nudging viewers to send or tag a matching friend followed by exactly 5 relevant hashtags\"",
   "}",
@@ -9651,23 +9681,18 @@ async function buildChaosDailyScenes() {
   try {
     const keys = geminiKeysInOrder();
     let bundle = null;
-    if (keys.length) {
-      setChaosStatus("Chaos tonuyla 7–9 sahneli tam hikâye (≤ 55 sn) Gemini ile yazılıyor…", "");
-      try {
-        const reply = await geminiGenerate(keys[0], CHAOS_DAILY_GEMINI_SYSTEM, [{
-          role: "user",
-          parts: [{ text: "Language / Communication Topic:\n" + raw }]
-        }]);
-        const parsed = tfParseJsonReply(reply);
-        if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length >= 6 && parsed.scenes_en.length <= 10) {
-          if (!Array.isArray(parsed.scenes_tr) || parsed.scenes_tr.length !== parsed.scenes_en.length) {
-            parsed.scenes_tr = parsed.scenes_en.slice();
-          }
-          bundle = parsed;
+    setChaosStatus("Chaos tonuyla 7–9 sahneli tam hikâye ve 3D görsel senaryo (0 TL AI) yazılıyor…", "");
+    try {
+      const reply = await generateStudioScriptAi(CHAOS_DAILY_GEMINI_SYSTEM, "Language / Communication Topic:\n" + raw, keys);
+      const parsed = tfParseJsonReply(reply);
+      if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length >= 6 && parsed.scenes_en.length <= 10) {
+        if (!Array.isArray(parsed.scenes_tr) || parsed.scenes_tr.length !== parsed.scenes_en.length) {
+          parsed.scenes_tr = parsed.scenes_en.slice();
         }
-      } catch (eGem) {
-        bundle = null;
+        bundle = parsed;
       }
+    } catch (eAi) {
+      bundle = null;
     }
     const usedFallback = !bundle;
     if (!bundle) bundle = (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 5) ? matched : buildLocalChaosFiveScenes(raw);
@@ -9675,8 +9700,8 @@ async function buildChaosDailyScenes() {
     const cnt = Array.isArray(bundle.scenes_en) ? bundle.scenes_en.length : 5;
     setChaosStatus(
       usedFallback
-        ? cnt + " sahne yerel Chaos şablonuyla dolduruldu (Gemini anahtarı ekli değil veya yanıt dönmedi). Kutularda düzenleyip kuyruğa ekleyebilirsin."
-        : cnt + " sahne Gemini ile Chaos tonunda oluşturuldu ve kutulara dolduruldu.",
+        ? cnt + " sahne yerel Chaos şablonuyla dolduruldu (AI sağlayıcıları yanıt vermedi). Kutularda düzenleyip kuyruğa ekleyebilirsin."
+        : cnt + " sahne + detaylı 3D görsel senaryo oluşturuldu ve kutulara dolduruldu.",
       "ok"
     );
     const boxes = document.getElementById("reelSceneBoxes");
@@ -10314,28 +10339,28 @@ const ORIGINS_DAILY_FACTS = [
 ];
 
 const ORIGINS_DAILY_GEMINI_SYSTEM = [
-  "You write gripping, actable 3D animated short-film stories for 'Origin / Chrono — Hidden Origins of Everyday Objects & Habits'.",
-  "CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact object, invention, or habit. Never drift off-topic; tell the vivid human adventure/workshop story behind that exact item.",
-  "ACTABLE 3D STORYTELLING RULE (CRITICAL!): Write EVERY scene like a lively short film with physical movement — inventors, sailors, riders, craftsmen, passengers pointing at the exact detail inside cabins, workshops, village cottages, or factories!",
+  "You are a master short-form history storyteller and 3D film director for 'Origin / Chrono — Hidden Origins of Everyday Objects & Habits'.",
+  "CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact object, invention, or habit. Never drift off-topic; tell the vivid human story behind that exact item.",
+  "NATURAL SPOKEN STORYTELLING RULE: Write scenes_en[] and scenes_tr[] purely as gripping, natural spoken narration. Never leak room labels or stage notes into spoken lines (no 'Inside the workshop...', 'In this scene...').",
   "GLOBAL AUDIENCE RULE: Keep framing universally relatable for a global audience (only mention a historical era/year when factually essential to the origin).",
   "SCENE COUNT & STORY ARC RULE (7 to 9 scenes — NEVER cramp into 5 scenes!):",
   "- ALWAYS write between 7 and 9 complete scenes (scenes_tr, scenes_en, and image_prompts MUST all have the exact same length between 7 and 9).",
-  "- Narrative Arc: (1) Everyday Object Action Hook -> (2) Surprising Original Scene -> (3) Historical Problem Characters Faced -> (4) First Prototype in Workshop -> (5) Crucial Test/Mistake -> (6) Unexpected Evolution to Today -> (7) Hidden Detail You Touch Daily -> (8) Punchy Closing Question for Comments.",
+  "- Narrative Arc: (1) Everyday Object Action Hook -> (2) Surprising Original Story -> (3) Historical Problem People Faced -> (4) First Prototype -> (5) Crucial Test/Mistake -> (6) Unexpected Evolution to Today -> (7) Hidden Detail You Touch Daily -> (8) Natural Friend-Send / Tag Closing.",
   "ELEVENLABS CLEAN-SPEECH RULE (CRITICAL FOR PERFECT VOICEOVER):",
   "- Total English word count across ALL 7 to 9 scenes: 105 to 140 words (<= 60s when spoken). Keep each scene 11 to 18 words with crisp storytelling rhythm.",
   "- NEVER use em-dashes (—), en-dashes (–), mid-sentence hyphens (-), slashes (/), or parentheses anywhere in scenes_en, scenes_tr, opening, or caption. Always use clean commas (,) and periods (.).",
   "- Write spoken numbers/percentages naturally (e.g. 'over 150 years ago', '3 times stronger') so ElevenLabs reads them effortlessly.",
   "CRITICAL VISUAL RULES for image_prompts (array with the EXACT SAME length as scenes_en, 7 to 9 items):",
-  "- Describe concrete 3D physical actions, historical rooms, vehicles/planes/ships/horses, and tactile objects so every spoken beat plays out clearly on screen.",
+  "- Put ALL visual choreography, setting IDs, weather, background dressing, start->mid->end ACTION BEATS, grounded props, and camera motion strictly inside image_prompts[] using the exact SETTING | WEATHER/LIGHT | BACKGROUND | ACTION BEATS | CAMERA format below.",
   "- Strictly NO watermarks, NO logos, NO dark horror aesthetics.",
   "Return ONLY valid JSON with this exact shape (scenes_tr, scenes_en, and image_prompts MUST all have 7 to 9 items):",
   "{",
   "  \"title\": \"Short Turkish title (max 70 chars)\",",
   "  \"category\": \"Günlük Eşyalar|Tasarım Sırları|Alışkanlıklar|Gündelik Detaylar|Özel\",",
   "  \"opening\": \"One short punchy English opening sentence matching Scene 1 (max 110 chars)\",",
-  "  \"scenes_tr\": [\"Scene 1 TR\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
-  "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
-  "  \"image_prompts\": [\"Scene 1 2.5D origin visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
+  "  \"scenes_tr\": [\"Scene 1 TR pure spoken narration\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
+  "  \"scenes_en\": [\"Scene 1 EN pure spoken narration\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
+  "  \"image_prompts\": [\"SETTING: historic_workshop_3d | WEATHER/LIGHT: golden_sunset | BACKGROUND: ... | ACTION BEATS: (Start) ... -> (Mid) ... -> (End) ... | CAMERA: medium_two push_in\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One story-specific English line nudging viewers to send or tag a matching friend followed by exactly 5 relevant hashtags\"",
   "}",
@@ -10960,28 +10985,28 @@ const MYTHS_DAILY_FACTS = [
 ];
 
 const MYTHS_DAILY_GEMINI_SYSTEM = [
-  "You write gripping, actable 3D animated short-film stories for 'Epoch / Logic — Myths vs. Facts'.",
-  "CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact myth and truth. Never drift off-topic; stage an unforgettable visual confrontation between the fake myth scene and the real historical/scientific truth.",
-  "ACTABLE 3D STORYTELLING RULE (CRITICAL!): Write EVERY scene like a lively illustrated mini-story where characters wear/hold/test the real object (e.g. warriors/actors in ancient arena, scientists in lab, swimmers in ocean, travelers by a mountain fortress) rather than dry encyclopedia narration!",
+  "You are a master myth-busting storyteller and 3D film director for 'Epoch / Logic — Myths vs. Facts'.",
+  "CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact myth and truth.",
+  "NATURAL SPOKEN STORYTELLING RULE: Write scenes_en[] and scenes_tr[] purely as gripping, natural spoken narration. Never leak room labels or stage directions into spoken lines (no 'In the ancient arena...', 'In this scene...').",
   "GLOBAL AUDIENCE RULE: Never force local city/country names unless historically required by the myth itself, so every viewer worldwide relates immediately.",
   "SCENE COUNT & STORY ARC RULE (7 to 9 scenes — NEVER cramp into 5 scenes!):",
   "- ALWAYS write between 7 and 9 complete scenes (scenes_tr, scenes_en, and image_prompts MUST all have the exact same length between 7 and 9).",
-  "- Narrative Arc: (1) Surprising Myth Action Hook -> (2) Instant Reality Twist -> (3) Historical/Scientific Moment Enacted -> (4) Everyday Relatable Scene -> (5) How the Fake Myth Actually Started (e.g. costume designer, misprint) -> (6) Why People Still Believe It -> (7) Real-World Proof -> (8) Punchy Closing Question for Comments.",
+  "- Narrative Arc: (1) Surprising Myth Hook -> (2) Instant Reality Twist -> (3) Historical/Scientific Moment -> (4) Everyday Relatable Comparison -> (5) How the Fake Myth Actually Started -> (6) Why People Still Believe It -> (7) Real-World Proof -> (8) Natural Friend-Send / Tag Closing.",
   "ELEVENLABS CLEAN-SPEECH RULE (CRITICAL FOR PERFECT VOICEOVER):",
   "- Total English word count across ALL 7 to 9 scenes: 105 to 140 words (<= 60s when spoken). Keep each scene 11 to 18 words with lively storytelling cadence.",
   "- NEVER use em-dashes (—), en-dashes (–), mid-sentence hyphens (-), slashes (/), or parentheses anywhere in scenes_en, scenes_tr, opening, or caption. Always use clean commas (,) and periods (.).",
   "- Write spoken numbers/percentages naturally (e.g. '3 seconds', 'over 5 months', '90 percent') so ElevenLabs reads them smoothly with zero glitches.",
   "CRITICAL VISUAL RULES for image_prompts (array with the EXACT SAME length as scenes_en, 7 to 9 items):",
-  "- Describe concrete 3D physical character actions, costumes/helmets/artifacts, and grounded environments for each scene.",
+  "- Put ALL visual choreography, setting IDs, weather, background dressing, start->mid->end ACTION BEATS, grounded props, and camera motion strictly inside image_prompts[] using the exact SETTING | WEATHER/LIGHT | BACKGROUND | ACTION BEATS | CAMERA format below.",
   "- Strictly NO watermarks, NO logos, NO generic red-X/check stamps.",
   "Return ONLY valid JSON with this exact shape (scenes_tr, scenes_en, and image_prompts MUST all have 7 to 9 items):",
   "{",
   "  \"title\": \"Short Turkish title (max 70 chars)\",",
   "  \"category\": \"Bilim & Doğa|Tarih & Kültür|İnsan & Beden|Günlük Yanılgılar|Özel\",",
   "  \"opening\": \"One short punchy English opening sentence matching Scene 1 (max 110 chars)\",",
-  "  \"scenes_tr\": [\"Scene 1 TR\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
-  "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
-  "  \"image_prompts\": [\"Scene 1 2.5D animated visual ...\", \"Scene 2 ...\", \"... (7 to 9 items)\"],",
+  "  \"scenes_tr\": [\"Scene 1 TR pure spoken narration\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
+  "  \"scenes_en\": [\"Scene 1 EN pure spoken narration\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
+  "  \"image_prompts\": [\"SETTING: ancient_arena_3d | WEATHER/LIGHT: golden_sunset | BACKGROUND: ... | ACTION BEATS: (Start) ... -> (Mid) ... -> (End) ... | CAMERA: wide_group orbit_left\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One story-specific English line nudging viewers to send or tag a matching friend followed by exactly 5 relevant hashtags\"",
   "}",
@@ -11405,23 +11430,18 @@ function makeDailyNicheController(cfg) {
     try {
       const keys = geminiKeysInOrder();
       let bundle = null;
-      if (keys.length) {
-        setStatus(cfg.label + " için " + (cfg.variableScenes ? "5–9 sahneli tam hikâye" : "5 kısa sahne") + " Gemini ile yazılıyor…", "");
-        try {
-          const reply = await geminiGenerate(keys[0], cfg.geminiSystem, [{
-            role: "user",
-            parts: [{ text: cfg.geminiPrefix + "\n" + raw }]
-          }]);
-          const parsed = tfParseJsonReply(reply);
-          if (parsed && validSceneArr(parsed.scenes_en) && (validSceneArr(parsed.scenes_tr) || cfg.variableScenes)) {
-            if (!Array.isArray(parsed.scenes_tr) || parsed.scenes_tr.length !== parsed.scenes_en.length) {
-              parsed.scenes_tr = parsed.scenes_en.slice();
-            }
-            bundle = parsed;
+      setStatus(cfg.label + " için " + (cfg.variableScenes ? "7–9 sahneli tam hikâye" : "5 kısa sahne") + " ve 3D görsel senaryo (0 TL AI) yazılıyor…", "");
+      try {
+        const reply = await generateStudioScriptAi(cfg.geminiSystem, cfg.geminiPrefix + "\n" + raw, keys);
+        const parsed = tfParseJsonReply(reply);
+        if (parsed && validSceneArr(parsed.scenes_en) && (validSceneArr(parsed.scenes_tr) || cfg.variableScenes)) {
+          if (!Array.isArray(parsed.scenes_tr) || parsed.scenes_tr.length !== parsed.scenes_en.length) {
+            parsed.scenes_tr = parsed.scenes_en.slice();
           }
-        } catch (eGem) {
-          bundle = null;
+          bundle = parsed;
         }
+      } catch (eAi) {
+        bundle = null;
       }
       const usedFallback = !bundle;
       if (!bundle) bundle = (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 5) ? matched : cfg.buildLocal(raw);
@@ -11931,32 +11951,28 @@ const WHATIF_DAILY_FACTS = [
 ];
 
 const WHATIF_DAILY_GEMINI_SYSTEM = [
-  "You write gripping, hilarious, physically acted 3D animated short-film stories in 2nd-person ('One evening, your dad places...') for the global 'What If? / Ya Öyle Olsaydı?' niche.",
-  "ACTABLE 3D STORYTELLING RULE (CRITICAL — SHOW, DON'T JUST SUMMARIZE!):",
-  "- Write EVERY single scene like a real animated short film or fable where characters physically MOVE, enter rooms, place/open concrete objects on tables, open car doors, ride along paths, cook beside a fireplace, or react to each other!",
-  "- Never write abstract voiceover filler! Every sentence MUST specify concrete WHO + PHYSICAL ACTION + OBJECT + SETTING (e.g. 'Your dad places a heavy black briefcase onto the family dining table while your mom watches from the kitchen doorway' or 'Outside your apartment door the next morning, two suited bodyguards open a black luxury sedan').",
+  "You are a master short-form story writer and 3D film director writing gripping, hilarious 2nd-person stories for the global 'What If? / Ya Öyle Olsaydı?' niche.",
+  "NATURAL SPOKEN STORYTELLING RULE: Write scenes_en[] and scenes_tr[] purely as riveting spoken story (like Pixar + Zack D. Films). Never leak stage directions or robotic location tags into the narration — put ALL choreography, rooms, weather, background dressing, start->mid->end ACTION BEATS, and camera motion strictly inside image_prompts[]!",
   "STRICT GLOBAL AUDIENCE RULE (CRITICAL — ZERO LOCAL/CITY NAMES!):",
   "- NEVER mention ANY specific country, city, bridge, landmark, or local currency/food (NO Istanbul, NO Turkey, NO Bosphorus, NO New York, NO London, NO Paris, NO Tokyo, NO simit, NO TL, etc.) — even if the user's input mentions one, generalize it cleanly!",
-  "- Every viewer worldwide must immediately picture THEMSELVES inside the story! Always use universal everyday places: 'your bedroom', 'your apartment', 'your hometown', 'your neighborhood', 'downtown', 'the corner cafe', 'your family dining table', 'a stone cottage', 'the local stadium'.",
-  "Visual format: full 3D animated ensemble cast (YOU plus whoever the story naturally needs: dad, mom, best friend, elder aunt, billionaire stranger, suited bodyguards, barista, boss) acting with real grounded 3D furniture, vehicles, fireplaces, briefcases, and expressive reactions.",
+  "- Every viewer worldwide must immediately picture THEMSELVES inside the story! Always use universal everyday places.",
   "SCENE COUNT & STORY INTEGRITY RULE (NEVER CRAMP INTO 5 SCENES!):",
-  "- ALWAYS write between 7 and 9 complete scenes (NEVER 5 scenes! Cramming into 5 scenes breaks pacing and ruins story meaning).",
-  "- Give every beat breathing room so the story plays out visually: (1) Immediate Action Hook -> (2) Physical Reveal / Object Placed -> (3) Family or Friends React -> (4) Flashback or Contrast Moment -> (5) Public Escalation Outside (street/curb/cafe/village) -> (6) Unexpected Twist / Catch -> (7) Heart-to-Heart Final Explanation -> (8) Punchy Closing Dilemma Question.",
+  "- ALWAYS write between 7 and 9 complete scenes (NEVER 5 scenes!).",
+  "- Narrative Arc: (1) Immediate Hook -> (2) Physical Reveal -> (3) Emotional Reaction -> (4) Contrast / Flashback -> (5) Public Escalation -> (6) Unexpected Twist -> (7) Heart-to-Heart Meaning -> (8) Natural Friend-Send / Tag Closing.",
   "- Total English word count across ALL 7 to 9 scenes: 115 to 150 words (fast spoken narration = 44 to 58 seconds, strictly <= 60 seconds!).",
-  "- CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact 'What If?' premise. Never replace the premise; act it out scene by scene.",
-  "- ELEVENLABS CLEAN-SPEECH RULE: NEVER use em-dashes (—), en-dashes (–), mid-sentence hyphens (-), slashes (/), or parentheses anywhere in scenes_en, scenes_tr, opening, or caption! Always use simple commas (,) or periods (.), and write spoken numbers/money cleanly (e.g. '5 million dollars', '7 in the morning') so ElevenLabs reads every word effortlessly.",
-  "- Every scene should specify concrete physical characters, grounded props, and room/exterior choreography.",
-  "CRITICAL VISUAL RULES for image_prompts (array with the EXACT SAME length as scenes_en, 7 to 9 items):",
-  "- For each scene describe the EXACT 3D choreography: WHO is on screen, WHAT physical object action happens (e.g. 'dining room with oak table, dad placing black briefcase on table, mom smiling in doorway, hero watching'), grounded vehicles/furniture, and lighting mood.",
+  "- CORE TOPIC FIDELITY: Stay 100% faithful to the user's exact 'What If?' premise.",
+  "- ELEVENLABS CLEAN-SPEECH RULE: NEVER use em-dashes (—), en-dashes (–), mid-sentence hyphens (-), slashes (/), or parentheses anywhere in scenes_en, scenes_tr, opening, or caption! Always use simple commas (,) or periods (.), and write spoken numbers/money cleanly (e.g. '5 million dollars', '7 in the morning').",
+  "CRITICAL VISUAL RULES for image_prompts (EXACT SAME length as scenes_en, 7 to 9 items):",
+  "- Follow the exact SETTING | WEATHER/LIGHT | BACKGROUND | ACTION BEATS | CAMERA rich 3D visual screenplay format below (35-65 words per scene!).",
   "- Strictly NO watermarks, NO logos, NO specific city landmarks.",
   "Return ONLY valid JSON with this exact shape (scenes_tr, scenes_en, and image_prompts MUST have the same length between 7 and 9):",
   "{",
   "  \"title\": \"Short global Turkish title starting with 'Ya ...?' (max 70 chars, NO city/country names)\",",
   "  \"category\": \"Para & Şans|Süper Güç|İnsan & Kural|Hayat & Kader|Özel\",",
   "  \"opening\": \"One punchy English 2nd-person hook sentence matching Scene 1\",",
-  "  \"scenes_tr\": [\"Scene 1 TR\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
-  "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
-  "  \"image_prompts\": [\"Scene 1 visual\", \"Scene 2 visual\", \"... (7 to 9 items)\"],",
+  "  \"scenes_tr\": [\"Scene 1 TR pure spoken narration\", \"Scene 2 TR\", \"... (7 to 9 scenes)\"],",
+  "  \"scenes_en\": [\"Scene 1 EN pure spoken narration\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
+  "  \"image_prompts\": [\"SETTING: dining_room_3d | WEATHER/LIGHT: golden_sunset | BACKGROUND: ... | ACTION BEATS: (Start) ... -> (Mid) ... -> (End) ... | CAMERA: medium_two push_in\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp global English hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One story-specific punchy English line nudging viewers to send or tag a friend (#whatif ...) followed by exactly 5 hashtags\"",
   "}",
@@ -12450,28 +12466,27 @@ const JOKES_DAILY_FACTS = [
 ];
 
 const JOKES_DAILY_GEMINI_SYSTEM = [
-  "You are a world-class comedy writer adapting classic Turkish jokes (or any user-supplied joke) into hilarious, crisp, physically actable 3D animated short films in GLOBAL ENGLISH.",
+  "You are a world-class comedy writer and 3D film director adapting classic Turkish jokes (or any user-supplied joke) into hilarious, crisp 3D animated short films in GLOBAL ENGLISH.",
   "CORE COMEDY RULES (CRITICAL!):",
-  "- PRESERVE EVERY CHARACTER, NATIONALITY, SETTING, AND THE EXACT PUNCHLINE! Unlike What If, nationalities (Italian, German, Turkish, French, etc.) and folk legends (Nasreddin Hodja, Temel, Dursun) ARE WELCOME whenever they belong to the joke!",
-  "- Keep the exact setup -> Rule-of-Three escalation -> razor-sharp twist punchline timing. NEVER explain the joke, soften it, or spoil the punchline early.",
-  "- Make EVERY scene visually actable by a 100% FRESH bespoke 3D cast (zero fixed channel mascot!): specify WHO is doing WHAT physical slapstick action (falling past a balcony, catching mid-air, sipping ruby tea in a tulip glass, checking a clipboard, banging a judge's gavel, waving a waiter tray, facepalming, shrugging, laughing!).",
-  "- Keep the joke clean, clever, and PG-13 family-friendly for YouTube Shorts / global audiences while staying 100% hilarious.",
+  "- PRESERVE EVERY CHARACTER, NATIONALITY, SETTING, AND THE EXACT PUNCHLINE! Nationalities and folk legends (Nasreddin Hodja, Temel, Dursun) ARE WELCOME whenever they belong to the joke!",
+  "- Keep the exact setup -> Rule-of-Three escalation -> razor-sharp twist punchline timing. NEVER explain the joke or spoil the punchline early.",
+  "- Keep spoken lines (scenes_en[] / scenes_tr[]) snappy, natural, and hilarious — put ALL 3D choreography, costumes (NEVER put tunic_armor on villagers!), weather, background details, start->mid->end ACTION BEATS, and camera motion strictly inside image_prompts[]!",
+  "- Keep the joke clean, clever, and PG-13 family-friendly.",
   "SCENE COUNT & LENGTH:",
   "- Write between 7 and 9 complete scenes (NEVER squeeze into 5 scenes!).",
   "- Total English word count across ALL scenes: 110 to 150 words (fast comedic pacing = 42 to 56 seconds, strictly <= 58 seconds!).",
   "- ELEVENLABS CLEAN-SPEECH RULE: NEVER use em-dashes (—), en-dashes (–), mid-sentence hyphens (-), slashes (/), or parentheses anywhere in scenes_en, scenes_tr, opening, or caption! Use clean commas and periods only.",
   "CRITICAL VISUAL RULES for image_prompts (EXACT SAME length as scenes_en, 7 to 9 items):",
-  "- Name the best 3D environment (e.g. balcony_facade_3d, custom_stage_3d with court_bench/shop_counter/train_car/clinic_room/courtyard_wall/desert_island/snow_peak/ship_deck, cafe_interior_3d, airplane_cabin_3d, dining_room_3d).",
-  "- Describe each distinct character's look (dress, vest, curled_mustache, mustache, full_beard, beret, chef_hat, turban, fez, police_cap, tea_glass, mug, gavel, tray, broom, newspaper) and slapstick pose (fall_air, catch_arms, sip_tea, shrug_confused, facepalm, point_laugh).",
+  "- Follow the exact SETTING | WEATHER/LIGHT | BACKGROUND | ACTION BEATS | CAMERA rich 3D visual screenplay format below (35-65 words per scene!).",
   "- Strictly NO watermarks, NO logos.",
   "Return ONLY valid JSON with this exact shape:",
   "{",
   "  \"title\": \"Short punchy Turkish joke title (max 70 chars)\",",
   "  \"category\": \"İtalyan / Alman / Türk|Nasreddin Hoca|Temel & Dursun|Günlük Hayat|Doktor & Klinik|Esnaf & Berber|Mahkeme|Tren & Yolculuk|Özel\",",
   "  \"opening\": \"One punchy English setup sentence matching Scene 1\",",
-  "  \"scenes_tr\": [\"Sahne 1 TR\", \"Sahne 2 TR\", \"... (7 to 9 scenes)\"],",
-  "  \"scenes_en\": [\"Scene 1 EN\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
-  "  \"image_prompts\": [\"Scene 1 3D visual\", \"Scene 2 3D visual\", \"... (7 to 9 items)\"],",
+  "  \"scenes_tr\": [\"Sahne 1 TR pure spoken narration\", \"Sahne 2 TR\", \"... (7 to 9 scenes)\"],",
+  "  \"scenes_en\": [\"Scene 1 EN pure spoken narration\", \"Scene 2 EN\", \"... (7 to 9 scenes)\"],",
+  "  \"image_prompts\": [\"SETTING: lake_shore | WEATHER/LIGHT: sunny | BACKGROUND: ... | ACTION BEATS: (Start) ... -> (Mid) ... -> (End) ... | CAMERA: wide_group push_in\", \"... (7 to 9 items)\"],",
   "  \"hook\": \"One crisp English comedy hook <= 50 chars with 1 emoji\",",
   "  \"caption\": \"One funny English line nudging viewers to send/tag a friend followed by 5 hashtags (#jokes #comedy #funny #storytime #shorts)\"",
   "}",

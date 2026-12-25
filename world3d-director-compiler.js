@@ -135,6 +135,180 @@ const VALID_WEATHER_MODES = new Set([
   'night_lantern'
 ]);
 
+const VALID_WORLD_IDS = new Set([
+  'lake_shore',
+  'ancient_arena_3d',
+  'great_wall_mountains_3d',
+  'science_lab_3d',
+  'museum_gallery_3d',
+  'cozy_living_room_3d',
+  'city_street_park_3d',
+  'split_comparison_stage_3d',
+  'ocean_abyss_3d',
+  'space_cosmos_3d',
+  'bedroom_night_3d',
+  'forest_meadow_3d',
+  'historic_workshop_3d',
+  'airplane_cabin_3d',
+  'factory_floor_3d',
+  'time_tunnel_3d',
+  'luxury_mansion_3d',
+  'rooftop_hero_3d',
+  'football_stadium_3d',
+  'hospital_room_3d',
+  'bank_vault_3d',
+  'cafe_interior_3d',
+  'brain_neural_tunnel_3d',
+  'stormy_skyline_3d',
+  'dining_room_3d',
+  'cottage_fireplace_3d',
+  'village_path_exterior_3d',
+  'apartment_curb_3d',
+  'alien_balcony_3d',
+  'alien_plaza_3d',
+  'hologram_classroom_3d',
+  'crystal_observatory_3d',
+  'deep_space_signal_3d',
+  'balcony_facade_3d',
+  'custom_stage_3d',
+  'modern_studio_3d'
+]);
+
+const WORLD_ID_ALIASES = Object.freeze({
+  living_room_3d: 'cozy_living_room_3d',
+  living_room: 'cozy_living_room_3d',
+  kitchen_table_3d: 'dining_room_3d',
+  kitchen_3d: 'dining_room_3d',
+  kitchen: 'dining_room_3d',
+  dining_3d: 'dining_room_3d',
+  bedroom_3d: 'bedroom_night_3d',
+  bedroom: 'bedroom_night_3d',
+  spaceship_interior_3d: 'space_cosmos_3d',
+  spaceship_3d: 'space_cosmos_3d',
+  spaceship: 'space_cosmos_3d',
+  space_3d: 'space_cosmos_3d',
+  neural_tunnel_3d: 'brain_neural_tunnel_3d',
+  brain_3d: 'brain_neural_tunnel_3d',
+  brain_tunnel_3d: 'brain_neural_tunnel_3d',
+  balcony_exterior_3d: 'balcony_facade_3d',
+  balcony_3d: 'balcony_facade_3d',
+  balcony: 'balcony_facade_3d',
+  street_3d: 'city_street_park_3d',
+  park_3d: 'city_street_park_3d',
+  office_3d: 'modern_studio_3d',
+  office_boardroom_3d: 'modern_studio_3d',
+  studio_3d: 'modern_studio_3d',
+  village_3d: 'village_path_exterior_3d',
+  lake_3d: 'lake_shore',
+  lakeside_3d: 'lake_shore',
+  lakeside: 'lake_shore',
+  cottage_3d: 'cottage_fireplace_3d',
+  cafe_3d: 'cafe_interior_3d',
+  hospital_3d: 'hospital_room_3d',
+  stadium_3d: 'football_stadium_3d',
+  lab_3d: 'science_lab_3d',
+  forest_3d: 'forest_meadow_3d',
+  ocean_3d: 'ocean_abyss_3d',
+  workshop_3d: 'historic_workshop_3d',
+  arena_3d: 'ancient_arena_3d',
+  museum_3d: 'museum_gallery_3d',
+  mansion_3d: 'luxury_mansion_3d'
+});
+
+const VALID_SET_DRESSING_IDS = new Set([
+  'stadium_grandstands_crowd',
+  'goal_post_net',
+  'city_skyline_lit',
+  'neighborhood_street_houses',
+  'luxury_gallery_interior',
+  'mountain_peaks_vista',
+  'ancient_pillars_ruins',
+  'dense_forest_canopy',
+  'bookshelf_study_wall',
+  'trophy_cabinet_wall',
+  'sci_fi_holo_panels',
+  'cafe_bistro_decor',
+  'hospital_medical_bay',
+  'crowd_silhouettes_cheering',
+  'floating_celestial_planets',
+  'ocean_coral_reef',
+  'workshop_tools_wall',
+  'market_stalls_awnings',
+  'locker_room_lockers',
+  'dramatic_stage_spotlights',
+  'luxury_showroom_vitrine'
+]);
+
+const DEFAULT_SET_DRESSING_BY_WORLD = Object.freeze({
+  cozy_living_room_3d: ['bookshelf_study_wall', 'neighborhood_street_houses'],
+  dining_room_3d: ['bookshelf_study_wall', 'cafe_bistro_decor'],
+  bedroom_night_3d: ['bookshelf_study_wall', 'city_skyline_lit'],
+  cafe_interior_3d: ['cafe_bistro_decor', 'neighborhood_street_houses'],
+  city_street_park_3d: ['neighborhood_street_houses', 'city_skyline_lit'],
+  apartment_curb_3d: ['neighborhood_street_houses', 'city_skyline_lit'],
+  balcony_facade_3d: ['neighborhood_street_houses', 'city_skyline_lit'],
+  village_path_exterior_3d: ['mountain_peaks_vista', 'market_stalls_awnings'],
+  cottage_fireplace_3d: ['bookshelf_study_wall', 'workshop_tools_wall'],
+  forest_meadow_3d: ['dense_forest_canopy', 'mountain_peaks_vista'],
+  historic_workshop_3d: ['workshop_tools_wall', 'bookshelf_study_wall'],
+  ancient_arena_3d: ['ancient_pillars_ruins', 'crowd_silhouettes_cheering'],
+  great_wall_mountains_3d: ['mountain_peaks_vista', 'ancient_pillars_ruins'],
+  science_lab_3d: ['sci_fi_holo_panels', 'bookshelf_study_wall'],
+  hospital_room_3d: ['hospital_medical_bay', 'bookshelf_study_wall'],
+  brain_neural_tunnel_3d: ['sci_fi_holo_panels', 'dramatic_stage_spotlights'],
+  space_cosmos_3d: ['floating_celestial_planets', 'sci_fi_holo_panels'],
+  ocean_abyss_3d: ['ocean_coral_reef', 'mountain_peaks_vista'],
+  football_stadium_3d: ['stadium_grandstands_crowd', 'goal_post_net'],
+  luxury_mansion_3d: ['luxury_gallery_interior', 'luxury_showroom_vitrine'],
+  bank_vault_3d: ['luxury_gallery_interior', 'dramatic_stage_spotlights'],
+  museum_gallery_3d: ['luxury_gallery_interior', 'ancient_pillars_ruins'],
+  stormy_skyline_3d: ['city_skyline_lit', 'dramatic_stage_spotlights'],
+  modern_studio_3d: ['dramatic_stage_spotlights', 'bookshelf_study_wall'],
+  factory_floor_3d: ['workshop_tools_wall', 'dramatic_stage_spotlights'],
+  rooftop_hero_3d: ['city_skyline_lit', 'mountain_peaks_vista'],
+  hologram_classroom_3d: ['sci_fi_holo_panels', 'bookshelf_study_wall'],
+  crystal_observatory_3d: ['floating_celestial_planets', 'sci_fi_holo_panels'],
+  deep_space_signal_3d: ['floating_celestial_planets', 'sci_fi_holo_panels'],
+  alien_balcony_3d: ['floating_celestial_planets', 'city_skyline_lit'],
+  alien_plaza_3d: ['floating_celestial_planets', 'ancient_pillars_ruins'],
+  airplane_cabin_3d: ['dramatic_stage_spotlights', 'city_skyline_lit']
+});
+
+const CIVILIAN_OUTFITS_POOL = Object.freeze(['vest', 'apron', 'dress', 'jacket', 'tshirt']);
+const CIVILIAN_COLORS_POOL = Object.freeze(['#B45309', '#0F766E', '#9F1239', '#334155', '#4D7C0F', '#1D4ED8', '#7C2D12']);
+
+function normalizeSettingId(raw, isLake = false) {
+  if (isLake) return 'lake_shore';
+  const low = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (!low) return 'modern_studio_3d';
+  if (VALID_WORLD_IDS.has(low)) return low;
+  if (WORLD_ID_ALIASES[low]) return WORLD_ID_ALIASES[low];
+  for (const [alias, target] of Object.entries(WORLD_ID_ALIASES)) {
+    if (low.includes(alias.replace(/_3d$/, ''))) return target;
+  }
+  return 'modern_studio_3d';
+}
+
+function buildAutoActionBeats(actor, sceneText = '') {
+  const basePose = String(actor && actor.pose || 'explain').trim().toLowerCase();
+  const baseExpr = String(actor && actor.expression || 'curious').trim().toLowerCase();
+  const held = actor && actor.heldItem ? String(actor.heldItem) : 'none';
+  const lowText = String(sceneText || '').toLowerCase();
+  const startPose = (basePose === 'neutral' || basePose === 'idle' || basePose === 'stand')
+    ? 'thinking'
+    : (basePose === 'laugh_doubled_over' ? 'gasp_cover_mouth' : (basePose === 'facepalm' ? 'shrug_confused' : (basePose === 'cheer' ? 'explain' : 'explain')));
+  const endPose = (basePose === 'neutral' || basePose === 'idle' || basePose === 'stand')
+    ? (/(kahkaha|gül|laugh|funny|smile)/i.test(lowText) ? 'point_laugh' : (/(şaşır|shock|gasp|inan|disbelief)/i.test(lowText) ? 'gasp_cover_mouth' : 'explain'))
+    : basePose;
+  const endExpr = (baseExpr === 'neutral' || !baseExpr)
+    ? (endPose === 'point_laugh' || endPose === 'laugh_doubled_over' || endPose === 'cheer' ? 'happy' : 'curious')
+    : baseExpr;
+  return [
+    { startPct: 0.0, pose: CLEAR_HANDS_POSES.has(startPose) && held !== 'none' ? 'explain' : startPose, expression: 'curious', heldItem: held },
+    { startPct: 0.45, pose: endPose, expression: endExpr, heldItem: CLEAR_HANDS_POSES.has(endPose) ? 'none' : held }
+  ];
+}
+
 function resolveNicheVisualStyle(nicheId = '', hostAccount = '') {
   const n = String(nicheId || '').trim().toLowerCase();
   const a = String(hostAccount || '').trim().toLowerCase();
@@ -475,13 +649,16 @@ function solvePortraitCamera(scene) {
   } else if (motion === 'pan_right') {
     startPos = [centerX - 0.30, preset.y, baseDist];
     endPos = [centerX + 0.22, preset.y - 0.05, baseDist - 0.15];
+  } else if (motion === 'orbit_left' || motion === 'orbit_right' || motion === 'crane_up') {
+    endPos = [centerX, preset.y - 0.05, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.30)];
   } else if (motion === 'static') {
-    endPos = [...startPos];
+    // Keep scenes alive with subtle gentle push_in instead of frozen camera
+    endPos = [centerX, preset.y - 0.04, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.24)];
   }
 
   return {
     shot: shotName,
-    motion,
+    motion: motion === 'static' ? 'push_in' : motion,
     fov,
     zoomAdjust: Number(zoomAdjust.toFixed(2)),
     startPos: startPos.map((n) => Number(n.toFixed(2))),
@@ -511,12 +688,21 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
   const installedGlbs = glbRegistry.listGlbAssets();
   const glbById = new Map(installedGlbs.map((g) => [String(g.id || '').toLowerCase(), g]));
 
-  // Tidy cast costumes & era accuracy
+  // Tidy cast costumes & era accuracy (NEVER dress civilians/villagers in tunic_armor!)
+  const isWarriorStory = /\b(knight|viking|warrior|soldier|gladiator|roman\s+army|spartan|battle|sword|armor|armour|şövalye|asker|savaş|gladyatör)\b/i.test(allText);
   const cast = bp.cast && typeof bp.cast === 'object' ? bp.cast : {};
+  let civIdx = 0;
   for (const [cid, specRaw] of Object.entries(cast)) {
     const spec = specRaw && typeof specRaw === 'object' ? { ...specRaw } : {};
+    const isSoldierName = /(knight|soldier|warrior|guard|viking|gladiator|spartan|asker|sovalye|şövalye)/i.test(cid);
     if (isHistorical && (spec.outfit === 'robe_cape' || spec.outfit === 'hoodie' || /hoca|hodja|scholar|bilge|derviş/i.test(cid))) {
       spec.outfit = 'scholar_robe';
+    } else if (spec.outfit === 'tunic_armor' && !isWarriorStory && !isSoldierName) {
+      spec.outfit = CIVILIAN_OUTFITS_POOL[civIdx % CIVILIAN_OUTFITS_POOL.length];
+      if (!spec.topColor || /^#(64748b|475569|334155)$/i.test(String(spec.topColor))) {
+        spec.topColor = CIVILIAN_COLORS_POOL[civIdx % CIVILIAN_COLORS_POOL.length];
+      }
+      civIdx += 1;
     }
     if (spec.headwear === 'turban' && !spec.headwearColor) {
       spec.headwearColor = '#F8FAFC';
@@ -581,15 +767,27 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
 
     if (isLake) {
       s.setting = 'lake_shore';
+    } else if (!s.customEnv) {
+      s.setting = normalizeSettingId(s.setting, false);
     }
     s.mood = sanitizeMoodValue(s.mood, isLake ? 'bright_day' : 'warm_indoor');
     const rawWeather = String(s.weather || (s.effects && s.effects.weather) || '').trim().toLowerCase();
     s.weather = VALID_WEATHER_MODES.has(rawWeather) ? rawWeather : inferWeatherFromText(sceneText, s.mood);
 
-    // Set dressing cleanup
-    let dressing = Array.isArray(s.setDressing) ? s.setDressing.map(String) : [];
+    // Set dressing cleanup + auto-populate rich background modules for non-lake scenes
+    let dressing = Array.isArray(s.setDressing)
+      ? s.setDressing.map((m) => String(m || '').trim()).filter((m) => VALID_SET_DRESSING_IDS.has(m))
+      : [];
     if (isHistorical || isLake) {
       dressing = dressing.filter((m) => !/city_skyline_lit|dramatic_stage_spotlights|sci_fi_holo_panels|hospital_medical_bay|dense_forest_canopy/i.test(m));
+    }
+    if (!isLake && dressing.length === 0) {
+      const fallbackMods = DEFAULT_SET_DRESSING_BY_WORLD[s.setting]
+        || (isHistorical ? ['mountain_peaks_vista', 'market_stalls_awnings'] : ['bookshelf_study_wall', 'city_skyline_lit']);
+      dressing = fallbackMods.filter((m) => VALID_SET_DRESSING_IDS.has(m));
+      if (isHistorical) {
+        dressing = dressing.filter((m) => !/city_skyline_lit|dramatic_stage_spotlights|sci_fi_holo_panels|hospital_medical_bay/i.test(m));
+      }
     }
     s.setDressing = dressing;
 
@@ -602,12 +800,41 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     }
     s.effects = eff;
 
-    // Actors tidy
+    // Actors tidy + intra-scene actionBeats & moveTo safety clamping
     let actors = (Array.isArray(s.actors) ? s.actors : []).slice(0, 4).map((a) => {
       const ca = { ...a };
       if (isHistorical && ca.pose === 'send_beacon') ca.pose = 'point_up';
       if (CLEAR_HANDS_POSES.has(String(ca.pose || '').toLowerCase())) {
         ca.heldItem = 'none';
+      }
+      if (Array.isArray(ca.actionBeats) && ca.actionBeats.length) {
+        ca.actionBeats = ca.actionBeats
+          .filter((b) => b && typeof b === 'object')
+          .slice(0, 4)
+          .map((b, bi) => {
+            const bpPose = String(b.pose || ca.pose || 'explain').trim().toLowerCase();
+            const safePose = (isHistorical && bpPose === 'send_beacon') ? 'point_up' : bpPose;
+            const rawHeld = b.heldItem != null ? String(b.heldItem) : (ca.heldItem || 'none');
+            return {
+              ...b,
+              startPct: clamp(Number(b.startPct != null ? b.startPct : bi * 0.42), 0, 0.92),
+              pose: safePose,
+              expression: String(b.expression || ca.expression || 'curious').trim().toLowerCase(),
+              heldItem: CLEAR_HANDS_POSES.has(safePose) ? 'none' : rawHeld
+            };
+          })
+          .sort((a1, b1) => a1.startPct - b1.startPct);
+      }
+      if (!Array.isArray(ca.actionBeats) || ca.actionBeats.length < 2) {
+        ca.actionBeats = buildAutoActionBeats(ca, sceneText);
+      }
+      if (Array.isArray(ca.moveTo) && ca.moveTo.length >= 3) {
+        const minZ = isLake ? -0.62 : -0.65;
+        ca.moveTo = [
+          Number(clamp(Number(ca.moveTo[0]) || 0, -1.18, 1.18).toFixed(2)),
+          0,
+          Number(clamp(Number(ca.moveTo[2]) || 0, minZ, 0.68).toFixed(2))
+        ];
       }
       return ca;
     });
@@ -643,12 +870,13 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
 /**
  * Guaranteed deterministic defect-text auto-healer (runs even when Gemini returns fixes: []!).
  */
-function autoHealFromDefectText(scene, defects = [], blueprint = {}) {
+function autoHealFromDefectText(scene, defects = [], blueprint = {}, opts = {}) {
   const joined = (Array.isArray(defects) ? defects : [defects]).map((d) => String(d || '')).join(' | ');
   if (!joined.trim()) return [];
   const low = joined.toLowerCase();
   const applied = [];
   const cast = blueprint.cast || {};
+  const explicitBeatCastIds = opts && opts.explicitBeatCastIds instanceof Set ? opts.explicitBeatCastIds : new Set();
 
   // 1) Edge-cropping / too close (incl. feet/head cropped)
   if (/crop|edge|cut|kesil|kadraj|sığm|slice|too close|yakın|feet.*cut|head.*cut|ayak.*kes|kafa.*kes/.test(low)) {
@@ -810,18 +1038,24 @@ function autoHealFromDefectText(scene, defects = [], blueprint = {}) {
     }
   }
 
-  // 14) Static / neutral / stiff pose upgrade
-  if (/(static|neutral|standing still|stiff|durağan|hareketsiz|tepkisiz)/.test(low)) {
+  // 14) Static / neutral / stiff pose OR frozen across 3-panel filmstrip upgrade
+  if (/(static|neutral|standing still|stiff|frozen|no movement|same in all|same across|durağan|hareketsiz|tepkisiz|donuk|3 karede aynı|kıpırdam)/.test(low)) {
     const isLaugh = /laugh|kahkaha|gül|amuse|joy|smile|mischievous/.test(low);
     const isFrust = /frustrat|clutch|shout|angry|kız|bağır|sinir/.test(low);
     const isWitty = /witty|answer|cevap|point/.test(low);
     let upgraded = 0;
     for (const a of (scene.actors || [])) {
+      if (explicitBeatCastIds.has(String(a.castId || ''))) continue;
       if (!a.pose || a.pose === 'neutral' || a.pose === 'idle' || a.pose === 'stand') {
         a.pose = isLaugh ? 'laugh_doubled_over' : (isFrust ? 'facepalm' : (isWitty ? 'point_laugh' : 'explain'));
         a.expression = isLaugh ? 'happy' : (isFrust ? 'angry' : 'curious');
-        upgraded += 1;
       }
+      a.actionBeats = buildAutoActionBeats(a, joined);
+      upgraded += 1;
+    }
+    scene.camera = scene.camera || {};
+    if (!scene.camera.motion || scene.camera.motion === 'static') {
+      scene.camera.motion = 'orbit_left';
     }
     if (upgraded > 0) applied.push(`auto:upgrade_static_pose(${upgraded})`);
   }
@@ -851,6 +1085,7 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
     const sceneFixes = Array.isArray(rep.fixes) ? rep.fixes : [];
     const sceneLog = [];
     const sceneLogTr = [];
+    const explicitBeatCastIds = new Set();
 
     for (const fx of sceneFixes) {
       if (!fx || typeof fx !== 'object') continue;
@@ -1052,6 +1287,41 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
           sceneLog.push('ground_prop(all)');
           sceneLogTr.push('nesneler yere indirildi');
         }
+      } else if (op === 'set_actor_beats') {
+        const ai = findActorById(scene, fx.castId, bp.cast);
+        const rawBeats = Array.isArray(fx.beats) ? fx.beats : (Array.isArray(fx.actionBeats) ? fx.actionBeats : []);
+        if (ai >= 0 && rawBeats.length > 0) {
+          scene.actors[ai].actionBeats = rawBeats
+            .filter((b) => b && typeof b === 'object')
+            .slice(0, 4)
+            .map((b, bi) => {
+              const bpPose = String(b.pose || scene.actors[ai].pose || 'explain').trim().toLowerCase();
+              const hi = b.heldItem != null ? String(b.heldItem).toLowerCase() : (scene.actors[ai].heldItem || 'none');
+              const normHeld = (hi === 'bowl' || hi === 'yogurt_bowl' || hi === 'clay_yogurt_bowl') ? 'yogurt_bowl' : hi;
+              return {
+                startPct: clamp(Number(b.startPct != null ? b.startPct : bi * 0.42), 0, 0.92),
+                pose: bpPose,
+                expression: String(b.expression || scene.actors[ai].expression || 'curious').trim().toLowerCase(),
+                heldItem: CLEAR_HANDS_POSES.has(bpPose) ? 'none' : normHeld
+              };
+            })
+            .sort((a1, b1) => a1.startPct - b1.startPct);
+          if (scene.actors[ai].actionBeats.length) {
+            scene.actors[ai].pose = scene.actors[ai].actionBeats[0].pose;
+          }
+          const cid = scene.actors[ai].castId;
+          explicitBeatCastIds.add(String(cid || ''));
+          sceneLog.push(`set_actor_beats(${cid}:${scene.actors[ai].actionBeats.length})`);
+          sceneLogTr.push(`${cid} hareket akışı → ${scene.actors[ai].actionBeats.map((b) => b.pose).join('→')}`);
+        }
+      } else if (op === 'set_set_dressing') {
+        const mods = Array.isArray(fx.modules) ? fx.modules : (Array.isArray(fx.setDressing) ? fx.setDressing : []);
+        const cleanMods = mods.map((m) => String(m || '').trim()).filter((m) => VALID_SET_DRESSING_IDS.has(m));
+        if (cleanMods.length) {
+          scene.setDressing = [...new Set(cleanMods)].slice(0, 4);
+          sceneLog.push(`set_set_dressing(${scene.setDressing.join(',')})`);
+          sceneLogTr.push(`arka plan detayları → ${scene.setDressing.join(', ')}`);
+        }
       } else if (op === 'change_setting') {
         if (fx.setting) scene.setting = String(fx.setting);
         if (fx.mood) scene.mood = sanitizeMoodValue(fx.mood, scene.mood || 'bright_day');
@@ -1068,8 +1338,8 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
       }
     }
 
-    // ALWAYS run deterministic defect-text auto-healer as well!
-    const healed = autoHealFromDefectText(scene, rep.defects || [], bp);
+    // ALWAYS run deterministic defect-text auto-healer as well (preserving explicit set_actor_beats)!
+    const healed = autoHealFromDefectText(scene, rep.defects || [], bp, { explicitBeatCastIds });
     sceneLog.push(...healed);
     for (const h of healed) {
       if (h.startsWith('auto:spawn_crowd')) sceneLogTr.push(`eksik köylüler/oyuncular eklendi`);
@@ -1120,25 +1390,28 @@ async function planDirectorStageBlueprint({
 
   const prompt = [
     `You are the HEAD STAGE DIRECTOR for a stylized 1080x1920 3D animated short film.`,
-    `IMPORTANT ROLE: Tell the site WHERE each character and prop goes in every scene. Do NOT write code! The site handles all 3D drawing, grounding, collision separation, and portrait 9:16 camera framing automatically.`,
+    `IMPORTANT ROLE: Tell the site WHERE each character and prop goes, HOW each character moves across the shot (actionBeats + optional moveTo), and WHAT background dressing fills the world. Do NOT write code!`,
     `TOPIC: "${topic}"`,
     fact ? `FACT: "${fact}"` : '',
     `LANGUAGE: ${isTr ? 'TURKISH' : 'ENGLISH'} | NICHE: ${nicheId} | VISUAL STYLE: ${visualStyle} | HISTORICAL/FOLK: ${isHistorical ? 'YES (STRICT PERIOD LOCK!)' : 'NO'}`,
     ``,
-    `AVAILABLE SETTINGS: lake_shore (recommended for lakeside/Akşehir/Nasreddin Hoca tales!), village_path_exterior_3d, cottage_fireplace_3d, historic_workshop_3d, ancient_arena_3d, great_wall_mountains_3d, forest_meadow_3d, dining_room_3d, cozy_living_room_3d, cafe_interior_3d, office_boardroom_3d, bedroom_night_3d, hospital_room_3d, science_lab_3d, space_cosmos_3d, football_stadium_3d, museum_gallery_3d, modern_studio_3d`,
+    `AVAILABLE SETTINGS (USE ONLY EXACT IDs!): lake_shore, village_path_exterior_3d, cottage_fireplace_3d, historic_workshop_3d, ancient_arena_3d, great_wall_mountains_3d, forest_meadow_3d, dining_room_3d, cozy_living_room_3d, cafe_interior_3d, bedroom_night_3d, hospital_room_3d, science_lab_3d, brain_neural_tunnel_3d, space_cosmos_3d, ocean_abyss_3d, airplane_cabin_3d, factory_floor_3d, luxury_mansion_3d, football_stadium_3d, bank_vault_3d, museum_gallery_3d, stormy_skyline_3d, city_street_park_3d, apartment_curb_3d, balcony_facade_3d, rooftop_hero_3d, modern_studio_3d`,
+    `SET_DRESSING MODULES (pick 2-3 matching IDs for EVERY non-lake scene so backgrounds are rich & alive!): stadium_grandstands_crowd, goal_post_net, city_skyline_lit, neighborhood_street_houses, luxury_gallery_interior, mountain_peaks_vista, ancient_pillars_ruins, dense_forest_canopy, bookshelf_study_wall, trophy_cabinet_wall, sci_fi_holo_panels, cafe_bistro_decor, hospital_medical_bay, crowd_silhouettes_cheering, floating_celestial_planets, ocean_coral_reef, workshop_tools_wall, market_stalls_awnings, locker_room_lockers, dramatic_stage_spotlights, luxury_showroom_vitrine`,
     `WEATHER MODES: sunny | golden_sunset | rain | storm | snow | fog | night_lantern`,
     `STORYKIT & COMMON PROPS: clay_yogurt_bowl, wooden_ladle, anatolian_cottage, tree_cluster, open_notebook, parchment_scroll, campfire, candle_stick, book_row, dining_table_set_3d, coffee_cup_steam, wooden_chair, briefcase_3d`,
     glbPrompt ? `CC0 GLB PROPS: ${glbPrompt}` : '',
     `SLOTS: center_back, center_mid, center_front, left_back, left_mid, left_front, right_back, right_mid, right_front, far_left, far_right, prop_front_center, prop_right_near, prop_left_near`,
-    `POSES: kneel_dig, crouch, laugh_doubled_over, stir_pot, explain, point_laugh, gasp_cover_mouth, facepalm, shrug_confused, point_up, cheer, thinking, inspect_artifact, neutral, sit, laugh_sit, wave, wave_both, shiver_cold, shield_rain, hold_phone, show_phone, place_on_table, hand_over`,
-    `OUTFITS: scholar_robe, vest, apron, dress, jacket, suit, hoodie, tshirt, lab_coat, tunic_armor, explorer_vest, chef, uniform, jersey`,
+    `POSES: kneel_dig, crouch, laugh_doubled_over, stir_pot, explain, point_laugh, gasp_cover_mouth, facepalm, shrug_confused, point_up, cheer, thinking, inspect_artifact, neutral, sit, laugh_sit, wave, wave_both, shiver_cold, shield_rain, hold_phone, show_phone, tap_phone, answer_phone, adjust_glasses, drop_item, place_on_table, hand_over`,
+    `OUTFITS: scholar_robe, vest, apron, dress, jacket, suit, hoodie, tshirt, lab_coat, tunic_armor (ONLY soldiers/warriors/knights — NEVER civilians or villagers!), explorer_vest, chef, uniform, jersey`,
     `HEADWEAR: none, turban, fez, headscarf, cap, beanie, iron_helmet, horned_helmet, crown, chef_hat`,
     `FACIAL HAIR: none, full_beard, mustache, curled_mustache, goatee, stubble`,
     `HELD ITEMS: none, ladle, yogurt_bowl, cup, lantern, bag, hammer, trowel, sword, shield, phone`,
-    isHistorical ? `STRICT ERA LOCK: NEVER use smartphones, cash stacks, megaphones, skyscrapers, laptops, spotlights, or robe_cape (use scholar_robe!).` : '',
+    `CAMERA MOTIONS (NEVER use static!): push_in | pull_out | pan_left | pan_right | orbit_left | orbit_right | crane_up`,
+    `CHOREOGRAPHY RULE: Give EVERY main actor 2 timed actionBeats (startPct: 0.0 -> 0.48) showing clear physical progression matching the spoken line & visualHint! Keep cast costumes distinct and era-accurate.`,
+    isHistorical ? `STRICT ERA LOCK: NEVER use smartphones, cash stacks, megaphones, skyscrapers, laptops, spotlights, or robe_cape (use scholar_robe!). NEVER dress villagers in tunic_armor (use vest, apron, dress, jacket with varied colors)!` : '',
     ``,
     `SCENES (${timedScenes.length}):`,
-    ...timedScenes.map((s, i) => `  ${i}: "${s.text}"${s.visualHint ? ` [hint: ${s.visualHint}]` : ''}`),
+    ...timedScenes.map((s, i) => `  ${i}: "${s.text}"${s.visualHint ? ` [3D plan: ${s.visualHint}]` : ''}`),
     ``,
     `Return STRICT JSON ONLY:`,
     `{`,
@@ -1147,16 +1420,19 @@ async function planDirectorStageBlueprint({
     `  "musicMood": "comedy_playful | mystery_history | science_wonder | warm_emotional | tense_drama | epic_reveal",`,
     `  "forbiddenItems": [],`,
     `  "cast": {`,
-    `    "HODJA": { "skinColor": "#F3CFB6", "outfit": "scholar_robe", "topColor": "#1E3A5F", "accentColor": "#10B981", "headwear": "turban", "headwearColor": "#F8FAFC", "facialHair": "full_beard", "hairColor": "#E5E7EB", "ageRole": "elder", "build": "stout" }`,
+    `    "HERO": { "skinColor": "#F3CFB6", "outfit": "scholar_robe", "topColor": "#1E3A5F", "accentColor": "#10B981", "headwear": "turban", "headwearColor": "#F8FAFC", "facialHair": "full_beard", "hairColor": "#E5E7EB", "ageRole": "elder", "build": "stout" },`,
+    `    "VILLAGER_1": { "skinColor": "#E2B896", "outfit": "vest", "topColor": "#B45309", "headwear": "cap", "facialHair": "mustache", "build": "regular" }`,
     `  },`,
     `  "scenes": [`,
     `    {`,
     `      "sceneIndex": 0,`,
     `      "setting": "lake_shore",`,
-    `      "mood": "bright_day | golden | night | warm_indoor",`,
+    `      "weather": "sunny",`,
+    `      "mood": "bright_day",`,
+    `      "setDressing": [],`,
     `      "effects": { "yogurtRipple": false, "sunbeams": false },`,
-    `      "camera": { "shot": "wide_group | medium_two | closeup_hero | heroic_low | macro_prop", "motion": "push_in | pull_out | pan_left | pan_right | static" },`,
-    `      "actors": [ { "castId": "HODJA", "slot": "center_mid", "facing": "front_right", "pose": "kneel_dig", "expression": "focused", "heldItem": "none", "talking": false } ],`,
+    `      "camera": { "shot": "wide_group", "motion": "push_in" },`,
+    `      "actors": [ { "castId": "HERO", "slot": "center_mid", "facing": "front_right", "pose": "kneel_dig", "expression": "focused", "heldItem": "none", "talking": false, "actionBeats": [ { "startPct": 0.0, "pose": "kneel_dig", "expression": "focused", "heldItem": "none" }, { "startPct": 0.5, "pose": "explain", "expression": "happy", "heldItem": "ladle" } ] } ],`,
     `      "props": [ { "id": "clay_yogurt_bowl", "slot": "prop_right_near", "surface": "ground", "scale": 1.15, "fillLevel": 1.0, "showSpoon": true } ]`,
     `    }`,
     `  ]`,
@@ -1166,7 +1442,7 @@ async function planDirectorStageBlueprint({
   const res = await coder.callStrongCoderModel({
     parts: [{ text: prompt }],
     jsonMode: true,
-    maxOutputTokens: 6144,
+    maxOutputTokens: 7000,
     temperature: 0.30,
     apiKey,
     apiKeys,
@@ -1261,10 +1537,15 @@ async function renderDirected3DFilm({
   directorApiKey = '',
   directorApiKeys = null,
   localLlm = null,
+  narrationPath = '',
   ffmpegBin = 'ffmpeg',
   minQaScore = 9,
   maxQaRounds = 6,
-  strictQaGate = true
+  strictQaGate = true,
+  enableFinalVideoAudit = true,
+  maxVideoAuditRounds = 2,
+  videoAuditWaveDelaysMs = undefined,
+  videoAuditFetchImpl = undefined
 }) {
   fs.mkdirSync(jobDir, { recursive: true });
   const bundler = require('@remotion/bundler');
@@ -1368,12 +1649,15 @@ async function renderDirected3DFilm({
     for (let ti = 0; ti < toRender.length; ti++) {
       const sIdx = toRender[ti];
       const sh = shots[sIdx];
-      const midFrame = Math.min(timeline.totalFrames - 1, sh.startFrame + Math.round(sh.durationFrames * 0.5));
-      const stillOutPath = path.join(stillsDir, `scene_${sIdx}.png`);
+      const pFrames = [
+        Math.min(timeline.totalFrames - 1, sh.startFrame + Math.max(1, Math.round(sh.durationFrames * 0.15))),
+        Math.min(timeline.totalFrames - 1, sh.startFrame + Math.round(sh.durationFrames * 0.50)),
+        Math.min(timeline.totalFrames - 1, sh.startFrame + Math.min(sh.durationFrames - 1, Math.round(sh.durationFrames * 0.85)))
+      ];
       const stagePct = 36 + Math.round(((lockedScenes.size + (ti / Math.max(1, toRender.length)) * Math.max(1, shots.length - lockedScenes.size) * 0.6) / Math.max(1, shots.length)) * 32);
       telemetry.update({
         stage: 'render',
-        label: `Tur ${r}/${maxQaRounds} · Sahne ${sIdx + 1}/${shots.length} renderlanıyor`,
+        label: `Tur ${r}/${maxQaRounds} · Sahne ${sIdx + 1}/${shots.length} (3 an: Baş/Orta/Bitiş)`,
         percent: Math.min(68, stagePct),
         sceneCurrent: sIdx + 1,
         sceneTotal: shots.length,
@@ -1381,44 +1665,56 @@ async function renderDirected3DFilm({
         maxRounds: maxQaRounds,
         lockedCount: lockedScenes.size
       });
-      telemetry.event(`🎨 ${sIdx + 1}/${shots.length} sahne renderlanıyor (Tur ${r})...`, 'info');
-      await renderer.renderStill({
-        composition: comp,
-        serveUrl,
-        output: stillOutPath,
-        frame: midFrame,
-        inputProps: currentProps,
-        browserExecutable,
-        chromiumOptions: { gl: chosenGl },
-        timeoutInMilliseconds: 120000
-      });
+      telemetry.event(`🎨 ${sIdx + 1}/${shots.length} sahne 3 anı renderlanıyor (Tur ${r}: %15 · %50 · %85)...`, 'info');
+      const panelPaths = [];
+      for (let pi = 0; pi < pFrames.length; pi++) {
+        const panelOut = path.join(stillsDir, `scene_${sIdx}_p${pi}.png`);
+        await renderer.renderStill({
+          composition: comp,
+          serveUrl,
+          output: panelOut,
+          frame: pFrames[pi],
+          inputProps: currentProps,
+          browserExecutable,
+          chromiumOptions: { gl: chosenGl },
+          timeoutInMilliseconds: 120000
+        });
+        panelPaths.push(panelOut);
+      }
+      const midOut = panelPaths[1];
+      const stillOutPath = path.join(stillsDir, `scene_${sIdx}.png`);
+      try { fs.copyFileSync(midOut, stillOutPath); } catch {}
+      const stripOutPath = path.join(stillsDir, `scene_${sIdx}_strip.jpg`);
+      aiProviderRouter.stitchThreePanelFilmstrip(panelPaths, stripOutPath, getFfmpegExe(ffmpegBin));
       telemetry.update({
-        previewPath: stillOutPath,
-        previewLabel: `Sahne ${sIdx + 1}/${shots.length} · Tur ${r}`
+        previewPath: midOut,
+        previewLabel: `Sahne ${sIdx + 1}/${shots.length} · Tur ${r} (3'lü Şerit)`
       });
-      telemetry.event(`📸 ${sIdx + 1}/${shots.length} kare alındı`, 'info');
+      telemetry.event(`📸 ${sIdx + 1}/${shots.length} hareketli şerit alındı (Baş | Orta | Bitiş)`, 'info');
     }
 
     const castKeysList = Object.keys(blueprint.cast || {}).join(', ');
     const describeSceneState = (sIdx) => {
       const sc = (blueprint.scenes || []).find((x) => Number(x.sceneIndex) === sIdx);
       if (!sc) return '';
-      const acts = (sc.actors || []).map((a) => `${a.castId}(x=${a.x},z=${a.z},pose=${a.pose},item=${a.heldItem || 'none'})`).join(', ') || 'NONE';
+      const acts = (sc.actors || []).map((a) => `${a.castId}(x=${a.x},z=${a.z},pose=${a.pose},beats=${(a.actionBeats || []).map((b) => b.pose).join('->')},item=${a.heldItem || 'none'})`).join(', ') || 'NONE';
       const prs = (sc.props || []).map((p) => `${p.id}(x=${p.x},z=${p.z})`).join(', ') || 'NONE';
-      const cam = sc.camera ? `shot=${sc.camera.shot},zoom=${sc.camera.zoomAdjust || 0}` : 'default';
+      const cam = sc.camera ? `shot=${sc.camera.shot},motion=${sc.camera.motion},zoom=${sc.camera.zoomAdjust || 0}` : 'default';
       return `[actors: ${acts} | props: ${prs} | cam: ${cam}]`;
     };
     const buildQaPrompt = (batchShots) => [
-      `You are the HEAD DIRECTOR inspecting ${batchShots.length} 1080x1920 stylized 3D stills (Round ${r}).`,
+      `You are the HEAD DIRECTOR inspecting ${batchShots.length} 3-panel chronological motion strips (Round ${r}).`,
+      `EACH IMAGE = ONE SCENE showing 3 moments left-to-right: [LEFT = 15% Start | CENTER = 50% Mid | RIGHT = 85% End].`,
+      `Check BOTH composition AND MOTION across all 3 panels: Does the character/camera progress naturally? Does the RIGHT panel (85% End) crop anyone's head/feet? Are any actors frozen identically across all 3 panels?`,
       `TOPIC: "${topic}" | ERA: ${blueprint.era}`,
       `LANGUAGE RULE: Write ALL strings inside "summary" and "defects[]" in clear, natural TURKISH (Türkçe)! Example: "Eksik oyuncu kadrosu: Bütün köy gülmek için sahnede yok." Keep JSON keys, op names, castId, propId, pose, expression, slot, and shot values in English.`,
       `AVAILABLE CAST IDs (USE THESE EXACT IDs!): ${castKeysList}`,
       `STYLE CALIBRATION: Stylized low-poly / Roblox-Toy / Pixar-Oval 3D animation (NOT photorealistic!).`,
-      `IMPORTANT GRADING RULE: NEVER deduct points for stylized low-poly house simplicity, spoon/ladle size, or grounded clay bowls. Focus ONLY on real defects: edge cropping (head/feet cut off), character overlap/clipping, floating props, missing narration characters, completely wrong pose/expression, or era errors. If those are clean, you MUST score 9/10 or 10/10!`,
+      `IMPORTANT GRADING RULE: NEVER deduct points for stylized low-poly house simplicity, spoon/ladle size, or grounded clay bowls. Focus ONLY on real defects: edge cropping (head/feet cut off on ANY of the 3 panels), character overlap/clipping, floating props, missing narration characters, frozen/identical static poses across all 3 panels, completely wrong pose/expression, sparse empty background, or era errors. If those are clean, you MUST score 9/10 or 10/10!`,
       `YOGURT BOWL RULE: NEVER delete clay_yogurt_bowl when narration mentions yogurt — either keep it grounded or set heldItem: 'yogurt_bowl'.`,
       `ENGINE CAPABILITIES: Hand items: 'none|ladle|yogurt_bowl|cup|lantern|bag|hammer|trowel|sword|shield'. Clay bowls ('clay_yogurt_bowl') sit grounded on shore/floor. Poses: 'neutral|explain|point_up|point_laugh|cheer|laugh_doubled_over|crouch|kneel_dig|facepalm|shrug_confused|gasp_cover_mouth|thinking|wave|wave_both|shiver_cold|shield_rain'. Facing: 'front|front_left|front_right|left|right|back'.`,
-      `When scoring < ${minQaScore}, return concrete positional fixes[] using ONLY the AVAILABLE CAST IDs above:`,
-      `Available ops: { "op": "pull_camera_back", "amount": 1.0 } | { "op": "push_camera_in", "amount": 0.5 } | { "op": "change_camera_shot", "shot": "wide_group|medium_two|closeup_hero|heroic_low", "motion": "push_in|pull_out|pan_left|pan_right|static" } | { "op": "add_actor", "castId": "...", "slot": "left_mid|right_mid|center_mid", "x": -0.9, "z": 0.2, "pose": "laugh_doubled_over", "expression": "happy" } | { "op": "remove_actor", "castId": "..." } | { "op": "move_actor", "castId": "...", "slot": "...", "x": 0, "z": 0, "facing": "front|back", "rotationY": 0 } | { "op": "spread_actors", "minGap": 1.08 } | { "op": "set_actor_pose", "castId": "...", "pose": "...", "expression": "...", "heldItem": "none|ladle|yogurt_bowl|...", "facing": "front|back" } | { "op": "add_prop", "propId": "clay_yogurt_bowl", "slot": "prop_front_center", "x": 0, "z": 0.65, "surface": "ground" } | { "op": "move_prop", "propId": "...", "x": 0, "z": 0.65 } | { "op": "remove_prop", "propId": "..." } | { "op": "ground_prop", "propId": "..." } | { "op": "change_setting", "setting": "lake_shore", "mood": "bright_day", "yogurtRipple": true }`,
+      `When scoring < ${minQaScore}, return concrete positional/motion fixes[] using ONLY the AVAILABLE CAST IDs above:`,
+      `Available ops: { "op": "pull_camera_back", "amount": 1.0 } | { "op": "push_camera_in", "amount": 0.5 } | { "op": "change_camera_shot", "shot": "wide_group|medium_two|closeup_hero|heroic_low", "motion": "push_in|pull_out|pan_left|pan_right|orbit_left|orbit_right|crane_up" } | { "op": "set_actor_beats", "castId": "...", "beats": [{ "startPct": 0.0, "pose": "...", "expression": "...", "heldItem": "..." }, { "startPct": 0.5, "pose": "...", "expression": "...", "heldItem": "..." }] } | { "op": "set_set_dressing", "modules": ["mountain_peaks_vista", "market_stalls_awnings"] } | { "op": "add_actor", "castId": "...", "slot": "left_mid|right_mid|center_mid", "x": -0.9, "z": 0.2, "pose": "laugh_doubled_over", "expression": "happy" } | { "op": "remove_actor", "castId": "..." } | { "op": "move_actor", "castId": "...", "slot": "...", "x": 0, "z": 0, "facing": "front|back", "rotationY": 0 } | { "op": "spread_actors", "minGap": 1.08 } | { "op": "set_actor_pose", "castId": "...", "pose": "...", "expression": "...", "heldItem": "none|ladle|yogurt_bowl|...", "facing": "front|back" } | { "op": "add_prop", "propId": "clay_yogurt_bowl", "slot": "prop_front_center", "x": 0, "z": 0.65, "surface": "ground" } | { "op": "move_prop", "propId": "...", "x": 0, "z": 0.65 } | { "op": "remove_prop", "propId": "..." } | { "op": "ground_prop", "propId": "..." } | { "op": "change_setting", "setting": "lake_shore", "mood": "bright_day", "yogurtRipple": true }`,
       ...batchShots.map((s) => `Scene ${s.index}: "${s.text}" ${describeSceneState(s.index)}`),
       `Return STRICT JSON: { "overall_score": 1-10, "approved": true|false, "summary": "Türkçe özet", "scenes": [ { "sceneIndex": ${batchShots[0] ? batchShots[0].index : 0}, "score": 1-10, "defects": ["Türkçe hata açıklaması"], "fixes": [] } ] }`
     ].join('\n');
@@ -1461,8 +1757,13 @@ async function renderDirected3DFilm({
           telemetry.event(`👁️ ${batchLabel} yapay zekâ tarafından inceleniyor...`, 'info');
           const batchParts = [{ text: buildQaPrompt(batchShots) }];
           for (const sh of batchShots) {
+            const stripPath = path.join(stillsDir, `scene_${sh.index}_strip.jpg`);
+            if (fs.existsSync(stripPath)) {
+              batchParts.push({ inlineData: { mimeType: 'image/jpeg', data: fs.readFileSync(stripPath).toString('base64') } });
+              continue;
+            }
             const p = path.join(stillsDir, `scene_${sh.index}.png`);
-            const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 384);
+            const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 480);
             if (prep && prep.data) {
               batchParts.push({ inlineData: { mimeType: prep.mimeType, data: prep.data } });
             }
@@ -1513,8 +1814,13 @@ async function renderDirected3DFilm({
         telemetry.event(`👁️ ${inspectLabel} yapay zekâ tarafından inceleniyor...`, 'info');
         const parts = [{ text: buildQaPrompt(inspectShots) }];
         for (const sh of inspectShots) {
+          const stripPath = path.join(stillsDir, `scene_${sh.index}_strip.jpg`);
+          if (fs.existsSync(stripPath)) {
+            parts.push({ inlineData: { mimeType: 'image/jpeg', data: fs.readFileSync(stripPath).toString('base64') } });
+            continue;
+          }
           const p = path.join(stillsDir, `scene_${sh.index}.png`);
-          const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 384);
+          const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 480);
           if (prep && prep.data) {
             parts.push({ inlineData: { mimeType: prep.mimeType, data: prep.data } });
           } else if (fs.existsSync(p)) {
@@ -1621,66 +1927,213 @@ async function renderDirected3DFilm({
     throw err;
   }
 
-  // Stage 5: Full 1080x1920 @ 30fps MP4 Encode + Stereo Cinema Soundtrack
-  const finalProps = { timeline, blueprint };
-  comp = { ...comp, props: finalProps };
-  const framesDir = path.join(jobDir, 'directed_frames');
-  fs.rmSync(framesDir, { recursive: true, force: true });
-  fs.mkdirSync(framesDir, { recursive: true });
-  telemetry.update({
-    stage: 'render',
-    label: `Final 3D video renderlanıyor (0/${timeline.totalFrames} kare)`,
-    percent: 72,
-    frameCurrent: 0,
-    frameTotal: timeline.totalFrames,
-    lockedCount: lockedScenes.size
-  });
-  telemetry.event(`🎞️ Tüm sahneler onaylandı! Final video (${timeline.totalFrames} kare) renderlanıyor...`, 'ok');
-  let lastMilestone = 0;
-  await renderer.renderFrames({
-    composition: comp, serveUrl, outputDir: framesDir, imageFormat: 'jpeg', jpegQuality: 92,
-    inputProps: finalProps, browserExecutable, chromiumOptions: { gl: chosenGl }, concurrency: 2, timeoutInMilliseconds: 600000,
-    onProgress: ({ renderedFrames }) => {
-      const rf = Math.max(0, Math.min(timeline.totalFrames, Number(renderedFrames) || 0));
-      const frac = rf / Math.max(1, timeline.totalFrames);
-      const pct = 72 + Math.round(frac * 22);
-      const activeShot = shots.find((s) => rf >= s.startFrame && rf < s.startFrame + s.durationFrames) || shots[shots.length - 1];
-      telemetry.update({
-        percent: pct,
-        frameCurrent: rf,
-        frameTotal: timeline.totalFrames,
-        sceneCurrent: activeShot ? activeShot.index + 1 : shots.length,
-        label: `Final 3D render: ${rf}/${timeline.totalFrames} kare`
+  // Stage 5: Full 1080x1920 @ 30fps MP4 Encode + Stereo Cinema Soundtrack (re-runnable after Stage B fixes!)
+  const ffBin = getFfmpegExe(ffmpegBin);
+  let cinemaScorePath = '';
+  const encodeFinalMp4AndScore = async (labelSuffix = '') => {
+    const finalProps = { timeline, blueprint };
+    comp = { ...comp, props: finalProps };
+    const framesDir = path.join(jobDir, 'directed_frames');
+    fs.rmSync(framesDir, { recursive: true, force: true });
+    fs.mkdirSync(framesDir, { recursive: true });
+    telemetry.update({
+      stage: 'render',
+      label: `Final 3D video renderlanıyor${labelSuffix} (0/${timeline.totalFrames} kare)`,
+      percent: 72,
+      frameCurrent: 0,
+      frameTotal: timeline.totalFrames,
+      lockedCount: lockedScenes.size
+    });
+    telemetry.event(`🎞️ Final video (${timeline.totalFrames} kare)${labelSuffix} renderlanıyor...`, 'ok');
+    let lastMilestone = 0;
+    await renderer.renderFrames({
+      composition: comp, serveUrl, outputDir: framesDir, imageFormat: 'jpeg', jpegQuality: 92,
+      inputProps: finalProps, browserExecutable, chromiumOptions: { gl: chosenGl }, concurrency: 2, timeoutInMilliseconds: 600000,
+      onProgress: ({ renderedFrames }) => {
+        const rf = Math.max(0, Math.min(timeline.totalFrames, Number(renderedFrames) || 0));
+        const frac = rf / Math.max(1, timeline.totalFrames);
+        const pct = 72 + Math.round(frac * 22);
+        const activeShot = shots.find((s) => rf >= s.startFrame && rf < s.startFrame + s.durationFrames) || shots[shots.length - 1];
+        telemetry.update({
+          percent: pct,
+          frameCurrent: rf,
+          frameTotal: timeline.totalFrames,
+          sceneCurrent: activeShot ? activeShot.index + 1 : shots.length,
+          label: `Final 3D render${labelSuffix}: ${rf}/${timeline.totalFrames} kare`
+        });
+        const m = Math.floor(frac * 4) * 25;
+        if (m >= 25 && m > lastMilestone) {
+          lastMilestone = m;
+          telemetry.event(`🎞️ Final render %${m} (${rf}/${timeline.totalFrames} kare)`, 'info');
+        }
+      }
+    });
+    const firstFile = fs.readdirSync(framesDir).filter((f) => f.endsWith('.jpeg')).sort()[0] || 'element-000.jpeg';
+    const digits = (firstFile.match(/\d+/) || ['000'])[0].length;
+    const pat = /^element-/.test(firstFile) ? `element-%0${digits}d.jpeg` : `%0${digits}d.jpeg`;
+    telemetry.update({ stage: 'render', label: 'Sinematik müzik ve MP4 birleştiriliyor', percent: 95 });
+    telemetry.event('🎵 Sinematik müzik ve MP4 birleştiriliyor...', 'info');
+    cp.execFileSync(ffBin, ['-y', '-framerate', String(fps), '-i', path.join(framesDir, pat), '-c:v', 'libx264', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', outputVideoPath], { stdio: 'pipe' });
+    fs.rmSync(framesDir, { recursive: true, force: true });
+
+    cinemaScorePath = '';
+    try {
+      const scoreOut = path.join(jobDir, 'cinema_score.wav');
+      const scoreRes = cinemaScoreEngine.renderCinemaScoreWav({
+        timedScenes: shots.map((s) => ({ startSec: s.startSec, words: s.words })),
+        totalDurationSec: timeline.totalFrames / fps,
+        musicMood: blueprint.musicMood || 'comedy_playful',
+        sfxEvents: [],
+        outWavPath: scoreOut,
+        hasVoice: true
       });
-      const m = Math.floor(frac * 4) * 25;
-      if (m >= 25 && m > lastMilestone) {
-        lastMilestone = m;
-        telemetry.event(`🎞️ Final render %${m} (${rf}/${timeline.totalFrames} kare)`, 'info');
+      if (scoreRes && scoreRes.ok && fs.existsSync(scoreOut)) cinemaScorePath = scoreOut;
+    } catch {}
+  };
+
+  await encodeFinalMp4AndScore('');
+
+  // Stage B: MANDATORY Final MP4 Native Video+Audio Watch Hard Gate!
+  // Priority: OpenRouter :free Video+Audio Omni -> Super VL -> Gemma 4 (with patient cooldown waves)
+  // Last resort ONLY after all native video waves fail: 1 frame every 2s -> Groq Qwen 3.8!
+  const videoAuditHistory = [];
+  let videoAuditPassed = !enableFinalVideoAudit;
+  let lastVideoScore = lastOverall;
+  let lastVideoMode = 'skipped';
+  let lastVideoModel = '';
+
+  if (enableFinalVideoAudit && aiProviderRouter.hasAnyFreeProvider(localLlm)) {
+    const rounds = Math.max(1, Number(maxVideoAuditRounds) || 2);
+    const audioForWatch = (narrationPath && fs.existsSync(narrationPath)) ? narrationPath : cinemaScorePath;
+    for (let vr = 1; vr <= rounds; vr++) {
+      telemetry.update({
+        stage: 'video_qa',
+        label: `Video+Ses Direktörü final MP4'ü izliyor (Tur ${vr}/${rounds})`,
+        percent: 97
+      });
+      telemetry.event(`🎥 Final MP4 hazır! Video+Ses İzleyici (Nemotron Omni / Super VL) videoyu baştan sona izliyor (Tur ${vr}/${rounds})...`, 'info');
+
+      const castKeysListB = Object.keys(blueprint.cast || {}).join(', ');
+      const videoQaPrompt = [
+        `You are the EXECUTIVE FILM DIRECTOR watching the COMPLETE rendered 1080x1920 3D animated short film (with voiceover audio if attached) from start to finish (Final Audit Round ${vr}/${rounds}).`,
+        `TOPIC: "${topic}" | ERA: ${blueprint.era} | TOTAL DURATION: ${(timeline.totalFrames / fps).toFixed(1)}s`,
+        `LANGUAGE RULE: Write "summary", "motion_notes", and all "defects[]" in clear natural TURKISH (Türkçe). Keep JSON keys, op names, castId, propId, pose, shot, motion in English.`,
+        `AVAILABLE CAST IDs: ${castKeysListB}`,
+        `STYLE CALIBRATION: Stylized low-poly / Roblox-Toy / Pixar-Oval 3D animation. NEVER nitpick simple low-poly geometry or wooden spoon size. Focus ONLY on real viewer-visible flaws: motion/action mismatches against narration, frozen characters across shots, edge cropping (head/feet cut off), character overlap/clipping, floating props, era errors, wrong costumes, missing characters, or poor camera pacing.`,
+        `If the video is coherent, alive, well-framed, and matches the narration cleanly, score >= 9/10 and set approved=true!`,
+        `Available repair ops inside scenes[].fixes[]: pull_camera_back | push_camera_in | change_camera_shot | set_actor_beats | set_set_dressing | add_actor | remove_actor | move_actor | spread_actors | set_actor_pose | add_prop | move_prop | remove_prop | ground_prop | change_setting`,
+        `TIMELINE:`,
+        ...shots.map((s) => `  Scene ${s.index} (${s.startSec.toFixed(1)}s–${(s.startSec + s.durationSec).toFixed(1)}s): "${s.text}"`),
+        `Return STRICT JSON ONLY:`,
+        `{ "overall_score": 1-10, "approved": true|false, "audio_sync_ok": true|false, "motion_notes": "Türkçe hareket değerlendirmesi", "summary": "Türkçe genel özet", "scenes": [ { "sceneIndex": 0, "score": 1-10, "defects": [], "fixes": [] } ] }`
+      ].join('\n');
+
+      let watchRes = null;
+      try {
+        watchRes = await aiProviderRouter.callAiVideoWatch({
+          videoPath: outputVideoPath,
+          audioPath: audioForWatch,
+          prompt: videoQaPrompt,
+          workDir: path.join(jobDir, `video_audit_r${vr}`),
+          jsonMode: true,
+          maxOutputTokens: 2000,
+          temperature: 0.15,
+          ffmpegBin: ffBin,
+          localLlm,
+          waveDelaysMs: videoAuditWaveDelaysMs,
+          fetchImpl: videoAuditFetchImpl,
+          onStatus: (st) => {
+            if (!st || typeof st !== 'object') return;
+            if (st.phase === 'trying_native') {
+              telemetry.event(`🎬 Video+Ses izleme denemesi: ${telemetry.formatFriendlyModelName(st.model)} (Dalga ${st.wave}/${st.maxWaves}${st.hasAudio ? ' · sesli' : ''})...`, 'info');
+            } else if (st.phase === 'cooldown') {
+              telemetry.event(`⏳ Video modelleri yoğun — ${st.delaySec}s soğutma beklenip tekrar denenecek (Dalga ${st.wave}/${st.maxWaves})...`, 'warn');
+            } else if (st.phase === 'fallback_2s') {
+              telemetry.event(`🎞️ ${st.message}`, 'warn');
+            }
+          }
+        });
+      } catch (watchErr) {
+        const wMsg = String((watchErr && watchErr.message) || watchErr).slice(0, 220);
+        videoAuditHistory.push({ round: vr, ok: false, error: wMsg });
+        telemetry.event(`❌ Final Video İzleyici ulaşılamadı: ${wMsg}`, 'error');
+        break;
+      }
+
+      const parsedVideo = aiProviderRouter.extractJsonClean(watchRes && (watchRes.rawText || watchRes.text));
+      const vObj = unwrapJsonObject(parsedVideo || {});
+      const vScenes = Array.isArray(vObj.scenes) ? vObj.scenes : [];
+      const vScores = vScenes.map((x) => Number(x && x.score) || 0).filter((n) => n > 0);
+      const vScore = Number(vObj.overall_score) || (vScores.length ? Number((vScores.reduce((a, b) => a + b, 0) / vScores.length).toFixed(1)) : 0);
+      lastVideoScore = vScore;
+      lastVideoMode = watchRes.mode || 'unknown';
+      lastVideoModel = watchRes.model || '';
+      const friendly = telemetry.formatFriendlyModelName(lastVideoModel);
+      const modeTag = lastVideoMode === 'native_video_audio'
+        ? 'Video+Ses'
+        : (lastVideoMode === 'native_video' ? 'Video' : '2sn Kare Şeridi');
+      const vSummary = String(vObj.summary || vObj.motion_notes || '').slice(0, 180);
+
+      videoAuditHistory.push({
+        round: vr,
+        ok: true,
+        mode: lastVideoMode,
+        model: lastVideoModel,
+        provider: watchRes.provider,
+        overallScore: vScore,
+        approved: Boolean(vObj.approved),
+        audioSyncOk: vObj.audio_sync_ok,
+        summary: vSummary,
+        motionNotes: String(vObj.motion_notes || ''),
+        scenes: vScenes
+      });
+
+      const passedThisRound = (vScore >= minQaScore) || (vObj.approved === true && vScore >= minQaScore - 0.5);
+      if (passedThisRound) {
+        videoAuditPassed = true;
+        telemetry.event(`✅ Final MP4 ${friendly} [${modeTag}] tarafından izlenip onaylandı (${vScore}/10 — indirilmeye hazır!)`, 'ok');
+        break;
+      }
+
+      if (vr < rounds) {
+        telemetry.event(`❌ Final Video Direktörü (${friendly} [${modeTag}]) sorun buldu (${vScore}/10${vSummary ? `: ${vSummary}` : ''}) → düzeltilip MP4 yenileniyor...`, 'warn');
+        const repaired = applyDirectorCorrections(blueprint, { scenes: vScenes }, { minQaScore, timedScenes: shots, topic, nicheId, hostAccount, lang: effLang });
+        blueprint = repaired.blueprint;
+        fs.writeFileSync(path.join(projectDir, 'blueprint.json'), JSON.stringify(blueprint, null, 2), 'utf8');
+        await encodeFinalMp4AndScore(` (Onarım ${vr + 1})`);
+      } else {
+        telemetry.event(`❌ Final Video Direktörü (${friendly} [${modeTag}]) onay vermedi (${vScore}/10 < ${minQaScore}/10)${vSummary ? `: ${vSummary}` : ''}`, 'error');
       }
     }
-  });
-  const firstFile = fs.readdirSync(framesDir).filter((f) => f.endsWith('.jpeg')).sort()[0] || 'element-000.jpeg';
-  const digits = (firstFile.match(/\d+/) || ['000'])[0].length;
-  const pat = /^element-/.test(firstFile) ? `element-%0${digits}d.jpeg` : `%0${digits}d.jpeg`;
-  const ffBin = getFfmpegExe(ffmpegBin);
-  telemetry.update({ stage: 'render', label: 'Sinematik müzik ve MP4 birleştiriliyor', percent: 96 });
-  telemetry.event('🎵 Sinematik müzik ve MP4 birleştiriliyor...', 'info');
-  cp.execFileSync(ffBin, ['-y', '-framerate', String(fps), '-i', path.join(framesDir, pat), '-c:v', 'libx264', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', outputVideoPath], { stdio: 'pipe' });
-  fs.rmSync(framesDir, { recursive: true, force: true });
 
-  let cinemaScorePath = '';
-  try {
-    const scoreOut = path.join(jobDir, 'cinema_score.wav');
-    const scoreRes = cinemaScoreEngine.renderCinemaScoreWav({
-      timedScenes: shots.map((s) => ({ startSec: s.startSec, words: s.words })),
-      totalDurationSec: timeline.totalFrames / fps,
-      musicMood: blueprint.musicMood || 'comedy_playful',
-      sfxEvents: [],
-      outWavPath: scoreOut,
-      hasVoice: true
-    });
-    if (scoreRes && scoreRes.ok && fs.existsSync(scoreOut)) cinemaScorePath = scoreOut;
-  } catch {}
+    // Persist updated Stage B audit into directed_qa_report.json
+    try {
+      fs.writeFileSync(qaReportPath, JSON.stringify({
+        topic, lang: effLang, era: blueprint.era, minQaScore,
+        qaScore: lastOverall, qaApproved: allPassed,
+        lockedCount: lockedScenes.size, totalScenes: shots.length,
+        history: qaHistory,
+        finalVideoAudit: {
+          enabled: true,
+          passed: videoAuditPassed,
+          score: lastVideoScore,
+          mode: lastVideoMode,
+          model: lastVideoModel,
+          history: videoAuditHistory
+        }
+      }, null, 2), 'utf8');
+    } catch {}
+
+    if (strictQaGate && !videoAuditPassed) {
+      try { if (outputVideoPath && fs.existsSync(outputVideoPath)) fs.unlinkSync(outputVideoPath); } catch {}
+      const vErr = new Error(`Final Video Direktörü onayı geçilmedi (${lastVideoScore}/10 < ${minQaScore}/10 · mod=${lastVideoMode}). Video çıktıya verilmedi.`);
+      vErr.code = 'DIRECTOR_QA_REJECTED';
+      vErr.qaScore = lastVideoScore;
+      vErr.minQaScore = minQaScore;
+      vErr.qaReportPath = qaReportPath;
+      throw vErr;
+    }
+  }
 
   return {
     outputVideoPath,
@@ -1691,6 +2144,10 @@ async function renderDirected3DFilm({
     durationSec: Number((timeline.totalFrames / fps).toFixed(2)),
     qaScore: lastOverall,
     qaApproved: allPassed,
+    videoAuditScore: lastVideoScore,
+    videoAuditMode: lastVideoMode,
+    videoAuditModel: lastVideoModel,
+    videoAuditPassed,
     qaReportPath
   };
 }
@@ -1700,6 +2157,9 @@ module.exports = {
   STORYKIT_PROP_IDS,
   MODERN_FORBIDDEN_PROPS,
   NICHE_VISUAL_STYLE_MAP,
+  VALID_WORLD_IDS,
+  VALID_SET_DRESSING_IDS,
+  normalizeSettingId,
   resolveNicheVisualStyle,
   inferWeatherFromText,
   resolveCastKey,

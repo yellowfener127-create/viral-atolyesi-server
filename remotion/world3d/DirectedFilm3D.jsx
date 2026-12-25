@@ -49,11 +49,28 @@ const CameraRig = ({ camSpec, localTime, shotDur }) => {
   const p = lerp3(sp, ep, u);
   const l = lerp3(sl, el, u);
   const fov = Math.max(36, Math.min(62, Number(spec.fov) || 50));
+  const motion = String(spec.motion || '').toLowerCase();
+  let extraX = 0;
+  let extraY = 0;
+  let extraZ = 0;
+  if (motion === 'orbit_left') {
+    extraX = -0.55 + u * 1.0;
+    extraZ = -Math.sin(u * Math.PI) * 0.25;
+  } else if (motion === 'orbit_right') {
+    extraX = 0.55 - u * 1.0;
+    extraZ = -Math.sin(u * Math.PI) * 0.25;
+  } else if (motion === 'crane_up') {
+    extraY = u * 0.45;
+  }
+  const distDelta = Math.hypot(ep[0] - sp[0], ep[1] - sp[1], ep[2] - sp[2]);
+  if (distDelta < 0.04 && !extraX && !extraY) {
+    extraZ = -0.18 * u;
+  }
 
   camera.position.set(
-    p[0] + Math.sin(localTime * 0.75) * 0.025,
-    p[1] + Math.cos(localTime * 0.62) * 0.015,
-    p[2]
+    p[0] + extraX + Math.sin(localTime * 0.75) * 0.025,
+    p[1] + extraY + Math.cos(localTime * 0.62) * 0.015,
+    p[2] + extraZ
   );
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
@@ -318,6 +335,16 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                     heldItem={act.heldItem || 'none'}
                     talking={Boolean(act.talking) && isSpeakingNow}
                     walk={Boolean(act.walk)}
+                    actionBeats={Array.isArray(act.actionBeats) ? act.actionBeats : []}
+                    moveTo={Array.isArray(act.moveTo) && act.moveTo.length >= 3 ? [Number(act.moveTo[0]) - ax, 0, Number(act.moveTo[2]) - az] : null}
+                    moveWindow={Array.isArray(act.moveWindow) && act.moveWindow.length >= 2 ? act.moveWindow : [0.08, 0.65]}
+                    toRotationY={act.toRotationY != null && Number.isFinite(Number(act.toRotationY)) ? Number(act.toRotationY) : null}
+                    headTurnY={Number(act.headTurnY) || 0}
+                    lookOffset={Array.isArray(act.lookOffset) && act.lookOffset.length >= 2 ? act.lookOffset : [0, 0]}
+                    phoneText={act.phoneText || ''}
+                    phoneBadge={act.phoneBadge || ''}
+                    phoneTheme={act.phoneTheme || 'generic'}
+                    phoneSubtitle={act.phoneSubtitle || ''}
                     frame={localFrame}
                     fps={fps}
                     durationFrames={durFrames}

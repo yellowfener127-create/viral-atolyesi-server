@@ -21,8 +21,9 @@ function formatFriendlyModelName(rawModel = '') {
   if (low.includes('qwen3.8-27b') || low.includes('qwen-3.8')) return 'Qwen 3.8';
   if (low.includes('gpt-oss-120b')) return 'GPT-OSS 120B';
   if (low.includes('gpt-oss-20b')) return 'GPT-OSS 20B';
+  if (low.includes('nemotron-3-nano-omni') || low.includes('omni')) return 'Nemotron Omni (Video+Ses)';
+  if (low.includes('nemotron-3.5-super-vl')) return 'Nemotron Super VL (Video)';
   if (low.includes('nemotron-3.5-lightning')) return 'Nemotron 3.5';
-  if (low.includes('nemotron-3.5-super-vl')) return 'Nemotron VL';
   if (low.includes('pixtral-12b')) return 'Pixtral 12B';
   if (low.includes('mistral-small')) return 'Mistral Small';
   return s.split('/').pop().replace(/:free$/i, '').slice(0, 24);
