@@ -1,6 +1,8 @@
 'use strict';
 
 const fs = require('fs');
+const http = require('http');
+const https = require('https');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
@@ -91,8 +93,11 @@ const MODEL_TRANSIENT_COOLDOWN_MS = 3 * 60 * 1000;
 
 const KEY_COOLDOWN_UNTIL = new Map(); // `${provider}:${key}` -> timestamp
 const KEY_INVALID = new Set();        // `${provider}:${key}`
+const VIDEO_KEY_UNSUPPORTED = new Set(); // `${provider}:${key}` (e.g. OpenRouter 402 video balance gate)
 const MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${model}` -> timestamp
 const MODEL_DEAD = new Set();         // `${provider}:${model}` -> permanently retired/404
+const DAILY_MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${model}` -> timestamp (TPD/RPD)
+const DAILY_KEY_COOLDOWN_UNTIL = new Map();   // `${provider}:${key}` -> timestamp (free-models-per-day)
 const RUNTIME_KEY_POOLS = new Map();  // provider -> string[]
 
 function getDocKeysSafe() {
@@ -106,8 +111,11 @@ function getDocKeysSafe() {
 function resetRouterCaches() {
   KEY_COOLDOWN_UNTIL.clear();
   KEY_INVALID.clear();
+  VIDEO_KEY_UNSUPPORTED.clear();
   MODEL_COOLDOWN_UNTIL.clear();
   MODEL_DEAD.clear();
+  DAILY_MODEL_COOLDOWN_UNTIL.clear();
+  DAILY_KEY_COOLDOWN_UNTIL.clear();
   RUNTIME_KEY_POOLS.clear();
 }
 
@@ -558,7 +566,7 @@ function extractTwoSecondContactSheets({
 
   const ex = cp.spawnSync(ff, [
     '-y', '-i', videoPath,
-    '-vf', `fps=1/${safeInterval},scale=270:480:force_original_aspect_ratio=increase,crop=270:480`,
+    '-vf', `fps=1/${safeInterval},scale=200:356:force_original_aspect_ratio=increase,crop=200:356`,
     '-q:v', '5',
     path.join(framesDir, 'f_%03d.jpg')
   ], { stdio: 'pipe', windowsHide: true, timeout: 90000 });
@@ -571,7 +579,7 @@ function extractTwoSecondContactSheets({
     // Fallback for very short videos (< intervalSec)
     cp.spawnSync(ff, [
       '-y', '-i', videoPath,
-      '-vf', 'scale=270:480:force_original_aspect_ratio=increase,crop=270:480',
+      '-vf', 'scale=200:356:force_original_aspect_ratio=increase,crop=200:356',
       '-frames:v', '1',
       '-q:v', '5',
       path.join(framesDir, 'f_001.jpg')
@@ -650,7 +658,7 @@ async function callAiVideoWatch({
 
   // Phase 1: Native Video+Audio Watch via OpenRouter :free (patient cooldown waves!)
   const openrouterSpec = PROVIDER_CATALOG.openrouter;
-  const openrouterKeys = resolveOrderedKeys('openrouter');
+  const openrouterKeys = resolveOrderedKeys('openrouter').filter((k) => !VIDEO_KEY_UNSUPPORTED.has(`openrouter:${k}`));
   const videoModels = (openrouterSpec.videoModels || []).filter((m) => !MODEL_DEAD.has(`openrouter:${m}`));
 
   if (openrouterKeys.length > 0 && videoModels.length > 0) {
@@ -669,7 +677,7 @@ async function callAiVideoWatch({
       ];
       const waves = Math.max(1, Number(maxNativeWaves) || 4);
       for (let wave = 1; wave <= waves; wave++) {
-        const waveKeys = resolveOrderedKeys('openrouter');
+        const waveKeys = resolveOrderedKeys('openrouter').filter((k) => !VIDEO_KEY_UNSUPPORTED.has(`openrouter:${k}`));
         const waveModels = (openrouterSpec.videoModels || []).filter((m) => !MODEL_DEAD.has(`openrouter:${m}`));
         if (!waveKeys.length || !waveModels.length) break;
 
@@ -741,6 +749,12 @@ async function callAiVideoWatch({
                 const msg = `openrouter/${model} [${keyTag}] HTTP ${attempt.res.status}: ${snippet}`;
                 errors.push(msg);
                 console.warn(`[video-watch] ${msg}`);
+                if (attempt.res.status === 402 && /video|balance|credit|upgrade to a paid/i.test(attempt.rawText)) {
+                  // Do NOT poison text/image key; mark video-only unsupported and skip remaining video waves!
+                  VIDEO_KEY_UNSUPPORTED.add(`openrouter:${key}`);
+                  keyBlocked = true;
+                  break;
+                }
                 if (attempt.res.status === 401 || attempt.res.status === 402 || attempt.res.status === 403) {
                   markProviderKeyInvalid('openrouter', key);
                   keyBlocked = true;
@@ -780,6 +794,12 @@ async function callAiVideoWatch({
           }
         }
 
+        const remainingKeys = resolveOrderedKeys('openrouter').filter((k) => !VIDEO_KEY_UNSUPPORTED.has(`openrouter:${k}`));
+        const remainingModels = (openrouterSpec.videoModels || []).filter((m) => !MODEL_DEAD.has(`openrouter:${m}`));
+        if (!remainingKeys.length || !remainingModels.length) {
+          break;
+        }
+
         if (wave < waves) {
           const delayMs = Number(Array.isArray(waveDelaysMs) ? (waveDelaysMs[wave - 1] != null ? waveDelaysMs[wave - 1] : 30000) : 30000);
           const lastError = errors[errors.length - 1] || 'HTTP 429/meşgul';
@@ -802,7 +822,8 @@ async function callAiVideoWatch({
     errors.push('OpenRouter video izleme anahtarı veya modeli yok');
   }
 
-  // Phase 2: Last resort ONLY after ALL native video waves fail -> 2-second frame contact sheets -> Groq Qwen 3.8!
+  // Phase 2: Last resort ONLY after ALL native video waves fail -> 2-second frame contact sheets
+  // Step 2A: Cloud fast path (Groq Qwen 3.8 / OpenRouter vision)
   if (typeof onStatus === 'function') {
     onStatus({
       phase: 'fallback_2s',
@@ -832,27 +853,152 @@ async function callAiVideoWatch({
   for (const s of sheetPack.sheets) {
     fallbackParts.push({ inlineData: { mimeType: s.mimeType, data: s.data } });
   }
-  const fbRes = await callAiProvider({
-    parts: fallbackParts,
-    jsonMode,
-    maxOutputTokens: Math.min(maxOutputTokens, 1600),
-    temperature,
-    timeoutMs: 90000,
-    localLlm,
-    providerOrder: ['groq', 'openrouter', 'local'],
-    fetchImpl
-  });
-  return {
-    ok: true,
-    mode: 'fallback_2s_frames',
-    provider: fbRes.provider,
-    model: fbRes.model,
-    text: fbRes.text,
-    rawText: fbRes.rawText,
-    totalFrames: sheetPack.totalFrames,
-    intervalSec: sheetPack.intervalSec,
-    nativeErrors: errors.slice(-6)
-  };
+
+  let cloudErr = null;
+  try {
+    const fbRes = await callAiProvider({
+      parts: fallbackParts,
+      jsonMode,
+      maxOutputTokens: Math.min(maxOutputTokens, 1600),
+      temperature,
+      timeoutMs: 65000,
+      localLlm,
+      providerOrder: ['groq', 'openrouter'],
+      fetchImpl
+    });
+    return {
+      ok: true,
+      mode: 'fallback_2s_frames',
+      provider: fbRes.provider,
+      model: fbRes.model,
+      text: fbRes.text,
+      rawText: fbRes.rawText,
+      totalFrames: sheetPack.totalFrames,
+      intervalSec: sheetPack.intervalSec,
+      nativeErrors: errors.slice(-6)
+    };
+  } catch (err) {
+    cloudErr = err;
+    errors.push(`fallback_cloud: ${String((err && err.message) || err).slice(0, 160)}`);
+  }
+
+  // Step 2B: Local 6 GB VRAM safe path — audit ONE contact sheet at a time and merge results!
+  if (isLocalProviderActive(localLlm)) {
+    const sheetResults = [];
+    let lastLocalModel = '';
+    for (let si = 0; si < sheetPack.sheets.length; si++) {
+      const s = sheetPack.sheets[si];
+      if (typeof onStatus === 'function') {
+        onStatus({
+          phase: 'fallback_2s_local_sheet',
+          sheetIndex: si + 1,
+          totalSheets: sheetPack.sheets.length,
+          startSec: s.startSec,
+          endSec: s.endSec
+        });
+      }
+      const singleSheetPrompt = [
+        `CHRONOLOGICAL 2-SECOND CONTACT SHEET ${si + 1}/${sheetPack.sheets.length}: ${s.frameCount} frames (${s.cols}x${s.rows} grid, left-to-right, top-to-bottom) covering ${s.startSec}s–${s.endSec}s (1 frame every ${sheetPack.intervalSec}s).`,
+        `Audit ONLY the frames visible in this sheet against the matching timeline segment below. Do not invent flaws for scenes outside this sheet's time window.`,
+        '',
+        String(prompt || 'Inspect all frames chronologically and audit this video segment in strict JSON.')
+      ].join('\n');
+      try {
+        const localRes = await callAiProvider({
+          parts: [
+            { text: singleSheetPrompt },
+            { inlineData: { mimeType: s.mimeType, data: s.data } }
+          ],
+          jsonMode,
+          maxOutputTokens: Math.min(maxOutputTokens, 1200),
+          temperature,
+          timeoutMs: 300000,
+          localLlm,
+          providerOrder: ['local'],
+          fetchImpl
+        });
+        lastLocalModel = localRes.model || lastLocalModel;
+        const parsed = extractJsonClean(localRes.rawText || localRes.text);
+        const obj = Array.isArray(parsed) ? (parsed.find((x) => x && typeof x === 'object') || null) : parsed;
+        if (obj && typeof obj === 'object') {
+          sheetResults.push(obj);
+        }
+      } catch (locErr) {
+        const lm = `fallback_local_sheet_${si + 1}: ${String((locErr && locErr.message) || locErr).slice(0, 160)}`;
+        errors.push(lm);
+        console.warn(`[video-watch] ${lm}`);
+      }
+    }
+
+    if (sheetResults.length > 0) {
+      const scores = sheetResults
+        .map((r) => Number(r.overall_score) || 0)
+        .filter((n) => n > 0);
+      const mergedScore = scores.length
+        ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1))
+        : 0;
+      const mergedScenesMap = new Map();
+      const motionNotes = [];
+      const summaries = [];
+      for (const r of sheetResults) {
+        const mn = String(r.motion_notes || '').trim();
+        if (mn && !motionNotes.includes(mn)) motionNotes.push(mn);
+        const sm = String(r.summary || '').trim();
+        if (sm && !summaries.includes(sm)) summaries.push(sm);
+        for (const sc of (Array.isArray(r.scenes) ? r.scenes : [])) {
+          if (!sc || typeof sc !== 'object') continue;
+          const idx = Number(sc.sceneIndex);
+          if (!Number.isFinite(idx)) continue;
+          if (!mergedScenesMap.has(idx)) {
+            mergedScenesMap.set(idx, {
+              sceneIndex: idx,
+              score: Number(sc.score) || 0,
+              defects: Array.isArray(sc.defects) ? [...new Set(sc.defects.map(String).filter(Boolean))] : [],
+              fixes: Array.isArray(sc.fixes) ? [...sc.fixes] : []
+            });
+          } else {
+            const cur = mergedScenesMap.get(idx);
+            const scScore = Number(sc.score) || 0;
+            if (scScore > 0 && (!cur.score || scScore < cur.score)) cur.score = scScore;
+            if (Array.isArray(sc.defects)) {
+              for (const d of sc.defects.map(String).filter(Boolean)) {
+                if (!cur.defects.includes(d)) cur.defects.push(d);
+              }
+            }
+            if (Array.isArray(sc.fixes)) {
+              for (const fx of sc.fixes) {
+                const key = JSON.stringify(fx);
+                if (!cur.fixes.some((e) => JSON.stringify(e) === key)) cur.fixes.push(fx);
+              }
+            }
+          }
+        }
+      }
+      const merged = {
+        overall_score: mergedScore,
+        approved: mergedScore >= 9 || sheetResults.every((r) => r.approved === true),
+        audio_sync_ok: sheetResults.every((r) => r.audio_sync_ok !== false),
+        motion_notes: motionNotes.join(' | '),
+        summary: summaries.join(' | '),
+        scenes: [...mergedScenesMap.values()].sort((a, b) => a.sceneIndex - b.sceneIndex)
+      };
+      const mergedJson = JSON.stringify(merged);
+      return {
+        ok: true,
+        mode: 'fallback_2s_frames',
+        provider: 'local',
+        model: lastLocalModel,
+        text: mergedJson,
+        rawText: mergedJson,
+        totalFrames: sheetPack.totalFrames,
+        intervalSec: sheetPack.intervalSec,
+        sheetsAudited: sheetResults.length,
+        nativeErrors: errors.slice(-6)
+      };
+    }
+  }
+
+  throw cloudErr || new Error(`Final video izleme başarısız (${errors.slice(-3).join(' | ')})`);
 }
 
 function prepareVisionStillJpeg(filePath, ffmpegBin, width = 540) {
@@ -885,6 +1031,51 @@ function prepareVisionStillJpeg(filePath, ffmpegBin, width = 540) {
   } catch {
     return null;
   }
+}
+
+function postLocalHttpJson({ endpoint, apiKey, payload, timeoutMs }) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(endpoint);
+    const mod = u.protocol === 'https:' ? https : http;
+    const bodyBuf = Buffer.from(JSON.stringify(payload), 'utf8');
+    const headers = {
+      'Content-Type': 'application/json',
+      'Content-Length': bodyBuf.length,
+      'Connection': 'close'
+    };
+    if (apiKey && apiKey !== 'local') {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+    let settled = false;
+    const finish = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      fn(val);
+    };
+    const req = mod.request({
+      protocol: u.protocol,
+      hostname: u.hostname,
+      port: u.port || (u.protocol === 'https:' ? 443 : 80),
+      path: `${u.pathname}${u.search}`,
+      method: 'POST',
+      headers
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => {
+        const rawText = Buffer.concat(chunks).toString('utf8');
+        const status = Number(res.statusCode) || 0;
+        finish(resolve, { res: { ok: status >= 200 && status < 300, status }, rawText });
+      });
+      res.on('error', (err) => finish(reject, err));
+    });
+    req.setTimeout(Math.max(5000, Number(timeoutMs) || 240000), () => {
+      req.destroy(new Error(`Local LLM timeout (${Math.round((Number(timeoutMs) || 240000) / 1000)}s)`));
+    });
+    req.on('error', (err) => finish(reject, err));
+    req.write(bodyBuf);
+    req.end();
+  });
 }
 
 async function callSingleEndpoint({
@@ -928,6 +1119,10 @@ async function callSingleEndpoint({
   }
   if (jsonMode) {
     payload.response_format = { type: 'json_object' };
+  }
+  const isLocalHttp = fetchImpl === fetch && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\//i.test(String(endpoint || ''));
+  if (isLocalHttp) {
+    return postLocalHttpJson({ endpoint, apiKey, payload, timeoutMs });
   }
   const res = await fetchImpl(endpoint, {
     method: 'POST',
@@ -974,54 +1169,73 @@ async function callAiProvider({
           : (cfg.textModel || cfg.visionModel);
         if (!localModel) continue;
         const localEndpoint = `${cfg.endpoint.replace(/\/+$/, '')}/chat/completions`;
-        const localTimeout = Math.max(timeoutMs, (Number(cfg.timeoutSec) || 240) * 1000);
+        const localTimeout = Math.max(timeoutMs, (Number(cfg.timeoutSec) || 240) * 1000, needVision ? 480000 : 240000);
         const localMaxTokens = jsonMode ? Math.max(1600, Number(maxOutputTokens) || 1600) : maxOutputTokens;
-        try {
-          // Never send response_format: json_object to LM Studio (causes HTTP 400/500 on Gemma-3)
-          const attempt = await callSingleEndpoint({
-            endpoint: localEndpoint,
-            apiKey: cfg.apiKey || 'local',
-            model: localModel,
-            content,
-            jsonMode: false,
-            maxOutputTokens: localMaxTokens,
-            temperature,
-            timeoutMs: localTimeout,
-            fetchImpl
-          });
-          if (!attempt.res.ok) {
-            const msg = `local/${localModel} HTTP ${attempt.res.status}: ${attempt.rawText.replace(/\s+/g, ' ').slice(0, 180)}`;
+        const maxLocalTries = fetchImpl === fetch ? 2 : 1;
+        for (let lTry = 0; lTry < maxLocalTries; lTry++) {
+          try {
+            // Never send response_format: json_object to LM Studio (causes HTTP 400/500 on Gemma-3)
+            const attempt = await callSingleEndpoint({
+              endpoint: localEndpoint,
+              apiKey: cfg.apiKey || 'local',
+              model: localModel,
+              content,
+              jsonMode: false,
+              maxOutputTokens: localMaxTokens,
+              temperature,
+              timeoutMs: localTimeout,
+              fetchImpl
+            });
+            if (!attempt.res.ok) {
+              const msg = `local/${localModel} HTTP ${attempt.res.status}: ${attempt.rawText.replace(/\s+/g, ' ').slice(0, 180)}`;
+              errors.push(msg);
+              console.warn(`[ai-router] ${msg}`);
+              break;
+            }
+            const data = JSON.parse(attempt.rawText);
+            const text = stripThinkAndFences(extractMessageText(data));
+            if (!text.trim()) {
+              errors.push(`local/${localModel} boş yanıt döndürdü`);
+              break;
+            }
+            return { text, rawText: extractMessageText(data), provider: 'local', model: localModel };
+          } catch (err) {
+            const causeTxt = err && err.cause ? ` (${err.cause.code || err.cause.message || ''})` : '';
+            const rawErr = `${String((err && err.message) || err)}${causeTxt}`;
+            const isTransientNet = /fetch failed|ECONNRESET|EPIPE|socket hang up|UND_ERR_SOCKET/i.test(rawErr);
+            if (isTransientNet && lTry < maxLocalTries - 1) {
+              console.warn(`[ai-router] local/${localModel} geçici bağlantı hatası (${rawErr.slice(0, 120)}) -> 1.5s sonra tekrar deneniyor...`);
+              await new Promise((r) => setTimeout(r, 1500));
+              continue;
+            }
+            const msg = `local/${localModel}: ${rawErr.slice(0, 160)}`;
             errors.push(msg);
             console.warn(`[ai-router] ${msg}`);
-            continue;
+            break;
           }
-          const data = JSON.parse(attempt.rawText);
-          const text = stripThinkAndFences(extractMessageText(data));
-          if (!text.trim()) {
-            errors.push(`local/${localModel} boş yanıt döndürdü`);
-            continue;
-          }
-          return { text, rawText: extractMessageText(data), provider: 'local', model: localModel };
-        } catch (err) {
-          const msg = `local/${localModel}: ${String((err && err.message) || err).slice(0, 160)}`;
-          errors.push(msg);
-          console.warn(`[ai-router] ${msg}`);
-          continue;
         }
+        continue;
       }
 
-      const keys = resolveOrderedKeys(pid);
-      if (!keys.length) continue;
-
-      const rawModels = needVision ? spec.visionModels : spec.textModels;
       const hasOtherConfiguredProvider = order.some((otherPid) => {
         const op = String(otherPid || '').trim().toLowerCase();
         if (!op || op === pid) return false;
         if (op === 'local') return isLocalProviderActive(localLlm);
         return resolveOrderedKeys(op).length > 0;
       });
+      const nowTs = Date.now();
+      let keys = resolveOrderedKeys(pid);
+      if (pass === 0 && hasOtherConfiguredProvider) {
+        keys = keys.filter((k) => (DAILY_KEY_COOLDOWN_UNTIL.get(`${pid}:${k}`) || 0) <= nowTs);
+      }
+      if (!keys.length) continue;
+
+      const rawModels = needVision ? spec.visionModels : spec.textModels;
       const skipCoolingOpenRouter = pass === 0 && pid === 'openrouter' && hasOtherConfiguredProvider;
-      const models = orderModelsForProvider(pid, rawModels, { includeCooling: !skipCoolingOpenRouter });
+      let models = orderModelsForProvider(pid, rawModels, { includeCooling: !skipCoolingOpenRouter });
+      if (pass === 0 && hasOtherConfiguredProvider) {
+        models = models.filter((m) => (DAILY_MODEL_COOLDOWN_UNTIL.get(`${pid}:${m}`) || 0) <= nowTs);
+      }
       if (!models.length) continue;
 
       let groqPerMinuteWaitMs = 0;
@@ -1091,8 +1305,20 @@ async function callAiProvider({
               }
               if (attempt.res.status === 429) {
                 sawQuota = true;
-                const isPerMinute = /per minute|OTPM|ITPM|TPM|RPM|try again in \d+(\.\d+)?s/i.test(attempt.rawText)
-                  && !/per day|TPD|RPD/i.test(attempt.rawText);
+                const isDailyQuota = /tokens per day|requests per day|TPD|RPD|free-models-per-day/i.test(attempt.rawText);
+                const isWholeKeyDaily = /free-models-per-day/i.test(attempt.rawText);
+                if (isDailyQuota) {
+                  if (isWholeKeyDaily) {
+                    DAILY_KEY_COOLDOWN_UNTIL.set(`${pid}:${key}`, Date.now() + 30 * 60 * 1000);
+                    markProviderKeyQuota(pid, key, 30 * 60 * 1000);
+                    keyBlocked = true;
+                    break;
+                  }
+                  DAILY_MODEL_COOLDOWN_UNTIL.set(`${pid}:${model}`, Date.now() + 30 * 60 * 1000);
+                  markProviderModelCooldown(pid, model, 30 * 60 * 1000);
+                  continue;
+                }
+                const isPerMinute = /per minute|OTPM|ITPM|TPM|RPM|try again in \d+(\.\d+)?s/i.test(attempt.rawText);
                 if (isPerMinute) {
                   const retryM = attempt.rawText.match(/try again in\s+(\d+(?:\.\d+)?)\s*s/i);
                   const waitMs = retryM ? Math.min(45000, Math.max(4000, Math.ceil(Number(retryM[1]) * 1000) + 1200)) : 16000;

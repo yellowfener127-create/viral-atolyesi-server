@@ -2511,6 +2511,13 @@ async function renderDirected3DFilm({
               telemetry.event(`⏳ Video modelleri yoğun — ${st.delaySec}s soğutma beklenip tekrar denenecek (Dalga ${st.wave}/${st.maxWaves})...`, 'warn');
             } else if (st.phase === 'fallback_2s') {
               telemetry.event(`🎞️ ${st.message}`, 'warn');
+            } else if (st.phase === 'fallback_2s_local_sheet') {
+              telemetry.update({
+                stage: 'video_qa',
+                label: `Yerel AI 2sn kare şeridi izliyor (${st.sheetIndex}/${st.totalSheets})`,
+                percent: 97
+              });
+              telemetry.event(`🎞️ 2sn kare şeridi ${st.sheetIndex}/${st.totalSheets} (${st.startSec}s–${st.endSec}s) yerel AI tarafından izleniyor...`, 'info');
             }
           }
         });
@@ -2587,7 +2594,11 @@ async function renderDirected3DFilm({
 
     if (strictQaGate && !videoAuditPassed) {
       try { if (outputVideoPath && fs.existsSync(outputVideoPath)) fs.unlinkSync(outputVideoPath); } catch {}
-      const vErr = new Error(`Final Video Direktörü onayı geçilmedi (${lastVideoScore}/10 < ${minQaScore}/10 · mod=${lastVideoMode}). Video çıktıya verilmedi.`);
+      const lastHistErr = [...videoAuditHistory].reverse().find((h) => h && !h.ok && h.error);
+      const errMsg = lastVideoMode === 'skipped'
+        ? `Final Video Direktörü bağlantı/kota hatası nedeniyle videoyu izleyemedi: ${lastHistErr ? lastHistErr.error : 'AI sağlayıcısı yanıt vermedi'}`
+        : `Final Video Direktörü onayı geçilmedi (${lastVideoScore}/10 < ${minQaScore}/10 · mod=${lastVideoMode}). Video çıktıya verilmedi.`;
+      const vErr = new Error(errMsg);
       vErr.code = 'DIRECTOR_QA_REJECTED';
       vErr.qaScore = lastVideoScore;
       vErr.minQaScore = minQaScore;

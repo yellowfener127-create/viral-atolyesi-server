@@ -301,3 +301,185 @@ test('public/index.html and index.html are byte-identical, scripts compile, and 
     assert.doesNotThrow(() => new Function(code), `Inline script #${i} must parse without syntax errors`);
   }
 });
+
+test('OpenRouter HTTP 402 video balance gate does NOT poison text/image key and skips cooldown waves immediately', async () => {
+  const dir = makeTempDir('va_402vid_');
+  router.resetRouterCaches();
+  const key = 'sk-or-v1-onlytextkey-1234567890abcdef';
+  router.registerProviderKeys('openrouter', [key]);
+  router.registerProviderKeys('groq', ['gsk_testkey_1234567890abcdef']);
+  try {
+    const { ff, mp4, wav } = createSyntheticTestMedia(dir);
+    let orCalls = 0;
+    const statuses = [];
+    const fakeFetch = async (url) => {
+      if (url.includes('openrouter.ai')) {
+        orCalls += 1;
+        return new Response(JSON.stringify({
+          error: { message: 'This request requires at least $1.00 in balance for video.' }
+        }), { status: 402 });
+      }
+      if (url.includes('api.groq.com')) {
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({ overall_score: 9, approved: true, summary: 'Groq 2sn kareler OK' }) } }]
+        }), { status: 200 });
+      }
+      return new Response('unexpected', { status: 500 });
+    };
+
+    const res = await router.callAiVideoWatch({
+      videoPath: mp4,
+      audioPath: wav,
+      prompt: 'Audit',
+      workDir: dir,
+      ffmpegBin: ff,
+      maxNativeWaves: 4,
+      waveDelaysMs: [60000, 60000, 60000],
+      onStatus: (st) => statuses.push(st.phase),
+      fetchImpl: fakeFetch
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(res.mode, 'fallback_2s_frames');
+    const expectedKeys = router.resolveOrderedKeys('openrouter').length;
+    assert.equal(orCalls, expectedKeys, `Should hit each OpenRouter key once (${expectedKeys}) and stop immediately after 402 video balance error`);
+    assert.ok(!statuses.includes('cooldown'), 'Must NOT sleep through 60s cooldown waves when all video keys returned 402');
+    assert.ok(router.resolveOrderedKeys('openrouter').includes(key), 'OpenRouter key must remain valid for text/image calls');
+  } finally {
+    router.resetRouterCaches();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('callAiVideoWatch Phase 2B audits 2s contact sheets ONE AT A TIME on local LLM when cloud 429s and merges results', async () => {
+  const dir = makeTempDir('va_locsheet_');
+  router.resetRouterCaches();
+  router.registerProviderKeys('openrouter', ['sk-or-v1-testkey-1234567890abcdef']);
+  router.registerProviderKeys('groq', ['gsk_testkey_1234567890abcdef']);
+  try {
+    const { ff, mp4, wav } = createSyntheticTestMedia(dir);
+    let localCalls = 0;
+    const statuses = [];
+    const localLlm = {
+      mode: 'hybrid',
+      endpoint: 'http://127.0.0.1:1234/v1',
+      textModel: 'gemma-3-12b-it-qat',
+      visionModel: 'gemma-3-12b-it-qat',
+      timeoutSec: 240
+    };
+    const fakeFetch = async (url, init) => {
+      const body = JSON.parse(init.body);
+      if (url.includes('openrouter.ai')) {
+        return new Response(JSON.stringify({
+          error: { message: 'This request requires at least $1.00 in balance for video.' }
+        }), { status: 402 });
+      }
+      if (url.includes('api.groq.com')) {
+        return new Response(JSON.stringify({
+          error: { message: 'Rate limit reached on tokens per day (TPD): Limit 200000' }
+        }), { status: 429 });
+      }
+      if (url.includes('127.0.0.1:1234')) {
+        localCalls += 1;
+        const imgParts = (body.messages[0].content || []).filter((p) => p && p.type === 'image_url');
+        assert.equal(imgParts.length, 1, 'Local 6 GB VRAM fallback must send EXACTLY 1 sheet per call');
+        return new Response(JSON.stringify({
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                overall_score: 9,
+                approved: true,
+                audio_sync_ok: true,
+                motion_notes: `Şerit ${localCalls} akıcı`,
+                summary: `Şerit ${localCalls} onaylandı`,
+                scenes: [{ sceneIndex: localCalls - 1, score: 9, defects: [], fixes: [] }]
+              })
+            }
+          }]
+        }), { status: 200 });
+      }
+      return new Response('unexpected', { status: 500 });
+    };
+
+    const res = await router.callAiVideoWatch({
+      videoPath: mp4,
+      audioPath: wav,
+      prompt: 'Audit',
+      workDir: dir,
+      ffmpegBin: ff,
+      localLlm,
+      maxNativeWaves: 2,
+      waveDelaysMs: [1000],
+      onStatus: (st) => statuses.push(st.phase),
+      fetchImpl: fakeFetch
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(res.mode, 'fallback_2s_frames');
+    assert.equal(res.provider, 'local');
+    assert.equal(res.model, 'gemma-3-12b-it-qat');
+    assert.ok(localCalls >= 1);
+    assert.ok(statuses.includes('fallback_2s_local_sheet'));
+    const parsed = JSON.parse(res.text);
+    assert.equal(parsed.overall_score, 9);
+    assert.equal(parsed.approved, true);
+  } finally {
+    router.resetRouterCaches();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('daily TPD on Groq qwen3.8-27b cools down only that model (leaving gpt-oss-120b usable) and skips spam when local is active', async () => {
+  router.resetRouterCaches();
+  router.registerProviderKeys('groq', ['gsk_dailytest_1234567890abcdef']);
+  try {
+    const localLlm = {
+      mode: 'hybrid',
+      endpoint: 'http://127.0.0.1:1234/v1',
+      textModel: 'gemma-3-12b-it-qat',
+      visionModel: 'gemma-3-12b-it-qat',
+      timeoutSec: 240
+    };
+    const seen = [];
+    const fakeFetch = async (url, init) => {
+      const body = JSON.parse(init.body);
+      seen.push({ url, model: body.model });
+      if (body.model === 'qwen/qwen3.8-27b') {
+        return new Response(JSON.stringify({
+          error: { message: 'Rate limit reached for model qwen/qwen3.8-27b on tokens per day (TPD): Limit 200000' }
+        }), { status: 429 });
+      }
+      if (body.model === 'openai/gpt-oss-120b') {
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: 'gpt-oss succeeded' } }]
+        }), { status: 200 });
+      }
+      return new Response('unexpected', { status: 500 });
+    };
+
+    const r1 = await router.callAiProvider({ prompt: 'hello', localLlm, providerOrder: ['groq', 'local'], fetchImpl: fakeFetch });
+    assert.equal(r1.model, 'openai/gpt-oss-120b');
+    assert.deepEqual(seen.map((s) => s.model), ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b']);
+
+    // Second call must skip TPD-exhausted qwen3.8-27b immediately!
+    seen.length = 0;
+    const r2 = await router.callAiProvider({ prompt: 'hello again', localLlm, providerOrder: ['groq', 'local'], fetchImpl: fakeFetch });
+    assert.equal(r2.model, 'openai/gpt-oss-120b');
+    assert.deepEqual(seen.map((s) => s.model), ['openai/gpt-oss-120b']);
+  } finally {
+    router.resetRouterCaches();
+  }
+});
+
+test('Stage B reports fallback_2s_local_sheet telemetry and clear error text when video audit mode is skipped', () => {
+  const dcSrc = fs.readFileSync(path.join(__dirname, '..', 'world3d-director-compiler.js'), 'utf8');
+  assert.ok(dcSrc.includes("st.phase === 'fallback_2s_local_sheet'"));
+  assert.ok(dcSrc.includes("lastVideoMode === 'skipped'"));
+  assert.ok(dcSrc.includes('bağlantı/kota hatası nedeniyle videoyu izleyemedi'));
+
+  const routerSrc = fs.readFileSync(path.join(__dirname, '..', 'ai-provider-router.js'), 'utf8');
+  assert.ok(routerSrc.includes('function postLocalHttpJson('));
+  assert.ok(routerSrc.includes("'Connection': 'close'"));
+  assert.ok(routerSrc.includes('VIDEO_KEY_UNSUPPORTED'));
+  assert.ok(routerSrc.includes('DAILY_MODEL_COOLDOWN_UNTIL'));
+});
