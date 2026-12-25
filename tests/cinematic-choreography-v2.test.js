@@ -363,3 +363,11 @@ test('Cinematic upgrades: StoryKit3D & WeatherAtmosphere3D compile cleanly, cost
   // Consecutive wide_group scenes must vary shot/motion
   assert.notEqual(`${bp.scenes[0].camera.shot}:${bp.scenes[0].camera.motion}`, `${bp.scenes[1].camera.shot}:${bp.scenes[1].camera.motion}`);
 });
+
+test('3D mode skips legacy 2D character sheet, Pollinations shot_*.jpg loop, and legacy 2D vision QA', () => {
+  const drSrc = fs.readFileSync(path.join(ROOT, 'documentary-run.js'), 'utf8');
+  assert.ok(drSrc.includes('const needsPerson = !isWorld3DPrimary && !vectorPlan && !isStoryboardRender'));
+  assert.ok(drSrc.includes('if (!isWorld3DPrimary) {'));
+  assert.ok(drSrc.includes('eski 2D Pollinations fotoğraf indirme aşaması atlandı (0s).'));
+  assert.ok(drSrc.includes('if (!isWorld3DPrimary && !vectorPlan && !isStoryboardRender && rank(from) <= rank(\'images\') && deps.askGeminiVision)'));
+});

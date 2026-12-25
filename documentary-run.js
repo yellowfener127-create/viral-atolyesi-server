@@ -764,7 +764,7 @@ async function produceRecipe(opts, config, deps) {
       }
     }
   }
-  const needsPerson = !vectorPlan && !isStoryboardRender && selected !== 'therapy' && selected !== 'chaos' && clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
+  const needsPerson = !isWorld3DPrimary && !vectorPlan && !isStoryboardRender && selected !== 'therapy' && selected !== 'chaos' && clock.shots.some((shot) => reelQuality.shotHasPerson(shot.visual_prompt));
   if (needsPerson && deps.downloadReferencedStill && opts.geminiKey) {
     if (rank(from) > rank('images') && fs.existsSync(characterFile)) {
       characterRef = characterFile;
@@ -802,46 +802,50 @@ async function produceRecipe(opts, config, deps) {
     }
     await deps.downloadPollinationsStill(prompt, photo, selected, seed, ffmpegBin);
   }
-  for (let i = 0; i < clock.shots.length; i++) {
-    const shot = clock.shots[i];
-    if (opts.onlyScene != null && shot.scene !== opts.onlyScene) continue;
-    const photo = path.join(dir, 'images', `shot_${i}.jpg`);
-    if (rank(from) > rank('images') && fs.existsSync(photo) && opts.onlyScene == null) continue;
-    if (isStoryboardRender) {
-      try {
-        const blk = builtStoryboard.blocks[Math.min(i, builtStoryboard.blocks.length - 1)];
-        await storyboardRenderer.renderStoryboardStillJpg({
-          block: blk,
-          theme: builtStoryboard.visual_theme,
-          dest: photo,
-          totalBlocks: builtStoryboard.blocks.length,
-          ffmpegPath: ffmpegBin
-        });
-        continue;
-      } catch (err) {
-        const msg = String(err && err.message || 'storyboard kare hatası').slice(0, 160);
-        console.warn(`[belgesel] storyboard önizleme karesi atlandı (shot_${i}), standart görsele düşüldü: ${msg}`);
+  if (!isWorld3DPrimary) {
+    for (let i = 0; i < clock.shots.length; i++) {
+      const shot = clock.shots[i];
+      if (opts.onlyScene != null && shot.scene !== opts.onlyScene) continue;
+      const photo = path.join(dir, 'images', `shot_${i}.jpg`);
+      if (rank(from) > rank('images') && fs.existsSync(photo) && opts.onlyScene == null) continue;
+      if (isStoryboardRender) {
+        try {
+          const blk = builtStoryboard.blocks[Math.min(i, builtStoryboard.blocks.length - 1)];
+          await storyboardRenderer.renderStoryboardStillJpg({
+            block: blk,
+            theme: builtStoryboard.visual_theme,
+            dest: photo,
+            totalBlocks: builtStoryboard.blocks.length,
+            ffmpegPath: ffmpegBin
+          });
+          continue;
+        } catch (err) {
+          const msg = String(err && err.message || 'storyboard kare hatası').slice(0, 160);
+          console.warn(`[belgesel] storyboard önizleme karesi atlandı (shot_${i}), standart görsele düşüldü: ${msg}`);
+        }
       }
-    }
-    if (vectorPlan && vectorPlan.scenes[i]) {
-      try {
-        await vectorCardAnimator.renderVectorStillJpg({
-          workDir: dir,
-          dest: photo,
-          spec: vectorPlan.scenes[i],
-          channel: selected,
-          sceneIndex: i,
-          totalScenes: clock.shots.length,
-          runFfmpeg: (args) => ffmpeg(ffmpegBin, args)
-        });
-        continue;
-      } catch (err) {
-        const msg = String(err && err.message || 'vektör kare hatası').slice(0, 160);
-        console.warn(`[belgesel] vektör kapak karesi atlandı (shot_${i}), standart görsele düşüldü: ${msg}`);
+      if (vectorPlan && vectorPlan.scenes[i]) {
+        try {
+          await vectorCardAnimator.renderVectorStillJpg({
+            workDir: dir,
+            dest: photo,
+            spec: vectorPlan.scenes[i],
+            channel: selected,
+            sceneIndex: i,
+            totalScenes: clock.shots.length,
+            runFfmpeg: (args) => ffmpeg(ffmpegBin, args)
+          });
+          continue;
+        } catch (err) {
+          const msg = String(err && err.message || 'vektör kare hatası').slice(0, 160);
+          console.warn(`[belgesel] vektör kapak karesi atlandı (shot_${i}), standart görsele düşüldü: ${msg}`);
+        }
       }
+      const prompt = stillPrompt(shot.visual_prompt, periodLock, selected);
+      await writeShot(prompt, photo, seedBase + i + 1);
     }
-    const prompt = stillPrompt(shot.visual_prompt, periodLock, selected);
-    await writeShot(prompt, photo, seedBase + i + 1);
+  } else {
+    console.log('[belgesel] 3D motor aktif — eski 2D Pollinations fotoğraf indirme aşaması atlandı (0s).');
   }
   if (reelCut && config.infographic_shots === 'on') {
     const spoken = plan.scenes.map((scene) => scene.narration).join(' ');
@@ -861,7 +865,7 @@ async function produceRecipe(opts, config, deps) {
       }
     }
   }
-  if (!vectorPlan && !isStoryboardRender && rank(from) <= rank('images') && deps.askGeminiVision) {
+  if (!isWorld3DPrimary && !vectorPlan && !isStoryboardRender && rank(from) <= rank('images') && deps.askGeminiVision) {
     const samples = vision.sampleTimes(clock.duration, 8).map((time, index) => {
       const shotIndex = vision.shotAt(clock.shots, time);
       const shot = clock.shots[shotIndex];
