@@ -367,7 +367,19 @@ test('Cinematic upgrades: StoryKit3D & WeatherAtmosphere3D compile cleanly, cost
 test('3D mode skips legacy 2D character sheet, Pollinations shot_*.jpg loop, and legacy 2D vision QA', () => {
   const drSrc = fs.readFileSync(path.join(ROOT, 'documentary-run.js'), 'utf8');
   assert.ok(drSrc.includes('const needsPerson = !isWorld3DPrimary && !vectorPlan && !isStoryboardRender'));
+  assert.ok(drSrc.includes('const wantStoryboard = !isWorld3DPrimary &&'));
   assert.ok(drSrc.includes('if (!isWorld3DPrimary) {'));
   assert.ok(drSrc.includes('eski 2D Pollinations fotoğraf indirme aşaması atlandı (0s).'));
   assert.ok(drSrc.includes('if (!isWorld3DPrimary && !vectorPlan && !isStoryboardRender && rank(from) <= rank(\'images\') && deps.askGeminiVision)'));
+
+  const ldSrc = fs.readFileSync(path.join(ROOT, 'local-downloader.js'), 'utf8');
+  assert.ok(!ldSrc.includes("req.body?.render_mode || req.body?.renderMode || 'kenburns'"));
+  assert.ok((ldSrc.match(/req\.body\?\.render_mode \|\| req\.body\?\.renderMode \|\| 'remotion_v2'/g) || []).length >= 2);
+
+  const pub = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+  const rootHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(pub, rootHtml, 'public/index.html and index.html must stay byte-identical');
+  assert.ok(pub.includes('const RENDER_MODE_STORAGE_KEY = "va_render_mode_v2";'));
+  assert.ok(!pub.includes('class="rm-btn active" data-rm-opt="kenburns"'));
+  assert.ok(!pub.includes('visual_storyboard: true,'));
 });

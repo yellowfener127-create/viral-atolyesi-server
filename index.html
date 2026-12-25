@@ -1121,9 +1121,9 @@
         <div class="rm-hint" data-rm-hint>Standart Ken Burns veya ücretsiz sınırsız çok katmanlı yerel animasyon.</div>
       </div>
       <div class="rm-seg">
-        <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
+        <button type="button" class="rm-btn" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
         <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion · Versiyon 1</button>
-            <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
+            <button type="button" class="rm-btn active" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
       </div>
     </div>
     <button class="tool-btn" type="button" id="docBuildBtn" onclick="runDocumentary()" style="margin-top:12px">Belgeseli Üret ve Kaydet</button>
@@ -1564,9 +1564,9 @@
             <div class="rm-hint" data-rm-hint>Standart Ken Burns veya ücretsiz sınırsız çok katmanlı yerel animasyon.</div>
           </div>
           <div class="rm-seg">
-            <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
+            <button type="button" class="rm-btn" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
             <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion · Versiyon 1</button>
-            <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
+            <button type="button" class="rm-btn active" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
           </div>
         </div>
         <div class="tool-card" id="v2VisualControlsBar" style="margin-top:10px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between">
@@ -1686,9 +1686,9 @@
           <div class="rm-hint" data-rm-hint>Standart Ken Burns veya ücretsiz sınırsız çok katmanlı yerel animasyon.</div>
         </div>
         <div class="rm-seg">
-          <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
+          <button type="button" class="rm-btn" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
           <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion · Versiyon 1</button>
-            <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
+            <button type="button" class="rm-btn active" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
         </div>
       </div>
       <button class="tool-btn" type="button" id="reelBuildBtn" onclick="runReel()" style="margin-top:12px">Reels videosunu üret ve kaydet</button>
@@ -1721,9 +1721,9 @@
           <div class="rm-hint" data-rm-hint>Standart Ken Burns veya ücretsiz sınırsız çok katmanlı yerel animasyon.</div>
         </div>
         <div class="rm-seg">
-          <button type="button" class="rm-btn active" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
+          <button type="button" class="rm-btn" data-rm-opt="kenburns" onclick="setSelectedRenderMode('kenburns')">Standart (Ken Burns)</button>
           <button type="button" class="rm-btn" data-rm-opt="remotion" onclick="setSelectedRenderMode('remotion')">Remotion · Versiyon 1</button>
-          <button type="button" class="rm-btn" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
+          <button type="button" class="rm-btn active" data-rm-opt="remotion_v2" onclick="setSelectedRenderMode('remotion_v2')">Remotion · Versiyon 2 (Anlık Görsel)</button>
         </div>
       </div>
       <div class="mcc-row" style="margin-top:10px">
@@ -4666,7 +4666,7 @@ async function postWikiDocumentary(item, scenes, musicMood, hookText, captionTex
           author_draft: item.authorDraft === true,
           variation_seed: variationSeed,
           render_mode: item.renderMode || getSelectedRenderMode(),
-          visual_storyboard: true,
+          visual_storyboard: (item.renderMode || getSelectedRenderMode()) !== "remotion_v2" && (item.renderMode || getSelectedRenderMode()) !== "remotion",
           voice_tempo_plan: true,
           data_visuals: getV2VisualOptions().data_visuals,
           hook_mode: getV2VisualOptions().hook_mode,
@@ -6245,7 +6245,7 @@ async function runDocumentary() {
           voice_tempo_plan: true,
           variation_seed: variationSeed,
           render_mode: getSelectedRenderMode(),
-          visual_storyboard: true,
+          visual_storyboard: getSelectedRenderMode() !== "remotion_v2" && getSelectedRenderMode() !== "remotion",
           gemini_api_key: attemptKeys[i],
           gemini_api_keys: keys,
           director_gemini_api_key: (typeof directorGeminiKeysInOrder === "function" ? directorGeminiKeysInOrder()[0] || "" : ""),
@@ -6747,7 +6747,7 @@ async function runReel() {
         brand_voice: channel,
         variation_seed: variationSeed,
         render_mode: getSelectedRenderMode(),
-        visual_storyboard: true,
+        visual_storyboard: getSelectedRenderMode() !== "remotion_v2" && getSelectedRenderMode() !== "remotion",
         voice_tempo_plan: true,
         storyboard: matchedSb,
         voice_tempo_plan_data: matchedVp,
@@ -13266,7 +13266,7 @@ async function postReelQueueDocumentary(item, hookText, captionText) {
           author_draft: true,
           variation_seed: variationSeed,
           render_mode: item.renderMode || getSelectedRenderMode(),
-          visual_storyboard: true,
+          visual_storyboard: (item.renderMode || getSelectedRenderMode()) !== "remotion_v2" && (item.renderMode || getSelectedRenderMode()) !== "remotion",
           voice_tempo_plan: true,
           data_visuals: getV2VisualOptions().data_visuals,
           hook_mode: getV2VisualOptions().hook_mode,
@@ -13645,7 +13645,7 @@ async function buildReelVoiceTempoPlan() {
   }
 }
 
-const RENDER_MODE_STORAGE_KEY = "va_render_mode_v1";
+const RENDER_MODE_STORAGE_KEY = "va_render_mode_v2";
 
 function getSelectedRenderMode() {
   try {

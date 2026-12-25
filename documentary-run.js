@@ -351,7 +351,7 @@ async function produceRecipe(opts, config, deps) {
   let storyboardSummary = null;
   const isRemotionV2 = renderMode === 'remotion_v2';
   const isWorld3DPrimary = Boolean((renderMode === 'remotion' || isRemotionV2) && opts.world3d !== false);
-  const wantStoryboard = opts.visualStoryboard === true || (!isWorld3DPrimary && (renderMode === 'storyboard_anim' || renderMode === 'remotion' || isRemotionV2 || (opts.visualStoryboard !== false && (renderMode === 'vector_card' || renderMode === 'animated'))));
+  const wantStoryboard = !isWorld3DPrimary && (opts.visualStoryboard === true || renderMode === 'storyboard_anim' || renderMode === 'remotion' || isRemotionV2 || (opts.visualStoryboard !== false && (renderMode === 'vector_card' || renderMode === 'animated')));
   if (wantStoryboard) {
     const existingSbPath = path.join(dir, 'visual_storyboard.json');
     if (opts.storyboard && Array.isArray(opts.storyboard.blocks) && opts.storyboard.blocks.length) {
@@ -803,9 +803,11 @@ async function produceRecipe(opts, config, deps) {
     await deps.downloadPollinationsStill(prompt, photo, selected, seed, ffmpegBin);
   }
   if (!isWorld3DPrimary) {
+    telemetry.event(`🖼️ 2D Mod (${renderMode}): ${clock.shots.length} fotoğraf indiriliyor...`, 'info');
     for (let i = 0; i < clock.shots.length; i++) {
       const shot = clock.shots[i];
       if (opts.onlyScene != null && shot.scene !== opts.onlyScene) continue;
+      telemetry.update({ stage: 'images', label: `2D fotoğraf indiriliyor (${i + 1}/${clock.shots.length})`, percent: Math.min(48, 25 + Math.round(((i + 1) / Math.max(1, clock.shots.length)) * 22)) });
       const photo = path.join(dir, 'images', `shot_${i}.jpg`);
       if (rank(from) > rank('images') && fs.existsSync(photo) && opts.onlyScene == null) continue;
       if (isStoryboardRender) {
@@ -846,6 +848,7 @@ async function produceRecipe(opts, config, deps) {
     }
   } else {
     console.log('[belgesel] 3D motor aktif — eski 2D Pollinations fotoğraf indirme aşaması atlandı (0s).');
+    telemetry.event('🎬 3D Motor (Remotion V2) başlatılıyor — 2D fotoğraf indirme atlandı!', 'ok');
   }
   if (reelCut && config.infographic_shots === 'on') {
     const spoken = plan.scenes.map((scene) => scene.narration).join(' ');
