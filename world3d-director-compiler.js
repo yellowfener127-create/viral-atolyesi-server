@@ -841,7 +841,8 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     actors = solveActorLayout(actors, isLake);
     s.actors = actors;
 
-    // Props tidy (strip forbidden modern props on historical stories!)
+    // Props tidy (strip forbidden modern props on historical stories + upgrade empty food_bowl to creamy clay_yogurt_bowl on yogurt tales!)
+    const isYogurtStory = /(yoğurt|yogurt|maya)/i.test(allText);
     let props = Array.isArray(s.props) ? s.props : [];
     if (isHistorical) {
       props = props.filter((p) => {
@@ -850,7 +851,13 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
       });
     }
     props = solvePropLayout(props, actors, isLake).map((p) => {
-      const pid = String(p && p.id || '').toLowerCase();
+      let pid = String(p && p.id || '').toLowerCase();
+      if (isYogurtStory && (pid === 'food_bowl' || pid === 'bowl')) {
+        const next = { ...p, id: 'clay_yogurt_bowl', fillLevel: 1.0, showSpoon: p.showSpoon !== false };
+        delete next.glbFile;
+        delete next.targetHeight;
+        return next;
+      }
       const matchedGlb = glbById.get(pid);
       if (matchedGlb && !p.glbFile) {
         return { ...p, glbFile: matchedGlb.publicPath, targetHeight: p.targetHeight || matchedGlb.targetHeight };
@@ -1705,12 +1712,13 @@ async function renderDirected3DFilm({
     const buildQaPrompt = (batchShots) => [
       `You are the HEAD DIRECTOR inspecting ${batchShots.length} 3-panel chronological motion strips (Round ${r}).`,
       `EACH IMAGE = ONE SCENE showing 3 moments left-to-right: [LEFT = 15% Start | CENTER = 50% Mid | RIGHT = 85% End].`,
-      `Check BOTH composition AND MOTION across all 3 panels: Does the character/camera progress naturally? Does the RIGHT panel (85% End) crop anyone's head/feet? Are any actors frozen identically across all 3 panels?`,
+      `Check BOTH composition AND MOTION across all 3 panels: Does the character/camera progress naturally? Are costumes, props, and expressions accurate to the narration?`,
       `TOPIC: "${topic}" | ERA: ${blueprint.era}`,
       `LANGUAGE RULE: Write ALL strings inside "summary" and "defects[]" in clear, natural TURKISH (Türkçe)! Example: "Eksik oyuncu kadrosu: Bütün köy gülmek için sahnede yok." Keep JSON keys, op names, castId, propId, pose, expression, slot, and shot values in English.`,
       `AVAILABLE CAST IDs (USE THESE EXACT IDs!): ${castKeysList}`,
       `STYLE CALIBRATION: Stylized low-poly / Roblox-Toy / Pixar-Oval 3D animation (NOT photorealistic!).`,
       `IMPORTANT GRADING RULE: NEVER deduct points for stylized low-poly house simplicity, spoon/ladle size, or grounded clay bowls. Focus ONLY on real defects: edge cropping (head/feet cut off on ANY of the 3 panels), character overlap/clipping, floating props, missing narration characters, frozen/identical static poses across all 3 panels, completely wrong pose/expression, sparse empty background, or era errors. If those are clean, you MUST score 9/10 or 10/10!`,
+      `FRAMING ANTI-HALLUCINATION RULE: ONLY report edge cropping if a character's head literally touches/is cut off by the TOP border or shoes literally touch/are cut off by the BOTTOM border of a panel. If you see sky/background above every character's head and floor/grass below their shoes, framing is CLEAN — NEVER invent cropping defects!`,
       `YOGURT BOWL RULE: NEVER delete clay_yogurt_bowl when narration mentions yogurt — either keep it grounded or set heldItem: 'yogurt_bowl'.`,
       `ENGINE CAPABILITIES: Hand items: 'none|ladle|yogurt_bowl|cup|lantern|bag|hammer|trowel|sword|shield'. Clay bowls ('clay_yogurt_bowl') sit grounded on shore/floor. Poses: 'neutral|explain|point_up|point_laugh|cheer|laugh_doubled_over|crouch|kneel_dig|facepalm|shrug_confused|gasp_cover_mouth|thinking|wave|wave_both|shiver_cold|shield_rain'. Facing: 'front|front_left|front_right|left|right|back'.`,
       `When scoring < ${minQaScore}, return concrete positional/motion fixes[] using ONLY the AVAILABLE CAST IDs above:`,

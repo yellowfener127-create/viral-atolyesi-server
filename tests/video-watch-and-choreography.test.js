@@ -255,6 +255,22 @@ test('tidyAndSolveBlueprint fixes aliased worlds, strips tunic_armor from civili
   assert.equal(fixed.blueprint.scenes[0].actors[1].actionBeats[0].pose, 'gasp_cover_mouth');
   assert.equal(fixed.blueprint.scenes[0].actors[1].actionBeats[1].pose, 'laugh_doubled_over');
   assert.deepEqual(fixed.blueprint.scenes[0].setDressing, ['mountain_peaks_vista', 'market_stalls_awnings']);
+
+  // Yogurt stories upgrade empty food_bowl GLB to creamy clay_yogurt_bowl
+  const yogSolved = compiler.tidyAndSolveBlueprint({
+    cast: { HOCA: { outfit: 'scholar_robe' } },
+    scenes: [{ sceneIndex: 0, setting: 'lake_shore', actors: [{ castId: 'HOCA', slot: 'center_mid' }], props: [{ id: 'food_bowl', glbFile: '/assets/3d/models/food_bowl.glb', targetHeight: 0.34 }] }]
+  }, { topic: 'Nasreddin Hoca göle yoğurt mayalıyor', timedScenes: [{ text: 'Hoca yoğurt çalar.' }] });
+  assert.equal(yogSolved.scenes[0].props[0].id, 'clay_yogurt_bowl');
+  assert.equal(yogSolved.scenes[0].props[0].glbFile, undefined);
+  assert.equal(yogSolved.scenes[0].props[0].fillLevel, 1.0);
+});
+
+test('QA prompt has framing anti-hallucination rule and StylizedCharacter3D handles organic vest cleanly', () => {
+  const dcSrc = fs.readFileSync(path.join(__dirname, '..', 'world3d-director-compiler.js'), 'utf8');
+  const charSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'StylizedCharacter3D.jsx'), 'utf8');
+  assert.ok(dcSrc.includes('FRAMING ANTI-HALLUCINATION RULE'));
+  assert.ok(charSrc.includes("outfit === 'vest' ? (\n            isOrganicTorso ? (") || charSrc.includes("outfit === 'vest' ? (\r\n            isOrganicTorso ? ("));
 });
 
 test('DirectedFilm3D wires intra-scene motion props and telemetry formats Omni video+audio model cleanly', () => {

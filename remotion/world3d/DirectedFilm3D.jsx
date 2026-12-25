@@ -60,7 +60,7 @@ const CameraRig = ({ camSpec, localTime, shotDur }) => {
     extraX = 0.55 - u * 1.0;
     extraZ = -Math.sin(u * Math.PI) * 0.25;
   } else if (motion === 'crane_up') {
-    extraY = u * 0.45;
+    extraY = u * 0.22;
   }
   const distDelta = Math.hypot(ep[0] - sp[0], ep[1] - sp[1], ep[2] - sp[2]);
   if (distDelta < 0.04 && !extraX && !extraY) {

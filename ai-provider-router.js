@@ -455,8 +455,8 @@ function stitchThreePanelFilmstrip(framePaths = [], outPath, ffmpegBin = 'ffmpeg
     const filterParts = [];
     valid.forEach((p, idx) => {
       inputs.push('-i', p);
-      const padRight = idx < valid.length - 1 ? 4 : 0;
-      filterParts.push(`[${idx}:v]scale=360:640:force_original_aspect_ratio=increase,crop=360:640,setsar=1${padRight ? `,pad=iw+${padRight}:ih:0:0:color=0x111827` : ''}[v${idx}]`);
+      const padRight = idx < valid.length - 1 ? 2 : 0;
+      filterParts.push(`[${idx}:v]scale=240:426:force_original_aspect_ratio=increase,crop=240:426,setsar=1${padRight ? `,pad=iw+${padRight}:ih:0:0:color=0x111827` : ''}[v${idx}]`);
     });
     const labels = valid.map((_, idx) => `[v${idx}]`).join('');
     const filter = `${filterParts.join(';')};${labels}hstack=inputs=${valid.length}[out]`;
@@ -465,7 +465,7 @@ function stitchThreePanelFilmstrip(framePaths = [], outPath, ffmpegBin = 'ffmpeg
       '-filter_complex', filter,
       '-map', '[out]',
       '-frames:v', '1',
-      '-q:v', '5',
+      '-q:v', '6',
       targetOut
     ], { stdio: 'ignore', windowsHide: true, timeout: 25000 });
     if (res.status === 0 && fs.existsSync(targetOut)) {

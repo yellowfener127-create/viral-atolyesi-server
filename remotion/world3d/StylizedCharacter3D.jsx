@@ -831,27 +831,47 @@ export const StylizedCharacter3D = ({
               </mesh>
             </group>
           ) : outfit === 'vest' ? (
-            <group position={[0, 0.30, 0.13]}>
-              {/* Klasik Yelek + İç Gömlek + Cep Saati Zinciri */}
-              <mesh position={[0, 0.06, 0.012]} castShadow>
-                <boxGeometry args={[0.19, 0.46, 0.048]} />
-                <meshStandardMaterial color={innerColor || '#F8FAFC'} roughness={0.62} />
-              </mesh>
-              <mesh position={[-0.14 * buildX, -0.02, 0.018]} castShadow>
-                <boxGeometry args={[0.16 * buildX, 0.50, 0.045]} />
-                <meshStandardMaterial color={topColor} roughness={0.6} />
-              </mesh>
-              <mesh position={[0.14 * buildX, -0.02, 0.018]} castShadow>
-                <boxGeometry args={[0.16 * buildX, 0.50, 0.045]} />
-                <meshStandardMaterial color={topColor} roughness={0.6} />
-              </mesh>
-              <mesh position={[0.07, -0.14, 0.046]} rotation={[0, 0, 0.35]}>
-                <torusGeometry args={[0.065, 0.008, 6, 16, Math.PI]} />
-                <meshStandardMaterial color={accentColor || '#FACC15'} metalness={0.88} roughness={0.2} />
-              </mesh>
-              <mesh position={[0, -0.04, 0.044]}><sphereGeometry args={[0.018, 8, 8]} /><meshStandardMaterial color="#0F172A" /></mesh>
-              <mesh position={[0, -0.15, 0.044]}><sphereGeometry args={[0.018, 8, 8]} /><meshStandardMaterial color="#0F172A" /></mesh>
-            </group>
+            isOrganicTorso ? (
+              <group>
+                {/* Organik gövde için temiz V-yaka gömlek + düğme sırası (Z-fighting / karın çıkıntısı yok!) */}
+                <mesh position={[0, 0.34, chestFrontZ]} castShadow>
+                  <boxGeometry args={[0.145, 0.36, 0.022]} />
+                  <StyleSurfaceMaterial styleSpec={styleSpec} color={innerColor || '#F8FAFC'} roughness={effFabricRough} metalness={effMetalness * 0.2} />
+                </mesh>
+                <mesh position={[0, 0.51, chestFrontZ + 0.008]} rotation={[Math.PI / 2, 0, 0]}>
+                  <torusGeometry args={[0.105, 0.018, 8, 18, Math.PI]} />
+                  <StyleSurfaceMaterial styleSpec={styleSpec} color={innerColor || '#F8FAFC'} roughness={effFabricRough} />
+                </mesh>
+                {[0.24, 0.16].map((by, bi) => (
+                  <mesh key={`vb-${bi}`} position={[0, by, chestFrontZ + 0.018]}>
+                    <sphereGeometry args={[0.014, 8, 8]} />
+                    <meshStandardMaterial color="#0F172A" roughness={0.4} />
+                  </mesh>
+                ))}
+              </group>
+            ) : (
+              <group position={[0, 0.30, 0.13]}>
+                {/* Klasik Yelek + İç Gömlek + Cep Saati Zinciri */}
+                <mesh position={[0, 0.06, 0.012]} castShadow>
+                  <boxGeometry args={[0.19, 0.46, 0.048]} />
+                  <meshStandardMaterial color={innerColor || '#F8FAFC'} roughness={0.62} />
+                </mesh>
+                <mesh position={[-0.14 * buildX, -0.02, 0.018]} castShadow>
+                  <boxGeometry args={[0.16 * buildX, 0.50, 0.045]} />
+                  <meshStandardMaterial color={topColor} roughness={0.6} />
+                </mesh>
+                <mesh position={[0.14 * buildX, -0.02, 0.018]} castShadow>
+                  <boxGeometry args={[0.16 * buildX, 0.50, 0.045]} />
+                  <meshStandardMaterial color={topColor} roughness={0.6} />
+                </mesh>
+                <mesh position={[0.07, -0.14, 0.046]} rotation={[0, 0, 0.35]}>
+                  <torusGeometry args={[0.065, 0.008, 6, 16, Math.PI]} />
+                  <meshStandardMaterial color={accentColor || '#FACC15'} metalness={0.88} roughness={0.2} />
+                </mesh>
+                <mesh position={[0, -0.04, 0.044]}><sphereGeometry args={[0.018, 8, 8]} /><meshStandardMaterial color="#0F172A" /></mesh>
+                <mesh position={[0, -0.15, 0.044]}><sphereGeometry args={[0.018, 8, 8]} /><meshStandardMaterial color="#0F172A" /></mesh>
+              </group>
+            )
           ) : outfit === 'tshirt' ? (
             <group>
               {/* Sade Günlük Tişört + Göğüs Şeridi */}

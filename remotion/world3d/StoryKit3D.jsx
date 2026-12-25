@@ -171,7 +171,7 @@ export const ClayYogurtBowl3D = ({ position = [0, 0, 0], scale = 1, fillLevel = 
       </mesh>
       {/* Creamy white yogurt fill inside */}
       {fillLevel > 0.05 ? (
-        <mesh position={[0, 0.25 + fillLevel * 0.05, 0]} scale={[1, 0.26, 1]}>
+        <mesh position={[0, 0.29 + fillLevel * 0.04, 0]} scale={[1, 0.32, 1]}>
           <sphereGeometry args={[0.245, 22, 14]} />
           <meshStandardMaterial color="#FFFDF7" roughness={0.22} />
         </mesh>
