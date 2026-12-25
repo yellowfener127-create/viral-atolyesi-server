@@ -383,3 +383,27 @@ test('3D mode skips legacy 2D character sheet, Pollinations shot_*.jpg loop, and
   assert.ok(!pub.includes('class="rm-btn active" data-rm-opt="kenburns"'));
   assert.ok(!pub.includes('visual_storyboard: true,'));
 });
+
+test('3D mode handles builtStoryboard === null safely and skips legacy 2D storyboard in queue auto-plan', () => {
+  const drSrc = fs.readFileSync(path.join(ROOT, 'documentary-run.js'), 'utf8');
+  assert.ok(drSrc.includes('const sbBlockCount = (builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length)'));
+  assert.ok(drSrc.includes('`${sbBlockCount} sahne (3D Remotion V2)`'));
+  assert.ok(drSrc.includes('if (!renderedFullStoryboard && !isWorld3DPrimary && builtStoryboard) {'));
+  assert.ok(drSrc.includes('appliedVariation.storyboard_sync = remRes.audioSync || (builtStoryboard && builtStoryboard.audio_sync) || null;'));
+  assert.ok(drSrc.includes('appliedVariation.storyboard_sync = sbRes.audioSync || (builtStoryboard && builtStoryboard.audio_sync) || null;'));
+  assert.ok(drSrc.includes('(blok=${builtStoryboard && Array.isArray(builtStoryboard.blocks) ? builtStoryboard.blocks.length : 0},'));
+
+  // Zero unguarded builtStoryboard.blocks.length in the variation summary block (lines 960-995)
+  const drLines = drSrc.split(/\r?\n/);
+  const summarySlice = drLines.slice(959, 996).join('\n');
+  assert.ok(!summarySlice.includes('? `${builtStoryboard.blocks.length}'));
+  assert.ok(!summarySlice.includes('= `${builtStoryboard.blocks.length}'));
+  assert.ok(summarySlice.includes('isStoryboardRender && builtStoryboard && Array.isArray(builtStoryboard.blocks)'));
+
+  const pub = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+  const rootHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(pub, rootHtml, 'public/index.html and index.html must stay byte-identical');
+  assert.ok(pub.includes('const effMode = item.renderMode || getSelectedRenderMode();'));
+  assert.ok(pub.includes('const is3dMode = effMode === "remotion_v2" || effMode === "remotion";'));
+  assert.ok(pub.includes('const needSb = !is3dMode && !item.storyboard;'));
+});

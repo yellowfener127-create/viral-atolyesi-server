@@ -961,14 +961,18 @@ async function produceRecipe(opts, config, deps) {
       { seed: appliedVariation.seed, channel: selected }
     )
     : null;
+  const sbBlockCount = (builtStoryboard && Array.isArray(builtStoryboard.blocks) && builtStoryboard.blocks.length)
+    || (Array.isArray(plan && plan.scenes) ? plan.scenes.length : clock.shots.length);
   if (isRemotionRender) {
     appliedVariation.render_mode = isRemotionV2 ? 'remotion_v2' : 'remotion';
-    appliedVariation.animated_summary = isRemotionV2
-      ? `${builtStoryboard.blocks.length} zaman dilimi (Remotion Versiyon 2 · Anlık Görsel)`
-      : `${builtStoryboard.blocks.length} zaman dilimi (Remotion React/SVG · Versiyon 1)`;
+    appliedVariation.animated_summary = isWorld3DPrimary && isRemotionV2
+      ? `${sbBlockCount} sahne (3D Remotion V2)`
+      : isRemotionV2
+        ? `${sbBlockCount} zaman dilimi (Remotion Versiyon 2 · Anlık Görsel)`
+        : `${sbBlockCount} zaman dilimi (Remotion React/SVG · Versiyon 1)`;
   } else if (isStoryboardRender) {
     appliedVariation.render_mode = 'storyboard_anim';
-    appliedVariation.animated_summary = `${builtStoryboard.blocks.length} zaman dilimi (kare-kare storyboard)`;
+    appliedVariation.animated_summary = `${sbBlockCount} zaman dilimi (kare-kare storyboard)`;
   } else if (vectorPlan) {
     appliedVariation.render_mode = 'vector_card';
     appliedVariation.vector_scenes = vectorPlan.scenes;
@@ -984,7 +988,7 @@ async function produceRecipe(opts, config, deps) {
   console.log(
     `[belgesel] varyasyon seed=${appliedVariation.seed} mod=${appliedVariation.render_mode}` +
     ` hareketler=${appliedVariation.motionSummary} gecisler=${appliedVariation.transitionSummary}` +
-    (isStoryboardRender ? ` storyboard=${builtStoryboard.blocks.length}blok` : vectorPlan ? ` vektor=${vectorPlan.summary}` : animationPlan ? ` animasyon=${animationPlan.summary}` : '')
+    (isStoryboardRender && builtStoryboard && Array.isArray(builtStoryboard.blocks) ? ` storyboard=${builtStoryboard.blocks.length}blok` : vectorPlan ? ` vektor=${vectorPlan.summary}` : animationPlan ? ` animasyon=${animationPlan.summary}` : '')
   );
 
   const joined = path.join(dir, 'joined.mp4');
@@ -1254,7 +1258,7 @@ async function produceRecipe(opts, config, deps) {
         }
       }
 
-      if (!renderedFullStoryboard) {
+      if (!renderedFullStoryboard && !isWorld3DPrimary && builtStoryboard) {
       // 1. Öncelik: Kalite odaklı sabırlı AI şeffaf vektör çıkartma (sticker) motoru —
       // her sahneyi 2-3 somut ögeye genişletip hız sınırı beklemesi ve 6x tekrar denemesiyle TÜM sahneleri %100 dolu çıkarır!
       if (builtStoryboard && isRemotionV2 && !(builtStoryboard.ai_sticker_stats && builtStoryboard.ai_sticker_stats.generated >= 8)) {
@@ -1302,7 +1306,7 @@ async function produceRecipe(opts, config, deps) {
       appliedVariation.remotion_used = true;
       appliedVariation.animated_rendered = remRes.renderedBlocks;
       appliedVariation.animated_fallbacks = 0;
-      appliedVariation.storyboard_sync = remRes.audioSync || builtStoryboard.audio_sync || null;
+      appliedVariation.storyboard_sync = remRes.audioSync || (builtStoryboard && builtStoryboard.audio_sync) || null;
       job.writeJson(dir, 'variation.json', appliedVariation);
       console.log(
         `[belgesel] Remotion render tamamlandı` +
@@ -1341,14 +1345,14 @@ async function produceRecipe(opts, config, deps) {
       renderedFullStoryboard = fs.existsSync(joined);
       appliedVariation.animated_rendered = sbRes.renderedBlocks;
       appliedVariation.animated_fallbacks = sbRes.recoveredBlocks;
-      appliedVariation.storyboard_sync = sbRes.audioSync || builtStoryboard.audio_sync || null;
+      appliedVariation.storyboard_sync = sbRes.audioSync || (builtStoryboard && builtStoryboard.audio_sync) || null;
       if (sbRes.warnings && sbRes.warnings.length) {
         appliedVariation.storyboard_warnings = sbRes.warnings;
       }
       job.writeJson(dir, 'variation.json', appliedVariation);
       console.log(
         `[belgesel] görsel hikâye senaryosu kare-kare render tamamlandı` +
-        ` (blok=${builtStoryboard.blocks.length}, normal=${sbRes.renderedBlocks}, toparlanan=${sbRes.recoveredBlocks})`
+        ` (blok=${builtStoryboard && Array.isArray(builtStoryboard.blocks) ? builtStoryboard.blocks.length : 0}, normal=${sbRes.renderedBlocks}, toparlanan=${sbRes.recoveredBlocks})`
       );
     } catch (err) {
       const msg = String(err && err.message || 'storyboard render hatası').slice(0, 160);

@@ -13155,7 +13155,9 @@ async function prepareReelQueueAutoPlans(item, keys) {
   const detectedLang = item.lang || (/[çğıöşüÇĞİÖŞÜ]/.test(joinedNarration) ? "tr" : "en");
   const keyList = Array.isArray(keys) && keys.length ? keys : [""];
 
-  const needSb = !item.storyboard;
+  const effMode = item.renderMode || getSelectedRenderMode();
+  const is3dMode = effMode === "remotion_v2" || effMode === "remotion";
+  const needSb = !is3dMode && !item.storyboard;
   const needVp = !item.voiceTempoPlan;
   if (!needSb && !needVp) return;
 
