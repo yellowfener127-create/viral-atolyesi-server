@@ -2376,13 +2376,21 @@ function planFromReelScenes(list, channel) {
           : `${narration} Show the same person from this film, doing only that action, in the place it names. Keep their gender, age, and hair identical in every photograph. One vertical photograph. No blood, no corpse, no wound.`;
     }
     const anchor = String(scene && scene.anchor_words || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-    return {
+    const out = {
       narration,
       image_prompt: image,
       voice_tone: String(scene && (scene.voice_tone || scene.voice_direction) || (isTherapy ? 'calm, curious, clear' : isChaos ? 'curious, crisp, lively, clear' : 'quiet, tense')).slice(0, 160),
       timestamp_sec: '',
       shots: image ? [{ visual_prompt: image, anchor_words: anchor }] : []
     };
+    const vp = scene && (scene.visual_screenplay || scene.visualScreenplay);
+    if (vp && typeof vp === 'object') out.visual_screenplay = vp;
+    if (scene && scene.visual_screenplay_cast && typeof scene.visual_screenplay_cast === 'object') {
+      out.visual_screenplay_cast = scene.visual_screenplay_cast;
+    }
+    if (scene && scene.visual_screenplay_era) out.visual_screenplay_era = String(scene.visual_screenplay_era);
+    if (scene && scene.visual_screenplay_historical) out.visual_screenplay_historical = true;
+    return out;
   }).filter((scene) => scene.narration && scene.image_prompt);
   return {
     scenes,

@@ -8360,12 +8360,23 @@ async function buildTherapyDailyScenes() {
     raw === matched.fact
   );
 
-  // Hazır havuzda 6-9 sahneli ise anında doldur; 5 sahneli eski kayıt ise ve Gemini anahtarı varsa 7-9 sahneye genişlet
+  // Hazır havuzda 6-9 sahneli ise de 2. Uzman detaylı 3D Görsel Senaryo ile zenginleştirerek doldur
   if (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 6 && matched.scenes_en.length <= 10 && Array.isArray(matched.scenes_tr) && matched.scenes_tr.length >= 6) {
-    applyTherapyFiveScenes(matched, matched);
-    setTherapyStatus(matched.scenes_en.length + " sahne Therapy tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya kuyruğa ekleyebilirsin.", "ok");
-    const boxes = document.getElementById("reelSceneBoxes");
-    if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const btn = document.getElementById("tfBuildBtn");
+    tfBusy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "3D görsel senaryo hazırlanıyor…"; }
+    try {
+      const presetBundle = Object.assign({}, matched);
+      setTherapyStatus("2. Uzman: Hazır konu için detaylı 3D Görsel Senaryo (çift el, bakış yönü, temas, dudak senkronu) hazırlanıyor…", "");
+      await enrichBundleWithVisualScreenplay(presetBundle, raw, "therapy", readTherapyDailyState().lang || "en");
+      applyTherapyFiveScenes(presetBundle, matched);
+      setTherapyStatus(presetBundle.scenes_en.length + " sahne + detaylı 3D görsel senaryo Therapy tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya kuyruğa ekleyebilirsin.", "ok");
+      const boxes = document.getElementById("reelSceneBoxes");
+      if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } finally {
+      tfBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = "Senaryoyu Oluştur ve Sahneleri Doldur (7–9 Sahne)"; }
+    }
     return;
   }
 
@@ -9717,10 +9728,21 @@ async function buildChaosDailyScenes() {
   );
 
   if (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 6 && matched.scenes_en.length <= 10 && Array.isArray(matched.scenes_tr) && matched.scenes_tr.length >= 6) {
-    applyChaosFiveScenes(matched, matched);
-    setChaosStatus(matched.scenes_en.length + " sahne Chaos tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya kuyruğa ekleyebilirsin.", "ok");
-    const boxes = document.getElementById("reelSceneBoxes");
-    if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const btn = document.getElementById("cfBuildBtn");
+    cfBusy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "3D görsel senaryo hazırlanıyor…"; }
+    try {
+      const presetBundle = Object.assign({}, matched);
+      setChaosStatus("2. Uzman: Hazır konu için detaylı 3D Görsel Senaryo (çift el, bakış yönü, temas, dudak senkronu) hazırlanıyor…", "");
+      await enrichBundleWithVisualScreenplay(presetBundle, raw, "chaos", readChaosDailyState().lang || "en");
+      applyChaosFiveScenes(presetBundle, matched);
+      setChaosStatus(presetBundle.scenes_en.length + " sahne + detaylı 3D görsel senaryo Chaos tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya kuyruğa ekleyebilirsin.", "ok");
+      const boxes = document.getElementById("reelSceneBoxes");
+      if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } finally {
+      cfBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = "Senaryoyu Oluştur ve Sahneleri Doldur (7–9 Sahne)"; }
+    }
     return;
   }
 
@@ -11476,10 +11498,22 @@ function makeDailyNicheController(cfg) {
       raw === matched.fact
     );
     if (matchesSelected && validSceneArr(matched.scenes_en) && validSceneArr(matched.scenes_tr)) {
-      applyFiveScenes(matched, matched);
-      setStatus(matched.scenes_en.length + " sahne " + cfg.label + " tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya kuyruğa ekleyebilirsin.", "ok");
-      const boxes = document.getElementById("reelSceneBoxes");
-      if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const btn = document.getElementById(cfg.prefix + "BuildBtn");
+      const defaultBtnText = cfg.buildBtnLabel || "5 Sahneye Böl ve Doldur";
+      busy = true;
+      if (btn) { btn.disabled = true; btn.textContent = "3D görsel senaryo hazırlanıyor…"; }
+      try {
+        const presetBundle = Object.assign({}, matched);
+        setStatus("2. Uzman: Hazır konu için detaylı 3D Görsel Senaryo (çift el, bakış yönü, temas, dudak senkronu) hazırlanıyor…", "");
+        await enrichBundleWithVisualScreenplay(presetBundle, raw, cfg.channel || cfg.prefix || "epoch", readState().lang || "en");
+        applyFiveScenes(presetBundle, matched);
+        setStatus(presetBundle.scenes_en.length + " sahne + detaylı 3D görsel senaryo " + cfg.label + " tonuyla dolduruldu. Kutularda düzenleyebilir, sesi dinleyebilir veya kuyruğa ekleyebilirsin.", "ok");
+        const boxes = document.getElementById("reelSceneBoxes");
+        if (boxes && boxes.scrollIntoView) boxes.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } finally {
+        busy = false;
+        if (btn) { btn.disabled = false; btn.textContent = defaultBtnText; }
+      }
       return;
     }
 
@@ -13021,6 +13055,10 @@ async function enqueueReelScenes(forceLang) {
   const scenes = lines.map((line, i) => ({
     narration: line,
     image_prompt: (prevEn[i] && prevEn[i].image_prompt) ? String(prevEn[i].image_prompt) : "",
+    visual_screenplay: (prevEn[i] && prevEn[i].visual_screenplay) ? prevEn[i].visual_screenplay : null,
+    visual_screenplay_cast: (prevEn[i] && prevEn[i].visual_screenplay_cast) ? prevEn[i].visual_screenplay_cast : null,
+    visual_screenplay_era: (prevEn[i] && prevEn[i].visual_screenplay_era) ? String(prevEn[i].visual_screenplay_era) : "",
+    visual_screenplay_historical: Boolean(prevEn[i] && prevEn[i].visual_screenplay_historical),
     voice_tone: (prevEn[i] && prevEn[i].voice_tone)
       ? String(prevEn[i].voice_tone)
       : (channel === "therapy" ? "calm, curious, clear" : channel === "chaos" ? "curious, crisp, lively, clear" : "")

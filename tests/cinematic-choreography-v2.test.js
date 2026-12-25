@@ -183,3 +183,135 @@ test('cinematic-screenplay-planner fallback, QA contract formatter, and Studio/S
   assert.equal(pub, rootHtml, 'public/index.html and index.html must stay byte-identical');
   assert.ok(pub.includes('enrichBundleWithVisualScreenplay'));
 });
+
+test('Fix #1: preset routes enrich visual screenplay, enqueueReel & planFromReelScenes forward it, and compiler auto-invokes planner', () => {
+  const docFactory = require('../documentary-factory');
+  const sampleContract = { sceneIndex: 0, setting: 'lake_shore', actors: [{ castId: 'HODJA' }], interactions: [] };
+  const sampleCast = { HODJA: { outfit: 'scholar_robe' } };
+  const plan = docFactory.planFromReelScenes([
+    {
+      narration: 'Hoca göl kenarında oturur.',
+      image_prompt: '3D lakeside',
+      visual_screenplay: sampleContract,
+      visual_screenplay_cast: sampleCast,
+      visual_screenplay_era: '13th_century_anatolia',
+      visual_screenplay_historical: true
+    }
+  ], 'jokes');
+  assert.deepEqual(plan.scenes[0].visual_screenplay, sampleContract);
+  assert.deepEqual(plan.scenes[0].visual_screenplay_cast, sampleCast);
+  assert.equal(plan.scenes[0].visual_screenplay_era, '13th_century_anatolia');
+  assert.equal(plan.scenes[0].visual_screenplay_historical, true);
+
+  const pub = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+  const enrichMatches = pub.match(/await enrichBundleWithVisualScreenplay\(/g) || [];
+  assert.ok(enrichMatches.length >= 6, `Expected >=6 enrichBundleWithVisualScreenplay calls (3 preset + 3 AI paths), got ${enrichMatches.length}`);
+  assert.ok(pub.includes('visual_screenplay: (prevEn[i] && prevEn[i].visual_screenplay)'));
+  assert.ok(pub.includes('visual_screenplay_cast: (prevEn[i] && prevEn[i].visual_screenplay_cast)'));
+
+  const dcSrc = fs.readFileSync(path.join(ROOT, 'world3d-director-compiler.js'), 'utf8');
+  assert.ok(dcSrc.includes('screenplayPlanner.generateCinematicVisualScreenplay('));
+  assert.ok(dcSrc.includes('firstMeta.visualScreenplayEra'));
+});
+
+test('Fix #2: resolveTargetOrientation prevents edge characters staring off-screen via profile_left/right while keeping real targets', () => {
+  const scene = {
+    actors: [
+      { castId: 'HERO', x: 0, z: -0.15, facing: 'camera', rotationY: 0 },
+      { castId: 'VILLAGER_1', x: -1.02, z: 0.42, facing: 'profile_left', bodyTarget: 'profile_left', lookTarget: 'profile_left', rotationY: -1.571 },
+      { castId: 'VILLAGER_2', x: 1.02, z: 0.42, facing: 'profile_right', bodyTarget: '', lookTarget: '', rotationY: 1.571 }
+    ],
+    props: []
+  };
+  compiler.resolveTargetOrientation(scene, { HERO: {}, VILLAGER_1: {}, VILLAGER_2: {} });
+  assert.ok(scene.actors[1].rotationY > 0.5, `Left-edge VILLAGER_1 must turn inward (+rad), got ${scene.actors[1].rotationY}`);
+  assert.ok(scene.actors[2].rotationY < -0.5, `Right-edge VILLAGER_2 must turn inward (-rad), got ${scene.actors[2].rotationY}`);
+  assert.equal(scene.actors[1].headTurnY, 0);
+
+  // When a real outer prop/actor exists to the left, profile_left stays allowed!
+  const withOuterProp = {
+    actors: [
+      { castId: 'HERO', x: 0, z: 0, facing: 'camera', rotationY: 0 },
+      { castId: 'VILLAGER_1', x: -0.60, z: 0.2, facing: 'profile_left', bodyTarget: 'profile_left', rotationY: 0 }
+    ],
+    props: [{ id: 'campfire', x: -1.25, z: 0.2 }]
+  };
+  compiler.resolveTargetOrientation(withOuterProp, { HERO: {}, VILLAGER_1: {} });
+  assert.ok(withOuterProp.actors[1].rotationY < -1.0, `Actor with real outer prop on left should face left, got ${withOuterProp.actors[1].rotationY}`);
+
+  // Lake 360° target remains untouched
+  const lakeScene = {
+    actors: [{ castId: 'HODJA', x: 0, z: 0, bodyTarget: 'lake', rotationY: 0 }],
+    props: []
+  };
+  compiler.resolveTargetOrientation(lakeScene, { HODJA: {} });
+  assert.ok(Math.abs(lakeScene.actors[0].rotationY) > 2.5);
+});
+
+test('Fix #3: tidyAndSolveBlueprint bans chairless laugh_sit/sit/lean_forward_sit and preserves them when seating exists', () => {
+  const standingBp = compiler.tidyAndSolveBlueprint({
+    era: '13th_century_anatolia',
+    isHistorical: true,
+    cast: { HERO: { outfit: 'scholar_robe' }, V1: { outfit: 'vest' } },
+    scenes: [{
+      sceneIndex: 0,
+      setting: 'lake_shore',
+      actors: [
+        { castId: 'HERO', slot: 'center_mid', pose: 'laugh_sit', actionBeats: [{ startPct: 0, pose: 'laugh_sit' }, { startPct: 0.5, pose: 'lean_forward_sit' }] },
+        { castId: 'V1', slot: 'left_front', pose: 'sit', actionBeats: [{ startPct: 0, pose: 'sit' }, { startPct: 0.5, pose: 'laugh_sit' }] }
+      ],
+      props: []
+    }]
+  }, { topic: 'Nasreddin Hoca göle maya çalıyor', timedScenes: [{ text: 'Herkes kahkahadan yerlere yatar.' }] });
+
+  const h = standingBp.scenes[0].actors.find((a) => a.castId === 'HERO');
+  const v = standingBp.scenes[0].actors.find((a) => a.castId === 'V1');
+  assert.equal(h.pose, 'laugh_doubled_over');
+  assert.deepEqual(h.actionBeats.map((b) => b.pose), ['laugh_doubled_over', 'explain']);
+  assert.equal(v.pose, 'explain');
+  assert.deepEqual(v.actionBeats.map((b) => b.pose), ['explain', 'laugh_doubled_over']);
+
+  // Seating prop present -> preserve laugh_sit / sit!
+  const seatedBp = compiler.tidyAndSolveBlueprint({
+    era: 'modern_everyday',
+    isHistorical: false,
+    cast: { HERO: { outfit: 'hoodie' } },
+    scenes: [{
+      sceneIndex: 0,
+      setting: 'cozy_living_room_3d',
+      actors: [{ castId: 'HERO', slot: 'center_mid', pose: 'laugh_sit', actionBeats: [{ startPct: 0, pose: 'sit' }, { startPct: 0.5, pose: 'laugh_sit' }] }],
+      props: [{ id: 'wooden_chair', slot: 'center_mid', surface: 'ground' }]
+    }]
+  }, { topic: 'Comedy chat', timedScenes: [{ text: 'Everyone sits and laughs.' }] });
+  assert.equal(seatedBp.scenes[0].actors[0].pose, 'laugh_sit');
+  assert.deepEqual(seatedBp.scenes[0].actors[0].actionBeats.map((b) => b.pose), ['sit', 'laugh_sit']);
+
+  // Airplane cabin setting inherently has seats -> preserve sit!
+  const planeBp = compiler.tidyAndSolveBlueprint({
+    era: 'modern_everyday',
+    isHistorical: false,
+    cast: { HERO: { outfit: 'jacket' } },
+    scenes: [{
+      sceneIndex: 0,
+      setting: 'airplane_cabin_3d',
+      actors: [{ castId: 'HERO', slot: 'center_mid', pose: 'sit', actionBeats: [{ startPct: 0, pose: 'sit' }, { startPct: 0.5, pose: 'laugh_sit' }] }],
+      props: []
+    }]
+  }, { topic: 'Airplane joke', timedScenes: [{ text: 'Passengers laugh.' }] });
+  assert.equal(planeBp.scenes[0].actors[0].pose, 'sit');
+});
+
+test('Fix #4: solveActorLayout prevents same-X front/back visual occlusion for 4 actors', () => {
+  const placed = compiler.solveActorLayout([
+    { castId: 'HERO', slot: 'center_mid', x: 0, z: -0.15, facing: 'camera' },
+    { castId: 'V1', slot: 'left_front', x: -1.02, z: 0.42, facing: 'front_right' },
+    { castId: 'V2', slot: 'right_front', x: 1.02, z: 0.42, facing: 'front_left' },
+    { castId: 'V3', slot: 'left_back', x: -0.95, z: -0.45, facing: 'front_right' }
+  ], true, null);
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) {
+      const dx = Math.abs(placed[i].x - placed[j].x);
+      assert.ok(dx >= 0.56, `Actors ${placed[i].castId} and ${placed[j].castId} overlap on X (${dx.toFixed(2)}m < 0.56m)`);
+    }
+  }
+});

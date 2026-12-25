@@ -98,6 +98,19 @@ const CLEAR_HANDS_POSES = new Set([
   'gasp_cover_mouth'
 ]);
 
+const SEATING_PROP_RE = /(chair|bench|sofa|couch|stool|seat|pew|throne|dining_table_set_3d|cafe_table|office_boardroom_3d|school_desk)/i;
+const SEATING_SETTING_RE = /^(airplane_cabin_3d)$/i;
+
+function sanitizeChairlessPose(pose, isLake = false, sceneText = '') {
+  const low = String(pose || '').trim().toLowerCase();
+  if (low === 'laugh_sit') return 'laugh_doubled_over';
+  if (low === 'sit') {
+    return (isLake && /(çömel|diz|eğil|kneel|crouch)/i.test(String(sceneText || ''))) ? 'crouch' : 'explain';
+  }
+  if (low === 'lean_forward_sit') return 'explain';
+  return low || pose;
+}
+
 const SHOT_PRESETS = Object.freeze({
   wide_group: { y: 1.92, dist: 5.85, lookY: 1.15, fov: 50, angleOffsetX: 0 },
   medium_two: { y: 1.80, dist: 5.05, lookY: 1.18, fov: 48, angleOffsetX: 0 },
@@ -405,19 +418,83 @@ function resolveWorldPointForTarget(target, actor, actors = [], props = [], cast
   return null;
 }
 
+function findInwardTargetPoint(actor, actors = []) {
+  const others = (Array.isArray(actors) ? actors : []).filter((a) => a && a !== actor);
+  if (!others.length) return [0, 6.0];
+  const lead = others[0];
+  if (lead && lead !== actor && Number.isFinite(Number(lead.x)) && Number.isFinite(Number(lead.z))) {
+    return [Number(lead.x), Number(lead.z)];
+  }
+  const sumX = others.reduce((s, a) => s + (Number(a.x) || 0), 0);
+  const sumZ = others.reduce((s, a) => s + (Number(a.z) || 0), 0);
+  return [sumX / others.length, sumZ / others.length];
+}
+
+function hasOuterTarget(side, ax, actor, actors = [], props = []) {
+  const isLeft = side === 'left';
+  const matchX = (x) => (isLeft ? x < ax - 0.18 : x > ax + 0.18);
+  for (const other of (Array.isArray(actors) ? actors : [])) {
+    if (!other || other === actor) continue;
+    if (matchX(Number(other.x) || 0)) return true;
+  }
+  for (const p of (Array.isArray(props) ? props : [])) {
+    if (!p) continue;
+    const pidLow = String(p.id || '').toLowerCase();
+    if (BACKDROP_TALL_PROP_IDS.has(pidLow)) continue;
+    if (matchX(Number(p.x) || 0)) return true;
+  }
+  return false;
+}
+
 function resolveTargetOrientation(scene, castMap = {}) {
   const actors = Array.isArray(scene && scene.actors) ? scene.actors : [];
   const props = Array.isArray(scene && scene.props) ? scene.props : [];
   for (const act of actors) {
     if (!act || typeof act !== 'object') continue;
-    const bt = act.bodyTarget || (act.facing && !FACING_PRESETS[String(act.facing).toLowerCase()] ? act.facing : '');
-    if (bt) {
-      const pt = resolveWorldPointForTarget(bt, act, actors, props, castMap);
-      if (pt) {
-        const dx = pt[0] - (Number(act.x) || 0);
-        const dz = pt[1] - (Number(act.z) || 0);
-        if (Math.hypot(dx, dz) > 0.05) {
-          act.rotationY = Number(Math.atan2(dx, dz).toFixed(3));
+    const ax = Number(act.x) || 0;
+    const az = Number(act.z) || 0;
+    const rawFacing = String(act.facing || '').trim().toLowerCase();
+    const rawBt = String(act.bodyTarget || '').trim().toLowerCase();
+    const effectiveDir = rawBt || rawFacing;
+    const pointsLeft = /^(profile_left|left|sol)$/.test(effectiveDir);
+    const pointsRight = /^(profile_right|right|sağ|sag)$/.test(effectiveDir);
+    const isLeftEdgeOutward = ax <= -0.30 && pointsLeft && !hasOuterTarget('left', ax, act, actors, props);
+    const isRightEdgeOutward = ax >= 0.30 && pointsRight && !hasOuterTarget('right', ax, act, actors, props);
+
+    if (isLeftEdgeOutward || isRightEdgeOutward) {
+      const inwardPt = findInwardTargetPoint(act, actors);
+      const dx = inwardPt[0] - ax;
+      const dz = inwardPt[1] - az;
+      if (Math.hypot(dx, dz) > 0.05) {
+        act.rotationY = Number(Math.atan2(dx, dz).toFixed(3));
+      } else {
+        act.rotationY = isLeftEdgeOutward ? 0.85 : -0.85;
+      }
+      if (rawBt && /^(profile_left|profile_right|left|right|sol|sağ|sag)$/.test(rawBt)) {
+        act.bodyTarget = '';
+      }
+      if (rawFacing && /^(profile_left|profile_right|left|right|sol|sağ|sag)$/.test(rawFacing)) {
+        act.facing = isLeftEdgeOutward ? 'front_right' : 'front_left';
+      }
+      const rawLt = String(act.lookTarget || '').trim().toLowerCase();
+      const ltOutward = !rawLt
+        || (isLeftEdgeOutward && /^(profile_left|left|sol)$/.test(rawLt))
+        || (isRightEdgeOutward && /^(profile_right|right|sağ|sag)$/.test(rawLt));
+      if (ltOutward) {
+        act.headTurnY = 0;
+        act.lookOffset = [0, 0];
+        if (rawLt) act.lookTarget = '';
+      }
+    } else {
+      const bt = act.bodyTarget || (act.facing && !FACING_PRESETS[rawFacing] ? act.facing : '');
+      if (bt) {
+        const pt = resolveWorldPointForTarget(bt, act, actors, props, castMap);
+        if (pt) {
+          const dx = pt[0] - ax;
+          const dz = pt[1] - az;
+          if (Math.hypot(dx, dz) > 0.05) {
+            act.rotationY = Number(Math.atan2(dx, dz).toFixed(3));
+          }
         }
       }
     }
@@ -425,8 +502,8 @@ function resolveTargetOrientation(scene, castMap = {}) {
     if (lt) {
       const lpt = resolveWorldPointForTarget(lt, act, actors, props, castMap);
       if (lpt) {
-        const dx = lpt[0] - (Number(act.x) || 0);
-        const dz = lpt[1] - (Number(act.z) || 0);
+        const dx = lpt[0] - ax;
+        const dz = lpt[1] - az;
         if (Math.hypot(dx, dz) > 0.05) {
           const lookRad = Math.atan2(dx, dz);
           const diff = shortestAngleDiff(Number(act.rotationY) || 0, lookRad);
@@ -685,6 +762,7 @@ function solveActorLayout(actors = [], isLake = false, contactPairs = null) {
 
   const safeContacts = contactPairs instanceof Set ? contactPairs : new Set();
   const minGap = list.length >= 4 ? 0.72 : (list.length === 3 ? 0.96 : 1.05);
+  const minVisualXGap = list.length >= 4 ? 0.56 : 0.62;
   let hasCollision = false;
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
@@ -692,7 +770,7 @@ function solveActorLayout(actors = [], isLake = false, contactPairs = null) {
       if (safeContacts.has(pKey)) continue;
       const dx = Math.abs(list[i].x - list[j].x);
       const dz = Math.abs(list[i].z - list[j].z);
-      if (dx < minGap && dz < 0.75) {
+      if ((dx < minGap && dz < 0.75) || dx < minVisualXGap) {
         hasCollision = true;
         break;
       }
@@ -718,6 +796,35 @@ function solveActorLayout(actors = [], isLake = false, contactPairs = null) {
       }
     });
     return sorted.map(({ _origIdx, ...rest }) => rest);
+  }
+
+  if (hasCollision && safeContacts.size > 0) {
+    const contactIdxSet = new Set();
+    for (const pKey of safeContacts) {
+      const [aStr, bStr] = String(pKey).split(':');
+      contactIdxSet.add(Number(aStr));
+      contactIdxSet.add(Number(bStr));
+    }
+    const placedXs = list.filter((_, i) => contactIdxSet.has(i)).map((a) => a.x);
+    for (let i = 0; i < list.length; i++) {
+      if (contactIdxSet.has(i)) continue;
+      const tooClose = placedXs.some((px) => Math.abs(list[i].x - px) < minVisualXGap);
+      if (tooClose) {
+        let bestX = list[i].x;
+        let bestClearance = -1;
+        for (let cx = -1.18; cx <= 1.181; cx += 0.06) {
+          const clearance = placedXs.length
+            ? Math.min(...placedXs.map((px) => Math.abs(cx - px)))
+            : 2.0;
+          if (clearance > bestClearance || (Math.abs(clearance - bestClearance) < 0.01 && Math.abs(cx - list[i].x) < Math.abs(bestX - list[i].x))) {
+            bestClearance = clearance;
+            bestX = cx;
+          }
+        }
+        list[i].x = Number(clamp(bestX, -1.18, 1.18).toFixed(2));
+      }
+      placedXs.push(list[i].x);
+    }
   }
 
   return list.map(({ _origIdx, ...rest }) => rest);
@@ -1017,10 +1124,23 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     }
     s.effects = eff;
 
-    // Actors tidy + intra-scene actionBeats & moveTo safety clamping
+    // Compute surviving props FIRST so seating check accurately reflects real props in the scene
+    const isYogurtStory = /(yoğurt|yogurt|maya)/i.test(allText);
+    let rawProps = Array.isArray(s.props) ? s.props : [];
+    if (isHistorical) {
+      rawProps = rawProps.filter((p) => {
+        const pid = String(p && p.id || '').toLowerCase();
+        return pid && !MODERN_FORBIDDEN_PROPS.has(pid) && !(bp.forbiddenItems || []).some((f) => f && pid.includes(String(f).toLowerCase()));
+      });
+    }
+    const hasSeating = SEATING_SETTING_RE.test(String(s.setting || ''))
+      || rawProps.some((p) => p && SEATING_PROP_RE.test(String(p.id || '')));
+
+    // Actors tidy + chairless sitting ban + intra-scene actionBeats & moveTo safety clamping
     let actors = (Array.isArray(s.actors) ? s.actors : []).slice(0, 4).map((a) => {
       const ca = { ...a };
       if (isHistorical && ca.pose === 'send_beacon') ca.pose = 'point_up';
+      if (!hasSeating) ca.pose = sanitizeChairlessPose(ca.pose, isLake, sceneText);
       if (CLEAR_HANDS_POSES.has(String(ca.pose || '').toLowerCase())) {
         ca.heldItem = 'none';
       }
@@ -1030,7 +1150,8 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
           .slice(0, 4)
           .map((b, bi) => {
             const bpPose = String(b.pose || ca.pose || 'explain').trim().toLowerCase();
-            const safePose = (isHistorical && bpPose === 'send_beacon') ? 'point_up' : bpPose;
+            let safePose = (isHistorical && bpPose === 'send_beacon') ? 'point_up' : bpPose;
+            if (!hasSeating) safePose = sanitizeChairlessPose(safePose, isLake, sceneText);
             const rawHeld = b.heldItem != null ? String(b.heldItem) : (ca.heldItem || 'none');
             return {
               ...b,
@@ -1065,16 +1186,8 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     const shotWords = (timedScenes[idx] && Array.isArray(timedScenes[idx].words)) ? timedScenes[idx].words : [];
     resolveDialogueWindows(s, shotWords);
 
-    // Props tidy (strip forbidden modern props on historical stories + upgrade empty food_bowl to creamy clay_yogurt_bowl on yogurt tales!)
-    const isYogurtStory = /(yoğurt|yogurt|maya)/i.test(allText);
-    let props = Array.isArray(s.props) ? s.props : [];
-    if (isHistorical) {
-      props = props.filter((p) => {
-        const pid = String(p && p.id || '').toLowerCase();
-        return pid && !MODERN_FORBIDDEN_PROPS.has(pid) && !(bp.forbiddenItems || []).some((f) => f && pid.includes(String(f).toLowerCase()));
-      });
-    }
-    props = solvePropLayout(props, actors, isLake).map((p) => {
+    // Props tidy (upgrade empty food_bowl to creamy clay_yogurt_bowl on yogurt tales!)
+    let props = solvePropLayout(rawProps, actors, isLake).map((p) => {
       let pid = String(p && p.id || '').toLowerCase();
       if (isYogurtStory && (pid === 'food_bowl' || pid === 'bowl')) {
         const next = { ...p, id: 'clay_yogurt_bowl', fillLevel: 1.0, showSpoon: p.showSpoon !== false };
@@ -1692,7 +1805,7 @@ async function planDirectorStageBlueprint({
     `HELD ITEMS: none, ladle, yogurt_bowl, cup, lantern, bag, hammer, trowel, sword, shield, phone`,
     `CAMERA SHOT PRESETS (characters do NOT need to face camera!): wide_group | medium_two | closeup_hero | heroic_low | three_quarter_action | side_two_shot | over_shoulder_left | over_shoulder_right | closeup_dialogue`,
     `CAMERA MOTIONS (NEVER use static!): push_in | pull_out | pan_left | pan_right | orbit_left | orbit_right | crane_up`,
-    `DUAL HANDS & INTERACTIONS: Every actor supports leftHandItem, rightHandItem, leftArmPose, rightArmPose, bodyTarget ("lake"|"camera"|"HODJA"|"profile_left"|"profile_right"), lookTarget, dialogueQuote (exact quoted words from narration for word-timed lip-sync!). Use interactions[] for arm_on_shoulder, pour_into (glossy pouring liquid stream!), hand_over_object, whisper_to, drop_impact!`,
+    `DUAL HANDS & INTERACTIONS: Every actor supports leftHandItem, rightHandItem, leftArmPose, rightArmPose, bodyTarget ("lake"|"camera"|"HODJA"|"HERO"|"VILLAGER_1"), lookTarget, dialogueQuote (exact quoted words from narration for word-timed lip-sync!). NEVER use "profile_left" or "profile_right" (edge characters end up staring off-screen). Always aim bodyTarget at a REAL target. NEVER use "sit", "laugh_sit", or "lean_forward_sit" unless an explicit chair/bench/sofa prop is in the scene — use "laugh_doubled_over" or "crouch" outdoors/standing. Use interactions[] for arm_on_shoulder, pour_into (glossy pouring liquid stream!), hand_over_object, whisper_to, drop_impact!`,
     `CHOREOGRAPHY RULE: Give EVERY main actor 2 timed actionBeats (startPct: 0.0 -> 0.48) showing clear physical progression matching the spoken line & visualHint! Keep cast costumes distinct and era-accurate.`,
     isHistorical ? `STRICT ERA LOCK: NEVER use smartphones, cash stacks, megaphones, skyscrapers, laptops, spotlights, or robe_cape (use scholar_robe!). NEVER dress villagers in tunic_armor (use vest, apron, dress, jacket with varied colors)!` : '',
     ``,
@@ -1859,15 +1972,17 @@ async function renderDirected3DFilm({
   });
   const timeline = { topic, fps, totalFrames: Math.max(30, cursor), shots };
 
-  // Stage 2 (Role 1): Use pre-built Phase 3 Visual Screenplay Contract directly if present, otherwise call Director once!
+  // Stage 2 (Role 1): Use pre-built Phase 3 Visual Screenplay Contract directly if present, otherwise auto-generate via Expert #2!
   const hasPrebuiltContracts = shots.some((s) => s.visualScreenplay && Array.isArray(s.visualScreenplay.actors) && s.visualScreenplay.actors.length > 0);
   let rawPlan;
   let directorModel = 'local';
   if (hasPrebuiltContracts && scenes.some((s) => s && s.visualScreenplayCast)) {
     const firstCast = scenes.find((s) => s && s.visualScreenplayCast).visualScreenplayCast || {};
+    const firstMeta = scenes.find((s) => s && (s.visualScreenplayEra || s.visualScreenplayHistorical)) || scenes[0] || {};
+    const topicTextAll = `${topic} ${fact} ${shots.map((s) => s.text || '').join(' ')}`;
     rawPlan = {
-      era: (shots[0] && shots[0].visualScreenplayEra) || 'modern_everyday',
-      isHistorical: Boolean(shots[0] && shots[0].visualScreenplayHistorical),
+      era: firstMeta.visualScreenplayEra || 'modern_everyday',
+      isHistorical: Boolean(firstMeta.visualScreenplayHistorical) || world3dDirector.isHistoricalOrFolkTopic(topicTextAll),
       cast: firstCast,
       scenes: shots.map((s) => (s.visualScreenplay ? { ...s.visualScreenplay, sceneIndex: s.index } : { sceneIndex: s.index, actors: [], props: [] }))
     };
@@ -1875,10 +1990,9 @@ async function renderDirected3DFilm({
     telemetry.update({ stage: 'render', label: 'Detaylı 3D görsel senaryo derleniyor', percent: 30 });
     telemetry.event('✅ Stüdyodan gelen detaylı 3D Görsel Senaryo sözleşmesi doğrudan uygulanıyor!', 'ok');
   } else {
-    console.log(`[directed-3d] Role 1 (Direktör): ${shots.length} sahne yerleşim planı hazırlanıyor (tek API çağrısı)...`);
     telemetry.update({
       stage: 'render',
-      label: '3D sahne yerleşim planı yazılıyor',
+      label: 'Detaylı 3D görsel senaryo oluşturuluyor',
       percent: 25,
       sceneCurrent: 0,
       sceneTotal: shots.length,
@@ -1886,24 +2000,61 @@ async function renderDirected3DFilm({
       maxRounds: Math.max(1, maxQaRounds),
       lockedCount: 0
     });
-    telemetry.event(`🎬 ${shots.length} sahnelik 3D yerleşim planı hazırlanıyor...`, 'info');
+    telemetry.event(`🎬 2. Uzman: ${shots.length} sahne için detaylı 3D Görsel Senaryo otomatik hazırlanıyor...`, 'info');
     try {
-      const planned = await planDirectorStageBlueprint({
-        topic, fact, timedScenes: shots, nicheId, hostAccount, lang: effLang,
-        apiKey: primaryKey, apiKeys: mergedKeys, localLlm
+      const plannedSp = await screenplayPlanner.generateCinematicVisualScreenplay({
+        topic,
+        fact,
+        scenes: shots.map((s) => ({ narration: s.text, text: s.text })),
+        nicheId,
+        lang: effLang,
+        localLlm
       });
-      rawPlan = planned.blueprint;
-      directorModel = planned.model;
-      telemetry.update({ percent: 30, activeModel: telemetry.formatFriendlyModelName(directorModel) });
-      telemetry.event(`✅ 3D yerleşim planı hazır (${telemetry.formatFriendlyModelName(directorModel)})`, 'ok');
-    } catch (err) {
-      const msg = String((err && err.message) || err);
-      if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) {
-        const qErr = new Error('Ücretsiz AI API kotası/hız limiti doldu (HTTP 429). Araçlar → AI Motoru (0 TL) bölümünden yedek Groq / OpenRouter / Mistral anahtarı ekle veya kısa süre bekleyip tekrar dene.');
-        qErr.code = 'API_QUOTA_EXHAUSTED';
-        throw qErr;
+      const sp = plannedSp && plannedSp.screenplay;
+      const hasCast = sp && sp.cast && Object.keys(sp.cast).length > 0;
+      const hasActors = sp && Array.isArray(sp.scenes) && sp.scenes.some((sc) => Array.isArray(sc.actors) && sc.actors.length > 0);
+      if (hasCast && hasActors) {
+        for (let i = 0; i < shots.length; i++) {
+          const matchedSc = sp.scenes.find((sc) => Number(sc.sceneIndex) === i) || sp.scenes[i] || null;
+          if (matchedSc) shots[i].visualScreenplay = matchedSc;
+        }
+        rawPlan = {
+          era: sp.era || 'modern_everyday',
+          isHistorical: Boolean(sp.isHistorical) || world3dDirector.isHistoricalOrFolkTopic(`${topic} ${fact} ${shots.map((s) => s.text || '').join(' ')}`),
+          musicMood: sp.musicMood || 'mystery_history',
+          cast: sp.cast,
+          scenes: sp.scenes.map((sc, idx) => ({ ...sc, sceneIndex: Number.isInteger(Number(sc.sceneIndex)) ? Number(sc.sceneIndex) : idx }))
+        };
+        directorModel = plannedSp.source || 'visual_screenplay_auto';
+        telemetry.update({ percent: 30, activeModel: telemetry.formatFriendlyModelName(directorModel) });
+        telemetry.event(`✅ 2. Uzman: Detaylı 3D Görsel Senaryo otomatik üretildi (${telemetry.formatFriendlyModelName(directorModel)})`, 'ok');
       }
-      throw err;
+    } catch (spErr) {
+      console.warn(`[directed-3d] Otomatik görsel senaryo atlandı, Role 1 planlayıcıya geçiliyor: ${String((spErr && spErr.message) || spErr).slice(0, 140)}`);
+    }
+
+    if (!rawPlan) {
+      console.log(`[directed-3d] Role 1 (Direktör): ${shots.length} sahne yerleşim planı hazırlanıyor (tek API çağrısı)...`);
+      telemetry.update({ stage: 'render', label: '3D sahne yerleşim planı yazılıyor', percent: 26 });
+      telemetry.event(`🎬 ${shots.length} sahnelik 3D yerleşim planı hazırlanıyor...`, 'info');
+      try {
+        const planned = await planDirectorStageBlueprint({
+          topic, fact, timedScenes: shots, nicheId, hostAccount, lang: effLang,
+          apiKey: primaryKey, apiKeys: mergedKeys, localLlm
+        });
+        rawPlan = planned.blueprint;
+        directorModel = planned.model;
+        telemetry.update({ percent: 30, activeModel: telemetry.formatFriendlyModelName(directorModel) });
+        telemetry.event(`✅ 3D yerleşim planı hazır (${telemetry.formatFriendlyModelName(directorModel)})`, 'ok');
+      } catch (err) {
+        const msg = String((err && err.message) || err);
+        if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) {
+          const qErr = new Error('Ücretsiz AI API kotası/hız limiti doldu (HTTP 429). Araçlar → AI Motoru (0 TL) bölümünden yedek Groq / OpenRouter / Mistral anahtarı ekle veya kısa süre bekleyip tekrar dene.');
+          qErr.code = 'API_QUOTA_EXHAUSTED';
+          throw qErr;
+        }
+        throw err;
+      }
     }
   }
 
@@ -2476,6 +2627,8 @@ module.exports = {
   resolveTargetOrientation,
   resolveDialogueWindows,
   solveInteractionContacts,
+  solveActorLayout,
+  sanitizeChairlessPose,
   planDirectorStageBlueprint,
   tidyAndSolveBlueprint,
   applyDirectorCorrections,
