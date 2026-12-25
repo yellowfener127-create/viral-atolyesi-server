@@ -252,7 +252,7 @@ test('handheld yogurt_bowl, bowl contact shadow, and backdrop tree z-clamping wo
   const esbuild = require('esbuild');
   const dc = require('../world3d-director-compiler');
   const charSrc = fs.readFileSync(path.join(__dirname, '..', 'remotion', 'world3d', 'StylizedCharacter3D.jsx'), 'utf8');
-  assert.ok(charSrc.includes("effectiveHeld === 'yogurt_bowl'"), 'StylizedCharacter3D must render handheld yogurt_bowl');
+  assert.ok(charSrc.includes("case 'yogurt_bowl':") || charSrc.includes("effectiveHeld === 'yogurt_bowl'"), 'StylizedCharacter3D must render handheld yogurt_bowl');
 
   for (const fname of ['StylizedCharacter3D.jsx', 'StoryKit3D.jsx']) {
     const file = path.join(__dirname, '..', 'remotion', 'world3d', fname);

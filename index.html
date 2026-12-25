@@ -7715,6 +7715,35 @@ async function generateStudioScriptAi(systemText, userPrompt, fallbackGeminiKeys
   throw new Error("Aktif ücretsiz AI sağlayıcısı yanıt vermedi.");
 }
 
+async function enrichBundleWithVisualScreenplay(bundle, topic, nicheId, lang) {
+  if (!bundle || !Array.isArray(bundle.scenes_en) || !bundle.scenes_en.length) return bundle;
+  try {
+    const activeLines = (lang === "tr" && Array.isArray(bundle.scenes_tr) && bundle.scenes_tr.length === bundle.scenes_en.length)
+      ? bundle.scenes_tr
+      : bundle.scenes_en;
+    const res = await fetch(LOCAL_API + "/api/cinematic-screenplay", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        topic: String(topic || ""),
+        niche_id: String(nicheId || "epoch"),
+        lang: lang === "tr" ? "tr" : "en",
+        scenes: activeLines.map((line) => ({ narration: String(line || "") }))
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.ok && data.screenplay && Array.isArray(data.screenplay.scenes)) {
+      bundle.visual_screenplay = data.screenplay;
+      if (Array.isArray(data.readableLines) && data.readableLines.length === activeLines.length) {
+        bundle.image_prompts = data.readableLines.slice();
+      }
+    }
+  } catch (eVp) {
+    console.warn("Cinematic visual screenplay enrich fallback:", eVp);
+  }
+  return bundle;
+}
+
 const VIRAL_SHARE_PSYCHOLOGY_HINT = [
   "RETENTION-FIRST FRIEND-SHARE & TAG RULE (CRITICAL FOR VIRAL REACH!):",
   "- FIRST SECOND (Scene 1): NEVER beg for likes, follows, shares, or tags at the start (viewers swipe away instantly!). Instead open Scene 1 with immediate physical curiosity while subtly priming a relatable friend in the viewer's head whenever natural (e.g. 'You definitely know someone who still believes...', 'Think of the first friend you would call if...', 'Everyone has that one friend whose brain...').",
@@ -8244,14 +8273,23 @@ function applyTherapyFiveScenes(bundle, sourceItem) {
 
   const openingBox = document.getElementById("reelOpening");
   const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
+  const vpObj = (bundle.visual_screenplay && Array.isArray(bundle.visual_screenplay.scenes)) ? bundle.visual_screenplay : null;
   const scenesTrObj = rawTr.slice(0, sceneCount).map((line, i) => ({
     narration: String(line || "").trim(),
     image_prompt: String(prompts[i] || "").trim(),
+    visual_screenplay: vpObj ? (vpObj.scenes.find((s) => Number(s.sceneIndex) === i) || vpObj.scenes[i] || null) : null,
+    visual_screenplay_cast: vpObj ? vpObj.cast : null,
+    visual_screenplay_era: vpObj ? vpObj.era : "",
+    visual_screenplay_historical: vpObj ? Boolean(vpObj.isHistorical) : false,
     voice_tone: "excited, curious, fast, energetic"
   }));
   const scenesEnObj = rawEn.slice(0, sceneCount).map((line, i) => ({
     narration: String(line || "").trim(),
     image_prompt: String(prompts[i] || "").trim(),
+    visual_screenplay: vpObj ? (vpObj.scenes.find((s) => Number(s.sceneIndex) === i) || vpObj.scenes[i] || null) : null,
+    visual_screenplay_cast: vpObj ? vpObj.cast : null,
+    visual_screenplay_era: vpObj ? vpObj.era : "",
+    visual_screenplay_historical: vpObj ? Boolean(vpObj.isHistorical) : false,
     voice_tone: "excited, curious, fast, energetic"
   }));
   if (bundle.opening && scenesEnObj[0] && sceneCount <= 5) {
@@ -8352,6 +8390,8 @@ async function buildTherapyDailyScenes() {
     }
     const usedFallback = !bundle;
     if (!bundle) bundle = (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 5) ? matched : buildLocalTherapyFiveScenes(raw);
+    setTherapyStatus("2. Uzman: Detaylı 3D Görsel Senaryo (çift el, bakış yönü, temas, dudak senkronu) hazırlanıyor…", "");
+    await enrichBundleWithVisualScreenplay(bundle, raw, "therapy", readTherapyDailyState().lang || "en");
     applyTherapyFiveScenes(bundle, matchesSelected ? matched : null);
     const cnt = Array.isArray(bundle.scenes_en) ? bundle.scenes_en.length : 5;
     setTherapyStatus(
@@ -9605,14 +9645,23 @@ function applyChaosFiveScenes(bundle, sourceItem) {
 
   const openingBox = document.getElementById("reelOpening");
   const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
+  const vpObj = (bundle.visual_screenplay && Array.isArray(bundle.visual_screenplay.scenes)) ? bundle.visual_screenplay : null;
   const scenesTrObj = rawTr.slice(0, sceneCount).map((line, i) => ({
     narration: String(line || "").trim(),
     image_prompt: String(prompts[i] || "").trim(),
+    visual_screenplay: vpObj ? (vpObj.scenes.find((s) => Number(s.sceneIndex) === i) || vpObj.scenes[i] || null) : null,
+    visual_screenplay_cast: vpObj ? vpObj.cast : null,
+    visual_screenplay_era: vpObj ? vpObj.era : "",
+    visual_screenplay_historical: vpObj ? Boolean(vpObj.isHistorical) : false,
     voice_tone: "excited, curious, crisp, lively, fast"
   }));
   const scenesEnObj = rawEn.slice(0, sceneCount).map((line, i) => ({
     narration: String(line || "").trim(),
     image_prompt: String(prompts[i] || "").trim(),
+    visual_screenplay: vpObj ? (vpObj.scenes.find((s) => Number(s.sceneIndex) === i) || vpObj.scenes[i] || null) : null,
+    visual_screenplay_cast: vpObj ? vpObj.cast : null,
+    visual_screenplay_era: vpObj ? vpObj.era : "",
+    visual_screenplay_historical: vpObj ? Boolean(vpObj.isHistorical) : false,
     voice_tone: "excited, curious, crisp, lively, fast"
   }));
   if (bundle.opening && scenesEnObj[0] && sceneCount <= 5) {
@@ -9696,6 +9745,8 @@ async function buildChaosDailyScenes() {
     }
     const usedFallback = !bundle;
     if (!bundle) bundle = (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 5) ? matched : buildLocalChaosFiveScenes(raw);
+    setChaosStatus("2. Uzman: Detaylı 3D Görsel Senaryo (çift el, bakış yönü, temas, dudak senkronu) hazırlanıyor…", "");
+    await enrichBundleWithVisualScreenplay(bundle, raw, "chaos", readChaosDailyState().lang || "en");
     applyChaosFiveScenes(bundle, matchesSelected ? matched : null);
     const cnt = Array.isArray(bundle.scenes_en) ? bundle.scenes_en.length : 5;
     setChaosStatus(
@@ -11354,14 +11405,23 @@ function makeDailyNicheController(cfg) {
 
     const openingBox = document.getElementById("reelOpening");
     const prompts = Array.isArray(bundle.image_prompts) ? bundle.image_prompts : [];
+    const vpObj = (bundle.visual_screenplay && Array.isArray(bundle.visual_screenplay.scenes)) ? bundle.visual_screenplay : null;
     const scenesTrObj = rawTr.slice(0, sceneCount).map((line, i) => ({
       narration: String(line || "").trim(),
       image_prompt: String(prompts[i] || "").trim(),
+      visual_screenplay: vpObj ? (vpObj.scenes.find((s) => Number(s.sceneIndex) === i) || vpObj.scenes[i] || null) : null,
+      visual_screenplay_cast: vpObj ? vpObj.cast : null,
+      visual_screenplay_era: vpObj ? vpObj.era : "",
+      visual_screenplay_historical: vpObj ? Boolean(vpObj.isHistorical) : false,
       voice_tone: "excited, curious, fast, energetic"
     }));
     const scenesEnObj = rawEn.slice(0, sceneCount).map((line, i) => ({
       narration: String(line || "").trim(),
       image_prompt: String(prompts[i] || "").trim(),
+      visual_screenplay: vpObj ? (vpObj.scenes.find((s) => Number(s.sceneIndex) === i) || vpObj.scenes[i] || null) : null,
+      visual_screenplay_cast: vpObj ? vpObj.cast : null,
+      visual_screenplay_era: vpObj ? vpObj.era : "",
+      visual_screenplay_historical: vpObj ? Boolean(vpObj.isHistorical) : false,
       voice_tone: "excited, curious, fast, energetic"
     }));
     if (bundle.opening && scenesEnObj[0] && !cfg.variableScenes) {
@@ -11445,6 +11505,8 @@ function makeDailyNicheController(cfg) {
       }
       const usedFallback = !bundle;
       if (!bundle) bundle = (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 5) ? matched : cfg.buildLocal(raw);
+      setStatus("2. Uzman: Detaylı 3D Görsel Senaryo (çift el, bakış yönü, temas, dudak senkronu) hazırlanıyor…", "");
+      await enrichBundleWithVisualScreenplay(bundle, raw, cfg.channel || cfg.prefix || "epoch", readState().lang || "en");
       applyFiveScenes(bundle, matchesSelected ? matched : null);
       const cnt = Array.isArray(bundle.scenes_en) ? bundle.scenes_en.length : 5;
       setStatus(

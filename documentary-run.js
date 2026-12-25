@@ -996,6 +996,10 @@ async function produceRecipe(opts, config, deps) {
           return {
             text: String((sc && sc.narration) || '').trim(),
             visualHint: String((sc && (sc.image_prompt || sc.visual_prompt)) || '').trim(),
+            visualScreenplay: (sc && (sc.visual_screenplay || sc.visualScreenplay)) || null,
+            visualScreenplayCast: (sc && sc.visual_screenplay_cast) || null,
+            visualScreenplayEra: (sc && sc.visual_screenplay_era) || '',
+            visualScreenplayHistorical: Boolean(sc && sc.visual_screenplay_historical),
             durationSec: aud && Number(aud.duration) > 0.5 ? Number(aud.duration) : undefined,
             words: aud && Array.isArray(aud.words) && aud.words.length ? aud.words : undefined
           };

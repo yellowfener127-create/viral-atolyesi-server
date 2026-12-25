@@ -20,6 +20,7 @@ const cinemaScoreEngine = require('./cinematic-score-engine');
 const remotionRenderer = require('./remotion-renderer');
 const aiProviderRouter = require('./ai-provider-router');
 const telemetry = require('./production-telemetry');
+const screenplayPlanner = require('./cinematic-screenplay-planner');
 
 const WORLD3D_COMPONENTS_DIR = path.join(__dirname, 'remotion', 'world3d');
 const NODE_MODULES_DIR = path.join(__dirname, 'node_modules');
@@ -98,11 +99,16 @@ const CLEAR_HANDS_POSES = new Set([
 ]);
 
 const SHOT_PRESETS = Object.freeze({
-  wide_group: { y: 1.92, dist: 5.85, lookY: 1.15, fov: 50 },
-  medium_two: { y: 1.80, dist: 5.05, lookY: 1.18, fov: 48 },
-  closeup_hero: { y: 1.72, dist: 3.95, lookY: 1.28, fov: 46 },
-  heroic_low: { y: 1.32, dist: 4.35, lookY: 1.50, fov: 48 },
-  macro_prop: { y: 1.42, dist: 3.25, lookY: 0.55, fov: 44 }
+  wide_group: { y: 1.92, dist: 5.85, lookY: 1.15, fov: 50, angleOffsetX: 0 },
+  medium_two: { y: 1.80, dist: 5.05, lookY: 1.18, fov: 48, angleOffsetX: 0 },
+  closeup_hero: { y: 1.72, dist: 3.95, lookY: 1.28, fov: 46, angleOffsetX: 0 },
+  heroic_low: { y: 1.32, dist: 4.35, lookY: 1.50, fov: 48, angleOffsetX: 0 },
+  macro_prop: { y: 1.42, dist: 3.25, lookY: 0.55, fov: 44, angleOffsetX: 0 },
+  three_quarter_action: { y: 1.82, dist: 5.20, lookY: 1.06, fov: 48, angleOffsetX: 1.75 },
+  side_two_shot: { y: 1.74, dist: 4.95, lookY: 1.14, fov: 46, angleOffsetX: 1.55 },
+  over_shoulder_left: { y: 1.78, dist: 4.55, lookY: 1.22, fov: 46, angleOffsetX: -1.18 },
+  over_shoulder_right: { y: 1.78, dist: 4.55, lookY: 1.22, fov: 46, angleOffsetX: 1.18 },
+  closeup_dialogue: { y: 1.66, dist: 3.45, lookY: 1.30, fov: 44, angleOffsetX: 0.25 }
 });
 
 const NICHE_VISUAL_STYLE_MAP = Object.freeze({
@@ -344,7 +350,7 @@ function unwrapJsonObject(val) {
   return (val && typeof val === 'object') ? val : {};
 }
 
-function normalizeActorRotationY(val, facing = '') {
+function normalizeActorRotationY(val, facing = '', allowFull360 = true) {
   const n = Number(val);
   if (!Number.isFinite(n)) {
     return (facing && FACING_PRESETS[String(facing).toLowerCase()] != null)
@@ -355,8 +361,197 @@ function normalizeActorRotationY(val, facing = '') {
   let rad = Math.abs(n) > 6.5 ? (n * Math.PI) / 180 : n;
   while (rad > Math.PI) rad -= Math.PI * 2;
   while (rad < -Math.PI) rad += Math.PI * 2;
+  if (allowFull360) return clamp(rad, -Math.PI, Math.PI);
   const allowBack = String(facing || '').toLowerCase() === 'back';
-  return allowBack ? clamp(rad, -3.14, 3.14) : clamp(rad, -1.15, 1.15);
+  return allowBack ? clamp(rad, -Math.PI, Math.PI) : clamp(rad, -1.15, 1.15);
+}
+
+function shortestAngleDiff(fromRad, toRad) {
+  let d = (toRad - fromRad) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+function normalizeWordToken(w) {
+  return String(w || '')
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'ı')
+    .toLowerCase()
+    .replace(/[^a-z0-9ğüşıöç]/g, '');
+}
+
+function resolveWorldPointForTarget(target, actor, actors = [], props = [], castMap = {}) {
+  const key = String(target || '').trim().toLowerCase();
+  if (!key) return null;
+  const ax = Number(actor && actor.x) || 0;
+  const az = Number(actor && actor.z) || 0;
+  if (/^(lake|water|göl|gol|su|sea|ocean|deniz|river|nehir)$/.test(key)) return [ax, -2.8];
+  if (/^(camera|front|kamera|izleyici)$/.test(key)) return [ax, 6.0];
+  if (/^(back|away|arka)$/.test(key)) return [ax, -6.0];
+  if (/^(profile_left|left|sol)$/.test(key)) return [ax - 4.0, az];
+  if (/^(profile_right|right|sağ|sag)$/.test(key)) return [ax + 4.0, az];
+  if (/^(away_left|front_left)$/.test(key)) return key === 'away_left' ? [ax - 2.4, az - 2.4] : [ax - 1.5, az + 3.2];
+  if (/^(away_right|front_right)$/.test(key)) return key === 'away_right' ? [ax + 2.4, az - 2.4] : [ax + 1.5, az + 3.2];
+  if (/^(window|pencere|cam|door|kapı|kapi)$/.test(key)) return [ax, -2.5];
+  const ai = findActorById({ actors }, target, castMap);
+  if (ai >= 0 && actors[ai] !== actor) {
+    return [Number(actors[ai].x) || 0, Number(actors[ai].z) || 0];
+  }
+  const pi = findPropById({ props }, target);
+  if (pi >= 0) {
+    return [Number(props[pi].x) || 0, Number(props[pi].z) || 0];
+  }
+  return null;
+}
+
+function resolveTargetOrientation(scene, castMap = {}) {
+  const actors = Array.isArray(scene && scene.actors) ? scene.actors : [];
+  const props = Array.isArray(scene && scene.props) ? scene.props : [];
+  for (const act of actors) {
+    if (!act || typeof act !== 'object') continue;
+    const bt = act.bodyTarget || (act.facing && !FACING_PRESETS[String(act.facing).toLowerCase()] ? act.facing : '');
+    if (bt) {
+      const pt = resolveWorldPointForTarget(bt, act, actors, props, castMap);
+      if (pt) {
+        const dx = pt[0] - (Number(act.x) || 0);
+        const dz = pt[1] - (Number(act.z) || 0);
+        if (Math.hypot(dx, dz) > 0.05) {
+          act.rotationY = Number(Math.atan2(dx, dz).toFixed(3));
+        }
+      }
+    }
+    const lt = act.lookTarget || '';
+    if (lt) {
+      const lpt = resolveWorldPointForTarget(lt, act, actors, props, castMap);
+      if (lpt) {
+        const dx = lpt[0] - (Number(act.x) || 0);
+        const dz = lpt[1] - (Number(act.z) || 0);
+        if (Math.hypot(dx, dz) > 0.05) {
+          const lookRad = Math.atan2(dx, dz);
+          const diff = shortestAngleDiff(Number(act.rotationY) || 0, lookRad);
+          act.headTurnY = Number(clamp(diff, -1.05, 1.05).toFixed(3));
+          act.lookOffset = [Number(clamp(diff * 0.02, -0.024, 0.024).toFixed(4)), 0];
+        }
+      }
+    }
+  }
+  return scene;
+}
+
+function solveInteractionContacts(scene, castMap = {}, isLake = false) {
+  const actors = Array.isArray(scene && scene.actors) ? scene.actors : [];
+  const interactions = Array.isArray(scene && scene.interactions) ? scene.interactions : [];
+  const contactPairs = new Set();
+  const minZ = isLake ? -0.62 : -0.65;
+
+  for (const inter of interactions) {
+    if (!inter || typeof inter !== 'object') continue;
+    const type = String(inter.type || '').trim().toLowerCase();
+    const ai = findActorById(scene, inter.actor, castMap);
+    if (ai < 0) continue;
+    const actor = actors[ai];
+
+    if (type === 'arm_on_shoulder' || type === 'whisper_to' || type === 'lean_together') {
+      const ti = findActorById(scene, inter.target, castMap);
+      if (ti < 0 || ti === ai) continue;
+      const target = actors[ti];
+      const hand = String(inter.hand || 'left').toLowerCase() === 'right' ? 'right' : 'left';
+      // Place actor cleanly beside target's shoulder in target's local orientation frame!
+      const tRot = target.bodyTarget && /^(lake|water|göl|gol|su|back|away)$/i.test(String(target.bodyTarget))
+        ? Math.PI
+        : (Number(target.rotationY) || 0);
+      const localRightX = Math.cos(tRot);
+      const localRightZ = -Math.sin(tRot);
+      // hand='left' uses actor's x=-0.33 arm reaching outward (-X), so stand on target's +X local side
+      const sideSign = hand === 'left' ? 1 : -1;
+      actor.x = Number(clamp((Number(target.x) || 0) + localRightX * sideSign * 0.56, -1.22, 1.22).toFixed(2));
+      actor.z = Number(clamp((Number(target.z) || 0) + localRightZ * sideSign * 0.56, minZ, 0.68).toFixed(2));
+      if (type === 'arm_on_shoulder' && target.bodyTarget) {
+        actor.bodyTarget = String(target.bodyTarget);
+      }
+      if (hand === 'left') {
+        actor.leftArmPose = 'arm_on_neighbor_outward';
+        actor.leftHandItem = 'none';
+      } else {
+        actor.rightArmPose = 'arm_on_neighbor_outward';
+        actor.rightHandItem = 'none';
+      }
+      if (!actor.lookTarget) actor.lookTarget = target.castId;
+      const key = ai < ti ? `${ai}:${ti}` : `${ti}:${ai}`;
+      contactPairs.add(key);
+    } else if (type === 'pour_into' || type === 'pour_stream') {
+      const srcHand = String(inter.sourceHand || 'left').toLowerCase() === 'right' ? 'right' : 'left';
+      const toolHand = String(inter.toolHand || 'right').toLowerCase() === 'left' ? 'left' : 'right';
+      if (srcHand === 'left') {
+        if (!actor.leftHandItem || actor.leftHandItem === 'none') actor.leftHandItem = 'yogurt_bowl';
+        if (!actor.leftArmPose) actor.leftArmPose = 'hold_bowl_front';
+      } else {
+        if (!actor.rightHandItem || actor.rightHandItem === 'none') actor.rightHandItem = 'yogurt_bowl';
+        if (!actor.rightArmPose) actor.rightArmPose = 'hold_bowl_front';
+      }
+      if (toolHand === 'right') {
+        if (!actor.rightHandItem || actor.rightHandItem === 'none') actor.rightHandItem = 'ladle';
+        actor.rightArmPose = 'scoop_and_pour';
+      } else {
+        if (!actor.leftHandItem || actor.leftHandItem === 'none') actor.leftHandItem = 'ladle';
+        actor.leftArmPose = 'scoop_and_pour';
+      }
+      if (inter.target && !actor.bodyTarget) actor.bodyTarget = String(inter.target);
+    }
+  }
+  return contactPairs;
+}
+
+function resolveDialogueWindows(scene, shotWords = []) {
+  const actors = Array.isArray(scene && scene.actors) ? scene.actors : [];
+  const words = Array.isArray(shotWords) ? shotWords : [];
+  let anyMatched = false;
+
+  for (const act of actors) {
+    if (!act || typeof act !== 'object') continue;
+    const quote = String(act.dialogueQuote || (act.speechCue && act.speechCue.quoteWords) || '').trim();
+    if (!quote) {
+      act.dialogueWindow = null;
+      continue;
+    }
+    const qTokens = quote.split(/\s+/).map(normalizeWordToken).filter(Boolean);
+    if (!qTokens.length || !words.length) {
+      act.dialogueWindow = [0.2, 3.2];
+      act.talking = true;
+      anyMatched = true;
+      continue;
+    }
+    const wTokens = words.map((w) => normalizeWordToken(w && w.word));
+    let bestStart = -1;
+    let bestScore = 0;
+    for (let i = 0; i < wTokens.length; i++) {
+      let score = 0;
+      for (let j = 0; j < qTokens.length && i + j < wTokens.length; j++) {
+        if (wTokens[i + j] === qTokens[j] || (qTokens[j].length >= 4 && wTokens[i + j].startsWith(qTokens[j].slice(0, 4)))) {
+          score += 1;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestStart = i;
+      }
+    }
+    if (bestStart >= 0 && bestScore >= Math.max(1, Math.floor(qTokens.length * 0.4))) {
+      const endIdx = Math.min(wTokens.length - 1, bestStart + qTokens.length - 1);
+      const t0 = Number(words[bestStart].start) || 0;
+      const t1 = Number(words[endIdx].end) || (t0 + 1.8);
+      act.dialogueWindow = [Number(t0.toFixed(2)), Number(Math.max(t0 + 0.4, t1).toFixed(2))];
+      act.talking = true;
+      anyMatched = true;
+    }
+  }
+  if (anyMatched) {
+    for (const act of actors) {
+      if (!act.dialogueWindow) act.talking = false;
+    }
+  }
+  return scene;
 }
 
 function getFfmpegExe(ffmpegBin = 'ffmpeg') {
@@ -469,13 +664,14 @@ function resolveActorCoords(act) {
   return { x, z };
 }
 
-function solveActorLayout(actors = [], isLake = false) {
+function solveActorLayout(actors = [], isLake = false, contactPairs = null) {
   const list = (Array.isArray(actors) ? actors : []).slice(0, 4).map((a, idx) => {
     const { x, z } = resolveActorCoords(a);
     const minZ = isLake ? -0.62 : -0.65;
+    const allow360 = Boolean(a.bodyTarget) || String(a.facing || '').toLowerCase() === 'back';
     const rotY = (a.rotationY != null && Number.isFinite(Number(a.rotationY)))
-      ? normalizeActorRotationY(a.rotationY, a.facing)
-      : normalizeActorRotationY(undefined, a.facing);
+      ? normalizeActorRotationY(a.rotationY, a.facing, allow360)
+      : normalizeActorRotationY(undefined, a.facing, allow360);
     return {
       ...a,
       x: clamp(x, -1.22, 1.22),
@@ -487,10 +683,13 @@ function solveActorLayout(actors = [], isLake = false) {
 
   if (list.length <= 1) return list.map(({ _origIdx, ...rest }) => rest);
 
+  const safeContacts = contactPairs instanceof Set ? contactPairs : new Set();
   const minGap = list.length >= 4 ? 0.72 : (list.length === 3 ? 0.96 : 1.05);
   let hasCollision = false;
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
+      const pKey = i < j ? `${i}:${j}` : `${j}:${i}`;
+      if (safeContacts.has(pKey)) continue;
       const dx = Math.abs(list[i].x - list[j].x);
       const dz = Math.abs(list[i].z - list[j].z);
       if (dx < minGap && dz < 0.75) {
@@ -501,7 +700,7 @@ function solveActorLayout(actors = [], isLake = false) {
     if (hasCollision) break;
   }
 
-  if (hasCollision) {
+  if (hasCollision && safeContacts.size === 0) {
     const sorted = list.slice().sort((a, b) => a.x - b.x || a._origIdx - b._origIdx);
     const span = Math.min(2.38, minGap * (sorted.length - 1));
     const startX = -span / 2;
@@ -623,7 +822,16 @@ function solvePortraitCamera(scene) {
     minZ = Math.min(...pts.map((t) => t.z));
     maxZ = Math.max(...pts.map((t) => t.z));
   }
-  const centerX = clamp((minX + maxX) * 0.5, -0.45, 0.45);
+  let centerX = clamp((minX + maxX) * 0.5, -0.45, 0.45);
+  if (camIn.focusActor) {
+    const focusKey = String(camIn.focusActor).trim().toLowerCase();
+    const focused = (scene.actors || []).find((a) => a && String(a.castId || '').toLowerCase() === focusKey);
+    if (focused) {
+      centerX = shotName === 'closeup_dialogue' || shotName === 'closeup_hero'
+        ? clamp(Number(focused.x) || 0, -0.95, 0.95)
+        : clamp(centerX * 0.55 + (Number(focused.x) || 0) * 0.45, -0.65, 0.65);
+    }
+  }
   const aspect = 9 / 16;
   const tanHalfV = Math.tan((fov * Math.PI) / 360);
   const halfSpan = Math.max(Math.abs(minX - centerX), Math.abs(maxX - centerX)) + 0.72;
@@ -635,30 +843,39 @@ function solvePortraitCamera(scene) {
     baseDist = clamp(minSafeZ, 3.0, 8.2);
   }
 
-  let startPos = [centerX, preset.y, baseDist];
-  let endPos = [centerX, preset.y - 0.08, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.45)];
+  const angleOffX = Number(preset.angleOffsetX) || 0;
+  // Cinema auto-side: when actors deliberately face AWAY (-Z, e.g. toward lake), swing three_quarter_action / side_two_shot
+  // onto the lakeside diagonal so faces, dual hands, pouring stream, and talking mouth are ALL clearly visible!
+  const anyBackFacing = (scene.actors || []).some((a) => Math.abs(Number(a.rotationY) || 0) > 2.0);
+  const isDiagonalShot = shotName === 'three_quarter_action' || shotName === 'side_two_shot';
+  let startPos = [centerX + angleOffX, preset.y, baseDist];
+  let endPos = [centerX + angleOffX * 0.85, preset.y - 0.06, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.42)];
   const startLook = [centerX, preset.lookY, (minZ + maxZ) * 0.25];
   const endLook = [centerX, preset.lookY + 0.03, (minZ + maxZ) * 0.25];
 
-  if (motion === 'pull_out') {
-    startPos = [centerX, preset.y - 0.06, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.35)];
-    endPos = [centerX, preset.y + 0.14, clamp(baseDist + 0.55, 3.2, 8.4)];
+  if (anyBackFacing && isDiagonalShot) {
+    startPos = [centerX - 3.05, 2.02, -4.45];
+    endPos = [centerX - 2.65, 1.94, -4.05];
+  } else if (motion === 'pull_out') {
+    startPos = [centerX + angleOffX * 0.85, preset.y - 0.06, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.35)];
+    endPos = [centerX + angleOffX, preset.y + 0.14, clamp(baseDist + 0.55, 3.2, 8.4)];
   } else if (motion === 'pan_left') {
-    startPos = [centerX + 0.30, preset.y, baseDist];
-    endPos = [centerX - 0.22, preset.y - 0.05, baseDist - 0.15];
+    startPos = [centerX + angleOffX + 0.30, preset.y, baseDist];
+    endPos = [centerX + angleOffX - 0.22, preset.y - 0.05, baseDist - 0.15];
   } else if (motion === 'pan_right') {
-    startPos = [centerX - 0.30, preset.y, baseDist];
-    endPos = [centerX + 0.22, preset.y - 0.05, baseDist - 0.15];
+    startPos = [centerX + angleOffX - 0.30, preset.y, baseDist];
+    endPos = [centerX + angleOffX + 0.22, preset.y - 0.05, baseDist - 0.15];
   } else if (motion === 'orbit_left' || motion === 'orbit_right' || motion === 'crane_up') {
-    endPos = [centerX, preset.y - 0.05, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.30)];
+    endPos = [centerX + angleOffX, preset.y - 0.05, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.30)];
   } else if (motion === 'static') {
     // Keep scenes alive with subtle gentle push_in instead of frozen camera
-    endPos = [centerX, preset.y - 0.04, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.24)];
+    endPos = [centerX + angleOffX, preset.y - 0.04, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.24)];
   }
 
   return {
     shot: shotName,
     motion: motion === 'static' ? 'push_in' : motion,
+    focusActor: camIn.focusActor ? String(camIn.focusActor) : '',
     fov,
     zoomAdjust: Number(zoomAdjust.toFixed(2)),
     startPos: startPos.map((n) => Number(n.toFixed(2))),
@@ -838,8 +1055,15 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
       }
       return ca;
     });
-    actors = solveActorLayout(actors, isLake);
+    // First normalize base coords, then solve close-contact interactions (shoulder touch / pour), 360° target orientation & word-level lip-sync!
+    s.interactions = Array.isArray(s.interactions) ? s.interactions.slice(0, 6) : [];
     s.actors = actors;
+    const contactPairs = solveInteractionContacts(s, cast, isLake);
+    actors = solveActorLayout(s.actors, isLake, contactPairs);
+    s.actors = actors;
+    resolveTargetOrientation(s, cast);
+    const shotWords = (timedScenes[idx] && Array.isArray(timedScenes[idx].words)) ? timedScenes[idx].words : [];
+    resolveDialogueWindows(s, shotWords);
 
     // Props tidy (strip forbidden modern props on historical stories + upgrade empty food_bowl to creamy clay_yogurt_bowl on yogurt tales!)
     const isYogurtStory = /(yoğurt|yogurt|maya)/i.test(allText);
@@ -1321,6 +1545,59 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
           sceneLog.push(`set_actor_beats(${cid}:${scene.actors[ai].actionBeats.length})`);
           sceneLogTr.push(`${cid} hareket akışı → ${scene.actors[ai].actionBeats.map((b) => b.pose).join('→')}`);
         }
+      } else if (op === 'set_actor_hands') {
+        const ai = findActorById(scene, fx.castId, bp.cast);
+        if (ai >= 0) {
+          const act = scene.actors[ai];
+          if (fx.leftHandItem != null) act.leftHandItem = String(fx.leftHandItem);
+          if (fx.rightHandItem != null) act.rightHandItem = String(fx.rightHandItem);
+          if (fx.leftArmPose != null) act.leftArmPose = String(fx.leftArmPose);
+          if (fx.rightArmPose != null) act.rightArmPose = String(fx.rightArmPose);
+          const cid = act.castId;
+          sceneLog.push(`set_actor_hands(${cid})`);
+          sceneLogTr.push(`${cid} eller → sol:${act.leftHandItem || 'none'}${act.leftArmPose ? `(${act.leftArmPose})` : ''} / sağ:${act.rightHandItem || 'none'}${act.rightArmPose ? `(${act.rightArmPose})` : ''}`);
+        }
+      } else if (op === 'set_actor_orientation') {
+        const ai = findActorById(scene, fx.castId, bp.cast);
+        if (ai >= 0) {
+          const act = scene.actors[ai];
+          if (fx.bodyTarget != null) act.bodyTarget = String(fx.bodyTarget);
+          if (fx.lookTarget != null) act.lookTarget = String(fx.lookTarget);
+          if (fx.rotationY != null && Number.isFinite(Number(fx.rotationY))) act.rotationY = normalizeActorRotationY(fx.rotationY, act.facing, true);
+          if (fx.headTurnY != null && Number.isFinite(Number(fx.headTurnY))) act.headTurnY = clamp(Number(fx.headTurnY), -1.05, 1.05);
+          const cid = act.castId;
+          sceneLog.push(`set_actor_orientation(${cid})`);
+          sceneLogTr.push(`${cid} yön → vücut:${act.bodyTarget || act.rotationY}, bakış:${act.lookTarget || '-'}`);
+        }
+      } else if (op === 'set_interaction') {
+        scene.interactions = Array.isArray(scene.interactions) ? scene.interactions : [];
+        const iType = String(fx.type || '').trim().toLowerCase();
+        const iActor = fx.actor ? resolveCastKey(bp.cast, fx.actor, scene.actors) || String(fx.actor) : '';
+        if (iType && iActor) {
+          scene.interactions = scene.interactions.filter((x) => !(x && x.type === iType && String(x.actor || '') === iActor));
+          scene.interactions.push({
+            type: iType,
+            actor: iActor,
+            target: fx.target ? String(fx.target) : '',
+            hand: fx.hand === 'left' || fx.hand === 'right' ? fx.hand : 'left',
+            sourceHand: fx.sourceHand === 'left' || fx.sourceHand === 'right' ? fx.sourceHand : 'left',
+            toolHand: fx.toolHand === 'left' || fx.toolHand === 'right' ? fx.toolHand : 'right',
+            liquidColor: fx.liquidColor ? String(fx.liquidColor) : '#FFFDF7',
+            startPct: fx.startPct != null ? Number(fx.startPct) : 0,
+            endPct: fx.endPct != null ? Number(fx.endPct) : 1
+          });
+          sceneLog.push(`set_interaction(${iType}:${iActor}->${fx.target || ''})`);
+          sceneLogTr.push(`etkileşim → ${iActor} ${iType} ${fx.target || ''}`);
+        }
+      } else if (op === 'set_dialogue_cue') {
+        const ai = findActorById(scene, fx.castId, bp.cast);
+        if (ai >= 0) {
+          scene.actors[ai].dialogueQuote = String(fx.quoteWords || fx.dialogueQuote || '').trim();
+          scene.actors[ai].talking = Boolean(scene.actors[ai].dialogueQuote);
+          const cid = scene.actors[ai].castId;
+          sceneLog.push(`set_dialogue_cue(${cid})`);
+          sceneLogTr.push(`${cid} dudak senkronu → "${scene.actors[ai].dialogueQuote.slice(0, 32)}"`);
+        }
       } else if (op === 'set_set_dressing') {
         const mods = Array.isArray(fx.modules) ? fx.modules : (Array.isArray(fx.setDressing) ? fx.setDressing : []);
         const cleanMods = mods.map((m) => String(m || '').trim()).filter((m) => VALID_SET_DRESSING_IDS.has(m));
@@ -1413,7 +1690,9 @@ async function planDirectorStageBlueprint({
     `HEADWEAR: none, turban, fez, headscarf, cap, beanie, iron_helmet, horned_helmet, crown, chef_hat`,
     `FACIAL HAIR: none, full_beard, mustache, curled_mustache, goatee, stubble`,
     `HELD ITEMS: none, ladle, yogurt_bowl, cup, lantern, bag, hammer, trowel, sword, shield, phone`,
+    `CAMERA SHOT PRESETS (characters do NOT need to face camera!): wide_group | medium_two | closeup_hero | heroic_low | three_quarter_action | side_two_shot | over_shoulder_left | over_shoulder_right | closeup_dialogue`,
     `CAMERA MOTIONS (NEVER use static!): push_in | pull_out | pan_left | pan_right | orbit_left | orbit_right | crane_up`,
+    `DUAL HANDS & INTERACTIONS: Every actor supports leftHandItem, rightHandItem, leftArmPose, rightArmPose, bodyTarget ("lake"|"camera"|"HODJA"|"profile_left"|"profile_right"), lookTarget, dialogueQuote (exact quoted words from narration for word-timed lip-sync!). Use interactions[] for arm_on_shoulder, pour_into (glossy pouring liquid stream!), hand_over_object, whisper_to, drop_impact!`,
     `CHOREOGRAPHY RULE: Give EVERY main actor 2 timed actionBeats (startPct: 0.0 -> 0.48) showing clear physical progression matching the spoken line & visualHint! Keep cast costumes distinct and era-accurate.`,
     isHistorical ? `STRICT ERA LOCK: NEVER use smartphones, cash stacks, megaphones, skyscrapers, laptops, spotlights, or robe_cape (use scholar_robe!). NEVER dress villagers in tunic_armor (use vest, apron, dress, jacket with varied colors)!` : '',
     ``,
@@ -1570,47 +1849,62 @@ async function renderDirected3DFilm({
   const shots = scenes.map((sc, i) => {
     const text = String((sc && sc.text) || '').trim();
     const visualHint = String((sc && (sc.visualHint || sc.visual_prompt || sc.image_prompt)) || '').trim();
+    const visualScreenplay = (sc && (sc.visualScreenplay || sc.visual_screenplay)) || null;
     const durSec = Number(sc && sc.durationSec) || Math.max(3.6, Math.min(7.0, text.split(/\s+/).length * 0.4 + 1.0));
     const durationFrames = Math.max(18, Math.round(durSec * fps));
     const startFrame = cursor;
     cursor += durationFrames;
     const words = Array.isArray(sc && sc.words) && sc.words.length ? sc.words : [];
-    return { index: i, id: `scene_${i}`, text, visualHint, startSec: Number((startFrame / fps).toFixed(3)), durationSec: Number(durSec.toFixed(3)), startFrame, durationFrames, words };
+    return { index: i, id: `scene_${i}`, text, visualHint, visualScreenplay, startSec: Number((startFrame / fps).toFixed(3)), durationSec: Number(durSec.toFixed(3)), startFrame, durationFrames, words };
   });
   const timeline = { topic, fps, totalFrames: Math.max(30, cursor), shots };
 
-  // Stage 2 (Role 1): 1 single AI call for stage direction
-  console.log(`[directed-3d] Role 1 (Direktör): ${shots.length} sahne yerleşim planı hazırlanıyor (tek API çağrısı)...`);
-  telemetry.update({
-    stage: 'render',
-    label: '3D sahne yerleşim planı yazılıyor',
-    percent: 25,
-    sceneCurrent: 0,
-    sceneTotal: shots.length,
-    round: 0,
-    maxRounds: Math.max(1, maxQaRounds),
-    lockedCount: 0
-  });
-  telemetry.event(`🎬 ${shots.length} sahnelik 3D yerleşim planı hazırlanıyor...`, 'info');
+  // Stage 2 (Role 1): Use pre-built Phase 3 Visual Screenplay Contract directly if present, otherwise call Director once!
+  const hasPrebuiltContracts = shots.some((s) => s.visualScreenplay && Array.isArray(s.visualScreenplay.actors) && s.visualScreenplay.actors.length > 0);
   let rawPlan;
   let directorModel = 'local';
-  try {
-    const planned = await planDirectorStageBlueprint({
-      topic, fact, timedScenes: shots, nicheId, hostAccount, lang: effLang,
-      apiKey: primaryKey, apiKeys: mergedKeys, localLlm
+  if (hasPrebuiltContracts && scenes.some((s) => s && s.visualScreenplayCast)) {
+    const firstCast = scenes.find((s) => s && s.visualScreenplayCast).visualScreenplayCast || {};
+    rawPlan = {
+      era: (shots[0] && shots[0].visualScreenplayEra) || 'modern_everyday',
+      isHistorical: Boolean(shots[0] && shots[0].visualScreenplayHistorical),
+      cast: firstCast,
+      scenes: shots.map((s) => (s.visualScreenplay ? { ...s.visualScreenplay, sceneIndex: s.index } : { sceneIndex: s.index, actors: [], props: [] }))
+    };
+    directorModel = 'visual_screenplay_contract';
+    telemetry.update({ stage: 'render', label: 'Detaylı 3D görsel senaryo derleniyor', percent: 30 });
+    telemetry.event('✅ Stüdyodan gelen detaylı 3D Görsel Senaryo sözleşmesi doğrudan uygulanıyor!', 'ok');
+  } else {
+    console.log(`[directed-3d] Role 1 (Direktör): ${shots.length} sahne yerleşim planı hazırlanıyor (tek API çağrısı)...`);
+    telemetry.update({
+      stage: 'render',
+      label: '3D sahne yerleşim planı yazılıyor',
+      percent: 25,
+      sceneCurrent: 0,
+      sceneTotal: shots.length,
+      round: 0,
+      maxRounds: Math.max(1, maxQaRounds),
+      lockedCount: 0
     });
-    rawPlan = planned.blueprint;
-    directorModel = planned.model;
-    telemetry.update({ percent: 30, activeModel: telemetry.formatFriendlyModelName(directorModel) });
-    telemetry.event(`✅ 3D yerleşim planı hazır (${telemetry.formatFriendlyModelName(directorModel)})`, 'ok');
-  } catch (err) {
-    const msg = String((err && err.message) || err);
-    if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) {
-      const qErr = new Error('Ücretsiz AI API kotası/hız limiti doldu (HTTP 429). Araçlar → AI Motoru (0 TL) bölümünden yedek Groq / OpenRouter / Mistral anahtarı ekle veya kısa süre bekleyip tekrar dene.');
-      qErr.code = 'API_QUOTA_EXHAUSTED';
-      throw qErr;
+    telemetry.event(`🎬 ${shots.length} sahnelik 3D yerleşim planı hazırlanıyor...`, 'info');
+    try {
+      const planned = await planDirectorStageBlueprint({
+        topic, fact, timedScenes: shots, nicheId, hostAccount, lang: effLang,
+        apiKey: primaryKey, apiKeys: mergedKeys, localLlm
+      });
+      rawPlan = planned.blueprint;
+      directorModel = planned.model;
+      telemetry.update({ percent: 30, activeModel: telemetry.formatFriendlyModelName(directorModel) });
+      telemetry.event(`✅ 3D yerleşim planı hazır (${telemetry.formatFriendlyModelName(directorModel)})`, 'ok');
+    } catch (err) {
+      const msg = String((err && err.message) || err);
+      if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) {
+        const qErr = new Error('Ücretsiz AI API kotası/hız limiti doldu (HTTP 429). Araçlar → AI Motoru (0 TL) bölümünden yedek Groq / OpenRouter / Mistral anahtarı ekle veya kısa süre bekleyip tekrar dene.');
+        qErr.code = 'API_QUOTA_EXHAUSTED';
+        throw qErr;
+      }
+      throw err;
     }
-    throw err;
   }
 
   // Stage 3 (Role 2): Deterministic tidy & layout solver + bundle ONCE!
@@ -1704,10 +1998,13 @@ async function renderDirected3DFilm({
     const describeSceneState = (sIdx) => {
       const sc = (blueprint.scenes || []).find((x) => Number(x.sceneIndex) === sIdx);
       if (!sc) return '';
-      const acts = (sc.actors || []).map((a) => `${a.castId}(x=${a.x},z=${a.z},pose=${a.pose},beats=${(a.actionBeats || []).map((b) => b.pose).join('->')},item=${a.heldItem || 'none'})`).join(', ') || 'NONE';
+      const acts = (sc.actors || []).map((a) => `${a.castId}(x=${a.x},z=${a.z},body=${a.bodyTarget || a.rotationY},look=${a.lookTarget || '-'},L=${a.leftHandItem || 'none'}/${a.leftArmPose || '-'},R=${a.rightHandItem || a.heldItem || 'none'}/${a.rightArmPose || '-'},pose=${a.pose}${a.dialogueQuote ? `,quote="${a.dialogueQuote}"` : ''})`).join(', ') || 'NONE';
+      const ints = (sc.interactions || []).map((it) => `${it.actor}[${it.type}]->${it.target}`).join(', ');
       const prs = (sc.props || []).map((p) => `${p.id}(x=${p.x},z=${p.z})`).join(', ') || 'NONE';
       const cam = sc.camera ? `shot=${sc.camera.shot},motion=${sc.camera.motion},zoom=${sc.camera.zoomAdjust || 0}` : 'default';
-      return `[actors: ${acts} | props: ${prs} | cam: ${cam}]`;
+      const sh = shots[sIdx];
+      const contract = (sh && sh.visualScreenplay ? screenplayPlanner.formatSceneContractForQa(sh.visualScreenplay) : '') || (sh && sh.visualHint) || '';
+      return `[actors: ${acts}${ints ? ` | interactions: ${ints}` : ''} | props: ${prs} | cam: ${cam}]${contract ? `\n  VISUAL CONTRACT: ${contract}` : ''}`;
     };
     const buildQaPrompt = (batchShots) => [
       `You are the HEAD DIRECTOR inspecting ${batchShots.length} 3-panel chronological motion strips (Round ${r}).`,
@@ -1721,8 +2018,9 @@ async function renderDirected3DFilm({
       `FRAMING ANTI-HALLUCINATION RULE: ONLY report edge cropping if a character's head literally touches/is cut off by the TOP border or shoes literally touch/are cut off by the BOTTOM border of a panel. If you see sky/background above every character's head and floor/grass below their shoes, framing is CLEAN — NEVER invent cropping defects!`,
       `YOGURT BOWL RULE: NEVER delete clay_yogurt_bowl when narration mentions yogurt — either keep it grounded or set heldItem: 'yogurt_bowl'.`,
       `ENGINE CAPABILITIES: Hand items: 'none|ladle|yogurt_bowl|cup|lantern|bag|hammer|trowel|sword|shield'. Clay bowls ('clay_yogurt_bowl') sit grounded on shore/floor. Poses: 'neutral|explain|point_up|point_laugh|cheer|laugh_doubled_over|crouch|kneel_dig|facepalm|shrug_confused|gasp_cover_mouth|thinking|wave|wave_both|shiver_cold|shield_rain'. Facing: 'front|front_left|front_right|left|right|back'.`,
-      `When scoring < ${minQaScore}, return concrete positional/motion fixes[] using ONLY the AVAILABLE CAST IDs above:`,
-      `Available ops: { "op": "pull_camera_back", "amount": 1.0 } | { "op": "push_camera_in", "amount": 0.5 } | { "op": "change_camera_shot", "shot": "wide_group|medium_two|closeup_hero|heroic_low", "motion": "push_in|pull_out|pan_left|pan_right|orbit_left|orbit_right|crane_up" } | { "op": "set_actor_beats", "castId": "...", "beats": [{ "startPct": 0.0, "pose": "...", "expression": "...", "heldItem": "..." }, { "startPct": 0.5, "pose": "...", "expression": "...", "heldItem": "..." }] } | { "op": "set_set_dressing", "modules": ["mountain_peaks_vista", "market_stalls_awnings"] } | { "op": "add_actor", "castId": "...", "slot": "left_mid|right_mid|center_mid", "x": -0.9, "z": 0.2, "pose": "laugh_doubled_over", "expression": "happy" } | { "op": "remove_actor", "castId": "..." } | { "op": "move_actor", "castId": "...", "slot": "...", "x": 0, "z": 0, "facing": "front|back", "rotationY": 0 } | { "op": "spread_actors", "minGap": 1.08 } | { "op": "set_actor_pose", "castId": "...", "pose": "...", "expression": "...", "heldItem": "none|ladle|yogurt_bowl|...", "facing": "front|back" } | { "op": "add_prop", "propId": "clay_yogurt_bowl", "slot": "prop_front_center", "x": 0, "z": 0.65, "surface": "ground" } | { "op": "move_prop", "propId": "...", "x": 0, "z": 0.65 } | { "op": "remove_prop", "propId": "..." } | { "op": "ground_prop", "propId": "..." } | { "op": "change_setting", "setting": "lake_shore", "mood": "bright_day", "yogurtRipple": true }`,
+      `When scoring < ${minQaScore}, return concrete positional/motion/hand/interaction fixes[] using ONLY the AVAILABLE CAST IDs above:`,
+      `Available ops: { "op": "set_actor_hands", "castId": "...", "leftHandItem": "yogurt_bowl", "rightHandItem": "ladle", "leftArmPose": "hold_bowl_front", "rightArmPose": "scoop_and_pour" } | { "op": "set_actor_orientation", "castId": "...", "bodyTarget": "lake|HODJA|profile_right|camera", "lookTarget": "..." } | { "op": "set_interaction", "type": "arm_on_shoulder|pour_into|hand_over_object|whisper_to|drop_impact", "actor": "...", "target": "...", "hand": "left|right", "liquidColor": "#FFFDF7" } | { "op": "set_dialogue_cue", "castId": "...", "quoteWords": "..." } | { "op": "pull_camera_back", "amount": 1.0 } | { "op": "push_camera_in", "amount": 0.5 } | { "op": "change_camera_shot", "shot": "wide_group|medium_two|closeup_hero|heroic_low|three_quarter_action|side_two_shot|over_shoulder_left|over_shoulder_right|closeup_dialogue", "motion": "push_in|pull_out|pan_left|pan_right|orbit_left|orbit_right|crane_up" } | { "op": "set_actor_beats", "castId": "...", "beats": [{ "startPct": 0.0, "pose": "...", "expression": "...", "heldItem": "..." }, { "startPct": 0.5, "pose": "...", "expression": "...", "heldItem": "..." }] } | { "op": "set_set_dressing", "modules": ["mountain_peaks_vista", "market_stalls_awnings"] } | { "op": "add_actor", "castId": "...", "slot": "left_mid|right_mid|center_mid", "x": -0.9, "z": 0.2, "pose": "laugh_doubled_over", "expression": "happy" } | { "op": "remove_actor", "castId": "..." } | { "op": "move_actor", "castId": "...", "slot": "...", "x": 0, "z": 0, "facing": "front|back", "rotationY": 0 } | { "op": "spread_actors", "minGap": 1.08 } | { "op": "set_actor_pose", "castId": "...", "pose": "...", "expression": "...", "heldItem": "none|ladle|yogurt_bowl|...", "facing": "front|back" } | { "op": "add_prop", "propId": "clay_yogurt_bowl", "slot": "prop_front_center", "x": 0, "z": 0.65, "surface": "ground" } | { "op": "move_prop", "propId": "...", "x": 0, "z": 0.65 } | { "op": "remove_prop", "propId": "..." } | { "op": "ground_prop", "propId": "..." } | { "op": "change_setting", "setting": "lake_shore", "mood": "bright_day", "yogurtRipple": true }`,
+      `CONTRACT RULE: Characters do NOT need to face the camera if their VISUAL CONTRACT specifies facing the lake or each other. Verify hands, pouring streams, shoulder contacts, and speaking mouth match the VISUAL CONTRACT!`,
       ...batchShots.map((s) => `Scene ${s.index}: "${s.text}" ${describeSceneState(s.index)}`),
       `Return STRICT JSON: { "overall_score": 1-10, "approved": true|false, "summary": "Türkçe özet", "scenes": [ { "sceneIndex": ${batchShots[0] ? batchShots[0].index : 0}, "score": 1-10, "defects": ["Türkçe hata açıklaması"], "fixes": [] } ] }`
     ].join('\n');
@@ -2029,9 +2327,13 @@ async function renderDirected3DFilm({
         `AVAILABLE CAST IDs: ${castKeysListB}`,
         `STYLE CALIBRATION: Stylized low-poly / Roblox-Toy / Pixar-Oval 3D animation. NEVER nitpick simple low-poly geometry or wooden spoon size. Focus ONLY on real viewer-visible flaws: motion/action mismatches against narration, frozen characters across shots, edge cropping (head/feet cut off), character overlap/clipping, floating props, era errors, wrong costumes, missing characters, or poor camera pacing.`,
         `If the video is coherent, alive, well-framed, and matches the narration cleanly, score >= 9/10 and set approved=true!`,
-        `Available repair ops inside scenes[].fixes[]: pull_camera_back | push_camera_in | change_camera_shot | set_actor_beats | set_set_dressing | add_actor | remove_actor | move_actor | spread_actors | set_actor_pose | add_prop | move_prop | remove_prop | ground_prop | change_setting`,
-        `TIMELINE:`,
-        ...shots.map((s) => `  Scene ${s.index} (${s.startSec.toFixed(1)}s–${(s.startSec + s.durationSec).toFixed(1)}s): "${s.text}"`),
+        `Available repair ops inside scenes[].fixes[]: set_actor_hands | set_actor_orientation | set_interaction | set_dialogue_cue | pull_camera_back | push_camera_in | change_camera_shot | set_actor_beats | set_set_dressing | add_actor | remove_actor | move_actor | spread_actors | set_actor_pose | add_prop | move_prop | remove_prop | ground_prop | change_setting`,
+        `CONTRACT VERIFICATION: Verify EVERY scene against its VISUAL CONTRACT below (body facing, gaze, left/right hand items, shoulder contacts, pouring streams, and who speaks with mouth moving). Characters do NOT need to face the camera!`,
+        `TIMELINE & VISUAL CONTRACTS:`,
+        ...shots.map((s) => {
+          const contract = (s.visualScreenplay ? screenplayPlanner.formatSceneContractForQa(s.visualScreenplay) : '') || s.visualHint || '';
+          return `  Scene ${s.index} (${s.startSec.toFixed(1)}s–${(s.startSec + s.durationSec).toFixed(1)}s): "${s.text}"${contract ? `\n    CONTRACT: ${contract}` : ''}`;
+        }),
         `Return STRICT JSON ONLY:`,
         `{ "overall_score": 1-10, "approved": true|false, "audio_sync_ok": true|false, "motion_notes": "Türkçe hareket değerlendirmesi", "summary": "Türkçe genel özet", "scenes": [ { "sceneIndex": 0, "score": 1-10, "defects": [], "fixes": [] } ] }`
       ].join('\n');
@@ -2171,6 +2473,9 @@ module.exports = {
   resolveNicheVisualStyle,
   inferWeatherFromText,
   resolveCastKey,
+  resolveTargetOrientation,
+  resolveDialogueWindows,
+  solveInteractionContacts,
   planDirectorStageBlueprint,
   tidyAndSolveBlueprint,
   applyDirectorCorrections,

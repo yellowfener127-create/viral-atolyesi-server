@@ -10,6 +10,7 @@ import { World3DEnvironment } from './Worlds3DLibrary.jsx';
 import { SetDressing3D } from './SetDressing3D.jsx';
 import { GlbAsset3D } from './GlbAsset3D.jsx';
 import { WeatherAtmosphere3D } from './WeatherAtmosphere3D.jsx';
+import { ActionVFX3D } from './ActionVFX3D.jsx';
 import {
   LakeShoreBackdrop3D,
   ClayYogurtBowl3D,
@@ -324,6 +325,10 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                 : (baseChar || act.character || {});
               const ax = Number(act.x != null ? act.x : (Array.isArray(act.position) ? act.position[0] : 0)) || 0;
               const az = Number(act.z != null ? act.z : (Array.isArray(act.position) ? act.position[2] : 0)) || 0;
+              const dw = Array.isArray(act.dialogueWindow) && act.dialogueWindow.length >= 2 ? act.dialogueWindow : null;
+              const actorTalking = dw
+                ? (localTime >= Number(dw[0]) - 0.04 && localTime <= Number(dw[1]) + 0.08)
+                : (Boolean(act.talking) && isSpeakingNow);
               return (
                 <GroundedGroup3D key={`act-${idx}-${act.castId || 'x'}`} position={[ax, 0, az]} surfaceY={0}>
                   <StylizedCharacter3D
@@ -333,13 +338,18 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                     pose={act.pose || 'neutral'}
                     expression={act.expression || 'neutral'}
                     heldItem={act.heldItem || 'none'}
-                    talking={Boolean(act.talking) && isSpeakingNow}
+                    leftHandItem={act.leftHandItem || 'none'}
+                    rightHandItem={act.rightHandItem != null ? act.rightHandItem : (act.heldItem || 'none')}
+                    leftArmPose={act.leftArmPose || ''}
+                    rightArmPose={act.rightArmPose || ''}
+                    talking={actorTalking}
                     walk={Boolean(act.walk)}
                     actionBeats={Array.isArray(act.actionBeats) ? act.actionBeats : []}
                     moveTo={Array.isArray(act.moveTo) && act.moveTo.length >= 3 ? [Number(act.moveTo[0]) - ax, 0, Number(act.moveTo[2]) - az] : null}
                     moveWindow={Array.isArray(act.moveWindow) && act.moveWindow.length >= 2 ? act.moveWindow : [0.08, 0.65]}
                     toRotationY={act.toRotationY != null && Number.isFinite(Number(act.toRotationY)) ? Number(act.toRotationY) : null}
                     headTurnY={Number(act.headTurnY) || 0}
+                    headTiltX={Number(act.headTiltX) || 0}
                     lookOffset={Array.isArray(act.lookOffset) && act.lookOffset.length >= 2 ? act.lookOffset : [0, 0]}
                     phoneText={act.phoneText || ''}
                     phoneBadge={act.phoneBadge || ''}
@@ -354,6 +364,15 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                 </GroundedGroup3D>
               );
             })}
+
+            <ActionVFX3D
+              interactions={Array.isArray(scene.interactions) ? scene.interactions : []}
+              actors={Array.isArray(scene.actors) ? scene.actors : []}
+              props={Array.isArray(scene.props) ? scene.props : []}
+              isLakeShore={isLakeShore}
+              localTime={localTime}
+              shotDur={shotDur}
+            />
 
             {(Array.isArray(scene.props) ? scene.props : []).slice(0, 8).map((prop, idx) => (
               <DirectedPropItem

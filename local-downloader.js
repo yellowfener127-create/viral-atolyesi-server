@@ -32,6 +32,7 @@ const compilationMixer = require('./compilation-mixer');
 const voiceInjector = require('./voice-injector');
 const documentaryFactory = require('./documentary-factory');
 const visualStoryboard = require('./visual-storyboard');
+const cinematicScreenplay = require('./cinematic-screenplay-planner');
 const aiSvgGenerator = require('./ai-svg-generator');
 const aiStickerGenerator = require('./ai-sticker-generator');
 const storyboardRenderer = require('./storyboard-renderer');
@@ -3188,6 +3189,35 @@ app.post('/api/voice-script', async (req, res) => {
     const code = err && err.statusCode ? err.statusCode : (fromVoice || 500);
     const status = code >= 400 && code < 600 ? code : 500;
     return res.status(status).json({ error: (err && err.message) ? err.message : 'Ses üretilemedi.' });
+  }
+});
+
+app.post('/api/cinematic-screenplay', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const topic = String(body.topic || '').replace(/\s+/g, ' ').trim();
+    const fact = String(body.fact || '').replace(/\s+/g, ' ').trim();
+    const scenes = Array.isArray(body.scenes) ? body.scenes : (Array.isArray(body.script_scenes) ? body.script_scenes : []);
+    if (!scenes.length) {
+      return res.status(400).json({ ok: false, error: 'scenes[] gerekli.' });
+    }
+    const nicheId = String(body.niche_id || body.nicheId || body.channel || 'epoch').trim().toLowerCase();
+    const lang = String(body.lang || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
+    const out = await cinematicScreenplay.generateCinematicVisualScreenplay({
+      topic,
+      fact,
+      scenes,
+      nicheId,
+      lang
+    });
+    return res.json({
+      ok: true,
+      source: out.source,
+      screenplay: out.screenplay,
+      readableLines: out.readableLines
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: (err && err.message) ? err.message : 'Görsel senaryo üretilemedi.' });
   }
 });
 

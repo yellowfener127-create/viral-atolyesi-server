@@ -128,6 +128,267 @@ const StyleSurfaceMaterial = ({ styleSpec, color, roughness, metalness = 0.04 })
   return <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} />;
 };
 
+const HeldItem3D = ({ item = 'none', handSide = 'right', effPose = 'neutral', armPose = '', styleSpec }) => {
+  const key = String(item || 'none').trim().toLowerCase();
+  if (!key || key === 'none') return null;
+  const mx = handSide === 'left' ? -1 : 1;
+  const isPouring = armPose === 'scoop_and_pour' || effPose === 'scoop_and_pour';
+  switch (key) {
+    case 'tea_glass':
+      return (
+        <group position={[0, -0.32, 0.09]} rotation={effPose === 'sip_tea' || armPose === 'drink_sip' ? [Math.PI, 0, 0] : [0, 0, 0]}>
+          <mesh position={[0, -0.055, 0]} castShadow><cylinderGeometry args={[0.085, 0.055, 0.022, 16]} /><meshStandardMaterial color="#F8FAFC" roughness={0.22} /></mesh>
+          <mesh position={[0, -0.015, 0]} castShadow><cylinderGeometry args={[0.036, 0.044, 0.065, 14]} /><meshStandardMaterial color="#991B1B" emissive="#B91C1C" emissiveIntensity={0.28} roughness={0.18} /></mesh>
+          <mesh position={[0, 0.036, 0]} castShadow><cylinderGeometry args={[0.048, 0.036, 0.052, 14]} /><meshStandardMaterial color="#E0F2FE" transparent opacity={0.48} roughness={0.08} metalness={0.2} /></mesh>
+          <mesh position={[0, 0.016, 0]}><cylinderGeometry args={[0.042, 0.035, 0.025, 14]} /><meshStandardMaterial color="#DC2626" transparent opacity={0.78} roughness={0.12} /></mesh>
+          <mesh position={[0.055 * mx, -0.035, 0.025]} rotation={[0.2, 0, -0.35 * mx]}><boxGeometry args={[0.01, 0.075, 0.008]} /><meshStandardMaterial color="#CBD5E1" metalness={0.9} roughness={0.18} /></mesh>
+        </group>
+      );
+    case 'mug':
+      return (
+        <group position={[0, -0.31, 0.09]}>
+          <mesh castShadow><cylinderGeometry args={[0.062, 0.056, 0.12, 14]} /><meshStandardMaterial color="#F8FAFC" roughness={0.28} /></mesh>
+          <mesh position={[0.064 * mx, 0, 0]} rotation={[0, 0, Math.PI / 2]}><torusGeometry args={[0.034, 0.011, 8, 14, Math.PI]} /><meshStandardMaterial color="#F8FAFC" roughness={0.28} /></mesh>
+          <mesh position={[0, 0.056, 0]}><cylinderGeometry args={[0.052, 0.052, 0.012, 14]} /><meshStandardMaterial color="#3B1D0A" roughness={0.22} /></mesh>
+        </group>
+      );
+    case 'broom':
+      return (
+        <group position={[0, -0.30, 0.12]} rotation={[0.45, 0, 0]}>
+          <mesh position={[0, -0.10, 0]} castShadow><cylinderGeometry args={[0.02, 0.02, 0.92, 8]} /><meshStandardMaterial color="#92400E" roughness={0.78} /></mesh>
+          <mesh position={[0, -0.58, 0]} castShadow><cylinderGeometry args={[0.06, 0.14, 0.24, 12]} /><meshStandardMaterial color="#D97706" roughness={0.9} /></mesh>
+          <mesh position={[0, -0.46, 0]}><cylinderGeometry args={[0.058, 0.062, 0.04, 12]} /><meshStandardMaterial color="#B91C1C" roughness={0.65} /></mesh>
+        </group>
+      );
+    case 'gavel':
+      return (
+        <group position={[0, -0.32, 0.13]} rotation={[1.22, 0, 0]}>
+          <mesh castShadow><cylinderGeometry args={[0.018, 0.02, 0.40, 8]} /><meshStandardMaterial color="#78350F" roughness={0.68} /></mesh>
+          <mesh position={[0, -0.18, 0]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.055, 0.055, 0.19, 12]} /><meshStandardMaterial color="#451A03" roughness={0.55} /></mesh>
+          <mesh position={[0.095, -0.18, 0]} rotation={[0, 0, Math.PI / 2]}><torusGeometry args={[0.054, 0.008, 6, 14]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.22} /></mesh>
+        </group>
+      );
+    case 'stethoscope':
+      return (
+        <group position={[0, -0.30, 0.10]}>
+          <mesh rotation={[0.4, 0, 0]}><torusGeometry args={[0.095, 0.014, 8, 18, Math.PI * 1.4]} /><meshStandardMaterial color="#0F172A" roughness={0.45} /></mesh>
+          <mesh position={[0, -0.10, 0.04]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.045, 0.045, 0.024, 14]} /><meshStandardMaterial color="#CBD5E1" metalness={0.9} roughness={0.18} /></mesh>
+        </group>
+      );
+    case 'tray':
+      return (
+        <group position={[0, -0.26, 0.20]}>
+          <mesh castShadow><cylinderGeometry args={[0.20, 0.18, 0.022, 20]} /><meshStandardMaterial color="#CBD5E1" metalness={0.88} roughness={0.18} /></mesh>
+          <mesh position={[0.04, 0.065, -0.02]} castShadow><cylinderGeometry args={[0.045, 0.036, 0.11, 12]} /><meshStandardMaterial color="#E0F2FE" transparent opacity={0.62} roughness={0.1} /></mesh>
+        </group>
+      );
+    case 'newspaper':
+      return (
+        <group position={[0, -0.32, 0.14]} rotation={[0.38, 0, -0.12 * mx]}>
+          <mesh castShadow><boxGeometry args={[0.28, 0.34, 0.024]} /><meshStandardMaterial color="#F5F0E1" roughness={0.85} /></mesh>
+          <mesh position={[0, 0.11, 0.014]}><boxGeometry args={[0.22, 0.042, 0.008]} /><meshStandardMaterial color="#1E293B" /></mesh>
+          <mesh position={[-0.05, 0.0, 0.014]}><boxGeometry args={[0.10, 0.12, 0.008]} /><meshStandardMaterial color="#64748B" /></mesh>
+          <mesh position={[0.06, 0.02, 0.014]}><boxGeometry args={[0.08, 0.018, 0.008]} /><meshStandardMaterial color="#334155" /></mesh>
+          <mesh position={[0.06, -0.03, 0.014]}><boxGeometry args={[0.08, 0.018, 0.008]} /><meshStandardMaterial color="#334155" /></mesh>
+        </group>
+      );
+    case 'briefcase':
+      return (
+        <group position={[0, -0.40, 0.04]} rotation={[0, Math.PI / 2, 0]}>
+          <mesh castShadow><boxGeometry args={[0.38, 0.28, 0.11]} /><meshStandardMaterial color="#1E293B" roughness={0.35} /></mesh>
+          <mesh position={[0, 0.16, 0]}><torusGeometry args={[0.07, 0.016, 6, 14, Math.PI]} /><meshStandardMaterial color="#CBD5E1" metalness={0.8} roughness={0.2} /></mesh>
+        </group>
+      );
+    case 'paper':
+      return (
+        <mesh position={[0, -0.32, 0.12]} rotation={[0.35, 0, 0]} castShadow>
+          <boxGeometry args={[0.24, 0.30, 0.02]} /><meshStandardMaterial color="#FFFBEB" roughness={0.7} />
+        </mesh>
+      );
+    case 'book':
+      return (
+        <group position={[0, -0.32, 0.14]} rotation={[0.45, 0, 0]}>
+          <mesh castShadow><boxGeometry args={[0.24, 0.30, 0.06]} /><meshStandardMaterial color="#1E3A8A" roughness={0.62} /></mesh>
+          <mesh position={[0, 0, 0.025]}><boxGeometry args={[0.21, 0.27, 0.03]} /><meshStandardMaterial color="#FFFBEB" roughness={0.8} /></mesh>
+        </group>
+      );
+    case 'pen':
+      return (
+        <mesh position={[0, -0.30, 0.10]} rotation={[1.2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.012, 0.008, 0.22, 8]} /><meshStandardMaterial color="#0F172A" metalness={0.55} roughness={0.25} />
+        </mesh>
+      );
+    case 'ladle':
+    case 'spoon':
+      return (
+        <group position={[0, -0.32, 0.16]} rotation={[isPouring ? 1.85 : 1.45, 0, 0]}>
+          <mesh castShadow><cylinderGeometry args={[0.018, 0.018, key === 'spoon' ? 0.36 : 0.48, 8]} /><meshStandardMaterial color="#92400E" roughness={0.72} /></mesh>
+          <mesh position={[0, key === 'spoon' ? -0.18 : -0.26, 0.02]} castShadow><sphereGeometry args={[key === 'spoon' ? 0.048 : 0.068, 12, 10]} /><meshStandardMaterial color="#78350F" roughness={0.68} /></mesh>
+          <mesh position={[0, key === 'spoon' ? -0.16 : -0.24, 0.045]} scale={[0.92, 0.55, 0.92]}>
+            <sphereGeometry args={[key === 'spoon' ? 0.044 : 0.062, 10, 8]} />
+            <meshStandardMaterial color="#FFFDF7" emissive="#FEFCE8" emissiveIntensity={0.22} roughness={0.18} />
+          </mesh>
+        </group>
+      );
+    case 'yogurt_bowl':
+    case 'bowl':
+      return (
+        <group position={[0.04 * -mx, -0.30, 0.14]} rotation={[1.82, 0, 0]}>
+          <mesh castShadow receiveShadow>
+            <cylinderGeometry args={[0.165, 0.115, 0.135, 18]} />
+            <StyleSurfaceMaterial styleSpec={styleSpec} color="#B45309" roughness={0.68} metalness={0.04} />
+          </mesh>
+          <mesh position={[0, 0.068, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.162, 0.018, 8, 22]} />
+            <StyleSurfaceMaterial styleSpec={styleSpec} color="#92400E" roughness={0.62} metalness={0.04} />
+          </mesh>
+          <mesh position={[0, 0.064, 0]} scale={[1, 0.34, 1]}>
+            <sphereGeometry args={[0.148, 18, 12]} />
+            <meshStandardMaterial color="#FFFDF7" roughness={0.18} />
+          </mesh>
+        </group>
+      );
+    case 'cup':
+      return (
+        <mesh position={[0, -0.30, 0.08]} castShadow>
+          <cylinderGeometry args={[0.065, 0.055, 0.13, 12]} /><meshStandardMaterial color="#F8FAFC" roughness={0.35} />
+        </mesh>
+      );
+    case 'bottle':
+      return (
+        <group position={[0, -0.30, 0.09]}>
+          <mesh castShadow><cylinderGeometry args={[0.045, 0.05, 0.18, 12]} /><meshStandardMaterial color="#0EA5E9" transparent opacity={0.78} roughness={0.12} /></mesh>
+          <mesh position={[0, 0.11, 0]}><cylinderGeometry args={[0.02, 0.036, 0.07, 10]} /><meshStandardMaterial color="#0284C7" roughness={0.16} /></mesh>
+        </group>
+      );
+    case 'key':
+      return (
+        <group position={[0, -0.30, 0.10]} rotation={[0.4, 0, 0]}>
+          <mesh><torusGeometry args={[0.04, 0.01, 6, 14]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.2} /></mesh>
+          <mesh position={[0, -0.09, 0]}><boxGeometry args={[0.018, 0.12, 0.012]} /><meshStandardMaterial color="#FACC15" metalness={0.9} roughness={0.2} /></mesh>
+        </group>
+      );
+    case 'flower':
+      return (
+        <group position={[0, -0.28, 0.10]}>
+          <mesh position={[0, -0.08, 0]}><cylinderGeometry args={[0.01, 0.01, 0.24, 6]} /><meshStandardMaterial color="#16A34A" roughness={0.75} /></mesh>
+          <mesh position={[0, 0.05, 0]}><sphereGeometry args={[0.055, 10, 10]} /><meshStandardMaterial color="#F43F5E" roughness={0.5} /></mesh>
+        </group>
+      );
+    case 'apple':
+      return (
+        <mesh position={[0, -0.30, 0.09]} castShadow>
+          <sphereGeometry args={[0.068, 12, 12]} /><meshStandardMaterial color="#DC2626" roughness={0.32} />
+        </mesh>
+      );
+    case 'ring_box':
+      return (
+        <mesh position={[0, -0.30, 0.12]} castShadow>
+          <boxGeometry args={[0.11, 0.08, 0.11]} /><meshStandardMaterial color="#9F1239" roughness={0.55} />
+        </mesh>
+      );
+    case 'megaphone':
+      return (
+        <group position={[0, -0.30, 0.18]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh castShadow><coneGeometry args={[0.12, 0.28, 14]} /><meshStandardMaterial color="#EF4444" roughness={0.38} /></mesh>
+        </group>
+      );
+    case 'lantern':
+      return (
+        <group position={[0, -0.36, 0.06]}>
+          <mesh castShadow><cylinderGeometry args={[0.07, 0.07, 0.16, 10]} /><meshStandardMaterial color="#FACC15" emissive="#F59E0B" emissiveIntensity={1.6} /></mesh>
+          <pointLight color="#FDE047" intensity={1.2} distance={3.2} />
+        </group>
+      );
+    case 'bag':
+      return (
+        <mesh position={[0, -0.38, 0.02]} castShadow>
+          <boxGeometry args={[0.24, 0.30, 0.16]} /><meshStandardMaterial color="#D97706" roughness={0.8} />
+        </mesh>
+      );
+    case 'hammer':
+      return (
+        <group position={[0, -0.32, 0.14]} rotation={[1.25, 0, 0]}>
+          <mesh castShadow><cylinderGeometry args={[0.024, 0.026, 0.48, 8]} /><meshStandardMaterial color="#78350F" roughness={0.8} /></mesh>
+          <mesh position={[0, -0.22, 0]} castShadow><boxGeometry args={[0.18, 0.11, 0.12]} /><meshStandardMaterial color="#334155" metalness={0.82} roughness={0.32} /></mesh>
+        </group>
+      );
+    case 'trowel':
+      return (
+        <group position={[0, -0.30, 0.14]} rotation={[1.15, 0, 0]}>
+          <mesh castShadow><cylinderGeometry args={[0.018, 0.02, 0.24, 8]} /><meshStandardMaterial color="#92400E" roughness={0.75} /></mesh>
+          <mesh position={[0, -0.20, 0]} rotation={[0, 0, Math.PI]} castShadow><coneGeometry args={[0.065, 0.20, 4]} /><meshStandardMaterial color="#CBD5E1" metalness={0.8} roughness={0.25} /></mesh>
+        </group>
+      );
+    case 'sword':
+      return (
+        <group position={[0, -0.30, 0.16]} rotation={[1.2, 0, 0]}>
+          <mesh castShadow><cylinderGeometry args={[0.022, 0.022, 0.22, 8]} /><meshStandardMaterial color="#78350F" roughness={0.8} /></mesh>
+          <mesh position={[0, -0.10, 0]} castShadow><boxGeometry args={[0.24, 0.04, 0.05]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.22} /></mesh>
+          <mesh position={[0, -0.44, 0]} castShadow><boxGeometry args={[0.06, 0.64, 0.022]} /><meshStandardMaterial color="#E2E8F0" metalness={0.92} roughness={0.16} /></mesh>
+        </group>
+      );
+    case 'shield':
+      return (
+        <group position={[0.08 * mx, -0.22, 0.12]} rotation={[0, Math.PI / 2, 0]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.28, 0.28, 0.05, 18]} /><meshStandardMaterial color="#92400E" roughness={0.78} /></mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.275, 0.025, 8, 22]} /><meshStandardMaterial color="#94A3B8" metalness={0.82} roughness={0.25} /></mesh>
+          <mesh position={[0, 0, 0.035]}><sphereGeometry args={[0.075, 12, 10]} /><meshStandardMaterial color="#CBD5E1" metalness={0.88} roughness={0.2} /></mesh>
+        </group>
+      );
+    default:
+      return null;
+  }
+};
+
+function computeSingleArmOverride(armPose, side, t) {
+  const p = String(armPose || '').trim().toLowerCase();
+  if (!p) return null;
+  switch (p) {
+    case 'hold_bowl_front':
+      return [-0.95, side * -0.30, -0.92];
+    case 'scoop_and_pour': {
+      const cyc = (t * 0.85) % 1;
+      if (cyc < 0.35) return [-1.02, side * -0.40, -1.02];
+      if (cyc < 0.70) return [-1.36, side * 0.08, -0.42];
+      return [-1.18, side * 0.10, -0.24];
+    }
+    case 'stir_circle':
+      return [-1.06 + Math.sin(t * 6.0) * 0.14, side * -0.18 + Math.cos(t * 6.0) * 0.14, -0.60];
+    case 'arm_on_neighbor_outward':
+    case 'arm_on_shoulder':
+    case 'arm_on_neighbor_left':
+    case 'arm_on_neighbor_right':
+      return [-0.26, side * 1.24, -0.34];
+    case 'point_target':
+      return [-1.42 + Math.sin(t * 4) * 0.05, side * -0.16, -0.20];
+    case 'hand_over':
+      return [-1.25, side * -0.14, -0.28];
+    case 'raise_high':
+      return [-2.42 + Math.sin(t * 5) * 0.08, side * 0.25, -0.22];
+    case 'rest_on_hip':
+      return [-0.22, side * 0.58, -1.18];
+    case 'cover_mouth':
+      return [-1.52, side * -0.34, -1.52];
+    case 'facepalm':
+      return [-2.05, side * -0.26, -1.62];
+    case 'drink_sip':
+      return [-1.48 + Math.sin(t * 2.5) * 0.08, side * -0.22, -1.32];
+    case 'slam_down':
+      return [-1.35 + Math.abs(Math.sin(t * 6)) * 0.65, side * 0.14, -0.45];
+    case 'wave':
+      return [-2.25, side * (0.48 + Math.sin(t * 8) * 0.22), -0.42];
+    case 'write_note':
+      return [-1.08 + Math.sin(t * 9) * 0.08, side * -0.26, -1.02];
+    case 'pat_back':
+      return [-0.36 + Math.sin(t * 7) * 0.12, side * 1.12, -0.48];
+    case 'relaxed_down':
+      return [0.06, side * 0.14, -0.18];
+    default:
+      return null;
+  }
+}
+
 /**
  * 3D Stilize Semi-Realistik Karakter Rig'i — 6 görsel tarz (roblox_toy, pixar_oval,
  * clay_stopmotion, toon_comic, ceramic_diorama, sculpted_noir) + ortak evrensel animasyon motoru.
@@ -159,6 +420,7 @@ export const StylizedCharacter3D = ({
   rotation = null,
   toRotationY = null,
   headTurnY = 0,
+  headTiltX: extHeadTiltX = 0,
   scale = 1,
   frame = 0,
   fps = 30,
@@ -168,6 +430,10 @@ export const StylizedCharacter3D = ({
   talking = false,
   walk = false,
   heldItem = 'none',
+  leftHandItem = 'none',
+  rightHandItem = null,
+  leftArmPose = '',
+  rightArmPose = '',
   ageRole = null,
   phoneText = '',
   phoneBadge = '',
@@ -327,6 +593,13 @@ export const StylizedCharacter3D = ({
   const rawEffExpr = (activeBeat && activeBeat.expression) ? String(activeBeat.expression) : expression;
   const effExpression = EXPRESSION_ALIASES[String(rawEffExpr || '').toLowerCase()] || rawEffExpr;
   const effHeldProp = (activeBeat && activeBeat.heldItem != null) ? String(activeBeat.heldItem) : heldItem;
+  const effLeftHeld = (activeBeat && activeBeat.leftHandItem != null) ? String(activeBeat.leftHandItem) : (leftHandItem || 'none');
+  const effRightHeld = (activeBeat && activeBeat.rightHandItem != null)
+    ? String(activeBeat.rightHandItem)
+    : (rightHandItem != null ? String(rightHandItem) : effHeldProp);
+  const effLeftArmPose = (activeBeat && activeBeat.leftArmPose != null) ? String(activeBeat.leftArmPose) : (leftArmPose || '');
+  const effRightArmPose = (activeBeat && activeBeat.rightArmPose != null) ? String(activeBeat.rightArmPose) : (rightArmPose || '');
+  const effTalking = (activeBeat && typeof activeBeat.talking === 'boolean') ? activeBeat.talking : talking;
   const effPhoneText = (activeBeat && activeBeat.phoneText != null && activeBeat.phoneText !== '') ? String(activeBeat.phoneText) : phoneText;
   const effPhoneTheme = (activeBeat && activeBeat.phoneTheme) ? String(activeBeat.phoneTheme) : phoneTheme;
   const effRotYRaw = (activeBeat && activeBeat.rotationY != null && Number.isFinite(Number(activeBeat.rotationY))) ? Number(activeBeat.rotationY) : effRotY;
@@ -335,6 +608,7 @@ export const StylizedCharacter3D = ({
   const effHeadTurnRaw = (activeBeat && activeBeat.headTurnY != null && Number.isFinite(Number(activeBeat.headTurnY))) ? Number(activeBeat.headTurnY) : headTurnY;
   const prevHeadTurnRaw = (prevBeat && prevBeat.headTurnY != null && Number.isFinite(Number(prevBeat.headTurnY))) ? Number(prevBeat.headTurnY) : headTurnY;
   const finalHeadTurnY = activeBeat && prevBeat ? (prevHeadTurnRaw + (effHeadTurnRaw - prevHeadTurnRaw) * beatBlend) : effHeadTurnRaw;
+  const finalExtHeadTiltX = (activeBeat && activeBeat.headTiltX != null && Number.isFinite(Number(activeBeat.headTiltX))) ? Number(activeBeat.headTiltX) : (Number(extHeadTiltX) || 0);
   const effLook = (activeBeat && Array.isArray(activeBeat.lookOffset) && activeBeat.lookOffset.length >= 2) ? activeBeat.lookOffset : [lookX, lookY];
 
   // Deterministik göz kırpma
@@ -343,7 +617,7 @@ export const StylizedCharacter3D = ({
   const eyeScaleY = isBlinking ? 0.08 : (effExpression === 'shocked' ? 1.15 : 1.0);
 
   // Konuşma çene/ağız animasyonu (sessiz anlatımda ağız kapalı / ifadeli)
-  const talkOpen = talking ? (0.28 + Math.abs(Math.sin(t * 15)) * 0.62) : 0;
+  const talkOpen = effTalking ? (0.28 + Math.abs(Math.sin(t * 15)) * 0.62) : 0;
 
   // Yürüme döngüsü
   const isWalking = Boolean(walk) || isMovingNow;
@@ -604,10 +878,12 @@ export const StylizedCharacter3D = ({
   const curPA = computePoseAngles(effPose);
   const prvPA = (activeBeat && prevPose !== effPose && beatBlend < 0.999) ? computePoseAngles(prevPose) : curPA;
   const blendV = (a, b) => lerpVal(a, b, beatBlend);
-  const lArmRot = [blendV(prvPA.la[0], curPA.la[0]), blendV(prvPA.la[1], curPA.la[1]), blendV(prvPA.la[2], curPA.la[2])];
-  const rArmRot = [blendV(prvPA.ra[0], curPA.ra[0]), blendV(prvPA.ra[1], curPA.ra[1]), blendV(prvPA.ra[2], curPA.ra[2])];
+  const lArmOv = computeSingleArmOverride(effLeftArmPose, -1, t);
+  const rArmOv = computeSingleArmOverride(effRightArmPose, 1, t);
+  const lArmRot = lArmOv || [blendV(prvPA.la[0], curPA.la[0]), blendV(prvPA.la[1], curPA.la[1]), blendV(prvPA.la[2], curPA.la[2])];
+  const rArmRot = rArmOv || [blendV(prvPA.ra[0], curPA.ra[0]), blendV(prvPA.ra[1], curPA.ra[1]), blendV(prvPA.ra[2], curPA.ra[2])];
   const bodyTiltX = blendV(prvPA.bt, curPA.bt);
-  const headTiltX = blendV(prvPA.ht, curPA.ht);
+  const headTiltX = blendV(prvPA.ht, curPA.ht) + finalExtHeadTiltX;
   const lLegRotX = blendV(prvPA.ll, curPA.ll);
   const rLegRotX = blendV(prvPA.rl, curPA.rl);
   const lKneeRotX = blendV(prvPA.lk, curPA.lk);
@@ -1100,6 +1376,7 @@ export const StylizedCharacter3D = ({
                 <sphereGeometry args={[0.068, 12, 12]} />
                 <StyleSurfaceMaterial styleSpec={styleSpec} color={skinColor} roughness={effSkinRough} metalness={isRobot ? 0.55 : effMetalness * 0.4} />
               </mesh>
+              <HeldItem3D item={effLeftHeld} handSide="left" effPose={effPose} armPose={effLeftArmPose} styleSpec={styleSpec} />
             </group>
           </group>
 
@@ -1122,154 +1399,8 @@ export const StylizedCharacter3D = ({
                 <sphereGeometry args={[0.068, 12, 12]} />
                 <StyleSurfaceMaterial styleSpec={styleSpec} color={skinColor} roughness={effSkinRough} metalness={isRobot ? 0.55 : effMetalness * 0.4} />
               </mesh>
-              {/* ELDE TAŞINAN ÖYKÜ EŞYALARI */}
-              {effectiveHeld === 'tea_glass' ? (
-                /* İnce Belli Türk Çay Bardağı + Tabak + Çay Kaşığı (sip_tea'de bile dik durur!) */
-                <group position={[0, -0.32, 0.09]} rotation={effPose === 'sip_tea' ? [Math.PI, 0, 0] : [0, 0, 0]}>
-                  <mesh position={[0, -0.055, 0]} castShadow>
-                    <cylinderGeometry args={[0.085, 0.055, 0.022, 16]} />
-                    <meshStandardMaterial color="#F8FAFC" roughness={0.22} />
-                  </mesh>
-                  <mesh position={[0, -0.015, 0]} castShadow>
-                    <cylinderGeometry args={[0.036, 0.044, 0.065, 14]} />
-                    <meshStandardMaterial color="#991B1B" emissive="#B91C1C" emissiveIntensity={0.28} roughness={0.18} />
-                  </mesh>
-                  <mesh position={[0, 0.036, 0]} castShadow>
-                    <cylinderGeometry args={[0.048, 0.036, 0.052, 14]} />
-                    <meshStandardMaterial color="#E0F2FE" transparent opacity={0.48} roughness={0.08} metalness={0.2} />
-                  </mesh>
-                  <mesh position={[0, 0.016, 0]}>
-                    <cylinderGeometry args={[0.042, 0.035, 0.025, 14]} />
-                    <meshStandardMaterial color="#DC2626" transparent opacity={0.78} roughness={0.12} />
-                  </mesh>
-                  <mesh position={[0.055, -0.035, 0.025]} rotation={[0.2, 0, -0.35]}>
-                    <boxGeometry args={[0.01, 0.075, 0.008]} />
-                    <meshStandardMaterial color="#CBD5E1" metalness={0.9} roughness={0.18} />
-                  </mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'mug' ? (
-                <group position={[0, -0.31, 0.09]}>
-                  <mesh castShadow><cylinderGeometry args={[0.062, 0.056, 0.12, 14]} /><meshStandardMaterial color="#F8FAFC" roughness={0.28} /></mesh>
-                  <mesh position={[0.064, 0, 0]} rotation={[0, 0, Math.PI / 2]}><torusGeometry args={[0.034, 0.011, 8, 14, Math.PI]} /><meshStandardMaterial color="#F8FAFC" roughness={0.28} /></mesh>
-                  <mesh position={[0, 0.056, 0]}><cylinderGeometry args={[0.052, 0.052, 0.012, 14]} /><meshStandardMaterial color="#3B1D0A" roughness={0.22} /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'broom' ? (
-                <group position={[0, -0.30, 0.12]} rotation={[0.45, 0, 0]}>
-                  <mesh position={[0, -0.10, 0]} castShadow><cylinderGeometry args={[0.02, 0.02, 0.92, 8]} /><meshStandardMaterial color="#92400E" roughness={0.78} /></mesh>
-                  <mesh position={[0, -0.58, 0]} castShadow><cylinderGeometry args={[0.06, 0.14, 0.24, 12]} /><meshStandardMaterial color="#D97706" roughness={0.9} /></mesh>
-                  <mesh position={[0, -0.46, 0]}><cylinderGeometry args={[0.058, 0.062, 0.04, 12]} /><meshStandardMaterial color="#B91C1C" roughness={0.65} /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'gavel' ? (
-                <group position={[0, -0.32, 0.13]} rotation={[1.22, 0, 0]}>
-                  <mesh castShadow><cylinderGeometry args={[0.018, 0.02, 0.40, 8]} /><meshStandardMaterial color="#78350F" roughness={0.68} /></mesh>
-                  <mesh position={[0, -0.18, 0]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.055, 0.055, 0.19, 12]} /><meshStandardMaterial color="#451A03" roughness={0.55} /></mesh>
-                  <mesh position={[0.095, -0.18, 0]} rotation={[0, 0, Math.PI / 2]}><torusGeometry args={[0.054, 0.008, 6, 14]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.22} /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'stethoscope' ? (
-                <group position={[0, -0.30, 0.10]}>
-                  <mesh rotation={[0.4, 0, 0]}><torusGeometry args={[0.095, 0.014, 8, 18, Math.PI * 1.4]} /><meshStandardMaterial color="#0F172A" roughness={0.45} /></mesh>
-                  <mesh position={[0, -0.10, 0.04]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.045, 0.045, 0.024, 14]} /><meshStandardMaterial color="#CBD5E1" metalness={0.9} roughness={0.18} /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'tray' ? (
-                <group position={[0, -0.26, 0.20]}>
-                  <mesh castShadow><cylinderGeometry args={[0.20, 0.18, 0.022, 20]} /><meshStandardMaterial color="#CBD5E1" metalness={0.88} roughness={0.18} /></mesh>
-                  <mesh position={[0.04, 0.065, -0.02]} castShadow><cylinderGeometry args={[0.045, 0.036, 0.11, 12]} /><meshStandardMaterial color="#E0F2FE" transparent opacity={0.62} roughness={0.1} /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'newspaper' ? (
-                <group position={[0, -0.32, 0.14]} rotation={[0.38, 0, -0.12]}>
-                  <mesh castShadow><boxGeometry args={[0.28, 0.34, 0.024]} /><meshStandardMaterial color="#F5F0E1" roughness={0.85} /></mesh>
-                  <mesh position={[0, 0.11, 0.014]}><boxGeometry args={[0.22, 0.042, 0.008]} /><meshStandardMaterial color="#1E293B" /></mesh>
-                  <mesh position={[-0.05, 0.0, 0.014]}><boxGeometry args={[0.10, 0.12, 0.008]} /><meshStandardMaterial color="#64748B" /></mesh>
-                  <mesh position={[0.06, 0.02, 0.014]}><boxGeometry args={[0.08, 0.018, 0.008]} /><meshStandardMaterial color="#334155" /></mesh>
-                  <mesh position={[0.06, -0.03, 0.014]}><boxGeometry args={[0.08, 0.018, 0.008]} /><meshStandardMaterial color="#334155" /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'briefcase' ? (
-                <group position={[0, -0.40, 0.04]} rotation={[0, Math.PI / 2, 0]}>
-                  <mesh castShadow><boxGeometry args={[0.38, 0.28, 0.11]} /><meshStandardMaterial color="#1E293B" roughness={0.35} /></mesh>
-                  <mesh position={[0, 0.16, 0]}><torusGeometry args={[0.07, 0.016, 6, 14, Math.PI]} /><meshStandardMaterial color="#CBD5E1" metalness={0.8} roughness={0.2} /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'paper' ? (
-                <mesh position={[0, -0.32, 0.12]} rotation={[0.35, 0, 0]} castShadow>
-                  <boxGeometry args={[0.24, 0.30, 0.02]} /><meshStandardMaterial color="#FFFBEB" roughness={0.7} />
-                </mesh>
-              ) : null}
-              {effectiveHeld === 'ladle' ? (
-                <group position={[0, -0.34, 0.18]} rotation={[1.1, 0, 0]}>
-                  <mesh castShadow><cylinderGeometry args={[0.018, 0.018, 0.48, 8]} /><meshStandardMaterial color="#92400E" roughness={0.75} /></mesh>
-                  <mesh position={[0, -0.26, 0.02]} castShadow><sphereGeometry args={[0.065, 10, 10]} /><meshStandardMaterial color="#78350F" roughness={0.7} /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'yogurt_bowl' || effectiveHeld === 'bowl' ? (
-                <group position={[0, -0.32, 0.14]}>
-                  {/* Terracotta clay yogurt bowl held cleanly in hand */}
-                  <mesh castShadow receiveShadow>
-                    <cylinderGeometry args={[0.135, 0.095, 0.11, 16]} />
-                    <StyleSurfaceMaterial styleSpec={styleSpec} color="#B45309" roughness={0.68} metalness={0.04} />
-                  </mesh>
-                  <mesh position={[0, 0.055, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                    <torusGeometry args={[0.132, 0.015, 8, 20]} />
-                    <StyleSurfaceMaterial styleSpec={styleSpec} color="#92400E" roughness={0.62} metalness={0.04} />
-                  </mesh>
-                  <mesh position={[0, 0.048, 0]}>
-                    <cylinderGeometry args={[0.12, 0.115, 0.02, 16]} />
-                    <meshStandardMaterial color="#FEFCE8" roughness={0.22} />
-                  </mesh>
-                  <mesh position={[0.045, 0.095, 0.01]} rotation={[0, 0, -0.45]} castShadow>
-                    <cylinderGeometry args={[0.011, 0.011, 0.18, 8]} />
-                    <meshStandardMaterial color="#78350F" roughness={0.65} />
-                  </mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'cup' ? (
-                <mesh position={[0, -0.30, 0.08]} castShadow>
-                  <cylinderGeometry args={[0.065, 0.055, 0.13, 12]} /><meshStandardMaterial color="#F8FAFC" roughness={0.35} />
-                </mesh>
-              ) : null}
-              {effectiveHeld === 'lantern' ? (
-                <group position={[0, -0.36, 0.06]}>
-                  <mesh castShadow><cylinderGeometry args={[0.07, 0.07, 0.16, 10]} /><meshStandardMaterial color="#FACC15" emissive="#F59E0B" emissiveIntensity={1.6} /></mesh>
-                  <pointLight color="#FDE047" intensity={1.2} distance={3.2} />
-                </group>
-              ) : null}
-              {effectiveHeld === 'bag' ? (
-                <mesh position={[0, -0.38, 0.02]} castShadow>
-                  <boxGeometry args={[0.24, 0.30, 0.16]} /><meshStandardMaterial color="#D97706" roughness={0.8} />
-                </mesh>
-              ) : null}
-              {effectiveHeld === 'hammer' ? (
-                <group position={[0, -0.32, 0.14]} rotation={[1.25, 0, 0]}>
-                  <mesh castShadow><cylinderGeometry args={[0.024, 0.026, 0.48, 8]} /><meshStandardMaterial color="#78350F" roughness={0.8} /></mesh>
-                  <mesh position={[0, -0.22, 0]} castShadow><boxGeometry args={[0.18, 0.11, 0.12]} /><meshStandardMaterial color="#334155" metalness={0.82} roughness={0.32} /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'trowel' ? (
-                <group position={[0, -0.30, 0.14]} rotation={[1.15, 0, 0]}>
-                  <mesh castShadow><cylinderGeometry args={[0.018, 0.02, 0.24, 8]} /><meshStandardMaterial color="#92400E" roughness={0.75} /></mesh>
-                  <mesh position={[0, -0.20, 0]} rotation={[0, 0, Math.PI]} castShadow><coneGeometry args={[0.065, 0.20, 4]} /><meshStandardMaterial color="#CBD5E1" metalness={0.8} roughness={0.25} /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'sword' ? (
-                <group position={[0, -0.30, 0.16]} rotation={[1.2, 0, 0]}>
-                  <mesh castShadow><cylinderGeometry args={[0.022, 0.022, 0.22, 8]} /><meshStandardMaterial color="#78350F" roughness={0.8} /></mesh>
-                  <mesh position={[0, -0.10, 0]} castShadow><boxGeometry args={[0.24, 0.04, 0.05]} /><meshStandardMaterial color="#FACC15" metalness={0.85} roughness={0.22} /></mesh>
-                  <mesh position={[0, -0.44, 0]} castShadow><boxGeometry args={[0.06, 0.64, 0.022]} /><meshStandardMaterial color="#E2E8F0" metalness={0.92} roughness={0.16} /></mesh>
-                </group>
-              ) : null}
-              {effectiveHeld === 'shield' ? (
-                <group position={[0.08, -0.22, 0.12]} rotation={[0, Math.PI / 2, 0]}>
-                  <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.28, 0.28, 0.05, 18]} /><meshStandardMaterial color="#92400E" roughness={0.78} /></mesh>
-                  <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.275, 0.025, 8, 22]} /><meshStandardMaterial color="#94A3B8" metalness={0.82} roughness={0.25} /></mesh>
-                  <mesh position={[0, 0, 0.035]}><sphereGeometry args={[0.075, 12, 10]} /><meshStandardMaterial color="#CBD5E1" metalness={0.88} roughness={0.2} /></mesh>
-                </group>
-              ) : null}
+              {/* ELDE TAŞINAN ÖYKÜ EŞYALARI (Sağ El) */}
+              <HeldItem3D item={rightHandItem != null || (activeBeat && activeBeat.rightHandItem != null) ? effRightHeld : effectiveHeld} handSide="right" effPose={effPose} armPose={effRightArmPose} styleSpec={styleSpec} />
             </group>
           </group>
 
@@ -1632,7 +1763,7 @@ export const StylizedCharacter3D = ({
                   <meshStandardMaterial color="#7C2D12" roughness={0.45} />
                 </mesh>
               </group>
-            ) : talking ? (
+            ) : effTalking ? (
               <group position={[0, -0.145, 0.236]} scale={[1, talkOpen, 1]}>
                 <mesh>
                   <boxGeometry args={[0.105, 0.062, 0.025]} />
