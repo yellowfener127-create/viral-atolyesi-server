@@ -100,6 +100,11 @@ const DAILY_MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${model}` -> times
 const DAILY_KEY_COOLDOWN_UNTIL = new Map();   // `${provider}:${key}` -> timestamp (free-models-per-day)
 const PROVIDER_RR_CURSOR = new Map();         // provider -> next start index
 const RUNTIME_KEY_POOLS = new Map();  // provider -> string[]
+let LOCAL_UNREACHABLE_UNTIL = 0;
+
+function isLocalCurrentlyReachable(localLlm) {
+  return isLocalProviderActive(localLlm) && LOCAL_UNREACHABLE_UNTIL <= Date.now();
+}
 
 function getDocKeysSafe() {
   try {
@@ -119,6 +124,7 @@ function resetRouterCaches() {
   DAILY_KEY_COOLDOWN_UNTIL.clear();
   PROVIDER_RR_CURSOR.clear();
   RUNTIME_KEY_POOLS.clear();
+  LOCAL_UNREACHABLE_UNTIL = 0;
 }
 
 function rotateHealthyKeysRoundRobin(provider, keys) {
@@ -1199,7 +1205,7 @@ async function callAiProvider({
       if (!spec) continue;
 
       if (pid === 'local') {
-        if (!isLocalProviderActive(localLlm)) continue;
+        if (!isLocalCurrentlyReachable(localLlm)) continue;
         const cfg = resolveLocalConfig(localLlm);
         const localModel = needVision
           ? (cfg.visionModel || cfg.textModel)
@@ -1239,6 +1245,13 @@ async function callAiProvider({
           } catch (err) {
             const causeTxt = err && err.cause ? ` (${err.cause.code || err.cause.message || ''})` : '';
             const rawErr = `${String((err && err.message) || err)}${causeTxt}`;
+            const isPortClosed = /ECONNREFUSED|AggregateError/i.test(rawErr) || (err && err.name === 'AggregateError');
+            if (isPortClosed) {
+              LOCAL_UNREACHABLE_UNTIL = Date.now() + 60 * 1000;
+              console.warn('[ai-router] Yerel AI sunucusu kapalı (port erişilemedi) -> 60s boyunca bulut sağlayıcılar kullanılacak.');
+              errors.push(`local/${localModel}: Yerel AI sunucusu kapalı`);
+              break;
+            }
             const isTransientNet = /fetch failed|ECONNRESET|EPIPE|socket hang up|UND_ERR_SOCKET/i.test(rawErr);
             if (isTransientNet && lTry < maxLocalTries - 1) {
               console.warn(`[ai-router] local/${localModel} geçici bağlantı hatası (${rawErr.slice(0, 120)}) -> 1.5s sonra tekrar deneniyor...`);
@@ -1257,7 +1270,7 @@ async function callAiProvider({
       const hasOtherConfiguredProvider = order.some((otherPid) => {
         const op = String(otherPid || '').trim().toLowerCase();
         if (!op || op === pid) return false;
-        if (op === 'local') return isLocalProviderActive(localLlm);
+        if (op === 'local') return isLocalCurrentlyReachable(localLlm);
         return resolveOrderedKeys(op).length > 0;
       });
       const nowTs = Date.now();
@@ -1430,12 +1443,26 @@ async function callAiProvider({
         continue;
       }
     }
-    if (pass === 0 && shortestPerMinuteWaitMs > 0) {
+    if (pass === 0) {
+      let waitCandidateMs = shortestPerMinuteWaitMs;
+      if (!waitCandidateMs && order.includes('groq') && fetchImpl === fetch) {
+        const nowCheck = Date.now();
+        let earliestExpiry = Infinity;
+        for (const [ck, until] of KEY_COOLDOWN_UNTIL.entries()) {
+          if (ck.startsWith('groq:') && until > nowCheck && until < earliestExpiry) earliestExpiry = until;
+        }
+        for (const [cm, until] of MODEL_COOLDOWN_UNTIL.entries()) {
+          if (cm.startsWith('groq:') && !cm.includes(':dead') && until > nowCheck && until < earliestExpiry) earliestExpiry = until;
+        }
+        if (Number.isFinite(earliestExpiry)) {
+          const diffMs = earliestExpiry - nowCheck + 500;
+          if (diffMs > 0 && diffMs <= 48000) waitCandidateMs = diffMs;
+        }
+      }
       // Only wait in real production (skip long wait if caller injected a mock fetchImpl in unit tests)
-      const isLiveFetch = fetchImpl === fetch;
-      if (isLiveFetch) {
-        console.log(`[ai-router] Dakikalık hız limiti (OTPM/ITPM) -> ${Math.round(shortestPerMinuteWaitMs / 1000)}s beklenip tekrar deneniyor...`);
-        await new Promise((r) => setTimeout(r, shortestPerMinuteWaitMs));
+      if (waitCandidateMs > 0 && fetchImpl === fetch) {
+        console.log(`[ai-router] Dakikalık hız limiti (OTPM/ITPM) -> ${Math.round(waitCandidateMs / 1000)}s beklenip tekrar deneniyor...`);
+        await new Promise((r) => setTimeout(r, waitCandidateMs));
         continue;
       }
     }

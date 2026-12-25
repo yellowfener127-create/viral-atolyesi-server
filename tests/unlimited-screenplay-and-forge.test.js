@@ -295,3 +295,151 @@ test('Groq 7,000 ITPM safeguards: compact 184x328 strips, qaBatchSize=2 with 413
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Surgical per-scene screenplay rewrite updates ONLY failing scene (3/8) while keeping approved scenes byte-for-byte identical', async () => {
+  const baseBp = compiler.tidyAndSolveBlueprint({
+    era: 'modern_everyday',
+    isHistorical: false,
+    cast: {
+      TEMEL: { outfit: 'jacket', topColor: '#DC2626', customAccessory: { id: 'temel_glasses', mountPoint: 'head' } },
+      DURSUN: { outfit: 'jacket', topColor: '#10B981', customAccessory: { id: 'dursun_headband', mountPoint: 'head' } }
+    },
+    scenes: [
+      {
+        sceneIndex: 0,
+        setting: 'airplane_cabin_3d',
+        setDressing: ['dramatic_stage_spotlights', 'city_skyline_lit'],
+        actors: [{ castId: 'TEMEL', slot: 'left_mid', pose: 'sit' }, { castId: 'DURSUN', slot: 'right_mid', pose: 'sit' }],
+        props: [{ id: 'airplane_passenger_seat', x: 0.52, z: 0.78, surface: 'ground' }]
+      },
+      {
+        sceneIndex: 1,
+        setting: 'airplane_cabin_3d',
+        actors: [{ castId: 'TEMEL', slot: 'left_mid', pose: 'sit' }, { castId: 'DURSUN', slot: 'right_mid', pose: 'sit' }],
+        props: []
+      },
+      {
+        sceneIndex: 2,
+        setting: 'modern_studio_3d',
+        setDressing: ['dramatic_stage_spotlights'],
+        actors: [{ castId: 'DURSUN', slot: 'left_mid', pose: 'gasp_cover_mouth' }],
+        props: []
+      }
+    ]
+  }, {
+    topic: 'Temel ile Dursun uçak yolculuğunda',
+    timedScenes: [
+      { text: 'Temel ve Dursun koltuklarında oturur.' },
+      { text: 'Pilot anons yapar.' },
+      { text: 'İkinci motor da durdu derken stüdyo ışıkları gözükür.' }
+    ]
+  });
+
+  // Cabin cleanliness & duplicate seat dedupe across repeated tidy passes!
+  assert.deepEqual(baseBp.scenes[0].setDressing, []);
+  const s0Seats = baseBp.scenes[0].props.filter((p) => p.id === 'airplane_passenger_seat');
+  assert.equal(s0Seats.length, 2, 'Expected strictly 2 locked seats (1 per seated actor), zero foreground duplicates');
+  assert.ok(s0Seats.every((p) => p.attachedToActorSeat === true));
+  const reTidied = compiler.tidyAndSolveBlueprint(baseBp, {
+    topic: 'Temel ile Dursun uçak yolculuğunda',
+    timedScenes: [{ text: 'Oturur.' }, { text: 'Anons.' }, { text: 'Motor.' }]
+  });
+  assert.equal(reTidied.scenes[0].props.filter((p) => p.id === 'airplane_passenger_seat').length, 2, 'Repeated tidy passes must never accumulate duplicate seats');
+  assert.equal(compiler.normalizeSettingId('cockpit'), 'airplane_cabin_3d');
+  assert.equal(compiler.normalizeSettingId('aircraft_cabin'), 'airplane_cabin_3d');
+
+  // Force scene 2 into wrong modern_studio_3d to test surgical rewrite isolation
+  const beforeBp = JSON.parse(JSON.stringify(baseBp));
+  beforeBp.scenes[2].setting = 'modern_studio_3d';
+  const frozen0 = JSON.stringify(beforeBp.scenes[0]);
+  const frozen1 = JSON.stringify(beforeBp.scenes[1]);
+
+  router.resetRouterCaches();
+  router.registerProviderKeys('groq', ['gsk_test_0000000000000000']);
+  const mockFetch = async () => new Response(JSON.stringify({
+    choices: [{
+      message: {
+        content: JSON.stringify({
+          scenes: [{
+            sceneIndex: 2,
+            setting: 'airplane_cabin_3d',
+            weather: 'sunny',
+            mood: 'tense',
+            setDressing: [],
+            camera: { shot: 'medium_two', motion: 'push_in', focusActor: 'DURSUN' },
+            actors: [
+              { castId: 'TEMEL', slot: 'left_mid', pose: 'sit', expression: 'worried', torsoLean: 0.14, rightHandItem: 'tulip_tea_glass' },
+              { castId: 'DURSUN', slot: 'right_mid', pose: 'lean_forward_sit', expression: 'shocked', torsoLean: 0.22 }
+            ],
+            interactions: [],
+            props: [],
+            summaryTr: 'Dursun uçak koltuğunda panikle öne eğilir, Temel çay bardağını tutarak bakar.'
+          }]
+        })
+      }
+    }]
+  }), { status: 200 });
+
+  try {
+    const out = await compiler.applyPerSceneScreenplayRewrite({
+      blueprint: beforeBp,
+      shots: [{ index: 0, text: 'Oturur.' }, { index: 1, text: 'Anons.' }, { index: 2, text: 'İkinci motor durdu.' }],
+      failingReports: [{ sceneIndex: 2, score: 4, defects: ['Yanlış dekor: stüdyo yerine uçak kabini olmalı'] }],
+      topic: 'Temel ile Dursun uçak yolculuğunda',
+      lang: 'tr',
+      fetchImpl: mockFetch,
+      skipAiForge: true
+    });
+    assert.deepEqual(out.rewrittenIndices, [2]);
+    assert.equal(out.blueprint.scenes[2].setting, 'airplane_cabin_3d');
+    assert.equal(out.blueprint.scenes[2].actors.length, 2);
+    assert.ok(out.blueprint.customBlueprints.tulip_tea_glass, 'New item introduced by rewritten scene must be forged');
+    assert.equal(JSON.stringify(out.blueprint.scenes[0]), frozen0, 'Approved Scene 0 must stay 100% byte-for-byte identical');
+    assert.equal(JSON.stringify(out.blueprint.scenes[1]), frozen1, 'Approved Scene 1 must stay 100% byte-for-byte identical');
+  } finally {
+    router.resetRouterCaches();
+  }
+});
+
+test('Glasses & headband blueprints contain zero cones, and dead local LM Studio AggregateError cools down cleanly to Groq', async () => {
+  const glasses = forge.buildProceduralBlueprintForItem({ id: 'temel_glasses', labelTr: 'Gözlük', mountSocket: 'accessory' });
+  const headband = forge.buildProceduralBlueprintForItem({ id: 'dursun_headband', labelTr: 'Bandana', mountSocket: 'accessory' });
+  assert.ok(!glasses.parts.some((p) => p.shape === 'cone'), 'Glasses must not contain cones');
+  assert.ok(!headband.parts.some((p) => p.shape === 'cone'), 'Headband must not contain cones');
+
+  router.resetRouterCaches();
+  router.registerProviderKeys('groq', ['gsk_test_0000000000000000']);
+  const calls = [];
+  const fakeFetch = async (url) => {
+    calls.push(url);
+    if (url.includes('localhost:1234')) {
+      const ae = new AggregateError([new Error('ECONNREFUSED')], 'ECONNREFUSED');
+      throw ae;
+    }
+    if (url.includes('api.groq.com')) {
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }] }), { status: 200 });
+    }
+    return new Response('err', { status: 500 });
+  };
+  try {
+    const res = await router.callAiProvider({
+      prompt: 'hi',
+      localLlm: { mode: 'hybrid', endpoint: 'http://localhost:1234/v1', textModel: 'gemma-3-12b-it-qat', visionModel: 'gemma-3-12b-it-qat' },
+      providerOrder: ['local', 'groq'],
+      fetchImpl: fakeFetch
+    });
+    assert.equal(res.provider, 'groq');
+    assert.equal(calls.filter((u) => u.includes('localhost:1234')).length, 1, 'Closed port must NOT be retried twice');
+    // Second call skips dead local completely for 60s!
+    const res2 = await router.callAiProvider({
+      prompt: 'hi2',
+      localLlm: { mode: 'hybrid', endpoint: 'http://localhost:1234/v1', textModel: 'gemma-3-12b-it-qat', visionModel: 'gemma-3-12b-it-qat' },
+      providerOrder: ['local', 'groq'],
+      fetchImpl: fakeFetch
+    });
+    assert.equal(res2.provider, 'groq');
+    assert.equal(calls.filter((u) => u.includes('localhost:1234')).length, 1, 'Local must stay cooled down for 60s');
+  } finally {
+    router.resetRouterCaches();
+  }
+});

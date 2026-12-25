@@ -1549,11 +1549,17 @@ export const StylizedCharacter3D = ({
               Number(headRollZ) || 0
             ]}
           >
-            {accBlueprint && accObj && accObj.mountPoint === 'head' ? (
-              <group position={[0, 0.36, 0]}>
-                <CustomBlueprintProp3D spec={accBlueprint} position={[0, 0, 0]} placement="tabletop" scale={0.40} frame={f} fps={fps} />
-              </group>
-            ) : null}
+            {accBlueprint && accObj && accObj.mountPoint === 'head' ? (() => {
+              const isGlassesAcc = /(glasses|gozluk|gözlük|spectacles|sunglasses)/i.test(accObj.id);
+              const isBandAcc = /(headband|bandana|sweatband|sac_bandi|saç_bandı)/i.test(accObj.id);
+              const accPos = isGlassesAcc ? [0, 0.045, 0.24] : (isBandAcc ? [0, 0.16, 0.0] : [0, 0.30, 0]);
+              const accScale = isGlassesAcc ? 0.34 : (isBandAcc ? 0.44 : 0.38);
+              return (
+                <group position={accPos}>
+                  <CustomBlueprintProp3D spec={accBlueprint} position={[0, 0, 0]} placement="tabletop" scale={accScale} frame={f} fps={fps} />
+                </group>
+              );
+            })() : null}
             {/* Stilize Kafa (style'a göre kutu / oval + toon outline) */}
             <mesh geometry={activeHeadGeo} scale={styleSpec.headScale} castShadow receiveShadow>
               <StyleSurfaceMaterial

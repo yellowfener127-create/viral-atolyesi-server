@@ -218,6 +218,19 @@ const WORLD_ID_ALIASES = Object.freeze({
   office_3d: 'modern_studio_3d',
   office_boardroom_3d: 'modern_studio_3d',
   studio_3d: 'modern_studio_3d',
+  airplane_cabin: 'airplane_cabin_3d',
+  aircraft_cabin: 'airplane_cabin_3d',
+  plane_cabin: 'airplane_cabin_3d',
+  passenger_cabin: 'airplane_cabin_3d',
+  flight_cabin: 'airplane_cabin_3d',
+  cockpit: 'airplane_cabin_3d',
+  cockpit_3d: 'airplane_cabin_3d',
+  airplane: 'airplane_cabin_3d',
+  aircraft: 'airplane_cabin_3d',
+  ucak_kabini: 'airplane_cabin_3d',
+  dining_room: 'dining_room_3d',
+  cafe: 'cafe_interior_3d',
+  village_path: 'village_path_exterior_3d',
   village_3d: 'village_path_exterior_3d',
   lake_3d: 'lake_shore',
   lakeside_3d: 'lake_shore',
@@ -291,7 +304,7 @@ const DEFAULT_SET_DRESSING_BY_WORLD = Object.freeze({
   deep_space_signal_3d: ['floating_celestial_planets', 'sci_fi_holo_panels'],
   alien_balcony_3d: ['floating_celestial_planets', 'city_skyline_lit'],
   alien_plaza_3d: ['floating_celestial_planets', 'ancient_pillars_ruins'],
-  airplane_cabin_3d: ['dramatic_stage_spotlights', 'city_skyline_lit']
+  airplane_cabin_3d: []
 });
 
 const CIVILIAN_OUTFITS_POOL = Object.freeze(['vest', 'apron', 'dress', 'jacket', 'tshirt']);
@@ -1184,6 +1197,23 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     }
     rawScenes.sort((a, b) => (Number(a.sceneIndex) || 0) - (Number(b.sceneIndex) || 0));
   }
+  // Compute dominant non-studio setting across the whole story so mid-story scenes never slip into dark TV studio!
+  const settingCounts = new Map();
+  for (const sRaw of rawScenes) {
+    const normSt = normalizeSettingId(sRaw && sRaw.setting, false);
+    if (normSt && normSt !== 'modern_studio_3d') {
+      settingCounts.set(normSt, (settingCounts.get(normSt) || 0) + 1);
+    }
+  }
+  let dominantStorySetting = '';
+  let maxStCount = 0;
+  for (const [st, cnt] of settingCounts.entries()) {
+    if (cnt > maxStCount) { maxStCount = cnt; dominantStorySetting = st; }
+  }
+  if (!dominantStorySetting && /(uçak|ucak|kabin|pilot|airplane|aircraft|flight\s+cabin)/i.test(allText)) {
+    dominantStorySetting = 'airplane_cabin_3d';
+  }
+
   bp.scenes = rawScenes.map((sRaw, idx) => {
     const s = { ...sRaw, sceneIndex: Number(sRaw.sceneIndex != null ? sRaw.sceneIndex : idx) };
     const sceneText = (timedScenes[idx] && timedScenes[idx].text) || '';
@@ -1195,19 +1225,27 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
       s.setting = 'lake_shore';
     } else if (!s.customEnv) {
       s.setting = normalizeSettingId(s.setting, false);
+      const explicitStudio = /(stüdyo|studio|sahne ışığı|tv show|podcast)/i.test(sceneText);
+      if (s.setting === 'modern_studio_3d' && dominantStorySetting && !explicitStudio) {
+        s.setting = dominantStorySetting;
+      }
     }
     s.mood = sanitizeMoodValue(s.mood, isLake ? 'bright_day' : 'warm_indoor');
     const rawWeather = String(s.weather || (s.effects && s.effects.weather) || '').trim().toLowerCase();
     s.weather = VALID_WEATHER_MODES.has(rawWeather) ? rawWeather : inferWeatherFromText(sceneText, s.mood);
 
-    // Set dressing cleanup + auto-populate rich background modules for non-lake scenes
+    // Set dressing cleanup + auto-populate rich background modules (keep airplane_cabin_3d spotless!)
     let dressing = Array.isArray(s.setDressing)
       ? s.setDressing.map((m) => String(m || '').trim()).filter((m) => VALID_SET_DRESSING_IDS.has(m))
       : [];
+    const isPlaneCabin = s.setting === 'airplane_cabin_3d';
+    if (isPlaneCabin) {
+      dressing = dressing.filter((m) => m !== 'dramatic_stage_spotlights' && m !== 'city_skyline_lit' && m !== 'bookshelf_study_wall');
+    }
     if (isHistorical || isLake) {
       dressing = dressing.filter((m) => !/city_skyline_lit|dramatic_stage_spotlights|sci_fi_holo_panels|hospital_medical_bay|dense_forest_canopy/i.test(m));
     }
-    if (!isLake && dressing.length === 0) {
+    if (!isLake && !isPlaneCabin && dressing.length === 0) {
       const fallbackMods = DEFAULT_SET_DRESSING_BY_WORLD[s.setting]
         || (isHistorical ? ['mountain_peaks_vista', 'market_stalls_awnings'] : ['bookshelf_study_wall', 'city_skyline_lit']);
       dressing = fallbackMods.filter((m) => VALID_SET_DRESSING_IDS.has(m));
@@ -1294,10 +1332,24 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     const shotWords = (timedScenes[idx] && Array.isArray(timedScenes[idx].words)) ? timedScenes[idx].words : [];
     resolveDialogueWindows(s, shotWords);
 
-    // Guarantee a real 3D seat directly underneath EVERY seated actor!
-    const effRawProps = rawProps.slice();
+    // Guarantee EXACTLY 1 real 3D seat directly underneath EVERY seated actor (never accumulate duplicates or empty foreground seats!)
     const isPlaneSetting = String(s.setting || '').toLowerCase() === 'airplane_cabin_3d';
     const seatMatchRe = /(seat|chair|bench|sofa|stool|koltuk|sandalye|tabure)/i;
+    const hasAnySeatedActor = (s.actors || []).some((a) => a && /^(sit|laugh_sit|lean_forward_sit)$/i.test(String(a.pose || '')));
+    const effRawProps = hasAnySeatedActor
+      ? rawProps.filter((p) => {
+          if (!p) return false;
+          if (p.attachedToActorSeat === true) return false;
+          const pid = String(p.id || '').toLowerCase();
+          if (/airplane_passenger_seat|airplane_passenger_row|airplane_passenger_seat_row/.test(pid)) {
+            return false;
+          }
+          if (seatMatchRe.test(pid) && ((p.x == null && p.z == null) || (Number(p.z) > 0.45))) {
+            return false;
+          }
+          return true;
+        })
+      : rawProps.slice();
     for (const actor of (s.actors || [])) {
       if (!actor || !/^(sit|laugh_sit|lean_forward_sit)$/i.test(String(actor.pose || ''))) continue;
       const ax = Number(actor.x) || 0;
@@ -1486,6 +1538,33 @@ function autoHealFromDefectText(scene, defects = [], blueprint = {}, opts = {}) 
   if (/too dark|karanlık|night.*day|gece/.test(low) && (scene.mood === 'night' || scene.mood === 'starry_night')) {
     scene.mood = 'bright_day';
     applied.push('auto:set_bright_day_mood');
+  }
+
+  // 9b) Yellow cones / stage spotlights / occluding props / wrong TV studio decor
+  if (/sarı koni|yellow cone|spotlight|spot ışık|gizlen|occlud|yanlış dekor|yanlış mekan|stüdyo|wrong setting|wrong decor/.test(low)) {
+    scene.setDressing = (scene.setDressing || []).filter((m) => m !== 'dramatic_stage_spotlights');
+    if (scene.setting === 'modern_studio_3d') {
+      const counts = new Map();
+      for (const other of (blueprint.scenes || [])) {
+        const st = String((other && other.setting) || '');
+        if (st && st !== 'modern_studio_3d') counts.set(st, (counts.get(st) || 0) + 1);
+      }
+      let maj = '';
+      let maxC = 0;
+      for (const [st, cnt] of counts.entries()) {
+        if (cnt > maxC) { maxC = cnt; maj = st; }
+      }
+      if (maj) scene.setting = maj;
+    }
+    if (/sarı koni|yellow cone|spotlight|gizlen|occlud/.test(low)) {
+      const actorsList = Array.isArray(scene.actors) ? scene.actors : [];
+      scene.props = (scene.props || []).filter((p) => {
+        if (!p || p.attachedToActorSeat) return true;
+        if (p.surface !== 'ground') return true;
+        return !actorsList.some((a) => Math.hypot((Number(p.x) || 0) - (Number(a.x) || 0), (Number(p.z) || 0) - (Number(a.z) || 0)) < 0.65);
+      });
+    }
+    applied.push('auto:remove_spotlights_and_fix_setting');
   }
 
   // 10) Missing actors / empty landscape OR missing villagers/crowd when only 1 character is present
@@ -2612,20 +2691,48 @@ async function renderDirected3DFilm({
       break;
     }
 
-    const corrected = applyDirectorCorrections(blueprint, verdict, { minQaScore, timedScenes: shots, topic, nicheId, hostAccount, lang: effLang });
-    blueprint = corrected.blueprint;
+    // Surgical Per-Scene Visual Screenplay Rewrite: ONLY failing scenes get a new visual screenplay;
+    // ALL approved/other scenes are frozen in preservedScenesMap and remain 100% byte-for-byte untouched!
+    const failingReports = scenesReport.filter((sr) => {
+      const si = Number(sr && sr.sceneIndex);
+      return Number.isInteger(si) && si >= 0 && si < shots.length && !lockedScenes.has(si) && (Number(sr.score) || 0) < minQaScore;
+    });
+    const rewriteOut = await applyPerSceneScreenplayRewrite({
+      blueprint,
+      shots,
+      failingReports,
+      verdict,
+      topic,
+      era: blueprint.era,
+      isHistorical: blueprint.isHistorical,
+      nicheId,
+      hostAccount,
+      lang: effLang,
+      minQaScore,
+      jobDir,
+      localLlm
+    });
+    blueprint = rewriteOut.blueprint;
     fs.writeFileSync(path.join(projectDir, 'blueprint.json'), JSON.stringify(blueprint, null, 2), 'utf8');
-    qaHistory.push({ round: r, model: qaRes.model, overallScore: lastOverall, summary: verdict.summary || '', scenes: scenesReport, appliedFixes: corrected.fixLog });
-    for (const fl of corrected.fixLog) {
-      const desc = (Array.isArray(fl.appliedTr) && fl.appliedTr.length) ? fl.appliedTr.join(', ') : fl.applied.join(', ');
-      telemetry.event(`🛠️ ${fl.sceneIndex + 1}/${shots.length} düzeltildi: ${desc}`, 'info');
-    }
-
-    toRender = corrected.fixedSceneIndices.filter((i) => !lockedScenes.has(i));
+    // Refresh master screenplay document on disk so user always sees the latest rewritten frames
+    try {
+      const refreshedDoc = screenplayPlanner.compileMasterVisualScreenplayDocument({
+        topic, fact, screenplay: blueprint, timedShots: shots, fps
+      });
+      const saveDirs = [jobDir];
+      const parentJobDir = path.dirname(jobDir);
+      if (parentJobDir && parentJobDir !== jobDir && fs.existsSync(parentJobDir)) saveDirs.push(parentJobDir);
+      for (const d of saveDirs) {
+        fs.writeFileSync(path.join(d, 'visual_screenplay_master.md'), refreshedDoc.markdown, 'utf8');
+        fs.writeFileSync(path.join(d, 'visual_screenplay_master.json'), JSON.stringify(refreshedDoc.json, null, 2), 'utf8');
+      }
+    } catch {}
+    qaHistory.push({ round: r, model: qaRes.model, overallScore: lastOverall, summary: verdict.summary || '', scenes: scenesReport, appliedFixes: rewriteOut.fixLog, rewrittenSceneIndices: rewriteOut.rewrittenIndices });
+    toRender = rewriteOut.toRenderIndices.filter((i) => !lockedScenes.has(i));
     if (!toRender.length) {
       toRender = shots.map((s) => s.index).filter((i) => !lockedScenes.has(i));
     }
-    console.log(`[directed-3d] Tur ${r} (${lastOverall}/10): ${corrected.fixLog.length} sahne düzeltildi → tekrar render: [${toRender.join(', ')}]`);
+    console.log(`[directed-3d] Tur ${r} (${lastOverall}/10): ${rewriteOut.rewrittenIndices.length} sahneye yeni görsel senaryo yazıldı, ${rewriteOut.fixLog.length} sahne düzeltildi → tekrar render: [${toRender.join(', ')}]`);
   }
 
   const qaReportPath = path.join(jobDir, 'directed_qa_report.json');
@@ -2948,6 +3055,179 @@ async function renderDirected3DFilm({
   };
 }
 
+/**
+ * Surgical Per-Scene Visual Screenplay Rewrite for Stage 4 QA:
+ * Rewrites ONLY the failing scenes (e.g. 3/8) with a brand-new visual screenplay tailored to their
+ * reported defects and forges any new 3D assets they introduce, while freezing EVERY non-failing
+ * scene byte-for-byte in preservedScenesMap!
+ */
+async function applyPerSceneScreenplayRewrite({
+  blueprint,
+  shots = [],
+  failingReports = [],
+  verdict = {},
+  topic = '',
+  era = 'modern_everyday',
+  isHistorical = false,
+  nicheId = 'epoch',
+  hostAccount = 'EPOCH',
+  lang = 'en',
+  minQaScore = 9,
+  jobDir = '',
+  localLlm = null,
+  fetchImpl = fetch,
+  skipAiForge = false
+} = {}) {
+  let workingBp = JSON.parse(JSON.stringify(blueprint || {}));
+  const safeShots = Array.isArray(shots) ? shots : [];
+  const failingIdxSet = new Set(
+    (Array.isArray(failingReports) ? failingReports : [])
+      .map((sr) => Number(sr && sr.sceneIndex))
+      .filter((n) => Number.isInteger(n) && n >= 0)
+  );
+  if (!failingIdxSet.size) {
+    return { blueprint: workingBp, rewrittenIndices: [], fixLog: [], toRenderIndices: [] };
+  }
+
+  // Freeze EVERY non-failing scene verbatim!
+  const preservedScenesMap = new Map();
+  for (const sc of (workingBp.scenes || [])) {
+    const idx = Number(sc && sc.sceneIndex);
+    if (!failingIdxSet.has(idx)) {
+      preservedScenesMap.set(idx, JSON.parse(JSON.stringify(sc)));
+    }
+  }
+
+  // Compute canonical story setting (majority non-modern_studio_3d setting)
+  const stCounts = new Map();
+  for (const sc of (workingBp.scenes || [])) {
+    const st = String((sc && sc.setting) || '');
+    if (st && st !== 'modern_studio_3d') stCounts.set(st, (stCounts.get(st) || 0) + 1);
+  }
+  let primarySetting = '';
+  let maxC = 0;
+  for (const [st, cnt] of stCounts.entries()) {
+    if (cnt > maxC) { maxC = cnt; primarySetting = st; }
+  }
+
+  const failingListLabel = [...failingIdxSet].sort((a, b) => a - b).map((i) => `${i + 1}/${Math.max(1, safeShots.length)}`).join(', ');
+  try {
+    telemetry.event(`📝 ${failingListLabel} için tespit edilen hataları gideren yeni Görsel Senaryo yazılıyor (diğer sahneler kilitli/korunuyor)...`, 'info');
+  } catch {}
+
+  const failedFeedback = failingReports.map((sr) => {
+    const idx = Number(sr.sceneIndex);
+    return {
+      sceneIndex: idx,
+      score: Number(sr.score) || 0,
+      narration: (safeShots[idx] && safeShots[idx].text) || '',
+      defects: Array.isArray(sr.defects) ? sr.defects : [],
+      currentScene: (workingBp.scenes || []).find((x) => Number(x.sceneIndex) === idx) || null
+    };
+  });
+
+  const rewrittenSet = new Set();
+  try {
+    const spRepair = await screenplayPlanner.repairFaultyScenesInScreenplay({
+      topic,
+      era: era || workingBp.era || 'modern_everyday',
+      isHistorical: Boolean(isHistorical || workingBp.isHistorical),
+      cast: workingBp.cast || {},
+      primarySetting,
+      scenes: safeShots.map((s) => ({ narration: (s && s.text) || '', text: (s && s.text) || '' })),
+      failedFeedback,
+      lang,
+      localLlm,
+      fetchImpl
+    });
+    if (spRepair && spRepair.ok && Array.isArray(spRepair.repairedScenes)) {
+      for (const repSc of spRepair.repairedScenes) {
+        const rIdx = Number(repSc && repSc.sceneIndex);
+        if (!failingIdxSet.has(rIdx)) continue;
+        // Forge any new 3D objects introduced specifically for this rewritten scene!
+        try {
+          const singleForge = await assetForge.prepareAssetsForScreenplay({
+            screenplay: {
+              era: workingBp.era || era,
+              isHistorical: Boolean(workingBp.isHistorical || isHistorical),
+              cast: workingBp.cast || {},
+              customBlueprints: workingBp.customBlueprints || {},
+              scenes: [repSc]
+            },
+            topic,
+            era: workingBp.era || era,
+            isHistorical: Boolean(workingBp.isHistorical || isHistorical),
+            jobDir,
+            localLlm,
+            fetchImpl,
+            skipAiForge
+          });
+          if (singleForge && singleForge.combinedBlueprints) {
+            workingBp.customBlueprints = { ...(workingBp.customBlueprints || {}), ...singleForge.combinedBlueprints };
+          }
+        } catch {}
+
+        if (safeShots[rIdx]) safeShots[rIdx].visualScreenplay = repSc;
+        const pos = (workingBp.scenes || []).findIndex((x) => Number(x.sceneIndex) === rIdx);
+        if (pos >= 0) workingBp.scenes[pos] = repSc;
+        else {
+          workingBp.scenes = Array.isArray(workingBp.scenes) ? workingBp.scenes : [];
+          workingBp.scenes.push(repSc);
+        }
+        rewrittenSet.add(rIdx);
+        try {
+          telemetry.event(`✅ ${rIdx + 1}/${Math.max(1, safeShots.length)} için yeni Görsel Senaryo uygulandı: ${String(repSc.summaryTr || repSc.setting || '').slice(0, 110)}`, 'ok');
+        } catch {}
+      }
+    }
+  } catch (rwErr) {
+    console.warn(`[directed-3d] Sahne bazlı görsel senaryo yeniden yazımı atlandı: ${String((rwErr && rwErr.message) || rwErr).slice(0, 140)}`);
+  }
+
+  // Apply deterministic fixes / autoHeal ONLY to failing scenes NOT already rewritten (or to layer defect auto-heals safely)
+  const remainingReports = failingReports.filter((sr) => !rewrittenSet.has(Number(sr && sr.sceneIndex)));
+  let fixLog = [];
+  let fixedByPatches = [];
+  if (remainingReports.length > 0) {
+    const corrected = applyDirectorCorrections(workingBp, { ...verdict, scenes: remainingReports }, {
+      minQaScore,
+      timedScenes: safeShots,
+      topic,
+      nicheId,
+      hostAccount,
+      lang
+    });
+    workingBp = corrected.blueprint;
+    fixLog = corrected.fixLog || [];
+    fixedByPatches = corrected.fixedSceneIndices || [];
+    for (const fl of fixLog) {
+      const desc = (Array.isArray(fl.appliedTr) && fl.appliedTr.length) ? fl.appliedTr.join(', ') : fl.applied.join(', ');
+      try {
+        telemetry.event(`🛠️ ${fl.sceneIndex + 1}/${Math.max(1, safeShots.length)} düzeltildi: ${desc}`, 'info');
+      } catch {}
+    }
+  }
+
+  // Re-tidy ONLY so rewritten scenes receive exact seating/orientation/camera math,
+  // THEN restore every preserved (non-failing) scene verbatim byte-for-byte!
+  workingBp = tidyAndSolveBlueprint(workingBp, { timedScenes: safeShots, topic, nicheId, hostAccount, lang });
+  for (let i = 0; i < (workingBp.scenes || []).length; i++) {
+    const idx = Number(workingBp.scenes[i] && workingBp.scenes[i].sceneIndex);
+    if (preservedScenesMap.has(idx)) {
+      workingBp.scenes[i] = preservedScenesMap.get(idx);
+    }
+  }
+  workingBp.scenes.sort((a, b) => Number(a.sceneIndex) - Number(b.sceneIndex));
+
+  const toRenderIndices = [...new Set([...rewrittenSet, ...fixedByPatches, ...failingIdxSet])].sort((a, b) => a - b);
+  return {
+    blueprint: workingBp,
+    rewrittenIndices: [...rewrittenSet].sort((a, b) => a - b),
+    fixLog,
+    toRenderIndices
+  };
+}
+
 module.exports = {
   SLOT_COORDS,
   STORYKIT_PROP_IDS,
@@ -2970,6 +3250,7 @@ module.exports = {
   planDirectorStageBlueprint,
   tidyAndSolveBlueprint,
   applyDirectorCorrections,
+  applyPerSceneScreenplayRewrite,
   autoHealFromDefectText,
   writeDirectedRemotionProject,
   makeDirectedWebpackOverride,

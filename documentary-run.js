@@ -1314,7 +1314,7 @@ async function produceRecipe(opts, config, deps) {
       );
       }
     } catch (err) {
-      if (err && (err.code === 'DIRECTOR_QA_REJECTED' || err.code === 'WORLD3D_FATAL' || err.code === 'API_QUOTA_EXHAUSTED')) {
+      if (err && (err.code === 'DIRECTOR_QA_REJECTED' || err.code === 'WORLD3D_FATAL' || err.code === 'API_QUOTA_EXHAUSTED' || err.code === 'AI_PROVIDERS_FAILED' || err.code === 'NO_AI_PROVIDER' || err.code === 'PAYLOAD_TOO_LARGE')) {
         job.markStage(dir, 'render', { state: 'needs_review', error: String(err.message || err.code).slice(0, 220) });
         throw err;
       }

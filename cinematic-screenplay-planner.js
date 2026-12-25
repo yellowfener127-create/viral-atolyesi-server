@@ -879,6 +879,8 @@ async function repairFaultyScenesInScreenplay({
   era = 'modern_everyday',
   isHistorical = false,
   cast = {},
+  primarySetting = '',
+  installedGlbIds = [],
   scenes = [],
   failedFeedback = [],
   lang = 'en',
@@ -889,53 +891,82 @@ async function repairFaultyScenesInScreenplay({
   if (!feedback.length) return { ok: false, repairedScenes: [], source: '' };
   const isTr = String(lang || 'en').toLowerCase() === 'tr';
   const castDesc = Object.entries(cast || {}).map(([id, spec]) => `${id}(${spec && spec.outfit || 'vest'}, ${spec && spec.headwear || 'none'})`).join(', ');
-  const sceneLines = feedback.map((f) => {
-    const idx = Number(f.sceneIndex);
-    const cur = f.currentScene ? JSON.stringify(f.currentScene).slice(0, 750) : '{}';
-    const defs = Array.isArray(f.defects) && f.defects.length ? f.defects.join('; ') : (f.motionNotes || 'Improve visual clarity, motion, and framing');
-    return `SCENE ${idx} (score=${Number(f.score) || 0}/10)\n  NARRATION: "${String(f.narration || '').trim()}"\n  DEFECTS TO FIX: ${defs}\n  CURRENT JSON: ${cur}`;
-  }).join('\n\n');
-
-  const prompt = [
-    `You are the HEAD 3D FILM DIRECTOR fixing ONLY the faulty scenes in an animated short film.`,
-    `TOPIC: "${topic}" | ERA: ${era} | HISTORICAL: ${isHistorical ? 'YES' : 'NO'} | LANG: ${isTr ? 'TURKISH' : 'ENGLISH'}`,
-    `LOCKED CAST IDs (use EXACT IDs): ${castDesc || 'HERO'}`,
-    ``,
-    `STRICT REPAIR RULES:`,
-    `1. Fix EVERY defect listed below directly inside each scene's actors, poses, torsoLean, blinkAtPct, wink, dual hands (ANY custom item ID allowed!), interactions[], camera, props (including trajectory), and summaryTr.`,
-    `2. NEVER use "profile_left" or "profile_right" — always aim bodyTarget at a REAL target ("lake", "table", "window", "camera", or another castId).`,
-    `3. If sitting ("sit|laugh_sit|lean_forward_sit"), include an explicit seat prop and keep ALL actionBeats seated.`,
-    `4. Give characters vivid 2-beat progression (actionBeats[0..1]), matching expressions, and real 3/4 cinematic cameras (${VALID_CAM_SHOTS.join('|')}) with motion (${VALID_CAM_MOTIONS.join('|')}).`,
-    `5. VALID ARM POSES: ${VALID_ARM_POSES.join(', ')}`,
-    `6. VALID INTERACTIONS: ${VALID_INTERACTIONS.join(', ')}`,
-    ``,
-    sceneLines,
-    ``,
-    `Return STRICT JSON ONLY:`,
-    `{ "scenes": [ { "sceneIndex": ${Number(feedback[0].sceneIndex)}, "setting": "lake_shore", "weather": "sunny", "mood": "bright_day", "setDressing": [], "camera": { "shot": "three_quarter_action", "motion": "orbit_left", "focusActor": "" }, "actors": [], "interactions": [], "props": [], "summaryTr": "..." } ] }`
-  ].join('\n');
-
-  try {
-    const res = await aiProviderRouter.callAiJson({
-      prompt,
-      maxOutputTokens: 2800,
-      temperature: 0.25,
-      timeoutMs: 75000,
-      localLlm,
-      fetchImpl
-    });
-    const norm = normalizeScreenplayObject({ era, isHistorical, cast, scenes: res.data && res.data.scenes }, scenes, topic);
-    const wanted = new Set(feedback.map((f) => Number(f.sceneIndex)));
-    const repairedScenes = norm.scenes.filter((sc) => wanted.has(Number(sc.sceneIndex)) && Array.isArray(sc.actors) && sc.actors.length > 0);
-    return {
-      ok: repairedScenes.length > 0,
-      repairedScenes,
-      source: `${res.provider}/${res.model}`
-    };
-  } catch (err) {
-    console.warn(`[screenplay-planner] repairFaultyScenesInScreenplay atlandı: ${String((err && err.message) || err).slice(0, 140)}`);
-    return { ok: false, repairedScenes: [], source: '' };
+  let glbList = Array.isArray(installedGlbIds) && installedGlbIds.length ? installedGlbIds : [];
+  if (!glbList.length) {
+    try { glbList = glbRegistry.listGlbAssets().map((g) => g.id); } catch { glbList = []; }
   }
+
+  // Process at most 2 failing scenes per AI call (< 3,400 tokens << 8,000 Groq TPM)
+  // so EACH failing scene gets a dedicated surgical visual screenplay rewrite without touching other scenes!
+  const chunkSize = 2;
+  const repairedScenes = [];
+  let lastSource = '';
+
+  for (let start = 0; start < feedback.length; start += chunkSize) {
+    const slice = feedback.slice(start, start + chunkSize);
+    const wanted = new Set(slice.map((f) => Number(f.sceneIndex)));
+    const sceneLines = slice.map((f) => {
+      const idx = Number(f.sceneIndex);
+      const cur = f.currentScene ? JSON.stringify(f.currentScene).slice(0, 700) : '{}';
+      const defs = Array.isArray(f.defects) && f.defects.length ? f.defects.join('; ') : (f.motionNotes || 'Improve visual clarity, motion, and framing');
+      return `SCENE ${idx} (score=${Number(f.score) || 0}/10)\n  NARRATION: "${String(f.narration || '').trim()}"\n  DEFECTS TO FIX: ${defs}\n  CURRENT JSON: ${cur}`;
+    }).join('\n\n');
+
+    const prompt = [
+      `You are the HEAD 3D FILM DIRECTOR rewriting ONLY the faulty scene(s) listed below.`,
+      `Other scenes are LOCKED and must NOT be modified or returned.`,
+      `TOPIC: "${topic}" | ERA: ${era} | HISTORICAL: ${isHistorical ? 'YES' : 'NO'} | LANG: ${isTr ? 'TURKISH' : 'ENGLISH'}`,
+      primarySetting ? `CANONICAL STORY SETTING: "${primarySetting}"` : '',
+      `LOCKED CAST IDs (use EXACT IDs): ${castDesc || 'HERO'}`,
+      glbList.length ? `INSTALLED CC0 .GLB IDs: ${glbList.join(', ')}` : '',
+      ``,
+      `SURGICAL REWRITE RULES:`,
+      `1. Rewrite the visual screenplay specifically to eliminate EVERY defect listed below (setting, actors, poses, torsoLean, blinkAtPct, wink, dual hands, interactions[], camera, props, setDressing, summaryTr).`,
+      primarySetting ? `2. SETTING COHERENCE: If defects report wrong decor/studio/stage (e.g. stüdyo instead of uçak/göl/ev), switch "setting" to "${primarySetting}" immediately!` : `2. Match "setting" faithfully to the narration and topic.`,
+      `3. Remove any occluding/cluttering floor props or stage spotlights mentioned in defects. Inside "airplane_cabin_3d", ALWAYS set "setDressing": [] and NEVER add loose "airplane_passenger_seat" props in props[] (the engine locks 1 real seat beneath every seated actor automatically!).`,
+      `4. NEVER use "profile_left" or "profile_right" — always aim bodyTarget at a REAL target ("lake", "table", "window", "camera", or another castId).`,
+      `5. If an actor is seated ("sit|laugh_sit|lean_forward_sit"), keep ALL actionBeats seated.`,
+      `6. Give characters vivid 2-beat progression (actionBeats[0..1]), matching expressions, and real 3/4 cinematic cameras (${VALID_CAM_SHOTS.join('|')}) with motion (${VALID_CAM_MOTIONS.join('|')}).`,
+      `7. VALID ARM POSES: ${VALID_ARM_POSES.join(', ')}`,
+      `8. VALID INTERACTIONS: ${VALID_INTERACTIONS.join(', ')}`,
+      `9. Return ONLY scenes with sceneIndex in [${[...wanted].join(', ')}].`,
+      ``,
+      sceneLines,
+      ``,
+      `Return STRICT JSON ONLY:`,
+      `{ "scenes": [ { "sceneIndex": ${Number(slice[0].sceneIndex)}, "setting": "${primarySetting || 'modern_studio_3d'}", "weather": "sunny", "mood": "bright_day", "setDressing": [], "camera": { "shot": "three_quarter_action", "motion": "orbit_left", "focusActor": "" }, "actors": [], "interactions": [], "props": [], "summaryTr": "..." } ] }`
+    ].filter(Boolean).join('\n');
+
+    try {
+      const res = await aiProviderRouter.callAiJson({
+        prompt,
+        maxOutputTokens: 2000,
+        temperature: 0.25,
+        timeoutMs: 75000,
+        localLlm,
+        fetchImpl
+      });
+      lastSource = `${res.provider}/${res.model}`;
+      const rawOut = Array.isArray(res.data && res.data.scenes) ? res.data.scenes : [];
+      const filteredRaw = rawOut.filter((sc) => sc && wanted.has(Number(sc.sceneIndex)));
+      if (filteredRaw.length) {
+        const norm = normalizeScreenplayObject({ era, isHistorical, cast, scenes: filteredRaw }, [], topic);
+        for (const nsc of norm.scenes) {
+          if (wanted.has(Number(nsc.sceneIndex)) && Array.isArray(nsc.actors) && nsc.actors.length > 0) {
+            repairedScenes.push(nsc);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn(`[screenplay-planner] repairFaultyScenesInScreenplay chunk [${[...wanted].join(',')}] atlandı: ${String((err && err.message) || err).slice(0, 140)}`);
+    }
+  }
+
+  return {
+    ok: repairedScenes.length > 0,
+    repairedScenes,
+    source: lastSource
+  };
 }
 
 module.exports = {

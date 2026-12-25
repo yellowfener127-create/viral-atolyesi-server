@@ -431,6 +431,29 @@ function buildProceduralBlueprintForItem(item = {}) {
           { shape: 'cylinder', pos: [-0.23, 0.22, 0.20], size: [0.07, 0.44, 0.07], color: '#78350F', roughness: 0.68 },
           { shape: 'cylinder', pos: [0.23, 0.22, 0.20], size: [0.07, 0.44, 0.07], color: '#78350F', roughness: 0.68 }
         ];
+  } else if (/(glasses|gozluk|gözlük|spectacles|sunglasses)/i.test(hint)) {
+    placement = 'tabletop';
+    parts = [
+      { shape: 'torus', pos: [-0.22, 0.0, 0.04], rot: [0, 0, 0], size: [0.22, 0.036, 0.04], color: '#1E293B', roughness: 0.25, metalness: 0.65 },
+      { shape: 'torus', pos: [0.22, 0.0, 0.04], rot: [0, 0, 0], size: [0.22, 0.036, 0.04], color: '#1E293B', roughness: 0.25, metalness: 0.65 },
+      { shape: 'cylinder', pos: [-0.22, 0.0, 0.04], rot: [Math.PI / 2, 0, 0], size: [0.16, 0.014, 0.16], color: '#BAE6FD', roughness: 0.06, metalness: 0.2, opacity: 0.34 },
+      { shape: 'cylinder', pos: [0.22, 0.0, 0.04], rot: [Math.PI / 2, 0, 0], size: [0.16, 0.014, 0.16], color: '#BAE6FD', roughness: 0.06, metalness: 0.2, opacity: 0.34 },
+      { shape: 'box', pos: [0, 0.02, 0.04], size: [0.12, 0.026, 0.026], color: '#1E293B', roughness: 0.25, metalness: 0.72 },
+      { shape: 'box', pos: [-0.34, 0.02, -0.14], size: [0.024, 0.024, 0.34], color: '#1E293B', roughness: 0.28, metalness: 0.6 },
+      { shape: 'box', pos: [0.34, 0.02, -0.14], size: [0.024, 0.024, 0.34], color: '#1E293B', roughness: 0.28, metalness: 0.6 }
+    ];
+    scale = 0.85;
+  } else if (/(headband|bandana|sweatband|sac_bandi|saç_bandı)/i.test(hint)) {
+    placement = 'tabletop';
+    parts = [
+      { shape: 'torus', pos: [0, 0.02, 0], rot: [Math.PI / 2, 0, 0], size: [0.56, 0.11, 0.56], color: '#F8FAFC', roughness: 0.82, metalness: 0.02 },
+      { shape: 'torus', pos: [0, 0.048, 0], rot: [Math.PI / 2, 0, 0], size: [0.565, 0.032, 0.565], color: '#EF4444', roughness: 0.75, metalness: 0.02 },
+      { shape: 'torus', pos: [0, -0.008, 0], rot: [Math.PI / 2, 0, 0], size: [0.565, 0.032, 0.565], color: '#2563EB', roughness: 0.75, metalness: 0.02 },
+      { shape: 'roundedBox', pos: [0, 0.02, -0.26], size: [0.14, 0.08, 0.06], color: '#F8FAFC', roughness: 0.82 },
+      { shape: 'box', pos: [-0.04, -0.03, -0.29], rot: [0.15, 0, 0.25], size: [0.04, 0.12, 0.02], color: '#E2E8F0', roughness: 0.82 },
+      { shape: 'box', pos: [0.04, -0.03, -0.29], rot: [0.15, 0, -0.25], size: [0.04, 0.12, 0.02], color: '#E2E8F0', roughness: 0.82 }
+    ];
+    scale = 0.95;
   } else if (/(epaulette|badge|medal|hat|cap|helmet|crown|scarf|apron|necklace|sapka|rozet|madalya|apolet|kolye|aksesuar)/i.test(hint)) {
     placement = 'tabletop';
     parts = [
