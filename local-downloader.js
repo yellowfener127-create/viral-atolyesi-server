@@ -2893,6 +2893,7 @@ app.get('/api/local-llm', (req, res) => {
 app.post('/api/local-llm', (req, res) => {
   try {
     const saved = docKeys.saveLocalLlmConfig(req.body || {});
+    aiProviderRouter.clearLocalUnreachableCooldown();
     return res.json({ ok: true, ...saved });
   } catch (err) {
     return res.status(err && err.statusCode ? err.statusCode : 400).json({ ok: false, error: err && err.message ? err.message : 'Yerel AI ayarları kaydedilemedi.' });

@@ -443,3 +443,195 @@ test('Glasses & headband blueprints contain zero cones, and dead local LM Studio
     router.resetRouterCaches();
   }
 });
+
+test('Per-key model cooldown isolation: Key #1 TPD on qwen/qwen3.8-27b does NOT lock out Key #2 or Key #3', async () => {
+  router.resetRouterCaches();
+  router.registerProviderKeys('groq', [
+    'gsk_KEY_ONE_1111111111111',
+    'gsk_KEY_TWO_2222222222222',
+    'gsk_KEY_THREE_33333333333'
+  ]);
+  const dummyImg = Buffer.from('jpg').toString('base64');
+  const seen = [];
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    const auth = init.headers.Authorization || '';
+    seen.push({ auth, model: body.model });
+    if (auth.includes('KEY_ONE')) {
+      return new Response(JSON.stringify({
+        error: { message: 'Rate limit reached for model `qwen/qwen3.8-27b` on tokens per day (TPD): Limit 200000' }
+      }), { status: 429 });
+    }
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: '{"overall_score":9,"approved":true}' } }]
+    }), { status: 200 });
+  };
+  try {
+    const res1 = await router.callAiProvider({
+      prompt: 'Inspect frame',
+      images: [dummyImg],
+      localLlm: { mode: 'hybrid', endpoint: 'http://localhost:1234/v1', textModel: 'gemma-3-12b-it-qat', visionModel: 'gemma-3-12b-it-qat' },
+      fetchImpl: fakeFetch
+    });
+    assert.equal(res1.provider, 'groq');
+    assert.equal(res1.model, 'qwen/qwen3.8-27b');
+    assert.ok(seen.some((s) => s.auth.includes('KEY_ONE')), 'Key #1 must have been tried');
+    assert.ok(seen.some((s) => !s.auth.includes('KEY_ONE') && s.model === 'qwen/qwen3.8-27b'), 'Healthy Key #2/#3 must STILL run qwen/qwen3.8-27b');
+
+    // Second vision call must skip ONLY Key #1 (daily cooled) and immediately succeed on Key #2/#3!
+    seen.length = 0;
+    const res2 = await router.callAiProvider({
+      prompt: 'Inspect frame 2',
+      images: [dummyImg],
+      localLlm: { mode: 'hybrid', endpoint: 'http://localhost:1234/v1', textModel: 'gemma-3-12b-it-qat', visionModel: 'gemma-3-12b-it-qat' },
+      fetchImpl: fakeFetch
+    });
+    assert.equal(res2.provider, 'groq');
+    assert.equal(res2.model, 'qwen/qwen3.8-27b');
+    assert.equal(seen.filter((s) => s.auth.includes('KEY_ONE')).length, 0, 'Key #1 must stay daily-cooled in Pass 0');
+    assert.ok(seen.length >= 1, 'Healthy Groq key must serve Vision QA immediately');
+  } finally {
+    router.resetRouterCaches();
+  }
+});
+
+test('Groq text calls prefer openai/gpt-oss-120b first to preserve qwen/qwen3.8-27b quota for Vision QA', async () => {
+  assert.equal(router.PROVIDER_CATALOG.groq.textModels[0], 'openai/gpt-oss-120b');
+  assert.equal(router.PROVIDER_CATALOG.groq.visionModels[0], 'qwen/qwen3.8-27b');
+
+  router.resetRouterCaches();
+  router.registerProviderKeys('groq', ['gsk_TEXT_ONLY_KEY_1111111']);
+  const calledModels = [];
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calledModels.push(body.model);
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: '{"ok":true}' } }]
+    }), { status: 200 });
+  };
+  try {
+    const res = await router.callAiJson({ prompt: 'Return JSON', fetchImpl: fakeFetch });
+    assert.equal(res.model, 'openai/gpt-oss-120b');
+    assert.deepEqual(calledModels, ['openai/gpt-oss-120b']);
+  } finally {
+    router.resetRouterCaches();
+  }
+});
+
+test('Pass 0 -> Pass 1 recovers via cloud when local port is closed instead of dying with Yerel AI sunucusu kapali', async () => {
+  router.resetRouterCaches();
+  router.registerProviderKeys('groq', ['gsk_PASS1_KEY_1111111111111']);
+  const dummyImg = Buffer.from('jpg').toString('base64');
+  let callNum = 0;
+  const fakeFetch = async (url) => {
+    callNum += 1;
+    if (url.includes('api.groq.com')) {
+      // First attempt hits daily quota in Pass 0 so Pass 0 cools down Groq under hasOtherConfiguredProvider=true
+      if (callNum === 1) {
+        return new Response(JSON.stringify({ error: { message: 'tokens per day (TPD) exceeded' } }), { status: 429 });
+      }
+      // On Pass 1 retry (after local fails with ECONNREFUSED), cloud succeeds!
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '{"overall_score":9,"approved":true}' } }]
+      }), { status: 200 });
+    }
+    if (url.includes('localhost:1234')) {
+      throw new AggregateError([new Error('ECONNREFUSED')], 'ECONNREFUSED');
+    }
+    return new Response('err', { status: 500 });
+  };
+  try {
+    // Call 1 cools down Groq key on TPD while local is still considered reachable
+    const res = await router.callAiProvider({
+      prompt: 'Inspect',
+      images: [dummyImg],
+      localLlm: { mode: 'hybrid', endpoint: 'http://localhost:1234/v1', textModel: 'gemma-3-12b-it-qat', visionModel: 'gemma-3-12b-it-qat' },
+      providerOrder: ['groq', 'local'],
+      fetchImpl: fakeFetch
+    });
+    assert.equal(res.provider, 'groq');
+    assert.equal(res.model, 'qwen/qwen3.8-27b');
+
+    // Call 2 sees Groq daily-cooled in Pass 0? Actually local is now unreachable for 5m so hasOtherConfiguredProvider=false,
+    // meaning Call 2 directly hits Groq in Pass 0 without retrying dead localhost:1234!
+    let hitLocal = false;
+    const fakeFetch2 = async (url) => {
+      if (url.includes('localhost:1234')) hitLocal = true;
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '{"overall_score":10}' } }]
+      }), { status: 200 });
+    };
+    const res2 = await router.callAiProvider({
+      prompt: 'Inspect 2',
+      images: [dummyImg],
+      localLlm: { mode: 'hybrid', endpoint: 'http://localhost:1234/v1', textModel: 'gemma-3-12b-it-qat', visionModel: 'gemma-3-12b-it-qat' },
+      providerOrder: ['groq', 'local'],
+      fetchImpl: fakeFetch2
+    });
+    assert.equal(res2.provider, 'groq');
+    assert.equal(hitLocal, false, 'Closed local port must remain skipped during 5-minute cooldown');
+  } finally {
+    router.resetRouterCaches();
+  }
+});
+
+test('Asset Forge filters ambient sky/ocean and built-in airplane structural tokens while keeping seats & props', async () => {
+  const screenplay = planner.normalizeScreenplayObject({
+    era: 'modern_everyday',
+    isHistorical: false,
+    cast: { TEMEL: { outfit: 'jacket' } },
+    scenes: [{
+      sceneIndex: 0,
+      setting: 'airplane_cabin_3d',
+      environmentSpec: {
+        timeOfDay: 'day',
+        farHorizon: [
+          { id: 'cloud_layer_white', labelTr: 'Beyaz Bulutlar' },
+          { id: 'ocean_blue_distant', labelTr: 'Uzak Okyanus' },
+          { id: 'clouds_white_fluffy', labelTr: 'Kabarık Bulutlar' }
+        ],
+        midground: [
+          { id: 'overhead_compartments', labelTr: 'Baş Üstü Dolaplar' },
+          { id: 'window_shade_half_down', labelTr: 'Pencere Güneşliği' },
+          { id: 'airplane_passenger_rows', labelTr: 'Yolcu Koltuk Sıraları' }
+        ],
+        foregroundDetails: [
+          { id: 'seatbelt_buckle', labelTr: 'Kemer Tokası' },
+          { id: 'armrest_leather', labelTr: 'Deri Kolçak' },
+          { id: 'intercom_speaker_grille', labelTr: 'İnterkom Izgarası' }
+        ]
+      },
+      actors: [{ castId: 'TEMEL', pose: 'sit', rightHandItem: 'tea_glass' }],
+      props: [
+        { id: 'cloud_layer_white', x: 0, z: -2.2, surface: 'ground' },
+        { id: 'overhead_bin_left', x: -1.1, z: -1.0, surface: 'ground' },
+        { id: 'tea_glass', labelTr: 'Çay Bardağı', x: 0.2, z: 0.3, surface: 'tabletop' }
+      ]
+    }]
+  });
+
+  const res = await forge.prepareAssetsForScreenplay({
+    screenplay,
+    topic: 'Temel uçakta',
+    skipAiForge: true
+  });
+
+  const forgedIds = Object.keys(res.forgedBlueprints);
+  for (const banned of [
+    'cloud_layer_white',
+    'ocean_blue_distant',
+    'clouds_white_fluffy',
+    'overhead_compartments',
+    'overhead_bin_left',
+    'window_shade_half_down',
+    'airplane_passenger_rows',
+    'seatbelt_buckle',
+    'armrest_leather',
+    'intercom_speaker_grille'
+  ]) {
+    assert.ok(!forgedIds.includes(banned), `Ambient/structural token ${banned} must NOT be forged`);
+    assert.ok(!screenplay.scenes[0].props.some((p) => p.id === banned), `Token ${banned} must NOT be mounted on cabin floor`);
+  }
+  assert.ok(forgedIds.includes('airplane_passenger_seat'), 'airplane_passenger_seat must still be forged for seated actor');
+  assert.ok(forgedIds.includes('tea_glass'), 'Real foreground prop tea_glass must still be forged');
+});

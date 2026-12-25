@@ -89,6 +89,22 @@ const IGNORE_GENERIC_TOKENS = new Set([
   'seat_belts', 'passenger_seats'
 ]);
 
+const AMBIENT_LAYER_PREFIX_RE = /^(cloud|clouds|bulut|bulutlar|ocean|sea|deniz|sky|gokyuzu|sun|gunes|sunlight|daylight|moon|ay|star|stars|yildiz|wind|ruzgar|air|hava|fog|sis|mist|horizon|ufuk|atmosphere|atmosfer|ambient_light|cabin_lighting|led_strip)(_|$)/i;
+const AMBIENT_LAYER_SUFFIX_RE = /(_sky|_clouds|_cloud|_ocean|_sea|_horizon|_atmosphere|_distant|_patch|_sunlight|_daylight|_air)$/i;
+const AMBIENT_LAYER_WORD_RE = /(cloud|bulut|ocean|sea|deniz|sky|gok|horizon|ufuk|fog|sis|mist|wind|air)/i;
+const AIRPLANE_STRUCTURAL_RE = /^(overhead_bin|overhead_bins|overhead_compartment|overhead_compartments|cabin_wall|cabin_walls|cabin_ceiling|cabin_window|cabin_windows|airplane_window|airplane_windows|window_shade|airplane_aisle|aisle_carpet|passenger_row|passenger_rows|airplane_passenger_row|airplane_passenger_rows|seat_row|seat_rows|seatbelt|seatbelt_buckle|armrest|armrest_leather|intercom_speaker|intercom_grille)(_|$)/i;
+
+function isNonMountableAmbientOrStructuralId(rawId, setting = '') {
+  const id = normId(rawId);
+  if (!id || IGNORE_GENERIC_TOKENS.has(id)) return true;
+  if (AMBIENT_LAYER_PREFIX_RE.test(id)) return true;
+  if (AMBIENT_LAYER_SUFFIX_RE.test(id) && AMBIENT_LAYER_WORD_RE.test(id)) return true;
+  if (String(setting || '').toLowerCase() === 'airplane_cabin_3d' && AIRPLANE_STRUCTURAL_RE.test(id)) {
+    return true;
+  }
+  return false;
+}
+
 function normId(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
@@ -309,7 +325,7 @@ function diffScreenplayMissingAssets(screenplay, inventory = buildInstalled3DInv
 
     for (const p of (Array.isArray(sc.props) ? sc.props : [])) {
       const entry = parseAssetEntry(p);
-      if (!entry) continue;
+      if (!entry || isNonMountableAmbientOrStructuralId(entry.id, sc.setting)) continue;
       const surf = entry.surface === 'wall' ? 'wall' : (entry.surface === 'tabletop' || entry.surface === 'table' ? 'tabletop' : (entry.surface === 'floating' ? 'floating' : 'ground'));
       registerItem(entry, { sceneIndex: sIdx, mountSocket: surf, visualDesignHint: entry.visualDesignHint, labelTr: entry.labelTr });
     }
@@ -319,7 +335,7 @@ function diffScreenplayMissingAssets(screenplay, inventory = buildInstalled3DInv
       for (const layerKey of ['farHorizon', 'midground', 'foregroundDetails']) {
         for (const item of (Array.isArray(env[layerKey]) ? env[layerKey] : [])) {
           const entry = parseAssetEntry(item);
-          if (!entry) continue;
+          if (!entry || isNonMountableAmbientOrStructuralId(entry.id, sc.setting)) continue;
           const sock = layerKey === 'foregroundDetails' ? 'ground' : 'background';
           registerItem(entry, { sceneIndex: sIdx, mountSocket: sock, visualDesignHint: entry.visualDesignHint, labelTr: entry.labelTr });
         }
@@ -494,7 +510,7 @@ function buildProceduralBlueprintForItem(item = {}) {
       { shape: 'box', pos: [0, 0.18, 0], size: [0.028, 0.04, 0.036], color: '#64748B', roughness: 0.25, metalness: 0.88 },
       { shape: 'sphere', pos: [0, 0.31, 0.025], size: [0.04, 0.04, 0.02], color: '#F8FAFC', roughness: 0.1, metalness: 0.95 }
     ];
-  } else if (/(tree|bush|rock|stone|column|arch|mountain|fountain|agac|cali|kaya|tas|sutun|kemer|cesme|bulut|cloud)/i.test(hint)) {
+  } else if (/(tree|bush|rock|stone|column|arch|mountain|fountain|agac|cali|kaya|tas|sutun|kemer|cesme)/i.test(hint)) {
     placement = 'ground';
     parts = [
       { shape: 'cylinder', pos: [0, 0.08, 0], size: [0.85, 0.16, 0.85], radiusTop: 0.38, radiusBottom: 0.44, color: '#64748B', roughness: 0.82 },
@@ -668,7 +684,9 @@ async function prepareAssetsForScreenplay({
     for (let i = 0; i < scenes.length; i++) {
       const sc = scenes[i];
       if (!sc || typeof sc !== 'object') continue;
-      const props = Array.isArray(sc.props) ? sc.props.slice() : [];
+      const props = (Array.isArray(sc.props) ? sc.props : [])
+        .filter((p) => p && !isNonMountableAmbientOrStructuralId(p.id || p.propId || p.name, sc.setting))
+        .slice();
       const existingIds = new Set(props.map((p) => normId(p && p.id)));
 
       for (const p of props) {
@@ -693,7 +711,7 @@ async function prepareAssetsForScreenplay({
         let bgSlot = 0;
         for (const cand of bgCandidates) {
           const entry = parseAssetEntry(cand.raw);
-          if (!entry || existingIds.has(entry.id)) continue;
+          if (!entry || existingIds.has(entry.id) || isNonMountableAmbientOrStructuralId(entry.id, sc.setting)) continue;
           const glb = matchGlbForId(entry.id, inventory);
           const bp = combinedBlueprints[entry.id];
           if (!glb && !bp && !inventory.builtinPropIds.has(entry.id)) continue;

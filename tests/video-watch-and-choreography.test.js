@@ -429,9 +429,10 @@ test('callAiVideoWatch Phase 2B audits 2s contact sheets ONE AT A TIME on local 
   }
 });
 
-test('daily TPD on Groq qwen3.8-27b cools down only that model (leaving gpt-oss-120b usable) and skips spam when local is active', async () => {
+test('daily TPD on Groq gpt-oss-120b cools down only that model on that key (leaving gpt-oss-20b usable)', async () => {
   router.resetRouterCaches();
-  router.registerProviderKeys('groq', ['gsk_dailytest_1234567890abcdef']);
+  const testKey = 'gsk_dailytest_1234567890abcdef';
+  router.registerProviderKeys('groq', [testKey]);
   try {
     const localLlm = {
       mode: 'hybrid',
@@ -440,32 +441,36 @@ test('daily TPD on Groq qwen3.8-27b cools down only that model (leaving gpt-oss-
       visionModel: 'gemma-3-12b-it-qat',
       timeoutSec: 240
     };
+    const keyCount = router.resolveOrderedKeys('groq').length;
     const seen = [];
     const fakeFetch = async (url, init) => {
       const body = JSON.parse(init.body);
-      seen.push({ url, model: body.model });
-      if (body.model === 'qwen/qwen3.8-27b') {
-        return new Response(JSON.stringify({
-          error: { message: 'Rate limit reached for model qwen/qwen3.8-27b on tokens per day (TPD): Limit 200000' }
-        }), { status: 429 });
-      }
+      const auth = (init.headers && init.headers.Authorization) || '';
+      seen.push({ url, model: body.model, isTestKey: auth.includes(testKey) });
       if (body.model === 'openai/gpt-oss-120b') {
         return new Response(JSON.stringify({
-          choices: [{ message: { content: 'gpt-oss succeeded' } }]
+          error: { message: 'Rate limit reached for model openai/gpt-oss-120b on tokens per day (TPD): Limit 200000' }
+        }), { status: 429 });
+      }
+      if (body.model === 'openai/gpt-oss-20b') {
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: 'gpt-oss-20b succeeded' } }]
         }), { status: 200 });
       }
       return new Response('unexpected', { status: 500 });
     };
 
     const r1 = await router.callAiProvider({ prompt: 'hello', localLlm, providerOrder: ['groq', 'local'], fetchImpl: fakeFetch });
-    assert.equal(r1.model, 'openai/gpt-oss-120b');
-    assert.deepEqual(seen.map((s) => s.model), ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b']);
+    assert.equal(r1.model, 'openai/gpt-oss-20b');
+    assert.deepEqual(seen.filter((s) => s.isTestKey).map((s) => s.model), ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
 
-    // Second call must skip TPD-exhausted qwen3.8-27b immediately!
+    // Rotate through all remaining keys back to testKey — testKey MUST skip TPD-exhausted gpt-oss-120b immediately!
     seen.length = 0;
-    const r2 = await router.callAiProvider({ prompt: 'hello again', localLlm, providerOrder: ['groq', 'local'], fetchImpl: fakeFetch });
-    assert.equal(r2.model, 'openai/gpt-oss-120b');
-    assert.deepEqual(seen.map((s) => s.model), ['openai/gpt-oss-120b']);
+    for (let i = 0; i < keyCount; i++) {
+      const rn = await router.callAiProvider({ prompt: `hello again ${i}`, localLlm, providerOrder: ['groq', 'local'], fetchImpl: fakeFetch });
+      assert.equal(rn.model, 'openai/gpt-oss-20b');
+    }
+    assert.deepEqual(seen.filter((s) => s.isTestKey).map((s) => s.model), ['openai/gpt-oss-20b']);
   } finally {
     router.resetRouterCaches();
   }

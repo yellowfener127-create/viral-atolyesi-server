@@ -17,9 +17,9 @@ const PROVIDER_CATALOG = Object.freeze({
     endpoint: 'https://api.groq.com/openai/v1/chat/completions',
     keyPrefixHint: 'gsk_...',
     textModels: Object.freeze([
-      'qwen/qwen3.8-27b',
       'openai/gpt-oss-120b',
-      'openai/gpt-oss-20b'
+      'openai/gpt-oss-20b',
+      'qwen/qwen3.8-27b'
     ]),
     visionModels: Object.freeze([
       'qwen/qwen3.8-27b'
@@ -94,16 +94,25 @@ const MODEL_TRANSIENT_COOLDOWN_MS = 3 * 60 * 1000;
 const KEY_COOLDOWN_UNTIL = new Map(); // `${provider}:${key}` -> timestamp
 const KEY_INVALID = new Set();        // `${provider}:${key}`
 const VIDEO_KEY_UNSUPPORTED = new Set(); // `${provider}:${key}` (e.g. OpenRouter 402 video balance gate)
-const MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${model}` -> timestamp
+const MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${key|*}:${model}` -> timestamp
 const MODEL_DEAD = new Set();         // `${provider}:${model}` -> permanently retired/404
-const DAILY_MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${model}` -> timestamp (TPD/RPD)
+const DAILY_MODEL_COOLDOWN_UNTIL = new Map(); // `${provider}:${key|*}:${model}` -> timestamp (TPD/RPD)
 const DAILY_KEY_COOLDOWN_UNTIL = new Map();   // `${provider}:${key}` -> timestamp (free-models-per-day)
 const PROVIDER_RR_CURSOR = new Map();         // provider -> next start index
 const RUNTIME_KEY_POOLS = new Map();  // provider -> string[]
+const LOCAL_UNREACHABLE_COOLDOWN_MS = 5 * 60 * 1000;
 let LOCAL_UNREACHABLE_UNTIL = 0;
+
+function modelKeyTag(pid, key, model) {
+  return `${pid}:${key || '*'}:${model}`;
+}
 
 function isLocalCurrentlyReachable(localLlm) {
   return isLocalProviderActive(localLlm) && LOCAL_UNREACHABLE_UNTIL <= Date.now();
+}
+
+function clearLocalUnreachableCooldown() {
+  LOCAL_UNREACHABLE_UNTIL = 0;
 }
 
 function getDocKeysSafe() {
@@ -150,11 +159,12 @@ function markProviderKeyInvalid(provider, key) {
   KEY_INVALID.add(`${pid}:${k}`);
 }
 
-function markProviderModelCooldown(provider, model, ms = MODEL_TRANSIENT_COOLDOWN_MS) {
+function markProviderModelCooldown(provider, model, ms = MODEL_TRANSIENT_COOLDOWN_MS, key = '*') {
   const pid = String(provider || '').trim().toLowerCase();
   const m = String(model || '').trim();
   if (!pid || !m) return;
-  MODEL_COOLDOWN_UNTIL.set(`${pid}:${m}`, Date.now() + Math.max(1000, Number(ms) || MODEL_TRANSIENT_COOLDOWN_MS));
+  const k = String(key || '*').trim() || '*';
+  MODEL_COOLDOWN_UNTIL.set(modelKeyTag(pid, k, m), Date.now() + Math.max(1000, Number(ms) || MODEL_TRANSIENT_COOLDOWN_MS));
 }
 
 function registerProviderKeys(provider, keys) {
@@ -265,20 +275,44 @@ function getConfiguredProvidersSummary(localLlmOverride) {
   return summary;
 }
 
-function orderModelsForProvider(pid, models, { includeCooling = true } = {}) {
-  const now = Date.now();
+function orderModelsForProviderKey(pid, key, models, { includeCooling = true, filterDaily = false, nowTs = Date.now() } = {}) {
   const ready = [];
   const cooling = [];
+  let filteredCount = 0;
+  const k = String(key || '*').trim() || '*';
   for (const m of models) {
     if (!m) continue;
     if (MODEL_DEAD.has(`${pid}:${m}`)) continue;
-    const until = MODEL_COOLDOWN_UNTIL.get(`${pid}:${m}`) || 0;
-    if (until > now) cooling.push({ m, until });
-    else ready.push(m);
+    if (filterDaily) {
+      const dailyUntil = Math.max(
+        DAILY_MODEL_COOLDOWN_UNTIL.get(modelKeyTag(pid, k, m)) || 0,
+        DAILY_MODEL_COOLDOWN_UNTIL.get(modelKeyTag(pid, '*', m)) || 0
+      );
+      if (dailyUntil > nowTs) {
+        filteredCount += 1;
+        continue;
+      }
+    }
+    const until = Math.max(
+      MODEL_COOLDOWN_UNTIL.get(modelKeyTag(pid, k, m)) || 0,
+      MODEL_COOLDOWN_UNTIL.get(modelKeyTag(pid, '*', m)) || 0
+    );
+    if (until > nowTs) {
+      if (includeCooling) cooling.push({ m, until });
+      else filteredCount += 1;
+    } else {
+      ready.push(m);
+    }
   }
-  if (!includeCooling) return ready;
   cooling.sort((a, b) => a.until - b.until);
-  return ready.concat(cooling.map((x) => x.m));
+  return {
+    models: includeCooling ? ready.concat(cooling.map((x) => x.m)) : ready,
+    filteredCount
+  };
+}
+
+function orderModelsForProvider(pid, models, opts = {}) {
+  return orderModelsForProviderKey(pid, '*', models, opts).models;
 }
 
 function hasVisionContent(parts, images) {
@@ -791,7 +825,8 @@ async function callAiVideoWatch({
                 errors.push(`openrouter/${model} [${keyTag}] boş yanıt döndürdü`);
                 continue;
               }
-              MODEL_COOLDOWN_UNTIL.delete(`openrouter:${model}`);
+              MODEL_COOLDOWN_UNTIL.delete(modelKeyTag('openrouter', key, model));
+              MODEL_COOLDOWN_UNTIL.delete(modelKeyTag('openrouter', '*', model));
               return {
                 ok: true,
                 mode: (proxy.hasAudio && /omni/i.test(model)) ? 'native_video_audio' : 'native_video',
@@ -976,7 +1011,7 @@ async function callAiVideoWatch({
   }
 
   // Step 2B: Local 6 GB VRAM safe path — audit ONE contact sheet at a time and merge results!
-  if (isLocalProviderActive(localLlm)) {
+  if (isLocalCurrentlyReachable(localLlm)) {
     const sheetResults = [];
     let lastLocalModel = '';
     for (let si = 0; si < sheetPack.sheets.length; si++) {
@@ -1198,6 +1233,8 @@ async function callAiProvider({
   let groqRetriedAfterWait = false;
   for (let pass = 0; pass < 2; pass++) {
     let shortestPerMinuteWaitMs = 0;
+    let skippedInPass0 = false;
+    let localClosedInPass0 = false;
     for (let oi = 0; oi < order.length; oi++) {
       const rawPid = order[oi];
       const pid = String(rawPid || '').trim().toLowerCase();
@@ -1247,8 +1284,9 @@ async function callAiProvider({
             const rawErr = `${String((err && err.message) || err)}${causeTxt}`;
             const isPortClosed = /ECONNREFUSED|AggregateError/i.test(rawErr) || (err && err.name === 'AggregateError');
             if (isPortClosed) {
-              LOCAL_UNREACHABLE_UNTIL = Date.now() + 60 * 1000;
-              console.warn('[ai-router] Yerel AI sunucusu kapalı (port erişilemedi) -> 60s boyunca bulut sağlayıcılar kullanılacak.');
+              LOCAL_UNREACHABLE_UNTIL = Date.now() + LOCAL_UNREACHABLE_COOLDOWN_MS;
+              if (pass === 0) localClosedInPass0 = true;
+              console.warn('[ai-router] Yerel AI sunucusu kapalı (port erişilemedi) -> 5dk boyunca bulut sağlayıcılar kullanılacak.');
               errors.push(`local/${localModel}: Yerel AI sunucusu kapalı`);
               break;
             }
@@ -1276,7 +1314,9 @@ async function callAiProvider({
       const nowTs = Date.now();
       let keys = resolveOrderedKeys(pid);
       if (pass === 0 && hasOtherConfiguredProvider) {
+        const beforeKeys = keys.length;
         keys = keys.filter((k) => (DAILY_KEY_COOLDOWN_UNTIL.get(`${pid}:${k}`) || 0) <= nowTs);
+        if (keys.length < beforeKeys) skippedInPass0 = true;
       }
       if (pass === 0 && pid === 'groq' && keys.length > 1) {
         keys = rotateHealthyKeysRoundRobin(pid, keys);
@@ -1285,16 +1325,19 @@ async function callAiProvider({
 
       const rawModels = needVision ? spec.visionModels : spec.textModels;
       const skipCoolingOpenRouter = pass === 0 && pid === 'openrouter' && hasOtherConfiguredProvider;
-      let models = orderModelsForProvider(pid, rawModels, { includeCooling: !skipCoolingOpenRouter });
-      if (pass === 0 && hasOtherConfiguredProvider) {
-        models = models.filter((m) => (DAILY_MODEL_COOLDOWN_UNTIL.get(`${pid}:${m}`) || 0) <= nowTs);
-      }
-      if (!models.length) continue;
 
       let groqPerMinuteWaitMs = 0;
       for (let ki = 0; ki < keys.length; ki++) {
         const key = keys[ki];
         const keyTag = `...${key.slice(-4)}`;
+        const ordered = orderModelsForProviderKey(pid, key, rawModels, {
+          includeCooling: !skipCoolingOpenRouter,
+          filterDaily: pass === 0 && hasOtherConfiguredProvider,
+          nowTs
+        });
+        if (pass === 0 && ordered.filteredCount > 0) skippedInPass0 = true;
+        const models = ordered.models;
+        if (!models.length) continue;
         let keyBlocked = false;
 
         const perModelTimeoutMs = pid === 'openrouter' ? Math.min(timeoutMs, 30000) : timeoutMs;
@@ -1359,7 +1402,7 @@ async function callAiProvider({
               }
               if (attempt.res.status === 429) {
                 sawQuota = true;
-                const isDailyQuota = /tokens per day|requests per day|TPD|RPD|free-models-per-day/i.test(attempt.rawText);
+                const isDailyQuota = /tokens per day|requests per day|rate limit per day|\bper day\b|TPD|RPD|free-models-per-day/i.test(attempt.rawText);
                 const isWholeKeyDaily = /free-models-per-day/i.test(attempt.rawText);
                 if (isDailyQuota) {
                   if (isWholeKeyDaily) {
@@ -1368,8 +1411,8 @@ async function callAiProvider({
                     keyBlocked = true;
                     break;
                   }
-                  DAILY_MODEL_COOLDOWN_UNTIL.set(`${pid}:${model}`, Date.now() + 30 * 60 * 1000);
-                  markProviderModelCooldown(pid, model, 30 * 60 * 1000);
+                  DAILY_MODEL_COOLDOWN_UNTIL.set(modelKeyTag(pid, key, model), Date.now() + 30 * 60 * 1000);
+                  markProviderModelCooldown(pid, model, 30 * 60 * 1000, key);
                   continue;
                 }
                 const isPerMinute = /per minute|OTPM|ITPM|TPM|RPM|try again in \d+(\.\d+)?s/i.test(attempt.rawText);
@@ -1383,7 +1426,7 @@ async function callAiProvider({
                     groqPerMinuteWaitMs = waitMs;
                   }
                   if (mi < models.length - 1) {
-                    markProviderModelCooldown(pid, model, waitMs);
+                    markProviderModelCooldown(pid, model, waitMs, key);
                     continue;
                   }
                   markProviderKeyQuota(pid, key, waitMs);
@@ -1405,7 +1448,7 @@ async function callAiProvider({
                 continue;
               }
               if (attempt.res.status === 500 || attempt.res.status === 502 || attempt.res.status === 503 || attempt.res.status === 504) {
-                markProviderModelCooldown(pid, model, MODEL_TRANSIENT_COOLDOWN_MS);
+                markProviderModelCooldown(pid, model, MODEL_TRANSIENT_COOLDOWN_MS, key);
                 continue;
               }
               continue;
@@ -1418,14 +1461,14 @@ async function callAiProvider({
               errors.push(`${pid}/${model} [${keyTag}] boş yanıt döndürdü`);
               continue;
             }
-            MODEL_COOLDOWN_UNTIL.delete(`${pid}:${model}`);
+            MODEL_COOLDOWN_UNTIL.delete(modelKeyTag(pid, key, model));
             return { text: cleanOut, rawText: rawOut, provider: pid, model };
           } catch (err) {
             const msg = `${pid}/${model} [${keyTag}]: ${String((err && err.message) || err).slice(0, 160)}`;
             errors.push(msg);
             console.warn(`[ai-router] ${msg}`);
             if (err && (err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(String(err.message || '')))) {
-              markProviderModelCooldown(pid, model, 5 * 60 * 1000);
+              markProviderModelCooldown(pid, model, 5 * 60 * 1000, key);
             }
           }
         }
@@ -1463,6 +1506,10 @@ async function callAiProvider({
       if (waitCandidateMs > 0 && fetchImpl === fetch) {
         console.log(`[ai-router] Dakikalık hız limiti (OTPM/ITPM) -> ${Math.round(waitCandidateMs / 1000)}s beklenip tekrar deneniyor...`);
         await new Promise((r) => setTimeout(r, waitCandidateMs));
+        continue;
+      }
+      if (skippedInPass0 || localClosedInPass0) {
+        console.log('[ai-router] Pass 0 atlanan/kapalı sağlayıcı sonrası Pass 1 bulut yedeği hemen deneniyor...');
         continue;
       }
     }
@@ -1687,6 +1734,7 @@ module.exports = {
   DEFAULT_PROVIDER_ORDER,
   PROVIDER_CATALOG,
   resetRouterCaches,
+  clearLocalUnreachableCooldown,
   markProviderKeyQuota,
   markProviderKeyInvalid,
   markProviderModelCooldown,
