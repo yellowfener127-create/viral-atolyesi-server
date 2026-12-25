@@ -475,7 +475,7 @@ function stitchThreePanelFilmstrip(framePaths = [], outPath, ffmpegBin = 'ffmpeg
     valid.forEach((p, idx) => {
       inputs.push('-i', p);
       const padRight = idx < valid.length - 1 ? 2 : 0;
-      filterParts.push(`[${idx}:v]scale=240:426:force_original_aspect_ratio=increase,crop=240:426,setsar=1${padRight ? `,pad=iw+${padRight}:ih:0:0:color=0x111827` : ''}[v${idx}]`);
+      filterParts.push(`[${idx}:v]scale=184:328:force_original_aspect_ratio=increase,crop=184:328,setsar=1${padRight ? `,pad=iw+${padRight}:ih:0:0:color=0x111827` : ''}[v${idx}]`);
     });
     const labels = valid.map((_, idx) => `[v${idx}]`).join('');
     const filter = `${filterParts.join(';')};${labels}hstack=inputs=${valid.length}[out]`;
@@ -833,8 +833,62 @@ async function callAiVideoWatch({
     errors.push('OpenRouter video izleme anahtarı veya modeli yok');
   }
 
+  const mergeContactSheetVerdicts = (sheetResults) => {
+    const scores = sheetResults
+      .map((r) => Number(r.overall_score) || 0)
+      .filter((n) => n > 0);
+    const mergedScore = scores.length
+      ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1))
+      : 0;
+    const mergedScenesMap = new Map();
+    const motionNotes = [];
+    const summaries = [];
+    for (const r of sheetResults) {
+      const mn = String(r.motion_notes || '').trim();
+      if (mn && !motionNotes.includes(mn)) motionNotes.push(mn);
+      const sm = String(r.summary || '').trim();
+      if (sm && !summaries.includes(sm)) summaries.push(sm);
+      for (const sc of (Array.isArray(r.scenes) ? r.scenes : [])) {
+        if (!sc || typeof sc !== 'object') continue;
+        const idx = Number(sc.sceneIndex);
+        if (!Number.isFinite(idx)) continue;
+        if (!mergedScenesMap.has(idx)) {
+          mergedScenesMap.set(idx, {
+            sceneIndex: idx,
+            score: Number(sc.score) || 0,
+            defects: Array.isArray(sc.defects) ? [...new Set(sc.defects.map(String).filter(Boolean))] : [],
+            fixes: Array.isArray(sc.fixes) ? [...sc.fixes] : []
+          });
+        } else {
+          const cur = mergedScenesMap.get(idx);
+          const scScore = Number(sc.score) || 0;
+          if (scScore > 0 && (!cur.score || scScore < cur.score)) cur.score = scScore;
+          if (Array.isArray(sc.defects)) {
+            for (const d of sc.defects.map(String).filter(Boolean)) {
+              if (!cur.defects.includes(d)) cur.defects.push(d);
+            }
+          }
+          if (Array.isArray(sc.fixes)) {
+            for (const fx of sc.fixes) {
+              const key = JSON.stringify(fx);
+              if (!cur.fixes.some((e) => JSON.stringify(e) === key)) cur.fixes.push(fx);
+            }
+          }
+        }
+      }
+    }
+    return {
+      overall_score: mergedScore,
+      approved: mergedScore >= 9 || sheetResults.every((r) => r.approved === true),
+      audio_sync_ok: sheetResults.every((r) => r.audio_sync_ok !== false),
+      motion_notes: motionNotes.join(' | '),
+      summary: summaries.join(' | '),
+      scenes: [...mergedScenesMap.values()].sort((a, b) => a.sceneIndex - b.sceneIndex)
+    };
+  };
+
   // Phase 2: Last resort ONLY after ALL native video waves fail -> 2-second frame contact sheets
-  // Step 2A: Cloud fast path (Groq Qwen 3.8 / OpenRouter vision)
+  // Step 2A: Cloud fast path — audit ONE contact sheet at a time so each call stays << 7,000 Groq ITPM!
   if (typeof onStatus === 'function') {
     onStatus({
       phase: 'fallback_2s',
@@ -848,46 +902,68 @@ async function callAiVideoWatch({
     intervalSec: 2,
     maxSheets: 3
   });
-  const sheetLegend = sheetPack.sheets.map((s, idx) =>
-    `Sheet ${idx + 1}: ${s.frameCount} chronological frames (${s.cols}x${s.rows} grid, left-to-right, top-to-bottom) covering ${s.startSec}s–${s.endSec}s (1 frame every ${sheetPack.intervalSec}s).`
-  ).join('\n');
-  const fallbackParts = [
-    {
-      text: [
-        `CHRONOLOGICAL 2-SECOND VIDEO CONTACT SHEETS (${sheetPack.totalFrames} frames total, 1 frame every ${sheetPack.intervalSec} seconds):`,
-        sheetLegend,
-        '',
-        String(prompt || 'Inspect all frames chronologically and audit the entire video in strict JSON.')
-      ].join('\n')
-    }
-  ];
-  for (const s of sheetPack.sheets) {
-    fallbackParts.push({ inlineData: { mimeType: s.mimeType, data: s.data } });
-  }
 
   let cloudErr = null;
   try {
-    const fbRes = await callAiProvider({
-      parts: fallbackParts,
-      jsonMode,
-      maxOutputTokens: Math.min(maxOutputTokens, 1600),
-      temperature,
-      timeoutMs: 65000,
-      localLlm,
-      providerOrder: ['groq', 'openrouter'],
-      fetchImpl
-    });
-    return {
-      ok: true,
-      mode: 'fallback_2s_frames',
-      provider: fbRes.provider,
-      model: fbRes.model,
-      text: fbRes.text,
-      rawText: fbRes.rawText,
-      totalFrames: sheetPack.totalFrames,
-      intervalSec: sheetPack.intervalSec,
-      nativeErrors: errors.slice(-6)
-    };
+    const cloudResults = [];
+    let lastCloudProvider = '';
+    let lastCloudModel = '';
+    for (let si = 0; si < sheetPack.sheets.length; si++) {
+      const s = sheetPack.sheets[si];
+      const singleSheetCloudPrompt = [
+        `CHRONOLOGICAL 2-SECOND VIDEO CONTACT SHEETS (Sheet ${si + 1}/${sheetPack.sheets.length}, ${s.frameCount} frames, ${s.cols}x${s.rows} grid covering ${s.startSec}s–${s.endSec}s, ${sheetPack.totalFrames} frames total, 1 frame every ${sheetPack.intervalSec}s):`,
+        `Audit ONLY the frames visible in this sheet against the matching timeline segment below.`,
+        '',
+        String(prompt || 'Inspect all frames chronologically and audit the entire video in strict JSON.')
+      ].join('\n');
+      const fbRes = await callAiProvider({
+        parts: [
+          { text: singleSheetCloudPrompt },
+          { inlineData: { mimeType: s.mimeType, data: s.data } }
+        ],
+        jsonMode,
+        maxOutputTokens: Math.min(maxOutputTokens, 1400),
+        temperature,
+        timeoutMs: 65000,
+        localLlm,
+        providerOrder: ['groq', 'openrouter'],
+        fetchImpl
+      });
+      lastCloudProvider = fbRes.provider || lastCloudProvider;
+      lastCloudModel = fbRes.model || lastCloudModel;
+      const parsed = extractJsonClean(fbRes.rawText || fbRes.text);
+      const obj = Array.isArray(parsed) ? (parsed.find((x) => x && typeof x === 'object') || null) : parsed;
+      if (obj && typeof obj === 'object') cloudResults.push(obj);
+      else if (sheetPack.sheets.length === 1) {
+        return {
+          ok: true,
+          mode: 'fallback_2s_frames',
+          provider: fbRes.provider,
+          model: fbRes.model,
+          text: fbRes.text,
+          rawText: fbRes.rawText,
+          totalFrames: sheetPack.totalFrames,
+          intervalSec: sheetPack.intervalSec,
+          nativeErrors: errors.slice(-6)
+        };
+      }
+    }
+    if (cloudResults.length > 0) {
+      const mergedJson = JSON.stringify(mergeContactSheetVerdicts(cloudResults));
+      return {
+        ok: true,
+        mode: 'fallback_2s_frames',
+        provider: lastCloudProvider,
+        model: lastCloudModel,
+        text: mergedJson,
+        rawText: mergedJson,
+        totalFrames: sheetPack.totalFrames,
+        intervalSec: sheetPack.intervalSec,
+        sheetsAudited: cloudResults.length,
+        nativeErrors: errors.slice(-6)
+      };
+    }
+    throw new Error('Bulut 2s kare şeritlerinden geçerli JSON dönmedi.');
   } catch (err) {
     cloudErr = err;
     errors.push(`fallback_cloud: ${String((err && err.message) || err).slice(0, 160)}`);
@@ -942,58 +1018,7 @@ async function callAiVideoWatch({
     }
 
     if (sheetResults.length > 0) {
-      const scores = sheetResults
-        .map((r) => Number(r.overall_score) || 0)
-        .filter((n) => n > 0);
-      const mergedScore = scores.length
-        ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1))
-        : 0;
-      const mergedScenesMap = new Map();
-      const motionNotes = [];
-      const summaries = [];
-      for (const r of sheetResults) {
-        const mn = String(r.motion_notes || '').trim();
-        if (mn && !motionNotes.includes(mn)) motionNotes.push(mn);
-        const sm = String(r.summary || '').trim();
-        if (sm && !summaries.includes(sm)) summaries.push(sm);
-        for (const sc of (Array.isArray(r.scenes) ? r.scenes : [])) {
-          if (!sc || typeof sc !== 'object') continue;
-          const idx = Number(sc.sceneIndex);
-          if (!Number.isFinite(idx)) continue;
-          if (!mergedScenesMap.has(idx)) {
-            mergedScenesMap.set(idx, {
-              sceneIndex: idx,
-              score: Number(sc.score) || 0,
-              defects: Array.isArray(sc.defects) ? [...new Set(sc.defects.map(String).filter(Boolean))] : [],
-              fixes: Array.isArray(sc.fixes) ? [...sc.fixes] : []
-            });
-          } else {
-            const cur = mergedScenesMap.get(idx);
-            const scScore = Number(sc.score) || 0;
-            if (scScore > 0 && (!cur.score || scScore < cur.score)) cur.score = scScore;
-            if (Array.isArray(sc.defects)) {
-              for (const d of sc.defects.map(String).filter(Boolean)) {
-                if (!cur.defects.includes(d)) cur.defects.push(d);
-              }
-            }
-            if (Array.isArray(sc.fixes)) {
-              for (const fx of sc.fixes) {
-                const key = JSON.stringify(fx);
-                if (!cur.fixes.some((e) => JSON.stringify(e) === key)) cur.fixes.push(fx);
-              }
-            }
-          }
-        }
-      }
-      const merged = {
-        overall_score: mergedScore,
-        approved: mergedScore >= 9 || sheetResults.every((r) => r.approved === true),
-        audio_sync_ok: sheetResults.every((r) => r.audio_sync_ok !== false),
-        motion_notes: motionNotes.join(' | '),
-        summary: summaries.join(' | '),
-        scenes: [...mergedScenesMap.values()].sort((a, b) => a.sceneIndex - b.sceneIndex)
-      };
-      const mergedJson = JSON.stringify(merged);
+      const mergedJson = JSON.stringify(mergeContactSheetVerdicts(sheetResults));
       return {
         ok: true,
         mode: 'fallback_2s_frames',
@@ -1162,6 +1187,7 @@ async function callAiProvider({
   const order = Array.isArray(providerOrder) && providerOrder.length ? providerOrder : DEFAULT_PROVIDER_ORDER;
   const errors = [];
   let sawQuota = false;
+  let sawPayloadTooLarge = false;
 
   let groqRetriedAfterWait = false;
   for (let pass = 0; pass < 2; pass++) {
@@ -1314,7 +1340,8 @@ async function callAiProvider({
               const msg = `${pid}/${model} [${keyTag}] HTTP ${attempt.res.status}: ${snippet}`;
               errors.push(msg);
               console.warn(`[ai-router] ${msg}`);
-              if (attempt.res.status === 413) {
+              if (attempt.res.status === 413 || (attempt.res.status === 429 && /Request too large/i.test(attempt.rawText))) {
+                sawPayloadTooLarge = true;
                 continue;
               }
               if (attempt.res.status === 429) {
@@ -1420,8 +1447,8 @@ async function callAiProvider({
       ? `Tüm ücretsiz AI sağlayıcıları yanıt veremedi (${errors.slice(-3).join(' | ')})`
       : 'Aktif ücretsiz AI sağlayıcısı yok. Araçlar → AI Motoru (0 TL) bölümünden Groq, OpenRouter veya Mistral anahtarı ekle.'
   );
-  err.statusCode = errors.length ? (sawQuota ? 429 : 503) : 401;
-  err.code = sawQuota ? 'API_QUOTA_EXHAUSTED' : (errors.length ? 'AI_PROVIDERS_FAILED' : 'NO_AI_PROVIDER');
+  err.statusCode = errors.length ? (sawQuota ? 429 : (sawPayloadTooLarge ? 413 : 503)) : 401;
+  err.code = sawQuota ? 'API_QUOTA_EXHAUSTED' : (sawPayloadTooLarge ? 'PAYLOAD_TOO_LARGE' : (errors.length ? 'AI_PROVIDERS_FAILED' : 'NO_AI_PROVIDER'));
   throw err;
 }
 

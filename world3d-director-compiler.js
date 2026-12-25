@@ -21,6 +21,7 @@ const remotionRenderer = require('./remotion-renderer');
 const aiProviderRouter = require('./ai-provider-router');
 const telemetry = require('./production-telemetry');
 const screenplayPlanner = require('./cinematic-screenplay-planner');
+const assetForge = require('./world3d-asset-forge');
 
 const WORLD3D_COMPONENTS_DIR = path.join(__dirname, 'remotion', 'world3d');
 const NODE_MODULES_DIR = path.join(__dirname, 'node_modules');
@@ -99,7 +100,7 @@ const CLEAR_HANDS_POSES = new Set([
 ]);
 
 const SEATING_PROP_RE = /(chair|bench|sofa|couch|stool|seat|pew|throne|dining_table_set_3d|cafe_table|office_boardroom_3d|school_desk)/i;
-const SEATING_SETTING_RE = /^(airplane_cabin_3d)$/i;
+const SEATING_SETTING_RE = /^(airplane_cabin_3d|cafe_interior_3d|dining_room_3d|cozy_living_room_3d)$/i;
 
 function sanitizeChairlessPose(pose, isLake = false, sceneText = '') {
   const low = String(pose || '').trim().toLowerCase();
@@ -367,6 +368,20 @@ function buildAutoActionBeats(actor, sceneText = '') {
   const baseExpr = String(actor && actor.expression || 'curious').trim().toLowerCase();
   const held = actor && actor.heldItem ? String(actor.heldItem) : 'none';
   const lowText = String(sceneText || '').toLowerCase();
+  const isSeated = basePose === 'sit' || basePose === 'laugh_sit' || basePose === 'lean_forward_sit';
+  if (isSeated) {
+    const startSeated = basePose === 'laugh_sit' ? 'sit' : basePose;
+    const endSeated = /(kahkaha|gül|laugh|funny|smile)/i.test(lowText)
+      ? 'laugh_sit'
+      : (basePose === 'sit' ? 'lean_forward_sit' : basePose);
+    const endExpr = (baseExpr === 'neutral' || !baseExpr)
+      ? (endSeated === 'laugh_sit' ? 'happy' : 'curious')
+      : baseExpr;
+    return [
+      { startPct: 0.0, pose: startSeated, expression: baseExpr || 'curious', heldItem: held },
+      { startPct: 0.45, pose: endSeated, expression: endExpr, heldItem: held }
+    ];
+  }
   const startPose = (basePose === 'neutral' || basePose === 'idle' || basePose === 'stand')
     ? 'thinking'
     : (basePose === 'laugh_doubled_over' ? 'gasp_cover_mouth' : (basePose === 'facepalm' ? 'shrug_confused' : (basePose === 'cheer' ? 'explain' : 'explain')));
@@ -895,13 +910,13 @@ const BACKDROP_TALL_PROP_IDS = new Set([
 ]);
 
 function solvePropLayout(props = [], actors = [], isLake = false) {
-  const safeProps = (Array.isArray(props) ? props : []).slice(0, 8);
+  const safeProps = (Array.isArray(props) ? props : []).slice(0, 14);
   const hasTable = safeProps.some((p) => p && TABLE_SUPPORT_IDS.has(String(p.id || '').toLowerCase()));
 
   return safeProps.map((raw, idx) => {
     const p = { ...raw };
     const pidLow = String(p.id || '').toLowerCase();
-    const isBackdropProp = BACKDROP_TALL_PROP_IDS.has(pidLow);
+    const isBackdropProp = BACKDROP_TALL_PROP_IDS.has(pidLow) || Boolean(p.fromEnvironmentSpec);
     const slotPt = p.slot && SLOT_COORDS[String(p.slot).toLowerCase()] ? SLOT_COORDS[String(p.slot).toLowerCase()] : null;
     let x = (p.x != null && Number.isFinite(Number(p.x)))
       ? Number(p.x)
@@ -910,12 +925,32 @@ function solvePropLayout(props = [], actors = [], isLake = false) {
       ? Number(p.z)
       : (Array.isArray(p.position) && Number.isFinite(Number(p.position[2])) ? Number(p.position[2]) : (slotPt ? slotPt[1] : 0.42));
 
+    // Locked seat directly underneath a seated actor — never nudge away!
+    if (p.attachedToActorSeat === true) {
+      return {
+        ...p,
+        x: Number(x.toFixed(2)),
+        z: Number(z.toFixed(2)),
+        surface: 'ground',
+        scale: clamp(Number(p.scale) || 1.0, 0.35, 1.8)
+      };
+    }
+
     let surface = String(p.surface || p.placement || 'ground').toLowerCase();
+    if (surface === 'wall') {
+      return {
+        ...p,
+        x: Number(clamp(x, -1.85, 1.85).toFixed(2)),
+        z: Number((p.z != null && Number.isFinite(Number(p.z)) ? Number(p.z) : -2.75).toFixed(2)),
+        surface: 'wall',
+        scale: clamp(Number(p.scale) || 1.0, 0.35, 1.8)
+      };
+    }
     if ((surface === 'table' || surface === 'tabletop') && !hasTable) {
       surface = 'ground';
     }
     if (isBackdropProp) {
-      // Tall backdrop props (trees/houses/gates) ALWAYS stay behind actors so they never occlude faces or push into front foreground!
+      // Tall backdrop props (trees/houses/gates/environmentSpec) ALWAYS stay behind actors!
       z = Math.min(-1.15, z);
       if (Math.abs(x) < 0.85) x = x < 0 ? -1.18 : 1.18;
       x = clamp(x, -1.85, 1.85);
@@ -1213,17 +1248,22 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
         ca.heldItem = 'none';
       }
       if (Array.isArray(ca.actionBeats) && ca.actionBeats.length) {
+        const keepSeatedActor = /^(sit|laugh_sit|lean_forward_sit)$/i.test(String(ca.pose || ''))
+          && !/(ayağa kalk|stand up|stands up|yerinden fırl)/i.test(sceneText);
         ca.actionBeats = ca.actionBeats
           .filter((b) => b && typeof b === 'object')
-          .slice(0, 4)
+          .slice(0, 5)
           .map((b, bi) => {
             const bpPose = String(b.pose || ca.pose || 'explain').trim().toLowerCase();
             let safePose = (isHistorical && bpPose === 'send_beacon') ? 'point_up' : bpPose;
+            if (keepSeatedActor && (safePose === 'explain' || safePose === 'neutral' || safePose === 'thinking' || safePose === 'stand' || safePose === 'idle')) {
+              safePose = 'lean_forward_sit';
+            }
             if (!hasSeating) safePose = sanitizeChairlessPose(safePose, isLake, sceneText);
             const rawHeld = b.heldItem != null ? String(b.heldItem) : (ca.heldItem || 'none');
             return {
               ...b,
-              startPct: clamp(Number(b.startPct != null ? b.startPct : bi * 0.42), 0, 0.92),
+              startPct: clamp(Number(b.startPct != null ? b.startPct : bi * 0.42), 0, 0.94),
               pose: safePose,
               expression: normalizeExpressionId(b.expression || ca.expression || 'curious'),
               heldItem: CLEAR_HANDS_POSES.has(safePose) ? 'none' : rawHeld
@@ -1254,8 +1294,59 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     const shotWords = (timedScenes[idx] && Array.isArray(timedScenes[idx].words)) ? timedScenes[idx].words : [];
     resolveDialogueWindows(s, shotWords);
 
+    // Guarantee a real 3D seat directly underneath EVERY seated actor!
+    const effRawProps = rawProps.slice();
+    const isPlaneSetting = String(s.setting || '').toLowerCase() === 'airplane_cabin_3d';
+    const seatMatchRe = /(seat|chair|bench|sofa|stool|koltuk|sandalye|tabure)/i;
+    for (const actor of (s.actors || [])) {
+      if (!actor || !/^(sit|laugh_sit|lean_forward_sit)$/i.test(String(actor.pose || ''))) continue;
+      const ax = Number(actor.x) || 0;
+      const az = Number(actor.z) || 0;
+      const hasNearbySeat = effRawProps.some((p) => {
+        if (!p || !seatMatchRe.test(String(p.id || ''))) return false;
+        const px = p.x != null && Number.isFinite(Number(p.x)) ? Number(p.x) : 99;
+        const pz = p.z != null && Number.isFinite(Number(p.z)) ? Number(p.z) : 99;
+        return Math.hypot(px - ax, pz - az) <= 0.45;
+      });
+      if (!hasNearbySeat && effRawProps.length < 14) {
+        if (isPlaneSetting) {
+          if (!bp.customBlueprints.airplane_passenger_seat) {
+            bp.customBlueprints.airplane_passenger_seat = assetForge.buildProceduralBlueprintForItem({
+              id: 'airplane_passenger_seat',
+              labelTr: 'Uçak Yolcu Koltuğu',
+              mountSocket: 'ground'
+            });
+          }
+          effRawProps.push({
+            id: 'airplane_passenger_seat',
+            labelTr: 'Uçak Yolcu Koltuğu',
+            customKey: 'airplane_passenger_seat',
+            x: ax,
+            z: Number((az - 0.05).toFixed(2)),
+            rotationY: Number(actor.rotationY) || 0,
+            surface: 'ground',
+            scale: 1.0,
+            attachedToActorSeat: true
+          });
+        } else {
+          effRawProps.push({
+            id: 'chair_wood',
+            labelTr: 'Ahşap Sandalye',
+            glbFile: '/assets/3d/models/chair_wood.glb',
+            targetHeight: 0.92,
+            x: ax,
+            z: Number((az - 0.05).toFixed(2)),
+            rotationY: Number(actor.rotationY) || 0,
+            surface: 'ground',
+            scale: 1.0,
+            attachedToActorSeat: true
+          });
+        }
+      }
+    }
+
     // Props tidy (upgrade empty food_bowl to creamy clay_yogurt_bowl on yogurt tales!)
-    let props = solvePropLayout(rawProps, actors, isLake).map((p) => {
+    let props = solvePropLayout(effRawProps, actors, isLake).map((p) => {
       let pid = String(p && p.id || '').toLowerCase();
       if (isYogurtStory && (pid === 'food_bowl' || pid === 'bowl')) {
         const next = { ...p, id: 'clay_yogurt_bowl', fillLevel: 1.0, showSpoon: p.showSpoon !== false };
@@ -1266,6 +1357,9 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
       const matchedGlb = glbById.get(pid);
       if (matchedGlb && !p.glbFile) {
         return { ...p, glbFile: matchedGlb.publicPath, targetHeight: p.targetHeight || matchedGlb.targetHeight };
+      }
+      if (bp.customBlueprints && bp.customBlueprints[pid] && !p.customKey && !p.glbFile) {
+        return { ...p, customKey: pid };
       }
       return p;
     });
@@ -1712,6 +1806,26 @@ function applyDirectorCorrections(blueprint, qaVerdict, opts = {}) {
           sceneLog.push('ground_prop(all)');
           sceneLogTr.push('nesneler yere indirildi');
         }
+      } else if (op === 'set_actor_micro') {
+        const ai = findActorById(scene, fx.castId, bp.cast);
+        if (ai >= 0) {
+          const act = scene.actors[ai];
+          if (fx.torsoLean != null && Number.isFinite(Number(fx.torsoLean))) act.torsoLean = clamp(Number(fx.torsoLean), -0.28, 0.44);
+          if (fx.torsoLeanSide != null && Number.isFinite(Number(fx.torsoLeanSide))) act.torsoLeanSide = clamp(Number(fx.torsoLeanSide), -0.22, 0.22);
+          if (Array.isArray(fx.blinkAtPct)) act.blinkAtPct = fx.blinkAtPct.map((n) => clamp(Number(n) || 0.35, 0.05, 0.95)).slice(0, 6);
+          if (fx.wink === 'none' || fx.wink === 'left' || fx.wink === 'right') act.wink = fx.wink;
+          if (Array.isArray(fx.winkAtPct) && fx.winkAtPct.length >= 2) act.winkAtPct = [clamp(Number(fx.winkAtPct[0]) || 0.5, 0, 0.95), clamp(Number(fx.winkAtPct[1]) || 0.7, 0.05, 1.0)];
+          if (fx.eyebrowLift != null && Number.isFinite(Number(fx.eyebrowLift))) act.eyebrowLift = clamp(Number(fx.eyebrowLift), -0.30, 0.35);
+          sceneLog.push(`set_actor_micro(${act.castId})`);
+          sceneLogTr.push(`${act.castId} mikro mimik/eğilme güncellendi`);
+        }
+      } else if (op === 'set_prop_trajectory') {
+        const pi = findPropById(scene, fx.propId || fx.id);
+        if (pi >= 0 && fx.trajectory && typeof fx.trajectory === 'object') {
+          scene.props[pi].trajectory = { ...fx.trajectory };
+          sceneLog.push(`set_prop_trajectory(${scene.props[pi].id})`);
+          sceneLogTr.push(`${scene.props[pi].id} fizik yörüngesi güncellendi`);
+        }
       } else if (op === 'set_actor_beats') {
         const ai = findActorById(scene, fx.castId, bp.cast);
         const rawBeats = Array.isArray(fx.beats) ? fx.beats : (Array.isArray(fx.actionBeats) ? fx.actionBeats : []);
@@ -2139,11 +2253,52 @@ async function renderDirected3DFilm({
     }
   }
 
+  // Stage 2B (Asset Forge): Match 16 .glb models + saved blueprints & sculpt ALL missing 3D objects/accessories/wall items!
+  telemetry.update({ stage: 'render', label: '2. Görsel Senaryo: GLB eşleştirme & eksik 3D nesneler çiziliyor', percent: 31 });
+  let forgeResult = { matchedGlbs: [], matchedBuiltins: [], matchedSavedBlueprints: [], forgedCount: 0, forgedBlueprints: {}, combinedBlueprints: {}, sources: {}, inventorySummary: {} };
+  try {
+    forgeResult = await assetForge.prepareAssetsForScreenplay({
+      screenplay: rawPlan,
+      topic,
+      era: rawPlan.era,
+      isHistorical: rawPlan.isHistorical,
+      jobDir,
+      localLlm
+    });
+  } catch (forgeErr) {
+    console.warn(`[directed-3d] Asset Forge atlandı: ${String((forgeErr && forgeErr.message) || forgeErr).slice(0, 140)}`);
+  }
+
   // Stage 3 (Role 2): Deterministic tidy & layout solver + bundle ONCE!
   let blueprint = tidyAndSolveBlueprint(rawPlan, { timedScenes: shots, topic, nicheId, hostAccount, lang: effLang });
   const projectDir = path.join(jobDir, 'directed_3d');
   const stillsDir = path.join(jobDir, 'directed_stills');
   fs.mkdirSync(stillsDir, { recursive: true });
+
+  // Compile & persist BOTH exhaustive 1,000–2,000+ line production documents (jobDir + parent job root)!
+  try {
+    const masterDoc = screenplayPlanner.compileMasterVisualScreenplayDocument({
+      topic, fact, screenplay: blueprint, timedShots: shots, fps
+    });
+    const forgeDoc = assetForge.compileAssetForgeMasterDocument({
+      topic, screenplay: blueprint, forgeResult
+    });
+    const saveDirs = [jobDir];
+    const parentJobDir = path.dirname(jobDir);
+    if (parentJobDir && parentJobDir !== jobDir && fs.existsSync(parentJobDir)) {
+      saveDirs.push(parentJobDir);
+    }
+    for (const d of saveDirs) {
+      fs.mkdirSync(d, { recursive: true });
+      fs.writeFileSync(path.join(d, 'visual_screenplay_master.md'), masterDoc.markdown, 'utf8');
+      fs.writeFileSync(path.join(d, 'visual_screenplay_master.json'), JSON.stringify(masterDoc.json, null, 2), 'utf8');
+      fs.writeFileSync(path.join(d, 'visual_asset_forge.md'), forgeDoc.markdown, 'utf8');
+      fs.writeFileSync(path.join(d, 'visual_asset_forge.json'), JSON.stringify(forgeDoc.json, null, 2), 'utf8');
+    }
+    telemetry.event(`📜 1. Görsel Senaryo (${masterDoc.lineCount} satır kare-kare) & 🛠️ 2. 3D Çizim Paketi (${forgeResult.matchedGlbs.length} GLB + ${forgeResult.forgedCount} yeni 3D çizim, ${forgeDoc.lineCount} satır) hazır!`, 'ok');
+  } catch (docErr) {
+    console.warn(`[directed-3d] Master doküman çıktısı yazılamadı: ${String((docErr && docErr.message) || docErr).slice(0, 140)}`);
+  }
 
   const entryPoint = writeDirectedRemotionProject({ projectDir, timeline, blueprint });
   console.log(`[directed-3d] Role 2 (Sitem): Yerleşim/zemin/kamera çözüldü → tek seferlik bundle derleniyor...`);
@@ -2261,7 +2416,8 @@ async function renderDirected3DFilm({
     const unlockedShots = shots.filter((s) => !lockedScenes.has(s.index));
     const inspectShots = unlockedShots.length ? unlockedShots : shots;
     const groqKeyCount = aiProviderRouter.resolveOrderedKeys('groq').length;
-    const qaBatchSize = groqKeyCount >= 2 ? 3 : 2;
+    // Strict Groq 7,000 ITPM protection: always send at most 2 compact strips per batch!
+    const qaBatchSize = 2;
     const qaBatchDelayMs = groqKeyCount >= 3 ? 600 : (groqKeyCount === 2 ? 1800 : 4000);
     const useBatchedFreeVision = inspectShots.length > qaBatchSize && aiProviderRouter.hasAnyFreeProvider(localLlm);
     let verdict;
@@ -2296,36 +2452,56 @@ async function renderDirected3DFilm({
             sceneTotal: shots.length
           });
           telemetry.event(`👁️ ${batchLabel} yapay zekâ tarafından inceleniyor...`, 'info');
-          const batchParts = [{ text: buildQaPrompt(batchShots) }];
-          for (const sh of batchShots) {
-            const stripPath = path.join(stillsDir, `scene_${sh.index}_strip.jpg`);
-            if (fs.existsSync(stripPath)) {
-              batchParts.push({ inlineData: { mimeType: 'image/jpeg', data: fs.readFileSync(stripPath).toString('base64') } });
-              continue;
+          const inspectBatchSlice = async (sliceShots) => {
+            const sliceParts = [{ text: buildQaPrompt(sliceShots) }];
+            for (const sh of sliceShots) {
+              const stripPath = path.join(stillsDir, `scene_${sh.index}_strip.jpg`);
+              if (fs.existsSync(stripPath)) {
+                sliceParts.push({ inlineData: { mimeType: 'image/jpeg', data: fs.readFileSync(stripPath).toString('base64') } });
+                continue;
+              }
+              const p = path.join(stillsDir, `scene_${sh.index}.png`);
+              const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 480);
+              if (prep && prep.data) {
+                sliceParts.push({ inlineData: { mimeType: prep.mimeType, data: prep.data } });
+              }
             }
-            const p = path.join(stillsDir, `scene_${sh.index}.png`);
-            const prep = aiProviderRouter.prepareVisionStillJpeg(p, ffExe, 480);
-            if (prep && prep.data) {
-              batchParts.push({ inlineData: { mimeType: prep.mimeType, data: prep.data } });
+            const sRes = await coder.callStrongCoderModel({
+              parts: sliceParts, jsonMode: true, maxOutputTokens: 1200, temperature: 0.15,
+              apiKey: primaryKey, apiKeys: mergedKeys, localLlm
+            });
+            return parseQaJson(sRes, sliceParts);
+          };
+
+          const parsedBatches = [];
+          try {
+            parsedBatches.push(await inspectBatchSlice(batchShots));
+          } catch (batchErr) {
+            const bErrMsg = String((batchErr && batchErr.message) || batchErr);
+            if (batchShots.length > 1 && /413|Request too large|Payload Too Large|PAYLOAD_TOO_LARGE|ITPM/i.test(bErrMsg)) {
+              telemetry.event(`ℹ️ Groq 7K girdi sınırı nedeniyle ${batchLabel} tek tek inceleniyor...`, 'info');
+              for (const singleShot of batchShots) {
+                parsedBatches.push(await inspectBatchSlice([singleShot]));
+              }
+            } else {
+              throw batchErr;
             }
           }
-          const bRes = await coder.callStrongCoderModel({
-            parts: batchParts, jsonMode: true, maxOutputTokens: 1200, temperature: 0.15,
-            apiKey: primaryKey, apiKeys: mergedKeys, localLlm
-          });
-          const parsedBatch = await parseQaJson(bRes, batchParts);
-          qaModelLabel = qaModelLabel || parsedBatch.model;
-          const bVerdict = unwrapJsonObject(parsedBatch.parsed);
-          batchResults.push({ ...bVerdict, _model: parsedBatch.model });
-          const friendly = telemetry.formatFriendlyModelName(parsedBatch.model);
-          for (const sr of (Array.isArray(bVerdict.scenes) ? bVerdict.scenes : [])) {
-            const si = Number(sr && sr.sceneIndex);
-            const scScore = Number(sr && sr.score) || 0;
-            const defectText = Array.isArray(sr && sr.defects) && sr.defects.length ? sr.defects.join('; ').slice(0, 140) : '';
-            if (scScore >= minQaScore) {
-              telemetry.event(`✅ ${si + 1}/${shots.length} ${friendly} tarafından onaylandı (${scScore}/10 — kilitlendi!)`, 'ok');
-            } else {
-              telemetry.event(`❌ ${si + 1}/${shots.length} ${friendly} tarafından beğenilmedi (${scScore}/10${defectText ? ` — sebebi: ${defectText}` : ''}) → düzeltiliyor`, 'warn');
+
+          for (const parsedBatch of parsedBatches) {
+            qaModelLabel = qaModelLabel || parsedBatch.model;
+            const bVerdict = unwrapJsonObject(parsedBatch.parsed);
+            batchResults.push({ ...bVerdict, _model: parsedBatch.model });
+            const friendly = telemetry.formatFriendlyModelName(parsedBatch.model);
+            for (const sr of (Array.isArray(bVerdict.scenes) ? bVerdict.scenes : [])) {
+              const si = Number(sr && sr.sceneIndex);
+              const scScore = Number(sr && sr.score) || 0;
+              const defectText = Array.isArray(sr && sr.defects) && sr.defects.length ? sr.defects.join('; ').slice(0, 140) : '';
+              if (scScore >= minQaScore) {
+                telemetry.event(`✅ ${si + 1}/${shots.length} ${friendly} tarafından onaylandı (${scScore}/10 — kilitlendi!)`, 'ok');
+              } else {
+                telemetry.event(`❌ ${si + 1}/${shots.length} ${friendly} tarafından beğenilmedi (${scScore}/10${defectText ? ` — sebebi: ${defectText}` : ''}) → düzeltiliyor`, 'warn');
+              }
             }
           }
         }

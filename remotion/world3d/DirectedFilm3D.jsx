@@ -81,25 +81,116 @@ const CameraRig = ({ camSpec, localTime, shotDur }) => {
   return null;
 };
 
-const DirectedPropItem = ({ prop, customBlueprints = {}, localTime = 0, localFrame = 0, fps = 30, durFrames = 90, idx = 0 }) => {
+const DirectedPropItem = ({ prop, customBlueprints = {}, localTime = 0, localFrame = 0, fps = 30, durFrames = 90, shotDur = 4, idx = 0 }) => {
   if (!prop || typeof prop !== 'object') return null;
   const id = String(prop.id || '').trim();
-  const px = Number(prop.x != null ? prop.x : (Array.isArray(prop.position) ? prop.position[0] : 0)) || 0;
-  const pz = Number(prop.z != null ? prop.z : (Array.isArray(prop.position) ? prop.position[2] : 0.2)) || 0;
-  const surfaceY = prop.surface === 'table' || prop.surface === 'tabletop'
-    ? (Number(prop.surfaceY) || 0.85)
-    : (prop.surface === 'floating' ? (Number(prop.y) || 1.65) : 0);
+  const basePx = Number(prop.x != null ? prop.x : (Array.isArray(prop.position) ? prop.position[0] : 0)) || 0;
+  const isWall = prop.surface === 'wall';
+  const basePz = prop.z != null
+    ? Number(prop.z)
+    : (Array.isArray(prop.position) && prop.position[2] != null ? Number(prop.position[2]) : (isWall ? -2.75 : 0.2));
+  const baseSurfaceY = isWall
+    ? (Number(prop.y) || 1.82)
+    : (prop.surface === 'table' || prop.surface === 'tabletop'
+      ? (Number(prop.y != null ? prop.y : prop.surfaceY) || 0.85)
+      : (prop.surface === 'floating' ? (Number(prop.y) || 1.65) : 0));
   const sc = Math.max(0.25, Math.min(2.6, Number(prop.scale) || 1.0));
-  const rotY = Number(prop.rotationY) || 0;
+  const baseRotY = Number(prop.rotationY) || 0;
   const customSpec = prop.customKey
     ? (customBlueprints[prop.customKey] || null)
-    : (prop.customSpec || null);
+    : (prop.customSpec || customBlueprints[id] || null);
+
+  // Physics trajectory animation (drop_to_floor, tilt_fall, slide, arc_throw, swing_open)
+  const traj = (prop.trajectory && typeof prop.trajectory === 'object') ? prop.trajectory : null;
+  const trajType = traj ? String(traj.type || 'static').toLowerCase() : 'static';
+  let px = basePx;
+  let pz = basePz;
+  let surfaceY = baseSurfaceY;
+  let rotX = 0;
+  let rotY = baseRotY;
+  let rotZ = 0;
+  let showSplash = false;
+  let splashU = 0;
+  let splashPos = [basePx, 0.015, basePz];
+
+  if (traj && trajType !== 'static') {
+    const prog = Math.max(0, Math.min(1, localTime / Math.max(0.5, Number(shotDur) || 4)));
+    const sp0 = Math.max(0, Math.min(0.92, Number(traj.startPct != null ? traj.startPct : 0.35)));
+    const ep0 = Math.max(sp0 + 0.06, Math.min(1.0, Number(traj.endPct != null ? traj.endPct : 0.82)));
+    const fromP = Array.isArray(traj.fromPos) && traj.fromPos.length >= 3 ? traj.fromPos.map(Number) : [basePx, baseSurfaceY > 0.1 ? baseSurfaceY : 0.92, basePz];
+    const toP = Array.isArray(traj.toPos) && traj.toPos.length >= 3
+      ? traj.toPos.map(Number)
+      : [basePx + 0.18, (trajType === 'drop_to_floor' || trajType === 'tilt_fall') ? 0 : baseSurfaceY, basePz + 0.14];
+
+    if (trajType === 'drop_to_floor' || trajType === 'tilt_fall') {
+      splashPos = [toP[0], 0.015, toP[2]];
+      if (prog < sp0) {
+        const preWobble = Math.max(0, (prog - (sp0 - 0.10)) / 0.10);
+        px = fromP[0];
+        surfaceY = fromP[1];
+        pz = fromP[2];
+        rotZ = preWobble > 0 ? Math.sin(preWobble * Math.PI * 3) * 0.14 * preWobble : 0;
+      } else if (prog < ep0) {
+        const u = (prog - sp0) / (ep0 - sp0);
+        px = fromP[0] + (toP[0] - fromP[0]) * u;
+        pz = fromP[2] + (toP[2] - fromP[2]) * u;
+        if (u <= 0.82) {
+          const fu = u / 0.82;
+          surfaceY = fromP[1] * (1 - fu * fu);
+          rotX = fu * 1.45;
+          rotZ = fu * 0.85;
+        } else {
+          const bu = (u - 0.82) / 0.18;
+          surfaceY = traj.bounce !== false ? Math.sin(bu * Math.PI) * 0.14 : 0;
+          rotX = 1.45 + bu * 0.12;
+          rotZ = 0.85;
+          showSplash = Boolean(traj.liquidSplashColor);
+          splashU = bu * 0.65;
+        }
+      } else {
+        px = toP[0];
+        surfaceY = 0;
+        pz = toP[2];
+        rotX = 1.57;
+        rotZ = 0.85;
+        showSplash = Boolean(traj.liquidSplashColor) && (prog - ep0) < 0.35;
+        splashU = Math.min(1, 0.65 + (prog - ep0) * 1.1);
+      }
+    } else if (trajType === 'slide') {
+      const u = prog <= sp0 ? 0 : (prog >= ep0 ? 1 : (prog - sp0) / (ep0 - sp0));
+      const eu = easeInOutCubic(u);
+      px = fromP[0] + (toP[0] - fromP[0]) * eu;
+      surfaceY = fromP[1] + (toP[1] - fromP[1]) * eu;
+      pz = fromP[2] + (toP[2] - fromP[2]) * eu;
+    } else if (trajType === 'arc_throw') {
+      const u = prog <= sp0 ? 0 : (prog >= ep0 ? 1 : (prog - sp0) / (ep0 - sp0));
+      px = fromP[0] + (toP[0] - fromP[0]) * u;
+      pz = fromP[2] + (toP[2] - fromP[2]) * u;
+      surfaceY = Math.max(0, fromP[1] + (toP[1] - fromP[1]) * u + Math.sin(u * Math.PI) * 0.85);
+      rotX = u * Math.PI * 2;
+    } else if (trajType === 'swing_open') {
+      const u = prog <= sp0 ? 0 : (prog >= ep0 ? 1 : (prog - sp0) / (ep0 - sp0));
+      rotY = baseRotY + easeInOutCubic(u) * 1.25;
+    }
+  }
+
+  const splashNode = showSplash ? (
+    <mesh position={splashPos} rotation={[-Math.PI / 2, 0, 0]} scale={[0.45 + splashU * 1.15, 0.45 + splashU * 1.15, 1]}>
+      <circleGeometry args={[0.24, 20]} />
+      <meshBasicMaterial color={traj.liquidSplashColor || '#FFFDF7'} transparent opacity={Math.max(0.08, (1 - splashU * 0.55) * 0.72)} depthWrite={false} />
+    </mesh>
+  ) : null;
 
   if (prop.glbFile) {
     return (
-      <GroundedGroup3D position={[px, 0, pz]} surfaceY={surfaceY}>
-        <GlbAsset3D url={prop.glbFile} targetHeight={Number(prop.targetHeight) || 0.8} rotationY={rotY} />
-      </GroundedGroup3D>
+      <group>
+        <GroundedGroup3D position={[px, 0, pz]} surfaceY={surfaceY}>
+          <group rotation={[rotX, 0, rotZ]}>
+            <GlbAsset3D url={prop.glbFile} targetHeight={Number(prop.targetHeight) || 0.8} rotationY={rotY} />
+          </group>
+        </GroundedGroup3D>
+        {splashNode}
+      </group>
     );
   }
 
@@ -140,7 +231,7 @@ const DirectedPropItem = ({ prop, customBlueprints = {}, localTime = 0, localFra
           propId={id || 'clay_pot'}
           customSpec={customSpec}
           position={[0, 0, 0]}
-          placement={prop.surface === 'floating' ? 'floating' : 'ground'}
+          placement={(prop.surface === 'floating' || isWall) ? 'floating' : 'ground'}
           rotationY={rotY}
           scale={sc}
           label={prop.label || ''}
@@ -154,9 +245,14 @@ const DirectedPropItem = ({ prop, customBlueprints = {}, localTime = 0, localFra
   }
 
   return (
-    <GroundedGroup3D position={[px, 0, pz]} surfaceY={surfaceY}>
-      {body}
-    </GroundedGroup3D>
+    <group>
+      <GroundedGroup3D position={[px, 0, pz]} surfaceY={surfaceY}>
+        <group rotation={[rotX, 0, rotZ]}>
+          {body}
+        </group>
+      </GroundedGroup3D>
+      {splashNode}
+    </group>
   );
 };
 
@@ -350,6 +446,13 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                     toRotationY={act.toRotationY != null && Number.isFinite(Number(act.toRotationY)) ? Number(act.toRotationY) : null}
                     headTurnY={Number(act.headTurnY) || 0}
                     headTiltX={Number(act.headTiltX) || 0}
+                    torsoLean={Number(act.torsoLean) || 0}
+                    torsoLeanSide={Number(act.torsoLeanSide) || 0}
+                    blinkAtPct={Array.isArray(act.blinkAtPct) ? act.blinkAtPct : null}
+                    wink={act.wink || 'none'}
+                    winkAtPct={Array.isArray(act.winkAtPct) ? act.winkAtPct : null}
+                    eyebrowLift={Number(act.eyebrowLift) || 0}
+                    customBlueprints={customBlueprints}
                     lookOffset={Array.isArray(act.lookOffset) && act.lookOffset.length >= 2 ? act.lookOffset : [0, 0]}
                     phoneText={act.phoneText || ''}
                     phoneBadge={act.phoneBadge || ''}
@@ -374,7 +477,7 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
               shotDur={shotDur}
             />
 
-            {(Array.isArray(scene.props) ? scene.props : []).slice(0, 8).map((prop, idx) => (
+            {(Array.isArray(scene.props) ? scene.props : []).slice(0, 14).map((prop, idx) => (
               <DirectedPropItem
                 key={`pr-${idx}-${prop.id || 'x'}`}
                 prop={prop}
@@ -383,6 +486,7 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                 localFrame={localFrame}
                 fps={fps}
                 durFrames={durFrames}
+                shotDur={shotDur}
                 idx={idx}
               />
             ))}

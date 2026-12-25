@@ -1,0 +1,297 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const cp = require('child_process');
+const esbuild = require('esbuild');
+
+const forge = require('../world3d-asset-forge');
+const planner = require('../cinematic-screenplay-planner');
+const compiler = require('../world3d-director-compiler');
+const router = require('../ai-provider-router');
+
+const ROOT = path.join(__dirname, '..');
+
+test('All 5 world3d JSX components compile cleanly via esbuild', () => {
+  for (const file of ['StylizedCharacter3D.jsx', 'DirectedFilm3D.jsx', 'Props3DLibrary.jsx', 'ActionVFX3D.jsx', 'GlbAsset3D.jsx']) {
+    const code = fs.readFileSync(path.join(ROOT, 'remotion', 'world3d', file), 'utf8');
+    assert.doesNotThrow(() => {
+      esbuild.transformSync(code, { loader: 'jsx', jsx: 'automatic' });
+    }, `${file} must compile cleanly`);
+  }
+});
+
+test('world3d-asset-forge indexes all 16 .glb models, matches GLBs/saved blueprints, sculpts missing custom 3D assets (>=6 parts), and builds Document #2', async () => {
+  const inv = forge.buildInstalled3DInventory();
+  assert.ok(inv.glbAssets.length >= 16, `Expected >=16 .glb models in assets/3d/models/, found ${inv.glbAssets.length}`);
+  assert.ok(inv.savedBlueprints.length >= 10, `Expected saved blueprints in assets/3d/blueprints/, found ${inv.savedBlueprints.length}`);
+
+  const screenplay = planner.normalizeScreenplayObject({
+    era: 'modern_everyday',
+    isHistorical: false,
+    cast: {
+      PILOT: {
+        outfit: 'suit',
+        customAccessory: { id: 'captain_epaulettes', mountPoint: 'shoulder', visualDesignHint: 'Altın çizgili kaptan apoleti' }
+      },
+      TEMEL: { outfit: 'jacket' }
+    },
+    scenes: [
+      {
+        sceneIndex: 0,
+        setting: 'airplane_cabin_3d',
+        weather: 'sunny',
+        mood: 'calm',
+        environmentSpec: {
+          timeOfDay: 'day',
+          farHorizon: [{ id: 'tree_pine', labelTr: 'Çam Ağacı' }, { id: 'village_windmill', labelTr: 'Değirmen' }],
+          midground: [{ id: 'lake_canoe', labelTr: 'Kayık' }],
+          foregroundDetails: [{ id: 'tulip_tea_glass', labelTr: 'İnce Belli Çay Bardağı' }]
+        },
+        actors: [
+          {
+            castId: 'TEMEL',
+            pose: 'sit',
+            leftHandItem: 'none',
+            rightHandItem: 'tulip_tea_glass',
+            torsoLean: 0.14,
+            blinkAtPct: [0.3, 0.72],
+            wink: 'right'
+          }
+        ],
+        props: [
+          { id: 'chair_wood', surface: 'ground', x: -0.9, z: 0.1 },
+          {
+            id: 'framed_wall_painting',
+            labelTr: 'Çerçeveli Duvar Tablosu',
+            surface: 'wall',
+            x: 0.0,
+            y: 1.9,
+            z: -2.75
+          },
+          {
+            id: 'tulip_tea_glass',
+            labelTr: 'İnce Belli Çay Bardağı',
+            surface: 'tabletop',
+            x: 0.1,
+            y: 0.88,
+            z: 0.35,
+            trajectory: { type: 'drop_to_floor', startPct: 0.45, endPct: 0.85, bounce: true, liquidSplashColor: '#991B1B' }
+          }
+        ]
+      }
+    ]
+  });
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va_forge_'));
+  try {
+    const res = await forge.prepareAssetsForScreenplay({
+      screenplay,
+      topic: 'Temel uçakta çay içerken bardak düşer',
+      era: 'modern_everyday',
+      jobDir: tmpDir,
+      skipAiForge: true
+    });
+
+    const glbIds = res.matchedGlbs.map((g) => g.id);
+    assert.ok(glbIds.includes('chair_wood'), 'chair_wood.glb must match');
+    assert.ok(glbIds.includes('tree_pine'), 'tree_pine.glb must match');
+    assert.ok(glbIds.includes('lake_canoe'), 'lake_canoe.glb must match');
+    assert.ok(glbIds.includes('village_windmill'), 'village_windmill.glb must match');
+
+    for (const needed of ['tulip_tea_glass', 'framed_wall_painting', 'captain_epaulettes', 'airplane_passenger_seat']) {
+      assert.ok(res.forgedBlueprints[needed], `Missing forged blueprint: ${needed}`);
+      assert.ok(res.forgedBlueprints[needed].parts.length >= 6, `${needed} must have >=6 compound 3D parts`);
+      assert.ok(fs.existsSync(path.join(tmpDir, 'forged_blueprints', `${needed}.json`)), `${needed}.json must be saved in jobDir/forged_blueprints`);
+    }
+
+    const glassProp = screenplay.scenes[0].props.find((p) => p.id === 'tulip_tea_glass');
+    assert.equal(glassProp.customKey, 'tulip_tea_glass');
+    const chairProp = screenplay.scenes[0].props.find((p) => p.id === 'chair_wood');
+    assert.equal(chairProp.glbFile, '/assets/3d/models/chair_wood.glb');
+
+    const doc2 = forge.compileAssetForgeMasterDocument({
+      topic: 'Temel uçakta çay',
+      screenplay,
+      forgeResult: res
+    });
+    assert.ok(doc2.markdown.includes('# 2. GÖRSEL SENARYO'));
+    assert.ok(doc2.markdown.includes('tulip_tea_glass'));
+    assert.ok(doc2.markdown.includes('airplane_passenger_seat'));
+    assert.ok(doc2.markdown.includes('chair_wood.glb'));
+    assert.ok(doc2.lineCount >= 80, `Expected detailed forge doc, got ${doc2.lineCount} lines`);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('compileMasterVisualScreenplayDocument generates >= 1,000 lines of frame-by-frame choreography on an 8-scene 44s film', () => {
+  const scenes = Array.from({ length: 8 }, (_, i) => ({
+    narration: i === 2
+      ? 'Sarsıntı olunca Temel göz kırpıp öne eğildi ve ince belli çay bardağı masadan yere düştü.'
+      : `Sahne ${i + 1}: Temel ve Dursun uçak kabininde çaylarını beklerken komik bir tartışmaya girerler.`
+  }));
+  const sp = planner.buildFallbackVisualScreenplay({
+    topic: 'Temel ile Dursun uzun bir uçak yolculuğunda',
+    scenes
+  });
+  // Verify custom item IDs survive unrestricted normalizer
+  assert.equal(sp.scenes[2].actors[0].rightHandItem, 'tulip_tea_glass');
+  assert.equal(sp.scenes[2].props[0].trajectory.type, 'drop_to_floor');
+
+  const timedShots = scenes.map((s, i) => ({
+    index: i,
+    text: s.narration,
+    startSec: i * 5.5,
+    durationSec: 5.5,
+    startFrame: i * 165,
+    durationFrames: 165,
+    words: [{ word: 'Temel', start: 0.2, end: 0.8 }, { word: 'çay', start: 1.5, end: 2.1 }]
+  }));
+
+  const doc1 = planner.compileMasterVisualScreenplayDocument({
+    topic: 'Temel ile Dursun uzun bir uçak yolculuğunda',
+    screenplay: sp,
+    timedShots,
+    fps: 30
+  });
+  assert.ok(doc1.lineCount >= 1000, `Expected >= 1000 lines in master screenplay, got ${doc1.lineCount}`);
+  assert.ok(doc1.markdown.includes('BÖLÜM 1 — KARAKTER HATLARI'));
+  assert.ok(doc1.markdown.includes('BÖLÜM 2 — SAHNE SAHNE ATMOSFER'));
+  assert.ok(doc1.markdown.includes('BÖLÜM 3 — KARE-KARE'));
+  assert.ok(doc1.markdown.includes('eğilme='));
+  assert.ok(doc1.markdown.includes('GÖZ_KIRPIYOR') || doc1.markdown.includes('TEK_GÖZ_KIRPMA'));
+  assert.ok(doc1.markdown.includes('DÜŞÜYOR'));
+  assert.ok(doc1.markdown.includes('tulip_tea_glass'));
+
+  const contract = planner.formatSceneContractForQa(sp.scenes[2]);
+  assert.ok(contract.includes('tulip_tea_glass'));
+  assert.ok(contract.includes('drop_to_floor'));
+  assert.ok(contract.includes('eğilme='));
+});
+
+test('tidyAndSolveBlueprint locks airplane_passenger_seat and chair_wood.glb directly under seated actors and keeps seated beats seated', () => {
+  const bp = compiler.tidyAndSolveBlueprint({
+    era: 'modern_everyday',
+    isHistorical: false,
+    cast: {
+      TEMEL: { outfit: 'jacket' },
+      DURSUN: { outfit: 'suit' }
+    },
+    scenes: [
+      {
+        sceneIndex: 0,
+        setting: 'airplane_cabin_3d',
+        actors: [
+          { castId: 'TEMEL', slot: 'left_mid', pose: 'sit', actionBeats: [{ startPct: 0, pose: 'explain' }, { startPct: 0.5, pose: 'sit' }] },
+          { castId: 'DURSUN', slot: 'right_mid', pose: 'sit' }
+        ],
+        props: []
+      },
+      {
+        sceneIndex: 1,
+        setting: 'cafe_interior_3d',
+        actors: [{ castId: 'TEMEL', slot: 'center_mid', pose: 'sit' }],
+        props: []
+      }
+    ]
+  }, {
+    topic: 'Temel ile Dursun uçakta',
+    timedScenes: [{ text: 'Yan yana otururlar.' }, { text: 'Kafede otururlar.' }]
+  });
+
+  const s0 = bp.scenes[0];
+  assert.ok(bp.customBlueprints.airplane_passenger_seat, 'airplane_passenger_seat blueprint must be auto-registered');
+  for (const act of s0.actors) {
+    assert.ok(act.actionBeats.every((b) => /^(sit|laugh_sit|lean_forward_sit)$/i.test(b.pose)), `All beats for seated ${act.castId} must stay seated`);
+    const seat = s0.props.find((p) => p.attachedToActorSeat && Math.hypot(p.x - act.x, p.z - (act.z - 0.05)) < 0.08);
+    assert.ok(seat, `Expected locked seat directly under ${act.castId} at (${act.x}, ${act.z})`);
+    assert.equal(seat.id, 'airplane_passenger_seat');
+  }
+
+  const s1 = bp.scenes[1];
+  const cafeSeat = s1.props.find((p) => p.attachedToActorSeat && p.id === 'chair_wood');
+  assert.ok(cafeSeat, 'Expected chair_wood.glb mounted directly under seated actor in cafe_interior_3d');
+  assert.equal(cafeSeat.glbFile, '/assets/3d/models/chair_wood.glb');
+});
+
+test('Groq 7,000 ITPM safeguards: compact 184x328 strips, qaBatchSize=2 with 413 split, and 1-sheet cloud contact-sheet audit', async () => {
+  const dcSrc = fs.readFileSync(path.join(ROOT, 'world3d-director-compiler.js'), 'utf8');
+  assert.ok(dcSrc.includes('const qaBatchSize = 2;'));
+  assert.ok(dcSrc.includes('inspectBatchSlice([singleShot])'));
+  assert.ok(dcSrc.includes('visual_screenplay_master.md'));
+  assert.ok(dcSrc.includes('visual_asset_forge.md'));
+
+  const drSrc = fs.readFileSync(path.join(ROOT, 'documentary-run.js'), 'utf8');
+  assert.ok(drSrc.includes("dcErr.code === 'PAYLOAD_TOO_LARGE'"));
+  assert.ok(drSrc.includes("dcErr.code === 'AI_PROVIDERS_FAILED'"));
+
+  const ldSrc = fs.readFileSync(path.join(ROOT, 'local-downloader.js'), 'utf8');
+  assert.ok(ldSrc.includes("app.get('/api/latest-3d-screenplays'"));
+
+  const pub = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+  const rootHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(pub, rootHtml, 'public/index.html and index.html must stay byte-identical');
+  assert.ok(pub.includes('openDetailed3DScreenplaysViewer'));
+  assert.ok(pub.includes('reelSbModeMaster1'));
+  assert.ok(pub.includes('reelSbModeForge2'));
+
+  // Verify real ffmpeg compact 3-panel strip dimensions (184*3 + 4 = 556 width, 328 height)
+  const ff = require('ffmpeg-static');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va_strip_chk_'));
+  try {
+    const p0 = path.join(tmpDir, 'p0.png');
+    cp.execFileSync(ff, ['-y', '-f', 'lavfi', '-i', 'color=c=red:s=360x640:d=1', '-frames:v', '1', p0], { stdio: 'ignore' });
+    const outStrip = path.join(tmpDir, 'strip.jpg');
+    const st = router.stitchThreePanelFilmstrip([p0, p0, p0], outStrip, ff);
+    assert.ok(st && st.panelCount === 3);
+    assert.ok(fs.existsSync(outStrip));
+    const routerSrc = fs.readFileSync(path.join(ROOT, 'ai-provider-router.js'), 'utf8');
+    assert.ok(routerSrc.includes('scale=184:328'));
+    assert.ok(routerSrc.includes('Sheet ${si + 1}/${sheetPack.sheets.length}'));
+    assert.ok(routerSrc.includes("sawPayloadTooLarge = true;"));
+
+    // Verify callAiVideoWatch Step 2A sends 1 sheet per Groq request on a 20s video (>1 sheet)
+    const mp4 = path.join(tmpDir, 'long.mp4');
+    cp.execFileSync(ff, ['-y', '-f', 'lavfi', '-i', 'testsrc=duration=20:size=320x568:rate=5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', mp4], { stdio: 'ignore' });
+    router.resetRouterCaches();
+    router.registerProviderKeys('openrouter', ['sk-or-v1-test-000000000000']);
+    router.registerProviderKeys('groq', ['gsk_test-000000000000']);
+    const groqImgCounts = [];
+    const fakeFetch = async (url, init) => {
+      const body = JSON.parse(init.body);
+      if (url.includes('openrouter.ai')) {
+        return new Response(JSON.stringify({ error: { message: 'requires at least $1.00 in balance for video' } }), { status: 402 });
+      }
+      if (url.includes('api.groq.com')) {
+        const imgs = Array.isArray(body.messages[0].content)
+          ? body.messages[0].content.filter((c) => c.type === 'image_url').length
+          : 0;
+        groqImgCounts.push(imgs);
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({ overall_score: 9, approved: true, summary: 'temiz' }) } }]
+        }), { status: 200 });
+      }
+      return new Response('unexpected', { status: 500 });
+    };
+    const res = await router.callAiVideoWatch({
+      videoPath: mp4,
+      prompt: 'Audit',
+      workDir: path.join(tmpDir, 'w'),
+      ffmpegBin: ff,
+      maxNativeWaves: 1,
+      waveDelaysMs: [1],
+      fetchImpl: fakeFetch
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.mode, 'fallback_2s_frames');
+    assert.ok(groqImgCounts.length >= 2, `Expected >=2 separate 1-sheet Groq calls, got ${groqImgCounts.length}`);
+    assert.ok(groqImgCounts.every((c) => c === 1), `Every Groq call must carry exactly 1 sheet, got [${groqImgCounts.join(',')}]`);
+  } finally {
+    router.resetRouterCaches();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

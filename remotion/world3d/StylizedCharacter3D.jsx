@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ACCOUNT_MASCOTS } from '../Studio25DKit.jsx';
 import { getPhoneNotificationTexture } from './Textures3D.js';
+import { CustomBlueprintProp3D } from './Props3DLibrary.jsx';
 
 function getSharedRoundedBox(w, h, d, r = 0.06, segs = 4) {
   return new RoundedBoxGeometry(w, h, d, segs, r);
@@ -128,11 +129,13 @@ const StyleSurfaceMaterial = ({ styleSpec, color, roughness, metalness = 0.04 })
   return <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} />;
 };
 
-const HeldItem3D = ({ item = 'none', handSide = 'right', effPose = 'neutral', armPose = '', styleSpec }) => {
+const HeldItem3D = ({ item = 'none', handSide = 'right', effPose = 'neutral', armPose = '', styleSpec, customBlueprints = {}, frame = 0, fps = 30 }) => {
   const key = String(item || 'none').trim().toLowerCase();
   if (!key || key === 'none') return null;
   const mx = handSide === 'left' ? -1 : 1;
   const isPouring = armPose === 'scoop_and_pour' || effPose === 'scoop_and_pour';
+  const normKey = key.replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+  const bpMap = customBlueprints && typeof customBlueprints === 'object' ? customBlueprints : {};
   switch (key) {
     case 'tea_glass':
       return (
@@ -336,8 +339,23 @@ const HeldItem3D = ({ item = 'none', handSide = 'right', effPose = 'neutral', ar
           <mesh position={[0, 0, 0.035]}><sphereGeometry args={[0.075, 12, 10]} /><meshStandardMaterial color="#CBD5E1" metalness={0.88} roughness={0.2} /></mesh>
         </group>
       );
-    default:
-      return null;
+    default: {
+      const customSpec = bpMap[key] || bpMap[normKey] || null;
+      if (customSpec && Array.isArray(customSpec.parts) && customSpec.parts.length) {
+        return (
+          <group position={[0, -0.30, 0.12]} rotation={[0.35, 0, 0]}>
+            <CustomBlueprintProp3D spec={customSpec} position={[0, 0, 0]} placement="tabletop" scale={0.42} frame={frame} fps={fps} />
+          </group>
+        );
+      }
+      // Sculpted fallback so NO scripted custom hand item is ever invisible!
+      return (
+        <group position={[0, -0.30, 0.11]} rotation={[0.35, 0, 0]}>
+          <mesh position={[0, -0.04, 0]} castShadow><cylinderGeometry args={[0.042, 0.036, 0.11, 12]} /><meshStandardMaterial color="#94A3B8" roughness={0.35} metalness={0.5} /></mesh>
+          <mesh position={[0, 0.03, 0]} castShadow><sphereGeometry args={[0.052, 12, 10]} /><meshStandardMaterial color="#38BDF8" roughness={0.28} metalness={0.25} /></mesh>
+        </group>
+      );
+    }
   }
 };
 
@@ -443,6 +461,13 @@ export const StylizedCharacter3D = ({
   actionBeats = [],
   species = null,
   accessories = null,
+  customBlueprints = {},
+  torsoLean = 0,
+  torsoLeanSide = 0,
+  blinkAtPct = null,
+  wink = 'none',
+  winkAtPct = null,
+  eyebrowLift = 0,
   lookOffset = [0, 0],
   coverMimic = '',
   headRollZ = 0
@@ -621,11 +646,26 @@ export const StylizedCharacter3D = ({
   const finalExtHeadTiltX = (activeBeat && activeBeat.headTiltX != null && Number.isFinite(Number(activeBeat.headTiltX))) ? Number(activeBeat.headTiltX) : (Number(extHeadTiltX) || 0);
   const effLook = (activeBeat && Array.isArray(activeBeat.lookOffset) && activeBeat.lookOffset.length >= 2) ? activeBeat.lookOffset : [lookX, lookY];
 
-  // Deterministik göz kırpma + gülüşte doğal göz kısılması
+  // Deterministik göz kırpma + senaryo blinkAtPct + tek göz kırpma (wink) + gülüşte göz kısılması
   const isFullLaughPose = effPose === 'laugh_doubled_over' || effPose === 'point_laugh' || effPose === 'laugh_sit';
   const blinkMod = (f % 108);
-  const isBlinking = blinkMod >= 104;
-  const eyeScaleY = isBlinking ? 0.08 : (effExpression === 'shocked' ? 1.18 : (isFullLaughPose ? 0.72 : 1.0));
+  const scriptedBlink = (Array.isArray(blinkAtPct) && blinkAtPct.some((bp) => Math.abs(prog - Number(bp)) <= 0.038))
+    || Boolean(activeBeat && activeBeat.blink && Math.abs(prog - Number(activeBeat.startPct || 0)) <= 0.06);
+  const isBlinking = blinkMod >= 104 || scriptedBlink;
+  const effWink = String((activeBeat && activeBeat.wink) || wink || 'none').toLowerCase();
+  const winkWindowActive = (effWink === 'left' || effWink === 'right')
+    && (!Array.isArray(winkAtPct) || winkAtPct.length < 2 || (prog >= Number(winkAtPct[0]) && prog <= Number(winkAtPct[1])));
+  const baseEyeScaleY = isBlinking ? 0.08 : (effExpression === 'shocked' ? 1.18 : (isFullLaughPose ? 0.72 : 1.0));
+  const leftEyeScaleY = (winkWindowActive && effWink === 'left') ? 0.08 : baseEyeScaleY;
+  const rightEyeScaleY = (winkWindowActive && effWink === 'right') ? 0.08 : baseEyeScaleY;
+  const eyeScaleY = baseEyeScaleY;
+  const effTorsoLeanRaw = (activeBeat && activeBeat.torsoLean != null && Number.isFinite(Number(activeBeat.torsoLean))) ? Number(activeBeat.torsoLean) : (Number(torsoLean) || 0);
+  const prevTorsoLeanRaw = (prevBeat && prevBeat.torsoLean != null && Number.isFinite(Number(prevBeat.torsoLean))) ? Number(prevBeat.torsoLean) : (Number(torsoLean) || 0);
+  const finalTorsoLean = Math.max(-0.28, Math.min(0.46, activeBeat && prevBeat ? (prevTorsoLeanRaw + (effTorsoLeanRaw - prevTorsoLeanRaw) * beatBlend) : effTorsoLeanRaw));
+  const effTorsoLeanSideRaw = (activeBeat && activeBeat.torsoLeanSide != null && Number.isFinite(Number(activeBeat.torsoLeanSide))) ? Number(activeBeat.torsoLeanSide) : (Number(torsoLeanSide) || 0);
+  const prevTorsoLeanSideRaw = (prevBeat && prevBeat.torsoLeanSide != null && Number.isFinite(Number(prevBeat.torsoLeanSide))) ? Number(prevBeat.torsoLeanSide) : (Number(torsoLeanSide) || 0);
+  const finalTorsoLeanSide = Math.max(-0.25, Math.min(0.25, activeBeat && prevBeat ? (prevTorsoLeanSideRaw + (effTorsoLeanSideRaw - prevTorsoLeanSideRaw) * beatBlend) : effTorsoLeanSideRaw));
+  const effEyebrowLift = Math.max(-0.32, Math.min(0.36, Number(eyebrowLift) || 0));
 
   // Konuşma çene/ağız animasyonu (sessiz anlatımda ağız kapalı / ifadeli)
   const talkOpen = effTalking ? (0.28 + Math.abs(Math.sin(t * 15)) * 0.62) : 0;
@@ -965,7 +1005,10 @@ export const StylizedCharacter3D = ({
   const glasses = spec.glasses || 'none';
   const effectiveHeld = effHeldProp || 'none';
   const build = String(spec.build || 'average').toLowerCase();
-  const buildX = build === 'slim' ? 0.88 : (build === 'stout' ? 1.16 : 1.0);
+  const shoulderW = Math.max(0.90, Math.min(1.16, Number(spec.shoulderWidth) || 1.0));
+  const charHeightSc = Math.max(0.88, Math.min(1.14, Number(spec.heightScale) || 1.0));
+  const charHeadSc = Math.max(0.90, Math.min(1.14, Number(spec.headScale) || 1.0));
+  const buildX = (build === 'slim' ? 0.88 : (build === 'stout' ? 1.16 : 1.0)) * shoulderW;
   const facialHair = String(spec.facialHair || 'none').toLowerCase();
   const isAirborne = (Number(effPos && effPos[1]) || 0) > 0.25;
 
@@ -976,10 +1019,17 @@ export const StylizedCharacter3D = ({
 
   const eyeBrowRotL = effExpression === 'angry' ? -0.28 : (effExpression === 'shocked' ? 0.24 : (effExpression === 'worried' || effExpression === 'curious' ? 0.18 : (effExpression === 'happy' || isFullLaughPose ? 0.12 : 0.04)));
   const eyeBrowRotR = -eyeBrowRotL;
-  const eyeBrowYOffset = effExpression === 'shocked' ? 0.022 : (effExpression === 'happy' || isFullLaughPose ? 0.012 : (effExpression === 'angry' ? -0.014 : 0));
+  const eyeBrowYOffset = (effExpression === 'shocked' ? 0.022 : (effExpression === 'happy' || isFullLaughPose ? 0.012 : (effExpression === 'angry' ? -0.014 : 0))) + effEyebrowLift * 0.035;
+  const rawCustomAcc = spec.customAccessory;
+  const accObj = (rawCustomAcc && typeof rawCustomAcc === 'object')
+    ? { id: String(rawCustomAcc.id || '').trim().toLowerCase(), mountPoint: String(rawCustomAcc.mountPoint || 'chest').toLowerCase() }
+    : (typeof rawCustomAcc === 'string' && rawCustomAcc.trim() ? { id: rawCustomAcc.trim().toLowerCase(), mountPoint: 'chest' } : null);
+  const accBlueprint = accObj && accObj.id && customBlueprints && typeof customBlueprints === 'object'
+    ? (customBlueprints[accObj.id] || null)
+    : null;
 
   return (
-    <group position={effPos} rotation={[0, finalRotY, 0]} scale={effScale}>
+    <group position={effPos} rotation={[0, finalRotY, 0]} scale={[effScale * charHeightSc, effScale * charHeightSc, effScale * charHeightSc]}>
       {/* Zemin Temas Gölge Halkası (gerçek directional shadow'a ek yumuşak AO — havadayken gizlenir!) */}
       {!isAirborne ? (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]} receiveShadow>
@@ -1031,7 +1081,17 @@ export const StylizedCharacter3D = ({
         </mesh>
 
         {/* ÜST GÖVDE & KOLLAR & KAFA */}
-        <group position={[0, 0.78 + breath, 0]} rotation={[bodyTiltX, 0, 0]}>
+        <group position={[0, 0.78 + breath, 0]} rotation={[bodyTiltX + finalTorsoLean, 0, finalTorsoLeanSide]}>
+          {accBlueprint && accObj && accObj.mountPoint === 'chest' ? (
+            <group position={[0, 0.34, chestFrontZ + 0.05]}>
+              <CustomBlueprintProp3D spec={accBlueprint} position={[0, 0, 0]} placement="tabletop" scale={0.36} frame={f} fps={fps} />
+            </group>
+          ) : null}
+          {accBlueprint && accObj && accObj.mountPoint === 'shoulder' ? (
+            <group position={[0.26 * buildX, 0.56, 0]}>
+              <CustomBlueprintProp3D spec={accBlueprint} position={[0, 0, 0]} placement="tabletop" scale={0.34} frame={f} fps={fps} />
+            </group>
+          ) : null}
           {/* Ana Gövde (style'a göre kutu / organik lathe / yuvarlak kapsül + toon outline) */}
           <mesh
             geometry={activeTorsoGeo}
@@ -1388,7 +1448,7 @@ export const StylizedCharacter3D = ({
                 <sphereGeometry args={[0.068, 12, 12]} />
                 <StyleSurfaceMaterial styleSpec={styleSpec} color={skinColor} roughness={effSkinRough} metalness={isRobot ? 0.55 : effMetalness * 0.4} />
               </mesh>
-              <HeldItem3D item={effLeftHeld} handSide="left" effPose={effPose} armPose={effLeftArmPose} styleSpec={styleSpec} />
+              <HeldItem3D item={effLeftHeld} handSide="left" effPose={effPose} armPose={effLeftArmPose} styleSpec={styleSpec} customBlueprints={customBlueprints} frame={f} fps={fps} />
             </group>
           </group>
 
@@ -1412,7 +1472,7 @@ export const StylizedCharacter3D = ({
                 <StyleSurfaceMaterial styleSpec={styleSpec} color={skinColor} roughness={effSkinRough} metalness={isRobot ? 0.55 : effMetalness * 0.4} />
               </mesh>
               {/* ELDE TAŞINAN ÖYKÜ EŞYALARI (Sağ El) */}
-              <HeldItem3D item={rightHandItem != null || (activeBeat && activeBeat.rightHandItem != null) ? effRightHeld : effectiveHeld} handSide="right" effPose={effPose} armPose={effRightArmPose} styleSpec={styleSpec} />
+              <HeldItem3D item={rightHandItem != null || (activeBeat && activeBeat.rightHandItem != null) ? effRightHeld : effectiveHeld} handSide="right" effPose={effPose} armPose={effRightArmPose} styleSpec={styleSpec} customBlueprints={customBlueprints} frame={f} fps={fps} />
             </group>
           </group>
 
@@ -1482,12 +1542,18 @@ export const StylizedCharacter3D = ({
 
           <group
             position={[0, 0.94 + breath * 0.5, 0]}
+            scale={[charHeadSc, charHeadSc, charHeadSc]}
             rotation={[
               headTiltX + (coverMimic === 'jaw_drop_shock' || coverMimic === 'mind_blown' ? -0.06 : 0),
               finalHeadTurnY + headIdle,
               Number(headRollZ) || 0
             ]}
           >
+            {accBlueprint && accObj && accObj.mountPoint === 'head' ? (
+              <group position={[0, 0.36, 0]}>
+                <CustomBlueprintProp3D spec={accBlueprint} position={[0, 0, 0]} placement="tabletop" scale={0.40} frame={f} fps={fps} />
+              </group>
+            ) : null}
             {/* Stilize Kafa (style'a göre kutu / oval + toon outline) */}
             <mesh geometry={activeHeadGeo} scale={styleSpec.headScale} castShadow receiveShadow>
               <StyleSurfaceMaterial
@@ -1620,8 +1686,8 @@ export const StylizedCharacter3D = ({
 
             {/* BÜYÜK PARLAK YARI-GERÇEKÇİ GÖZLER + KAPAK MİMİKLERİ */}
             {(() => {
-              let lScale = [1, eyeScaleY, 1];
-              let rScale = [1, eyeScaleY, 1];
+              let lScale = [1, leftEyeScaleY, 1];
+              let rScale = [1, rightEyeScaleY, 1];
               let irisSc = 1.0;
               let lk = effLook;
               let bLY = 0.135 + eyeBrowYOffset;

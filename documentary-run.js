@@ -1071,7 +1071,7 @@ async function produceRecipe(opts, config, deps) {
             console.log(`[belgesel] 3-Rollü Direktör-Derleyici Film tamamlandı (QA=${dcRes.qaScore}/10, süre=${dcRes.durationSec}s)`);
           }
         } catch (dcErr) {
-          if (dcErr && (dcErr.code === 'DIRECTOR_QA_REJECTED' || dcErr.code === 'API_QUOTA_EXHAUSTED')) throw dcErr;
+          if (dcErr && (dcErr.code === 'DIRECTOR_QA_REJECTED' || dcErr.code === 'API_QUOTA_EXHAUSTED' || dcErr.code === 'AI_PROVIDERS_FAILED' || dcErr.code === 'NO_AI_PROVIDER' || dcErr.code === 'PAYLOAD_TOO_LARGE')) throw dcErr;
           console.warn(`[belgesel] Direktör-Derleyici altyapı hatası → Tam 3D Oyun Motoru deneniyor (2D'ye düşüş YOK): ${String(dcErr && dcErr.message || dcErr).slice(0, 180)}`);
         }
       }

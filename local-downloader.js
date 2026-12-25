@@ -33,6 +33,7 @@ const voiceInjector = require('./voice-injector');
 const documentaryFactory = require('./documentary-factory');
 const visualStoryboard = require('./visual-storyboard');
 const cinematicScreenplay = require('./cinematic-screenplay-planner');
+const world3dAssetForge = require('./world3d-asset-forge');
 const aiSvgGenerator = require('./ai-svg-generator');
 const aiStickerGenerator = require('./ai-sticker-generator');
 const storyboardRenderer = require('./storyboard-renderer');
@@ -3210,14 +3211,92 @@ app.post('/api/cinematic-screenplay', async (req, res) => {
       nicheId,
       lang
     });
+    const forgeResult = await world3dAssetForge.prepareAssetsForScreenplay({
+      screenplay: out.screenplay,
+      topic,
+      era: out.screenplay.era,
+      isHistorical: out.screenplay.isHistorical,
+      skipAiForge: Boolean(body.fast_preview)
+    });
+    const timedShots = scenes.map((s, idx) => {
+      const txt = String((s && (s.narration || s.text)) || '').trim();
+      const durSec = Math.max(3.6, Math.min(7.0, txt.split(/\s+/).filter(Boolean).length * 0.4 + 1.0));
+      return { index: idx, text: txt, startSec: idx * 5.0, durationSec: durSec, startFrame: idx * 150, durationFrames: Math.round(durSec * 30), words: [] };
+    });
+    const masterDoc = cinematicScreenplay.compileMasterVisualScreenplayDocument({
+      topic,
+      fact,
+      screenplay: out.screenplay,
+      timedShots,
+      fps: 30
+    });
+    const forgeDoc = world3dAssetForge.compileAssetForgeMasterDocument({
+      topic,
+      screenplay: out.screenplay,
+      forgeResult
+    });
     return res.json({
       ok: true,
       source: out.source,
       screenplay: out.screenplay,
-      readableLines: out.readableLines
+      readableLines: out.readableLines,
+      masterMarkdown: masterDoc.markdown,
+      forgeMarkdown: forgeDoc.markdown,
+      lineCounts: {
+        screenplayLines: masterDoc.lineCount,
+        forgeLines: forgeDoc.lineCount
+      },
+      forgeSummary: {
+        matchedGlbs: forgeResult.matchedGlbs.length,
+        forgedCount: forgeResult.forgedCount,
+        matchedSavedBlueprints: forgeResult.matchedSavedBlueprints.length
+      }
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: (err && err.message) ? err.message : 'Görsel senaryo üretilemedi.' });
+  }
+});
+
+app.get('/api/latest-3d-screenplays', (req, res) => {
+  try {
+    if (!fs.existsSync(JOBS_ROOT)) {
+      return res.status(404).json({ ok: false, error: 'Henüz üretilmiş 3D görsel senaryo çıktısı bulunamadı.' });
+    }
+    const dirs = fs.readdirSync(JOBS_ROOT, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => {
+        const full = path.join(JOBS_ROOT, d.name);
+        let mtime = 0;
+        try { mtime = fs.statSync(full).mtimeMs; } catch {}
+        return { name: d.name, full, mtime };
+      })
+      .sort((a, b) => b.mtime - a.mtime);
+
+    for (const d of dirs) {
+      const candidates = [d.full, path.join(d.full, 'directed_3d')];
+      for (const c of candidates) {
+        const mPath = path.join(c, 'visual_screenplay_master.md');
+        if (fs.existsSync(mPath)) {
+          const fPath = path.join(c, 'visual_asset_forge.md');
+          const masterMarkdown = fs.readFileSync(mPath, 'utf8');
+          const forgeMarkdown = fs.existsSync(fPath) ? fs.readFileSync(fPath, 'utf8') : '';
+          return res.json({
+            ok: true,
+            jobName: d.name,
+            files: { masterMdPath: mPath, forgeMdPath: fs.existsSync(fPath) ? fPath : '' },
+            lineCounts: {
+              screenplayLines: masterMarkdown.split(/\r?\n/).length,
+              forgeLines: forgeMarkdown ? forgeMarkdown.split(/\r?\n/).length : 0
+            },
+            masterMarkdown,
+            forgeMarkdown
+          });
+        }
+      }
+    }
+    return res.status(404).json({ ok: false, error: 'Henüz üretilmiş 3D görsel senaryo çıktısı bulunamadı.' });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: (err && err.message) ? err.message : 'Görsel senaryo dosyaları okunamadı.' });
   }
 });
 

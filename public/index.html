@@ -1544,6 +1544,8 @@
             <span class="rq-title" id="reelStoryboardMeta">Görsel Hikâye Senaryosu</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button type="button" class="tf-mini-btn go" id="reelSbModeReadable" onclick="setReelStoryboardView('readable')">Okunabilir Plan</button>
+              <button type="button" class="tf-mini-btn" id="reelSbModeMaster1" onclick="setReelStoryboardView('master1')">1. Görsel Senaryo (Kare-Kare)</button>
+              <button type="button" class="tf-mini-btn" id="reelSbModeForge2" onclick="setReelStoryboardView('forge2')">2. GLB &amp; Özel 3D Çizim</button>
               <button type="button" class="tf-mini-btn" id="reelSbModeJson" onclick="setReelStoryboardView('json')">Yapılandırılmış JSON</button>
               <button type="button" class="tf-mini-btn" onclick="copyReelStoryboard()">Kopyala</button>
               <button type="button" class="tf-mini-btn" id="reelSbRenderBtn" onclick="renderCurrentReelStoryboard()">Animasyonu Önizle (MP4)</button>
@@ -1582,6 +1584,7 @@
             </select>
           </label>
           <button type="button" class="tool-btn tf-btn-soft" id="v2ClaimsCheckBtn" onclick="runStudioClaimsCheck()" style="width:auto;padding:6px 12px;font-size:12px">Doğruluk uyarıları</button>
+          <button type="button" class="tool-btn tf-btn-soft" id="v2Detailed3DScreenplayBtn" onclick="openDetailed3DScreenplaysViewer()" style="width:auto;padding:6px 12px;font-size:12px;border-color:rgba(56,189,248,0.45);color:#7dd3fc">📜 1. &amp; 2. Detaylı 3D Görsel Senaryo (1000+ Satır)</button>
         </div>
         <div class="tool-result" id="v2ClaimsWarnBox" style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);font-size:12px;color:#fde68a;white-space:pre-wrap"></div>
         <div style="margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid rgba(56,189,248,0.28);background:rgba(15,23,42,0.55)">
@@ -13418,16 +13421,93 @@ async function runReelQueue() {
 let reelStoryboardState = { data: null, readable: "", view: "readable" };
 
 function setReelStoryboardView(view) {
-  reelStoryboardState.view = view === "json" ? "json" : "readable";
+  const allowed = { readable: 1, master1: 1, forge2: 1, json: 1 };
+  reelStoryboardState.view = allowed[view] ? view : "readable";
   const pre = document.getElementById("reelStoryboardPre");
   const btnR = document.getElementById("reelSbModeReadable");
+  const btnM1 = document.getElementById("reelSbModeMaster1");
+  const btnF2 = document.getElementById("reelSbModeForge2");
   const btnJ = document.getElementById("reelSbModeJson");
   if (btnR) btnR.classList.toggle("go", reelStoryboardState.view === "readable");
+  if (btnM1) btnM1.classList.toggle("go", reelStoryboardState.view === "master1");
+  if (btnF2) btnF2.classList.toggle("go", reelStoryboardState.view === "forge2");
   if (btnJ) btnJ.classList.toggle("go", reelStoryboardState.view === "json");
-  if (pre && reelStoryboardState.data) {
-    pre.textContent = reelStoryboardState.view === "json"
-      ? JSON.stringify(reelStoryboardState.data, null, 2)
-      : (reelStoryboardState.readable || "");
+  if (pre) {
+    if (reelStoryboardState.view === "master1") {
+      pre.textContent = reelStoryboardState.master1 || "(Henüz 1. Görsel Senaryo oluşturulmadı.)";
+    } else if (reelStoryboardState.view === "forge2") {
+      pre.textContent = reelStoryboardState.forge2 || "(Henüz 2. GLB & Özel 3D Çizim paketi oluşturulmadı.)";
+    } else if (reelStoryboardState.view === "json" && reelStoryboardState.data) {
+      pre.textContent = JSON.stringify(reelStoryboardState.data, null, 2);
+    } else if (reelStoryboardState.data) {
+      pre.textContent = reelStoryboardState.readable || "";
+    }
+  }
+}
+
+async function openDetailed3DScreenplaysViewer() {
+  const box = document.getElementById("reelStoryboardBox");
+  const meta = document.getElementById("reelStoryboardMeta");
+  const filesEl = document.getElementById("reelStoryboardFiles");
+  const pre = document.getElementById("reelStoryboardPre");
+  const btn = document.getElementById("v2Detailed3DScreenplayBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Yükleniyor..."; }
+  try {
+    const lines = (typeof reelSceneLines === "function" ? reelSceneLines() : []).filter(Boolean);
+    const storyRaw = String((document.getElementById("reelStory") || {}).value || "").trim();
+    const latestRes = await fetch(LOCAL_API + "/api/latest-3d-screenplays");
+    if (latestRes.ok) {
+      const ld = await latestRes.json().catch(() => ({}));
+      if (ld && ld.ok && ld.masterMarkdown) {
+        reelStoryboardState.master1 = ld.masterMarkdown;
+        reelStoryboardState.forge2 = ld.forgeMarkdown || "";
+        if (box) box.style.display = "flex";
+        if (meta) {
+          const lc = ld.lineCounts || {};
+          meta.textContent = "1. & 2. 3D Görsel Senaryo · " + (lc.screenplayLines || 0) + " + " + (lc.forgeLines || 0) + " satır (" + (ld.jobName || "son üretim") + ")";
+        }
+        if (filesEl && ld.files) {
+          filesEl.textContent = "Dosyalar: " + (ld.files.masterMdPath || "-") + (ld.files.forgeMdPath ? "  |  " + ld.files.forgeMdPath : "");
+        }
+        setReelStoryboardView("master1");
+        return;
+      }
+    }
+    if (!lines.length && storyRaw.length < 10) {
+      showReelSceneMsg("Henüz üretilmiş 3D senaryo yok. Önce sahneleri doldur veya bir 3D üretim başlat.");
+      return;
+    }
+    const channel = String((document.getElementById("reelChannel") || {}).value || "epoch");
+    const res = await fetch(LOCAL_API + "/api/cinematic-screenplay", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        topic: (lines[0] || storyRaw).slice(0, 90),
+        niche_id: channel,
+        lang: /[çğıöşüÇĞİÖŞÜ]/.test(lines.join(" ") || storyRaw) ? "tr" : "en",
+        fast_preview: true,
+        scenes: (lines.length ? lines : [storyRaw]).map((l) => ({ narration: l }))
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) || ("HTTP " + res.status));
+    reelStoryboardState.data = data.screenplay;
+    reelStoryboardState.readable = (data.readableLines || []).join("\n\n");
+    reelStoryboardState.master1 = data.masterMarkdown || "";
+    reelStoryboardState.forge2 = data.forgeMarkdown || "";
+    if (box) box.style.display = "flex";
+    const lc = data.lineCounts || {};
+    const fs = data.forgeSummary || {};
+    if (meta) {
+      meta.textContent = "1. & 2. 3D Görsel Senaryo · " + (lc.screenplayLines || 0) + " + " + (lc.forgeLines || 0) + " satır (" + (fs.matchedGlbs || 0) + " GLB · " + (fs.forgedCount || 0) + " yeni 3D çizim)";
+    }
+    if (filesEl) filesEl.textContent = "Taslak önizleme (üretimde otomatik jobs/<iş>/ altına kaydedilir).";
+    setReelStoryboardView("master1");
+  } catch (err) {
+    if (pre) pre.textContent = "Hata: " + ((err && err.message) || err);
+    showReelSceneMsg("Detaylı 3D görsel senaryo yüklenemedi: " + ((err && err.message) || err));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "📜 1. & 2. Detaylı 3D Görsel Senaryo (1000+ Satır)"; }
   }
 }
 

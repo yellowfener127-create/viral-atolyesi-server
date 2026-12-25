@@ -515,5 +515,5 @@ test('Groq 3-key round-robin rotates evenly across calls & Stage B screenplay se
   assert.equal(typeof planner.repairFaultyScenesInScreenplay, 'function');
   const dcSrc = fs.readFileSync(path.join(__dirname, '..', 'world3d-director-compiler.js'), 'utf8');
   assert.ok(dcSrc.includes('screenplayPlanner.repairFaultyScenesInScreenplay('));
-  assert.ok(dcSrc.includes('const qaBatchSize = groqKeyCount >= 2 ? 3 : 2;'));
+  assert.ok(dcSrc.includes('const qaBatchSize = 2;'));
 });
