@@ -470,7 +470,10 @@ export const StylizedCharacter3D = ({
   eyebrowLift = 0,
   lookOffset = [0, 0],
   coverMimic = '',
-  headRollZ = 0
+  headRollZ = 0,
+  reachTargetLocal = null,
+  reachWeight = 0,
+  reachHand = 'right'
 }) => {
   const flatCharOverrides = {};
   if (flatSkinColor != null) flatCharOverrides.skinColor = flatSkinColor;
@@ -580,7 +583,7 @@ export const StylizedCharacter3D = ({
   const smoothMoveT = rawMoveT < 0.5
     ? 4 * rawMoveT * rawMoveT * rawMoveT
     : 1 - Math.pow(-2 * rawMoveT + 2, 3) / 2;
-  const isMovingNow = hasMove && prog >= mw0 && prog < mw1;
+  const isMovingNow = hasMove && smoothMoveT > 0.01 && smoothMoveT < 0.99;
   const effPos = hasMove
     ? [
         (Number(position[0]) || 0) + ((Number(moveTo[0]) || 0) - (Number(position[0]) || 0)) * smoothMoveT,
@@ -931,10 +934,44 @@ export const StylizedCharacter3D = ({
   const blendV = (a, b) => lerpVal(a, b, beatBlend);
   const lArmOv = computeSingleArmOverride(effLeftArmPose, -1, t);
   const rArmOv = computeSingleArmOverride(effRightArmPose, 1, t);
-  const lArmRot = lArmOv || [blendV(prvPA.la[0], curPA.la[0]), blendV(prvPA.la[1], curPA.la[1]), blendV(prvPA.la[2], curPA.la[2])];
-  const rArmRot = rArmOv || [blendV(prvPA.ra[0], curPA.ra[0]), blendV(prvPA.ra[1], curPA.ra[1]), blendV(prvPA.ra[2], curPA.ra[2])];
-  const bodyTiltX = blendV(prvPA.bt, curPA.bt);
-  const headTiltX = blendV(prvPA.ht, curPA.ht) + finalExtHeadTiltX;
+  const rawLArmRot = lArmOv || [blendV(prvPA.la[0], curPA.la[0]), blendV(prvPA.la[1], curPA.la[1]), blendV(prvPA.la[2], curPA.la[2])];
+  const rawRArmRot = rArmOv || [blendV(prvPA.ra[0], curPA.ra[0]), blendV(prvPA.ra[1], curPA.ra[1]), blendV(prvPA.ra[2], curPA.ra[2])];
+  const rw = (Array.isArray(reachTargetLocal) && reachTargetLocal.length >= 3)
+    ? Math.max(0, Math.min(1, Number(reachWeight) || 0))
+    : 0;
+  let lArmRot = rawLArmRot;
+  let rArmRot = rawRArmRot;
+  let reachLeanX = 0;
+  let reachHeadTurnY = 0;
+  let reachHeadTiltX = 0;
+  if (rw > 0.001) {
+    const isLeftReach = String(reachHand || 'right').toLowerCase() === 'left';
+    const reachBuild = String((spec && spec.build) || 'average').toLowerCase();
+    const reachShoulderW = Math.max(0.90, Math.min(1.16, Number(spec && spec.shoulderWidth) || 1.0));
+    const reachBuildX = (reachBuild === 'slim' ? 0.88 : (reachBuild === 'stout' ? 1.16 : 1.0)) * reachShoulderW;
+    const shX = isLeftReach ? -0.33 * reachBuildX : 0.33 * reachBuildX;
+    const shY = 1.30;
+    const dx = (Number(reachTargetLocal[0]) || 0) - shX;
+    const dy = (Number(reachTargetLocal[1]) || 1.30) - shY;
+    const dz = Math.max(0.08, Number(reachTargetLocal[2]) || 0.45);
+    const pitchX = -Math.atan2(dz, -dy);
+    const yawZ = Math.atan2(dx, Math.max(0.18, Math.hypot(dy, dz))) * (isLeftReach ? 1 : -1);
+    const targetArm = [
+      Math.max(-2.45, Math.min(-0.35, pitchX)),
+      Math.max(-0.95, Math.min(0.95, yawZ)),
+      -0.14
+    ];
+    if (isLeftReach) {
+      lArmRot = [lerpVal(rawLArmRot[0], targetArm[0], rw), lerpVal(rawLArmRot[1], targetArm[1], rw), lerpVal(rawLArmRot[2], targetArm[2], rw)];
+    } else {
+      rArmRot = [lerpVal(rawRArmRot[0], targetArm[0], rw), lerpVal(rawRArmRot[1], targetArm[1], rw), lerpVal(rawRArmRot[2], targetArm[2], rw)];
+    }
+    reachLeanX = 0.12 * rw;
+    reachHeadTurnY = Math.max(-0.55, Math.min(0.55, Math.atan2(Number(reachTargetLocal[0]) || 0, Math.max(0.25, dz)))) * rw;
+    reachHeadTiltX = Math.max(-0.35, Math.min(0.35, -Math.atan2((Number(reachTargetLocal[1]) || 1.35) - 1.72, Math.max(0.25, dz)))) * rw;
+  }
+  const bodyTiltX = blendV(prvPA.bt, curPA.bt) + reachLeanX;
+  const headTiltX = blendV(prvPA.ht, curPA.ht) + finalExtHeadTiltX + reachHeadTiltX;
   const lLegRotX = blendV(prvPA.ll, curPA.ll);
   const rLegRotX = blendV(prvPA.rl, curPA.rl);
   const lKneeRotX = blendV(prvPA.lk, curPA.lk);
@@ -1545,7 +1582,7 @@ export const StylizedCharacter3D = ({
             scale={[charHeadSc, charHeadSc, charHeadSc]}
             rotation={[
               headTiltX + (coverMimic === 'jaw_drop_shock' || coverMimic === 'mind_blown' ? -0.06 : 0),
-              finalHeadTurnY + headIdle,
+              finalHeadTurnY + headIdle + reachHeadTurnY,
               Number(headRollZ) || 0
             ]}
           >

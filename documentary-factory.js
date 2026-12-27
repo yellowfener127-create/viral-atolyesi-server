@@ -677,10 +677,10 @@ function normalizeScenes(data) {
       voice_tone: cleanVoiceTone(item.voice_tone || item.tone || '') || 'deep documentary'
     });
   }
-  if (scenes.length < 5) {
-    throw new DocumentaryError('Sahne planı 5 sahneden kısa kaldı. Konuyu biraz daha açıp yeniden dene.');
+  if (scenes.length < 3) {
+    throw new DocumentaryError('Sahne planı 3 sahneden kısa kaldı. Konuyu biraz daha açıp yeniden dene.');
   }
-  return scenes.slice(0, 8);
+  return scenes.slice(0, 24);
 }
 
 function geminiParts(data) {

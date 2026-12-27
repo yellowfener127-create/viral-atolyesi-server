@@ -1009,36 +1009,93 @@ export const World3DEnvironment = ({
   }
 
   if (worldId === 'airplane_cabin_3d') {
+    const cloudDrift = (t * 0.14) % 1.0;
     return (
       <group>
-        <color attach="background" args={['#E0F2FE']} />
-        <fog attach="fog" args={['#BAE6FD', 8, 22]} />
-        <hemisphereLight args={['#FFFFFF', '#334155', 1.25]} />
-        <directionalLight position={[3, 7, 5]} intensity={1.7} color="#FFFFFF" castShadow shadow-mapSize={[1024, 1024]} />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[14, 16]} /><meshStandardMaterial color="#334155" roughness={0.8} /></mesh>
-        {/* Koridor halı şeridi */}
+        <color attach="background" args={['#BAE6FD']} />
+        <fog attach="fog" args={['#BAE6FD', 9, 24]} />
+        <hemisphereLight args={['#FFFFFF', '#334155', 1.32]} />
+        <directionalLight position={[3, 7, 5]} intensity={1.75} color="#FFFFFF" castShadow shadow-mapSize={[1024, 1024]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[14, 16]} /><meshStandardMaterial color="#334155" roughness={0.82} /></mesh>
+        {/* Koridor halı şeridi + kenar şeritleri */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}><planeGeometry args={[1.3, 14]} /><meshStandardMaterial color="#1E3A8A" roughness={0.9} /></mesh>
-        {/* Kabin Duvarları + Çerçeveli Oval Pencereler + Bulutlar */}
-        <mesh position={[0, 3.0, -3.2]} receiveShadow><boxGeometry args={[10, 6.2, 0.3]} /><meshStandardMaterial color="#F8FAFC" roughness={0.45} /></mesh>
-        {[-3.0, -1.5, 0, 1.5, 3.0].map((rx, i) => (
-          <mesh key={`rib-${i}`} position={[rx, 3.0, -3.02]}><boxGeometry args={[0.14, 6.0, 0.14]} /><meshStandardMaterial color="#CBD5E1" roughness={0.4} /></mesh>
+        {[-0.66, 0.66].map((lx, i) => (
+          <mesh key={`aisle-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[lx, 0.014, 0]}>
+            <planeGeometry args={[0.045, 14]} />
+            <meshBasicMaterial color="#93C5FD" transparent opacity={0.65} />
+          </mesh>
         ))}
-        {/* Baş üstü bagaj dolapları + okuma ışıkları */}
-        <mesh position={[0, 4.15, -2.55]} castShadow><boxGeometry args={[9.4, 0.85, 1.15]} /><meshStandardMaterial color="#E2E8F0" roughness={0.38} /></mesh>
-        {[-2.2, -0.7, 0.8, 2.3].map((wx, i) => (
-          <group key={i} position={[wx, 2.4, -3.0]}>
-            <mesh><capsuleGeometry args={[0.31, 0.4, 8, 12]} /><meshStandardMaterial color="#94A3B8" roughness={0.3} /></mesh>
-            <mesh position={[0, 0, 0.05]}><capsuleGeometry args={[0.25, 0.34, 8, 12]} /><meshStandardMaterial color="#7DD3FC" emissive="#BAE6FD" emissiveIntensity={0.82} /></mesh>
-            <mesh position={[0.04, -0.05, 0.11]}><sphereGeometry args={[0.12, 8, 8]} /><meshBasicMaterial color="#FFFFFF" /></mesh>
+        {/* Kabin Duvarları + İç Panel Kaburgaları */}
+        <mesh position={[0, 3.0, -3.25]} receiveShadow><boxGeometry args={[10.4, 6.2, 0.3]} /><meshStandardMaterial color="#F8FAFC" roughness={0.44} /></mesh>
+        <mesh position={[0, 0.72, -3.08]}><boxGeometry args={[10.2, 1.4, 0.08]} /><meshStandardMaterial color="#E2E8F0" roughness={0.5} /></mesh>
+        {[-3.0, -1.5, 0, 1.5, 3.0].map((rx, i) => (
+          <mesh key={`rib-${i}`} position={[rx, 3.0, -3.03]}><boxGeometry args={[0.14, 6.0, 0.14]} /><meshStandardMaterial color="#CBD5E1" roughness={0.4} /></mesh>
+        ))}
+        {/* Baş üstü bagaj dolapları + mandal çizgileri + sıcak okuma ışığı konileri */}
+        <mesh position={[0, 4.18, -2.55]} castShadow><boxGeometry args={[9.6, 0.88, 1.18]} /><meshStandardMaterial color="#E2E8F0" roughness={0.36} /></mesh>
+        <mesh position={[0, 3.74, -1.96]}><boxGeometry args={[9.6, 0.05, 0.05]} /><meshStandardMaterial color="#94A3B8" roughness={0.35} /></mesh>
+        {[-2.4, -0.8, 0.8, 2.4].map((bx, i) => (
+          <group key={`bin-${i}`} position={[bx, 4.02, -1.95]}>
+            <mesh><boxGeometry args={[0.34, 0.07, 0.04]} /><meshStandardMaterial color="#64748B" roughness={0.3} metalness={0.5} /></mesh>
+            {/* Sıcak okuma ışığı noktası + yumuşak ışık konisi */}
+            <mesh position={[0, -0.34, -0.18]}>
+              <sphereGeometry args={[0.055, 8, 8]} />
+              <meshStandardMaterial color="#FEF9C3" emissive="#FDE68A" emissiveIntensity={1.6} />
+            </mesh>
+            <mesh position={[0, -1.15, -0.05]} rotation={[0.14, 0, 0]}>
+              <coneGeometry args={[0.42, 1.65, 14, 1, true]} />
+              <meshBasicMaterial color="#FEF3C7" transparent opacity={0.11} side={2} depthWrite={false} />
+            </mesh>
           </group>
         ))}
-        {/* Koltuk Sırası + Başlıklar */}
-        <group position={[0, 0, -1.8]}>
-          <mesh position={[0, 0.55, 0]} castShadow><boxGeometry args={[4.4, 1.1, 0.9]} /><meshStandardMaterial color="#1D4ED8" roughness={0.75} /></mesh>
-          {[-1.55, -0.52, 0.52, 1.55].map((sx, i) => (
-            <group key={`hr-${i}`} position={[sx, 1.12, -0.32]}>
-              <mesh><boxGeometry args={[0.78, 0.32, 0.16]} /><meshStandardMaterial color="#2563EB" roughness={0.7} /></mesh>
-              <mesh position={[0, 0.06, 0.09]}><boxGeometry args={[0.58, 0.18, 0.02]} /><meshStandardMaterial color="#F8FAFC" roughness={0.85} /></mesh>
+        {/* Çift Çerçeveli Gömme Oval Kabin Pencereleri + Gökyüzü Camı + Sürüklenen Beyaz Bulutlar */}
+        {[-2.25, -0.75, 0.75, 2.25].map((wx, i) => {
+          const cx = ((cloudDrift + i * 0.27) % 1.0 - 0.5) * 0.24;
+          return (
+            <group key={`win-${i}`} position={[wx, 2.38, -3.06]}>
+              {/* Dış alüminyum çerçeve (yassı oval kabin çerçevesi) */}
+              <mesh scale={[1, 1, 0.14]}><capsuleGeometry args={[0.35, 0.44, 10, 16]} /><meshStandardMaterial color="#CBD5E1" roughness={0.28} metalness={0.42} /></mesh>
+              {/* İç koyu conta / gömme derinlik çerçevesi */}
+              <mesh position={[0, 0, 0.032]} scale={[1, 1, 0.10]}><capsuleGeometry args={[0.295, 0.39, 10, 16]} /><meshStandardMaterial color="#475569" roughness={0.52} /></mesh>
+              {/* Parlak gökyüzü mavisi cam */}
+              <mesh position={[0, 0, 0.055]} scale={[1, 1, 0.06]}><capsuleGeometry args={[0.255, 0.35, 10, 16]} /><meshStandardMaterial color="#38BDF8" emissive="#7DD3FC" emissiveIntensity={1.15} roughness={0.08} /></mesh>
+              {/* Alt ufuk / güneş yansıması bandı */}
+              <mesh position={[0, -0.15, 0.078]}>
+                <planeGeometry args={[0.38, 0.18]} />
+                <meshBasicMaterial color="#E0F2FE" transparent opacity={0.78} />
+              </mesh>
+              {/* Sürüklenen beyaz bulut kümeleri */}
+              <mesh position={[cx - 0.05, -0.02, 0.092]} scale={[1.25, 0.68, 0.18]}>
+                <sphereGeometry args={[0.095, 10, 8]} />
+                <meshBasicMaterial color="#FFFFFF" />
+              </mesh>
+              <mesh position={[cx + 0.08, 0.06, 0.094]} scale={[1.1, 0.62, 0.18]}>
+                <sphereGeometry args={[0.072, 10, 8]} />
+                <meshBasicMaterial color="#FFFFFF" transparent opacity={0.95} />
+              </mesh>
+              {/* Üst gölge siperliği */}
+              <mesh position={[0, 0.28, 0.088]}>
+                <boxGeometry args={[0.38, 0.075, 0.022]} />
+                <meshStandardMaterial color="#E2E8F0" roughness={0.48} />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* Arka Sıra Koltuklar + Hafif Oturan Yolcu Silüetleri (z < -1.4) */}
+        <group position={[0, 0, -2.05]}>
+          <mesh position={[0, 0.44, 0]} castShadow><boxGeometry args={[4.6, 0.56, 0.68]} /><meshStandardMaterial color="#1E40AF" roughness={0.78} /></mesh>
+          {[-1.65, -0.58, 0.58, 1.65].map((sx, i) => (
+            <group key={`hr-${i}`} position={[sx, 0, -0.26]}>
+              <mesh position={[0, 0.92, 0]} castShadow><boxGeometry args={[0.76, 0.78, 0.16]} /><meshStandardMaterial color="#1D4ED8" roughness={0.72} /></mesh>
+              <mesh position={[0, 1.24, 0.09]}><boxGeometry args={[0.56, 0.20, 0.02]} /><meshStandardMaterial color="#F8FAFC" roughness={0.86} /></mesh>
+              {/* Arka sıra oturan yolcu silüeti (dış koltuklarda derinlik için) */}
+              {i !== 1 ? (
+                <group position={[0, 0.72, 0.18]}>
+                  <mesh position={[0, 0.22, 0]}><capsuleGeometry args={[0.16, 0.24, 6, 10]} /><meshStandardMaterial color={['#475569', '#334155', '#64748B', '#374151'][i]} roughness={0.82} /></mesh>
+                  <mesh position={[0, 0.54, 0]}><sphereGeometry args={[0.145, 10, 10]} /><meshStandardMaterial color={['#C69C72', '#E2C2A4', '#8D5524', '#D6B497'][i]} roughness={0.75} /></mesh>
+                  <mesh position={[0, 0.60, -0.02]}><sphereGeometry args={[0.148, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55]} /><meshStandardMaterial color={['#1E293B', '#78350F', '#0F172A', '#451A03'][i]} roughness={0.85} /></mesh>
+                </group>
+              ) : null}
             </group>
           ))}
         </group>

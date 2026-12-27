@@ -3,6 +3,7 @@
 const aiProviderRouter = require('./ai-provider-router');
 const glbRegistry = require('./world3d-glb-registry');
 const world3dCatalog = require('./world3d-catalog');
+const parametricKit = require('./world3d-parametric-kit');
 
 const VALID_CAM_SHOTS = [
   'wide_group',
@@ -13,7 +14,10 @@ const VALID_CAM_SHOTS = [
   'side_two_shot',
   'over_shoulder_left',
   'over_shoulder_right',
-  'closeup_dialogue'
+  'closeup_dialogue',
+  'macro_hand_action',
+  'insert_object_closeup',
+  'reaction_closeup'
 ];
 
 const VALID_CAM_MOTIONS = [
@@ -73,6 +77,164 @@ const VALID_TRAJECTORY_TYPES = new Set([
 ]);
 
 const SEATING_POSE_RE = /^(sit|laugh_sit|lean_forward_sit)$/i;
+const MACRO_TRIGGER_RE = /(zil|zile|anahtar|lamba|düğme|dugme|buton|switch|doorbell|button|ring the bell|press)/i;
+const CROWD_MENTION_RE = /(bütün kabin|butun kabin|tüm kabin|tum kabin|bütün köy|butun koy|tüm köy|tum koy|herkes|kalabalık|kalabalik|yolcular|whole cabin|whole village|everyone|everybody|crowd)/i;
+const NON_WEARABLE_ACC_RE = /(newspaper|gazete|cup|fincan|mug|kupa|tea|cay|coffee|kahve|bowl|kase|tray|tepsi|plate|tabak|book|kitap|phone|telefon|laptop|table|masa|chair|sandalye|seat|koltuk|switch|doorbell|speaker)/i;
+const OFFICER_ROLE_RE = /(pilot|captain|kaptan|officer|general|polis|police|guard|asker|soldier|admiral|komutan)/i;
+const COMEDY_TOPIC_RE = /(fıkra|fikra|joke|temel|dursun|nasreddin|hoca|hodja|kahkaha|gül|komik|funny|comedy|laugh|mizah)/i;
+
+function splitPipeToken(raw, validList = null, fallback = '') {
+  const s = String(raw || '').trim();
+  if (!s) return fallback;
+  if (!s.includes('|')) return s;
+  const parts = s.split('|').map((x) => x.trim()).filter(Boolean);
+  if (!parts.length) return fallback;
+  if (Array.isArray(validList) && validList.length) {
+    // Prefer the most specific valid token (last valid in "sit|laugh_sit" -> "laugh_sit")
+    const validMatches = parts.filter((p) => validList.includes(p));
+    if (validMatches.length) return validMatches[validMatches.length - 1];
+  }
+  const nonGeneric = parts.filter((p) => !/^(sit|neutral|explain|stand|none|default)$/i.test(p));
+  return nonGeneric.length ? nonGeneric[nonGeneric.length - 1] : parts[parts.length - 1];
+}
+
+function isWearableAccessoryAllowed(accId, castId = '', castSpec = {}) {
+  const aid = normItemId(accId, '');
+  if (!aid) return false;
+  if (NON_WEARABLE_ACC_RE.test(aid)) return false;
+  if (/(epaulette|apolet)/i.test(aid)) {
+    const roleHint = `${castId} ${castSpec.role || ''} ${castSpec.contourNotesTr || ''}`;
+    return OFFICER_ROLE_RE.test(roleHint);
+  }
+  return true;
+}
+
+function normalizeReachAction(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const targetPropId = normItemId(raw.targetPropId || raw.propId || raw.target, '');
+  const tp = Array.isArray(raw.targetPos) && raw.targetPos.length >= 3
+    ? [Number(raw.targetPos[0]) || 0.82, Number(raw.targetPos[1]) || 1.32, Number(raw.targetPos[2]) || -0.35]
+    : null;
+  if (!targetPropId && !tp) return null;
+  const startPct = Number(clampNum(raw.startPct, 0, 0.85, 0.20).toFixed(2));
+  const contactPct = Number(clampNum(raw.contactPct, startPct + 0.08, 0.92, Math.max(startPct + 0.22, 0.56)).toFixed(2));
+  const endPct = Number(clampNum(raw.endPct, contactPct + 0.04, 1.0, Math.min(1.0, contactPct + 0.28)).toFixed(2));
+  return {
+    hand: String(raw.hand || 'right').toLowerCase() === 'left' ? 'left' : 'right',
+    targetPropId: targetPropId || 'wall_light_switch',
+    targetPos: tp || [0.82, 1.32, -0.35],
+    actionType: String(raw.actionType || raw.type || 'press_switch').trim().toLowerCase(),
+    startPct,
+    contactPct,
+    endPct
+  };
+}
+
+function normalizeSubShots(rawSubShots, sceneIndex = 0) {
+  if (!Array.isArray(rawSubShots) || !rawSubShots.length) return [];
+  const out = [];
+  for (let i = 0; i < Math.min(3, rawSubShots.length); i++) {
+    const s = rawSubShots[i];
+    if (!s || typeof s !== 'object') continue;
+    const sp = Number(clampNum(s.startPct != null ? s.startPct : i / Math.min(3, rawSubShots.length), 0, 0.95, 0).toFixed(2));
+    const ep = Number(clampNum(s.endPct != null ? s.endPct : (i + 1) / Math.min(3, rawSubShots.length), sp + 0.08, 1.0, 1.0).toFixed(2));
+    const shot = splitPipeToken(s.shot || 'three_quarter_action', VALID_CAM_SHOTS, 'three_quarter_action');
+    const motion = splitPipeToken(s.motion || 'push_in', VALID_CAM_MOTIONS, 'push_in');
+    const targetPos = Array.isArray(s.targetPos) && s.targetPos.length >= 3
+      ? [Number(s.targetPos[0]) || 0, Number(s.targetPos[1]) || 1.2, Number(s.targetPos[2]) || 0]
+      : null;
+    out.push({
+      cutIndex: i,
+      label: String(s.label || `${sceneIndex + 1}.${i + 1}`).trim(),
+      startPct: sp,
+      endPct: ep,
+      shot: VALID_CAM_SHOTS.includes(shot) ? shot : 'three_quarter_action',
+      motion: VALID_CAM_MOTIONS.includes(motion) ? motion : 'push_in',
+      focusActor: String(s.focusActor || '').trim(),
+      targetPropId: normItemId(s.targetPropId || '', ''),
+      ...(targetPos ? { targetPos } : {}),
+      lightingState: String(s.lightingState || '').trim().toLowerCase(),
+      noteTr: String(s.noteTr || '').trim()
+    });
+  }
+  return out;
+}
+
+function buildAutoMacroSubShotsForScene(sc, sceneIndex = 0, text = '') {
+  if (!MACRO_TRIGGER_RE.test(String(text || ''))) return null;
+  const isBell = /(zil|zile|doorbell|bell|buzzer)/i.test(String(text || ''));
+  const propId = isBell ? 'doorbell_panel' : 'wall_light_switch';
+  const actionType = isBell ? 'ring_bell' : 'press_switch';
+  const mountY = isBell ? 1.34 : 1.32;
+  const targetPos = [0.82, mountY, -0.35];
+  const primaryActor = (Array.isArray(sc.actors) && sc.actors[0]) ? sc.actors[0].castId : 'HERO';
+  return {
+    prop: {
+      id: propId,
+      labelTr: isBell ? 'Kapı Zili Paneli' : 'Duvar Lamba Anahtarı',
+      visualDesignHint: isBell
+        ? '8×13 cm LED halkalı yaylı kapı zili butonu'
+        : '9×14 cm pirinç vidalı menteşeli duvar lamba anahtarı',
+      surface: 'wall',
+      x: targetPos[0],
+      y: targetPos[1],
+      z: targetPos[2],
+      scale: 1.0,
+      interactive: true,
+      interactionType: actionType
+    },
+    reachAction: {
+      hand: 'right',
+      targetPropId: propId,
+      targetPos,
+      actionType,
+      startPct: 0.28,
+      contactPct: 0.58,
+      endPct: 0.84
+    },
+    subShots: [
+      {
+        cutIndex: 0,
+        label: `${sceneIndex + 1}.1 Kurulum`,
+        startPct: 0.0,
+        endPct: 0.36,
+        shot: 'three_quarter_action',
+        motion: 'push_in',
+        focusActor: primaryActor,
+        targetPropId: '',
+        lightingState: isBell ? '' : 'dim',
+        noteTr: isBell ? 'Karakter kapıya yaklaşır.' : 'Karakter duvar anahtarına uzanmak üzere döner.'
+      },
+      {
+        cutIndex: 1,
+        label: `${sceneIndex + 1}.2 Makro El Aksiyonu`,
+        startPct: 0.36,
+        endPct: 0.74,
+        shot: 'macro_hand_action',
+        motion: 'push_in',
+        focusActor: primaryActor,
+        targetPropId: propId,
+        targetPos,
+        lightingState: isBell ? '' : 'switched_on',
+        noteTr: isBell
+          ? 'Yakın çekimde işaret parmağı kapı ziline uzanıp basar, LED halka parlar.'
+          : 'Yakın çekimde el lamba anahtarına uzanıp mandalı çevirir, oda ışığı yanar.'
+      },
+      {
+        cutIndex: 2,
+        label: `${sceneIndex + 1}.3 Tepki`,
+        startPct: 0.74,
+        endPct: 1.0,
+        shot: 'reaction_closeup',
+        motion: 'pull_out',
+        focusActor: primaryActor,
+        targetPropId: propId,
+        lightingState: isBell ? '' : 'switched_on',
+        noteTr: isBell ? 'Zilin ardından karakterin tepkisi görülür.' : 'Aydınlanan odada karakterin tepkisi netleşir.'
+      }
+    ]
+  };
+}
 
 function clampNum(v, lo, hi, fallback = 0) {
   const n = Number(v);
@@ -100,28 +262,66 @@ function normalizeCastMember(cid, raw = {}, idx = 0) {
   let customAccessory = null;
   if (accRaw && typeof accRaw === 'object') {
     const aid = normItemId(accRaw.id || accRaw.name, '');
-    if (aid) {
+    if (aid && isWearableAccessoryAllowed(aid, cid, spec)) {
       customAccessory = {
         id: aid,
         mountPoint: ['head', 'chest', 'shoulder'].includes(String(accRaw.mountPoint || '').toLowerCase())
           ? String(accRaw.mountPoint).toLowerCase()
-          : 'chest',
+          : (/(epaulette|apolet)/i.test(aid) ? 'shoulder' : 'head'),
         visualDesignHint: String(accRaw.visualDesignHint || accRaw.hint || aid).trim()
       };
     }
   } else if (typeof accRaw === 'string' && accRaw.trim()) {
     const aid = normItemId(accRaw, '');
-    if (aid) {
+    if (aid && isWearableAccessoryAllowed(aid, cid, spec)) {
       customAccessory = {
         id: aid,
-        mountPoint: /(hat|cap|helmet|crown|sapka|tac|sarık)/i.test(aid) ? 'head' : (/(epaulette|apolet)/i.test(aid) ? 'shoulder' : 'chest'),
+        mountPoint: /(hat|cap|helmet|crown|sapka|sarık|glasses|gozluk|headband)/i.test(aid) ? 'head' : (/(epaulette|apolet)/i.test(aid) ? 'shoulder' : 'head'),
         visualDesignHint: accRaw.trim()
       };
     }
   }
 
+  const heightScale = Number(clampNum(spec.heightScale, 0.88, 1.14, 1.0).toFixed(2));
+  const headScale = Number(clampNum(spec.headScale, 0.90, 1.14, 1.0).toFixed(2));
+  const shoulderWidth = Number(clampNum(spec.shoulderWidth, 0.90, 1.16, 1.0).toFixed(2));
+
+  let safeAccessories;
+  if (Array.isArray(spec.accessories)) {
+    safeAccessories = spec.accessories
+      .map((item) => {
+        if (!item) return null;
+        if (typeof item === 'string') {
+          const aid = normItemId(item, '');
+          if (!aid || !isWearableAccessoryAllowed(aid, cid, spec)) return null;
+          return {
+            id: aid,
+            mountPoint: /(epaulette|apolet)/i.test(aid) ? 'shoulder' : 'head',
+            visualDesignHint: item.trim()
+          };
+        }
+        if (typeof item === 'object') {
+          const aid = normItemId(item.id || item.name, '');
+          if (!aid || !isWearableAccessoryAllowed(aid, cid, spec)) return null;
+          const isEp = /(epaulette|apolet)/i.test(aid);
+          const mp = isEp
+            ? 'shoulder'
+            : (['head', 'chest', 'shoulder'].includes(String(item.mountPoint || '').toLowerCase())
+              ? String(item.mountPoint).toLowerCase()
+              : 'head');
+          return { ...item, id: aid, mountPoint: mp };
+        }
+        return null;
+      })
+      .filter(Boolean);
+    if (!customAccessory && safeAccessories.length) {
+      customAccessory = safeAccessories[0];
+    }
+  }
+
   return {
     ...spec,
+    ...(safeAccessories !== undefined ? { accessories: safeAccessories } : {}),
     skinColor: spec.skinColor || '#F3CFB6',
     outfit: spec.outfit || (idx === 0 ? 'jacket' : 'hoodie'),
     topColor: spec.topColor || (idx === 0 ? '#2563EB' : '#EA580C'),
@@ -131,9 +331,13 @@ function normalizeCastMember(cid, raw = {}, idx = 0) {
     hairStyle: spec.hairStyle || 'short',
     hairColor: spec.hairColor || '#2B1F1B',
     build: spec.build || 'regular',
-    heightScale: Number(clampNum(spec.heightScale, 0.88, 1.14, 1.0).toFixed(2)),
-    headScale: Number(clampNum(spec.headScale, 0.90, 1.14, 1.0).toFixed(2)),
-    shoulderWidth: Number(clampNum(spec.shoulderWidth, 0.90, 1.16, 1.0).toFixed(2)),
+    heightScale,
+    headScale,
+    shoulderWidth,
+    heightM: Number(clampNum(spec.heightM, 1.45, 1.95, 1.72 * heightScale).toFixed(2)),
+    shoulderWidthM: Number(clampNum(spec.shoulderWidthM, 0.36, 0.56, 0.44 * shoulderWidth).toFixed(2)),
+    headRadiusM: Number(clampNum(spec.headRadiusM, 0.14, 0.24, 0.18 * headScale).toFixed(3)),
+    armLengthM: Number(clampNum(spec.armLengthM, 0.52, 0.78, 0.64 * heightScale).toFixed(2)),
     contourNotesTr: String(spec.contourNotesTr || `${cid} karakteri belirgin omuz hattı, yuvarlatılmış yüz kontürü, canlı göz parlaması ve okunaklı kostüm silüeti ile çizilir.`).trim(),
     ...(customAccessory ? { customAccessory } : {})
   };
@@ -196,13 +400,34 @@ function normalizeScreenplayObject(raw, scenes = [], topic = '') {
     if (cid && cid.trim()) cast[cid.trim()] = normalizeCastMember(cid.trim(), spec, idx);
   });
 
+  // Pass C pre-analysis: canonical primary setting + comedy mood check
+  const allNarrationText = `${topic} ${(Array.isArray(scenes) ? scenes : []).map((s) => (s && (s.narration || s.text)) || '').join(' ')}`;
+  const isComedy = COMEDY_TOPIC_RE.test(allNarrationText);
+  const settingCounts = new Map();
+  for (const sc of (Array.isArray(obj.scenes) ? obj.scenes : [])) {
+    const st = splitPipeToken(sc && sc.setting, null, '').trim();
+    if (st && st !== 'modern_studio_3d') settingCounts.set(st, (settingCounts.get(st) || 0) + 1);
+  }
+  let canonicalSetting = String(obj.primarySetting || '').trim();
+  if (!canonicalSetting) {
+    let bestC = 0;
+    for (const [st, cnt] of settingCounts.entries()) {
+      if (cnt > bestC) { bestC = cnt; canonicalSetting = st; }
+    }
+  }
+
   const outScenes = (Array.isArray(obj.scenes) ? obj.scenes : []).map((sc, idx) => {
     const safeSc = (sc && typeof sc === 'object') ? sc : {};
-    const setting = String(safeSc.setting || 'modern_studio_3d').trim();
-    const weather = String(safeSc.weather || 'sunny').trim();
-    const mood = String(safeSc.mood || 'bright_day').trim();
+    let setting = splitPipeToken(safeSc.setting || 'modern_studio_3d', null, 'modern_studio_3d').trim();
+    if (setting === 'modern_studio_3d' && canonicalSetting && canonicalSetting !== 'modern_studio_3d' && (!Array.isArray(safeSc.actors) || !safeSc.actors.length)) {
+      setting = canonicalSetting;
+    }
+    const weather = splitPipeToken(safeSc.weather || 'sunny', null, 'sunny').trim();
+    const mood = splitPipeToken(safeSc.mood || 'bright_day', null, 'bright_day').trim();
+    const scIdx = Number.isInteger(Number(safeSc.sceneIndex)) ? Number(safeSc.sceneIndex) : idx;
+    const scNarration = String((scenes[scIdx] && (scenes[scIdx].narration || scenes[scIdx].text)) || safeSc.summaryTr || '').trim();
 
-    const actors = (Array.isArray(safeSc.actors) ? safeSc.actors : []).slice(0, 4).map((a, ai) => {
+    const actors = (Array.isArray(safeSc.actors) ? safeSc.actors : []).slice(0, 6).map((a, ai) => {
       const defaultBlink = ai % 2 === 0 ? [0.28, 0.74] : [0.42, 0.86];
       const blinkArr = Array.isArray(a.blinkAtPct) && a.blinkAtPct.length
         ? a.blinkAtPct.map((n) => Number(clampNum(n, 0.05, 0.95, 0.35).toFixed(2))).slice(0, 6)
@@ -212,25 +437,60 @@ function normalizeScreenplayObject(raw, scenes = [], topic = '') {
       const winkAtPct = Array.isArray(a.winkAtPct) && a.winkAtPct.length >= 2
         ? [Number(clampNum(a.winkAtPct[0], 0, 0.95, 0.55).toFixed(2)), Number(clampNum(a.winkAtPct[1], 0.05, 1.0, 0.72).toFixed(2))]
         : (wink !== 'none' ? [0.52, 0.72] : null);
-      const rawBeats = Array.isArray(a.actionBeats) ? a.actionBeats.slice(0, 5) : [];
+      const basePose = splitPipeToken(a.pose || 'explain', null, 'explain');
+      let leftArmPose = splitPipeToken(a.leftArmPose || '', VALID_ARM_POSES, '');
+      let rightArmPose = splitPipeToken(a.rightArmPose || '', VALID_ARM_POSES, '');
+      let dialogueQuote = String(a.dialogueQuote || '').trim();
+      let lookTarget = String(a.lookTarget || a.bodyTarget || a.facing || 'camera').trim();
+      let effectivePose = basePose;
+
+      const rawBeats = Array.isArray(a.actionBeats) ? a.actionBeats.slice(0, 6) : [];
       const actionBeats = rawBeats
         .filter((b) => b && typeof b === 'object')
-        .map((b, bi) => ({
-          ...b,
-          startPct: Number(clampNum(b.startPct != null ? b.startPct : bi * 0.25, 0, 0.94, 0).toFixed(2)),
-          pose: String(b.pose || a.pose || 'explain').trim(),
-          expression: String(b.expression || a.expression || 'curious').trim(),
-          leftHandItem: b.leftHandItem != null ? normItemId(b.leftHandItem, 'none') : undefined,
-          rightHandItem: b.rightHandItem != null ? normItemId(b.rightHandItem, 'none') : (b.heldItem != null ? normItemId(b.heldItem, 'none') : undefined),
-          leftArmPose: b.leftArmPose != null ? String(b.leftArmPose).trim() : undefined,
-          rightArmPose: b.rightArmPose != null ? String(b.rightArmPose).trim() : undefined,
-          torsoLean: b.torsoLean != null ? Number(clampNum(b.torsoLean, -0.28, 0.44, 0).toFixed(2)) : undefined,
-          torsoLeanSide: b.torsoLeanSide != null ? Number(clampNum(b.torsoLeanSide, -0.22, 0.22, 0).toFixed(2)) : undefined,
-          headTurnY: b.headTurnY != null ? Number(clampNum(b.headTurnY, -1.2, 1.2, 0).toFixed(2)) : undefined,
-          headTiltX: b.headTiltX != null ? Number(clampNum(b.headTiltX, -0.45, 0.45, 0).toFixed(2)) : undefined,
-          blink: Boolean(b.blink),
-          noteTr: b.noteTr ? String(b.noteTr).trim() : ''
-        }));
+        .map((b, bi) => {
+          // Translate pseudo-fields emitted by LLMs (e.g. type:"slap_forehead", armPose, lineTr, target)
+          const bType = String(b.type || '').trim().toLowerCase();
+          let bLeftArm = b.leftArmPose != null ? splitPipeToken(b.leftArmPose, VALID_ARM_POSES, '') : undefined;
+          let bRightArm = b.rightArmPose != null ? splitPipeToken(b.rightArmPose, VALID_ARM_POSES, '') : undefined;
+          let bPose = splitPipeToken(b.pose || basePose, null, basePose);
+          if (bType === 'slap_forehead') {
+            if (String(b.hand || 'right').toLowerCase() === 'left') bLeftArm = 'facepalm';
+            else bRightArm = 'facepalm';
+            if (!SEATING_POSE_RE.test(bPose)) bPose = 'facepalm';
+            if (!rightArmPose && String(b.hand || 'right').toLowerCase() !== 'left') rightArmPose = 'facepalm';
+            if (!leftArmPose && String(b.hand || 'right').toLowerCase() === 'left') leftArmPose = 'facepalm';
+          } else if ((bType === 'hand' || bType === 'gesture') && b.armPose) {
+            const cleanArm = splitPipeToken(b.armPose, VALID_ARM_POSES, '');
+            if (String(b.hand || 'right').toLowerCase() === 'left') {
+              bLeftArm = cleanArm;
+              if (!leftArmPose) leftArmPose = cleanArm;
+            } else {
+              bRightArm = cleanArm;
+              if (!rightArmPose) rightArmPose = cleanArm;
+            }
+          } else if (bType === 'gaze' && b.target) {
+            lookTarget = String(b.target).replace(/_oval$/i, '');
+          } else if ((bType === 'speak' || bType === 'whisper' || bType === 'scream') && b.lineTr && String(b.lineTr).trim() !== '...' && !dialogueQuote) {
+            dialogueQuote = String(b.lineTr).trim().slice(0, 120);
+          }
+
+          return {
+            ...b,
+            startPct: Number(clampNum(b.startPct != null ? b.startPct : bi * 0.25, 0, 0.94, 0).toFixed(2)),
+            pose: bPose,
+            expression: splitPipeToken(b.expression || a.expression || 'curious', null, 'curious'),
+            leftHandItem: b.leftHandItem != null ? normItemId(b.leftHandItem, 'none') : undefined,
+            rightHandItem: b.rightHandItem != null ? normItemId(b.rightHandItem, 'none') : (b.heldItem != null ? normItemId(b.heldItem, 'none') : undefined),
+            leftArmPose: bLeftArm,
+            rightArmPose: bRightArm,
+            torsoLean: b.torsoLean != null ? Number(clampNum(b.torsoLean, -0.28, 0.44, 0).toFixed(2)) : undefined,
+            torsoLeanSide: b.torsoLeanSide != null ? Number(clampNum(b.torsoLeanSide, -0.22, 0.22, 0).toFixed(2)) : undefined,
+            headTurnY: b.headTurnY != null ? Number(clampNum(b.headTurnY, -1.2, 1.2, 0).toFixed(2)) : undefined,
+            headTiltX: b.headTiltX != null ? Number(clampNum(b.headTiltX, -0.45, 0.45, 0).toFixed(2)) : undefined,
+            blink: Boolean(b.blink),
+            noteTr: b.noteTr ? String(b.noteTr).trim() : ''
+          };
+        });
       // Remove undefined keys so beats stay clean
       for (const beat of actionBeats) {
         for (const k of Object.keys(beat)) {
@@ -238,25 +498,36 @@ function normalizeScreenplayObject(raw, scenes = [], topic = '') {
         }
       }
 
+      const reachAction = normalizeReachAction(a.reachAction);
+      const moveTo = Array.isArray(a.moveTo) && a.moveTo.length >= 3
+        ? [Number(a.moveTo[0]) || 0, 0, Number(a.moveTo[2]) || 0]
+        : null;
+      const moveWindow = Array.isArray(a.moveWindow) && a.moveWindow.length >= 2
+        ? [Number(clampNum(a.moveWindow[0], 0, 0.85, 0.05).toFixed(2)), Number(clampNum(a.moveWindow[1], 0.15, 0.98, 0.65).toFixed(2))]
+        : null;
+
       return {
         castId: String(a.castId || '').trim(),
         slot: String(a.slot || 'center_mid').trim(),
         bodyTarget: String(a.bodyTarget || a.facing || 'camera').trim(),
-        lookTarget: String(a.lookTarget || a.bodyTarget || a.facing || 'camera').trim(),
-        pose: String(a.pose || 'explain').trim(),
+        lookTarget,
+        pose: effectivePose,
         // ZERO RESTRICTION: keep ANY normalized custom item ID so Stage 2 Asset Forge sculpts it!
         leftHandItem: normItemId(a.leftHandItem, 'none'),
         rightHandItem: normItemId(a.rightHandItem != null ? a.rightHandItem : (a.heldItem || 'none'), 'none'),
-        leftArmPose: String(a.leftArmPose || '').trim(),
-        rightArmPose: String(a.rightArmPose || '').trim(),
-        expression: String(a.expression || 'curious').trim(),
-        dialogueQuote: String(a.dialogueQuote || '').trim(),
+        leftArmPose,
+        rightArmPose,
+        expression: splitPipeToken(a.expression || 'curious', null, 'curious'),
+        dialogueQuote,
         torsoLean: Number(clampNum(a.torsoLean, -0.25, 0.42, 0).toFixed(2)),
         torsoLeanSide: Number(clampNum(a.torsoLeanSide, -0.22, 0.22, 0).toFixed(2)),
         blinkAtPct: blinkArr,
         wink,
         ...(winkAtPct ? { winkAtPct } : {}),
         eyebrowLift: Number(clampNum(a.eyebrowLift, -0.30, 0.35, 0).toFixed(2)),
+        ...(reachAction ? { reachAction } : {}),
+        ...(moveTo ? { moveTo } : {}),
+        ...(moveWindow ? { moveWindow } : {}),
         actionBeats
       };
     }).filter((a) => a.castId);
@@ -273,56 +544,95 @@ function normalizeScreenplayObject(raw, scenes = [], topic = '') {
       endPct: it.endPct != null ? Number(it.endPct) : 1
     })).filter((it) => it.type && it.actor);
 
-    const props = (Array.isArray(safeSc.props) ? safeSc.props : []).slice(0, 14).map((p) => {
-      if (!p || typeof p !== 'object') return null;
+    // Pseudo-field translator for props: move handheld mounts directly into actor hands & apply real default surface/height!
+    const props = [];
+    for (const p of (Array.isArray(safeSc.props) ? safeSc.props : []).slice(0, 14)) {
+      if (!p || typeof p !== 'object') continue;
       const pid = normItemId(p.id || p.propId || p.name, '');
-      if (!pid) return null;
+      if (!pid) continue;
+      const locLow = String(p.location || '').toLowerCase();
+      const handLow = String(p.hand || '').toLowerCase();
+      const mountTargetId = String(p.mountTo || p.owner || '').trim().toUpperCase();
+      const isHandMount = /^(right_hand|left_hand|hand_right|hand_left)/i.test(locLow) || handLow === 'right' || handLow === 'left' || /^hand_(right|left)$/i.test(String(p.position || ''));
+      if (isHandMount) {
+        const isLeft = locLow.includes('left') || handLow === 'left' || String(p.position || '').includes('left');
+        const targetActor = actors.find((a) => mountTargetId && a.castId.toUpperCase() === mountTargetId)
+          || actors.find((a) => locLow.includes(a.castId.toLowerCase()))
+          || actors[0];
+        if (targetActor) {
+          if (isLeft && (!targetActor.leftHandItem || targetActor.leftHandItem === 'none')) targetActor.leftHandItem = pid;
+          if (!isLeft && (!targetActor.rightHandItem || targetActor.rightHandItem === 'none')) targetActor.rightHandItem = pid;
+        }
+        continue; // Do not duplicate handheld object on the floor!
+      }
       const traj = normalizeTrajectory(p.trajectory);
-      const surfRaw = String(p.surface || p.placement || 'ground').trim().toLowerCase();
-      const surface = (surfRaw === 'wall' || surfRaw === 'tabletop' || surfRaw === 'table' || surfRaw === 'floating')
-        ? (surfRaw === 'table' ? 'tabletop' : surfRaw)
-        : 'ground';
-      return {
+      const rawSurf = String(p.surface || p.placement || '').trim().toLowerCase();
+      const mount = parametricKit.resolveDefaultMountForProp(pid, rawSurf === 'table' ? 'tabletop' : rawSurf, p.y);
+      props.push({
         ...p,
         id: pid,
         labelTr: String(p.labelTr || p.name || pid).trim(),
         visualDesignHint: String(p.visualDesignHint || p.hint || p.labelTr || pid).trim(),
-        surface,
+        surface: mount.surface,
+        y: mount.y,
         ...(traj ? { trajectory: traj } : {})
-      };
-    }).filter(Boolean);
+      });
+    }
 
     const cam = (safeSc.camera && typeof safeSc.camera === 'object') ? safeSc.camera : {};
-    return {
-      sceneIndex: Number.isInteger(Number(safeSc.sceneIndex)) ? Number(safeSc.sceneIndex) : idx,
+    const cleanShot = splitPipeToken(cam.shot || 'three_quarter_action', VALID_CAM_SHOTS, 'three_quarter_action');
+    const cleanMotion = splitPipeToken(cam.motion || 'push_in', VALID_CAM_MOTIONS, 'push_in');
+    let subShots = normalizeSubShots(safeSc.subShots, scIdx);
+
+    const sceneObj = {
+      sceneIndex: scIdx,
       setting,
       weather,
       mood,
       setDressing: Array.isArray(safeSc.setDressing) ? safeSc.setDressing.map(String).slice(0, 6) : [],
       environmentSpec: normalizeEnvironmentSpec(safeSc.environmentSpec, setting, weather, mood),
       camera: {
-        shot: VALID_CAM_SHOTS.includes(String(cam.shot || '')) ? String(cam.shot) : 'three_quarter_action',
-        motion: VALID_CAM_MOTIONS.includes(String(cam.motion || '')) ? String(cam.motion) : 'push_in',
+        shot: VALID_CAM_SHOTS.includes(cleanShot) ? cleanShot : 'three_quarter_action',
+        motion: VALID_CAM_MOTIONS.includes(cleanMotion) ? cleanMotion : 'push_in',
         focusActor: String(cam.focusActor || '').trim()
       },
+      subShots,
       actors,
       interactions,
       props,
       summaryTr: String(safeSc.summaryTr || '').trim()
     };
+
+    // Auto Macro Hand-Action Sub-Shot Injector for switch/doorbell/button scenes!
+    if (!sceneObj.subShots.length && scNarration) {
+      const injected = buildAutoMacroSubShotsForScene(sceneObj, scIdx, scNarration);
+      if (injected) {
+        sceneObj.subShots = injected.subShots;
+        if (!sceneObj.props.some((p) => p.id === injected.prop.id)) {
+          sceneObj.props.push(injected.prop);
+        }
+        if (sceneObj.actors[0] && !sceneObj.actors[0].reachAction) {
+          sceneObj.actors[0].reachAction = injected.reachAction;
+        }
+      }
+    }
+
+    return sceneObj;
   });
 
   // Pad any missing scene indices deterministically
   for (let i = 0; i < scenes.length; i++) {
     if (!outScenes.some((s) => s.sceneIndex === i)) {
+      const fallbackSet = canonicalSetting || 'modern_studio_3d';
       outScenes.push({
         sceneIndex: i,
-        setting: 'modern_studio_3d',
+        setting: fallbackSet,
         weather: 'sunny',
         mood: 'bright_day',
         setDressing: [],
-        environmentSpec: normalizeEnvironmentSpec(null, 'modern_studio_3d', 'sunny', 'bright_day'),
+        environmentSpec: normalizeEnvironmentSpec(null, fallbackSet, 'sunny', 'bright_day'),
         camera: { shot: 'three_quarter_action', motion: 'push_in', focusActor: '' },
+        subShots: [],
         actors: [],
         interactions: [],
         props: [],
@@ -332,10 +642,92 @@ function normalizeScreenplayObject(raw, scenes = [], topic = '') {
   }
   outScenes.sort((a, b) => a.sceneIndex - b.sceneIndex);
 
+  // Continuity Guard: NEVER leave an empty mid-story scene when a cast exists!
+  let lastValidActors = null;
+  for (let i = 0; i < outScenes.length; i++) {
+    const sc = outScenes[i];
+    if (sc.actors && sc.actors.length > 0) {
+      lastValidActors = sc.actors;
+    } else if (lastValidActors && lastValidActors.length > 0) {
+      sc.actors = lastValidActors.slice(0, 2).map((a) => ({
+        ...a,
+        actionBeats: []
+      }));
+    } else if (Object.keys(cast).length > 0) {
+      const primaryIds = Object.keys(cast).slice(0, 2);
+      sc.actors = primaryIds.map((cid, ai) => ({
+        castId: cid,
+        slot: primaryIds.length > 1 ? (ai === 0 ? 'left_mid' : 'right_mid') : 'center_mid',
+        bodyTarget: 'camera',
+        lookTarget: 'camera',
+        pose: sc.setting === 'airplane_cabin_3d' ? 'sit' : 'explain',
+        leftHandItem: 'none',
+        rightHandItem: 'none',
+        leftArmPose: 'relaxed_down',
+        rightArmPose: 'relaxed_down',
+        expression: 'curious',
+        dialogueQuote: '',
+        torsoLean: 0.06,
+        torsoLeanSide: 0,
+        blinkAtPct: ai === 0 ? [0.28, 0.74] : [0.42, 0.86],
+        wink: 'none',
+        eyebrowLift: 0,
+        actionBeats: []
+      }));
+      lastValidActors = sc.actors;
+    }
+
+    // Crowd Auto-Expansion: "bütün kabin" / "bütün köy" / "herkes" / "whole cabin/village"
+    const scText = String((scenes[i] && (scenes[i].narration || scenes[i].text)) || sc.summaryTr || '');
+    if (CROWD_MENTION_RE.test(scText) && sc.actors.length < 4) {
+      const isPlaneSc = sc.setting === 'airplane_cabin_3d';
+      const prefix = isPlaneSc ? 'PASSENGER' : 'VILLAGER';
+      const neededIds = [`${prefix}_1`, `${prefix}_2`];
+      for (let ni = 0; ni < neededIds.length && sc.actors.length < 4; ni++) {
+        const nid = neededIds[ni];
+        if (!sc.actors.some((a) => a.castId === nid)) {
+          if (!cast[nid]) {
+            cast[nid] = normalizeCastMember(nid, {
+              outfit: isPlaneSc ? (ni === 0 ? 'hoodie' : 'jacket') : 'vest',
+              topColor: ni === 0 ? '#0EA5E9' : '#10B981',
+              headwear: 'none',
+              build: ni === 0 ? 'regular' : 'slim'
+            }, Object.keys(cast).length);
+          }
+          sc.actors.push({
+            castId: nid,
+            slot: ni === 0 ? 'left_back' : 'right_back',
+            bodyTarget: sc.actors[0] ? sc.actors[0].castId : 'camera',
+            lookTarget: sc.actors[0] ? sc.actors[0].castId : 'camera',
+            pose: isPlaneSc ? 'laugh_sit' : 'laugh_doubled_over',
+            leftHandItem: 'none',
+            rightHandItem: 'none',
+            leftArmPose: 'relaxed_down',
+            rightArmPose: 'wave',
+            expression: 'happy',
+            dialogueQuote: '',
+            torsoLean: 0.08,
+            torsoLeanSide: 0,
+            blinkAtPct: [0.35, 0.78],
+            wink: 'none',
+            eyebrowLift: 0.1,
+            actionBeats: []
+          });
+        }
+      }
+    }
+  }
+
+  let musicMood = String(obj.musicMood || (isComedy ? 'comedy_playful' : 'mystery_history'));
+  if (isComedy && /science|cosmic|sad|noir/i.test(musicMood)) {
+    musicMood = 'comedy_playful';
+  }
+
   return {
     era: String(obj.era || 'modern_everyday'),
     isHistorical: Boolean(obj.isHistorical),
-    musicMood: String(obj.musicMood || 'mystery_history'),
+    primarySetting: canonicalSetting || (outScenes[0] && outScenes[0].setting) || 'modern_studio_3d',
+    musicMood,
     cast,
     scenes: outScenes
   };
@@ -433,6 +825,7 @@ function compileMasterVisualScreenplayDocument({
   } else {
     for (const [cid, spec] of castEntries) {
       lines.push(`### Karakter: \`${cid}\``);
+      lines.push(`- **Gerçek Anatomi (cm):** Boy=\`${Math.round((spec.heightM || 1.72) * 100)}cm\` | Omuz=\`${Math.round((spec.shoulderWidthM || 0.44) * 100)}cm\` | Kafa Çapı=\`${Math.round((spec.headRadiusM || 0.18) * 200)}cm\` | Kol Erişimi=\`${Math.round((spec.armLengthM || 0.64) * 100)}cm\``);
       lines.push(`- **Boy Ölçeği:** \`${spec.heightScale || 1.0}\` | **Kafa Ölçeği:** \`${spec.headScale || 1.0}\` | **Omuz Genişliği:** \`${spec.shoulderWidth || 1.0}\` | **Yapı:** \`${spec.build || 'regular'}\``);
       lines.push(`- **Ten Rengi:** \`${spec.skinColor || '#F3CFB6'}\` | **Saç Stili / Rengi:** \`${spec.hairStyle || 'short'}\` / \`${spec.hairColor || '#2B1F1B'}\` | **Sakal/Bıyık:** \`${spec.facialHair || 'none'}\``);
       lines.push(`- **Kostüm:** \`${spec.outfit || 'jacket'}\` (ana renk=\`${spec.topColor || '#2563EB'}\`, başlık=\`${spec.headwear || 'none'}\` \`${spec.headwearColor || ''}\`)`);
@@ -472,10 +865,23 @@ function compileMasterVisualScreenplayDocument({
     lines.push(`- **Kamera Planı:** çekim=\`${cam.shot || 'three_quarter_action'}\` | hareket=\`${cam.motion || 'push_in'}\` | odak=\`${cam.focusActor || '-'}\` | FOV=${cam.fov || 50}`);
     lines.push(`- **Kamera Başlangıç → Bitiş:** pos=${JSON.stringify(cam.startPos || [0, 1.9, 5.4])} → ${JSON.stringify(cam.endPos || [0, 1.8, 4.9])} | hedef=${JSON.stringify(cam.startLook || [0, 1.15, 0])} → ${JSON.stringify(cam.endLook || [0, 1.15, 0])}`);
     const props = Array.isArray(sc.props) ? sc.props : [];
-    lines.push(`- **Sahnedeki Objeler (${props.length}):** ${props.length ? props.map((p) => `\`${p.id}\`${p.glbFile ? '[GLB]' : (p.customKey ? '[ÖZEL]' : '')}(x=${Number(p.x || 0).toFixed(2)},y=${Number(p.y || 0).toFixed(2)},z=${Number(p.z || 0).toFixed(2)},${p.surface || 'ground'})`).join(', ') : 'yok'}`);
+    const fmtDims = (p) => {
+      const dm = Array.isArray(p && p.dimensionsM) && p.dimensionsM.length >= 3
+        ? p.dimensionsM
+        : ((sp.customBlueprints && sp.customBlueprints[p.id] && sp.customBlueprints[p.id].dimensionsM) || null);
+      return dm ? ` [${dm.map((n) => Math.round(Number(n) * 1000) / 10).join('×')}cm]` : '';
+    };
+    lines.push(`- **Sahnedeki Objeler (${props.length}):** ${props.length ? props.map((p) => `\`${p.id}\`${p.glbFile ? '[GLB]' : (p.customKey ? '[ÖZEL]' : '')}${fmtDims(p)}(x=${Number(p.x || 0).toFixed(2)},y=${Number(p.y || 0).toFixed(2)},z=${Number(p.z || 0).toFixed(2)},${p.surface || 'ground'})`).join(', ') : 'yok'}`);
     for (const p of props) {
       if (p && p.trajectory && p.trajectory.type !== 'static') {
         lines.push(`  - Fizik Yörüngesi \`${p.id}\`: tür=\`${p.trajectory.type}\` aralık=[%${Math.round(p.trajectory.startPct * 100)}→%${Math.round(p.trajectory.endPct * 100)}] sıçrama=${p.trajectory.bounce ? 'evet' : 'hayır'} not="${p.trajectory.noteTr || ''}"`);
+      }
+    }
+    const subShots = Array.isArray(sc.subShots) ? sc.subShots : [];
+    if (subShots.length) {
+      lines.push(`- **Çoklu Kamera Kesmeleri / Sub-Shots (${subShots.length}):**`);
+      for (const ss of subShots) {
+        lines.push(`  - Kesme **${ss.label}** [%${Math.round(ss.startPct * 100)}–%${Math.round(ss.endPct * 100)}]: çekim=\`${ss.shot}\` · hareket=\`${ss.motion}\`${ss.targetPropId ? ` · hedef=\`${ss.targetPropId}\`` : ''}${ss.lightingState ? ` · ışık=\`${ss.lightingState}\`` : ''}${ss.noteTr ? ` — ${ss.noteTr}` : ''}`);
       }
     }
     const ints = Array.isArray(sc.interactions) ? sc.interactions : [];
@@ -483,11 +889,11 @@ function compileMasterVisualScreenplayDocument({
     lines.push(``);
   }
 
-  // BÖLÜM 3 — Kare-Kare (0.25 sn adımlı) Koreografi Cetveli
+  // BÖLÜM 3 — Kare-Kare (0.20 sn adımlı) Kinetik Koreografi Cetveli
   lines.push(`---`);
-  lines.push(`## BÖLÜM 3 — KARE-KARE (0.25 SANİYE / ${Math.round(effFps * 0.25)} KARE ADIMLI) MİKRO KOREOGRAFİ CETVELİ`);
+  lines.push(`## BÖLÜM 3 — KARE-KARE (0.20 SANİYE / ${Math.max(4, Math.round(effFps * 0.20))} KARE ADIMLI) MİKRO KOREOGRAFİ VE EL IK CETVELİ`);
   lines.push(``);
-  const stepSec = 0.25;
+  const stepSec = 0.20;
   const stepFrames = Math.max(4, Math.round(effFps * stepSec));
 
   for (let i = 0; i < scenes.length; i++) {
@@ -523,8 +929,10 @@ function compileMasterVisualScreenplayDocument({
       const activeWordObj = words.find((w) => localSec >= (Number(w.start) || 0) - 0.08 && localSec <= (Number(w.end) || 0) + 0.08);
       const activeWord = activeWordObj ? String(activeWordObj.word || '') : '-';
 
-      lines.push(`#### Kare ${String(sFrame0 + lf).padStart(4, '0')}–${String(sFrame0 + lfEnd).padStart(4, '0')} (${absSec.toFixed(2)}s · sahne %${Math.round(pct * 100)} · kelime="${activeWord}")`);
-      lines.push(`- Kamera: pos=[${cp.map((n) => n.toFixed(2)).join(', ')}] bakış=[${cl.map((n) => n.toFixed(2)).join(', ')}] fov=${cam.fov || 50}`);
+      const subShots = Array.isArray(sc.subShots) ? sc.subShots : [];
+      const activeSub = subShots.find((ss) => pct >= Number(ss.startPct) && pct <= Number(ss.endPct)) || subShots[subShots.length - 1] || null;
+      lines.push(`#### Kare ${String(sFrame0 + lf).padStart(4, '0')}–${String(sFrame0 + lfEnd).padStart(4, '0')} (${absSec.toFixed(2)}s · sahne %${Math.round(pct * 100)} · kelime="${activeWord}"${activeSub ? ` · kesme=\`${activeSub.label}/${activeSub.shot}\`` : ''})`);
+      lines.push(`- Kamera: pos=[${cp.map((n) => n.toFixed(2)).join(', ')}] bakış=[${cl.map((n) => n.toFixed(2)).join(', ')}] fov=${activeSub && activeSub.shot === 'macro_hand_action' ? 38 : (cam.fov || 50)}`);
 
       for (const a of actors) {
         const beats = Array.isArray(a.actionBeats) ? a.actionBeats.slice().sort((x, y) => (Number(x.startPct) || 0) - (Number(y.startPct) || 0)) : [];
@@ -547,10 +955,30 @@ function compileMasterVisualScreenplayDocument({
         const mouthState = dw
           ? (localSec >= Number(dw[0]) - 0.04 && localSec <= Number(dw[1]) + 0.08 ? 'KONUŞUYOR' : 'KAPALI')
           : (a.talking ? 'KONUŞUYOR' : 'KAPALI');
+        let curAx = Number(a.x || 0);
+        let curAz = Number(a.z || 0);
+        if (Array.isArray(a.moveTo) && a.moveTo.length >= 3) {
+          const mw = Array.isArray(a.moveWindow) && a.moveWindow.length >= 2 ? a.moveWindow : [0.08, 0.65];
+          const mu = pct <= mw[0] ? 0 : (pct >= mw[1] ? 1 : (pct - mw[0]) / Math.max(0.05, mw[1] - mw[0]));
+          curAx = lerpNum(curAx, Number(a.moveTo[0]) || 0, mu);
+          curAz = lerpNum(curAz, Number(a.moveTo[2]) || 0, mu);
+        }
+        let ikNote = '';
+        if (a.reachAction && a.reachAction.targetPos) {
+          const ra = a.reachAction;
+          const rw = pct < ra.startPct ? 0 : (pct <= ra.contactPct ? (pct - ra.startPct) / Math.max(0.05, ra.contactPct - ra.startPct) : (pct <= ra.endPct ? 1 - (pct - ra.contactPct) / Math.max(0.05, ra.endPct - ra.contactPct) : 0));
+          const hx = lerpNum(curAx + (ra.hand === 'left' ? -0.24 : 0.24), ra.targetPos[0], rw);
+          const hy = lerpNum(1.04, ra.targetPos[1], rw);
+          const hz = lerpNum(curAz + 0.24, ra.targetPos[2], rw);
+          const trigState = pct >= ra.contactPct
+            ? (ra.actionType === 'ring_bell' ? 'ZİL=BASILI(-12mm)' : 'ANAHTAR=AÇIK(+16°)')
+            : (rw > 0.1 ? 'UZANIYOR' : 'HAZIR');
+          ikNote = ` · elIK(${ra.hand})=[${hx.toFixed(2)},${hy.toFixed(2)},${hz.toFixed(2)}]→${ra.targetPropId}(temas=%${Math.round(rw * 100)},${trigState})`;
+        }
         const bodyDeg = Math.round(((Number(a.rotationY) || 0) * 180) / Math.PI);
         const headDeg = Math.round((curHeadTurn * 180) / Math.PI);
         const leanDeg = Math.round((curLean * 180) / Math.PI);
-        lines.push(`- \`${a.castId}\`: konum=(${Number(a.x || 0).toFixed(2)}, 0.00, ${Number(a.z || 0).toFixed(2)}) · poz=\`${curPose}\` · ifade=\`${curExpr}\` · vücut=${bodyDeg}°(${a.bodyTarget || 'cam'}) · kafa=${headDeg}°(${a.lookTarget || '-'}) · eğilme=${leanDeg}° · göz=\`${eyeState}\` · ağız=\`${mouthState}\` · sol=${curLh}/${curLa} · sağ=${curRh}/${curRa}`);
+        lines.push(`- \`${a.castId}\`: konum=(${curAx.toFixed(2)}, 0.00, ${curAz.toFixed(2)}) · poz=\`${curPose}\` · ifade=\`${curExpr}\` · vücut=${bodyDeg}°(${a.bodyTarget || 'cam'}) · kafa=${headDeg}°(${a.lookTarget || '-'}) · eğilme=${leanDeg}° · göz=\`${eyeState}\` · ağız=\`${mouthState}\` · sol=${curLh}/${curLa} · sağ=${curRh}/${curRa}${ikNote}`);
       }
 
       for (const p of props) {
@@ -752,6 +1180,50 @@ function buildFallbackVisualScreenplay({ topic = '', scenes = [] }) {
   }, scenes, topic);
 }
 
+async function planStoryBibleAndManifest({
+  topic = '',
+  fact = '',
+  scenes = [],
+  nicheId = 'epoch',
+  isHistorical = false,
+  glbIdsText = '',
+  localLlm = null,
+  fetchImpl = fetch
+} = {}) {
+  const allText = `${topic} ${fact} ${scenes.map((s) => (s && (s.narration || s.text)) || '').join(' ')}`;
+  const isComedy = COMEDY_TOPIC_RE.test(allText);
+  const prompt = [
+    `You are the EXECUTIVE FILM ARCHITECT (Pass A of 3) designing the MASTER STORY BIBLE & MEASURED PROP MANIFEST for an unlimited-scene 3D animated short film.`,
+    `TOPIC: "${topic}"${fact ? ` | FACT: "${fact}"` : ''} | NICHE: ${nicheId} | HISTORICAL: ${isHistorical ? 'YES' : 'NO'} | COMEDY: ${isComedy ? 'YES' : 'NO'}`,
+    `SCENES (${scenes.length}):`,
+    ...scenes.map((s, i) => `  ${i}: "${String((s && (s.narration || s.text)) || '').trim()}"`),
+    ``,
+    `INSTALLED CC0 .GLB IDs: ${glbIdsText}`,
+    `RULES:`,
+    `1. Choose ONE canonical "primarySetting" matching the majority of the story (e.g. airplane_cabin_3d, lake_shore, cozy_living_room_3d, cafe_interior_3d, city_street_park_3d, etc.).`,
+    `2. Pick exact "musicMood": "${isComedy ? 'comedy_playful' : 'mystery_history'}" (or epic_dramatic, warm_emotional, suspense_thriller, cosmic_wonder). NEVER pick "science" for a comedy/fıkra!`,
+    `3. Define EVERY cast member with REAL metric anatomy (heightM, shoulderWidthM, headRadiusM, armLengthM).`,
+    `   - Include supporting crowd members (e.g. PASSENGER_1, PASSENGER_2 or VILLAGER_1, VILLAGER_2) if the script mentions a crowd / whole cabin / whole village / everyone.`,
+    `   - NEVER put newspapers, cups, tea, bowls, trays, or books in customAccessory! Only wearable head/shoulder items (e.g. glasses, headband, captain epaulettes strictly for pilots/officers).`,
+    `4. Build "propManifest": every physical prop/fixture used anywhere in the film with real-world dimensionsM: [widthM, heightM, depthM], surface: "ground"|"tabletop"|"wall", and mountHeightM (walls ~1.32-1.98m, tabletops ~0.74-0.86m, ground=0).`,
+    `   - Include interactive fixtures like "wall_light_switch", "doorbell_panel", "door_with_handle", "wall_speaker_intercom" whenever the story triggers lights, bells, doors, or announcements!`,
+    ``,
+    `Return STRICT JSON ONLY:`,
+    `{ "era": "...", "isHistorical": ${isHistorical}, "primarySetting": "...", "musicMood": "${isComedy ? 'comedy_playful' : 'mystery_history'}", "cast": { "HERO": { "role": "passenger", "skinColor": "#F3CFB6", "outfit": "jacket", "topColor": "#2563EB", "headwear": "none", "facialHair": "none", "build": "regular", "heightM": 1.74, "shoulderWidthM": 0.45, "headRadiusM": 0.18, "armLengthM": 0.65, "contourNotesTr": "..." } }, "propManifest": [ { "id": "wall_light_switch", "labelTr": "Duvar Lamba Anahtarı", "dimensionsM": [0.09, 0.14, 0.028], "surface": "wall", "mountHeightM": 1.32 } ] }`
+  ].join('\n');
+
+  const res = await aiProviderRouter.callAiJson({
+    prompt,
+    reasoningEffort: 'high',
+    maxOutputTokens: 2400,
+    temperature: 0.25,
+    timeoutMs: 85000,
+    localLlm,
+    fetchImpl
+  });
+  return { data: (res.data && typeof res.data === 'object') ? res.data : {}, source: `${res.provider}/${res.model}` };
+}
+
 async function generateCinematicVisualScreenplay({
   topic = '',
   fact = '',
@@ -766,9 +1238,8 @@ async function generateCinematicVisualScreenplay({
     return { screenplay: buildFallbackVisualScreenplay({ topic, scenes: [] }), readableLines: [], source: 'empty' };
   }
   const isTr = String(lang || 'en').toLowerCase() === 'tr';
-  const isHistorical = /(nasreddin|hoca|hodja|ottoman|osmanlı|medieval|viking|roman|ancient|13th|century|fıkra)/i.test(
-    `${topic} ${fact} ${safeScenes.map((s) => (s && (s.narration || s.text)) || '').join(' ')}`
-  );
+  const allNarration = `${topic} ${fact} ${safeScenes.map((s) => (s && (s.narration || s.text)) || '').join(' ')}`;
+  const isHistorical = /(nasreddin|hoca|hodja|ottoman|osmanlı|medieval|viking|roman|ancient|13th|century)/i.test(allNarration);
   let glbIdsText = '';
   try {
     const glbs = glbRegistry.listGlbAssets();
@@ -777,77 +1248,100 @@ async function generateCinematicVisualScreenplay({
     glbIdsText = 'none';
   }
 
-  // Split into <= 4 scenes per chunk so every call stays well below Groq's 8,000 TPM limit!
-  const chunkSize = 4;
   let mergedCast = {};
   let mergedEra = isHistorical ? 'historical_folk' : 'modern_everyday';
   let mergedHist = isHistorical;
-  let mergedMood = 'comedy_playful';
+  let mergedMood = COMEDY_TOPIC_RE.test(allNarration) ? 'comedy_playful' : 'mystery_history';
+  let primarySetting = '';
+  let propManifest = [];
   const mergedScenes = [];
   let lastSource = '';
 
+  // PASS A — Master Story Bible & Measured Prop Manifest (high reasoning across ALL scenes!)
+  try {
+    const bibleRes = await planStoryBibleAndManifest({
+      topic, fact, scenes: safeScenes, nicheId, isHistorical, glbIdsText, localLlm, fetchImpl
+    });
+    const bd = bibleRes.data || {};
+    lastSource = bibleRes.source || lastSource;
+    if (bd.era) mergedEra = String(bd.era);
+    if (bd.isHistorical != null) mergedHist = Boolean(bd.isHistorical);
+    if (bd.musicMood) mergedMood = String(bd.musicMood);
+    if (bd.primarySetting) primarySetting = String(bd.primarySetting);
+    if (bd.cast && typeof bd.cast === 'object' && Object.keys(bd.cast).length) mergedCast = { ...bd.cast };
+    if (Array.isArray(bd.propManifest)) propManifest = bd.propManifest;
+  } catch (err) {
+    console.warn(`[screenplay-planner] Pass A bible fallback: ${String((err && err.message) || err).slice(0, 120)}`);
+  }
+
+  // PASS B — Multi-Shot & Kinematic Scene Choreography (chunkSize = 3, high reasoning, full Bible continuity!)
+  const chunkSize = 3;
+  const manifestSummary = propManifest.length
+    ? propManifest.slice(0, 18).map((p) => `${p.id}(${Array.isArray(p.dimensionsM) ? p.dimensionsM.join('x') : '?'}m,${p.surface || 'ground'},y=${p.mountHeightM || 0})`).join(', ')
+    : 'none';
+
   for (let start = 0; start < safeScenes.length; start += chunkSize) {
     const slice = safeScenes.slice(start, start + chunkSize);
-    const isFirst = start === 0;
     const lockedCastIds = Object.keys(mergedCast);
+    const prevScene = mergedScenes.length ? mergedScenes[mergedScenes.length - 1] : null;
+    const prevSummary = prevScene
+      ? `PREVIOUS SCENE (${prevScene.sceneIndex}): setting=${prevScene.setting}, actors=[${(prevScene.actors || []).map((a) => `${a.castId}@${a.slot}(${a.pose})`).join(', ')}]`
+      : '';
 
     const prompt = [
-      `You are the HEAD 3D CINEMATOGRAPHER & CHOREOGRAPHER writing Stage 1 of an UNRESTRICTED 3D VISUAL SCREENPLAY.`,
-      `TOPIC: "${topic}"${fact ? ` | FACT: "${fact}"` : ''} | NICHE: ${nicheId} | LANG: ${isTr ? 'TURKISH' : 'ENGLISH'} | HISTORICAL: ${isHistorical ? 'YES' : 'NO'}`,
+      `You are the HEAD 3D CINEMATOGRAPHER & CHOREOGRAPHER (Pass B of 3) writing UNRESTRICTED MULTI-SHOT 3D VISUAL SCREENPLAY.`,
+      `TOPIC: "${topic}"${fact ? ` | FACT: "${fact}"` : ''} | NICHE: ${nicheId} | LANG: ${isTr ? 'TURKISH' : 'ENGLISH'} | HISTORICAL: ${mergedHist ? 'YES' : 'NO'}`,
+      `CANONICAL PRIMARY SETTING: "${primarySetting || 'auto'}"`,
+      lockedCastIds.length ? `LOCKED CAST IDs (USE EXACT IDs — DO NOT DROP CO-STARS!): ${lockedCastIds.join(', ')}` : '',
+      `MEASURED PROP MANIFEST: ${manifestSummary}`,
+      `INSTALLED CC0 .GLB IDs: ${glbIdsText}`,
+      prevSummary,
       `CHUNK: scenes ${start}..${start + slice.length - 1} of ${safeScenes.length}`,
-      isFirst ? '' : `LOCKED CAST IDs (USE EXACT IDs!): ${lockedCastIds.join(', ')}`,
       ``,
-      `ZERO OBJECT RESTRICTION (CRITICAL!):`,
-      `- You MAY invent ANY new prop ID, handheld item ID, wall painting/object, background structure, or character customAccessory (e.g. "tulip_tea_glass", "framed_wall_painting", "captain_epaulettes", "airplane_passenger_seat"). Stage 2 Asset Forge will sculpt EVERY missing 3D object automatically!`,
-      `- INSTALLED CC0 .GLB IDs (prefer reusing when appropriate): ${glbIdsText}`,
-      ``,
-      `CINEMA, MICRO-ACTING & PHYSICS RULES:`,
-      `1. Characters do NOT need to face the camera! Aim bodyTarget at real targets ("lake", "table", "window", castId, or "camera") and aim lookTarget independently.`,
-      `2. Specify torsoLean (-0.25..0.42), blinkAtPct ([0.28, 0.74]), wink ("none|left|right"), winkAtPct ([0.5, 0.7]), eyebrowLift (-0.3..0.35), and 2-3 actionBeats[] per character!`,
-      `3. For sitting characters use "sit", "laugh_sit", or "lean_forward_sit" AND include a seat prop (e.g. "chair_wood" or "airplane_passenger_seat"). Keep ALL beats seated when seated!`,
-      `4. For falling/dropping/sliding objects add trajectory: { "type": "drop_to_floor|tilt_fall|slide|arc_throw|swing_open", "startPct": 0.45, "endPct": 0.85, "bounce": true, "liquidSplashColor": "#991B1B", "noteTr": "..." }.`,
-      `5. Fill environmentSpec: { timeOfDay, weather, windStrength, skyColor, lightingNotesTr, architectureNotesTr, farHorizon: [...], midground: [...], foregroundDetails: [...] }.`,
-      `6. Add cast contour details: heightScale, headScale, shoulderWidth, contourNotesTr, customAccessory ({ id, mountPoint: "head|chest|shoulder", visualDesignHint }).`,
+      `STRICT V3 CHOREOGRAPHY, SUB-SHOT & SCHEMA RULES:`,
+      `1. NEVER use pipe "|" inside any enum field (NO "sit|laugh_sit"!). Use ONE clean pose string: "sit", "laugh_sit", "lean_forward_sit", "explain", "crouch", "facepalm", "shrug_confused", etc.`,
+      `2. Put handheld items ONLY in actor.leftHandItem / actor.rightHandItem — NEVER in props[] with location:"right_hand_*" or mountTo!`,
+      `3. NEVER put two actors in the same slot (e.g. give HERO "left_mid", FRIEND "right_mid", crowd "left_back"/"right_back"). Keep co-stars present in the room across consecutive scenes!`,
+      `4. Wall fixtures (wall_light_switch, doorbell_panel, wall_speaker_intercom, painting) MUST have surface:"wall" and y:1.32..1.98! Table items (airplane_tray_table, tulip_tea_glass, folded_newspaper) MUST have surface:"tabletop" and y:0.74..0.82!`,
+      `5. When a character walks, add "moveTo": [tx, 0, tz], "moveWindow": [0.05, 0.60].`,
+      `6. When a character presses a switch/doorbell, opens a door, or reaches for an object, add:`,
+      `   - "reachAction": { "hand": "right", "targetPropId": "wall_light_switch", "targetPos": [0.82, 1.32, -0.35], "actionType": "press_switch|ring_bell|grab", "startPct": 0.25, "contactPct": 0.56, "endPct": 0.85 }`,
+      `   - AND split the scene into 2-3 "subShots": [ { "label": "X.1 Kurulum", "startPct": 0, "endPct": 0.38, "shot": "three_quarter_action", "motion": "push_in" }, { "label": "X.2 Makro El", "startPct": 0.38, "endPct": 0.74, "shot": "macro_hand_action", "motion": "push_in", "targetPropId": "wall_light_switch", "targetPos": [0.82, 1.32, -0.35], "lightingState": "switched_on" }, { "label": "X.3 Tepki", "startPct": 0.74, "endPct": 1.0, "shot": "reaction_closeup", "motion": "pull_out", "lightingState": "switched_on" } ]`,
       `7. VALID SETTINGS: lake_shore, village_path_exterior_3d, cottage_fireplace_3d, historic_workshop_3d, ancient_arena_3d, great_wall_mountains_3d, forest_meadow_3d, dining_room_3d, cozy_living_room_3d, cafe_interior_3d, bedroom_night_3d, hospital_room_3d, science_lab_3d, brain_neural_tunnel_3d, space_cosmos_3d, ocean_abyss_3d, airplane_cabin_3d, factory_floor_3d, luxury_mansion_3d, football_stadium_3d, bank_vault_3d, museum_gallery_3d, stormy_skyline_3d, city_street_park_3d, apartment_curb_3d, balcony_facade_3d, rooftop_hero_3d, modern_studio_3d`,
-      `8. VALID ARM POSES: ${VALID_ARM_POSES.join(', ')}`,
-      `9. Write summaryTr in vivid natural TURKISH describing exact hands, gaze, leans, blinks, falling objects, and speech.`,
+      `8. VALID SHOTS: ${VALID_CAM_SHOTS.join(', ')}`,
+      `9. VALID ARM POSES: ${VALID_ARM_POSES.join(', ')}`,
+      `10. Write vivid TURKISH "summaryTr" detailing exact hands, gaze, leans, blinks, sub-cuts, and physics.`,
       ``,
       `SCENES (${slice.length}):`,
       ...slice.map((s, i) => `  ${start + i}: "${String((s && (s.narration || s.text)) || '').trim()}"`),
       ``,
       `Return STRICT JSON ONLY:`,
-      isFirst
-        ? `{ "era": "...", "isHistorical": ${isHistorical}, "musicMood": "comedy_playful", "cast": { "HERO": { "skinColor": "#F3CFB6", "outfit": "jacket", "topColor": "#2563EB", "headwear": "none", "facialHair": "none", "build": "regular", "heightScale": 1.0, "contourNotesTr": "..." } }, "scenes": [ { "sceneIndex": ${start}, "setting": "...", "weather": "sunny", "mood": "bright_day", "environmentSpec": { "timeOfDay": "day", "farHorizon": [], "midground": [], "foregroundDetails": [] }, "camera": { "shot": "three_quarter_action", "motion": "push_in", "focusActor": "HERO" }, "actors": [ { "castId": "HERO", "slot": "center_mid", "bodyTarget": "camera", "lookTarget": "camera", "pose": "explain", "torsoLean": 0.1, "blinkAtPct": [0.3, 0.75], "wink": "none", "leftHandItem": "none", "rightHandItem": "none", "leftArmPose": "relaxed_down", "rightArmPose": "point_target", "expression": "curious", "dialogueQuote": "", "actionBeats": [] } ], "interactions": [], "props": [], "summaryTr": "..." } ] }`
-        : `{ "scenes": [ { "sceneIndex": ${start}, "setting": "...", "weather": "sunny", "mood": "bright_day", "environmentSpec": { "timeOfDay": "day", "farHorizon": [], "midground": [], "foregroundDetails": [] }, "camera": { "shot": "medium_two", "motion": "orbit_left", "focusActor": "${lockedCastIds[0] || 'HERO'}" }, "actors": [], "interactions": [], "props": [], "summaryTr": "..." } ] }`
+      `{ "scenes": [ { "sceneIndex": ${start}, "setting": "${primarySetting || 'modern_studio_3d'}", "weather": "sunny", "mood": "bright_day", "environmentSpec": { "timeOfDay": "day", "farHorizon": [], "midground": [], "foregroundDetails": [] }, "camera": { "shot": "three_quarter_action", "motion": "push_in", "focusActor": "${lockedCastIds[0] || 'HERO'}" }, "subShots": [], "actors": [ { "castId": "${lockedCastIds[0] || 'HERO'}", "slot": "left_mid", "bodyTarget": "camera", "lookTarget": "camera", "pose": "explain", "torsoLean": 0.1, "blinkAtPct": [0.3, 0.75], "wink": "none", "leftHandItem": "none", "rightHandItem": "none", "leftArmPose": "relaxed_down", "rightArmPose": "point_target", "expression": "curious", "dialogueQuote": "", "actionBeats": [] } ], "interactions": [], "props": [], "summaryTr": "..." } ] }`
     ].filter(Boolean).join('\n');
 
     try {
       const res = await aiProviderRouter.callAiJson({
         prompt,
-        maxOutputTokens: 2800,
-        temperature: 0.35,
-        timeoutMs: 90000,
+        reasoningEffort: 'high',
+        maxOutputTokens: 3200,
+        temperature: 0.3,
+        timeoutMs: 95000,
         localLlm,
         fetchImpl
       });
       lastSource = `${res.provider}/${res.model}`;
       const d = (res.data && typeof res.data === 'object') ? res.data : {};
-      if (isFirst) {
-        if (d.era) mergedEra = String(d.era);
-        if (d.isHistorical != null) mergedHist = Boolean(d.isHistorical);
-        if (d.musicMood) mergedMood = String(d.musicMood);
-        if (d.cast && typeof d.cast === 'object' && Object.keys(d.cast).length) {
-          mergedCast = { ...d.cast };
-        }
+      if (!Object.keys(mergedCast).length && d.cast && typeof d.cast === 'object') {
+        mergedCast = { ...d.cast };
       }
       const chunkScenes = Array.isArray(d.scenes) ? d.scenes : [];
       for (const cs of chunkScenes) {
         if (cs && typeof cs === 'object') mergedScenes.push(cs);
       }
     } catch (err) {
-      console.warn(`[screenplay-planner] Chunk ${start}..${start + slice.length - 1} AI fallback: ${String((err && err.message) || err).slice(0, 120)}`);
+      console.warn(`[screenplay-planner] Pass B chunk ${start}..${start + slice.length - 1} AI fallback: ${String((err && err.message) || err).slice(0, 120)}`);
       const fb = buildFallbackVisualScreenplay({ topic, scenes: slice });
-      if (isFirst && !Object.keys(mergedCast).length) {
+      if (!Object.keys(mergedCast).length) {
         mergedCast = fb.cast;
         mergedEra = fb.era;
         mergedHist = fb.isHistorical;
@@ -859,9 +1353,11 @@ async function generateCinematicVisualScreenplay({
     }
   }
 
+  // PASS C — Deterministic Schema Healer, Continuity Guard & Macro Sub-Shot Injector
   const screenplay = normalizeScreenplayObject({
     era: mergedEra,
     isHistorical: mergedHist,
+    primarySetting,
     musicMood: mergedMood,
     cast: mergedCast,
     scenes: mergedScenes

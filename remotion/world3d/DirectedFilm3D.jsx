@@ -38,18 +38,127 @@ function lerp3(a, b, u) {
   ];
 }
 
+const ArticulatedHandReach3D = ({
+  targetPos = [0, 1.32, -2.75],
+  progress = 0,
+  contactPct = 0.56,
+  skinColor = '#F3CFB6',
+  sleeveColor = '#2563EB',
+  cuffColor = '#F8FAFC',
+  accentColor = '#38BDF8',
+  isDoorbell = false
+}) => {
+  const p = Math.max(0, Math.min(1, Number(progress) || 0));
+  const cPct = Math.max(0.25, Math.min(0.85, Number(contactPct) || 0.56));
+  const tx = Number(targetPos[0]) || 0;
+  const ty = Number(targetPos[1]) || 1.32;
+  const tz = Number(targetPos[2]) || -2.75;
+
+  const approachEnd = cPct - 0.08;
+  const holdEnd = cPct + 0.14;
+  let reachU = 0;
+  let pressDepth = 0;
+  if (p < approachEnd) {
+    reachU = easeInOutCubic(p / Math.max(0.08, approachEnd));
+  } else if (p <= holdEnd) {
+    reachU = 1;
+    const pu = (p - approachEnd) / Math.max(0.06, holdEnd - approachEnd);
+    pressDepth = Math.sin(pu * Math.PI) * 0.028;
+  } else {
+    const retU = (p - holdEnd) / Math.max(0.08, 1 - holdEnd);
+    reachU = 1 - easeInOutCubic(retU) * 0.68;
+  }
+
+  const startX = tx - 0.18;
+  const startY = ty - 0.14;
+  const startZ = tz + 0.34;
+  const tipX = startX + (tx - startX) * reachU;
+  const tipY = startY + (ty - startY) * reachU;
+  const tipZ = startZ + (tz + 0.015 - startZ) * reachU - pressDepth;
+
+  const pulseU = p >= approachEnd ? Math.min(1, (p - approachEnd) / 0.38) : 0;
+  const showPulse = pulseU > 0.02 && pulseU < 0.98;
+  const ringCol = isDoorbell ? '#38BDF8' : '#FACC15';
+
+  return (
+    <group>
+      {/* Tactile contact ripple ring on switch / doorbell surface */}
+      {showPulse ? (
+        <mesh position={[tx, ty, tz + 0.022]} scale={[0.5 + pulseU * 1.9, 0.5 + pulseU * 1.9, 1]}>
+          <ringGeometry args={[0.028, 0.044, 24]} />
+          <meshBasicMaterial color={ringCol} transparent opacity={Math.max(0.05, (1 - pulseU) * 0.9)} depthWrite={false} />
+        </mesh>
+      ) : null}
+
+      {/* Articulated 3D hand rig (tip anchored at index fingertip) */}
+      <group position={[tipX, tipY, tipZ]} rotation={[0.18, -0.22, -0.14]}>
+        {/* Extended index finger */}
+        <mesh position={[0, 0, 0.042]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <capsuleGeometry args={[0.012, 0.062, 6, 10]} />
+          <meshStandardMaterial color={skinColor} roughness={0.44} />
+        </mesh>
+        {/* Fingernail highlight */}
+        <mesh position={[0, 0.011, 0.008]}>
+          <boxGeometry args={[0.012, 0.004, 0.014]} />
+          <meshStandardMaterial color="#FDE8DC" roughness={0.28} />
+        </mesh>
+        {/* Knuckle bridge */}
+        <mesh position={[0.014, -0.004, 0.088]} castShadow>
+          <boxGeometry args={[0.068, 0.026, 0.022]} />
+          <meshStandardMaterial color={skinColor} roughness={0.46} />
+        </mesh>
+        {/* Palm */}
+        <mesh position={[0.018, -0.010, 0.132]} castShadow>
+          <boxGeometry args={[0.072, 0.028, 0.078]} />
+          <meshStandardMaterial color={skinColor} roughness={0.48} />
+        </mesh>
+        {/* 3 curled fingers (middle, ring, pinky) */}
+        {[0.014, 0.032, 0.048].map((fx, fi) => (
+          <group key={`cf-${fi}`} position={[fx, -0.020, 0.078 - fi * 0.006]} rotation={[1.18 + fi * 0.08, 0, 0]}>
+            <mesh castShadow>
+              <capsuleGeometry args={[0.0105, 0.036 - fi * 0.004, 5, 8]} />
+              <meshStandardMaterial color={skinColor} roughness={0.46} />
+            </mesh>
+          </group>
+        ))}
+        {/* Thumb */}
+        <group position={[-0.026, -0.012, 0.118]} rotation={[0.68, 0.35, -0.45]}>
+          <mesh castShadow>
+            <capsuleGeometry args={[0.013, 0.042, 5, 8]} />
+            <meshStandardMaterial color={skinColor} roughness={0.46} />
+          </mesh>
+        </group>
+        {/* Wrist & cuff */}
+        <mesh position={[0.020, -0.012, 0.186]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.031, 0.034, 0.056, 12]} />
+          <meshStandardMaterial color={skinColor} roughness={0.48} />
+        </mesh>
+        <mesh position={[0.022, -0.012, 0.224]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.041, 0.043, 0.032, 14]} />
+          <meshStandardMaterial color={cuffColor} roughness={0.55} />
+        </mesh>
+        {/* Forearm sleeve */}
+        <mesh position={[0.028, -0.012, 0.335]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.046, 0.056, 0.20, 14]} />
+          <meshStandardMaterial color={sleeveColor} roughness={0.62} />
+        </mesh>
+      </group>
+    </group>
+  );
+};
+
 const CameraRig = ({ camSpec, localTime, shotDur }) => {
   const { camera } = useThree();
   const fallback = { startPos: [0, 1.9, 5.4], endPos: [0, 1.8, 4.9], startLook: [0, 1.15, 0], endLook: [0, 1.15, 0], fov: 50 };
   const spec = camSpec || fallback;
-  const u = easeInOutCubic(localTime / Math.max(0.5, shotDur));
+  const u = easeInOutCubic(localTime / Math.max(0.25, shotDur));
   const sp = Array.isArray(spec.startPos) && spec.startPos.length >= 3 ? spec.startPos : fallback.startPos;
   const ep = Array.isArray(spec.endPos) && spec.endPos.length >= 3 ? spec.endPos : sp;
   const sl = Array.isArray(spec.startLook) && spec.startLook.length >= 3 ? spec.startLook : fallback.startLook;
   const el = Array.isArray(spec.endLook) && spec.endLook.length >= 3 ? spec.endLook : sl;
   const p = lerp3(sp, ep, u);
   const l = lerp3(sl, el, u);
-  const fov = Math.max(36, Math.min(62, Number(spec.fov) || 50));
+  const fov = Math.max(34, Math.min(62, Number(spec.fov) || 50));
   const motion = String(spec.motion || '').toLowerCase();
   let extraX = 0;
   let extraY = 0;
@@ -67,10 +176,12 @@ const CameraRig = ({ camSpec, localTime, shotDur }) => {
   if (distDelta < 0.04 && !extraX && !extraY) {
     extraZ = -0.18 * u;
   }
+  const isMacro = String(spec.shot || '').toLowerCase() === 'macro_hand_action';
+  const shakeAmt = isMacro ? 0.005 : 0.025;
 
   camera.position.set(
-    p[0] + extraX + Math.sin(localTime * 0.75) * 0.025,
-    p[1] + extraY + Math.cos(localTime * 0.62) * 0.015,
+    p[0] + extraX + Math.sin(localTime * 0.75) * shakeAmt,
+    p[1] + extraY + Math.cos(localTime * 0.62) * (shakeAmt * 0.6),
     p[2] + extraZ
   );
   if (Math.abs(camera.fov - fov) > 0.05) {
@@ -81,19 +192,21 @@ const CameraRig = ({ camSpec, localTime, shotDur }) => {
   return null;
 };
 
-const DirectedPropItem = ({ prop, customBlueprints = {}, localTime = 0, localFrame = 0, fps = 30, durFrames = 90, shotDur = 4, idx = 0 }) => {
+const DirectedPropItem = ({ prop, customBlueprints = {}, localTime = 0, localFrame = 0, fps = 30, durFrames = 90, shotDur = 4, interactionProgress = 0, triggered = false, idx = 0 }) => {
   if (!prop || typeof prop !== 'object') return null;
   const id = String(prop.id || '').trim();
   const basePx = Number(prop.x != null ? prop.x : (Array.isArray(prop.position) ? prop.position[0] : 0)) || 0;
   const isWall = prop.surface === 'wall';
+  const isInteractiveWall = isWall && /(switch|doorbell|button|anahtar|zil|intercom)/i.test(id);
   const basePz = prop.z != null
     ? Number(prop.z)
     : (Array.isArray(prop.position) && prop.position[2] != null ? Number(prop.position[2]) : (isWall ? -2.75 : 0.2));
+  const rawY = prop.y != null ? Number(prop.y) : (prop.surfaceY != null ? Number(prop.surfaceY) : NaN);
   const baseSurfaceY = isWall
-    ? (Number(prop.y) || 1.82)
+    ? (Number.isFinite(rawY) && rawY > 0.1 ? rawY : (isInteractiveWall ? 1.32 : 1.82))
     : (prop.surface === 'table' || prop.surface === 'tabletop'
-      ? (Number(prop.y != null ? prop.y : prop.surfaceY) || 0.85)
-      : (prop.surface === 'floating' ? (Number(prop.y) || 1.65) : 0));
+      ? (Number.isFinite(rawY) && rawY > 0.1 ? rawY : 0.78)
+      : (prop.surface === 'floating' ? (Number.isFinite(rawY) ? rawY : 1.65) : 0));
   const sc = Math.max(0.25, Math.min(2.6, Number(prop.scale) || 1.0));
   const baseRotY = Number(prop.rotationY) || 0;
   const customSpec = prop.customKey
@@ -228,11 +341,13 @@ const DirectedPropItem = ({ prop, customBlueprints = {}, localTime = 0, localFra
     default:
       body = (
         <HeroProp3D
-          propId={id || 'clay_pot'}
+          propId={customSpec ? 'custom' : (id || 'clay_pot')}
           customSpec={customSpec}
           position={[0, 0, 0]}
-          placement={(prop.surface === 'floating' || isWall) ? 'floating' : 'ground'}
+          placement={isWall ? 'wall' : (prop.surface === 'floating' ? 'floating' : (prop.surface === 'table' || prop.surface === 'tabletop' ? 'tabletop' : 'ground'))}
           rotationY={rotY}
+          interactionProgress={interactionProgress}
+          triggered={triggered}
           scale={sc}
           label={prop.label || ''}
           subtitle={prop.subtitle || ''}
@@ -338,6 +453,89 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
   const isLakeShore = scene.setting === 'lake_shore' || (scene.customEnv && scene.customEnv.architecture === 'lake_shore_3d');
   const effWeather = String(scene.weather || effects.weather || '').trim().toLowerCase();
   const effVisualStyle = String(blueprint.visualStyle || 'roblox_toy').trim().toLowerCase();
+  const sceneProps = Array.isArray(scene.props) ? scene.props : [];
+  const sceneActors = Array.isArray(scene.actors) ? scene.actors : [];
+  const scenePct = Math.max(0, Math.min(1, localTime / Math.max(0.5, shotDur)));
+  const subShots = Array.isArray(scene.subShots) ? scene.subShots.filter((ss) => ss && typeof ss === 'object') : [];
+  const activeSubShot = subShots.find((ss) => {
+    const sp = Number(ss.startPct) || 0;
+    const ep = Number(ss.endPct != null ? ss.endPct : 1);
+    return scenePct >= sp && scenePct < ep;
+  }) || (subShots.length ? subShots[subShots.length - 1] : null);
+  const subStartPct = activeSubShot ? Math.max(0, Math.min(0.95, Number(activeSubShot.startPct) || 0)) : 0;
+  const subEndPct = activeSubShot ? Math.max(subStartPct + 0.05, Math.min(1, Number(activeSubShot.endPct != null ? activeSubShot.endPct : 1))) : 1;
+  const subDur = Math.max(0.25, (subEndPct - subStartPct) * shotDur);
+  const subLocalTime = Math.max(0, localTime - subStartPct * shotDur);
+  const subLocalPct = Math.max(0, Math.min(1, subLocalTime / subDur));
+
+  const findTargetProp = (targetId = '') => {
+    const key = String(targetId || '').trim().toLowerCase();
+    if (!key) return sceneProps.find((p) => p && /(switch|doorbell|button|handle|anahtar|zil)/i.test(String(p.id || ''))) || null;
+    return sceneProps.find((p) => p && String(p.id || '').toLowerCase() === key)
+      || sceneProps.find((p) => p && String(p.id || '').toLowerCase().includes(key))
+      || null;
+  };
+  const getPropWorldPos = (p) => {
+    if (!p) return [0, 1.32, -2.75];
+    const isWallP = p.surface === 'wall';
+    const px = Number(p.x != null ? p.x : (Array.isArray(p.position) ? p.position[0] : 0)) || 0;
+    const pz = p.z != null ? Number(p.z) : (Array.isArray(p.position) && p.position[2] != null ? Number(p.position[2]) : (isWallP ? -2.75 : 0.2));
+    const pyRaw = p.y != null ? Number(p.y) : (p.surfaceY != null ? Number(p.surfaceY) : NaN);
+    const py = Number.isFinite(pyRaw) && pyRaw > 0.1 ? pyRaw : (isWallP ? 1.32 : (p.surface === 'table' || p.surface === 'tabletop' ? 0.78 : 0.6));
+    return [px, py, pz];
+  };
+
+  const getSubShotName = (ss) => String((ss && (ss.shot || ss.camShot)) || '').toLowerCase();
+  const isMacroHandCut = Boolean(activeSubShot && getSubShotName(activeSubShot) === 'macro_hand_action');
+  const macroSubShot = subShots.find((ss) => getSubShotName(ss) === 'macro_hand_action') || null;
+  const macroTargetProp = macroSubShot ? findTargetProp(macroSubShot.targetPropId || macroSubShot.targetProp) : null;
+  const macroTargetPos = Array.isArray(macroSubShot && macroSubShot.targetPos) && macroSubShot.targetPos.length >= 3
+    ? macroSubShot.targetPos.map(Number)
+    : getPropWorldPos(macroTargetProp);
+  const macroContactPct = Number(macroSubShot && macroSubShot.contactPct != null ? macroSubShot.contactPct : 0.56);
+  const macroTriggered = Boolean(
+    macroSubShot && (
+      scenePct >= (Number(macroSubShot.startPct) || 0) + ((Number(macroSubShot.endPct != null ? macroSubShot.endPct : 1) - (Number(macroSubShot.startPct) || 0)) * macroContactPct)
+    )
+  );
+  const macroProg = isMacroHandCut ? subLocalPct : 0;
+  const dynamicRoomLightOn = Boolean(
+    (activeSubShot && activeSubShot.lightingState === 'switched_on')
+    || (macroTriggered && macroTargetProp && /(switch|light|lamp|anahtar|lamba)/i.test(String(macroTargetProp.id || '')))
+  );
+  const macroActorKey = macroSubShot ? (macroSubShot.focusActor || macroSubShot.actorId || '') : '';
+  const macroActor = macroActorKey
+    ? sceneActors.find((a) => a && String(a.castId || '').toLowerCase() === String(macroActorKey).toLowerCase())
+    : (sceneActors[0] || null);
+  const macroChar = macroActor ? ((castMap[macroActor.castId] || null) || macroActor.character || {}) : {};
+
+  let activeCamSpec = scene.camera;
+  if (isMacroHandCut) {
+    const [tx, ty, tz] = macroTargetPos;
+    activeCamSpec = {
+      shot: 'macro_hand_action',
+      motion: 'push_in',
+      fov: 40,
+      startPos: [tx - 0.32, ty + 0.10, tz + 0.68],
+      endPos: [tx - 0.26, ty + 0.07, tz + 0.56],
+      startLook: [tx - 0.02, ty - 0.01, tz],
+      endLook: [tx - 0.02, ty - 0.01, tz]
+    };
+  } else if (activeSubShot && getSubShotName(activeSubShot) === 'reaction_closeup' && sceneActors.length) {
+    const rxAct = macroActor || sceneActors[0];
+    const rxX = Number(rxAct.x) || 0;
+    const rxZ = Number(rxAct.z) || 0;
+    activeCamSpec = {
+      shot: 'reaction_closeup',
+      motion: 'push_in',
+      fov: 42,
+      startPos: [rxX + 0.18, 1.56, Math.max(2.35, rxZ + 2.45)],
+      endPos: [rxX + 0.08, 1.52, Math.max(2.35, rxZ + 2.15)],
+      startLook: [rxX, 1.44, rxZ],
+      endLook: [rxX, 1.44, rxZ]
+    };
+  }
+
   const fadeIn = Math.min(1, localFrame / 5);
   const remFrames = Math.max(0, durFrames - localFrame);
   const fadeOut = activeShot.index < shots.length - 1 ? Math.min(1, remFrames / 5) : 1;
@@ -368,7 +566,10 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
         camera={{ fov: 50, near: 0.1, far: 80, position: [0, 1.9, 5.6] }}
         gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
       >
-        <CameraRig camSpec={scene.camera} localTime={localTime} shotDur={shotDur} />
+        <CameraRig camSpec={activeCamSpec} localTime={activeSubShot ? subLocalTime : localTime} shotDur={activeSubShot ? subDur : shotDur} />
+        {dynamicRoomLightOn ? (
+          <pointLight position={[macroTargetPos[0] * 0.25, 3.25, 0.45]} color="#FEF3C7" intensity={3.4} distance={14} decay={1.2} />
+        ) : null}
         <SocketRegistryProvider>
           <group>
             {isLakeShore ? (
@@ -425,6 +626,29 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
               const actorTalking = dw
                 ? (localTime >= Number(dw[0]) - 0.04 && localTime <= Number(dw[1]) + 0.08)
                 : (Boolean(act.talking) && isSpeakingNow);
+              const actRotY = Number(act.rotationY) || 0;
+              let reachTargetLocal = null;
+              let reachWeight = 0;
+              let reachHand = 'right';
+              const ra = (act.reachAction && typeof act.reachAction === 'object') ? act.reachAction : null;
+              if (ra) {
+                const rStart = Number(ra.startPct != null ? ra.startPct : 0.25);
+                const rEnd = Number(ra.endPct != null ? ra.endPct : 0.78);
+                if (scenePct >= rStart && scenePct <= rEnd) {
+                  const ru = (scenePct - rStart) / Math.max(0.05, rEnd - rStart);
+                  reachWeight = Math.sin(Math.max(0, Math.min(1, ru)) * Math.PI);
+                  reachHand = String(ra.hand || 'right').toLowerCase() === 'left' ? 'left' : 'right';
+                  const tp = findTargetProp(ra.targetPropId || ra.targetProp);
+                  const [wx, wy, wz] = Array.isArray(ra.targetPos) && ra.targetPos.length >= 3
+                    ? ra.targetPos.map(Number)
+                    : getPropWorldPos(tp);
+                  const ddx = wx - ax;
+                  const ddz = wz - az;
+                  const cosR = Math.cos(-actRotY);
+                  const sinR = Math.sin(-actRotY);
+                  reachTargetLocal = [ddx * cosR - ddz * sinR, wy, ddx * sinR + ddz * cosR];
+                }
+              }
               return (
                 <GroundedGroup3D key={`act-${idx}-${act.castId || 'x'}`} position={[ax, 0, az]} surfaceY={0}>
                   <StylizedCharacter3D
@@ -458,10 +682,13 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                     phoneBadge={act.phoneBadge || ''}
                     phoneTheme={act.phoneTheme || 'generic'}
                     phoneSubtitle={act.phoneSubtitle || ''}
+                    reachTargetLocal={reachTargetLocal}
+                    reachWeight={reachWeight}
+                    reachHand={reachHand}
                     frame={localFrame}
                     fps={fps}
                     durationFrames={durFrames}
-                    rotationY={Number(act.rotationY) || 0}
+                    rotationY={actRotY}
                     scale={Number(act.scale) || 1.0}
                   />
                 </GroundedGroup3D>
@@ -477,19 +704,44 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
               shotDur={shotDur}
             />
 
-            {(Array.isArray(scene.props) ? scene.props : []).slice(0, 14).map((prop, idx) => (
-              <DirectedPropItem
-                key={`pr-${idx}-${prop.id || 'x'}`}
-                prop={prop}
-                customBlueprints={customBlueprints}
-                localTime={localTime}
-                localFrame={localFrame}
-                fps={fps}
-                durFrames={durFrames}
-                shotDur={shotDur}
-                idx={idx}
+            {sceneProps.slice(0, 14).map((prop, idx) => {
+              const isMacroProp = Boolean(macroTargetProp && prop === macroTargetProp);
+              let propIntProg = 0;
+              if (isMacroProp) {
+                if (isMacroHandCut) {
+                  propIntProg = Math.max(0, Math.min(1, (subLocalPct - (macroContactPct - 0.14)) / 0.28));
+                } else if (macroTriggered) {
+                  propIntProg = 1;
+                }
+              }
+              return (
+                <DirectedPropItem
+                  key={`pr-${idx}-${prop.id || 'x'}`}
+                  prop={prop}
+                  customBlueprints={customBlueprints}
+                  localTime={localTime}
+                  localFrame={localFrame}
+                  fps={fps}
+                  durFrames={durFrames}
+                  shotDur={shotDur}
+                  interactionProgress={propIntProg}
+                  triggered={isMacroProp && macroTriggered}
+                  idx={idx}
+                />
+              );
+            })}
+
+            {isMacroHandCut ? (
+              <ArticulatedHandReach3D
+                targetPos={macroTargetPos}
+                progress={macroProg}
+                contactPct={macroContactPct}
+                skinColor={macroChar.skinColor || '#F3CFB6'}
+                sleeveColor={macroChar.topColor || '#2563EB'}
+                cuffColor={macroChar.innerColor || '#F8FAFC'}
+                isDoorbell={Boolean(macroTargetProp && /(doorbell|bell|zil)/i.test(String(macroTargetProp.id || '')))}
               />
-            ))}
+            ) : null}
           </group>
         </SocketRegistryProvider>
         <WeatherAtmosphere3D

@@ -5,6 +5,7 @@ const path = require('path');
 const aiProviderRouter = require('./ai-provider-router');
 const glbRegistry = require('./world3d-glb-registry');
 const world3dCatalog = require('./world3d-catalog');
+const parametricKit = require('./world3d-parametric-kit');
 
 /**
  * 2. Görsel Senaryo — GLB Eşleştirici & Eksik 3D Nesne/Aksesuar/Ortam Çizim Atölyesi (Asset Forge).
@@ -368,6 +369,8 @@ function diffScreenplayMissingAssets(screenplay, inventory = buildInstalled3DInv
 
 function buildProceduralBlueprintForItem(item = {}) {
   const id = normId(item.id || 'custom_prop');
+  const measuredArch = parametricKit.getMeasuredArchetype(id);
+  if (measuredArch) return measuredArch;
   const label = String(item.labelTr || item.id || 'Custom 3D Object').slice(0, 64);
   const hint = `${id} ${item.labelTr || ''} ${item.visualDesignHint || ''}`.toLowerCase();
   const mountSocket = String(item.mountSocket || 'ground').toLowerCase();
@@ -532,7 +535,7 @@ function buildProceduralBlueprintForItem(item = {}) {
     ];
   }
 
-  return world3dCatalog.sanitizeCustomBlueprint({
+  const sanitized = world3dCatalog.sanitizeCustomBlueprint({
     id,
     name: label,
     placement,
@@ -541,6 +544,7 @@ function buildProceduralBlueprintForItem(item = {}) {
     spinSpeed: 0,
     parts
   });
+  return parametricKit.validateAndRepairMeasuredBlueprint(sanitized, item);
 }
 
 async function forgeMissing3DAssets({
@@ -556,24 +560,42 @@ async function forgeMissing3DAssets({
 
   const forgedBlueprints = {};
   const sources = {};
-  const chunkSize = 3; // Keep strictly under Groq 8,000 TPM per call!
+  const aiList = [];
 
-  for (let i = 0; i < list.length; i += chunkSize) {
-    const batch = list.slice(i, i + chunkSize);
+  // Resolve precision measured parametric archetypes FIRST (0ms, 0 API tokens!)
+  for (const item of list) {
+    const arch = parametricKit.getMeasuredArchetype(item.id);
+    if (arch) {
+      forgedBlueprints[item.id] = arch;
+      sources[item.id] = 'parametric_kit_v3';
+    } else {
+      aiList.push(item);
+    }
+  }
+
+  const chunkSize = 3; // Keep strictly under Groq 8,000 TPM per call!
+  for (let i = 0; i < aiList.length; i += chunkSize) {
+    const batch = aiList.slice(i, i + chunkSize);
     const prompt = [
-      `You are a SENIOR 3D CAD SCULPTOR creating compound multi-part 3D object blueprints for Three.js / Remotion.`,
+      `You are a SENIOR 3D CAD ENGINEER creating PRECISION-MEASURED compound multi-part 3D blueprints for Three.js / Remotion.`,
       `STORY: "${topic}" | ERA: ${era} | HISTORICAL: ${isHistorical ? 'YES' : 'NO'}`,
-      `Build EACH missing object below using 6 to 16 compound 3D primitives so it looks instantly recognizable and detailed!`,
-      `Allowed shapes: "roundedBox" | "box" | "sphere" | "cylinder" | "capsule" | "cone" | "torus".`,
-      `Allowed anims: "none" | "spin" | "bob" | "pulse" | "swing" | "flicker" | "steam_rise" | "open_lid" | "wheel_spin" | "trot".`,
-      `For glass/liquids set opacity (0.35-0.85) and roughness (0.08-0.18). For metal set metalness (0.75-0.95). Use realistic hex colors.`,
-      `For "cylinder" you may specify radiusTop & radiusBottom. Ground-standing objects start at y >= 0.`,
+      `Build EACH missing object below using 8 to 16 NON-OVERLAPPING compound 3D primitives with real-world METRIC measurements (meters).`,
+      `CRITICAL GEOMETRY RULES:`,
+      `- Specify overall "dimensionsM": [widthM, heightM, depthM] in meters (1.0 = 100cm).`,
+      `- NEVER stack >=3 identical boxes at [0,0,0]! Offset every sub-part cleanly by its real position [x,y,z] so silhouette reads immediately.`,
+      `- Chairs/seats MUST include full tall backrest (maxY >= 0.95m), cushion (~0.45m), legs, and armrests.`,
+      `- Wall switches/doorbells/intercoms MUST set "placement": "floating", "defaultSurface": "wall", thin depth, and interactive "partRole" ("rocker_switch"|"button"|"handle").`,
+      `- Allowed shapes: "roundedBox" | "box" | "sphere" | "cylinder" | "capsule" | "cone" | "torus".`,
+      `- Allowed partRole: "body" | "support" | "screen" | "button" | "rocker_switch" | "handle" | "liquid" | "trim".`,
+      `- Allowed anims: "none" | "spin" | "bob" | "pulse" | "swing" | "flicker" | "steam_rise" | "open_lid" | "wheel_spin" | "trot" | "press_button" | "toggle_rocker" | "turn_handle".`,
+      `- For glass/liquids set opacity (0.35-0.85) and roughness (0.08-0.18). For metal set metalness (0.75-0.95). Use realistic hex colors.`,
+      `- For "cylinder" you may specify radiusTop & radiusBottom. Ground-standing objects start at y >= 0.`,
       ``,
       `OBJECTS TO SCULPT (${batch.length}):`,
       ...batch.map((it) => `- id="${it.id}" | label="${it.labelTr}" | mount="${it.mountSocket}" | hint="${it.visualDesignHint}"`),
       ``,
       `Return STRICT JSON ONLY:`,
-      `{ "blueprints": [ { "id": "${batch[0].id}", "name": "Readable Name", "placement": "ground|tabletop|floating", "scale": 1.0, "parts": [ { "shape": "cylinder", "pos": [0, 0.2, 0], "size": [0.3, 0.4, 0.3], "rot": [0, 0, 0], "color": "#CBD5E1", "roughness": 0.3, "metalness": 0.8, "opacity": 1, "anim": "none" } ] } ] }`
+      `{ "blueprints": [ { "id": "${batch[0].id}", "name": "Readable Name", "placement": "ground|tabletop|floating", "dimensionsM": [0.4, 0.5, 0.4], "scale": 1.0, "parts": [ { "shape": "cylinder", "partRole": "body", "pos": [0, 0.2, 0], "size": [0.3, 0.4, 0.3], "rot": [0, 0, 0], "color": "#CBD5E1", "roughness": 0.3, "metalness": 0.8, "opacity": 1, "anim": "none" } ] } ] }`
     ].join('\n');
 
     let aiBps = [];
@@ -581,9 +603,10 @@ async function forgeMissing3DAssets({
     try {
       const res = await aiProviderRouter.callAiJson({
         prompt,
-        maxOutputTokens: 2200,
-        temperature: 0.25,
-        timeoutMs: 65000,
+        reasoningEffort: 'high',
+        maxOutputTokens: 3200,
+        temperature: 0.2,
+        timeoutMs: 85000,
         localLlm,
         fetchImpl
       });
@@ -600,7 +623,10 @@ async function forgeMissing3DAssets({
       const match = aiBps.find((b) => b && normId(b.id || b.name) === item.id);
       const sanitized = match ? world3dCatalog.sanitizeCustomBlueprint({ ...match, id: item.id, name: match.name || item.labelTr }) : null;
       if (sanitized && Array.isArray(sanitized.parts) && sanitized.parts.length >= 4) {
-        forgedBlueprints[item.id] = sanitized;
+        forgedBlueprints[item.id] = parametricKit.validateAndRepairMeasuredBlueprint(
+          { ...sanitized, dimensionsM: match.dimensionsM },
+          item
+        );
         sources[item.id] = batchSource || 'ai_forge';
       } else {
         forgedBlueprints[item.id] = buildProceduralBlueprintForItem(item);
@@ -658,12 +684,13 @@ async function prepareAssetsForScreenplay({
   };
   for (const saved of diff.matchedSavedBlueprints) {
     if (saved && saved.id && saved.blueprint) {
-      combinedBlueprints[saved.id] = saved.blueprint;
-      sources[saved.id] = 'saved_blueprint';
+      const repaired = parametricKit.validateAndRepairMeasuredBlueprint(saved.blueprint, saved);
+      combinedBlueprints[saved.id] = repaired;
+      sources[saved.id] = (repaired !== saved.blueprint) ? 'parametric_kit_v3' : 'saved_blueprint';
     }
   }
   for (const [k, spec] of Object.entries(forgedBlueprints)) {
-    combinedBlueprints[k] = spec;
+    combinedBlueprints[k] = parametricKit.validateAndRepairMeasuredBlueprint(spec, { id: k });
   }
 
   // Save per-job forged blueprints cleanly inside jobDir/forged_blueprints/ (never pollutes git repo!)
@@ -692,12 +719,20 @@ async function prepareAssetsForScreenplay({
       for (const p of props) {
         if (!p || typeof p !== 'object') continue;
         const pid = normId(p.id);
+        const mount = parametricKit.resolveDefaultMountForProp(pid, p.surface, p.y);
+        p.surface = mount.surface;
+        if (p.y == null || (mount.surface === 'wall' && Number(p.y) < 0.7) || (mount.surface === 'tabletop' && Number(p.y) < 0.45)) {
+          p.y = mount.y;
+        }
         const glb = matchGlbForId(pid, inventory);
         if (glb && !p.glbFile) {
           p.glbFile = glb.publicPath;
           p.targetHeight = Number(p.targetHeight) > 0 ? Number(p.targetHeight) : glb.targetHeight;
         } else if (combinedBlueprints[pid] && !p.customKey && !inventory.builtinPropIds.has(pid)) {
           p.customKey = pid;
+        }
+        if (combinedBlueprints[pid] && Array.isArray(combinedBlueprints[pid].dimensionsM) && !p.dimensionsM) {
+          p.dimensionsM = combinedBlueprints[pid].dimensionsM;
         }
       }
 
@@ -822,17 +857,25 @@ function compileAssetForgeMasterDocument({ topic = '', screenplay = {}, forgeRes
   } else {
     for (const [id, spec] of forgedEntries) {
       const parts = Array.isArray(spec.parts) ? spec.parts : [];
+      const bounds = parametricKit.computePartsBoundsM(parts);
+      const dims = Array.isArray(spec.dimensionsM) && spec.dimensionsM.length >= 3 ? spec.dimensionsM : bounds.dimensionsM;
+      const dimsCm = dims.map((n) => Math.round((Number(n) || 0) * 1000) / 10);
+      const surf = spec.defaultSurface || spec.placement || 'ground';
+      const mountY = spec.defaultMountY != null ? Number(spec.defaultMountY).toFixed(2) : '0.00';
       lines.push(`### Özel Çizim: \`${id}\` — ${spec.name || id}`);
-      lines.push(`- Üretim Kaynağı: \`${sources[id] || 'forge'}\``);
-      lines.push(`- Yerleşim Tipi: \`${spec.placement || 'ground'}\` | Ölçek: \`${spec.scale || 1}\` | Toplam Parça: **${parts.length}**`);
+      lines.push(`- Üretim Kaynağı: \`${sources[id] || 'forge'}\`${spec.interactive ? ` · **[ETKİLEŞİMLİ: ${spec.interactionType || 'trigger'}]**` : ''}`);
+      lines.push(`- **Toplam Gerçek Ölçü:** \`${dimsCm[0]} × ${dimsCm[1]} × ${dimsCm[2]} cm\` (\`${dims.map((n) => Number(n).toFixed(3)).join(' × ')} m\`) | **Montaj Yüzeyi / Yüksekliği:** \`${surf}\` (\`y=${mountY}m\`) | **Toplam Parça:** **${parts.length}**`);
+      if (spec.notesTr) lines.push(`- **Tasarım Notu:** ${spec.notesTr}`);
       lines.push(``);
-      lines.push(`| # | Şekil | Konum [x, y, z] | Boyut [w, h, d] | Döndürme [rx, ry, rz] | Renk | Pürüz. | Metal | Opaklık | Anim |`);
-      lines.push(`|---|---|---|---|---|---|---|---|---|---|`);
+      lines.push(`| # | Şekil | Rol | Konum [x, y, z] (m) | Ölçü [G×Y×D cm] | Döndürme [rx, ry, rz] | Renk | Pürüz. | Metal | Opaklık | Anim |`);
+      lines.push(`|---|---|---|---|---|---|---|---|---|---|---|`);
       parts.forEach((p, pi) => {
-        const pos = Array.isArray(p.pos) ? `[${p.pos.map((n) => Number(n).toFixed(2)).join(', ')}]` : '[0, 0, 0]';
-        const sz = Array.isArray(p.size) ? `[${p.size.map((n) => Number(n).toFixed(2)).join(', ')}]` : '[0.4, 0.4, 0.4]';
+        const pos = Array.isArray(p.pos) ? `[${p.pos.map((n) => Number(n).toFixed(3)).join(', ')}]` : '[0, 0, 0]';
+        const szCm = Array.isArray(p.dimensionsCm) && p.dimensionsCm.length >= 3
+          ? `${p.dimensionsCm[0]}×${p.dimensionsCm[1]}×${p.dimensionsCm[2]}`
+          : (Array.isArray(p.size) ? p.size.map((n) => Math.round(Number(n) * 1000) / 10).join('×') : '20×20×20');
         const rot = Array.isArray(p.rot) ? `[${p.rot.map((n) => Number(n).toFixed(2)).join(', ')}]` : '[0, 0, 0]';
-        lines.push(`| ${pi + 1} | \`${p.shape}\` | ${pos} | ${sz} | ${rot} | \`${p.color || '#38BDF8'}\` | ${Number(p.roughness != null ? p.roughness : 0.42).toFixed(2)} | ${Number(p.metalness || 0).toFixed(2)} | ${Number(p.opacity != null ? p.opacity : 1).toFixed(2)} | \`${p.anim || 'none'}\` |`);
+        lines.push(`| ${pi + 1} | \`${p.shape}\` | \`${p.partRole || 'body'}\` | ${pos} | ${szCm} | ${rot} | \`${p.color || '#38BDF8'}\` | ${Number(p.roughness != null ? p.roughness : 0.42).toFixed(2)} | ${Number(p.metalness || 0).toFixed(2)} | ${Number(p.opacity != null ? p.opacity : 1).toFixed(2)} | \`${p.anim || 'none'}\` |`);
       });
       lines.push(``);
     }

@@ -122,8 +122,22 @@ const SHOT_PRESETS = Object.freeze({
   side_two_shot: { y: 1.74, dist: 4.95, lookY: 1.14, fov: 46, angleOffsetX: 1.55 },
   over_shoulder_left: { y: 1.78, dist: 4.55, lookY: 1.22, fov: 46, angleOffsetX: -1.18 },
   over_shoulder_right: { y: 1.78, dist: 4.55, lookY: 1.22, fov: 46, angleOffsetX: 1.18 },
-  closeup_dialogue: { y: 1.66, dist: 3.45, lookY: 1.30, fov: 44, angleOffsetX: 0.25 }
+  closeup_dialogue: { y: 1.66, dist: 3.45, lookY: 1.30, fov: 44, angleOffsetX: 0.25 },
+  macro_hand_action: { y: 1.34, dist: 1.15, lookY: 1.32, fov: 38, angleOffsetX: -0.10 },
+  insert_object_closeup: { y: 1.12, dist: 1.75, lookY: 0.86, fov: 40, angleOffsetX: 0.12 },
+  reaction_closeup: { y: 1.56, dist: 2.55, lookY: 1.44, fov: 42, angleOffsetX: 0.18 }
 });
+
+const INDOOR_WALL_WORLD_RE = /^(airplane_cabin_3d|cafe_interior_3d|dining_room_3d|cozy_living_room_3d|modern_studio_3d|cottage_fireplace_3d|kitchen_3d|classroom_3d|office_3d|hospital_room_3d|courtroom_3d|library_3d|bakery_3d|barber_shop_3d|bedroom_3d|hallway_3d|apartment_interior_3d)$/i;
+
+function splitPipePoseToken(val, fallback = 'neutral') {
+  const raw = String(val || '').trim();
+  if (!raw) return fallback;
+  if (!raw.includes('|')) return raw.toLowerCase();
+  const parts = raw.split('|').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (!parts.length) return fallback;
+  return parts[parts.length - 1];
+}
 
 const NICHE_VISUAL_STYLE_MAP = Object.freeze({
   whatif: 'roblox_toy',
@@ -476,19 +490,21 @@ function normalizeWordToken(w) {
     .replace(/[^a-z0-9ğüşıöç]/g, '');
 }
 
-function resolveWorldPointForTarget(target, actor, actors = [], props = [], castMap = {}) {
+function resolveWorldPointForTarget(target, actor, actors = [], props = [], castMap = {}, settingId = '') {
   const key = String(target || '').trim().toLowerCase();
   if (!key) return null;
   const ax = Number(actor && actor.x) || 0;
   const az = Number(actor && actor.z) || 0;
+  const isPlane = String(settingId || '').trim().toLowerCase() === 'airplane_cabin_3d';
   if (/^(lake|water|göl|gol|su|sea|ocean|deniz|river|nehir)$/.test(key)) return [ax, -2.8];
   if (/^(camera|front|kamera|izleyici)$/.test(key)) return [ax, 6.0];
-  if (/^(back|away|arka)$/.test(key)) return [ax, -6.0];
+  if (/^(back|away|arka)$/.test(key)) return [ax, isPlane ? 2.5 : -6.0];
   if (/^(profile_left|left|sol)$/.test(key)) return [ax - 4.0, az];
   if (/^(profile_right|right|sağ|sag)$/.test(key)) return [ax + 4.0, az];
-  if (/^(away_left|front_left)$/.test(key)) return key === 'away_left' ? [ax - 2.4, az - 2.4] : [ax - 1.5, az + 3.2];
-  if (/^(away_right|front_right)$/.test(key)) return key === 'away_right' ? [ax + 2.4, az - 2.4] : [ax + 1.5, az + 3.2];
-  if (/^(window|pencere|cam|door|kapı|kapi)$/.test(key)) return [ax, -2.5];
+  if (/^(away_left|front_left)$/.test(key)) return key === 'away_left' ? [ax - 2.4, isPlane ? az + 1.2 : az - 2.4] : [ax - 1.5, az + 3.2];
+  if (/^(away_right|front_right)$/.test(key)) return key === 'away_right' ? [ax + 2.4, isPlane ? az + 1.2 : az - 2.4] : [ax + 1.5, az + 3.2];
+  if (/^(window|pencere|cam)$/.test(key)) return isPlane ? [-1.55, 0.15] : [ax, -2.5];
+  if (/^(door|kapı|kapi)$/.test(key)) return [ax, -2.5];
   const ai = findActorById({ actors }, target, castMap);
   if (ai >= 0 && actors[ai] !== actor) {
     return [Number(actors[ai].x) || 0, Number(actors[ai].z) || 0];
@@ -570,7 +586,7 @@ function resolveTargetOrientation(scene, castMap = {}) {
     } else {
       const bt = act.bodyTarget || (act.facing && !FACING_PRESETS[rawFacing] ? act.facing : '');
       if (bt) {
-        const pt = resolveWorldPointForTarget(bt, act, actors, props, castMap);
+        const pt = resolveWorldPointForTarget(bt, act, actors, props, castMap, scene.setting || '');
         if (pt) {
           const dx = pt[0] - ax;
           const dz = pt[1] - az;
@@ -582,7 +598,7 @@ function resolveTargetOrientation(scene, castMap = {}) {
     }
     const lt = act.lookTarget || '';
     if (lt) {
-      const lpt = resolveWorldPointForTarget(lt, act, actors, props, castMap);
+      const lpt = resolveWorldPointForTarget(lt, act, actors, props, castMap, scene.setting || '');
       if (lpt) {
         const dx = lpt[0] - ax;
         const dz = lpt[1] - az;
@@ -1062,11 +1078,12 @@ function solvePortraitCamera(scene) {
   const startLook = [centerX, preset.lookY, (minZ + maxZ) * 0.25];
   const endLook = [centerX, preset.lookY + 0.04, (minZ + maxZ) * 0.25];
 
+  const isIndoorRoom = INDOOR_WALL_WORLD_RE.test(String(scene.setting || ''));
   if (anyBackFacing && scene.setting === 'lake_shore') {
     const diagX = centerX + sideSign * 2.95;
     startPos = [diagX, 1.98, Math.max(2.6, Math.min(4.8, baseDist * 0.62))];
     endPos = [diagX - sideSign * 0.75, 1.88, Math.max(2.2, Math.min(4.2, baseDist * 0.52))];
-  } else if (anyBackFacing && (shotName === 'three_quarter_action' || shotName === 'side_two_shot')) {
+  } else if (anyBackFacing && !isIndoorRoom && (shotName === 'three_quarter_action' || shotName === 'side_two_shot')) {
     startPos = [centerX - 2.95, 1.98, -3.95];
     endPos = [centerX - 2.25, 1.88, -3.35];
   } else if (motion === 'pull_out') {
@@ -1086,6 +1103,21 @@ function solvePortraitCamera(scene) {
     // Keep scenes alive with clear smooth dolly push_in instead of frozen camera
     startPos = [centerX + angleOffX, preset.y + 0.04, baseDist + 0.35];
     endPos = [centerX + angleOffX, preset.y - 0.06, Math.max(scene.actors.length >= 2 ? minSafeZ : 3.0, baseDist - 0.45)];
+  }
+
+  // Indoor Front-Side Camera Law: NEVER let camera slip behind interior back walls (e.g., z = -3.95)!
+  if (isIndoorRoom && shotName !== 'macro_hand_action') {
+    startPos[2] = Math.max(2.35, Number(startPos[2]) || 2.35);
+    endPos[2] = Math.max(2.35, Number(endPos[2]) || 2.35);
+  } else if (shotName === 'macro_hand_action') {
+    const wallProp = (scene.props || []).find((p) => p && p.surface === 'wall') || null;
+    const tx = wallProp ? (Number(wallProp.x) || 0) : centerX;
+    const ty = wallProp ? (Number(wallProp.y) || 1.32) : 1.32;
+    const tz = wallProp ? (Number(wallProp.z) || -2.75) : -2.75;
+    startPos = [tx - 0.32, ty + 0.10, tz + 0.68];
+    endPos = [tx - 0.26, ty + 0.07, tz + 0.56];
+    startLook[0] = tx - 0.02; startLook[1] = ty - 0.01; startLook[2] = tz;
+    endLook[0] = tx - 0.02; endLook[1] = ty - 0.01; endLook[2] = tz;
   }
 
   return {
@@ -1276,9 +1308,10 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     const hasSeating = SEATING_SETTING_RE.test(String(s.setting || ''))
       || rawProps.some((p) => p && SEATING_PROP_RE.test(String(p.id || '')));
 
-    // Actors tidy + chairless sitting ban + expression normalization + intra-scene actionBeats & moveTo safety clamping
+    // Actors tidy + pipe-enum split + chairless sitting ban + expression normalization + intra-scene actionBeats, reachAction & moveTo safety clamping
     let actors = (Array.isArray(s.actors) ? s.actors : []).slice(0, 4).map((a) => {
       const ca = { ...a };
+      ca.pose = splitPipePoseToken(ca.pose, 'neutral');
       if (isHistorical && ca.pose === 'send_beacon') ca.pose = 'point_up';
       if (!hasSeating) ca.pose = sanitizeChairlessPose(ca.pose, isLake, sceneText);
       ca.expression = normalizeExpressionId(ca.expression);
@@ -1292,7 +1325,7 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
           .filter((b) => b && typeof b === 'object')
           .slice(0, 5)
           .map((b, bi) => {
-            const bpPose = String(b.pose || ca.pose || 'explain').trim().toLowerCase();
+            const bpPose = splitPipePoseToken(b.pose || ca.pose || 'explain', 'explain');
             let safePose = (isHistorical && bpPose === 'send_beacon') ? 'point_up' : bpPose;
             if (keepSeatedActor && (safePose === 'explain' || safePose === 'neutral' || safePose === 'thinking' || safePose === 'stand' || safePose === 'idle')) {
               safePose = 'lean_forward_sit';
@@ -2416,11 +2449,21 @@ async function renderDirected3DFilm({
     for (let ti = 0; ti < toRender.length; ti++) {
       const sIdx = toRender[ti];
       const sh = shots[sIdx];
-      const pFrames = [
-        Math.min(timeline.totalFrames - 1, sh.startFrame + Math.max(1, Math.round(sh.durationFrames * 0.15))),
-        Math.min(timeline.totalFrames - 1, sh.startFrame + Math.round(sh.durationFrames * 0.50)),
-        Math.min(timeline.totalFrames - 1, sh.startFrame + Math.min(sh.durationFrames - 1, Math.round(sh.durationFrames * 0.85)))
-      ];
+      const scObj = (blueprint.scenes || []).find((x) => Number(x.sceneIndex) === sIdx);
+      const subShots = (scObj && Array.isArray(scObj.subShots) && scObj.subShots.length >= 2) ? scObj.subShots.slice(0, 3) : null;
+      const pFrames = subShots
+        ? subShots.map((ss) => {
+            const midPct = ((Number(ss.startPct) || 0) + (Number(ss.endPct != null ? ss.endPct : 1))) * 0.5;
+            return Math.min(timeline.totalFrames - 1, sh.startFrame + Math.max(1, Math.round(sh.durationFrames * Math.max(0.05, Math.min(0.95, midPct)))));
+          })
+        : [
+            Math.min(timeline.totalFrames - 1, sh.startFrame + Math.max(1, Math.round(sh.durationFrames * 0.15))),
+            Math.min(timeline.totalFrames - 1, sh.startFrame + Math.round(sh.durationFrames * 0.50)),
+            Math.min(timeline.totalFrames - 1, sh.startFrame + Math.min(sh.durationFrames - 1, Math.round(sh.durationFrames * 0.85)))
+          ];
+      while (pFrames.length < 3) {
+        pFrames.push(Math.min(timeline.totalFrames - 1, sh.startFrame + Math.min(sh.durationFrames - 1, Math.round(sh.durationFrames * 0.85))));
+      }
       const stagePct = 36 + Math.round(((lockedScenes.size + (ti / Math.max(1, toRender.length)) * Math.max(1, shots.length - lockedScenes.size) * 0.6) / Math.max(1, shots.length)) * 32);
       telemetry.update({
         stage: 'render',

@@ -127,7 +127,7 @@ function voicePlan(input) {
   }
   let text = '';
   if (Array.isArray(body.scenes)) {
-    if (body.scenes.length !== 5) fail('Seslendirme 5 sahne ister.', 400);
+    if (body.scenes.length < 2 || body.scenes.length > 30) fail('Seslendirme 2 ile 30 sahne arasında olmalı.', 400);
     const clean = body.scenes.map((line) => String(line || '').replace(/\s+/g, ' ').trim());
     if (clean.some((line) => !line)) fail('Boş sahne seslendirilmez.', 400);
     text = clean.join(' ');
@@ -135,7 +135,7 @@ function voicePlan(input) {
     text = String(body.text || '').replace(/\s+/g, ' ').trim();
   }
   if (!text) fail('Seslendirilecek metin boş.', 400);
-  if (text.length > 900) fail('Metin 900 karakterden uzun.', 400);
+  if (text.length > 4000) fail('Metin 4000 karakterden uzun.', 400);
   if (!profile.voiceId) {
     fail(`${profile.name} sesi yok. .env içine ${profile.voiceEnv[0]} yaz. Boşsa ${profile.voiceEnv[1]} kullanılır.`, 400);
   }

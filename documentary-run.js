@@ -240,10 +240,11 @@ async function produceRecipe(opts, config, deps) {
         earlyNiche === 'what_if' ||
         earlyNiche === 'jokes' ||
         earlyNiche === 'fikra' ||
-        (Array.isArray(givenScenes) && givenScenes.length >= 4 && givenScenes.length <= 12)
+        opts.renderEngine === 'world3d' ||
+        (Array.isArray(givenScenes) && givenScenes.length >= 2 && givenScenes.length <= 24)
       );
-      if (!plan.scenes || (allowVariableScenes ? (plan.scenes.length < 3 || plan.scenes.length > 12) : plan.scenes.length !== 5)) {
-        throw new deps.DocumentaryError(allowVariableScenes ? 'Senaryo 3 ile 12 sahne arasında olmalı.' : 'Senaryo 5 sahneden oluşmalı.', 422);
+      if (!plan.scenes || (allowVariableScenes ? (plan.scenes.length < 2 || plan.scenes.length > 24) : plan.scenes.length !== 5)) {
+        throw new deps.DocumentaryError(allowVariableScenes ? 'Senaryo 2 ile 24 sahne arasında olmalı.' : 'Senaryo 5 sahneden oluşmalı.', 422);
       }
       const openingRaw = String(opts.openingText || '').replace(/\s+/g, ' ').trim();
       if (openingRaw) {
@@ -277,7 +278,7 @@ async function produceRecipe(opts, config, deps) {
         throw error;
       }
       const scenes = scenesFromBeats(story.beatsOf(built.script), deps);
-      if (scenes.length < 5) throw new deps.DocumentaryError('Senaryo 5 sahneden kısa kaldı.');
+      if (scenes.length < 2) throw new deps.DocumentaryError('Senaryo 2 sahneden kısa kaldı.');
       plan = { scenes, words: scenes.reduce((sum, scene) => sum + story.wordCount(scene.narration), 0), music_mood: built.script.music_mood || (selected === 'chaos' ? 'science' : 'mystery') };
     } else {
       plan = await deps.buildPlan(subject, language, opts.geminiKey, reddit, selected, chaosVariation);

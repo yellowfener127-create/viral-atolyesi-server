@@ -18,6 +18,8 @@ export const CustomBlueprintProp3D = ({
   placement = null,
   rotationY = 0,
   animAction = 'none',
+  interactionProgress = 0,
+  triggered = false,
   scale = 1,
   frame = 0,
   fps = 30
@@ -25,14 +27,15 @@ export const CustomBlueprintProp3D = ({
   if (!spec || !Array.isArray(spec.parts) || !spec.parts.length) return null;
   const t = Math.max(0, Number(frame) || 0) / Math.max(1, Number(fps) || 30);
   const effPlacement = placement || spec.placement || 'floating';
-  const isAnchored = effPlacement === 'ground' || effPlacement === 'tabletop';
+  const isAnchored = effPlacement === 'ground' || effPlacement === 'tabletop' || effPlacement === 'wall';
+  const ip = Math.max(0, Math.min(1, Number(interactionProgress) || 0));
   const pop = isAnchored ? 1 : easeOutBack(Math.min(1, t / 0.45));
   const bob = (!isAnchored && spec.floatBob !== false) ? Math.sin(t * 2.4) * 0.08 : 0;
   const rotY = isAnchored ? Number(rotationY || 0) : (Number(rotationY || 0) + Number(spec.spinSpeed || 0) * t);
   const finalScale = scale * (Number(spec.scale) || 1) * (0.4 + 0.6 * pop);
 
   const liftY = useMemo(() => {
-    if (!isAnchored || !spec || !Array.isArray(spec.parts) || !spec.parts.length) return 0;
+    if (!isAnchored || effPlacement === 'wall' || !spec || !Array.isArray(spec.parts) || !spec.parts.length) return 0;
     let lowest = Infinity;
     for (const pt of spec.parts) {
       const py = (Array.isArray(pt.pos) ? Number(pt.pos[1]) : 0) || 0;
@@ -82,6 +85,29 @@ export const CustomBlueprintProp3D = ({
           pRot[2] += Math.sin(t * 9.0 + idx * Math.PI) * 0.35;
         }
 
+        const partRole = String(part.partRole || '').toLowerCase();
+        let dynEmissive = part.emissive || '#000000';
+        let dynEmissiveIntensity = part.emissiveIntensity || 0;
+        if (anim === 'press_button' || partRole === 'button') {
+          const pressCurve = ip > 0 ? Math.sin(Math.min(1, ip) * Math.PI) : 0;
+          const heldDepth = triggered ? 0.004 : 0;
+          pPos[2] -= Math.max(heldDepth, 0.014 * pressCurve);
+          if (pressCurve > 0.25 || triggered) {
+            dynEmissive = part.emissive || '#38BDF8';
+            dynEmissiveIntensity = Math.max(dynEmissiveIntensity, 0.45 + 1.35 * Math.max(pressCurve, triggered ? 0.65 : 0));
+          }
+        } else if (anim === 'toggle_rocker' || partRole === 'rocker_switch') {
+          const flipT = triggered ? 1 : Math.max(0, Math.min(1, ip * 1.35));
+          pRot[0] = -0.24 + 0.48 * flipT;
+          if (flipT > 0.5) {
+            dynEmissive = part.emissive || '#FEF08A';
+            dynEmissiveIntensity = Math.max(dynEmissiveIntensity, 0.28 + 0.35 * (flipT - 0.5));
+          }
+        } else if (anim === 'turn_handle' || partRole === 'handle') {
+          const turnT = triggered ? Math.max(ip, 0.55) : ip;
+          pRot[2] -= 0.48 * turnT;
+        }
+
         const sphereMax = Math.max(0.01, s[0], s[1], s[2]);
         const meshScale = part.shape === 'sphere'
           ? [pScale[0] * (s[0] / sphereMax), pScale[1] * (s[1] / sphereMax), pScale[2] * (s[2] / sphereMax)]
@@ -108,8 +134,8 @@ export const CustomBlueprintProp3D = ({
               color={part.color || '#38BDF8'}
               roughness={part.roughness != null ? part.roughness : 0.4}
               metalness={part.metalness != null ? part.metalness : 0.15}
-              emissive={part.emissive || '#000000'}
-              emissiveIntensity={part.emissiveIntensity || 0}
+              emissive={dynEmissive}
+              emissiveIntensity={dynEmissiveIntensity}
               transparent={effOpacity < 1}
               opacity={effOpacity}
               depthWrite={effOpacity >= 0.85}
@@ -231,6 +257,8 @@ const HeroProp3DInner = ({
   phoneTime = '09:41',
   triggerAtPct = 0.30,
   appearAtPct = 0,
+  interactionProgress = 0,
+  triggered = false,
   scale = 1,
   frame = 0,
   fps = 30,
@@ -263,7 +291,7 @@ const HeroProp3DInner = ({
       ]
     : position;
 
-  if (propId === 'custom' && customSpec) {
+  if (customSpec && Array.isArray(customSpec.parts) && customSpec.parts.length) {
     const innerCustom = (
       <CustomBlueprintProp3D
         spec={customSpec}
@@ -271,6 +299,8 @@ const HeroProp3DInner = ({
         placement={placement}
         rotationY={rotationY}
         animAction={animAction}
+        interactionProgress={interactionProgress}
+        triggered={triggered}
         scale={scale}
         frame={frame}
         fps={fps}

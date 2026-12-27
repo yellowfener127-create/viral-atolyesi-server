@@ -1516,6 +1516,11 @@
           <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel4">Sahne 4 · Gelişme</span><textarea class="tool-input" id="reelScene4" rows="2" style="margin-top:4px"></textarea></label>
           <label style="font-size:12px;color:var(--muted)"><span id="reelSceneLabel5">Sahne 5 · Sonuç</span><textarea class="tool-input" id="reelScene5" rows="2" style="margin-top:4px"></textarea></label>
         </div>
+        <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="tf-mini-btn go" id="reelAddSceneBtn" onclick="addReelSceneBox()">+ Sahne Ekle</button>
+          <button type="button" class="tf-mini-btn" id="reelRemoveSceneBtn" onclick="removeReelSceneBox()">- Sahne Sil</button>
+          <span id="reelSceneCountHint" style="font-size:11px;color:var(--muted)">Sınırsız sahne (2–24): örn. 12 sahneli mikro-kesimli hikâye</span>
+        </div>
         <div class="mcc-row" style="margin-top:12px;align-items:flex-end">
           <div style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:190px">
             <span>Ses modeli</span>
@@ -6367,10 +6372,10 @@ async function writeReelScript() {
 }
 
 function ensureReelSceneBoxCount(targetCount) {
-  const n = Math.max(5, Math.min(10, Number(targetCount) || 5));
+  const n = Math.max(2, Math.min(24, Number(targetCount) || 5));
   const container = document.getElementById("reelSceneBoxes");
   if (!container) return n;
-  for (let i = 10; i > n; i--) {
+  for (let i = 24; i > n; i--) {
     const extra = document.getElementById("reelScene" + i);
     if (extra && extra.parentElement && extra.parentElement.parentElement === container) {
       extra.parentElement.remove();
@@ -6386,7 +6391,21 @@ function ensureReelSceneBoxCount(targetCount) {
       container.appendChild(label);
     }
   }
+  const hint = document.getElementById("reelSceneCountHint");
+  if (hint) hint.textContent = "Aktif: " + n + " sahne (2–24 arası serbest ekle/sil)";
   return n;
+}
+
+function addReelSceneBox() {
+  const container = document.getElementById("reelSceneBoxes");
+  const cur = container ? (1 + container.querySelectorAll("textarea[id^='reelScene']").length) : 5;
+  ensureReelSceneBoxCount(Math.min(24, cur + 1));
+}
+
+function removeReelSceneBox() {
+  const container = document.getElementById("reelSceneBoxes");
+  const cur = container ? (1 + container.querySelectorAll("textarea[id^='reelScene']").length) : 5;
+  ensureReelSceneBoxCount(Math.max(2, cur - 1));
 }
 
 function getReelSceneBox(index) {
@@ -6398,7 +6417,7 @@ function getReelSceneBox(index) {
 function reelSceneLines() {
   const container = document.getElementById("reelSceneBoxes");
   const extraCount = container ? container.querySelectorAll("textarea[id^='reelScene']").length : 4;
-  const total = Math.max(5, Math.min(10, 1 + extraCount));
+  const total = Math.max(2, Math.min(24, 1 + extraCount));
   const scenes = [];
   for (let i = 0; i < total; i++) {
     const box = getReelSceneBox(i);
@@ -8267,10 +8286,10 @@ function applyTherapyFiveScenes(bundle, sourceItem) {
   const storyBox = document.getElementById("reelStory");
   if (storyBox) storyBox.value = storyText;
 
-  const maxScenes = 10;
+  const maxScenes = 20;
   const rawEn = Array.isArray(bundle.scenes_en) ? bundle.scenes_en.slice(0, maxScenes) : [];
   const rawTr = Array.isArray(bundle.scenes_tr) ? bundle.scenes_tr.slice(0, maxScenes) : [];
-  const sceneCount = Math.max(5, Math.min(maxScenes, rawEn.length || rawTr.length || 5));
+  const sceneCount = Math.max(2, Math.min(maxScenes, rawEn.length || rawTr.length || 5));
   if (typeof ensureReelSceneBoxCount === "function") ensureReelSceneBoxCount(sceneCount);
   setReelSceneLabels(true);
 
@@ -8364,7 +8383,7 @@ async function buildTherapyDailyScenes() {
   );
 
   // Hazır havuzda 6-9 sahneli ise de 2. Uzman detaylı 3D Görsel Senaryo ile zenginleştirerek doldur
-  if (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 6 && matched.scenes_en.length <= 10 && Array.isArray(matched.scenes_tr) && matched.scenes_tr.length >= 6) {
+  if (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 6 && matched.scenes_en.length <= 20 && Array.isArray(matched.scenes_tr) && matched.scenes_tr.length >= 6) {
     const btn = document.getElementById("tfBuildBtn");
     tfBusy = true;
     if (btn) { btn.disabled = true; btn.textContent = "3D görsel senaryo hazırlanıyor…"; }
@@ -8393,7 +8412,7 @@ async function buildTherapyDailyScenes() {
     try {
       const reply = await generateStudioScriptAi(THERAPY_DAILY_GEMINI_SYSTEM, "Topic / Fact:\n" + raw, keys);
       const parsed = tfParseJsonReply(reply);
-      if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length >= 6 && parsed.scenes_en.length <= 10) {
+      if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length >= 6 && parsed.scenes_en.length <= 20) {
         if (!Array.isArray(parsed.scenes_tr) || parsed.scenes_tr.length !== parsed.scenes_en.length) {
           parsed.scenes_tr = parsed.scenes_en.slice();
         }
@@ -9650,10 +9669,10 @@ function applyChaosFiveScenes(bundle, sourceItem) {
   const storyBox = document.getElementById("reelStory");
   if (storyBox) storyBox.value = storyText;
 
-  const maxScenes = 10;
+  const maxScenes = 20;
   const rawEn = Array.isArray(bundle.scenes_en) ? bundle.scenes_en.slice(0, maxScenes) : [];
   const rawTr = Array.isArray(bundle.scenes_tr) ? bundle.scenes_tr.slice(0, maxScenes) : [];
-  const sceneCount = Math.max(5, Math.min(maxScenes, rawEn.length || rawTr.length || 5));
+  const sceneCount = Math.max(2, Math.min(maxScenes, rawEn.length || rawTr.length || 5));
   if (typeof ensureReelSceneBoxCount === "function") ensureReelSceneBoxCount(sceneCount);
   setReelSceneLabels("chaos");
 
@@ -9730,7 +9749,7 @@ async function buildChaosDailyScenes() {
     raw === matched.fact
   );
 
-  if (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 6 && matched.scenes_en.length <= 10 && Array.isArray(matched.scenes_tr) && matched.scenes_tr.length >= 6) {
+  if (matchesSelected && Array.isArray(matched.scenes_en) && matched.scenes_en.length >= 6 && matched.scenes_en.length <= 20 && Array.isArray(matched.scenes_tr) && matched.scenes_tr.length >= 6) {
     const btn = document.getElementById("cfBuildBtn");
     cfBusy = true;
     if (btn) { btn.disabled = true; btn.textContent = "3D görsel senaryo hazırlanıyor…"; }
@@ -9759,7 +9778,7 @@ async function buildChaosDailyScenes() {
     try {
       const reply = await generateStudioScriptAi(CHAOS_DAILY_GEMINI_SYSTEM, "Language / Communication Topic:\n" + raw, keys);
       const parsed = tfParseJsonReply(reply);
-      if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length >= 6 && parsed.scenes_en.length <= 10) {
+      if (parsed && Array.isArray(parsed.scenes_en) && parsed.scenes_en.length >= 6 && parsed.scenes_en.length <= 20) {
         if (!Array.isArray(parsed.scenes_tr) || parsed.scenes_tr.length !== parsed.scenes_en.length) {
           parsed.scenes_tr = parsed.scenes_en.slice();
         }
@@ -11421,10 +11440,10 @@ function makeDailyNicheController(cfg) {
     const storyBox = document.getElementById("reelStory");
     if (storyBox) storyBox.value = storyText;
 
-    const maxScenes = cfg.variableScenes ? 10 : 5;
+    const maxScenes = cfg.variableScenes ? 20 : 5;
     const rawEn = Array.isArray(bundle.scenes_en) ? bundle.scenes_en.slice(0, maxScenes) : [];
     const rawTr = Array.isArray(bundle.scenes_tr) ? bundle.scenes_tr.slice(0, maxScenes) : [];
-    const sceneCount = Math.max(5, Math.min(maxScenes, rawEn.length || rawTr.length || 5));
+    const sceneCount = Math.max(2, Math.min(maxScenes, rawEn.length || rawTr.length || 5));
     if (typeof ensureReelSceneBoxCount === "function") ensureReelSceneBoxCount(sceneCount);
     setReelSceneLabels(cfg.nicheId);
 
@@ -11493,7 +11512,7 @@ function makeDailyNicheController(cfg) {
       setStatus("Önce bir konu yaz ya da havuzdan bir konu seç.", "err");
       return;
     }
-    const validSceneArr = (arr) => Array.isArray(arr) && (cfg.variableScenes ? (arr.length >= 6 && arr.length <= 10) : arr.length === 5);
+    const validSceneArr = (arr) => Array.isArray(arr) && (cfg.variableScenes ? (arr.length >= 6 && arr.length <= 20) : arr.length === 5);
     const matched = findFact(selectedId);
     const matchesSelected = matched && (
       raw === (matched.title + " — " + matched.fact) ||
@@ -11527,7 +11546,7 @@ function makeDailyNicheController(cfg) {
     try {
       const keys = geminiKeysInOrder();
       let bundle = null;
-      setStatus(cfg.label + " için " + (cfg.variableScenes ? "7–9 sahneli tam hikâye" : "5 kısa sahne") + " ve 3D görsel senaryo (0 TL AI) yazılıyor…", "");
+      setStatus(cfg.label + " için " + (cfg.variableScenes ? "6–14 sahneli mikro-kesimli hikâye" : "5 kısa sahne") + " ve 3D görsel senaryo (0 TL AI) yazılıyor…", "");
       try {
         const reply = await generateStudioScriptAi(cfg.geminiSystem, cfg.geminiPrefix + "\n" + raw, keys);
         const parsed = tfParseJsonReply(reply);
@@ -11665,7 +11684,7 @@ const originsDailyCtrl = makeDailyNicheController({
   variableScenes: true,
   buildBtnLabel: "Senaryoyu Oluştur ve Sahneleri Doldur (7–9 Sahne)",
   geminiSystem: ORIGINS_DAILY_GEMINI_SYSTEM,
-  geminiPrefix: "Everyday Object / Habit Origin Topic (7-9 scenes, <= 60s):",
+  geminiPrefix: "Everyday Object / Habit Origin Topic (6-14 action scenes, <= 60s):",
   todayPickedMsg: "Günün köken hikâyesi seçildi (Teknik Blueprint Animasyonu · 7–9 Sahne). “Senaryoyu Oluştur ve Sahneleri Doldur” ile sahneleri doldurabilirsin.",
   buildLocal: buildLocalOriginsFiveScenes
 });
@@ -12133,7 +12152,7 @@ const mythsDailyCtrl = makeDailyNicheController({
   variableScenes: true,
   buildBtnLabel: "Senaryoyu Oluştur ve Sahneleri Doldur (7–9 Sahne)",
   geminiSystem: MYTHS_DAILY_GEMINI_SYSTEM,
-  geminiPrefix: "Myth vs. Fact Topic (7-9 scenes, <= 60s):",
+  geminiPrefix: "Myth vs. Fact Topic (6-14 action scenes, <= 60s):",
   todayPickedMsg: "Günün efsane vs. gerçek konusu seçildi (2D Hikâye Animasyonu · 7–9 Sahne). “Senaryoyu Oluştur ve Sahneleri Doldur” ile sahneleri doldurabilirsin.",
   buildLocal: buildLocalMythsFiveScenes
 });
@@ -12153,7 +12172,7 @@ const whatifDailyCtrl = makeDailyNicheController({
   variableScenes: true,
   buildBtnLabel: "Senaryoyu Oluştur ve Sahneleri Doldur (7–9 Sahne)",
   geminiSystem: WHATIF_DAILY_GEMINI_SYSTEM,
-  geminiPrefix: "What If Scenario Topic (Global audience, 7-9 scenes, NO city/country names):",
+  geminiPrefix: "What If Scenario Topic (Global audience, 6-14 action scenes, NO city/country names):",
   todayPickedMsg: "Günün 'Ya Öyle Olsaydı?' senaryosu seçildi (Global · Çok-Karakterli · 7–9 Sahne). “Senaryoyu Oluştur ve Sahneleri Doldur” ile sahneleri hemen doldurabilirsin.",
   buildLocal: buildLocalWhatIfFiveScenes
 });
@@ -12650,7 +12669,7 @@ const jokesDailyCtrl = makeDailyNicheController({
   variableScenes: true,
   buildBtnLabel: "Fıkrayı İngilizceye Çevir ve Sahneleri Doldur (7–9 Sahne)",
   geminiSystem: JOKES_DAILY_GEMINI_SYSTEM,
-  geminiPrefix: "Turkish Joke to Adapt into Global English 3D Comedy (7-9 scenes, <= 58s, KEEP nationalities & punchline, ZERO fixed mascot):",
+  geminiPrefix: "Turkish Joke to Adapt into Global English 3D Comedy (6-14 action scenes, <= 58s, KEEP nationalities & punchline, ZERO fixed mascot):",
   todayPickedMsg: "Günün fıkrası seçildi (Global İngilizce · Sabit Karakter Yok · Sınırsız 3D Mekân). “Fıkrayı İngilizceye Çevir ve Sahneleri Doldur” ile hemen başlayabilirsin.",
   buildLocal: buildLocalJokesScenes
 });

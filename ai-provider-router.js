@@ -1177,8 +1177,9 @@ async function callSingleEndpoint({
   }
   const isGroq = String(endpoint || '').includes('api.groq.com');
   const requestedTokens = Math.max(128, Math.min(16384, Number(maxOutputTokens) || 4096));
+  const isHighReasoning = reasoningEffort === 'high' || reasoningEffort === 'medium';
   const safeTokens = isGroq
-    ? Math.min(requestedTokens, Array.isArray(content) ? 950 : 3800)
+    ? Math.min(requestedTokens, Array.isArray(content) ? 950 : (isHighReasoning ? 6000 : 3800))
     : requestedTokens;
   const payload = {
     model,
@@ -1192,7 +1193,10 @@ async function callSingleEndpoint({
       else if (/gpt-oss/i.test(String(model || ''))) payload.reasoning_effort = 'low';
     }
   } else if (typeof reasoningEffort === 'string' && reasoningEffort.trim()) {
-    payload.reasoning_effort = reasoningEffort.trim();
+    const reqEff = reasoningEffort.trim();
+    if (!isGroq || /gpt-oss/i.test(String(model || '')) || reqEff === 'none') {
+      payload.reasoning_effort = reqEff;
+    }
   }
   if (jsonMode) {
     payload.response_format = { type: 'json_object' };
@@ -1216,6 +1220,7 @@ async function callAiProvider({
   prompt = '',
   images = null,
   jsonMode = false,
+  reasoningEffort = 'auto',
   maxOutputTokens = 4096,
   temperature = 0.35,
   timeoutMs = 65000,
@@ -1351,6 +1356,7 @@ async function callAiProvider({
               model,
               content,
               jsonMode: useJsonMode,
+              reasoningEffort,
               maxOutputTokens,
               temperature,
               timeoutMs: perModelTimeoutMs,
@@ -1531,6 +1537,7 @@ async function callAiJson({
   prompt = '',
   images = null,
   schema = null,
+  reasoningEffort = 'auto',
   maxOutputTokens = 4096,
   temperature = 0.35,
   timeoutMs = 65000,
@@ -1549,6 +1556,7 @@ async function callAiJson({
     prompt: finalPrompt,
     images,
     jsonMode: true,
+    reasoningEffort,
     maxOutputTokens,
     temperature,
     timeoutMs,
