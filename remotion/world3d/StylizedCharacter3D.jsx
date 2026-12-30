@@ -389,7 +389,7 @@ function computeSingleArmOverride(armPose, side, t) {
     case 'cover_mouth':
       return [-1.52, side * -0.34, -1.52];
     case 'facepalm':
-      return [-2.05, side * -0.26, -1.62];
+      return [-2.12, side * -0.22, -1.48];
     case 'drink_sip':
       return [-1.48 + Math.sin(t * 2.5) * 0.08, side * -0.22, -1.32];
     case 'slam_down':
@@ -686,12 +686,14 @@ export const StylizedCharacter3D = ({
 
   // Poz açılarını hesapla (31 -> 38 evrensel sinema pozu!)
   const computePoseAngles = (pName) => {
+    // Arm sign convention: Left arm sits at -X => outward spread needs NEGATIVE lArmRot[1].
+    // Right arm sits at +X => outward spread needs POSITIVE rArmRot[1].
     let la = isWalking
-      ? [walkSwing * 0.7, 0.12, -0.18]
-      : [-0.28 + Math.sin(t * 2.4) * (effTalking ? 0.10 : 0.04), 0.16, -0.32];
+      ? [walkSwing * 0.7, -0.14, -0.18]
+      : [-0.28 + Math.sin(t * 2.4) * (effTalking ? 0.10 : 0.04), -0.15, -0.32];
     let ra = isWalking
-      ? [-walkSwing * 0.7, -0.12, -0.18]
-      : [-0.28 + Math.cos(t * 2.6) * (effTalking ? 0.12 : 0.04), -0.16, -0.32];
+      ? [-walkSwing * 0.7, 0.14, -0.18]
+      : [-0.28 + Math.cos(t * 2.6) * (effTalking ? 0.12 : 0.04), 0.15, -0.32];
     let bt = 0;
     let ht = 0;
     let ll = walkSwing;
@@ -701,8 +703,8 @@ export const StylizedCharacter3D = ({
     let sdy = 0;
     let ejy = 0;
     if (pName === 'explain') {
-      la = [-0.65 + Math.sin(t * 4) * 0.14, 0.35, -0.65];
-      ra = [-0.75 + Math.cos(t * 4.5) * 0.16, -0.35, -0.75];
+      la = [-0.68 + Math.sin(t * 4) * 0.14, -0.26, -0.62];
+      ra = [-0.76 + Math.cos(t * 4.5) * 0.16, 0.26, -0.72];
     } else if (pName === 'point_up') {
       la = [0.1, 0.14, -0.2];
       ra = [-2.35 + Math.sin(t * 5) * 0.06, -0.22, -0.25];
@@ -804,17 +806,17 @@ export const StylizedCharacter3D = ({
         bt = lerpVal(0.10, 0.04, u2);
       }
     } else if (pName === 'sit') {
-      la = [-0.55, 0.15, -0.65];
-      ra = [-0.55, -0.15, -0.65];
+      la = [-0.58, -0.18, -0.62];
+      ra = [-0.58, 0.18, -0.62];
       ll = -1.48; rl = -1.48; lk = 1.48; rk = 1.48; sdy = -0.20;
     } else if (pName === 'laugh_sit') {
       const bounce = Math.abs(Math.sin(t * 7.5)) * 0.04;
-      la = [-0.72 + Math.sin(t * 7.5) * 0.08, 0.28, -0.95];
-      ra = [-0.72 + Math.cos(t * 7.5) * 0.08, -0.28, -0.95];
+      la = [-0.72 + Math.sin(t * 7.5) * 0.08, -0.24, -0.92];
+      ra = [-0.72 + Math.cos(t * 7.5) * 0.08, 0.24, -0.92];
       ll = -1.48; rl = -1.48; lk = 1.48; rk = 1.48;
       bt = -0.10 - bounce * 1.4; ht = -0.14; sdy = -0.20 + bounce * 0.45;
     } else if (pName === 'lean_forward_sit') {
-      la = [-0.88, 0.22, -0.92]; ra = [-0.88, -0.22, -0.92];
+      la = [-0.86, -0.22, -0.84]; ra = [-0.86, 0.22, -0.84];
       ll = -1.48; rl = -1.48; lk = 1.48; rk = 1.48; bt = 0.22; sdy = -0.20;
     } else if (pName === 'balcony_gaze') {
       la = [-0.82, 0.22, -0.45]; ra = [-0.82, -0.22, -0.45];
@@ -903,8 +905,8 @@ export const StylizedCharacter3D = ({
       lk = 1.65; rk = 1.65;
       bt = 0.22;
       ht = -0.14;
-      la = [-0.85, 0.22, -0.65];
-      ra = [-0.85, -0.22, -0.65];
+      la = [-0.85, -0.22, -0.65];
+      ra = [-0.85, 0.22, -0.65];
     } else if (pName === 'laugh_doubled_over') {
       const shake = Math.sin(t * 14) * 0.08;
       sdy = -0.18;
@@ -912,8 +914,8 @@ export const StylizedCharacter3D = ({
       lk = 0.45; rk = 0.45;
       bt = 0.44 + shake;
       ht = -0.18 + Math.cos(t * 14) * 0.07;
-      la = [-0.95, 0.26, -1.12];
-      ra = [-0.95, -0.26, -1.12];
+      la = [-0.95, -0.22, -1.08];
+      ra = [-0.95, 0.22, -1.08];
     } else if (pName === 'wave_both') {
       la = [-2.52, -0.56 - Math.sin(t * 8.5) * 0.22, -0.32];
       ra = [-2.52, 0.56 + Math.sin(t * 8.5) * 0.22, -0.32];
@@ -973,6 +975,13 @@ export const StylizedCharacter3D = ({
     reachLeanX = 0.12 * rw;
     reachHeadTurnY = Math.max(-0.55, Math.min(0.55, Math.atan2(Number(reachTargetLocal[0]) || 0, Math.max(0.25, dz)))) * rw;
     reachHeadTiltX = Math.max(-0.35, Math.min(0.35, -Math.atan2((Number(reachTargetLocal[1]) || 1.35) - 1.72, Math.max(0.25, dz)))) * rw;
+  }
+  // Universal Torso Anti-Clip Clamp: arms lowered below chest height can never swing inward into torso!
+  if (lArmRot[0] > -1.28) {
+    lArmRot = [lArmRot[0], Math.min(-0.08, lArmRot[1]), lArmRot[2]];
+  }
+  if (rArmRot[0] > -1.28) {
+    rArmRot = [rArmRot[0], Math.max(0.08, rArmRot[1]), rArmRot[2]];
   }
   const bodyTiltX = blendV(prvPA.bt, curPA.bt) + reachLeanX;
   const headTiltX = blendV(prvPA.ht, curPA.ht) + finalExtHeadTiltX + reachHeadTiltX;

@@ -24,6 +24,7 @@ const screenplayPlanner = require('./cinematic-screenplay-planner');
 const assetForge = require('./world3d-asset-forge');
 const theaterPresets = require('./world3d-theater-presets');
 const spriteForge = require('./world3d-sprite-forge');
+const hybridBackdrop = require('./world3d-hybrid-backdrop');
 
 const WORLD3D_COMPONENTS_DIR = path.join(__dirname, 'remotion', 'world3d');
 const NODE_MODULES_DIR = path.join(__dirname, 'node_modules');
@@ -1470,12 +1471,79 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
     }
   }
 
+/**
+ * Post-blocking seat synchronizer: ensures EVERY seated actor has EXACTLY 1 grounded seat
+ * directly underneath their FINAL `(x, z)` coordinates (after theater preset blocking!).
+ */
+function syncSeatsUnderSeatedActors(bp = {}) {
+  if (!bp || typeof bp !== 'object') return bp;
+  bp.customBlueprints = bp.customBlueprints && typeof bp.customBlueprints === 'object' ? bp.customBlueprints : {};
+  const seatRe = /(seat|chair|bench|sofa|stool|koltuk|sandalye|tabure)/i;
+  for (const s of (Array.isArray(bp.scenes) ? bp.scenes : [])) {
+    if (!s || typeof s !== 'object') continue;
+    const isPlaneSetting = /airplane|cabin|uçak|ucak/i.test(String(s.setting || ''));
+    const seatedActors = (Array.isArray(s.actors) ? s.actors : []).filter((a) => a && /^(sit|laugh_sit|lean_forward_sit)$/i.test(String(a.pose || '')));
+    if (!seatedActors.length) continue;
+
+    // Strip all old/stale/misaligned seats first so none remain floating or empty
+    const nonSeatProps = (Array.isArray(s.props) ? s.props : []).filter((p) => {
+      if (!p) return false;
+      if (p.attachedToActorSeat === true) return false;
+      if (seatRe.test(String(p.id || ''))) return false;
+      return true;
+    });
+
+    if (isPlaneSetting && !bp.customBlueprints.airplane_passenger_seat) {
+      bp.customBlueprints.airplane_passenger_seat = assetForge.buildProceduralBlueprintForItem({
+        id: 'airplane_passenger_seat',
+        labelTr: 'Uçak Yolcu Koltuğu',
+        mountSocket: 'ground'
+      });
+    }
+
+    const syncedSeats = seatedActors.map((actor) => {
+      const ax = Number(actor.x) || 0;
+      const az = Number(actor.z) || 0;
+      const rotY = Number(actor.rotationY) || 0;
+      if (isPlaneSetting) {
+        return {
+          id: 'airplane_passenger_seat',
+          labelTr: 'Uçak Yolcu Koltuğu',
+          customKey: 'airplane_passenger_seat',
+          x: ax,
+          z: Number((az - 0.05).toFixed(2)),
+          rotationY: rotY,
+          surface: 'ground',
+          scale: 1.0,
+          attachedToActorSeat: true
+        };
+      }
+      return {
+        id: 'chair_wood',
+        labelTr: 'Ahşap Sandalye',
+        glbFile: '/assets/3d/models/chair_wood.glb',
+        targetHeight: 0.92,
+        x: ax,
+        z: Number((az - 0.05).toFixed(2)),
+        rotationY: rotY,
+        surface: 'ground',
+        scale: 1.0,
+        attachedToActorSeat: true
+      };
+    });
+
+    s.props = [...syncedSeats, ...nonSeatProps].slice(0, 14);
+  }
+  return bp;
+}
+
   if (opts.theaterMode === true) {
     theaterPresets.applyTheaterBlockingToBlueprint(bp, {
       timedScenes,
       topic,
       visualStyle: opts.visualStyle || 'roblox_toy'
     });
+    syncSeatsUnderSeatedActors(bp);
   }
 
   return bp;
@@ -2261,8 +2329,10 @@ async function renderDirected3DFilm({
   enableFinalVideoAudit = undefined,
   enableVisionQa = undefined,
   theaterMode = true,
+  hybrid3d = true,
   visualStyle = 'roblox_toy',
   skipSpriteNetwork = false,
+  skipBackdropNetwork = false,
   maxVideoAuditRounds = 2,
   videoAuditWaveDelaysMs = undefined,
   videoAuditFetchImpl = undefined
@@ -2412,6 +2482,19 @@ async function renderDirected3DFilm({
     visualStyle: effVisualStyle
   });
   if (useTheaterMode) {
+    if (hybrid3d !== false) {
+      try {
+        await hybridBackdrop.attachHybridBackdropsToBlueprint(blueprint, {
+          topic,
+          ffmpegBin: getFfmpegExe(ffmpegBin),
+          skipNetwork: Boolean(skipBackdropNetwork)
+        });
+        const pSum = Object.entries(blueprint.hybridBackdropProviders || {}).map(([k, v]) => `${k}:${v}`).join(', ');
+        telemetry.event(`🖼️ Hibrit 3D Diorama arka planları hazır (${blueprint.hybridBackdropCount || 0} sahne · ${pSum || 'scenic'})!`, 'ok');
+      } catch (bgErr) {
+        console.warn(`[directed-3d] Hibrit arka plan atlandı: ${String((bgErr && bgErr.message) || bgErr).slice(0, 140)}`);
+      }
+    }
     try {
       await spriteForge.attach25DSpritesToBlueprint(blueprint, {
         topic,
@@ -2887,7 +2970,7 @@ async function renderDirected3DFilm({
     let lastMilestone = 0;
     await renderer.renderFrames({
       composition: comp, serveUrl, outputDir: framesDir, imageFormat: 'jpeg', jpegQuality: 92,
-      inputProps: finalProps, browserExecutable, chromiumOptions: { gl: chosenGl }, concurrency: 2, timeoutInMilliseconds: 600000,
+      inputProps: finalProps, browserExecutable, chromiumOptions: { gl: chosenGl }, concurrency: 4, timeoutInMilliseconds: 600000,
       onProgress: ({ renderedFrames }) => {
         const rf = Math.max(0, Math.min(timeline.totalFrames, Number(renderedFrames) || 0));
         const frac = rf / Math.max(1, timeline.totalFrames);
@@ -2918,11 +3001,21 @@ async function renderDirected3DFilm({
     cinemaScorePath = '';
     try {
       const scoreOut = path.join(jobDir, 'cinema_score.wav');
+      const sfxEvents = [];
+      for (const sc of (Array.isArray(blueprint.scenes) ? blueprint.scenes : [])) {
+        const sh = shots.find((x) => x.index === Number(sc && sc.sceneIndex));
+        if (!sh || !Array.isArray(sc.insertCutaways)) continue;
+        for (const cw of sc.insertCutaways) {
+          if (!cw || !cw.sfx) continue;
+          const evTime = Number((sh.startSec + (Number(cw.startPct) || 0) * sh.durationSec).toFixed(3));
+          sfxEvents.push({ timeSec: evTime, type: cw.sfx, volume: cw.sfx === 'turbulence_rumble' ? 0.55 : 0.65 });
+        }
+      }
       const scoreRes = cinemaScoreEngine.renderCinemaScoreWav({
         timedScenes: shots.map((s) => ({ startSec: s.startSec, words: s.words })),
         totalDurationSec: timeline.totalFrames / fps,
         musicMood: blueprint.musicMood || 'comedy_playful',
-        sfxEvents: [],
+        sfxEvents,
         outWavPath: scoreOut,
         hasVoice: true
       });

@@ -114,7 +114,10 @@ const THEATER_PRESETS = Object.freeze({
     id: 'SOLO_MONOLOGUE',
     camera: { shot: 'closeup_hero', motion: 'push_in', fov: 45, startPos: [0.16, 1.56, 4.75], endPos: [-0.08, 1.52, 4.42], startLook: [0, 1.12, 0.16], endLook: [0, 1.14, 0.16] },
     actors: [
-      { x: 0, z: 0.24, rotationY: 0, pose: 'explain', expression: 'happy', actionBeats: [{ startPct: 0, pose: 'explain', expression: 'curious' }, { startPct: 0.5, pose: 'point_up', expression: 'happy' }] }
+      { x: 0, z: 0.24, rotationY: 0, pose: 'explain', expression: 'happy', actionBeats: [{ startPct: 0, pose: 'explain', expression: 'curious' }, { startPct: 0.5, pose: 'point_up', expression: 'happy' }] },
+      { x: -0.78, z: -0.05, rotationY: 0.42, pose: 'thinking', expression: 'curious' },
+      { x: 0.78, z: -0.05, rotationY: -0.42, pose: 'explain', expression: 'curious' },
+      { x: -1.18, z: -0.38, rotationY: 0.36, pose: 'wave', expression: 'happy' }
     ]
   },
   WALK_AND_TALK: {
@@ -173,23 +176,73 @@ const THEATER_PRESETS = Object.freeze({
   SEATED_CONVERSATION: {
     id: 'SEATED_CONVERSATION',
     preserveSeated: true,
-    camera: { shot: 'medium_two', motion: 'push_in', fov: 47, startPos: [0, 1.68, 4.35], endPos: [0, 1.62, 4.00], startLook: [0, 1.04, 0.12], endLook: [0, 1.04, 0.12] },
+    camera: { shot: 'medium_two', motion: 'push_in', fov: 47, startPos: [0, 1.66, 4.35], endPos: [0, 1.60, 4.02], startLook: [0, 1.04, 0.12], endLook: [0, 1.04, 0.12] },
     actors: [
-      { x: -0.62, z: 0.15, rotationY: 0.34, pose: 'laugh_sit', expression: 'happy' },
-      { x: 0.62, z: 0.15, rotationY: -0.34, pose: 'lean_forward_sit', expression: 'curious' },
-      { x: -1.24, z: -0.22, rotationY: 0.25, pose: 'sit', expression: 'happy' },
-      { x: 1.24, z: -0.22, rotationY: -0.25, pose: 'sit', expression: 'curious' }
+      { x: -0.58, z: 0.16, rotationY: 0.34, pose: 'sit', expression: 'happy' },
+      { x: 0.58, z: 0.16, rotationY: -0.34, pose: 'lean_forward_sit', expression: 'curious' },
+      { x: -1.24, z: -0.26, rotationY: 0.25, pose: 'sit', expression: 'happy' },
+      { x: 1.24, z: -0.26, rotationY: -0.25, pose: 'sit', expression: 'curious' }
+    ]
+  },
+  SEATED_TEA_CHAT: {
+    id: 'SEATED_TEA_CHAT',
+    preserveSeated: true,
+    camera: { shot: 'three_quarter_action', motion: 'pan_right', fov: 46, startPos: [-0.22, 1.64, 4.42], endPos: [0.18, 1.60, 4.18], startLook: [0, 1.06, 0.14], endLook: [0, 1.06, 0.14] },
+    actors: [
+      { x: -0.58, z: 0.16, rotationY: 0.38, pose: 'sit', rightHandItem: 'tea_glass', rightArmPose: 'drink_sip', expression: 'happy', talking: true },
+      { x: 0.58, z: 0.16, rotationY: -0.36, pose: 'lean_forward_sit', leftArmPose: 'relaxed_down', rightArmPose: 'point_target', expression: 'curious' },
+      { x: -1.24, z: -0.26, rotationY: 0.24, pose: 'sit', expression: 'happy' },
+      { x: 1.24, z: -0.26, rotationY: -0.24, pose: 'sit', expression: 'happy' }
+    ]
+  },
+  SEATED_WINDOW_LOOK_AND_LEAN: {
+    id: 'SEATED_WINDOW_LOOK_AND_LEAN',
+    preserveSeated: true,
+    camera: { shot: 'medium_two', motion: 'orbit_left', fov: 46, startPos: [0.24, 1.66, 4.38], endPos: [-0.14, 1.60, 4.02], startLook: [0, 1.08, 0.14], endLook: [0, 1.08, 0.14] },
+    actors: [
+      {
+        x: -0.58, z: 0.16, rotationY: 0.28, pose: 'sit', expression: 'curious',
+        actionBeats: [
+          { startPct: 0.0, pose: 'sit', expression: 'curious', headTurnY: -0.68, eyebrowLift: -0.26 },
+          { startPct: 0.50, pose: 'lean_forward_sit', expression: 'curious', headTurnY: 0.58, torsoLeanSide: 0.18, talking: true }
+        ]
+      },
+      { x: 0.58, z: 0.16, rotationY: -0.34, pose: 'sit', expression: 'worried', eyebrowLift: 0.16 },
+      { x: -1.24, z: -0.26, rotationY: 0.24, pose: 'sit', expression: 'worried' },
+      { x: 1.24, z: -0.26, rotationY: -0.24, pose: 'sit', expression: 'shocked' }
+    ]
+  },
+  SEATED_DEADPAN_PUNCHLINE: {
+    id: 'SEATED_DEADPAN_PUNCHLINE',
+    preserveSeated: true,
+    camera: { shot: 'medium_two', motion: 'push_in', fov: 44, startPos: [-0.12, 1.62, 4.28], endPos: [-0.26, 1.56, 3.84], startLook: [-0.12, 1.12, 0.16], endLook: [-0.28, 1.14, 0.16] },
+    actors: [
+      { x: -0.58, z: 0.16, rotationY: 0.34, pose: 'sit', rightArmPose: 'point_up', leftArmPose: 'relaxed_down', expression: 'happy', talking: true, eyebrowLift: 0.18, wink: 'right', winkAtPct: [0.55, 0.85] },
+      { x: 0.58, z: 0.16, rotationY: -0.36, pose: 'lean_forward_sit', expression: 'shocked', leftArmPose: 'cover_mouth', rightArmPose: 'raise_high', eyebrowLift: 0.28, reactionBadge: { text: '?!', color: '#F59E0B' } },
+      { x: -1.24, z: -0.26, rotationY: 0.24, pose: 'sit', expression: 'shocked' },
+      { x: 1.24, z: -0.26, rotationY: -0.24, pose: 'sit', expression: 'happy' }
+    ]
+  },
+  SEATED_FACEPALM_CABIN_LAUGH: {
+    id: 'SEATED_FACEPALM_CABIN_LAUGH',
+    preserveSeated: true,
+    camera: { shot: 'wide_group', motion: 'pull_out', fov: 48, startPos: [0, 1.68, 4.48], endPos: [0, 1.72, 4.92], startLook: [0, 1.06, 0.06], endLook: [0, 1.06, 0.06] },
+    actors: [
+      { x: -0.58, z: 0.16, rotationY: 0.28, pose: 'laugh_sit', expression: 'happy', talking: true, reactionBadge: { text: 'HAHA!', color: '#10B981' } },
+      { x: 0.58, z: 0.16, rotationY: -0.28, pose: 'sit', rightArmPose: 'facepalm', leftArmPose: 'relaxed_down', expression: 'shocked', eyebrowLift: 0.22 },
+      { x: -1.24, z: -0.26, rotationY: 0.25, pose: 'laugh_sit', expression: 'happy' },
+      { x: 1.24, z: -0.26, rotationY: -0.25, pose: 'laugh_sit', expression: 'happy' }
     ]
   },
   SEATED_PANIC_VS_CALM: {
     id: 'SEATED_PANIC_VS_CALM',
     preserveSeated: true,
-    camera: { shot: 'medium_two', motion: 'push_in', fov: 47, startPos: [0, 1.68, 4.35], endPos: [0, 1.62, 4.00], startLook: [0, 1.04, 0.12], endLook: [0, 1.04, 0.12] },
+    camera: { shot: 'medium_two', motion: 'push_in', fov: 46, startPos: [0, 1.66, 4.35], endPos: [0, 1.60, 3.98], startLook: [0, 1.04, 0.12], endLook: [0, 1.06, 0.12] },
     actors: [
-      { x: -0.62, z: 0.15, rotationY: 0.36, pose: 'lean_forward_sit', expression: 'worried', leftArmPose: 'cover_mouth', rightArmPose: 'raise_high', reactionBadge: { text: '!?!', color: '#DC2626' } },
-      { x: 0.62, z: 0.15, rotationY: -0.34, pose: 'laugh_sit', expression: 'happy' },
-      { x: -1.24, z: -0.22, rotationY: 0.26, pose: 'sit', expression: 'shocked' },
-      { x: 1.24, z: -0.22, rotationY: -0.26, pose: 'sit', expression: 'worried' }
+      { x: -0.58, z: 0.16, rotationY: 0.34, pose: 'sit', rightHandItem: 'tea_glass', rightArmPose: 'drink_sip', leftArmPose: 'relaxed_down', expression: 'happy' },
+      { x: 0.58, z: 0.16, rotationY: -0.36, pose: 'lean_forward_sit', expression: 'shocked', leftArmPose: 'cover_mouth', rightArmPose: 'raise_high', sweatDrops: true, reactionBadge: { text: '!?!', color: '#DC2626' } },
+      { x: -1.24, z: -0.26, rotationY: 0.26, pose: 'sit', expression: 'shocked' },
+      { x: 1.24, z: -0.26, rotationY: -0.26, pose: 'sit', expression: 'worried' }
     ]
   },
   PRESS_SWITCH_OR_BELL: {
@@ -198,7 +251,9 @@ const THEATER_PRESETS = Object.freeze({
     camera: { shot: 'three_quarter_action', motion: 'push_in', fov: 46, startPos: [0.15, 1.64, 5.10], endPos: [0.05, 1.58, 4.75], startLook: [0.10, 1.12, -0.10], endLook: [0.10, 1.12, -0.10] },
     actors: [
       { x: 0.12, z: 0.18, rotationY: 0.55, pose: 'explain', expression: 'curious' },
-      { x: -0.68, z: 0.22, rotationY: 0.45, pose: 'thinking', expression: 'curious' }
+      { x: -0.68, z: 0.22, rotationY: 0.45, pose: 'thinking', expression: 'curious' },
+      { x: 0.92, z: -0.18, rotationY: -0.46, pose: 'explain', expression: 'curious' },
+      { x: -1.16, z: -0.28, rotationY: 0.38, pose: 'shrug_confused', expression: 'curious' }
     ]
   }
 });
@@ -288,25 +343,44 @@ function upgradeRecognizableCastAppearance(cast = {}, topicText = '') {
   return out;
 }
 
-function inferTheaterPresetForScene(scene = {}, narrationText = '', topicText = '', sceneIdx = 0) {
+function inferTheaterPresetForScene(scene = {}, narrationText = '', topicText = '', sceneIdx = 0, prevPresetId = '') {
   const explicit = String((scene && scene.theaterPreset) || '').trim().toUpperCase();
   if (explicit && THEATER_PRESETS[explicit]) return explicit;
 
   const text = `${narrationText || ''} ${scene.summaryTr || scene.actionSummary || ''}`.toLowerCase();
+  const topicLow = String(topicText || '').toLowerCase();
   const setting = String(scene.setting || '').toLowerCase();
   const actors = Array.isArray(scene.actors) ? scene.actors : [];
-  const hasMacroSub = Array.isArray(scene.subShots) && scene.subShots.some((ss) => ss && String(ss.shot || ss.camShot || '').toLowerCase() === 'macro_hand_action');
-  if (hasMacroSub || /(zil|zile|anahtar|lamba düğme|doorbell|light switch|press the button)/i.test(text)) {
-    return 'PRESS_SWITCH_OR_BELL';
+  const isSeatedSetting = /^(airplane_cabin_3d|cafe_interior_3d|dining_room_3d|cozy_living_room_3d)$/i.test(setting)
+    || /airplane|cabin|uçak|ucak|kabin/.test(setting);
+  const anySeated = actors.some((a) => a && /(sit|laugh_sit|lean_forward_sit)/i.test(String(a.pose || '')));
+
+  // Check seated settings BEFORE PRESS_SWITCH_OR_BELL so cabin light-switch descriptions never steal the scene!
+  if (isSeatedSetting && (anySeated || /airplane|cabin|uçak|ucak/.test(setting))) {
+    if (/(kahkaha|gül|gülm|bütün kabin|herkes gül|whole cabin|everyone laugh|burst out|haha)/i.test(text)) {
+      return 'SEATED_FACEPALM_CABIN_LAUGH';
+    }
+    if (/(cevap ver|demiş|der ki|uyuyacağız|geceyi|sabaha kadar|inşallah|ya diğer motor|punchline|deadpan|sonunda)/i.test(text)) {
+      return 'SEATED_DEADPAN_PUNCHLINE';
+    }
+    if (/(camdan|pencere|dışarı|bakıp|kulağına|eğil|window|outside|leaned in|looked out)/i.test(text)) {
+      return 'SEATED_WINDOW_LOOK_AND_LEAN';
+    }
+    if (/(panik|panic|korku|bağır|scream|stop|durdu|engine|motor|arız|turbulence|alarm|shock|şaşkın|anons|kaptan|captain|pilot)/i.test(text)) {
+      const explicitPanicVsCalm = /(panik|bağır|scream|terle|sweat)/i.test(text) && /(sakin|çay|tea|calm|yudum)/i.test(text);
+      if (explicitPanicVsCalm) return 'SEATED_PANIC_VS_CALM';
+      return prevPresetId === 'SEATED_PANIC_VS_CALM' ? 'SEATED_WINDOW_LOOK_AND_LEAN' : 'SEATED_PANIC_VS_CALM';
+    }
+    if (/(çay|tea|kahve|coffee|sohbet|yolculuk|yan yana|seyahat|flight|gazete|newspaper)/i.test(text) || sceneIdx === 0) {
+      return 'SEATED_TEA_CHAT';
+    }
+    return prevPresetId === 'SEATED_CONVERSATION' ? 'SEATED_TEA_CHAT' : 'SEATED_CONVERSATION';
   }
 
-  const isSeatedSetting = /^(airplane_cabin_3d|cafe_interior_3d|dining_room_3d|cozy_living_room_3d)$/i.test(setting);
-  const anySeated = actors.some((a) => a && /(sit|laugh_sit|lean_forward_sit)/i.test(String(a.pose || '')));
-  if (isSeatedSetting && (anySeated || setting === 'airplane_cabin_3d')) {
-    if (/(panik|panic|korku|bağır|scream|stop|durdu|engine|motor|arız|turbulence|alarm|shock|şaşkın)/i.test(text)) {
-      return 'SEATED_PANIC_VS_CALM';
-    }
-    return 'SEATED_CONVERSATION';
+  const hasMacroSub = Array.isArray(scene.subShots) && scene.subShots.some((ss) => ss && String(ss.shot || ss.camShot || '').toLowerCase() === 'macro_hand_action');
+  const activePressRe = /(zile bas|zil çal|anahtara bas|düğmeye bas|lamba düğme|doorbell|press the button|flick the switch)/i;
+  if (hasMacroSub || activePressRe.test(text)) {
+    return 'PRESS_SWITCH_OR_BELL';
   }
 
   if (setting === 'lake_shore' && /(yoğurt|yogurt|maya|kaşık|ladle|göle|dök|pour|stir)/i.test(`${text} ${topicText || ''}`)) {
@@ -364,10 +438,112 @@ function swapBadPose(pose) {
   return p;
 }
 
+function buildInsertCutawaysForScene(sc, narrationText = '', topicText = '', sceneIdx = 0, totalScenes = 8) {
+  const text = `${narrationText || ''} ${sc.summaryTr || sc.actionSummary || ''}`.toLowerCase();
+  const topicLow = String(topicText || '').toLowerCase();
+  const setting = String(sc.setting || '').toLowerCase();
+  const cutaways = [];
+
+  if (/airplane|cabin|uçak|ucak/.test(setting)) {
+    if (/(anons|kaptan|captain|pilot|hoparlör|speaker|intercom|mikrofon|duyuru|announce)/i.test(text)) {
+      cutaways.push({
+        type: 'speaker_alarm',
+        startPct: 0.08,
+        endPct: 0.42,
+        label: 'PA ANONS',
+        sfx: 'alarm_beep'
+      });
+    }
+    if (/(motor\w*.*dur(?:du|muş|acak)\b|engine\w*\s+stop|motor\w*.*arız|engine\w*\s+fail|bozuldu|shut down|stopped)/i.test(text)) {
+      let stoppedCount = 1;
+      if (/(üç|3\.|3 motor|third|three|üçüncü|ucuncu)/i.test(text)) stoppedCount = 3;
+      else if (/(iki|2\.|2 motor|second|two|ikinci)/i.test(text)) stoppedCount = 2;
+      else if (/(bir|1\.|1 motor|first|one|birinci)/i.test(text)) stoppedCount = 1;
+      else stoppedCount = Math.min(3, Math.max(1, sceneIdx - 1));
+      cutaways.push({
+        type: 'engine_stop',
+        startPct: cutaways.length ? 0.48 : 0.14,
+        endPct: cutaways.length ? 0.84 : 0.50,
+        stoppedCount,
+        totalEngines: 4,
+        label: `MOTOR #${stoppedCount} DURDU`,
+        sfx: 'turbulence_rumble'
+      });
+      if (/kaptan|captain|pilot|kokpit|cockpit/i.test(text) && sceneIdx < totalScenes - 2) {
+        cutaways.push({
+          type: 'cockpit_captain',
+          startPct: 0.54,
+          endPct: 0.86,
+          label: 'KAPTAN PİLOT',
+          sfx: 'alarm_beep'
+        });
+      }
+    } else if (/kokpit|cockpit|pilot koltuğu/i.test(text)) {
+      cutaways.push({
+        type: 'cockpit_captain',
+        startPct: 0.14,
+        endPct: 0.48,
+        label: 'KAPTAN PİLOT',
+        sfx: 'alarm_beep'
+      });
+    }
+  }
+
+  if (/(kazan|cauldron)/.test(topicLow) && /(küçük tencere|yavru tencere|yavru kazan|doğurdu|gave birth|small pot|baby pot|içinde.*tencere)/i.test(text)) {
+    cutaways.push({
+      type: 'cauldron_baby_pot',
+      startPct: 0.22,
+      endPct: 0.62,
+      label: 'KAZAN DOĞURDU!',
+      sfx: 'comedy_pop'
+    });
+  }
+
+  if (/(maya|yoğurt|yogurt)/.test(topicLow) && /(maya|yoğurt|yogurt|göle.*dök|kaşık|ladle|pour)/i.test(text)) {
+    cutaways.push({
+      type: 'lake_yogurt_pour',
+      startPct: 0.20,
+      endPct: 0.58,
+      label: 'YA TUTARSA?',
+      sfx: 'sparkle'
+    });
+  }
+
+  return cutaways;
+}
+
+function isOffscreenAnnouncerActor(actor, cast = {}) {
+  if (!actor) return false;
+  const cid = String(actor.castId || '');
+  const role = String((cast[cid] && cast[cid].role) || actor.role || '');
+  return /(captain|kaptan|pilot|announcer|anons|voiceover|narrator|speaker)/i.test(`${cid} ${role}`);
+}
+
+function enforceMinActorSeparation(actors = [], minDist = 0.52) {
+  if (!Array.isArray(actors) || actors.length < 2) return actors;
+  const out = actors.map((a) => ({ ...a }));
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        const dx = (Number(out[j].x) || 0) - (Number(out[i].x) || 0);
+        const dz = (Number(out[j].z) || 0) - (Number(out[i].z) || 0);
+        const dist = Math.hypot(dx, dz);
+        if (dist < minDist) {
+          const push = (minDist - dist) * 0.55 + 0.04;
+          const dirX = Math.abs(dx) < 0.01 ? (j % 2 === 0 ? 1 : -1) : Math.sign(dx);
+          out[i].x = Number(((Number(out[i].x) || 0) - dirX * push).toFixed(2));
+          out[j].x = Number(((Number(out[j].x) || 0) + dirX * push).toFixed(2));
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Applies locked theatrical presets across every scene in a blueprint.
  * Guarantees crisp 9:16 portrait framing, expressive dual-arm acting, zero overlap,
- * recognizable cast costumes, and canonical prop IDs across scenes.
+ * recognizable cast costumes, canonical prop IDs, role locking & insert cutaways.
  */
 function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
   if (!blueprint || typeof blueprint !== 'object') return blueprint;
@@ -382,21 +558,29 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
   const castIds = Object.keys(blueprint.cast);
   const scenes = Array.isArray(blueprint.scenes) ? blueprint.scenes : [];
   let prevCameraKey = '';
+  let prevPresetId = '';
 
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
     if (!sc || typeof sc !== 'object') continue;
     const narrationText = String((timedScenes[i] && (timedScenes[i].text || timedScenes[i].narration)) || sc.narration || '').trim();
-    const presetId = inferTheaterPresetForScene(sc, narrationText, topicText, i);
+    const settingLow = String(sc.setting || '').toLowerCase();
+    const isPlaneScene = /airplane|cabin|uçak|ucak/.test(settingLow);
+    const presetId = inferTheaterPresetForScene(sc, narrationText, topicText, i, prevPresetId);
     const preset = THEATER_PRESETS[presetId] || THEATER_PRESETS.GIVE_OBJECT;
     sc.theaterPreset = preset.id;
+    prevPresetId = preset.id;
 
-    // Canonicalize scene props so synonyms stay unified across scenes
+    // Canonicalize scene props & remove misplaced floor clutter inside airplane cabins
     if (Array.isArray(sc.props)) {
       const seenCanon = new Set();
       const canonProps = [];
       for (const p of sc.props) {
         if (!p || typeof p !== 'object') continue;
+        const rawPid = String(p.id || p.propId || p.name || '').toLowerCase();
+        if (isPlaneScene && /(door_with_handle|window_oval|newspaper|tea_cup|coffee_cup|light_switch|wall_switch|lamp_switch)/i.test(rawPid)) {
+          continue;
+        }
         const cid = canonicalizeStoryPropId(p.id || p.propId || p.name, p.labelTr, topicText);
         if (seenCanon.has(cid) && !/seat|chair/i.test(cid)) continue;
         seenCanon.add(cid);
@@ -405,20 +589,47 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       sc.props = canonProps;
     }
 
-    // Ensure crowd scenes actually populate 3–4 actors when cast exists
-    let actors = Array.isArray(sc.actors) ? sc.actors.slice(0, 4) : [];
-    if (preset.id === 'CROWD_LAUGH' && actors.length < Math.min(3, castIds.length)) {
+    // Strip offscreen announcers (captain/pilot/anons) from passenger cabin scenes!
+    let actors = Array.isArray(sc.actors) ? sc.actors.slice(0, 6) : [];
+    if (isPlaneScene) {
+      actors = actors.filter((a) => !isOffscreenAnnouncerActor(a, blueprint.cast));
+    }
+    actors = actors.slice(0, 4);
+
+    const nonAnnouncerCastIds = isPlaneScene
+      ? castIds.filter((cid) => !isOffscreenAnnouncerActor({ castId: cid }, blueprint.cast))
+      : castIds;
+
+    // In airplane cabins, ensure both named leads (TEMEL & DURSUN) appear when present in cast
+    if (isPlaneScene) {
+      const leadIds = nonAnnouncerCastIds.filter((cid) => /^(temel|dursun)$/i.test(String(cid || '')));
+      for (const lid of leadIds) {
+        if (!actors.some((a) => String(a && a.castId || '') === lid)) {
+          if (actors.length >= 2) {
+            const replaceIdx = actors.findIndex((a) => !/^(temel|dursun)$/i.test(String(a && a.castId || '')));
+            if (replaceIdx >= 0) actors[replaceIdx] = { castId: lid, pose: 'sit', expression: 'happy' };
+            else actors.push({ castId: lid, pose: 'sit', expression: 'happy' });
+          } else {
+            actors.push({ castId: lid, pose: 'sit', expression: 'happy' });
+          }
+        }
+      }
+      actors = actors.slice(0, 4);
+    }
+
+    // Ensure crowd / seated laugh scenes actually populate 3–4 actors when cast exists
+    if ((preset.id === 'CROWD_LAUGH' || preset.id === 'SEATED_FACEPALM_CABIN_LAUGH' || isPlaneScene) && actors.length < Math.min(preset.id === 'SEATED_FACEPALM_CABIN_LAUGH' || preset.id === 'CROWD_LAUGH' ? 4 : 2, nonAnnouncerCastIds.length)) {
       const existing = new Set(actors.map((a) => String(a && a.castId || '')));
-      for (const cid of castIds) {
+      for (const cid of nonAnnouncerCastIds) {
         if (actors.length >= 4) break;
         if (!existing.has(cid)) {
-          actors.push({ castId: cid, pose: 'laugh_doubled_over', expression: 'happy' });
+          actors.push({ castId: cid, pose: isPlaneScene ? 'sit' : 'laugh_doubled_over', expression: 'happy' });
           existing.add(cid);
         }
       }
     }
-    if (!actors.length && castIds.length) {
-      actors.push({ castId: castIds[0], pose: 'explain', expression: 'curious' });
+    if (!actors.length && nonAnnouncerCastIds.length) {
+      actors.push({ castId: nonAnnouncerCastIds[0], pose: isPlaneScene ? 'sit' : 'explain', expression: 'curious' });
     }
 
     const isHodjaActor = (a) => {
@@ -434,6 +645,33 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       const spec = (blueprint.cast && blueprint.cast[cid]) || {};
       return /(neighbor|komşu|komsu|miser|cimri|villager|köylü)/i.test(`${cid} ${spec.role || ''}`);
     };
+    const isTemelActor = (a) => {
+      if (!a) return false;
+      const cid = String(a.castId || '');
+      const spec = (blueprint.cast && blueprint.cast[cid]) || {};
+      return /(temel)/i.test(`${cid} ${spec.role || ''}`);
+    };
+    const isDursunActor = (a) => {
+      if (!a) return false;
+      const cid = String(a.castId || '');
+      const spec = (blueprint.cast && blueprint.cast[cid]) || {};
+      return /(dursun)/i.test(`${cid} ${spec.role || ''}`);
+    };
+
+    // Lock TEMEL -> LEFT (calm straight-man) and DURSUN -> RIGHT (panicked reactor) in ALL plane/seated scenes!
+    if (isPlaneScene && actors.length >= 2) {
+      const tIdx = actors.findIndex(isTemelActor);
+      const dIdx = actors.findIndex(isDursunActor);
+      if (tIdx >= 0 && tIdx !== 0) {
+        const tmp = actors[0]; actors[0] = actors[tIdx]; actors[tIdx] = tmp;
+      }
+      const dIdx2 = actors.findIndex(isDursunActor);
+      if (dIdx >= 0 && dIdx2 > 1) {
+        const tmp = actors[1]; actors[1] = actors[dIdx2]; actors[dIdx2] = tmp;
+      } else if (dIdx === 0 && tIdx < 0) {
+        const tmp = actors[0]; actors[0] = actors[1]; actors[1] = tmp;
+      }
+    }
 
     // For CONFRONT_AT_DOOR, put the angry/demanding neighbor on the left and calm Hoca on the right
     if (preset.id === 'CONFRONT_AT_DOOR' && actors.length >= 2) {
@@ -455,8 +693,23 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       }
     }
 
+    // Attach animated 30fps insert cutaways + cabin emergency mood / shake!
+    const cutaways = buildInsertCutawaysForScene(sc, narrationText, topicText, i, scenes.length);
+    if (cutaways.length) {
+      sc.insertCutaways = cutaways;
+    } else if (!Array.isArray(sc.insertCutaways)) {
+      sc.insertCutaways = [];
+    }
+    if (isPlaneScene && cutaways.some((c) => c.type === 'engine_stop' || c.type === 'speaker_alarm')) {
+      sc.cabinEmergencyRed = true;
+      sc.cameraShake = cutaways.some((c) => c.type === 'engine_stop') ? 0.85 : 0.25;
+    } else {
+      sc.cabinEmergencyRed = false;
+      sc.cameraShake = 0;
+    }
+
     const badges = [];
-    sc.actors = actors.map((act, ai) => {
+    let mappedActors = actors.map((act, ai) => {
       const slot = preset.actors[Math.min(ai, preset.actors.length - 1)] || preset.actors[0];
       const next = { ...act };
       next.x = slot.x;
@@ -465,11 +718,14 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       next.headTurnY = 0;
       next.pose = preset.preserveSeated ? slot.pose : swapBadPose(slot.pose);
       next.expression = slot.expression || next.expression || 'happy';
+      next.sweatDrops = Boolean(slot.sweatDrops);
       if (slot.torsoLean != null) next.torsoLean = slot.torsoLean;
+      if (slot.torsoLeanSide != null) next.torsoLeanSide = slot.torsoLeanSide;
       if (slot.headTiltX != null) next.headTiltX = slot.headTiltX;
       if (slot.eyebrowLift != null) next.eyebrowLift = slot.eyebrowLift;
       if (slot.wink) next.wink = slot.wink;
       if (slot.winkAtPct) next.winkAtPct = slot.winkAtPct;
+      if (typeof slot.talking === 'boolean') next.talking = slot.talking;
       if (slot.moveTo) next.moveTo = slot.moveTo.slice();
       if (slot.moveWindow) next.moveWindow = slot.moveWindow.slice();
       if (slot.walk) next.walk = true;
@@ -519,6 +775,10 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       return next;
     });
 
+    // Hard post-separation check so NO two actors can ever overlap/fuse!
+    mappedActors = enforceMinActorSeparation(mappedActors, 0.52);
+    sc.actors = mappedActors;
+
     if (badges.length) {
       sc.reactionBadges = badges;
     } else if (!Array.isArray(sc.reactionBadges)) {
@@ -554,5 +814,7 @@ module.exports = {
   canonicalizeStoryPropId,
   upgradeRecognizableCastAppearance,
   inferTheaterPresetForScene,
+  buildInsertCutawaysForScene,
+  enforceMinActorSeparation,
   applyTheaterBlockingToBlueprint
 };

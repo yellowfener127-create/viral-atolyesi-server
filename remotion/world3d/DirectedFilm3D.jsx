@@ -147,7 +147,7 @@ const ArticulatedHandReach3D = ({
   );
 };
 
-function computeCameraState(camSpec, localTime, shotDur) {
+function computeCameraState(camSpec, localTime, shotDur, extraShake = 0) {
   const fallback = { startPos: [0, 1.9, 5.4], endPos: [0, 1.8, 4.9], startLook: [0, 1.15, 0], endLook: [0, 1.15, 0], fov: 50 };
   const spec = camSpec || fallback;
   const u = easeInOutCubic(localTime / Math.max(0.25, shotDur));
@@ -177,19 +177,22 @@ function computeCameraState(camSpec, localTime, shotDur) {
   }
   const isMacro = String(spec.shot || '').toLowerCase() === 'macro_hand_action';
   const shakeAmt = isMacro ? 0.005 : 0.025;
+  const turb = Math.max(0, Number(extraShake) || 0);
+  const turbX = turb > 0.01 ? Math.sin(localTime * 31.4) * 0.065 * turb : 0;
+  const turbY = turb > 0.01 ? Math.cos(localTime * 27.9) * 0.052 * turb : 0;
   return {
     pos: [
-      p[0] + extraX + Math.sin(localTime * 0.75) * shakeAmt,
-      p[1] + extraY + Math.cos(localTime * 0.62) * (shakeAmt * 0.6),
+      p[0] + extraX + Math.sin(localTime * 0.75) * shakeAmt + turbX,
+      p[1] + extraY + Math.cos(localTime * 0.62) * (shakeAmt * 0.6) + turbY,
       p[2] + extraZ
     ],
-    look: l,
+    look: [l[0] + turbX * 0.4, l[1] + turbY * 0.4, l[2]],
     fov
   };
 }
 
-function projectWorldToScreen(worldPos, camSpec, localTime, shotDur, width = 1080, height = 1920) {
-  const { pos, look, fov } = computeCameraState(camSpec, localTime, shotDur);
+function projectWorldToScreen(worldPos, camSpec, localTime, shotDur, width = 1080, height = 1920, extraShake = 0) {
+  const { pos, look, fov } = computeCameraState(camSpec, localTime, shotDur, extraShake);
   const cam = new THREE.PerspectiveCamera(fov, width / Math.max(1, height), 0.1, 80);
   cam.position.set(pos[0], pos[1], pos[2]);
   cam.lookAt(look[0], look[1], look[2]);
@@ -206,9 +209,9 @@ function projectWorldToScreen(worldPos, camSpec, localTime, shotDur, width = 108
   };
 }
 
-const CameraRig = ({ camSpec, localTime, shotDur }) => {
+const CameraRig = ({ camSpec, localTime, shotDur, extraShake = 0 }) => {
   const { camera } = useThree();
-  const { pos, look, fov } = computeCameraState(camSpec, localTime, shotDur);
+  const { pos, look, fov } = computeCameraState(camSpec, localTime, shotDur, extraShake);
   camera.position.set(pos[0], pos[1], pos[2]);
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
@@ -216,6 +219,191 @@ const CameraRig = ({ camSpec, localTime, shotDur }) => {
   }
   camera.lookAt(look[0], look[1], look[2]);
   return null;
+};
+
+/**
+ * Animated 30fps Hybrid 3D Insert Cutaway Overlay (PA Speaker, Stopped Engines, Cockpit, Cauldron Reveal, Lake Yogurt).
+ */
+const HybridInsertCutawayOverlay = ({ cutaway, localTime = 0, localPct = 0 }) => {
+  if (!cutaway || !cutaway.type) return null;
+  const popIn = Math.min(1, localPct / 0.14);
+  const popOut = Math.min(1, (1 - localPct) / 0.14);
+  const alpha = Math.max(0, Math.min(1, Math.min(popIn, popOut) * 1.15));
+  const scale = 0.86 + easeInOutCubic(popIn) * 0.14;
+  const pulse = 0.5 + Math.sin(localTime * 11.5) * 0.5;
+  const shakeX = cutaway.type === 'engine_stop' ? Math.sin(localTime * 36) * 5 : 0;
+  const shakeY = cutaway.type === 'engine_stop' ? Math.cos(localTime * 29) * 3 : 0;
+  const label = String(cutaway.label || '').trim();
+
+  const renderGraphic = () => {
+    if (cutaway.type === 'speaker_alarm') {
+      return (
+        <svg viewBox="0 0 360 220" style={{ width: '100%', height: '100%', display: 'block' }}>
+          <defs>
+            <linearGradient id="paBg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#1E293B" />
+              <stop offset="100%" stopColor="#0F172A" />
+            </linearGradient>
+          </defs>
+          <rect width="360" height="220" rx="22" fill="url(#paBg)" />
+          <rect x="28" y="34" width="304" height="152" rx="18" fill="#334155" stroke="#64748B" strokeWidth="4" />
+          <circle cx="118" cy="110" r="46" fill="#0F172A" stroke="#94A3B8" strokeWidth="5" />
+          {[0, 1, 2, 3].map((r) => (
+            <circle key={r} cx="118" cy="110" r={10 + r * 9} fill="none" stroke="#475569" strokeWidth="3" />
+          ))}
+          {[0, 1, 2].map((w) => {
+            const prog = (localTime * 2.2 + w * 0.33) % 1;
+            const r = 46 + prog * 92;
+            return (
+              <path
+                key={w}
+                d={`M ${118 + r * 0.72} ${110 - r * 0.65} A ${r} ${r} 0 0 1 ${118 + r * 0.72} ${110 + r * 0.65}`}
+                fill="none"
+                stroke="#FACC15"
+                strokeWidth="6"
+                strokeLinecap="round"
+                opacity={Math.max(0, 1 - prog)}
+              />
+            );
+          })}
+          <circle cx="276" cy="76" r={18 + pulse * 6} fill="#EF4444" opacity={0.3 + pulse * 0.55} />
+          <circle cx="276" cy="76" r="14" fill="#EF4444" stroke="#FEF2F2" strokeWidth="3" />
+          <rect x="218" y="128" width="96" height="26" rx="8" fill="#F59E0B" />
+          <text x="266" y="147" textAnchor="middle" fill="#0F172A" fontSize="15" fontWeight="900" fontFamily="Inter, Arial, sans-serif">ANONS</text>
+        </svg>
+      );
+    }
+    if (cutaway.type === 'engine_stop') {
+      const stoppedCount = Math.max(1, Math.min(4, Number(cutaway.stoppedCount) || 1));
+      return (
+        <svg viewBox="0 0 360 220" style={{ width: '100%', height: '100%', display: 'block' }}>
+          <defs>
+            <linearGradient id="wingSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0284C7" />
+              <stop offset="100%" stopColor="#93C5FD" />
+            </linearGradient>
+          </defs>
+          <rect width="360" height="220" rx="22" fill="url(#wingSky)" />
+          <ellipse cx="75" cy="175" rx="95" ry="26" fill="#FFFFFF" opacity="0.72" />
+          <ellipse cx="290" cy="190" rx="100" ry="24" fill="#FFFFFF" opacity="0.65" />
+          <polygon points="10,72 345,108 335,126 10,118" fill="#E2E8F0" stroke="#64748B" strokeWidth="4" />
+          {[0, 1, 2, 3].map((ei) => {
+            const cx = 62 + ei * 74;
+            const isStopped = ei < stoppedCount;
+            const spinAng = isStopped ? 0 : localTime * 720;
+            const smokeShift = (localTime * 38 + ei * 17) % 36;
+            return (
+              <g key={ei}>
+                {isStopped ? (
+                  <g opacity="0.82">
+                    <circle cx={cx - 8} cy={88 - smokeShift} r={14 + smokeShift * 0.25} fill="#475569" opacity={1 - smokeShift / 44} />
+                    <circle cx={cx + 10} cy={72 - smokeShift * 0.9} r={18 + smokeShift * 0.3} fill="#334155" opacity={1 - smokeShift / 44} />
+                  </g>
+                ) : null}
+                <rect x={cx - 24} y="106" width="48" height="44" rx="16" fill={isStopped ? '#991B1B' : '#F8FAFC'} stroke={isStopped ? '#EF4444' : '#475569'} strokeWidth="4" />
+                <circle cx={cx} cy="128" r="14" fill="#0F172A" />
+                <g transform={`translate(${cx} 128) rotate(${spinAng})`}>
+                  <line x1="-11" y1="0" x2="11" y2="0" stroke={isStopped ? '#EF4444' : '#38BDF8'} strokeWidth="4" strokeLinecap="round" />
+                  <line x1="0" y1="-11" x2="0" y2="11" stroke={isStopped ? '#EF4444' : '#38BDF8'} strokeWidth="4" strokeLinecap="round" />
+                </g>
+                <text x={cx} y="176" textAnchor="middle" fill={isStopped ? '#FEF2F2' : '#0F172A'} fontSize="14" fontWeight="900" fontFamily="Inter, Arial, sans-serif">
+                  {isStopped ? 'DURDU!' : `M${ei + 1}`}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      );
+    }
+    if (cutaway.type === 'cockpit_captain') {
+      return (
+        <svg viewBox="0 0 360 220" style={{ width: '100%', height: '100%', display: 'block' }}>
+          <rect width="360" height="220" rx="22" fill="#0F172A" />
+          <polygon points="32,26 328,26 300,108 60,108" fill="#38BDF8" stroke="#475569" strokeWidth="5" />
+          <line x1="180" y1="26" x2="180" y2="108" stroke="#1E293B" strokeWidth="6" />
+          <rect x="28" y="108" width="304" height="90" rx="14" fill="#1E293B" stroke="#475569" strokeWidth="4" />
+          {[0, 1, 2, 3, 4].map((bi) => (
+            <circle key={bi} cx={68 + bi * 32} cy="138" r="8" fill={bi % 2 === 0 ? '#EF4444' : '#FACC15'} opacity={0.45 + pulse * 0.55} />
+          ))}
+          <g transform="translate(242 96)">
+            <rect x="-24" y="14" width="48" height="48" rx="10" fill="#1E3A8A" />
+            <circle cx="0" cy="-6" r="24" fill="#F3CFB6" />
+            <rect x="-28" y="-26" width="56" height="12" rx="5" fill="#0F172A" />
+            <path d="M -25 -6 A 25 25 0 0 1 25 -6" fill="none" stroke="#334155" strokeWidth="6" />
+            <circle cx="-8" cy="-8" r="3" fill="#0F172A" />
+            <circle cx="8" cy="-8" r="3" fill="#0F172A" />
+            <path d="M -18 2 L -4 6" stroke="#334155" strokeWidth="4" strokeLinecap="round" />
+            <circle cx="-4" cy="6" r="4" fill="#EF4444" opacity={0.4 + pulse * 0.6} />
+          </g>
+        </svg>
+      );
+    }
+    if (cutaway.type === 'cauldron_baby_pot') {
+      const bounce = Math.abs(Math.sin(localTime * 6)) * 10;
+      return (
+        <svg viewBox="0 0 360 220" style={{ width: '100%', height: '100%', display: 'block' }}>
+          <rect width="360" height="220" rx="22" fill="#451A03" />
+          <circle cx="180" cy="112" r="95" fill="#F59E0B" opacity={0.22 + pulse * 0.16} />
+          <ellipse cx="180" cy="144" rx="88" ry="56" fill="#B45309" stroke="#FDE68A" strokeWidth="5" />
+          <ellipse cx="180" cy="100" rx="84" ry="20" fill="#78350F" stroke="#F59E0B" strokeWidth="4" />
+          <g transform={`translate(180 ${88 - bounce})`}>
+            <ellipse cx="0" cy="8" rx="34" ry="22" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="4" />
+            <ellipse cx="0" cy="-6" rx="32" ry="9" fill="#92400E" />
+            <circle cx="-26" cy="-24" r="5" fill="#FEF08A" />
+            <circle cx="28" cy="-28" r="6" fill="#FEF08A" />
+          </g>
+        </svg>
+      );
+    }
+    // lake_yogurt_pour
+    return (
+      <svg viewBox="0 0 360 220" style={{ width: '100%', height: '100%', display: 'block' }}>
+        <rect width="360" height="220" rx="22" fill="#0369A1" />
+        <ellipse cx="180" cy="166" rx={62 + pulse * 38} ry={16 + pulse * 8} fill="none" stroke="#E0F2FE" strokeWidth="4" opacity="0.8" />
+        <ellipse cx="180" cy="166" rx={28 + pulse * 24} ry={8 + pulse * 5} fill="#FFFFFF" opacity="0.72" />
+        <path d="M 180 86 Q 186 128 180 166" stroke="#FFFFFF" strokeWidth="14" strokeLinecap="round" fill="none" />
+        <g transform={`rotate(${Math.sin(localTime * 4) * 8} 120 72)`}>
+          <rect x="64" y="64" width="128" height="14" rx="7" fill="#92400E" />
+          <ellipse cx="188" cy="76" rx="28" ry="15" fill="#B45309" stroke="#FEF3C7" strokeWidth="3" />
+        </g>
+      </svg>
+    );
+  };
+
+  return (
+    <div style={{
+      position: 'absolute',
+      top: 72,
+      left: '50%',
+      width: 460,
+      opacity: alpha,
+      transform: `translate(calc(-50% + ${shakeX.toFixed(1)}px), ${shakeY.toFixed(1)}px) scale(${scale.toFixed(3)})`,
+      borderRadius: 28,
+      overflow: 'hidden',
+      border: '6px solid #FFFFFF',
+      boxShadow: '0 22px 48px rgba(0, 0, 0, 0.55)',
+      backgroundColor: '#0F172A',
+      pointerEvents: 'none',
+      zIndex: 16
+    }}>
+      <div style={{ width: '100%', height: 274 }}>
+        {renderGraphic()}
+      </div>
+      {label ? (
+        <div style={{
+          background: cutaway.type === 'engine_stop' ? '#DC2626' : (cutaway.type === 'speaker_alarm' ? '#D97706' : '#0EA5E9'),
+          color: '#FFFFFF',
+          fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
+          fontSize: 28,
+          fontWeight: 900,
+          letterSpacing: 1,
+          textAlign: 'center',
+          padding: '8px 14px',
+          borderTop: '4px solid #0F172A'
+        }}>{label}</div>
+      ) : null}
+    </div>
+  );
 };
 
 const DirectedPropItem = ({ prop, customBlueprints = {}, localTime = 0, localFrame = 0, fps = 30, durFrames = 90, shotDur = 4, interactionProgress = 0, triggered = false, idx = 0 }) => {
@@ -582,23 +770,87 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                 ? (scene.mood === 'golden' || scene.mood === 'sunset' ? '#FCD34D' : (scene.mood === 'night' ? '#0F172A' : '#7DD3FC'))
                 : '#0B1120'))))));
 
+  const isEnclosedInterior = /^(airplane_cabin_3d|cafe_interior_3d|dining_room_3d|cozy_living_room_3d|indoor_room)$/i.test(String(scene.setting || ''));
+  const hasHybridBackdrop = Boolean(scene.hybridBackdropUri && typeof scene.hybridBackdropUri === 'string');
+  const effCameraShake = Number(scene.cameraShake) || 0;
+  const activeCutaway = (Array.isArray(scene.insertCutaways) ? scene.insertCutaways : []).find((cw) => {
+    if (!cw || !cw.type) return false;
+    const sp = Number(cw.startPct) || 0;
+    const ep = Number(cw.endPct != null ? cw.endPct : 1);
+    return scenePct >= sp && scenePct < ep;
+  }) || null;
+  const cutawayLocalPct = activeCutaway
+    ? Math.max(0, Math.min(1, (scenePct - (Number(activeCutaway.startPct) || 0)) / Math.max(0.05, (Number(activeCutaway.endPct != null ? activeCutaway.endPct : 1)) - (Number(activeCutaway.startPct) || 0))))
+    : 0;
+  const effCamState = computeCameraState(activeCamSpec, activeSubShot ? subLocalTime : localTime, activeSubShot ? subDur : shotDur, effCameraShake);
+  const bgParallaxX = Math.max(-28, Math.min(28, -effCamState.pos[0] * 18));
+  const bgParallaxY = Math.max(-18, Math.min(18, (effCamState.pos[1] - 1.62) * 14));
+  const emergencyPulse = scene.cabinEmergencyRed ? (0.08 + Math.max(0, Math.sin(localTime * 8.4)) * 0.18) : 0;
+
   return (
     <AbsoluteFill style={{ backgroundColor: bgHex, overflow: 'hidden' }}>
+      {hasHybridBackdrop ? (
+        <img
+          src={scene.hybridBackdropUri}
+          alt={scene.setting || 'backdrop'}
+          style={{
+            position: 'absolute',
+            left: -40,
+            top: -32,
+            width: width + 80,
+            height: height + 64,
+            objectFit: 'cover',
+            transform: `translate(${bgParallaxX.toFixed(1)}px, ${bgParallaxY.toFixed(1)}px) scale(1.03)`,
+            pointerEvents: 'none',
+            zIndex: 0
+          }}
+        />
+      ) : null}
       <ThreeCanvas
         width={width}
         height={height}
         shadows
         dpr={1}
         camera={{ fov: 50, near: 0.1, far: 80, position: [0, 1.9, 5.6] }}
-        gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
+        style={{ position: 'absolute', inset: 0, zIndex: 2 }}
+        gl={{
+          alpha: hasHybridBackdrop,
+          antialias: true,
+          preserveDrawingBuffer: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.08
+        }}
       >
-        <CameraRig camSpec={activeCamSpec} localTime={activeSubShot ? subLocalTime : localTime} shotDur={activeSubShot ? subDur : shotDur} />
+        <CameraRig camSpec={activeCamSpec} localTime={activeSubShot ? subLocalTime : localTime} shotDur={activeSubShot ? subDur : shotDur} extraShake={effCameraShake} />
         {dynamicRoomLightOn ? (
           <pointLight position={[macroTargetPos[0] * 0.25, 3.25, 0.45]} color="#FEF3C7" intensity={3.4} distance={14} decay={1.2} />
         ) : null}
         <SocketRegistryProvider>
           <group>
-            {isLakeShore ? (
+            {hasHybridBackdrop ? (
+              <group>
+                {/* Studio 3-point lighting tuned for crisp Roblox 3D actors over rich diorama backdrops */}
+                <hemisphereLight args={['#F0F9FF', '#475569', 1.15]} />
+                <directionalLight
+                  position={[3.8, 7.2, 5.8]}
+                  intensity={1.75}
+                  color={scene.cabinEmergencyRed ? '#FFE4E6' : '#FFFBEB'}
+                  castShadow
+                  shadow-mapSize={[1024, 1024]}
+                  shadow-bias={-0.0005}
+                />
+                <directionalLight position={[-4.2, 3.8, -2.5]} intensity={0.78} color="#93C5FD" />
+                {scene.cabinEmergencyRed ? (
+                  <pointLight position={[0, 3.4, 1.2]} color="#EF4444" intensity={2.2 * (0.4 + Math.max(0, Math.sin(localTime * 8.4)) * 0.6)} distance={12} />
+                ) : null}
+                {/* Invisible shadow-catcher ground plane so actors feel physically planted on the backdrop floor */}
+                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} receiveShadow>
+                  <planeGeometry args={[14, 14]} />
+                  <shadowMaterial transparent opacity={0.34} color="#0F172A" />
+                </mesh>
+                {effects.dustMotes ? <DustMotes3D count={14} localTime={localTime} /> : null}
+              </group>
+            ) : isLakeShore ? (
               <group>
                 <LakeShoreBackdrop3D
                   localTime={localTime}
@@ -771,8 +1023,8 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
           </group>
         </SocketRegistryProvider>
         <WeatherAtmosphere3D
-          weather={effWeather}
-          mood={scene.mood || 'bright_day'}
+          weather={isEnclosedInterior ? '' : effWeather}
+          mood={isEnclosedInterior ? 'bright_day' : (scene.mood || 'bright_day')}
           visualStyle={effVisualStyle}
           localTime={localTime}
           frame={localFrame}
@@ -862,6 +1114,49 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
           >{rb.text}</div>
         );
       })}
+      {/* Emergency Cabin Red Strobe Overlay */}
+      {emergencyPulse > 0.01 ? (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'radial-gradient(circle at 50% 18%, rgba(239,68,68,0.58) 0%, rgba(220,38,38,0.12) 60%, rgba(0,0,0,0) 100%)',
+          opacity: emergencyPulse,
+          pointerEvents: 'none',
+          zIndex: 11
+        }} />
+      ) : null}
+      {/* Comic Sweat Drops over panicked actors */}
+      {sceneActors.filter((a) => a && a.sweatDrops).map((sa, sdi) => {
+        const dropY = 1.98 - ((localTime * 1.45 + sdi * 0.35) % 0.42);
+        const effCamTime = activeSubShot ? subLocalTime : localTime;
+        const effCamDur = activeSubShot ? subDur : shotDur;
+        const proj = projectWorldToScreen([Number(sa.x) + 0.32, dropY, Number(sa.z) + 0.1], activeCamSpec, effCamTime, effCamDur, width, height, effCameraShake);
+        if (!proj.visible) return null;
+        return (
+          <svg
+            key={`sw-${sdi}`}
+            viewBox="0 0 28 38"
+            style={{
+              position: 'absolute',
+              left: proj.x,
+              top: proj.y,
+              width: 30 * proj.scale,
+              height: 40 * proj.scale,
+              transform: 'translate(-50%, -50%)',
+              pointerEvents: 'none',
+              zIndex: 15,
+              filter: 'drop-shadow(0 4px 8px rgba(15,23,42,0.35))'
+            }}
+          >
+            <path d="M14 2 C22 14, 26 22, 26 27 A12 12 0 1 1 2 27 C2 22, 6 14, 14 2 Z" fill="#38BDF8" stroke="#0F172A" strokeWidth="3" />
+            <ellipse cx="10" cy="24" rx="3" ry="6" fill="#E0F2FE" opacity="0.88" />
+          </svg>
+        );
+      })}
+      {/* Animated 30fps Insert Cutaway PiP (speaker_alarm / engine_stop / cockpit_captain / cauldron_baby_pot / lake_yogurt_pour) */}
+      {activeCutaway ? (
+        <HybridInsertCutawayOverlay cutaway={activeCutaway} localTime={localTime} localPct={cutawayLocalPct} />
+      ) : null}
       <KaraokeCaptions shot={activeShot} localTime={localTime} lang={blueprint.lang || 'en'} />
       {blackFade > 0.01 ? (
         <div style={{ position: 'absolute', inset: 0, backgroundColor: '#05070D', opacity: blackFade * 0.55, pointerEvents: 'none', zIndex: 30 }} />

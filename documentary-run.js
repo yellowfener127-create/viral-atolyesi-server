@@ -22,7 +22,6 @@ const directorEngine = require('./director-engine');
 const world3dDirector = require('./world3d-director');
 const world3dCodegenStudio = require('./world3d-codegen-studio');
 const world3dDirectorCompiler = require('./world3d-director-compiler');
-const aiRobloxCinemaEngine = require('./ai-roblox-cinema-engine');
 const storyboardRenderer = require('./storyboard-renderer');
 const remotionRenderer = require('./remotion-renderer');
 const voiceTempoPlan = require('./voice-tempo-plan');
@@ -1023,54 +1022,8 @@ async function produceRecipe(opts, config, deps) {
         opts.channelRecLabel || opts.pageLabel
       ) || (isWhatIfNiche ? 'WHAT IF LAB' : 'EPOCH LAB');
 
-      // 00. YOL 1 (YENİ VARSAYILAN): Çok Çekimli (16–24 Cut) AI Roblox-3D Sinema + Remotion Canlı VFX Motoru
-      if (isWorld3DPrimary && opts.world3dMode !== 'codegen' && opts.world3dMode !== 'legacy_3d' && autoScenes.length) {
-        try {
-          console.log(`[belgesel] Çok Çekimli AI Roblox-3D Sinema Motoru başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey}, sahne=${autoScenes.length})...`);
-          const cRes = await aiRobloxCinemaEngine.renderAiRobloxCinemaFilm({
-            topic: subject || (plan && plan.title) || '',
-            fact: String((plan && plan.fact) || (opts && opts.fact) || '').trim(),
-            scenes: autoScenes,
-            targetAccount: targetAccKey,
-            nicheId: effectiveNiche || selected,
-            lang: String((opts && opts.lang) || language || 'tr').trim().toLowerCase(),
-            fps: remotionRenderer.FPS || 30,
-            jobDir: path.join(dir, 'ai_cinema'),
-            outputVideoPath: joined,
-            apiKey: opts.geminiKey || '',
-            apiKeys: Array.isArray(opts.geminiKeys) ? opts.geminiKeys : [],
-            ffmpegBin,
-            visualStyle: String((opts && opts.visualStyle) || 'roblox_toy').trim().toLowerCase(),
-            enableShotQa: opts.enableShotQa !== false
-          });
-          if (fs.existsSync(joined)) {
-            renderedFullStoryboard = true;
-            directorCinemaScorePath = cRes.cinemaScorePath || '';
-            appliedVariation.remotion_used = true;
-            appliedVariation.render_mode = 'ai_roblox_cinema_v4';
-            appliedVariation.world3d_meta = {
-              model: cRes.directorModel,
-              musicMood: cRes.musicMood || '',
-              durationSec: cRes.durationSec,
-              shotCount: cRes.shotCount,
-              providerCounts: cRes.providerCounts || {},
-              qaScore: cRes.qaScore,
-              qaApproved: cRes.qaApproved
-            };
-            appliedVariation.animated_rendered = cRes.shotCount || autoScenes.length;
-            appliedVariation.animated_fallbacks = 0;
-            job.writeJson(dir, 'variation.json', appliedVariation);
-            console.log(`[belgesel] AI Roblox-3D Sinema Filmi tamamlandı (çekim=${cRes.shotCount}, süre=${cRes.durationSec}s)`);
-          }
-        } catch (cErr) {
-          console.warn(`[belgesel] AI Roblox-3D Sinema Motoru yedek 3D motora devrediliyor: ${String((cErr && cErr.message) || cErr).slice(0, 180)}`);
-        }
-      }
-
-      // 0A. 3-ROLLÜ DİREKTÖR-DERLEYİCİ MOTORU (LEGACY YEDEK / opts.world3dMode === 'legacy_3d'):
-      //     Role 1 (Direktör): tek API çağrısıyla nereye ne koyulacağını söyler
-      //     Role 2 (Sitem): kostüm/dönem/çakışma/zemin/kamera düzeltip tek seferde bundle eder
-      //     Role 3 (Direktör QA + Otomatik Düzeltici): kareye bakar, düzeltir & sadece hatalı sahneyi tekrar çizdirir!
+      // 0A. 3-ROLLÜ DİREKTÖR-DERLEYİCİ HİBRİT 3D MOTORU (VARSAYILAN):
+      //     Ön planda eklemli 3D Roblox karakterler + AI/Diorama zengin arka planlar + yakın plan insert kesmeler
       const hasAnyAiEngine = Boolean(
         aiProviderRouter.hasAnyFreeProvider()
         || opts.geminiKey
@@ -1079,7 +1032,7 @@ async function produceRecipe(opts, config, deps) {
         || (Array.isArray(opts.directorGeminiKeys) && opts.directorGeminiKeys.length > 0)
         || (autonomousStoryCoder.isLocalLlmEnabled && autonomousStoryCoder.isLocalLlmEnabled())
       );
-      if (!renderedFullStoryboard && isWorld3DPrimary && opts.world3dMode !== 'codegen' && hasAnyAiEngine && autoScenes.length) {
+      if (isWorld3DPrimary && opts.world3dMode !== 'codegen' && hasAnyAiEngine && autoScenes.length) {
         try {
           console.log(`[belgesel] 3-Rollü Direktör-Derleyici 3D Motoru başlatılıyor (niş=${effectiveNiche}, hesap=${targetAccKey}, sahne=${autoScenes.length})...`);
           const dcRes = await world3dDirectorCompiler.renderDirected3DFilm({
@@ -1099,6 +1052,7 @@ async function produceRecipe(opts, config, deps) {
             narrationPath: narration,
             ffmpegBin,
             theaterMode: true,
+            hybrid3d: opts.hybrid3d !== false,
             visualStyle: 'roblox_toy',
             enableVisionQa: false,
             enableFinalVideoAudit: false,
