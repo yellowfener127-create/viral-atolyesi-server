@@ -147,8 +147,7 @@ const ArticulatedHandReach3D = ({
   );
 };
 
-const CameraRig = ({ camSpec, localTime, shotDur }) => {
-  const { camera } = useThree();
+function computeCameraState(camSpec, localTime, shotDur) {
   const fallback = { startPos: [0, 1.9, 5.4], endPos: [0, 1.8, 4.9], startLook: [0, 1.15, 0], endLook: [0, 1.15, 0], fov: 50 };
   const spec = camSpec || fallback;
   const u = easeInOutCubic(localTime / Math.max(0.25, shotDur));
@@ -178,17 +177,44 @@ const CameraRig = ({ camSpec, localTime, shotDur }) => {
   }
   const isMacro = String(spec.shot || '').toLowerCase() === 'macro_hand_action';
   const shakeAmt = isMacro ? 0.005 : 0.025;
+  return {
+    pos: [
+      p[0] + extraX + Math.sin(localTime * 0.75) * shakeAmt,
+      p[1] + extraY + Math.cos(localTime * 0.62) * (shakeAmt * 0.6),
+      p[2] + extraZ
+    ],
+    look: l,
+    fov
+  };
+}
 
-  camera.position.set(
-    p[0] + extraX + Math.sin(localTime * 0.75) * shakeAmt,
-    p[1] + extraY + Math.cos(localTime * 0.62) * (shakeAmt * 0.6),
-    p[2] + extraZ
-  );
+function projectWorldToScreen(worldPos, camSpec, localTime, shotDur, width = 1080, height = 1920) {
+  const { pos, look, fov } = computeCameraState(camSpec, localTime, shotDur);
+  const cam = new THREE.PerspectiveCamera(fov, width / Math.max(1, height), 0.1, 80);
+  cam.position.set(pos[0], pos[1], pos[2]);
+  cam.lookAt(look[0], look[1], look[2]);
+  cam.updateMatrixWorld(true);
+  cam.updateProjectionMatrix();
+  const v = new THREE.Vector3(Number(worldPos[0]) || 0, Number(worldPos[1]) || 0, Number(worldPos[2]) || 0);
+  const dist = Math.max(0.5, v.distanceTo(cam.position));
+  v.project(cam);
+  return {
+    x: (v.x * 0.5 + 0.5) * width,
+    y: (-v.y * 0.5 + 0.5) * height,
+    scale: Math.max(0.45, Math.min(1.65, 5.2 / dist)),
+    visible: v.z >= -1 && v.z <= 1
+  };
+}
+
+const CameraRig = ({ camSpec, localTime, shotDur }) => {
+  const { camera } = useThree();
+  const { pos, look, fov } = computeCameraState(camSpec, localTime, shotDur);
+  camera.position.set(pos[0], pos[1], pos[2]);
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
-  camera.lookAt(l[0], l[1], l[2]);
+  camera.lookAt(look[0], look[1], look[2]);
   return null;
 };
 
@@ -761,6 +787,81 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
         background: 'linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 70%, rgba(0,0,0,0.40) 100%)',
         zIndex: 10
       }} />
+      {/* 2.5D Transparent Illustrated Sprite Props (Option 1 — tracked in 3D screen space) */}
+      {(Array.isArray(scene.spriteProps) ? scene.spriteProps : []).map((sp, spi) => {
+        if (!sp || !sp.dataUri) return null;
+        const baseW = Array.isArray(sp.worldPos) && sp.worldPos.length >= 3 ? sp.worldPos : [-0.04, 0.96, 0.64];
+        let wp = baseW;
+        if (Array.isArray(sp.moveToWorldPos) && sp.moveToWorldPos.length >= 3) {
+          const mw = Array.isArray(sp.moveWindow) && sp.moveWindow.length >= 2 ? sp.moveWindow : [0.15, 0.85];
+          const mu = Math.max(0, Math.min(1, (scenePct - Number(mw[0])) / Math.max(0.05, Number(mw[1]) - Number(mw[0]))));
+          wp = lerp3(baseW, sp.moveToWorldPos, easeInOutCubic(mu));
+        }
+        const bobY = Math.sin(localTime * 3.1 + spi) * (Number(sp.bobAmp) || 5);
+        const effCamTime = activeSubShot ? subLocalTime : localTime;
+        const effCamDur = activeSubShot ? subDur : shotDur;
+        const proj = projectWorldToScreen(wp, activeCamSpec, effCamTime, effCamDur, width, height);
+        if (!proj.visible) return null;
+        const pxSize = Math.round((Number(sp.sizePx) || 290) * proj.scale);
+        return (
+          <img
+            key={`sp25d-${spi}-${sp.id || 'x'}`}
+            src={sp.dataUri}
+            alt={sp.labelTr || sp.id || 'prop'}
+            style={{
+              position: 'absolute',
+              left: proj.x,
+              top: proj.y + bobY,
+              width: pxSize,
+              height: pxSize,
+              transform: 'translate(-50%, -50%)',
+              objectFit: 'contain',
+              filter: 'drop-shadow(0 16px 24px rgba(15, 23, 42, 0.36))',
+              pointerEvents: 'none',
+              zIndex: 14
+            }}
+          />
+        );
+      })}
+      {/* Comic Reaction Badges (projected strictly above actor head/turban, NEVER over face!) */}
+      {(Array.isArray(scene.reactionBadges) ? scene.reactionBadges : []).map((rb, rbi) => {
+        if (!rb || !rb.text) return null;
+        const baseW = Array.isArray(rb.worldPos) && rb.worldPos.length >= 3 ? rb.worldPos : [-0.58, 2.22, 0.22];
+        let wp = baseW;
+        if (Array.isArray(rb.moveToWorldPos) && rb.moveToWorldPos.length >= 3) {
+          const mw = Array.isArray(rb.moveWindow) && rb.moveWindow.length >= 2 ? rb.moveWindow : [0.15, 0.85];
+          const mu = Math.max(0, Math.min(1, (scenePct - Number(mw[0])) / Math.max(0.05, Number(mw[1]) - Number(mw[0]))));
+          wp = lerp3(baseW, rb.moveToWorldPos, easeInOutCubic(mu));
+        }
+        const effCamTime = activeSubShot ? subLocalTime : localTime;
+        const effCamDur = activeSubShot ? subDur : shotDur;
+        const proj = projectWorldToScreen(wp, activeCamSpec, effCamTime, effCamDur, width, height);
+        if (!proj.visible) return null;
+        const pop = Math.min(1, localTime / 0.22);
+        const popScale = (0.72 + Math.sin(pop * Math.PI * 0.5) * 0.28 + Math.sin(localTime * 5.2 + rbi) * 0.04) * Math.max(0.75, proj.scale);
+        return (
+          <div
+            key={`rb-${rbi}`}
+            style={{
+              position: 'absolute',
+              left: proj.x,
+              top: proj.y,
+              transform: `translate(-50%, -100%) rotate(-8deg) scale(${popScale.toFixed(3)})`,
+              background: rb.color || '#DC2626',
+              color: '#FFFFFF',
+              fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
+              fontSize: 50,
+              fontWeight: 900,
+              padding: '6px 22px',
+              borderRadius: 20,
+              border: '5px solid #0F172A',
+              boxShadow: '0 10px 26px rgba(0,0,0,0.42)',
+              pointerEvents: 'none',
+              zIndex: 15
+            }}
+          >{rb.text}</div>
+        );
+      })}
       <KaraokeCaptions shot={activeShot} localTime={localTime} lang={blueprint.lang || 'en'} />
       {blackFade > 0.01 ? (
         <div style={{ position: 'absolute', inset: 0, backgroundColor: '#05070D', opacity: blackFade * 0.55, pointerEvents: 'none', zIndex: 30 }} />

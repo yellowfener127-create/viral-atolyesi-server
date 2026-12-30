@@ -34,6 +34,7 @@ const documentaryFactory = require('./documentary-factory');
 const visualStoryboard = require('./visual-storyboard');
 const cinematicScreenplay = require('./cinematic-screenplay-planner');
 const world3dAssetForge = require('./world3d-asset-forge');
+const world3dTheaterPresets = require('./world3d-theater-presets');
 const aiSvgGenerator = require('./ai-svg-generator');
 const aiStickerGenerator = require('./ai-sticker-generator');
 const storyboardRenderer = require('./storyboard-renderer');
@@ -3217,12 +3218,17 @@ app.post('/api/cinematic-screenplay', async (req, res) => {
       topic,
       era: out.screenplay.era,
       isHistorical: out.screenplay.isHistorical,
-      skipAiForge: Boolean(body.fast_preview)
+      skipAiForge: true
     });
     const timedShots = scenes.map((s, idx) => {
       const txt = String((s && (s.narration || s.text)) || '').trim();
       const durSec = Math.max(3.6, Math.min(7.0, txt.split(/\s+/).filter(Boolean).length * 0.4 + 1.0));
       return { index: idx, text: txt, startSec: idx * 5.0, durationSec: durSec, startFrame: idx * 150, durationFrames: Math.round(durSec * 30), words: [] };
+    });
+    world3dTheaterPresets.applyTheaterBlockingToBlueprint(out.screenplay, {
+      timedScenes: timedShots,
+      topic,
+      visualStyle: 'roblox_toy'
     });
     const masterDoc = cinematicScreenplay.compileMasterVisualScreenplayDocument({
       topic,

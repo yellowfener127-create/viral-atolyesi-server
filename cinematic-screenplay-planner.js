@@ -4,6 +4,7 @@ const aiProviderRouter = require('./ai-provider-router');
 const glbRegistry = require('./world3d-glb-registry');
 const world3dCatalog = require('./world3d-catalog');
 const parametricKit = require('./world3d-parametric-kit');
+const theaterPresets = require('./world3d-theater-presets');
 
 const VALID_CAM_SHOTS = [
   'wide_group',
@@ -319,6 +320,9 @@ function normalizeCastMember(cid, raw = {}, idx = 0) {
     }
   }
 
+  const rawFacial = String(spec.facialHair || 'none').trim().toLowerCase();
+  const safeFacial = (rawFacial === 'beard' || rawFacial === 'sakal' || rawFacial === 'white_beard') ? 'full_beard' : (spec.facialHair || 'none');
+
   return {
     ...spec,
     ...(safeAccessories !== undefined ? { accessories: safeAccessories } : {}),
@@ -327,7 +331,7 @@ function normalizeCastMember(cid, raw = {}, idx = 0) {
     topColor: spec.topColor || (idx === 0 ? '#2563EB' : '#EA580C'),
     headwear: spec.headwear || 'none',
     headwearColor: spec.headwearColor || '#1E293B',
-    facialHair: spec.facialHair || 'none',
+    facialHair: safeFacial,
     hairStyle: spec.hairStyle || 'short',
     hairColor: spec.hairColor || '#2B1F1B',
     build: spec.build || 'regular',
@@ -437,7 +441,8 @@ function normalizeScreenplayObject(raw, scenes = [], topic = '') {
       const winkAtPct = Array.isArray(a.winkAtPct) && a.winkAtPct.length >= 2
         ? [Number(clampNum(a.winkAtPct[0], 0, 0.95, 0.55).toFixed(2)), Number(clampNum(a.winkAtPct[1], 0.05, 1.0, 0.72).toFixed(2))]
         : (wink !== 'none' ? [0.52, 0.72] : null);
-      const basePose = splitPipeToken(a.pose || 'explain', null, 'explain');
+      const rawBasePose = splitPipeToken(a.pose || 'explain', null, 'explain');
+      const basePose = /^(stand|idle|neutral|default)$/i.test(rawBasePose) ? 'explain' : rawBasePose;
       let leftArmPose = splitPipeToken(a.leftArmPose || '', VALID_ARM_POSES, '');
       let rightArmPose = splitPipeToken(a.rightArmPose || '', VALID_ARM_POSES, '');
       let dialogueQuote = String(a.dialogueQuote || '').trim();
@@ -716,6 +721,14 @@ function normalizeScreenplayObject(raw, scenes = [], topic = '') {
         }
       }
     }
+  }
+
+  const effTopicText = String((obj && obj.topic) || topic || '');
+  for (let i = 0; i < outScenes.length; i++) {
+    const sc = outScenes[i];
+    if (!sc || typeof sc !== 'object') continue;
+    const nar = String((scenes[i] && (scenes[i].narration || scenes[i].text)) || '');
+    sc.theaterPreset = theaterPresets.inferTheaterPresetForScene(sc, nar, effTopicText, i);
   }
 
   let musicMood = String(obj.musicMood || (isComedy ? 'comedy_playful' : 'mystery_history'));

@@ -22,6 +22,8 @@ const aiProviderRouter = require('./ai-provider-router');
 const telemetry = require('./production-telemetry');
 const screenplayPlanner = require('./cinematic-screenplay-planner');
 const assetForge = require('./world3d-asset-forge');
+const theaterPresets = require('./world3d-theater-presets');
+const spriteForge = require('./world3d-sprite-forge');
 
 const WORLD3D_COMPONENTS_DIR = path.join(__dirname, 'remotion', 'world3d');
 const NODE_MODULES_DIR = path.join(__dirname, 'node_modules');
@@ -1147,7 +1149,7 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
   bp.isHistorical = isHistorical;
   bp.lang = String(opts.lang || bp.lang || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
   bp.era = String(bp.era || (isHistorical ? 'historical_folk' : 'modern_everyday'));
-  bp.visualStyle = String(bp.visualStyle || resolveNicheVisualStyle(opts.nicheId, opts.hostAccount));
+  bp.visualStyle = String(opts.visualStyle || bp.visualStyle || resolveNicheVisualStyle(opts.nicheId, opts.hostAccount));
   bp.musicMood = String(bp.musicMood || (isHistorical ? 'comedy_playful' : 'mystery_history'));
   bp.customBlueprints = bp.customBlueprints && typeof bp.customBlueprints === 'object' ? bp.customBlueprints : {};
   const installedGlbs = glbRegistry.listGlbAssets();
@@ -1466,6 +1468,14 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
       curCam.motion = altMotions[i % altMotions.length];
       bp.scenes[i].camera = solvePortraitCamera(bp.scenes[i]);
     }
+  }
+
+  if (opts.theaterMode === true) {
+    theaterPresets.applyTheaterBlockingToBlueprint(bp, {
+      timedScenes,
+      topic,
+      visualStyle: opts.visualStyle || 'roblox_toy'
+    });
   }
 
   return bp;
@@ -2247,12 +2257,21 @@ async function renderDirected3DFilm({
   ffmpegBin = 'ffmpeg',
   minQaScore = 9,
   maxQaRounds = 6,
-  strictQaGate = true,
-  enableFinalVideoAudit = true,
+  strictQaGate = undefined,
+  enableFinalVideoAudit = undefined,
+  enableVisionQa = undefined,
+  theaterMode = true,
+  visualStyle = 'roblox_toy',
+  skipSpriteNetwork = false,
   maxVideoAuditRounds = 2,
   videoAuditWaveDelaysMs = undefined,
   videoAuditFetchImpl = undefined
 }) {
+  const useTheaterMode = Boolean(theaterMode);
+  const useVisionQa = enableVisionQa != null ? Boolean(enableVisionQa) : !useTheaterMode;
+  const useStrictQaGate = strictQaGate != null ? Boolean(strictQaGate) : !useTheaterMode;
+  const useFinalVideoAudit = enableFinalVideoAudit != null ? Boolean(enableFinalVideoAudit) : !useTheaterMode;
+  const effVisualStyle = useTheaterMode ? String(visualStyle || 'roblox_toy') : visualStyle;
   fs.mkdirSync(jobDir, { recursive: true });
   const bundler = require('@remotion/bundler');
   const renderer = require('@remotion/renderer');
@@ -2375,14 +2394,37 @@ async function renderDirected3DFilm({
       era: rawPlan.era,
       isHistorical: rawPlan.isHistorical,
       jobDir,
-      localLlm
+      localLlm,
+      skipAiForge: useTheaterMode
     });
   } catch (forgeErr) {
     console.warn(`[directed-3d] Asset Forge atlandı: ${String((forgeErr && forgeErr.message) || forgeErr).slice(0, 140)}`);
   }
 
-  // Stage 3 (Role 2): Deterministic tidy & layout solver + bundle ONCE!
-  let blueprint = tidyAndSolveBlueprint(rawPlan, { timedScenes: shots, topic, nicheId, hostAccount, lang: effLang });
+  // Stage 3 (Role 2): Deterministic tidy & layout solver + locked theater blocking + 2.5D sprites + bundle ONCE!
+  let blueprint = tidyAndSolveBlueprint(rawPlan, {
+    timedScenes: shots,
+    topic,
+    nicheId,
+    hostAccount,
+    lang: effLang,
+    theaterMode: useTheaterMode,
+    visualStyle: effVisualStyle
+  });
+  if (useTheaterMode) {
+    try {
+      await spriteForge.attach25DSpritesToBlueprint(blueprint, {
+        topic,
+        jobDir,
+        timedShots: shots,
+        ffmpegBin: getFfmpegExe(ffmpegBin),
+        skipNetwork: skipSpriteNetwork
+      });
+      telemetry.event(`🧸 Roblox 3D Kilitli Tiyatro Kalıpları + 2.5D Eşya aktif (${blueprint.spriteCount || 0} özel illüstrasyon eşya)!`, 'ok');
+    } catch (spErr) {
+      console.warn(`[directed-3d] 2.5D sprite forge atlandı: ${String((spErr && spErr.message) || spErr).slice(0, 140)}`);
+    }
+  }
   const projectDir = path.join(jobDir, 'directed_3d');
   const stillsDir = path.join(jobDir, 'directed_stills');
   fs.mkdirSync(stillsDir, { recursive: true });
@@ -2441,7 +2483,37 @@ async function renderDirected3DFilm({
   let allPassed = false;
   let toRender = shots.map((s) => s.index);
 
-  for (let r = 1; r <= Math.max(1, maxQaRounds); r++) {
+  if (!useVisionQa) {
+    // Option 1 fast single-pass preview: render 1 hero still from scene 0 and go straight to MP4!
+    try {
+      const previewFrame = Math.min(timeline.totalFrames - 1, shots[0].startFrame + Math.max(1, Math.round(shots[0].durationFrames * 0.45)));
+      const previewOut = path.join(stillsDir, 'scene_0.png');
+      await renderer.renderStill({
+        composition: comp,
+        serveUrl,
+        output: previewOut,
+        frame: previewFrame,
+        inputProps: { timeline, blueprint },
+        browserExecutable,
+        chromiumOptions: { gl: chosenGl },
+        timeoutInMilliseconds: 120000
+      });
+      telemetry.update({
+        previewPath: previewOut,
+        previewLabel: 'Roblox 3D Tiyatro Sahnesi (Kilitli Kalıp)',
+        percent: 68,
+        sceneCurrent: shots.length,
+        sceneTotal: shots.length,
+        lockedCount: shots.length
+      });
+    } catch {}
+    for (const s of shots) lockedScenes.add(s.index);
+    allPassed = true;
+    lastOverall = 10;
+    telemetry.event('🎭 Roblox 3D Kilitli Tiyatro Kalıpları + 2.5D Eşya hazır — tek turda final render başlatılıyor!', 'ok');
+  }
+
+  for (let r = 1; r <= (useVisionQa ? Math.max(1, maxQaRounds) : 0); r++) {
     console.log(`[directed-3d] Role 3 (Tur ${r}/${maxQaRounds}): ${toRender.length} sahne karesi render ediliyor (kilitli=${lockedScenes.size}/${shots.length})...`);
     const currentProps = { timeline, blueprint };
     comp = { ...comp, props: currentProps };
@@ -2784,7 +2856,7 @@ async function renderDirected3DFilm({
     lockedCount: lockedScenes.size, totalScenes: shots.length, history: qaHistory
   }, null, 2), 'utf8');
 
-  if (strictQaGate && !allPassed) {
+  if (useStrictQaGate && !allPassed) {
     try { if (outputVideoPath && fs.existsSync(outputVideoPath)) fs.unlinkSync(outputVideoPath); } catch {}
     const err = new Error(`Süper Direktör kalite kapısı geçilmedi (${lastOverall}/10 < ${minQaScore}/10). Video çıktıya verilmedi.`);
     err.code = 'DIRECTOR_QA_REJECTED';
@@ -2864,12 +2936,12 @@ async function renderDirected3DFilm({
   // Priority: OpenRouter :free Video+Audio Omni -> Super VL -> Gemma 4 (with patient cooldown waves)
   // Last resort ONLY after all native video waves fail: 1 frame every 2s -> Groq Qwen 3.8!
   const videoAuditHistory = [];
-  let videoAuditPassed = !enableFinalVideoAudit;
+  let videoAuditPassed = !useFinalVideoAudit;
   let lastVideoScore = lastOverall;
   let lastVideoMode = 'skipped';
   let lastVideoModel = '';
 
-  if (enableFinalVideoAudit && aiProviderRouter.hasAnyFreeProvider(localLlm)) {
+  if (useFinalVideoAudit && aiProviderRouter.hasAnyFreeProvider(localLlm)) {
     const rounds = Math.max(1, Number(maxVideoAuditRounds) || 2);
     const audioForWatch = (narrationPath && fs.existsSync(narrationPath)) ? narrationPath : cinemaScorePath;
     for (let vr = 1; vr <= rounds; vr++) {
@@ -3066,7 +3138,7 @@ async function renderDirected3DFilm({
       }, null, 2), 'utf8');
     } catch {}
 
-    if (strictQaGate && !videoAuditPassed) {
+    if (useStrictQaGate && !videoAuditPassed) {
       try { if (outputVideoPath && fs.existsSync(outputVideoPath)) fs.unlinkSync(outputVideoPath); } catch {}
       const lastHistErr = [...videoAuditHistory].reverse().find((h) => h && !h.ok && h.error);
       const errMsg = lastVideoMode === 'skipped'

@@ -686,8 +686,12 @@ export const StylizedCharacter3D = ({
 
   // Poz açılarını hesapla (31 -> 38 evrensel sinema pozu!)
   const computePoseAngles = (pName) => {
-    let la = [walkSwing * 0.7, 0.12, -0.18];
-    let ra = [-walkSwing * 0.7, -0.12, -0.18];
+    let la = isWalking
+      ? [walkSwing * 0.7, 0.12, -0.18]
+      : [-0.28 + Math.sin(t * 2.4) * (effTalking ? 0.10 : 0.04), 0.16, -0.32];
+    let ra = isWalking
+      ? [-walkSwing * 0.7, -0.12, -0.18]
+      : [-0.28 + Math.cos(t * 2.6) * (effTalking ? 0.12 : 0.04), -0.16, -0.32];
     let bt = 0;
     let ht = 0;
     let ll = walkSwing;

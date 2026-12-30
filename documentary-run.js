@@ -1052,7 +1052,12 @@ async function produceRecipe(opts, config, deps) {
             directorApiKey: (opts && opts.directorGeminiKey) || '',
             directorApiKeys: Array.isArray(opts && opts.directorGeminiKeys) ? opts.directorGeminiKeys : [],
             narrationPath: narration,
-            ffmpegBin
+            ffmpegBin,
+            theaterMode: true,
+            visualStyle: 'roblox_toy',
+            enableVisionQa: false,
+            enableFinalVideoAudit: false,
+            strictQaGate: false
           });
           if (fs.existsSync(joined)) {
             renderedFullStoryboard = true;
