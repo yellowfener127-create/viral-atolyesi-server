@@ -389,7 +389,7 @@ function computeSingleArmOverride(armPose, side, t) {
     case 'cover_mouth':
       return [-1.52, side * -0.34, -1.52];
     case 'facepalm':
-      return [-2.12, side * -0.22, -1.48];
+      return [-2.32, side * -0.44, -0.45];
     case 'drink_sip':
       return [-1.48 + Math.sin(t * 2.5) * 0.08, side * -0.22, -1.32];
     case 'slam_down':
@@ -649,16 +649,21 @@ export const StylizedCharacter3D = ({
   const finalExtHeadTiltX = (activeBeat && activeBeat.headTiltX != null && Number.isFinite(Number(activeBeat.headTiltX))) ? Number(activeBeat.headTiltX) : (Number(extHeadTiltX) || 0);
   const effLook = (activeBeat && Array.isArray(activeBeat.lookOffset) && activeBeat.lookOffset.length >= 2) ? activeBeat.lookOffset : [lookX, lookY];
 
-  // Deterministik göz kırpma + senaryo blinkAtPct + tek göz kırpma (wink) + gülüşte göz kısılması
+  // Per-character deterministic blink phase offset so characters NEVER blink in robotic unison!
+  const blinkKey = `${spec.skinColor || ''}|${spec.topColor || ''}|${spec.outfit || ''}|${spec.hairStyle || ''}|${Math.round((Number(position[0]) || 0) * 10)}`;
+  let blinkSeed = 0;
+  for (let bi = 0; bi < blinkKey.length; bi++) {
+    blinkSeed = ((blinkSeed * 31) + blinkKey.charCodeAt(bi)) % 108;
+  }
   const isFullLaughPose = effPose === 'laugh_doubled_over' || effPose === 'point_laugh' || effPose === 'laugh_sit';
-  const blinkMod = (f % 108);
+  const blinkMod = ((f + blinkSeed) % 112);
   const scriptedBlink = (Array.isArray(blinkAtPct) && blinkAtPct.some((bp) => Math.abs(prog - Number(bp)) <= 0.038))
     || Boolean(activeBeat && activeBeat.blink && Math.abs(prog - Number(activeBeat.startPct || 0)) <= 0.06);
-  const isBlinking = blinkMod >= 104 || scriptedBlink;
+  const isBlinking = blinkMod >= 109 || scriptedBlink;
   const effWink = String((activeBeat && activeBeat.wink) || wink || 'none').toLowerCase();
   const winkWindowActive = (effWink === 'left' || effWink === 'right')
     && (!Array.isArray(winkAtPct) || winkAtPct.length < 2 || (prog >= Number(winkAtPct[0]) && prog <= Number(winkAtPct[1])));
-  const baseEyeScaleY = isBlinking ? 0.08 : (effExpression === 'shocked' ? 1.18 : (isFullLaughPose ? 0.72 : 1.0));
+  const baseEyeScaleY = isBlinking ? 0.08 : (effExpression === 'shocked' ? 1.24 : (effExpression === 'worried' ? 1.16 : (isFullLaughPose ? 0.88 : 1.0)));
   const leftEyeScaleY = (winkWindowActive && effWink === 'left') ? 0.08 : baseEyeScaleY;
   const rightEyeScaleY = (winkWindowActive && effWink === 'right') ? 0.08 : baseEyeScaleY;
   const eyeScaleY = baseEyeScaleY;
@@ -891,9 +896,9 @@ export const StylizedCharacter3D = ({
       ra = [-0.88, -0.58, -1.18];
       ht = 0.08;
     } else if (pName === 'facepalm') {
-      la = [0.06, 0.14, -0.2];
-      ra = [-2.05, 0.26, -1.62];
-      ht = 0.18;
+      la = [0.06, -0.14, -0.2];
+      ra = [-2.32, -0.44, -0.45];
+      ht = 0.14;
     } else if (pName === 'point_laugh') {
       la = [-0.72, -0.42, -1.15];
       ra = [-1.38, -0.18, -0.22];
@@ -1067,9 +1072,9 @@ export const StylizedCharacter3D = ({
     ? 0.228 * styleSpec.torsoScale[2]
     : (styleSpec.torsoType === 'capsule' ? 0.212 * styleSpec.torsoScale[2] : 0.155);
 
-  const eyeBrowRotL = effExpression === 'angry' ? -0.28 : (effExpression === 'shocked' ? 0.24 : (effExpression === 'worried' || effExpression === 'curious' ? 0.18 : (effExpression === 'happy' || isFullLaughPose ? 0.12 : 0.04)));
+  const eyeBrowRotL = effExpression === 'angry' ? -0.34 : (effExpression === 'shocked' ? 0.26 : (effExpression === 'worried' ? 0.30 : (effExpression === 'curious' ? 0.18 : (effExpression === 'happy' || isFullLaughPose ? 0.14 : 0.04))));
   const eyeBrowRotR = -eyeBrowRotL;
-  const eyeBrowYOffset = (effExpression === 'shocked' ? 0.022 : (effExpression === 'happy' || isFullLaughPose ? 0.012 : (effExpression === 'angry' ? -0.014 : 0))) + effEyebrowLift * 0.035;
+  const eyeBrowYOffset = (effExpression === 'shocked' ? 0.024 : (effExpression === 'happy' || isFullLaughPose ? 0.014 : (effExpression === 'angry' ? -0.016 : 0))) + effEyebrowLift * 0.035;
   const rawCustomAcc = spec.customAccessory;
   const accObj = (rawCustomAcc && typeof rawCustomAcc === 'object')
     ? { id: String(rawCustomAcc.id || '').trim().toLowerCase(), mountPoint: String(rawCustomAcc.mountPoint || 'chest').toLowerCase() }
@@ -1770,9 +1775,18 @@ export const StylizedCharacter3D = ({
               } else if (coverMimic === 'sly_secret') {
                 lScale = [1.14, 0.72, 1.0]; rScale = [1.14, 0.76, 1.0];
                 irisSc = 0.92; lk = [0.022, 0.0]; bLY = 0.122; bRY = 0.162; bLR = -0.14; bRR = -0.20; bThick = 0.030; bWidth = 0.115;
+              } else if (effExpression === 'shocked') {
+                lScale = [1.20, leftEyeScaleY, 1.04]; rScale = [1.20, rightEyeScaleY, 1.04];
+                irisSc = 0.80; bLY += 0.022; bRY += 0.022; bThick = 0.026;
+              } else if (effExpression === 'worried') {
+                lScale = [1.14, leftEyeScaleY, 1.02]; rScale = [1.14, rightEyeScaleY, 1.02];
+                irisSc = 0.86; bThick = 0.025;
+              } else if (effExpression === 'angry') {
+                bThick = 0.030;
               }
-              const irisZ = coverMimic ? 0.044 : 0.026;
-              const hiZ = coverMimic ? 0.072 : 0.056;
+              const hasWideEye = Boolean(coverMimic || effExpression === 'shocked' || effExpression === 'worried');
+              const irisZ = hasWideEye ? 0.044 : 0.032;
+              const hiZ = hasWideEye ? 0.072 : 0.060;
               return (
                 <>
                   <group position={[-0.105, 0.045, 0.225]} scale={lScale}>
@@ -1909,36 +1923,64 @@ export const StylizedCharacter3D = ({
                 </mesh>
               </group>
             ) : effExpression === 'shocked' ? (
-              <group position={[0, -0.148, 0.236]}>
-                <mesh>
-                  <boxGeometry args={[0.068, 0.052, 0.025]} />
-                  <meshStandardMaterial color="#581C1C" roughness={0.45} />
+              <group position={[0, -0.148, 0.238]}>
+                <mesh rotation={[Math.PI / 2, 0, 0]} scale={[0.92, 1.0, 1.15]}>
+                  <cylinderGeometry args={[0.062, 0.062, 0.038, 18]} />
+                  <meshStandardMaterial color="#450A0A" roughness={0.35} />
                 </mesh>
-                <mesh position={[0, -0.012, 0.008]}>
-                  <boxGeometry args={[0.044, 0.018, 0.018]} />
-                  <meshStandardMaterial color="#FB7185" roughness={0.55} />
+                <mesh position={[0, 0.036, 0.016]}>
+                  <boxGeometry args={[0.082, 0.022, 0.014]} />
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.22} />
+                </mesh>
+                <mesh position={[0, -0.032, 0.015]}>
+                  <sphereGeometry args={[0.032, 10, 8]} />
+                  <meshStandardMaterial color="#FB7185" roughness={0.45} />
                 </mesh>
               </group>
             ) : (effExpression === 'happy' || isFullLaughPose) ? (
-              <group position={[0, -0.140, 0.238]}>
-                <mesh scale={[isFullLaughPose ? 1.24 : 1.05, isFullLaughPose ? 0.78 : 0.56, 0.32]}>
+              <group position={[0, -0.140, 0.240]}>
+                <mesh scale={[isFullLaughPose ? 1.36 : 1.16, isFullLaughPose ? 0.92 : 0.66, 0.36]}>
                   <sphereGeometry args={[0.068, 16, 12]} />
                   <meshStandardMaterial color="#581C1C" roughness={0.38} />
                 </mesh>
-                <mesh position={[0, 0.020, 0.020]}>
-                  <boxGeometry args={[isFullLaughPose ? 0.118 : 0.098, 0.020, 0.012]} />
+                <mesh position={[0, 0.022, 0.022]}>
+                  <boxGeometry args={[isFullLaughPose ? 0.132 : 0.112, 0.022, 0.014]} />
                   <meshStandardMaterial color="#FFFFFF" roughness={0.22} />
                 </mesh>
-                {isFullLaughPose ? (
-                  <mesh position={[0, -0.022, 0.018]} scale={[1.1, 0.65, 0.55]}>
-                    <sphereGeometry args={[0.032, 10, 8]} />
-                    <meshStandardMaterial color="#FB7185" roughness={0.45} />
-                  </mesh>
-                ) : null}
+                <mesh position={[0, -0.024, 0.020]} scale={[1.18, 0.70, 0.58]}>
+                  <sphereGeometry args={[0.034, 10, 8]} />
+                  <meshStandardMaterial color="#FB7185" roughness={0.45} />
+                </mesh>
               </group>
-            ) : effExpression === 'worried' || effExpression === 'angry' ? (
-              <mesh position={[0, -0.152, 0.238]} rotation={[0, 0, effExpression === 'angry' ? -0.12 : 0.10]}>
-                <boxGeometry args={[0.095, 0.016, 0.02]} />
+            ) : effExpression === 'worried' && effPose === 'lean_forward_sit' ? (
+              <group position={[0, -0.148, 0.240]}>
+                <mesh>
+                  <boxGeometry args={[0.148, 0.056, 0.022]} />
+                  <meshStandardMaterial color="#090D16" roughness={0.4} />
+                </mesh>
+                <mesh position={[0, 0, 0.008]}>
+                  <boxGeometry args={[0.130, 0.038, 0.018]} />
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.2} />
+                </mesh>
+                <mesh position={[0, 0, 0.018]}>
+                  <boxGeometry args={[0.130, 0.007, 0.008]} />
+                  <meshStandardMaterial color="#334155" />
+                </mesh>
+              </group>
+            ) : effExpression === 'angry' ? (
+              <group position={[0, -0.150, 0.240]}>
+                <mesh scale={[1.15, 0.72, 0.34]}>
+                  <sphereGeometry args={[0.064, 14, 10]} />
+                  <meshStandardMaterial color="#450A0A" roughness={0.38} />
+                </mesh>
+                <mesh position={[0, 0.020, 0.018]}>
+                  <boxGeometry args={[0.104, 0.020, 0.014]} />
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.22} />
+                </mesh>
+              </group>
+            ) : effExpression === 'worried' ? (
+              <mesh position={[0, -0.152, 0.238]} rotation={[0, 0, 0.14]}>
+                <boxGeometry args={[0.098, 0.020, 0.02]} />
                 <meshStandardMaterial color="#7C2D12" roughness={0.5} />
               </mesh>
             ) : (

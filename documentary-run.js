@@ -1785,10 +1785,19 @@ async function produceRecipe(opts, config, deps) {
     try {
       const coverNicheId = String((opts && (opts.nicheId || opts.niche)) || (builtStoryboard && builtStoryboard.niche_id) || selected || '').trim().toLowerCase();
       const coverHostAccount = String((opts && (opts.targetAccount || opts.target_account)) || selected || 'EPOCH').trim().toUpperCase();
-      const world3dPlanPath = path.join(dir, 'world_3d', 'world3d_plan.json');
+      const candidatePlanPaths = [
+        path.join(dir, 'directed_3d', 'directed_3d', 'blueprint.json'),
+        path.join(dir, 'directed_3d', 'blueprint.json'),
+        path.join(dir, 'world_3d', 'world3d_plan.json')
+      ];
       let world3dPlan = null;
-      if (fs.existsSync(world3dPlanPath)) {
-        try { world3dPlan = JSON.parse(fs.readFileSync(world3dPlanPath, 'utf8')); } catch {}
+      for (const pp of candidatePlanPaths) {
+        if (fs.existsSync(pp)) {
+          try {
+            world3dPlan = JSON.parse(fs.readFileSync(pp, 'utf8'));
+            if (world3dPlan && (world3dPlan.cast || world3dPlan.castMap)) break;
+          } catch {}
+        }
       }
       const jobCoverPath = path.join(dir, 'profile_cover.jpg');
       const jobCoverMeta = path.join(dir, 'profile_cover.json');

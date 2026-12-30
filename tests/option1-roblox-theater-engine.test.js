@@ -27,8 +27,8 @@ test('Option 1 JSX files (StylizedCharacter3D & DirectedFilm3D) compile cleanly 
   }
 });
 
-test('world3d-theater-presets locks 22 presets, upgrades Nasreddin Hoca, canonicalizes synonyms & eliminates stand pose', () => {
-  assert.equal(theaterPresets.VALID_THEATER_PRESET_IDS.length, 22);
+test('world3d-theater-presets locks 24 presets, upgrades Nasreddin Hoca, canonicalizes synonyms & eliminates stand pose', () => {
+  assert.equal(theaterPresets.VALID_THEATER_PRESET_IDS.length, 24);
 
   // Synonym unification across scenes
   for (const syn of ['large_kazan_glb', 'big_copper_cauldron', 'large_kazan', 'kazan', 'big_copper_kazan']) {

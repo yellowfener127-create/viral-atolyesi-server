@@ -329,7 +329,14 @@ function fitWholeWordsHeadline(rawWords, lang, maxChars = 24, suffix = '?!') {
 
 function extractVisualsFromWorld3DPlan(plan, combinedText) {
   if (!plan || typeof plan !== 'object') return null;
-  const castMap = plan.castMap && typeof plan.castMap === 'object' ? plan.castMap : {};
+  const rawCast = (plan.castMap && typeof plan.castMap === 'object')
+    ? plan.castMap
+    : ((plan.cast && typeof plan.cast === 'object') ? plan.cast : {});
+  const isOffscreenRole = (k, v) => /(captain|kaptan|pilot|announcer|anons|narrator)/i.test(`${k || ''} ${(v && v.role) || ''}`);
+  const castMap = {};
+  for (const [k, v] of Object.entries(rawCast)) {
+    if (v && typeof v === 'object' && !isOffscreenRole(k, v)) castMap[k] = v;
+  }
   const scenes = Array.isArray(plan.scenes) ? plan.scenes : [];
   const hostAccount = String(plan.hostAccount || '').trim().toUpperCase() || '';
   const explicitHostChar = castMap.host || castMap.HERO || castMap.hero || null;
@@ -387,11 +394,13 @@ function extractVisualsFromWorld3DPlan(plan, combinedText) {
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
     if (!sc || typeof sc !== 'object') continue;
-    if (!worldId && sc.worldId && sc.worldId !== 'office_boardroom_3d') {
-      worldId = String(sc.worldId).trim();
+    const scWorld = sc.worldId || sc.setting || '';
+    if (!worldId && scWorld && scWorld !== 'office_boardroom_3d') {
+      worldId = String(scWorld).trim();
       if (sc.customEnv && typeof sc.customEnv === 'object') customEnv = sc.customEnv;
     }
-    if (!skyMood && sc.skyMood) skyMood = String(sc.skyMood).trim();
+    const scMood = sc.skyMood || sc.mood || '';
+    if (!skyMood && scMood) skyMood = String(scMood).trim();
     if (!phoneSpec && sc.phoneOverlay && sc.phoneOverlay.title) {
       phoneSpec = sc.phoneOverlay;
     }
@@ -508,18 +517,44 @@ function buildFallbackPhoneSpec(topic, lang) {
   };
 }
 
-function buildDynamicHeadlineFromTopic(topic, lang) {
+function buildDynamicHeadlineFromTopic(topic, lang, scenes = []) {
   const isTr = lang === 'tr';
   const stops = isTr ? TR_STOP_WORDS : EN_STOP_WORDS;
-  const cleaned = String(topic || '')
+  const crisisRe = /(durdu|düştü|kırıldı|çıktı|sakladı|kazandı|kaçtı|patladı|şok|sır|yasak|öldü|doğurdu|panik|tehlike|kaza|arız|rötar|stopped|fell|broke|secret|won|exploded|shock|panic|died|banned|crash|trapped)/i;
+  const cleanTokens = (raw) => String(raw || '')
     .replace(/[#@]\S+/g, ' ')
     .replace(/\b(did you know|what if you|think about|behold the|you step out|you stand at|one quiet evening)\b/gi, ' ')
     .replace(/[?!.,:;"'()[\]{}—–\-_/]+/g, ' ')
-    .trim();
-  const tokens = cleaned
+    .trim()
     .split(/\s+/)
-    .filter((w) => w.length >= 3)
+    .filter((w) => w.length >= 2)
     .filter((w) => !stops.has(isTr ? w.toLocaleLowerCase('tr-TR') : w.toLowerCase()));
+
+  // Score words across ALL scenes (boosting climax scenes, numbers, and crisis/twist verbs!)
+  const arr = Array.isArray(scenes) ? scenes : [];
+  if (arr.length >= 2) {
+    let bestLine = '';
+    let bestScore = -1;
+    for (let i = 1; i < Math.max(2, arr.length - 1); i++) {
+      const sTxt = String((arr[i] && (arr[i].narration || arr[i].narration_excerpt || arr[i].text)) || '');
+      const toks = cleanTokens(sTxt);
+      if (!toks.length) continue;
+      let sc = 0;
+      if (/\d/.test(sTxt)) sc += 3;
+      if (crisisRe.test(sTxt)) sc += 5;
+      if (/[?!]/.test(sTxt)) sc += 2;
+      if (sc > bestScore) {
+        bestScore = sc;
+        // Prefer the crisis/number tokens inside that climax sentence
+        const hitIdx = toks.findIndex((t) => crisisRe.test(t) || /^\d+$/.test(t));
+        const sliceStart = hitIdx > 0 ? Math.max(0, hitIdx - 1) : 0;
+        bestLine = fitWholeWordsHeadline(toks.slice(sliceStart, sliceStart + 3), lang, 24, '?!');
+      }
+    }
+    if (bestScore >= 5 && bestLine) return bestLine;
+  }
+
+  const tokens = cleanTokens(topic).filter((w) => w.length >= 3);
   return fitWholeWordsHeadline(tokens.slice(0, 3), lang, 24, '?!');
 }
 
@@ -560,8 +595,35 @@ function buildLocalCoverConcept(opts) {
   const isBillionaire = /(milyarder|billionaire|servet|fortune|ten[- ]figure|ultra[- ]?rich|zengin\s+olduğu|secretly\s+rich)/i.test(low);
   const isDad = /(?:^|[^a-zçğıöşü])(baba|babası|baban|babanın|dad|father)(?:$|[^a-zçğıöşü])/i.test(low);
 
+  // 0) Airplane / engine crisis (e.g., Temel & Dursun 3 engines stopped!)
+  if (/(uçak|ucak|kabin|pilot|airplane|flight)/i.test(low) && /(motor\w*.*dur|engine\w*.*stop|arız|rötar|havada asılı|panik)/i.test(low)) {
+    headline = isTr ? '3 MOTOR DURDU?!' : '3 ENGINES STOPPED?!';
+    kicker = isTr ? 'UÇAKTA PANİK!' : 'CABIN PANIC!';
+    featuredProp = 'private_jet_3d';
+    secondaryProp = 'red_alarm_siren_3d';
+    worldId = 'airplane_cabin_3d';
+    skyMood = 'dramatic_storm';
+    heroPose = 'shock';
+    preferredMimic = preferredMimic || 'panicked_sweat';
+  }
+  // 0b) Cauldron / Nasreddin Hoca
+  else if (/kazan/i.test(low) && /(doğur|tencere|öldü|gave birth|died)/i.test(low)) {
+    headline = isTr ? 'KAZAN DOĞURDU?!' : 'POT GAVE BIRTH?!';
+    kicker = isTr ? 'HOCA ŞAŞIRTTI!' : 'GENIUS TRICK!';
+    featuredProp = 'gift_box_3d';
+    secondaryProp = 'lightbulb_glow';
+    preferredMimic = preferredMimic || 'jaw_drop_shock';
+  }
+  // 0c) Lake yogurt myth / Hodja
+  else if (/göl/i.test(low) && /(maya|yoğurt|yogurt)/i.test(low)) {
+    headline = isTr ? 'GÖLE MAYA TUTAR MI?!' : 'YOGURT IN A LAKE?!';
+    kicker = isTr ? 'YA TUTARSA?!' : 'WHAT IF IT WORKS?!';
+    featuredProp = 'lightbulb_glow';
+    secondaryProp = 'magnifying_glass_3d';
+    preferredMimic = preferredMimic || 'sly_secret';
+  }
   // 1) Billionaire dad / hidden family wealth
-  if (isBillionaire && isDad) {
+  else if (isBillionaire && isDad) {
     headline = isTr ? '20 YIL SAKLADI?!' : 'HID IT 20 YEARS?!';
     kicker = isTr ? 'GİZLİ MİLYARDER' : 'SECRET BILLIONAIRE';
     featuredProp = 'black_briefcase_3d';
@@ -781,7 +843,7 @@ function buildLocalCoverConcept(opts) {
   }
   // 22) Universal whole-word scenario fallback
   else {
-    headline = buildDynamicHeadlineFromTopic(topic, lang);
+    headline = buildDynamicHeadlineFromTopic(topic, lang, scenes);
     kicker = isTr ? 'BUNU BİLİYOR MUYDUN?' : 'WAIT WHAT?!';
     if (isBillionaire || /milyon|million|para|money|rich|zengin|gold|altın/i.test(low)) {
       featuredProp = 'cash_stack_3d';

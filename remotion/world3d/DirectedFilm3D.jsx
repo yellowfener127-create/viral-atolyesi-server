@@ -355,6 +355,82 @@ const HybridInsertCutawayOverlay = ({ cutaway, localTime = 0, localPct = 0 }) =>
         </svg>
       );
     }
+    if (cutaway.type === 'clock_time_jump') {
+      const ang = (localTime * 210) % 360;
+      const minAng = (localTime * 720) % 360;
+      return (
+        <svg viewBox="0 0 360 220" style={{ width: '100%', height: '100%', display: 'block' }}>
+          <defs>
+            <linearGradient id="clkBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#1E3A8A" />
+              <stop offset="100%" stopColor="#312E81" />
+            </linearGradient>
+          </defs>
+          <rect width="360" height="220" rx="22" fill="url(#clkBg)" />
+          <circle cx="180" cy="110" r="82" fill="#0F172A" stroke="#FACC15" strokeWidth="10" />
+          <circle cx="180" cy="110" r="68" fill="#F8FAFC" />
+          {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((d) => (
+            <line key={d} x1="180" y1="48" x2="180" y2={d % 90 === 0 ? '60' : '55'} stroke="#0F172A" strokeWidth={d % 90 === 0 ? '5' : '3'} transform={`rotate(${d} 180 110)`} strokeLinecap="round" />
+          ))}
+          <line x1="180" y1="110" x2="180" y2="70" stroke="#0F172A" strokeWidth="8" strokeLinecap="round" transform={`rotate(${ang} 180 110)`} />
+          <line x1="180" y1="110" x2="180" y2="54" stroke="#DC2626" strokeWidth="5" strokeLinecap="round" transform={`rotate(${minAng} 180 110)`} />
+          <circle cx="180" cy="110" r="8" fill="#0F172A" />
+        </svg>
+      );
+    }
+    if (cutaway.type === 'phone_incoming_alert') {
+      const buzz = Math.sin(localTime * 42) * 5;
+      return (
+        <svg viewBox="0 0 360 220" style={{ width: '100%', height: '100%', display: 'block' }}>
+          <rect width="360" height="220" rx="22" fill="#0F172A" />
+          <circle cx="180" cy="110" r={72 + pulse * 26} fill="#38BDF8" opacity={0.14 + pulse * 0.14} />
+          <g transform={`translate(${180 + buzz} 110) rotate(${Math.sin(localTime * 34) * 4})`}>
+            <rect x="-56" y="-88" width="112" height="176" rx="18" fill="#1E293B" stroke="#94A3B8" strokeWidth="5" />
+            <rect x="-46" y="-70" width="92" height="136" rx="10" fill="#0284C7" />
+            <rect x="-38" y="-32" width="76" height="58" rx="10" fill="#FFFFFF" />
+            <circle cx="-18" cy="-12" r="9" fill="#10B981" />
+            <rect x="-4" y="-17" width="34" height="8" rx="4" fill="#0F172A" />
+            <rect x="-30" y="6" width="60" height="8" rx="4" fill="#64748B" />
+            <circle cx="48" cy="-76" r={12 + pulse * 3} fill="#EF4444" stroke="#FFFFFF" strokeWidth="2.5" />
+          </g>
+        </svg>
+      );
+    }
+    if (cutaway.type === 'money_treasure_reveal') {
+      const rise = Math.sin(localTime * 4) * 6;
+      return (
+        <svg viewBox="0 0 360 220" style={{ width: '100%', height: '100%', display: 'block' }}>
+          <rect width="360" height="220" rx="22" fill="#064E3B" />
+          <circle cx="180" cy="112" r={88 + pulse * 18} fill="#FACC15" opacity={0.22 + pulse * 0.18} />
+          <g transform={`translate(180 ${118 + rise})`}>
+            <rect x="-92" y="-14" width="184" height="72" rx="14" fill="#92400E" stroke="#FDE68A" strokeWidth="5" />
+            <rect x="-86" y="-44" width="172" height="36" rx="12" fill="#78350F" stroke="#FDE68A" strokeWidth="5" />
+            <rect x="-66" y="-22" width="52" height="24" rx="4" fill="#10B981" stroke="#064E3B" strokeWidth="3" />
+            <rect x="-8" y="-30" width="54" height="28" rx="4" fill="#22C55E" stroke="#064E3B" strokeWidth="3" />
+            <rect x="24" y="-16" width="50" height="24" rx="4" fill="#34D399" stroke="#064E3B" strokeWidth="3" />
+            <circle cx="-102" cy="-52" r="7" fill="#FEF08A" />
+            <circle cx="104" cy="-46" r="8" fill="#FEF08A" />
+            <circle cx="0" cy="-64" r="6" fill="#FFFFFF" />
+          </g>
+        </svg>
+      );
+    }
+    if (cutaway.type === 'shatter_spill_impact') {
+      const burst = 1 + pulse * 0.14;
+      return (
+        <svg viewBox="0 0 360 220" style={{ width: '100%', height: '100%', display: 'block' }}>
+          <rect width="360" height="220" rx="22" fill="#7F1D1D" />
+          <ellipse cx="180" cy="166" rx="112" ry="26" fill="#93C5FD" opacity="0.72" />
+          <g transform={`translate(180 120) scale(${burst})`}>
+            <polygon points="0,-74 16,-22 72,-28 28,8 62,56 4,28 -44,64 -26,12 -74,-20 -18,-22" fill="#FACC15" opacity="0.9" />
+            <polygon points="-14,-8 22,-24 38,24 -4,34" fill="#F8FAFC" stroke="#475569" strokeWidth="3" />
+            <polygon points="-46,16 -22,-6 -10,22" fill="#E2E8F0" stroke="#475569" strokeWidth="3" />
+            <circle cx="52" cy="-38" r="7" fill="#E0F2FE" />
+            <circle cx="-54" cy="-34" r="6" fill="#E0F2FE" />
+          </g>
+        </svg>
+      );
+    }
     // lake_yogurt_pour
     return (
       <svg viewBox="0 0 360 220" style={{ width: '100%', height: '100%', display: 'block' }}>
@@ -391,7 +467,11 @@ const HybridInsertCutawayOverlay = ({ cutaway, localTime = 0, localPct = 0 }) =>
       </div>
       {label ? (
         <div style={{
-          background: cutaway.type === 'engine_stop' ? '#DC2626' : (cutaway.type === 'speaker_alarm' ? '#D97706' : '#0EA5E9'),
+          background: cutaway.type === 'engine_stop' || cutaway.type === 'shatter_spill_impact'
+            ? '#DC2626'
+            : (cutaway.type === 'speaker_alarm' || cutaway.type === 'clock_time_jump'
+              ? '#D97706'
+              : (cutaway.type === 'money_treasure_reveal' ? '#059669' : '#0EA5E9')),
           color: '#FFFFFF',
           fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
           fontSize: 28,
@@ -607,13 +687,13 @@ const KaraokeCaptions = ({ shot, localTime, lang = 'en' }) => {
   return (
     <div style={{
       position: 'absolute',
-      left: 64,
-      right: 64,
-      bottom: 200,
+      left: 56,
+      right: 56,
+      bottom: 196,
       display: 'flex',
       flexWrap: 'wrap',
       justifyContent: 'center',
-      gap: '12px 24px',
+      gap: '14px 36px',
       pointerEvents: 'none',
       zIndex: 20
     }}>
@@ -622,12 +702,14 @@ const KaraokeCaptions = ({ shot, localTime, lang = 'en' }) => {
         return (
           <span key={i} style={{
             display: 'inline-block',
+            padding: '0 6px',
             fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
-            fontSize: 64,
+            fontSize: 58,
             fontWeight: 900,
-            lineHeight: 1.08,
+            lineHeight: 1.12,
+            letterSpacing: 1.2,
             color: cur ? '#FACC15' : '#FFFFFF',
-            transform: cur ? 'scale(1.08)' : 'scale(1)',
+            transform: cur ? 'scale(1.07)' : 'scale(1)',
             textShadow: '0 6px 24px rgba(0,0,0,0.88), 0 0 4px rgba(0,0,0,0.95)',
             WebkitTextStroke: '3px rgba(10,12,18,0.88)'
           }}>
@@ -787,6 +869,13 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
   const bgParallaxY = Math.max(-18, Math.min(18, (effCamState.pos[1] - 1.62) * 14));
   const emergencyPulse = scene.cabinEmergencyRed ? (0.08 + Math.max(0, Math.sin(localTime * 8.4)) * 0.18) : 0;
 
+  const moodTintBg = (() => {
+    const mLow = String(scene.mood || '').toLowerCase();
+    if (/sunset|golden|dusk|dawn|amber/.test(mLow)) return 'linear-gradient(180deg, rgba(251,146,60,0.20) 0%, rgba(253,186,116,0.06) 100%)';
+    if (/tense|panic|warning|danger|dramatic|storm/.test(mLow) || scene.cabinEmergencyRed) return 'linear-gradient(180deg, rgba(15,23,42,0.26) 0%, rgba(30,41,59,0.08) 100%)';
+    return '';
+  })();
+
   return (
     <AbsoluteFill style={{ backgroundColor: bgHex, overflow: 'hidden' }}>
       {hasHybridBackdrop ? (
@@ -805,6 +894,15 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
             zIndex: 0
           }}
         />
+      ) : null}
+      {hasHybridBackdrop && moodTintBg ? (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          background: moodTintBg,
+          pointerEvents: 'none',
+          zIndex: 1
+        }} />
       ) : null}
       <ThreeCanvas
         width={width}
@@ -982,7 +1080,17 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
               shotDur={shotDur}
             />
 
-            {sceneProps.slice(0, 14).map((prop, idx) => {
+            {sceneProps
+              .filter((prop) => {
+                if (!prop) return false;
+                if (hasHybridBackdrop && prop.surface === 'wall') {
+                  const isMacroWall = Boolean(isMacroHandCut && macroTargetProp && prop === macroTargetProp);
+                  if (!isMacroWall) return false;
+                }
+                return true;
+              })
+              .slice(0, 14)
+              .map((prop, idx) => {
               const isMacroProp = Boolean(macroTargetProp && prop === macroTargetProp);
               let propIntProg = 0;
               if (isMacroProp) {

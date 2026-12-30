@@ -1151,7 +1151,13 @@ function tidyAndSolveBlueprint(rawBlueprint, opts = {}) {
   bp.lang = String(opts.lang || bp.lang || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
   bp.era = String(bp.era || (isHistorical ? 'historical_folk' : 'modern_everyday'));
   bp.visualStyle = String(opts.visualStyle || bp.visualStyle || resolveNicheVisualStyle(opts.nicheId, opts.hostAccount));
-  bp.musicMood = String(bp.musicMood || (isHistorical ? 'comedy_playful' : 'mystery_history'));
+  bp.musicMood = inferSmartMusicMood({
+    explicitMood: bp.musicMood,
+    isHistorical,
+    nicheId: opts.nicheId,
+    hostAccount: opts.hostAccount,
+    allText
+  });
   bp.customBlueprints = bp.customBlueprints && typeof bp.customBlueprints === 'object' ? bp.customBlueprints : {};
   const installedGlbs = glbRegistry.listGlbAssets();
   const glbById = new Map(installedGlbs.map((g) => [String(g.id || '').toLowerCase(), g]));
@@ -1537,6 +1543,86 @@ function syncSeatsUnderSeatedActors(bp = {}) {
   return bp;
 }
 
+function inferSmartMusicMood({ explicitMood = '', isHistorical = false, nicheId = '', hostAccount = '', allText = '' } = {}) {
+  const nicheLow = String(nicheId || '').toLowerCase();
+  const hostLow = String(hostAccount || '').toLowerCase();
+  const textLow = String(allText || '').toLowerCase();
+  if (
+    nicheLow === 'jokes'
+    || hostLow === 'fikra'
+    || (isHistorical && /(hoca|hodja|nasreddin|kazan|maya|eşek)/i.test(textLow))
+    || /(fıkra|fikra|temel|dursun|kahkaha|gülmekten|komik|espri|şaka|mizah|joke|funny|hilarious|laugh)/i.test(textLow)
+  ) {
+    return 'comedy_playful';
+  }
+  const exp = String(explicitMood || '').trim();
+  if (exp && exp !== 'mystery_history') return exp;
+  if (/(milyarder|servet|5\s*milyon|billionaire|fortune|hazine|treasure)/i.test(textLow)) return 'epic_reveal';
+  if (/(psikoloji|psychology|manipül|tuzağ|yalan|brain trick|illüzyon)/i.test(textLow)) return 'tension_psychology';
+  if (/(terapi|therapy|iyileş|kalp|üzüntü|sevgi|anne|baba.*sarıl)/i.test(textLow)) return 'warm_therapy';
+  if (/(uzay|galaxy|alien|uzaylı|planet|yıldız|what if|ya öyle olsaydı)/i.test(textLow)) return 'cosmic_wonder';
+  return exp || 'mystery_history';
+}
+
+function inferIndirectSpeechDialogueWindow(scene, sceneText = '', shotWords = [], cast = {}) {
+  if (!scene || !Array.isArray(scene.actors) || !scene.actors.length) return scene;
+  const text = String(sceneText || '').trim();
+  const low = text.toLowerCase();
+
+  const hasAnnounce = /(hoparlör|kaptan\s+(?:anons|ses|duyur)|pilot\s+(?:anons|duyur)|anons\s+(?:eder|gelir|yapar)|duyurur)/i.test(low);
+  const hasPassengerReply = /(\bder\b|\bder,|demiş|cevap ver|diye sor|bağır)/i.test(low);
+  if (hasAnnounce && !hasPassengerReply) {
+    for (const act of scene.actors) {
+      act.talking = false;
+      act.dialogueWindow = null;
+    }
+    return scene;
+  }
+
+  // Match indirect speech attribution in Turkish & English: "Temel ... der", "Dursun ... bağırır", "Hoca ... cevap verir"
+  const speakVerbRe = /(\bder\b|\bder,|demiş|cevap ver|diye sor|bağır|haykır|fısılda|said|says|replied|shouted|asked|whispered)/i;
+  if (!speakVerbRe.test(low)) return scene;
+
+  let speaker = null;
+  let bestPos = 99999;
+  for (const act of scene.actors) {
+    if (!act || !act.castId) continue;
+    const cidLow = String(act.castId).toLowerCase();
+    const roleLow = String((cast[act.castId] && cast[act.castId].role) || '').toLowerCase();
+    const tokens = [cidLow, ...cidLow.split('_'), ...roleLow.split(/\s+/)].filter((t) => t && t.length >= 3 && !/^(hero|passenger|villager|yolcu|koylu|köylü)$/.test(t));
+    for (const tok of tokens) {
+      const idx = low.indexOf(tok);
+      if (idx >= 0 && idx < bestPos) {
+        bestPos = idx;
+        speaker = act;
+      }
+    }
+  }
+  if (!speaker) {
+    if (/^seated_deadpan_punchline$/i.test(String(scene.theaterPreset || ''))) speaker = scene.actors[0];
+    else return scene;
+  }
+
+  const words = Array.isArray(shotWords) ? shotWords : [];
+  let win = [0.25, 2.8];
+  if (words.length >= 2) {
+    const startIdx = Math.min(words.length - 1, Math.max(0, Math.floor(words.length * 0.12)));
+    const t0 = Number(words[startIdx].start) || 0;
+    const t1 = Number(words[words.length - 1].end) || (t0 + 2.2);
+    win = [Number(t0.toFixed(2)), Number(Math.max(t0 + 0.6, t1).toFixed(2))];
+  }
+  for (const act of scene.actors) {
+    if (act === speaker) {
+      act.talking = true;
+      act.dialogueWindow = win;
+    } else {
+      act.talking = false;
+      act.dialogueWindow = null;
+    }
+  }
+  return scene;
+}
+
   if (opts.theaterMode === true) {
     theaterPresets.applyTheaterBlockingToBlueprint(bp, {
       timedScenes,
@@ -1544,6 +1630,11 @@ function syncSeatsUnderSeatedActors(bp = {}) {
       visualStyle: opts.visualStyle || 'roblox_toy'
     });
     syncSeatsUnderSeatedActors(bp);
+    for (let si = 0; si < bp.scenes.length; si++) {
+      const shWords = (timedScenes[si] && Array.isArray(timedScenes[si].words)) ? timedScenes[si].words : [];
+      const sText = String((timedScenes[si] && (timedScenes[si].text || timedScenes[si].narration)) || bp.scenes[si].narration || '');
+      inferIndirectSpeechDialogueWindow(bp.scenes[si], sText, shWords, bp.cast);
+    }
   }
 
   return bp;

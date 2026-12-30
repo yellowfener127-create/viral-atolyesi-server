@@ -24,9 +24,26 @@ const MEMORY_CACHE = new Map();
 
 const HF_SPACES = Object.freeze([
   { id: 'hf_flux_schnell', base: 'https://black-forest-labs-flux-1-schnell.hf.space', steps: 4 },
-  { id: 'hf_z_image_turbo', base: 'https://tongyi-mai-z-image-turbo.hf.space', steps: 4 },
-  { id: 'hf_flux_merged', base: 'https://multimodalart-flux-1-merged.hf.space', steps: 4 }
+  { id: 'hf_z_image_turbo', base: 'https://tongyi-mai-z-image-turbo.hf.space', steps: 4 }
 ]);
+
+const ENCLOSED_INTERIOR_FAMILIES = new Set(['airplane_cabin_3d', 'indoor_room']);
+
+function normalizeTimeOfDayBucket(weather = 'sunny', mood = 'bright_day', settingId = '') {
+  const family = normalizeSettingFamily(settingId);
+  const w = String(weather || '').trim().toLowerCase();
+  const m = String(mood || '').trim().toLowerCase();
+  const combined = `${w} ${m}`;
+  const isNight = /night|lantern|midnight|cosmos|starlight|dark_night/.test(combined);
+  if (ENCLOSED_INTERIOR_FAMILIES.has(family)) {
+    // Enclosed rooms share 1 consistent room backdrop across calm/bright_day/tense/warning scenes!
+    return isNight ? 'night' : 'day';
+  }
+  if (isNight) return 'night';
+  if (/sunset|golden|dusk|dawn|amber/.test(combined)) return 'sunset';
+  if (/storm|rain|snow|thunder|overcast/.test(combined)) return 'storm';
+  return 'day';
+}
 
 const SETTING_PROMPT_MAP = Object.freeze({
   airplane_cabin_3d: 'bright stylized 3D Roblox-toy animated movie interior background of a commercial airplane passenger cabin, empty wide perspective aisle with cobalt blue carpet, white curved fuselage walls, overhead luggage bins, glowing oval windows showing fluffy clouds and bright blue sky, warm soft LED ceiling strip lights, clean center floor stage for characters, ZERO people, ZERO passengers, ZERO text, ZERO watermarks, 9:16 vertical composition',
@@ -75,10 +92,9 @@ function buildBackdropPrompt({ settingId = 'village_path_exterior_3d', weather =
 
 function makeCacheKey({ settingId, weather, mood }) {
   const family = normalizeSettingFamily(settingId);
-  const w = String(weather || 'sunny').trim().toLowerCase();
-  const m = String(mood || 'bright_day').trim().toLowerCase();
-  const hash = crypto.createHash('sha1').update(`${family}|${w}|${m}`).digest('hex').slice(0, 12);
-  return `${family}_${w}_${m}_${hash}`.replace(/[^a-z0-9_-]/g, '_');
+  const timeBucket = normalizeTimeOfDayBucket(weather, mood, family);
+  const hash = crypto.createHash('sha1').update(`${family}|${timeBucket}`).digest('hex').slice(0, 12);
+  return `${family}_${timeBucket}_${hash}`.replace(/[^a-z0-9_-]/g, '_');
 }
 
 function resetBackdropCache() {
@@ -239,15 +255,18 @@ function buildAirplaneCabinSvg(pal) {
     <!-- Windows showing clouds & wing -->
     ${winNodes}
 
-    <!-- Cabin Floor Carpet & Glowing Aisle Strips -->
+    <!-- Cabin Floor Carpet & Glowing Aisle Strips + Soft Depth Vignette -->
     <polygon points="0,1245 415,1180 665,1180 1080,1245 1080,1920 0,1920" fill="url(#carpetG)"/>
     <polygon points="365,1180 715,1180 940,1920 140,1920" fill="#2563EB" opacity="0.52"/>
+    <ellipse cx="540" cy="1285" rx="440" ry="62" fill="#0F172A" opacity="0.28"/>
+    <ellipse cx="540" cy="1510" rx="520" ry="90" fill="#020617" opacity="0.22"/>
     <path d="M405,1180 L215,1920" stroke="#F8FAFC" stroke-width="6" stroke-dasharray="28 36" opacity="0.72"/>
     <path d="M675,1180 L865,1920" stroke="#F8FAFC" stroke-width="6" stroke-dasharray="28 36" opacity="0.72"/>
     <path d="M428,1180 L265,1920" stroke="#38BDF8" stroke-width="3" opacity="0.5"/>
     <path d="M652,1180 L815,1920" stroke="#38BDF8" stroke-width="3" opacity="0.5"/>
-    <!-- Subtle vignette for crisp foreground 3D readability -->
-    <rect width="1080" height="1920" fill="url(#glowLed)" opacity="0.22"/>
+    <!-- Subtle atmospheric warmth & upper rim light -->
+    <rect width="1080" height="1920" fill="url(#glowLed)" opacity="0.26"/>
+    <rect x="0" y="1680" width="1080" height="240" fill="#020617" opacity="0.22"/>
   </svg>`;
 }
 
@@ -524,7 +543,7 @@ function postProcessImageToDataUri(rawBuf, { ffmpegBin = 'ffmpeg', cropBottomPx 
   return null;
 }
 
-async function tryHfSpace(space, prompt, fetchFn, timeoutMs = 24000) {
+async function tryHfSpace(space, prompt, fetchFn, timeoutMs = 8000) {
   const seed = Math.floor(Math.random() * 1_000_000_000);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -535,41 +554,22 @@ async function tryHfSpace(space, prompt, fetchFn, timeoutMs = 24000) {
       body: JSON.stringify({ data: [prompt, seed, false, 768, 1344, space.steps] }),
       signal: ctrl.signal
     });
-    if (!startRes.ok) return null;
+    if (!startRes.ok) return { raw: null, quotaHit: startRes.status === 429 || startRes.status === 503 };
     const startJson = await startRes.json();
     const eventId = startJson && startJson.event_id;
-    if (!eventId) return null;
+    if (!eventId) return { raw: null, quotaHit: false };
     const sseRes = await fetchFn(`${space.base}/gradio_api/call/infer/${eventId}`, { signal: ctrl.signal });
-    if (!sseRes.ok) return null;
+    if (!sseRes.ok) return { raw: null, quotaHit: sseRes.status === 429 || sseRes.status === 503 };
     const sseText = await sseRes.text();
-    if (/event:\s*error/i.test(sseText)) return null;
+    if (/event:\s*error|quota|exceeded|zerogpu/i.test(sseText)) return { raw: null, quotaHit: true };
     const urlMatch = sseText.match(/"url"\s*:\s*"([^"]+)"/);
-    if (!urlMatch || !urlMatch[1]) return null;
+    if (!urlMatch || !urlMatch[1]) return { raw: null, quotaHit: false };
     const imgRes = await fetchFn(urlMatch[1], { signal: ctrl.signal });
-    if (!imgRes.ok) return null;
+    if (!imgRes.ok) return { raw: null, quotaHit: false };
     const arr = await imgRes.arrayBuffer();
-    return Buffer.from(arr);
+    return { raw: Buffer.from(arr), quotaHit: false };
   } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function tryPollinationsSana(prompt, fetchFn, timeoutMs = 28000) {
-  const seed = Math.floor(Math.random() * 1_000_000);
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=1344&nologo=true&seed=${seed}`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetchFn(url, { signal: ctrl.signal });
-    if (!res.ok) return null;
-    const ctype = String((res.headers && res.headers.get && res.headers.get('content-type')) || '');
-    if (ctype && !/image/i.test(ctype)) return null;
-    const arr = await res.arrayBuffer();
-    return Buffer.from(arr);
-  } catch {
-    return null;
+    return { raw: null, quotaHit: false };
   } finally {
     clearTimeout(timer);
   }
@@ -584,10 +584,14 @@ async function generateSettingBackdropDataUri(opts = {}) {
     skipNetwork = false,
     ffmpegBin = 'ffmpeg',
     fetchImpl = null,
-    cacheDir = BACKDROP_CACHE_DIR
+    cacheDir = BACKDROP_CACHE_DIR,
+    hfTimeoutMs = 8000,
+    hfQuotaState = null
   } = opts;
 
-  const key = makeCacheKey({ settingId, weather, mood });
+  const family = normalizeSettingFamily(settingId);
+  const timeBucket = normalizeTimeOfDayBucket(weather, mood, family);
+  const key = makeCacheKey({ settingId: family, weather: timeBucket, mood: timeBucket });
   if (MEMORY_CACHE.has(key)) {
     return { ...MEMORY_CACHE.get(key), cacheHit: true };
   }
@@ -598,7 +602,8 @@ async function generateSettingBackdropDataUri(opts = {}) {
       const entry = {
         dataUri: `data:image/jpeg;base64,${fs.readFileSync(diskPath).toString('base64')}`,
         provider: 'disk_cache',
-        settingFamily: normalizeSettingFamily(settingId),
+        settingFamily: family,
+        timeBucket,
         cacheKey: key
       };
       MEMORY_CACHE.set(key, entry);
@@ -606,41 +611,36 @@ async function generateSettingBackdropDataUri(opts = {}) {
     }
   } catch {}
 
-  if (!skipNetwork) {
+  if (!skipNetwork && !(hfQuotaState && hfQuotaState.exhausted)) {
     const fetchFn = fetchImpl || globalThis.fetch;
     if (typeof fetchFn === 'function') {
-      const prompt = buildBackdropPrompt({ settingId, weather, mood, topic });
+      const prompt = buildBackdropPrompt({ settingId: family, weather: timeBucket, mood: timeBucket, topic });
       for (const space of HF_SPACES) {
-        const raw = await tryHfSpace(space, prompt, fetchFn);
-        const processed = postProcessImageToDataUri(raw, { ffmpegBin, cropBottomPx: 0 });
+        const res = await tryHfSpace(space, prompt, fetchFn, hfTimeoutMs);
+        if (res && res.quotaHit) {
+          if (hfQuotaState) hfQuotaState.exhausted = true;
+          break;
+        }
+        const processed = postProcessImageToDataUri(res && res.raw, { ffmpegBin, cropBottomPx: 0 });
         if (processed) {
           try {
             fs.mkdirSync(cacheDir, { recursive: true });
             fs.writeFileSync(diskPath, Buffer.from(processed.split(',')[1], 'base64'));
           } catch {}
-          const entry = { dataUri: processed, provider: space.id, settingFamily: normalizeSettingFamily(settingId), cacheKey: key };
+          const entry = { dataUri: processed, provider: space.id, settingFamily: family, timeBucket, cacheKey: key };
           MEMORY_CACHE.set(key, entry);
           return { ...entry, cacheHit: false };
         }
       }
-      const sanaRaw = await tryPollinationsSana(prompt, fetchFn);
-      const sanaProcessed = postProcessImageToDataUri(sanaRaw, { ffmpegBin, cropBottomPx: 68 });
-      if (sanaProcessed) {
-        try {
-          fs.mkdirSync(cacheDir, { recursive: true });
-          fs.writeFileSync(diskPath, Buffer.from(sanaProcessed.split(',')[1], 'base64'));
-        } catch {}
-        const entry = { dataUri: sanaProcessed, provider: 'pollinations_sana', settingFamily: normalizeSettingFamily(settingId), cacheKey: key };
-        MEMORY_CACHE.set(key, entry);
-        return { ...entry, cacheHit: false };
-      }
     }
   }
 
+  // Deterministic high-craft 1080×1920 diorama fallback (zero Pollinations SANA blur, zero mid-video splits!)
   const fallbackEntry = {
-    dataUri: buildRichScenicBackdropSvgDataUri({ settingId, weather, mood }),
+    dataUri: buildRichScenicBackdropSvgDataUri({ settingId: family, weather: timeBucket, mood: timeBucket }),
     provider: 'scenic_svg_diorama',
-    settingFamily: normalizeSettingFamily(settingId),
+    settingFamily: family,
+    timeBucket,
     cacheKey: key
   };
   if (!skipNetwork) {
@@ -656,6 +656,7 @@ async function attachHybridBackdropsToBlueprint(blueprint = {}, opts = {}) {
 
   const uniqueKeys = new Map();
   const providerCounts = {};
+  const hfQuotaState = { exhausted: false };
   let attached = 0;
 
   for (const sc of scenes) {
@@ -674,7 +675,9 @@ async function attachHybridBackdropsToBlueprint(blueprint = {}, opts = {}) {
         skipNetwork: Boolean(opts.skipNetwork),
         ffmpegBin: opts.ffmpegBin || 'ffmpeg',
         fetchImpl: opts.fetchImpl || null,
-        cacheDir: opts.cacheDir || BACKDROP_CACHE_DIR
+        cacheDir: opts.cacheDir || BACKDROP_CACHE_DIR,
+        hfTimeoutMs: opts.hfTimeoutMs || 8000,
+        hfQuotaState
       });
       uniqueKeys.set(k, result);
     }
@@ -682,6 +685,7 @@ async function attachHybridBackdropsToBlueprint(blueprint = {}, opts = {}) {
       sc.hybridBackdropUri = result.dataUri;
       sc.hybridBackdropProvider = result.provider;
       sc.hybridBackdropFamily = result.settingFamily;
+      sc.hybridBackdropTimeBucket = result.timeBucket;
       providerCounts[result.provider] = (providerCounts[result.provider] || 0) + 1;
       attached += 1;
     }
@@ -696,6 +700,8 @@ async function attachHybridBackdropsToBlueprint(blueprint = {}, opts = {}) {
 module.exports = {
   BACKDROP_CACHE_DIR,
   normalizeSettingFamily,
+  normalizeTimeOfDayBucket,
+  makeCacheKey,
   buildBackdropPrompt,
   buildRichScenicBackdropSvgDataUri,
   generateSettingBackdropDataUri,

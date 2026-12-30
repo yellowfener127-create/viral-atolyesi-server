@@ -239,10 +239,32 @@ const THEATER_PRESETS = Object.freeze({
     preserveSeated: true,
     camera: { shot: 'medium_two', motion: 'push_in', fov: 46, startPos: [0, 1.66, 4.35], endPos: [0, 1.60, 3.98], startLook: [0, 1.04, 0.12], endLook: [0, 1.06, 0.12] },
     actors: [
-      { x: -0.58, z: 0.16, rotationY: 0.34, pose: 'sit', rightHandItem: 'tea_glass', rightArmPose: 'drink_sip', leftArmPose: 'relaxed_down', expression: 'happy' },
-      { x: 0.58, z: 0.16, rotationY: -0.36, pose: 'lean_forward_sit', expression: 'shocked', leftArmPose: 'cover_mouth', rightArmPose: 'raise_high', sweatDrops: true, reactionBadge: { text: '!?!', color: '#DC2626' } },
+      { x: -0.58, z: 0.16, rotationY: 0.34, pose: 'sit', rightHandItem: 'tea_glass', rightArmPose: 'drink_sip', leftArmPose: 'relaxed_down', expression: 'happy', actionBeats: [{ startPct: 0.0, pose: 'sit', expression: 'happy', rightArmPose: 'drink_sip', headTurnY: 0.08 }, { startPct: 0.48, pose: 'sit', expression: 'happy', rightArmPose: 'drink_sip', headTurnY: 0.24 }, { startPct: 0.78, pose: 'sit', expression: 'happy', rightArmPose: 'relaxed_down', headTurnY: 0.32 }] },
+      { x: 0.58, z: 0.16, rotationY: -0.36, pose: 'lean_forward_sit', expression: 'shocked', leftArmPose: 'cover_mouth', rightArmPose: 'raise_high', sweatDrops: true, reactionBadge: { text: '!?!', color: '#DC2626' }, actionBeats: [{ startPct: 0.0, pose: 'lean_forward_sit', expression: 'shocked', leftArmPose: 'cover_mouth', rightArmPose: 'raise_high' }, { startPct: 0.48, pose: 'lean_forward_sit', expression: 'worried', leftArmPose: 'raise_high', rightArmPose: 'cover_mouth', headTurnY: -0.22 }, { startPct: 0.78, pose: 'lean_forward_sit', expression: 'shocked', leftArmPose: 'cover_mouth', rightArmPose: 'raise_high' }] },
       { x: -1.24, z: -0.26, rotationY: 0.26, pose: 'sit', expression: 'shocked' },
       { x: 1.24, z: -0.26, rotationY: -0.26, pose: 'sit', expression: 'worried' }
+    ]
+  },
+  SEATED_ANNOUNCE_LISTEN: {
+    id: 'SEATED_ANNOUNCE_LISTEN',
+    preserveSeated: true,
+    camera: { shot: 'wide_group', motion: 'push_in', fov: 47, startPos: [0.16, 1.62, 4.52], endPos: [-0.08, 1.58, 4.22], startLook: [0, 1.14, 0.08], endLook: [0, 1.16, 0.08] },
+    actors: [
+      { x: -0.58, z: 0.16, rotationY: 0.18, pose: 'sit', expression: 'curious', headTiltX: -0.22, eyebrowLift: 0.18, talking: false, leftArmPose: 'relaxed_down', rightArmPose: 'relaxed_down', actionBeats: [{ startPct: 0.0, pose: 'sit', expression: 'curious', headTiltX: -0.22, headTurnY: -0.10, talking: false }, { startPct: 0.50, pose: 'sit', expression: 'curious', headTiltX: -0.18, headTurnY: 0.18, talking: false }, { startPct: 0.80, pose: 'sit', expression: 'happy', headTiltX: -0.06, headTurnY: 0.34, talking: false }] },
+      { x: 0.58, z: 0.16, rotationY: -0.18, pose: 'sit', expression: 'worried', headTiltX: -0.24, eyebrowLift: 0.24, talking: false, leftArmPose: 'relaxed_down', rightArmPose: 'cover_mouth', actionBeats: [{ startPct: 0.0, pose: 'sit', expression: 'worried', headTiltX: -0.24, rightArmPose: 'relaxed_down', talking: false }, { startPct: 0.46, pose: 'sit', expression: 'shocked', headTiltX: -0.22, rightArmPose: 'cover_mouth', talking: false }, { startPct: 0.78, pose: 'lean_forward_sit', expression: 'worried', headTiltX: -0.04, headTurnY: -0.38, talking: false }] },
+      { x: -1.24, z: -0.26, rotationY: 0.20, pose: 'sit', expression: 'curious', headTiltX: -0.20, talking: false },
+      { x: 1.24, z: -0.26, rotationY: -0.20, pose: 'sit', expression: 'worried', headTiltX: -0.20, talking: false }
+    ]
+  },
+  SEATED_CLUTCH_ARMREST_SWEAT: {
+    id: 'SEATED_CLUTCH_ARMREST_SWEAT',
+    preserveSeated: true,
+    camera: { shot: 'three_quarter_action', motion: 'pan_right', fov: 46, startPos: [-0.34, 1.64, 4.36], endPos: [0.16, 1.58, 4.02], startLook: [0, 1.06, 0.12], endLook: [0.06, 1.06, 0.12] },
+    actors: [
+      { x: -0.58, z: 0.16, rotationY: 0.30, pose: 'sit', expression: 'happy', rightHandItem: 'tea_glass', rightArmPose: 'drink_sip', leftArmPose: 'relaxed_down', talking: false, actionBeats: [{ startPct: 0.0, pose: 'sit', expression: 'happy', rightArmPose: 'drink_sip', headTurnY: 0.06 }, { startPct: 0.50, pose: 'sit', expression: 'happy', rightArmPose: 'relaxed_down', headTurnY: 0.26 }, { startPct: 0.80, pose: 'sit', expression: 'happy', rightArmPose: 'drink_sip', headTurnY: 0.10 }] },
+      { x: 0.58, z: 0.16, rotationY: -0.32, pose: 'lean_forward_sit', expression: 'worried', leftArmPose: 'cover_mouth', rightArmPose: 'facepalm', sweatDrops: true, eyebrowLift: 0.24, talking: false, reactionBadge: { text: '?!', color: '#F59E0B' }, actionBeats: [{ startPct: 0.0, pose: 'lean_forward_sit', expression: 'worried', leftArmPose: 'cover_mouth', rightArmPose: 'facepalm' }, { startPct: 0.48, pose: 'lean_forward_sit', expression: 'shocked', leftArmPose: 'raise_high', rightArmPose: 'raise_high' }, { startPct: 0.78, pose: 'lean_forward_sit', expression: 'worried', leftArmPose: 'cover_mouth', rightArmPose: 'facepalm' }] },
+      { x: -1.24, z: -0.26, rotationY: 0.24, pose: 'sit', expression: 'worried', talking: false },
+      { x: 1.24, z: -0.26, rotationY: -0.24, pose: 'sit', expression: 'shocked', talking: false }
     ]
   },
   PRESS_SWITCH_OR_BELL: {
@@ -297,17 +319,93 @@ function canonicalizeStoryPropId(rawId, labelTr = '', topicText = '') {
   return id || normAsciiId(rawId);
 }
 
+const SEATED_SIBLINGS = Object.freeze({
+  SEATED_TEA_CHAT: ['SEATED_CONVERSATION', 'SEATED_ANNOUNCE_LISTEN'],
+  SEATED_CONVERSATION: ['SEATED_TEA_CHAT', 'SEATED_WINDOW_LOOK_AND_LEAN'],
+  SEATED_ANNOUNCE_LISTEN: ['SEATED_CLUTCH_ARMREST_SWEAT', 'SEATED_PANIC_VS_CALM'],
+  SEATED_PANIC_VS_CALM: ['SEATED_CLUTCH_ARMREST_SWEAT', 'SEATED_ANNOUNCE_LISTEN'],
+  SEATED_CLUTCH_ARMREST_SWEAT: ['SEATED_PANIC_VS_CALM', 'SEATED_ANNOUNCE_LISTEN'],
+  SEATED_WINDOW_LOOK_AND_LEAN: ['SEATED_CONVERSATION', 'SEATED_DEADPAN_PUNCHLINE'],
+  SEATED_DEADPAN_PUNCHLINE: ['SEATED_WINDOW_LOOK_AND_LEAN', 'SEATED_CONVERSATION'],
+  SEATED_FACEPALM_CABIN_LAUGH: ['SEATED_DEADPAN_PUNCHLINE', 'SEATED_CONVERSATION']
+});
+
+const STANDING_SIBLINGS = Object.freeze({
+  GIVE_OBJECT: ['RECEIVE_AND_CARRY', 'INSPECT_OBJECT'],
+  RECEIVE_AND_CARRY: ['WALK_AND_TALK', 'GIVE_OBJECT'],
+  CONFRONT_AT_DOOR: ['SHOCK_REVEAL', 'INSPECT_OBJECT'],
+  SAD_BAD_NEWS: ['CONFRONT_AT_DOOR', 'WITTY_PUNCHLINE'],
+  WITTY_PUNCHLINE: ['CELEBRATE_VICTORY', 'CROWD_LAUGH'],
+  CROWD_LAUGH: ['CELEBRATE_VICTORY', 'WITTY_PUNCHLINE'],
+  WHISPER_SECRET: ['INSPECT_OBJECT', 'CONFRONT_AT_DOOR'],
+  INSPECT_OBJECT: ['SHOCK_REVEAL', 'GIVE_OBJECT'],
+  SHOCK_REVEAL: ['INSPECT_OBJECT', 'DROP_OR_SPILL'],
+  SOLO_MONOLOGUE: ['INSPECT_OBJECT', 'WALK_AND_TALK'],
+  WALK_AND_TALK: ['RECEIVE_AND_CARRY', 'INSPECT_OBJECT'],
+  CELEBRATE_VICTORY: ['CROWD_LAUGH', 'GIVE_OBJECT'],
+  PHONE_NOTIFICATION: ['SHOCK_REVEAL', 'INSPECT_OBJECT'],
+  DROP_OR_SPILL: ['SHOCK_REVEAL', 'SAD_BAD_NEWS'],
+  SCOOP_AND_POUR: ['INSPECT_OBJECT', 'GIVE_OBJECT'],
+  PRESS_SWITCH_OR_BELL: ['INSPECT_OBJECT', 'SHOCK_REVEAL']
+});
+
+const HANDHELD_SMALL_PROP_RE = /(glass|bardak|tulip_tea|tea_cup|tea\b|cay\b|çay\b|coffee|kahve|cup|fincan|mug|kupa|phone|telefon|spoon|kasik|kaşık|ladle|kepce|kepçe|pen\b|kalem|ticket|bilet|newspaper|gazete|wallet|cuzdan|cüzdan|bottle|sise|şişe|key\b|anahtar)/i;
+
+function mapPropIdToHandItem(rawId = '') {
+  const s = String(rawId || '').toLowerCase();
+  if (/tulip_tea|tea_glass|tea_cup|cay_bard|tea\b/.test(s)) return 'tea_glass';
+  if (/coffee|kahve|fincan|mug|cup/.test(s)) return 'cup';
+  if (/phone|telefon|smartphone/.test(s)) return 'phone';
+  if (/ladle|kepce|kepçe/.test(s)) return 'ladle';
+  if (/spoon|kasik|kaşık/.test(s)) return 'spoon';
+  if (/newspaper|gazete/.test(s)) return 'newspaper';
+  if (/book|kitap/.test(s)) return 'book';
+  if (/pen\b|kalem/.test(s)) return 'pen';
+  if (/key\b|anahtar/.test(s)) return 'key';
+  if (/bottle|sise|şişe/.test(s)) return 'bottle';
+  return '';
+}
+
+function sanitizeSummaryText(raw = '') {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/\b(pencere\w*|cam\w*|duvar\w*|anahtar\w*|lamba\w*|koltuk\w*|anons\w*|window|wall|switch|lamp|seat|announcement)\b/gi, ' ');
+}
+
+function pickNonMonotonePreset(candidateId, isSeated, presetHistory = []) {
+  const hist = Array.isArray(presetHistory) ? presetHistory : [];
+  const prev1 = hist.length ? hist[hist.length - 1] : '';
+  const usageCounts = new Map();
+  for (const h of hist) usageCounts.set(h, (usageCounts.get(h) || 0) + 1);
+  const count = usageCounts.get(candidateId) || 0;
+  if (candidateId !== prev1 && count < 2) return candidateId;
+
+  const siblingMap = isSeated ? SEATED_SIBLINGS : STANDING_SIBLINGS;
+  const alts = siblingMap[candidateId] || [];
+  for (const alt of alts) {
+    if (alt !== prev1 && (usageCounts.get(alt) || 0) < 2) return alt;
+  }
+  const pool = isSeated ? Object.keys(SEATED_SIBLINGS) : Object.keys(STANDING_SIBLINGS);
+  for (const alt of pool) {
+    if (alt !== prev1 && (usageCounts.get(alt) || 0) < 2) return alt;
+  }
+  return alts[0] || candidateId;
+}
+
 /**
- * Ensures iconic folk/story characters look instantly recognizable (e.g., Nasreddin Hoca
- * always wears a white turban with green band, silver-white full_beard, and royal-blue robe).
+ * Ensures iconic folk/story characters look instantly recognizable AND guarantees
+ * pairwise visual diversity so two cast members never spawn as identical clones.
  */
 function upgradeRecognizableCastAppearance(cast = {}, topicText = '') {
   if (!cast || typeof cast !== 'object') return {};
-  const isHodjaStory = /(nasreddin|hoca|hodja|akşehir|aksehir)/i.test(String(topicText || ''));
+  const topicLow = String(topicText || '').toLowerCase();
+  const isHodjaStory = /(nasreddin|hoca|hodja|akşehir|aksehir)/i.test(topicLow);
+  const isHistorical = isHodjaStory || /(13th|ottoman|osmanlı|medieval|ancient|tarih|sultan|padişah)/i.test(topicLow);
   const out = {};
   let hodjaAssigned = false;
 
-  for (const [cid, rawSpec] of Object.entries(cast)) {
+  const entries = Object.entries(cast);
+  for (const [cid, rawSpec] of entries) {
     const spec = rawSpec && typeof rawSpec === 'object' ? { ...rawSpec } : {};
     const fh = String(spec.facialHair || '').trim().toLowerCase();
     if (fh === 'beard' || fh === 'sakal' || fh === 'white_beard' || fh === 'long_beard') {
@@ -316,6 +414,7 @@ function upgradeRecognizableCastAppearance(cast = {}, topicText = '') {
       spec.facialHair = 'curled_mustache';
     }
 
+    const identity = `${cid} ${spec.role || ''} ${spec.contourNotesTr || ''}`;
     const isExplicitHodja = /(hodja|hoca|nasreddin)/i.test(`${cid} ${spec.role || ''}`);
     const isLeadInHodjaStory = isHodjaStory && !hodjaAssigned && /^(hero|protagonist|lead)$/i.test(cid);
     const hasExplicitOther = /(neighbor|komşu|komsu|villager|köylü|koylu|wife|hanım|hanim|child|çocuk)/i.test(`${cid} ${spec.role || ''}`);
@@ -331,105 +430,168 @@ function upgradeRecognizableCastAppearance(cast = {}, topicText = '') {
       spec.facialHair = 'full_beard';
       spec.shoeColor = spec.shoeColor || '#78350F';
       hodjaAssigned = true;
+    } else if (/(^temel\b|\btemel$)/i.test(`${cid} ${spec.role || ''}`)) {
+      spec.headwear = 'cap';
+      spec.headwearColor = '#1D4ED8';
+      spec.facialHair = 'curled_mustache';
+      spec.outfit = 'hoodie';
+      spec.topColor = '#2563EB';
+      spec.innerColor = '#F8FAFC';
+      spec.bottomColor = spec.bottomColor || '#1E293B';
+      spec.shoeColor = spec.shoeColor || '#FFFFFF';
+    } else if (/(^dursun\b|\bdursun$)/i.test(`${cid} ${spec.role || ''}`)) {
+      spec.headwear = 'beanie';
+      spec.headwearColor = '#991B1B';
+      spec.outfit = 'vest';
+      spec.topColor = '#DC2626';
+      spec.innerColor = '#FEF3C7';
+      spec.bottomColor = spec.bottomColor || '#1E293B';
+      spec.shoeColor = spec.shoeColor || '#78350F';
+      spec.heightScale = 1.04;
+      spec.eyebrowLift = 0.12;
     } else if (/(neighbor|komşu|komsu|miser|cimri)/i.test(`${cid} ${spec.role || ''}`)) {
       if (!spec.facialHair || spec.facialHair === 'none') spec.facialHair = 'curled_mustache';
       if (!spec.outfit || spec.outfit === 'tunic_armor') spec.outfit = 'vest';
       if (!spec.topColor) spec.topColor = '#B91C1C';
       spec.innerColor = spec.innerColor || '#FEF3C7';
+    } else if (/(dad|father|baba|dede|elder|grandfather)/i.test(`${cid} ${spec.role || ''}`)) {
+      spec.hairColor = '#CBD5E1';
+      spec.glasses = spec.glasses && spec.glasses !== 'none' ? spec.glasses : 'round';
+      if (!spec.outfit || spec.outfit === 'hoodie') spec.outfit = 'suit';
+    } else if (/(mom|mother|anne|kadın|kadin|woman|wife|hanım)/i.test(`${cid} ${spec.role || ''}`)) {
+      spec.hairStyle = 'bun';
+      if (!spec.outfit || spec.outfit === 'jacket' || spec.outfit === 'hoodie') spec.outfit = 'dress';
+    } else if (/(doctor|doktor|scientist|bilim)/i.test(`${cid} ${spec.role || ''}`)) {
+      spec.outfit = 'lab_coat';
+      spec.glasses = spec.glasses && spec.glasses !== 'none' ? spec.glasses : 'round';
     }
 
     out[cid] = spec;
   }
+
+  // Pairwise Anti-Clone Differentiator for ALL stories & extras
+  const modernOutfits = ['hoodie', 'vest', 'jacket', 'tshirt', 'explorer_vest'];
+  const histOutfits = ['vest', 'scholar_robe', 'apron', 'explorer_vest'];
+  const outfitPool = isHistorical ? histOutfits : modernOutfits;
+  const hairStylePool = ['short', 'curly', 'parted', 'spiky', 'bun'];
+  const hairColorPool = ['#1C1917', '#5C3A21', '#92400E', '#334155', '#78350F'];
+  const heightPool = [1.0, 1.04, 0.96, 1.02];
+  const headPool = [1.0, 1.03, 0.98];
+  const seenSignatures = new Set();
+
+  let ei = 0;
+  for (const [cid, spec] of Object.entries(out)) {
+    const isLockedIcon = /(hodja|hoca|nasreddin|^temel$|^dursun$)/i.test(String(cid || ''));
+    const curOutfit = String(spec.outfit || 'jacket');
+    const curHair = String(spec.hairStyle || 'short');
+    const sig = `${curOutfit}|${curHair}`;
+    if (!isLockedIcon && seenSignatures.has(sig)) {
+      let nextOutfit = curOutfit;
+      let nextHair = curHair;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const candO = outfitPool[(ei + attempt) % outfitPool.length];
+        const candH = hairStylePool[(ei + attempt + 1) % hairStylePool.length];
+        if (!seenSignatures.has(`${candO}|${candH}`)) {
+          nextOutfit = candO;
+          nextHair = candH;
+          break;
+        }
+      }
+      spec.outfit = nextOutfit;
+      spec.hairStyle = nextHair;
+      spec.hairColor = hairColorPool[(ei + 2) % hairColorPool.length];
+      spec.heightScale = heightPool[ei % heightPool.length];
+      spec.headScale = headPool[ei % headPool.length];
+    }
+    seenSignatures.add(`${spec.outfit || 'jacket'}|${spec.hairStyle || 'short'}`);
+    ei += 1;
+  }
+
   return out;
 }
 
-function inferTheaterPresetForScene(scene = {}, narrationText = '', topicText = '', sceneIdx = 0, prevPresetId = '') {
+function inferTheaterPresetForScene(scene = {}, narrationText = '', topicText = '', sceneIdx = 0, prevPresetOrHistory = '') {
   const explicit = String((scene && scene.theaterPreset) || '').trim().toUpperCase();
   if (explicit && THEATER_PRESETS[explicit]) return explicit;
 
-  const text = `${narrationText || ''} ${scene.summaryTr || scene.actionSummary || ''}`.toLowerCase();
-  const topicLow = String(topicText || '').toLowerCase();
+  const presetHistory = Array.isArray(prevPresetOrHistory)
+    ? prevPresetOrHistory
+    : (prevPresetOrHistory ? [String(prevPresetOrHistory)] : []);
+
+  const narrLow = String(narrationText || '').toLowerCase();
+  const safeSumLow = sanitizeSummaryText(scene.summaryTr || scene.actionSummary || '');
   const setting = String(scene.setting || '').toLowerCase();
   const actors = Array.isArray(scene.actors) ? scene.actors : [];
   const isSeatedSetting = /^(airplane_cabin_3d|cafe_interior_3d|dining_room_3d|cozy_living_room_3d)$/i.test(setting)
     || /airplane|cabin|uçak|ucak|kabin/.test(setting);
   const anySeated = actors.some((a) => a && /(sit|laugh_sit|lean_forward_sit)/i.test(String(a.pose || '')));
 
-  // Check seated settings BEFORE PRESS_SWITCH_OR_BELL so cabin light-switch descriptions never steal the scene!
-  if (isSeatedSetting && (anySeated || /airplane|cabin|uçak|ucak/.test(setting))) {
-    if (/(kahkaha|gül|gülm|bütün kabin|herkes gül|whole cabin|everyone laugh|burst out|haha)/i.test(text)) {
+  const matchSeated = (txt) => {
+    if (!txt) return '';
+    if (/(kahkaha|gülmekten kırıl|gülerek|bütün kabin.*gül|herkes gül|whole cabin|everyone laugh|burst out|haha)/i.test(txt)) {
       return 'SEATED_FACEPALM_CABIN_LAUGH';
     }
-    if (/(cevap ver|demiş|der ki|uyuyacağız|geceyi|sabaha kadar|inşallah|ya diğer motor|punchline|deadpan|sonunda)/i.test(text)) {
+    if (/(\bder\b|\bder,|demiş|cevap ver|inşallah.*durmaz|havada asılı|uyuyacağız|sabaha kadar|punchline|deadpan)/i.test(txt)) {
       return 'SEATED_DEADPAN_PUNCHLINE';
     }
-    if (/(camdan|pencere|dışarı|bakıp|kulağına|eğil|window|outside|leaned in|looked out)/i.test(text)) {
+    if (/(pencereden.*bakar|camdan.*bakar|kulağına eğil|dışarı bakar|doğru eğilir|looked out.*leaned|leaned in)/i.test(txt)) {
       return 'SEATED_WINDOW_LOOK_AND_LEAN';
     }
-    if (/(panik|panic|korku|bağır|scream|stop|durdu|engine|motor|arız|turbulence|alarm|shock|şaşkın|anons|kaptan|captain|pilot)/i.test(text)) {
-      const explicitPanicVsCalm = /(panik|bağır|scream|terle|sweat)/i.test(text) && /(sakin|çay|tea|calm|yudum)/i.test(text);
-      if (explicitPanicVsCalm) return 'SEATED_PANIC_VS_CALM';
-      return prevPresetId === 'SEATED_PANIC_VS_CALM' ? 'SEATED_WINDOW_LOOK_AND_LEAN' : 'SEATED_PANIC_VS_CALM';
+    const hasPanic = /(panik|terle|yapış|korku|bağır|scream|panic|sweat)/i.test(txt);
+    const hasCalm = /(sakin|keyif|çay|tea|calm|yudum|rahat)/i.test(txt);
+    if (hasPanic && (hasCalm || /panikle koltuğa/.test(txt))) {
+      return presetHistory.includes('SEATED_PANIC_VS_CALM') ? 'SEATED_CLUTCH_ARMREST_SWEAT' : 'SEATED_PANIC_VS_CALM';
     }
-    if (/(çay|tea|kahve|coffee|sohbet|yolculuk|yan yana|seyahat|flight|gazete|newspaper)/i.test(text) || sceneIdx === 0) {
+    if (/(anons|hoparlör|kaptan|duyurur|announcement|intercom|motor\w*.*dur(?:du|unca|duğunda)|engine\w*.*(?:stop|fail))/i.test(txt)) {
+      const announceCount = presetHistory.filter((p) => p === 'SEATED_ANNOUNCE_LISTEN').length;
+      if (announceCount === 0) return 'SEATED_ANNOUNCE_LISTEN';
+      if (!presetHistory.includes('SEATED_CLUTCH_ARMREST_SWEAT')) return 'SEATED_CLUTCH_ARMREST_SWEAT';
+      return 'SEATED_PANIC_VS_CALM';
+    }
+    if (/(çay|tea|kahve|coffee|sohbet|yolculuk|yan yana|seyahat|flight|bekler)/i.test(txt)) {
       return 'SEATED_TEA_CHAT';
     }
-    return prevPresetId === 'SEATED_CONVERSATION' ? 'SEATED_TEA_CHAT' : 'SEATED_CONVERSATION';
+    return '';
+  };
+
+  // Check seated settings BEFORE PRESS_SWITCH_OR_BELL so cabin light-switch descriptions never steal the scene!
+  if (isSeatedSetting && (anySeated || /airplane|cabin|uçak|ucak/.test(setting))) {
+    const picked = matchSeated(narrLow) || matchSeated(safeSumLow) || (sceneIdx === 0 ? 'SEATED_TEA_CHAT' : 'SEATED_CONVERSATION');
+    return pickNonMonotonePreset(picked, true, presetHistory);
   }
 
+  const text = narrLow || safeSumLow;
   const hasMacroSub = Array.isArray(scene.subShots) && scene.subShots.some((ss) => ss && String(ss.shot || ss.camShot || '').toLowerCase() === 'macro_hand_action');
   const activePressRe = /(zile bas|zil çal|anahtara bas|düğmeye bas|lamba düğme|doorbell|press the button|flick the switch)/i;
   if (hasMacroSub || activePressRe.test(text)) {
     return 'PRESS_SWITCH_OR_BELL';
   }
 
-  if (setting === 'lake_shore' && /(yoğurt|yogurt|maya|kaşık|ladle|göle|dök|pour|stir)/i.test(`${text} ${topicText || ''}`)) {
-    if (/(herkes|bütün köy|kahkaha|gül|laugh|everyone|whole village)/i.test(text)) return 'CROWD_LAUGH';
-    if (/(neden|ne yapıyorsun|şaşkın|why|asked)/i.test(text)) return 'CONFRONT_AT_DOOR';
-    return 'SCOOP_AND_POUR';
-  }
+  const matchStanding = (txt) => {
+    if (!txt) return '';
+    if (setting === 'lake_shore' && /(yoğurt|yogurt|maya|kaşık|ladle|göle|dök|pour|stir)/i.test(`${txt} ${topicText || ''}`)) {
+      if (/(herkes|bütün köy|kahkaha|gül|laugh|everyone|whole village)/i.test(txt)) return 'CROWD_LAUGH';
+      if (/(neden|ne yapıyorsun|şaşkın|why|asked)/i.test(txt)) return 'CONFRONT_AT_DOOR';
+      return 'SCOOP_AND_POUR';
+    }
+    if (/(kahkaha|yerlere yat|bütün köy|bütün kabin|herkes gül|whole village|whole cabin|everyone laugh|burst out laughing)/i.test(txt)) return 'CROWD_LAUGH';
+    if (/(doğurduğuna inandın|inandın da|inanmıyorsun|cevap ver|gülümseyip.*der|punchline|smirk|wink|göz kırp)/i.test(txt)) return 'WITTY_PUNCHLINE';
+    if (/(başın sağ olsun|öldü|vefat|üzgün|ağla|sadly|passed away|died|sorrow|sorry)/i.test(txt)) return 'SAD_BAD_NEWS';
+    if (/(bağır|haykır|nerede|kapıya dayan|öfke|kız|sinir|tartış|shout|yell|angry|furious|where is|demanded|argue|hiç ölür mü)/i.test(txt)) return 'CONFRONT_AT_DOOR';
+    if (/(düşür|düşer|dökül|devril|kırıl|drop|spill|fell|shatter)/i.test(txt)) return 'DROP_OR_SPILL';
+    if (/(telefon|mesaj|bildirim|arama|ekran|phone|notification|texted|called)/i.test(txt)) return 'PHONE_NOTIFICATION';
+    if (/(fısılda|sırrı|gizli|kulak|whisper|secret)/i.test(txt)) return 'WHISPER_SECRET';
+    if (/(ödünç|verir|geri götür|uzat|hediye|teslim|doğurdu|borrow|give|gave|return|hand over|gave birth|gift)/i.test(txt)) return 'GIVE_OBJECT';
+    if (/(teşekkür|koşa koşa|içeri taş|eve götür|carry|ran inside|took it home|walked away)/i.test(txt)) return 'RECEIVE_AND_CARRY';
+    if (/(neyin nesi|bu ne|şaşkınlıkla.*sor|incele|baktı|gördü|merak|inspect|wondered|what is this|examined)/i.test(txt)) return 'INSPECT_OBJECT';
+    if (/(birden|aniden|şok|donup kal|gerçek|sır ortaya|shock|reveal|suddenly|stared)/i.test(txt)) return 'SHOCK_REVEAL';
+    if (/(kutla|başardı|kazandı|alkış|mutlu son|celebrate|victory|cheered|applause)/i.test(txt)) return 'CELEBRATE_VICTORY';
+    if (/(yürü|giderken|yolculuk|geldi|walk|stroll|heading)/i.test(txt)) return 'WALK_AND_TALK';
+    return '';
+  };
 
-  if (/(kahkaha|yerlere yat|bütün köy|bütün kabin|herkes gül|whole village|whole cabin|everyone laugh|burst out laughing)/i.test(text)) {
-    return 'CROWD_LAUGH';
-  }
-  if (/(doğurduğuna inandın|inandın da|inanmıyorsun|cevap ver|gülümseyip.*der|punchline|smirk|wink|göz kırp)/i.test(text)) {
-    return 'WITTY_PUNCHLINE';
-  }
-  if (/(başın sağ olsun|öldü|vefat|üzgün|ağla|sadly|passed away|died|sorrow|sorry)/i.test(text)) {
-    return 'SAD_BAD_NEWS';
-  }
-  if (/(bağır|haykır|nerede|kapıya dayan|öfke|kız|sinir|tartış|shout|yell|angry|furious|where is|demanded|argue|hiç ölür mü)/i.test(text)) {
-    return 'CONFRONT_AT_DOOR';
-  }
-  if (/(düşür|düşer|dökül|devril|kırıl|drop|spill|fell|shatter)/i.test(text)) {
-    return 'DROP_OR_SPILL';
-  }
-  if (/(telefon|mesaj|bildirim|arama|ekran|phone|notification|texted|called)/i.test(text)) {
-    return 'PHONE_NOTIFICATION';
-  }
-  if (/(fısılda|sırrı|gizli|kulak|whisper|secret)/i.test(text)) {
-    return 'WHISPER_SECRET';
-  }
-  if (/(ödünç|verir|geri götür|uzat|hediye|teslim|doğurdu|borrow|give|gave|return|hand over|gave birth|gift)/i.test(text)) {
-    return 'GIVE_OBJECT';
-  }
-  if (/(teşekkür|koşa koşa|içeri taş|eve götür|carry|ran inside|took it home|walked away)/i.test(text)) {
-    return 'RECEIVE_AND_CARRY';
-  }
-  if (/(neyin nesi|bu ne|şaşkınlıkla.*sor|incele|baktı|gördü|merak|inspect|wondered|what is this|examined)/i.test(text)) {
-    return 'INSPECT_OBJECT';
-  }
-  if (/(birden|aniden|şok|donup kal|gerçek|sır ortaya|shock|reveal|suddenly|stared)/i.test(text)) {
-    return 'SHOCK_REVEAL';
-  }
-  if (/(kutla|başardı|kazandı|alkış|mutlu son|celebrate|victory|cheered|applause)/i.test(text)) {
-    return 'CELEBRATE_VICTORY';
-  }
-  if (/(yürü|giderken|yolculuk|geldi|walk|stroll|heading)/i.test(text)) {
-    return 'WALK_AND_TALK';
-  }
-  if (actors.length <= 1) return 'SOLO_MONOLOGUE';
-  return sceneIdx === 0 ? 'GIVE_OBJECT' : 'INSPECT_OBJECT';
+  const pickedStanding = matchStanding(narrLow) || matchStanding(safeSumLow) || (actors.length <= 1 ? 'SOLO_MONOLOGUE' : (sceneIdx === 0 ? 'GIVE_OBJECT' : 'INSPECT_OBJECT'));
+  return pickNonMonotonePreset(pickedStanding, false, presetHistory);
 }
 
 function swapBadPose(pose) {
@@ -439,50 +601,47 @@ function swapBadPose(pose) {
 }
 
 function buildInsertCutawaysForScene(sc, narrationText = '', topicText = '', sceneIdx = 0, totalScenes = 8) {
-  const text = `${narrationText || ''} ${sc.summaryTr || sc.actionSummary || ''}`.toLowerCase();
+  // Strictly narration-only so LLM ambient prose in summaryTr never triggers false cutaways!
+  const text = String(narrationText || '').toLowerCase();
   const topicLow = String(topicText || '').toLowerCase();
   const setting = String(sc.setting || '').toLowerCase();
   const cutaways = [];
 
   if (/airplane|cabin|uçak|ucak/.test(setting)) {
-    if (/(anons|kaptan|captain|pilot|hoparlör|speaker|intercom|mikrofon|duyuru|announce)/i.test(text)) {
+    const hasEngineNegation = /\b(durmaz|durmasa|durursa|bozulmaz|won't stop|never stop|if\s+.*stops?)\b/i.test(text);
+    const hasEngineStopActive = !hasEngineNegation && /(motor\w*.*(?:dur(?:du|unca|duğunda|muş|uyor|ması)|arızalan(?:dı|ınca)|bozul(?:du|unca))|engine\w*.*(?:stop|fail|shut\s*down))/i.test(text);
+    const hasAnnounce = /(anons|hoparlör|intercom|duyurur|announcement|kaptan\s+(?:anons|ses|duyur))/i.test(text);
+
+    if (hasAnnounce) {
       cutaways.push({
         type: 'speaker_alarm',
-        startPct: 0.08,
-        endPct: 0.42,
+        startPct: 0.06,
+        endPct: 0.44,
         label: 'PA ANONS',
         sfx: 'alarm_beep'
       });
     }
-    if (/(motor\w*.*dur(?:du|muş|acak)\b|engine\w*\s+stop|motor\w*.*arız|engine\w*\s+fail|bozuldu|shut down|stopped)/i.test(text)) {
+    if (hasEngineStopActive) {
       let stoppedCount = 1;
-      if (/(üç|3\.|3 motor|third|three|üçüncü|ucuncu)/i.test(text)) stoppedCount = 3;
-      else if (/(iki|2\.|2 motor|second|two|ikinci)/i.test(text)) stoppedCount = 2;
-      else if (/(bir|1\.|1 motor|first|one|birinci)/i.test(text)) stoppedCount = 1;
-      else stoppedCount = Math.min(3, Math.max(1, sceneIdx - 1));
+      if (/(üçüncü|ucuncu|üç\s+motor|3\.\s*motor|3\s+motor|third|three)/i.test(text)) stoppedCount = 3;
+      else if (/(ikinci|iki\s+motor|2\.\s*motor|2\s+motor|second|two)/i.test(text)) stoppedCount = 2;
+      else if (/(dördüncü|dorduncu|4\.\s*motor|4\s+motor|fourth|four)/i.test(text)) stoppedCount = 4;
+      else if (/(birinci|bir\s+motor|1\.\s*motor|1\s+motor|first|one)/i.test(text)) stoppedCount = 1;
+      else stoppedCount = Math.min(3, Math.max(1, sceneIdx));
       cutaways.push({
         type: 'engine_stop',
-        startPct: cutaways.length ? 0.48 : 0.14,
-        endPct: cutaways.length ? 0.84 : 0.50,
+        startPct: cutaways.length ? 0.48 : 0.12,
+        endPct: cutaways.length ? 0.88 : 0.56,
         stoppedCount,
         totalEngines: 4,
         label: `MOTOR #${stoppedCount} DURDU`,
         sfx: 'turbulence_rumble'
       });
-      if (/kaptan|captain|pilot|kokpit|cockpit/i.test(text) && sceneIdx < totalScenes - 2) {
-        cutaways.push({
-          type: 'cockpit_captain',
-          startPct: 0.54,
-          endPct: 0.86,
-          label: 'KAPTAN PİLOT',
-          sfx: 'alarm_beep'
-        });
-      }
     } else if (/kokpit|cockpit|pilot koltuğu/i.test(text)) {
       cutaways.push({
         type: 'cockpit_captain',
-        startPct: 0.14,
-        endPct: 0.48,
+        startPct: cutaways.length ? 0.48 : 0.12,
+        endPct: cutaways.length ? 0.88 : 0.52,
         label: 'KAPTAN PİLOT',
         sfx: 'alarm_beep'
       });
@@ -509,7 +668,52 @@ function buildInsertCutawaysForScene(sc, narrationText = '', topicText = '', sce
     });
   }
 
-  return cutaways;
+  // 4 Universal Infinite-Scenario Cutaways
+  if (cutaways.length < 2 && /(fincan\w*.*düş|bardak\w*.*kırıl|bardak\w*.*düş|devrildi|döküldü|shattered|spilled|dropped.*cup|dropped.*glass)/i.test(text)) {
+    cutaways.push({
+      type: 'shatter_spill_impact',
+      startPct: 0.20,
+      endPct: 0.62,
+      label: 'ŞANGIR!',
+      sfx: 'comedy_pop'
+    });
+  }
+  if (cutaways.length < 2 && /(telefonuna.*bildirim|mesaj geldi|banka.*hesab|\$\d|5\s*milyon|notification|bank alert|incoming text)/i.test(text)) {
+    cutaways.push({
+      type: 'phone_incoming_alert',
+      startPct: 0.16,
+      endPct: 0.58,
+      label: 'YENİ BİLDİRİM!',
+      sfx: 'ding'
+    });
+  }
+  if (cutaways.length < 2 && /(servet|altın kese|para dolu çanta|hazine|briefcase|treasure|fortune|cash stack)/i.test(text)) {
+    cutaways.push({
+      type: 'money_treasure_reveal',
+      startPct: 0.18,
+      endPct: 0.60,
+      label: 'SERVET!',
+      sfx: 'sparkle'
+    });
+  }
+  if (cutaways.length === 0 && /(yarım saat sonra|bir saat sonra|\d+\s*yıl sonra|ertesi gün|ertesi sabah|hours later|years later|next morning|half an hour later)/i.test(text)) {
+    const labelMatch = text.match(/(yarım saat sonra|bir saat sonra|\d+\s*yıl sonra|ertesi gün|ertesi sabah|hours later|years later|next morning)/i);
+    cutaways.push({
+      type: 'clock_time_jump',
+      startPct: 0.08,
+      endPct: 0.44,
+      label: String(labelMatch ? labelMatch[1] : 'ZAMAN GEÇTİ').toLocaleUpperCase('tr-TR'),
+      sfx: 'whoosh'
+    });
+  }
+
+  // Strictly de-overlap & cap at max 2 sequential cutaways per scene!
+  const finalCuts = cutaways.slice(0, 2);
+  if (finalCuts.length === 2) {
+    finalCuts[0] = { ...finalCuts[0], startPct: 0.06, endPct: 0.44 };
+    finalCuts[1] = { ...finalCuts[1], startPct: 0.48, endPct: 0.88 };
+  }
+  return finalCuts;
 }
 
 function isOffscreenAnnouncerActor(actor, cast = {}) {
@@ -558,7 +762,7 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
   const castIds = Object.keys(blueprint.cast);
   const scenes = Array.isArray(blueprint.scenes) ? blueprint.scenes : [];
   let prevCameraKey = '';
-  let prevPresetId = '';
+  const presetHistory = [];
 
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
@@ -566,25 +770,40 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
     const narrationText = String((timedScenes[i] && (timedScenes[i].text || timedScenes[i].narration)) || sc.narration || '').trim();
     const settingLow = String(sc.setting || '').toLowerCase();
     const isPlaneScene = /airplane|cabin|uçak|ucak/.test(settingLow);
-    const presetId = inferTheaterPresetForScene(sc, narrationText, topicText, i, prevPresetId);
+    const presetId = inferTheaterPresetForScene(sc, narrationText, topicText, i, presetHistory);
     const preset = THEATER_PRESETS[presetId] || THEATER_PRESETS.GIVE_OBJECT;
     sc.theaterPreset = preset.id;
-    prevPresetId = preset.id;
+    presetHistory.push(preset.id);
 
-    // Canonicalize scene props & remove misplaced floor clutter inside airplane cabins
+    const hasExplicitDropVerb = preset.id === 'DROP_OR_SPILL' || /(düşür|düşer|devril|dökül|kırıl|fırlat|drop|fell|spill|shatter)/i.test(narrationText);
+    const promotedHandItems = [];
+
+    // Canonicalize scene props, strip false drop trajectories, & remove misplaced handheld floor props!
     if (Array.isArray(sc.props)) {
       const seenCanon = new Set();
       const canonProps = [];
       for (const p of sc.props) {
         if (!p || typeof p !== 'object') continue;
         const rawPid = String(p.id || p.propId || p.name || '').toLowerCase();
-        if (isPlaneScene && /(door_with_handle|window_oval|newspaper|tea_cup|coffee_cup|light_switch|wall_switch|lamp_switch)/i.test(rawPid)) {
+        if (isPlaneScene && /(door_with_handle|window_oval|newspaper|tea_cup|coffee_cup|light_switch|wall_switch|lamp_switch|wall_speaker_intercom)/i.test(rawPid)) {
+          continue;
+        }
+        const isGroundSmallHandheld = HANDHELD_SMALL_PROP_RE.test(rawPid) && String(p.surface || 'ground').toLowerCase() === 'ground';
+        if (isGroundSmallHandheld && !hasExplicitDropVerb) {
+          const handId = mapPropIdToHandItem(rawPid);
+          if (handId && /(çay|tea|kahve|coffee|fincan|cup|bardak|telefon|phone|tut|hold|bekler|yudum|iç|drink)/i.test(narrationText)) {
+            promotedHandItems.push(handId);
+          }
           continue;
         }
         const cid = canonicalizeStoryPropId(p.id || p.propId || p.name, p.labelTr, topicText);
         if (seenCanon.has(cid) && !/seat|chair/i.test(cid)) continue;
         seenCanon.add(cid);
-        canonProps.push({ ...p, id: cid, rawId: p.id || cid });
+        const nextProp = { ...p, id: cid, rawId: p.id || cid };
+        if (!hasExplicitDropVerb && nextProp.trajectory && /^(drop_to_floor|tilt_fall)$/i.test(String(nextProp.trajectory.type || ''))) {
+          delete nextProp.trajectory;
+        }
+        canonProps.push(nextProp);
       }
       sc.props = canonProps;
     }
@@ -731,12 +950,12 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       if (slot.walk) next.walk = true;
 
       if (!preset.preserveExistingHands) {
-        if (slot.leftArmPose != null) next.leftArmPose = slot.leftArmPose;
-        if (slot.rightArmPose != null) next.rightArmPose = slot.rightArmPose;
-        if (slot.heldItem != null) {
-          next.heldItem = slot.heldItem;
-          next.rightHandItem = slot.heldItem;
-        }
+        // Strict reset: wipe stale LLM arm poses & hand props so none leak across scenes!
+        next.leftArmPose = slot.leftArmPose || '';
+        next.rightArmPose = slot.rightArmPose || '';
+        next.leftHandItem = slot.leftHandItem || 'none';
+        next.rightHandItem = slot.rightHandItem || slot.heldItem || 'none';
+        next.heldItem = slot.heldItem || slot.rightHandItem || 'none';
       } else {
         if (slot.leftHandItem && (!next.leftHandItem || next.leftHandItem === 'none')) next.leftHandItem = slot.leftHandItem;
         if (slot.rightHandItem && (!next.rightHandItem || next.rightHandItem === 'none')) next.rightHandItem = slot.rightHandItem;
@@ -744,12 +963,27 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
         if (slot.rightArmPose && !next.rightArmPose) next.rightArmPose = slot.rightArmPose;
       }
 
-      if (slot.leftHandItem && !preset.preserveExistingHands) next.leftHandItem = slot.leftHandItem;
-      if (slot.rightHandItem && !preset.preserveExistingHands) next.rightHandItem = slot.rightHandItem;
+      // Promote sanitized handheld prop to actor[0]'s empty right hand when narration references it
+      if (ai === 0 && promotedHandItems.length && (!next.rightHandItem || next.rightHandItem === 'none')) {
+        const promo = promotedHandItems[0];
+        next.rightHandItem = promo;
+        next.heldItem = promo;
+        if (!next.rightArmPose) {
+          next.rightArmPose = (promo === 'tea_glass' || promo === 'cup') ? 'drink_sip' : 'hold_object';
+        }
+      }
+
+      // Silence passenger lip-sync during offscreen PA announcements unless narration has a direct passenger reply
+      const isAnnounceOnly = cutaways.some((c) => c.type === 'speaker_alarm')
+        && !/(\bder\b|\bder,|demiş|cevap ver|diye sor|bağır)/i.test(narrationText);
+      if (isAnnounceOnly) {
+        next.talking = false;
+        next.dialogueWindow = null;
+      }
 
       // Clear stale box-actionBeats so locked theatrical pose is never overwritten back to "stand"
       if (Array.isArray(slot.actionBeats)) {
-        next.actionBeats = slot.actionBeats.map((b) => ({ ...b }));
+        next.actionBeats = slot.actionBeats.map((b) => (isAnnounceOnly ? { ...b, talking: false } : { ...b }));
       } else {
         next.actionBeats = [
           { startPct: 0.0, pose: next.pose, expression: next.expression },
