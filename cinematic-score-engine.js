@@ -110,12 +110,12 @@ const MUSIC_MOODS = Object.freeze({
       [87.31, 130.81, 174.61, 220.0]     // F
     ],
     arpFreqs: [523.25, 659.25, 783.99, 659.25, 880.0, 783.99],
-    arpStepSec: 0.62,
+    arpStepSec: 0.48,
     baseLp: 0.072,
     climaxLp: 0.13,
     pulseHz: 2.1,
     padGain: 0.64,
-    arpAmp: 0.068
+    arpAmp: 0.072
   }
 });
 
@@ -132,7 +132,10 @@ const CINEMA_SFX_EVENTS = Object.freeze([
   'boom',
   'thunder',
   'ding',
-  'sparkle'
+  'sparkle',
+  'alarm_beep',
+  'comedy_pop',
+  'turbulence_rumble'
 ]);
 
 function pickMusicMoodForNicheAndTopic(nicheId = 'chaos', topic = '') {
@@ -308,6 +311,19 @@ function renderSfxEvent(L, R, ev) {
       [1318.5, 1567.98, 2093.0].forEach((f, idx) => {
         addBell(L, R, atSec + idx * 0.06, f, 0.72, vol * 0.3, -0.3 + idx * 0.3);
       });
+      break;
+    case 'alarm_beep':
+      addBell(L, R, atSec, 880, 0.22, vol * 0.52, -0.1);
+      addBell(L, R, atSec + 0.20, 660, 0.22, vol * 0.48, 0.1);
+      addBell(L, R, atSec + 0.44, 880, 0.26, vol * 0.52, -0.1);
+      break;
+    case 'comedy_pop':
+      addSubSweep(L, R, atSec, 0.16, 320, 780, vol * 0.52);
+      addBell(L, R, atSec + 0.10, 1046.5, 0.35, vol * 0.26, 0.12);
+      break;
+    case 'turbulence_rumble':
+      addThunder(L, R, atSec, vol * 0.58);
+      addNoiseWhoosh(L, R, atSec + 0.15, 0.95, 90, 260, vol * 0.45, -0.25, 0.25);
       break;
     case 'whoosh':
     default:

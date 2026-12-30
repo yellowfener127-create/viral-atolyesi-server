@@ -35,6 +35,7 @@ const visualStoryboard = require('./visual-storyboard');
 const cinematicScreenplay = require('./cinematic-screenplay-planner');
 const world3dAssetForge = require('./world3d-asset-forge');
 const world3dTheaterPresets = require('./world3d-theater-presets');
+const aiRobloxCinemaPlanner = require('./ai-roblox-cinema-planner');
 const aiSvgGenerator = require('./ai-svg-generator');
 const aiStickerGenerator = require('./ai-sticker-generator');
 const storyboardRenderer = require('./storyboard-renderer');
@@ -3206,6 +3207,36 @@ app.post('/api/cinematic-screenplay', async (req, res) => {
     }
     const nicheId = String(body.niche_id || body.nicheId || body.channel || 'epoch').trim().toLowerCase();
     const lang = String(body.lang || 'en').toLowerCase() === 'tr' ? 'tr' : 'en';
+    if (String(body.engine || '').toLowerCase() !== 'legacy_3d') {
+      const plan = await aiRobloxCinemaPlanner.planAiRobloxCinemaScript({
+        topic,
+        fact,
+        scenes,
+        nicheId,
+        lang,
+        visualStyle: String(body.visual_style || 'roblox_toy').trim().toLowerCase(),
+        skipLlm: Boolean(body.fast_preview)
+      });
+      const docs = aiRobloxCinemaPlanner.compileAiCinemaMasterDocs(plan, {});
+      return res.json({
+        ok: true,
+        source: plan.source,
+        engine: plan.engine,
+        screenplay: plan,
+        readableLines: docs.readableLines,
+        masterMarkdown: docs.masterMarkdown,
+        forgeMarkdown: docs.forgeMarkdown,
+        lineCounts: {
+          screenplayLines: docs.screenplayLineCount,
+          forgeLines: docs.forgeLineCount
+        },
+        forgeSummary: {
+          matchedGlbs: 0,
+          forgedCount: plan.shots.length,
+          matchedSavedBlueprints: Object.keys(plan.locationBible || {}).length
+        }
+      });
+    }
     const out = await cinematicScreenplay.generateCinematicVisualScreenplay({
       topic,
       fact,
