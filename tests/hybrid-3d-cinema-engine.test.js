@@ -291,3 +291,115 @@ test('profileCover reads blueprint.json schema, filters CAPTAIN, and picks confl
   assert.equal(concept.hero_character.topColor, '#2563EB');
   assert.equal(concept.secondary_character.topColor, '#DC2626');
 });
+
+test('Hoca Kazan Dogurdu 8-scene audit: max 2 leads, dynamic 3D locations, no false macro/cutaway, cauldron continuity', () => {
+  const narrations = [
+    'Nasreddin Hoca cimri komşusundan büyük bir kazan ödünç alır ve ertesi gün içine küçük bir tencere koyarak geri götürür.',
+    'Komşu şaşkınlıkla bu küçük tencere de neyin nesi diye sorar.',
+    'Hoca ciddi bir yüzle, müjde komşu, senin kazan dün gece doğurdu der.',
+    'Açgözlü komşu hemen gülüp teşekkür eder ve iki tencereyi de koşa koşa içeri taşır.',
+    'Bir hafta sonra Hoca kazanı tekrar ödünç alır ama günler geçer hiç geri getirmez.',
+    'Meraklanan komşu kapıya dayanıp benim büyük kazan nerede diye bağırır.',
+    'Hoca başını sallayıp üzgün bir sesle, başın sağ olsun komşu, senin kazan öldü der.',
+    'Komşu kazan hiç ölür mü diye haykırınca Hoca gülümseyip, doğurduğuna inandın da öldüğüne mi inanmıyorsun der.'
+  ];
+  const raw = {
+    topic: 'Nasreddin Hoca cimri komşusundan büyük bir kazan ödünç alır',
+    isHistorical: true,
+    cast: {
+      HERO: { role: 'village_sage', outfit: 'scholar_robe', headwear: 'turban', topColor: '#2563EB' },
+      GREEDY_NEIGHBOR: { role: 'village_trader', outfit: 'vest', topColor: '#B91C1C' },
+      VILLAGER_1: { role: 'bystander', outfit: 'apron', topColor: '#4B5563' },
+      VILLAGER_2: { role: 'bystander', outfit: 'vest', topColor: '#059669' }
+    },
+    scenes: [
+      { sceneIndex: 0, setting: 'village_path_exterior_3d', theaterPreset: 'GIVE_OBJECT', actors: [{ castId: 'VILLAGER_1' }, { castId: 'HERO' }, { castId: 'GREEDY_NEIGHBOR' }, { castId: 'VILLAGER_2' }], props: [{ id: 'courtyard_door_with_handle', surface: 'wall' }, { id: 'wall_light_switch', surface: 'wall' }] },
+      { sceneIndex: 1, setting: 'village_path_exterior_3d', theaterPreset: 'GIVE_OBJECT', actors: [{ castId: 'VILLAGER_1' }, { castId: 'HERO' }, { castId: 'GREEDY_NEIGHBOR' }, { castId: 'VILLAGER_2' }], props: [] },
+      { sceneIndex: 2, setting: 'village_path_exterior_3d', theaterPreset: 'GIVE_OBJECT', actors: [{ castId: 'HERO' }, { castId: 'GREEDY_NEIGHBOR' }], props: [] },
+      { sceneIndex: 3, setting: 'village_path_exterior_3d', theaterPreset: 'PRESS_SWITCH_OR_BELL', actors: [{ castId: 'VILLAGER_2' }, { castId: 'GREEDY_NEIGHBOR' }, { castId: 'HERO' }, { castId: 'VILLAGER_1' }], props: [], subShots: [{ shot: 'three_quarter_action' }, { shot: 'macro_hand_action' }, { shot: 'reaction_closeup' }] },
+      { sceneIndex: 4, setting: 'village_path_exterior_3d', theaterPreset: 'GIVE_OBJECT', actors: [{ castId: 'HERO' }, { castId: 'GREEDY_NEIGHBOR' }], props: [] },
+      { sceneIndex: 5, setting: 'village_path_exterior_3d', theaterPreset: 'CONFRONT_AT_DOOR', actors: [{ castId: 'GREEDY_NEIGHBOR' }, { castId: 'HERO' }], props: [] },
+      { sceneIndex: 6, setting: 'village_path_exterior_3d', theaterPreset: 'SAD_BAD_NEWS', actors: [{ castId: 'VILLAGER_1' }, { castId: 'GREEDY_NEIGHBOR' }, { castId: 'HERO' }, { castId: 'VILLAGER_2' }], props: [] },
+      { sceneIndex: 7, setting: 'village_path_exterior_3d', theaterPreset: 'SAD_BAD_NEWS', actors: [{ castId: 'VILLAGER_1' }, { castId: 'GREEDY_NEIGHBOR' }, { castId: 'HERO' }, { castId: 'VILLAGER_2' }], props: [] }
+    ]
+  };
+  const solved = directorCompiler.tidyAndSolveBlueprint(raw, {
+    timedScenes: narrations.map((text) => ({ text })),
+    topic: raw.topic,
+    nicheId: 'jokes',
+    hostAccount: 'FIKRA',
+    theaterMode: true,
+    visualStyle: 'roblox_toy'
+  });
+
+  // Every duo scene has strictly 2 leads (HERO + GREEDY_NEIGHBOR, zero VILLAGER_1/2!)
+  for (let i = 0; i < 8; i++) {
+    const ids = solved.scenes[i].actors.map((a) => a.castId).sort();
+    assert.deepEqual(ids, ['GREEDY_NEIGHBOR', 'HERO'], `Scene ${i} actors mismatch: ${ids.join(',')}`);
+  }
+  // Scene 3 transitions indoors, drops macro wall cut, keeps clean indoor setDressing
+  assert.equal(solved.scenes[3].setting, 'cottage_fireplace_3d');
+  assert.equal(solved.scenes[3].theaterPreset, 'RECEIVE_AND_CARRY');
+  assert.equal((solved.scenes[3].subShots || []).length, 0);
+  assert.equal((solved.scenes[3].setDressing || []).length, 0);
+
+  // Adjacent village_path_exterior_3d scenes rotate distinct envVariants
+  const variantsUsed = new Set();
+  for (let i = 0; i < 8; i++) {
+    const sc = solved.scenes[i];
+    if (sc.setting === 'village_path_exterior_3d') {
+      variantsUsed.add(sc.envVariant);
+      if (i > 0 && solved.scenes[i - 1].setting === 'village_path_exterior_3d') {
+        assert.notEqual(sc.envVariant, solved.scenes[i - 1].envVariant, `Consecutive duplicate envVariant at scene ${i}`);
+      }
+    }
+  }
+  assert.ok(variantsUsed.size >= 3, `Expected all 3 village zones used, got ${[...variantsUsed].join(',')}`);
+
+  // Scene 5: courtyard gate (envVariant 1) with GREEDY_NEIGHBOR on LEFT and HERO on RIGHT
+  assert.equal(solved.scenes[5].envVariant, 1);
+  assert.equal(solved.scenes[5].actors.find((a) => a.castId === 'GREEDY_NEIGHBOR').x < 0, true);
+  assert.equal(solved.scenes[5].actors.find((a) => a.castId === 'HERO').x > 0, true);
+
+  // Scene 2: "dün gece doğurdu" stays daytime & gets the SINGLE iconic KAZAN DOĞURDU! cutaway
+  assert.notEqual(solved.scenes[2].weather, 'night_lantern');
+  assert.equal((solved.scenes[2].insertCutaways || []).some((c) => c.type === 'cauldron_baby_pot'), true);
+  assert.equal((solved.scenes[0].insertCutaways || []).some((c) => c.type === 'cauldron_baby_pot'), false);
+  assert.equal((solved.scenes[1].insertCutaways || []).some((c) => c.type === 'cauldron_baby_pot'), false);
+
+  // Scene 7: WITTY_PUNCHLINE, HERO on RIGHT, ZERO false cauldron_baby_pot cutaway!
+  assert.equal(solved.scenes[7].theaterPreset, 'WITTY_PUNCHLINE');
+  assert.equal(solved.scenes[7].actors.find((a) => a.castId === 'HERO').x > 0, true);
+  assert.equal((solved.scenes[7].insertCutaways || []).some((c) => c.type === 'cauldron_baby_pot'), false);
+
+  // Cauldron prop continuity across object-interaction scenes 0..4
+  for (const si of [0, 1, 2, 3, 4]) {
+    assert.equal(solved.scenes[si].props.some((p) => p.id === 'copper_cauldron'), true, `Scene ${si} missing copper_cauldron`);
+  }
+});
+
+test('world3d-sprite-forge rejects opaque grey background PNG and falls back to transparent SVG', async () => {
+  const cp = require('child_process');
+  const fs = require('fs');
+  const spriteForge = require('../world3d-sprite-forge.js');
+  const ff = require('ffmpeg-static');
+  spriteForge.resetSpriteCache();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'va_grey_sp_'));
+  try {
+    const greyPng = path.join(tmpDir, 'grey_bg.png');
+    cp.execFileSync(ff, [
+      '-y', '-f', 'lavfi', '-i', 'color=c=0x7A7874:s=256x256:d=1',
+      '-vf', 'drawbox=x=64:y=64:w=128:h=128:color=0xB45309:t=fill,noise=alls=4:allf=u',
+      '-frames:v', '1', greyPng
+    ], { stdio: 'ignore' });
+    const greyBytes = fs.readFileSync(greyPng);
+    assert.equal(spriteForge.keyOutMagentaWithFfmpeg(greyBytes, { ffmpegBin: ff }), null);
+    const dataUri = await spriteForge.generate25DSpriteDataUri(
+      { id: 'big_copper_cauldron', labelTr: 'Bakır Kazan' },
+      { jobDir: tmpDir, ffmpegBin: ff, noCache: true, fetchImpl: async () => new Response(greyBytes, { status: 200 }) }
+    );
+    assert.ok(dataUri.startsWith('data:image/svg+xml;base64,'), 'opaque grey PNG must fall back to transparent SVG');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

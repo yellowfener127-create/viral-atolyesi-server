@@ -511,7 +511,8 @@ function upgradeRecognizableCastAppearance(cast = {}, topicText = '') {
 }
 
 function inferTheaterPresetForScene(scene = {}, narrationText = '', topicText = '', sceneIdx = 0, prevPresetOrHistory = '') {
-  const explicit = String((scene && scene.theaterPreset) || '').trim().toUpperCase();
+  // Only an explicit manual lock may pin a preset; stale presets from the studio preview are always recomputed.
+  const explicit = String((scene && scene.theaterPresetLocked === true && scene.theaterPreset) || '').trim().toUpperCase();
   if (explicit && THEATER_PRESETS[explicit]) return explicit;
 
   const presetHistory = Array.isArray(prevPresetOrHistory)
@@ -561,7 +562,7 @@ function inferTheaterPresetForScene(scene = {}, narrationText = '', topicText = 
   }
 
   const text = narrLow || safeSumLow;
-  const hasMacroSub = Array.isArray(scene.subShots) && scene.subShots.some((ss) => ss && String(ss.shot || ss.camShot || '').toLowerCase() === 'macro_hand_action');
+  const hasMacroSub = Array.isArray(scene.subShots) && scene.subShots.some((ss) => ss && String(ss.shot || ss.camShot || '').toLowerCase() === 'macro_hand_action') && strongMacroNarration(text);
   const activePressRe = /(zile bas|zil çal|anahtara bas|düğmeye bas|lamba düğme|doorbell|press the button|flick the switch)/i;
   if (hasMacroSub || activePressRe.test(text)) {
     return 'PRESS_SWITCH_OR_BELL';
@@ -575,14 +576,15 @@ function inferTheaterPresetForScene(scene = {}, narrationText = '', topicText = 
       return 'SCOOP_AND_POUR';
     }
     if (/(kahkaha|yerlere yat|bütün köy|bütün kabin|herkes gül|whole village|whole cabin|everyone laugh|burst out laughing)/i.test(txt)) return 'CROWD_LAUGH';
-    if (/(doğurduğuna inandın|inandın da|inanmıyorsun|cevap ver|gülümseyip.*der|punchline|smirk|wink|göz kırp)/i.test(txt)) return 'WITTY_PUNCHLINE';
+    if (/(doğurduğuna inandın|inandın da|öldüğüne mi inanmıyorsun|inanmıyorsun|gülümseyip.*der|gülerek.*der|cevap ver.*gül|punchline|smirk|wink|göz kırp)/i.test(txt)) return 'WITTY_PUNCHLINE';
     if (/(başın sağ olsun|öldü|vefat|üzgün|ağla|sadly|passed away|died|sorrow|sorry)/i.test(txt)) return 'SAD_BAD_NEWS';
     if (/(bağır|haykır|nerede|kapıya dayan|öfke|kız|sinir|tartış|shout|yell|angry|furious|where is|demanded|argue|hiç ölür mü)/i.test(txt)) return 'CONFRONT_AT_DOOR';
     if (/(düşür|düşer|dökül|devril|kırıl|drop|spill|fell|shatter)/i.test(txt)) return 'DROP_OR_SPILL';
     if (/(telefon|mesaj|bildirim|arama|ekran|phone|notification|texted|called)/i.test(txt)) return 'PHONE_NOTIFICATION';
     if (/(fısılda|sırrı|gizli|kulak|whisper|secret)/i.test(txt)) return 'WHISPER_SECRET';
+    if (/(koşa koşa|içeri taş|eve götür|sevinçle teşekkür|ran inside|carried.*inside|took it home|walked away)/i.test(txt)) return 'RECEIVE_AND_CARRY';
     if (/(ödünç|verir|geri götür|uzat|hediye|teslim|doğurdu|borrow|give|gave|return|hand over|gave birth|gift)/i.test(txt)) return 'GIVE_OBJECT';
-    if (/(teşekkür|koşa koşa|içeri taş|eve götür|carry|ran inside|took it home|walked away)/i.test(txt)) return 'RECEIVE_AND_CARRY';
+    if (/(teşekkür|carry)/i.test(txt)) return 'RECEIVE_AND_CARRY';
     if (/(neyin nesi|bu ne|şaşkınlıkla.*sor|incele|baktı|gördü|merak|inspect|wondered|what is this|examined)/i.test(txt)) return 'INSPECT_OBJECT';
     if (/(birden|aniden|şok|donup kal|gerçek|sır ortaya|shock|reveal|suddenly|stared)/i.test(txt)) return 'SHOCK_REVEAL';
     if (/(kutla|başardı|kazandı|alkış|mutlu son|celebrate|victory|cheered|applause)/i.test(txt)) return 'CELEBRATE_VICTORY';
@@ -591,6 +593,8 @@ function inferTheaterPresetForScene(scene = {}, narrationText = '', topicText = 
   };
 
   const pickedStanding = matchStanding(narrLow) || matchStanding(safeSumLow) || (actors.length <= 1 ? 'SOLO_MONOLOGUE' : (sceneIdx === 0 ? 'GIVE_OBJECT' : 'INSPECT_OBJECT'));
+  // Preserve climax punchline directly when it's the payoff line of the joke
+  if (pickedStanding === 'WITTY_PUNCHLINE' && sceneIdx >= 5) return 'WITTY_PUNCHLINE';
   return pickNonMonotonePreset(pickedStanding, false, presetHistory);
 }
 
@@ -598,6 +602,59 @@ function swapBadPose(pose) {
   const p = String(pose || '').trim().toLowerCase().split('|').pop() || '';
   if (!p || p === 'stand' || p === 'idle' || p === 'neutral' || p === 'default') return 'explain';
   return p;
+}
+
+const CROWD_TEXT_RE = /(herkes|bütün\s+köy|tüm\s+köy|köylüler|kalabalık|bütün\s+kabin|yolcular|everyone|whole\s+(?:village|cabin)|crowd|villagers)/i;
+
+function strongMacroNarration(text = '') {
+  return /(^|[^a-zçğıöşü])(zil(?:e|i)?|zile\s+bas|anahtar(?:a|ı)?\s+bas|düğme(?:ye|yi)?|buton(?:a|u)?|doorbell|switch|press(?:es|ed)?\s+the)([^a-zçğıöşü]|$)/i.test(String(text || ''));
+}
+
+const ACTOR_NARRATION_SYNONYMS = [
+  [/(hero|hoca|hodja|nasreddin)/i, /(hoca|nasreddin|hodja)/i],
+  [/(neighbor|komsu|komşu|miser|cimri|greedy)/i, /(komşu|komsu|cimri|açgözlü|neighbor)/i],
+  [/(villager|koylu|köylü|bystander)/i, /(köylü|koylu|köy|villager|herkes)/i],
+  [/(wife|hanim|hanım|karı|kadın)/i, /(karısı|hanım|kadın|wife)/i],
+  [/(child|çocuk|cocuk|oğul|oglu)/i, /(çocuk|oğul|oğlu|child|son)/i],
+  [/(captain|kaptan|pilot)/i, /(kaptan|pilot|captain)/i],
+  [/(temel)/i, /(temel)/i],
+  [/(dursun)/i, /(dursun)/i]
+];
+
+function actorMentionedInNarration(actor, castSpec = {}, narrationText = '') {
+  const text = String(narrationText || '').toLowerCase();
+  if (!text) return true;
+  const idBlob = `${actor && actor.castId || ''} ${castSpec.role || ''}`.toLowerCase();
+  const castTok = String(actor && actor.castId || '').toLowerCase().split(/[_\s]+/).filter((t) => t.length >= 4);
+  if (castTok.some((t) => text.includes(t))) return true;
+  for (const [idRe, textRe] of ACTOR_NARRATION_SYNONYMS) {
+    if (idRe.test(idBlob) && textRe.test(text)) return true;
+  }
+  return false;
+}
+
+/**
+ * Keeps ONLY characters the narration actually talks about (min 1, max 2) unless it's a crowd/laughter beat,
+ * scoring story leads & named co-stars well above generic numbered extras (e.g. VILLAGER_1).
+ */
+function focusActorsOnNarration(actors, cast, narrationText, presetId) {
+  if (!Array.isArray(actors) || actors.length <= 2) return actors;
+  const isCrowdPreset = /^(CROWD_LAUGH|CELEBRATE_VICTORY|SEATED_FACEPALM_CABIN_LAUGH)$/.test(presetId);
+  if (CROWD_TEXT_RE.test(narrationText) || isCrowdPreset) return actors;
+
+  const scored = actors.map((a, idx) => {
+    const cid = String(a && a.castId || '');
+    const spec = (cast && cast[cid]) || {};
+    const blob = `${cid} ${spec.role || ''}`;
+    let score = 0;
+    if (actorMentionedInNarration(a, spec, narrationText)) score += 10;
+    if (/(hero|hoca|hodja|nasreddin|temel)/i.test(blob) || (spec.headwear === 'turban' && spec.outfit === 'scholar_robe')) score += 5;
+    if (/(neighbor|komşu|komsu|cimri|greedy|miser|dursun|wife|boss|doctor|judge)/i.test(blob)) score += 4;
+    if (/(villager_\d|bystander|extra|passenger_\d|crowd)/i.test(blob)) score -= 3;
+    return { a, idx, score };
+  });
+  scored.sort((x, y) => (y.score - x.score) || (x.idx - y.idx));
+  return scored.slice(0, 2).map((item) => item.a);
 }
 
 function buildInsertCutawaysForScene(sc, narrationText = '', topicText = '', sceneIdx = 0, totalScenes = 8) {
@@ -648,7 +705,8 @@ function buildInsertCutawaysForScene(sc, narrationText = '', topicText = '', sce
     }
   }
 
-  if (/(kazan|cauldron)/.test(topicLow) && /(küçük tencere|yavru tencere|yavru kazan|doğurdu|gave birth|small pot|baby pot|içinde.*tencere)/i.test(text)) {
+  const isDeathClimaxLine = /(\böldü\b|ölür|öldüğüne|vefat|died|\bdie\b)/i.test(text);
+  if (/(kazan|cauldron)/.test(topicLow) && !isDeathClimaxLine && /(küçük tencere|yavru tencere|yavru kazan|\bdoğurdu\b|gave birth|small pot|baby pot|içine.*küçük|içinde.*tencere)/i.test(text)) {
     cutaways.push({
       type: 'cauldron_baby_pot',
       startPct: 0.22,
@@ -778,6 +836,25 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
     const hasExplicitDropVerb = preset.id === 'DROP_OR_SPILL' || /(düşür|düşer|devril|dökül|kırıl|fırlat|drop|fell|spill|shatter)/i.test(narrationText);
     const promotedHandItems = [];
 
+    // Without a real switch/bell beat, strip macro cuts + wall interactables (prevents dark wall-void macro shots!)
+    if (!strongMacroNarration(narrationText)) {
+      if (Array.isArray(sc.subShots)) {
+        const hadMacro = sc.subShots.some((ss) => ss && String(ss.shot || ss.camShot || '').toLowerCase() === 'macro_hand_action');
+        sc.subShots = hadMacro
+          ? []
+          : sc.subShots.filter((ss) => ss && String(ss.shot || ss.camShot || '').toLowerCase() !== 'macro_hand_action');
+        if (sc.subShots.length < 2) sc.subShots = [];
+      }
+      delete sc.reachAction;
+      if (Array.isArray(sc.props)) {
+        sc.props = sc.props.filter((p) => !(p && /(switch|doorbell|door_with_handle|courtyard_door|wall_light|anahtar|zil)/i.test(String(p.id || '')) && String(p.surface || '') === 'wall'));
+      }
+      sc.actors = (Array.isArray(sc.actors) ? sc.actors : []).map((a) => {
+        if (a && a.reachAction) { const c = { ...a }; delete c.reachAction; return c; }
+        return a;
+      });
+    }
+
     // Canonicalize scene props, strip false drop trajectories, & remove misplaced handheld floor props!
     if (Array.isArray(sc.props)) {
       const seenCanon = new Set();
@@ -806,6 +883,15 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
         canonProps.push(nextProp);
       }
       sc.props = canonProps;
+    } else {
+      sc.props = [];
+    }
+
+    // Universal narration prop continuity: keep cauldron/pot visible across object-interaction beats even if LLM omitted it
+    if (/(kazan|tencere|cauldron)/i.test(narrationText)
+      && /^(GIVE_OBJECT|RECEIVE_AND_CARRY|INSPECT_OBJECT)$/i.test(preset.id)
+      && !sc.props.some((p) => p && p.id === 'copper_cauldron')) {
+      sc.props.push({ id: 'copper_cauldron', rawId: 'copper_cauldron', labelTr: 'Bakır Kazan', surface: 'ground', x: 0, z: 0.58 });
     }
 
     // Strip offscreen announcers (captain/pilot/anons) from passenger cabin scenes!
@@ -850,6 +936,9 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
     if (!actors.length && nonAnnouncerCastIds.length) {
       actors.push({ castId: nonAnnouncerCastIds[0], pose: isPlaneScene ? 'sit' : 'explain', expression: 'curious' });
     }
+    if (!isPlaneScene && !preset.preserveSeated) {
+      actors = focusActorsOnNarration(actors, blueprint.cast, narrationText, preset.id);
+    }
 
     const isHodjaActor = (a) => {
       if (!a) return false;
@@ -862,7 +951,7 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       if (!a) return false;
       const cid = String(a.castId || '');
       const spec = (blueprint.cast && blueprint.cast[cid]) || {};
-      return /(neighbor|komşu|komsu|miser|cimri|villager|köylü)/i.test(`${cid} ${spec.role || ''}`);
+      return /(neighbor|komşu|komsu|miser|cimri|greedy)/i.test(`${cid} ${spec.role || ''}`);
     };
     const isTemelActor = (a) => {
       if (!a) return false;
@@ -875,6 +964,16 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       const cid = String(a.castId || '');
       const spec = (blueprint.cast && blueprint.cast[cid]) || {};
       return /(dursun)/i.test(`${cid} ${spec.role || ''}`);
+    };
+    const orderDuoPair = (list, leftPred, rightPred) => {
+      if (!Array.isArray(list) || list.length < 2) return list;
+      const lIdx = list.findIndex(leftPred);
+      const rIdx = list.findIndex((a, idx) => idx !== lIdx && rightPred(a));
+      if (lIdx >= 0 && rIdx >= 0) {
+        const rest = list.filter((_, idx) => idx !== lIdx && idx !== rIdx);
+        return [list[lIdx], list[rIdx], ...rest];
+      }
+      return list;
     };
 
     // Lock TEMEL -> LEFT (calm straight-man) and DURSUN -> RIGHT (panicked reactor) in ALL plane/seated scenes!
@@ -892,23 +991,17 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       }
     }
 
-    // For CONFRONT_AT_DOOR, put the angry/demanding neighbor on the left and calm Hoca on the right
-    if (preset.id === 'CONFRONT_AT_DOOR' && actors.length >= 2) {
-      const nIdx = actors.findIndex(isNeighborActor);
-      const hIdx = actors.findIndex(isHodjaActor);
-      if (nIdx > 0 && hIdx === 0) {
-        const tmp = actors[0];
-        actors[0] = actors[nIdx];
-        actors[nIdx] = tmp;
-      }
-    }
-    // For WITTY_PUNCHLINE & SAD_BAD_NEWS, keep Hoca on the right delivering the line/shrug
-    if ((preset.id === 'WITTY_PUNCHLINE' || preset.id === 'SAD_BAD_NEWS') && actors.length >= 2) {
-      const hIdx = actors.findIndex(isHodjaActor);
-      if (hIdx === 0) {
-        const tmp = actors[0];
-        actors[0] = actors[1];
-        actors[1] = tmp;
+    // Deterministic Left/Right Role-Slot Ordering across ALL standing duo presets
+    if (!isPlaneScene && actors.length >= 2) {
+      const hasNeighborGiving = /(komşu.*(?:verir|uzatır)|neighbor.*(?:gives|hands))/i.test(narrationText);
+      if (preset.id === 'GIVE_OBJECT') {
+        actors = hasNeighborGiving
+          ? orderDuoPair(actors, isNeighborActor, isHodjaActor)
+          : orderDuoPair(actors, isHodjaActor, isNeighborActor);
+      } else if (preset.id === 'RECEIVE_AND_CARRY') {
+        actors = orderDuoPair(actors, isHodjaActor, isNeighborActor);
+      } else if (preset.id === 'INSPECT_OBJECT' || preset.id === 'CONFRONT_AT_DOOR' || preset.id === 'SAD_BAD_NEWS' || preset.id === 'WITTY_PUNCHLINE') {
+        actors = orderDuoPair(actors, isNeighborActor, isHodjaActor);
       }
     }
 
@@ -1019,7 +1112,7 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       sc.reactionBadges = [];
     }
 
-    // Apply locked heroic 9:16 portrait camera with gentle variety between consecutive scenes
+    // Apply locked heroic 9:16 portrait camera with visible parallax angle shifts across consecutive scenes
     const baseCam = {
       ...preset.camera,
       startPos: preset.camera.startPos.slice(),
@@ -1027,8 +1120,14 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
       startLook: preset.camera.startLook.slice(),
       endLook: preset.camera.endLook.slice()
     };
+    const parallaxMotions = ['push_in', 'orbit_left', 'orbit_right', 'pan_right', 'pan_left'];
     const camKey = `${baseCam.shot}:${baseCam.startPos.join(',')}`;
-    if (camKey === prevCameraKey) {
+    if (!isPlaneScene) {
+      const shiftX = i % 2 === 0 ? 0.42 : -0.42;
+      baseCam.startPos[0] = Number((baseCam.startPos[0] + shiftX).toFixed(2));
+      baseCam.endPos[0] = Number((baseCam.endPos[0] - shiftX * 0.55).toFixed(2));
+      baseCam.motion = parallaxMotions[i % parallaxMotions.length];
+    } else if (camKey === prevCameraKey) {
       const shiftX = i % 2 === 0 ? 0.18 : -0.18;
       baseCam.startPos[0] = Number((baseCam.startPos[0] + shiftX).toFixed(2));
       baseCam.endPos[0] = Number((baseCam.endPos[0] - shiftX * 0.6).toFixed(2));
@@ -1037,6 +1136,24 @@ function applyTheaterBlockingToBlueprint(blueprint = {}, opts = {}) {
     }
     prevCameraKey = `${baseCam.shot}:${baseCam.startPos.join(',')}`;
     sc.camera = baseCam;
+  }
+
+  // Deduplicate cauldron_baby_pot cutaway to the single strongest reveal beat (prefer explicit "doğurdu" / "gave birth")
+  const babyMatches = [];
+  for (let i = 0; i < scenes.length; i++) {
+    const sc = scenes[i];
+    if (sc && Array.isArray(sc.insertCutaways) && sc.insertCutaways.some((c) => c && c.type === 'cauldron_baby_pot')) {
+      const txt = String((timedScenes[i] && (timedScenes[i].text || timedScenes[i].narration)) || sc.narration || '').toLowerCase();
+      babyMatches.push({ i, strong: /(\bdoğurdu\b|gave birth|yavru kazan)/i.test(txt) });
+    }
+  }
+  if (babyMatches.length > 1) {
+    const winner = (babyMatches.find((m) => m.strong) || babyMatches[0]).i;
+    for (const m of babyMatches) {
+      if (m.i !== winner) {
+        scenes[m.i].insertCutaways = scenes[m.i].insertCutaways.filter((c) => !c || c.type !== 'cauldron_baby_pot');
+      }
+    }
   }
 
   return blueprint;

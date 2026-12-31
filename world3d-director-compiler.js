@@ -440,7 +440,9 @@ function inferWeatherFromText(text = '', mood = '') {
   if (/(snow|blizzard|winter|frost|kar\b|karlı|kış\b|don\b|buz)/i.test(low)) return 'snow';
   if (/(fog|mist|haze|sis\b|sisli|puslu)/i.test(low)) return 'fog';
   if (/(sunset|golden hour|dusk|gün batımı|akşamüstü|kızıl)/i.test(low)) return 'golden_sunset';
-  if (/(night|midnight|moon|lantern|gece|ay ışığı|fener|karanlık)/i.test(low)) return 'night_lantern';
+  // Ignore quoted/past-tense night mentions ("dün gece doğurdu", "last night") during daytime dialogue
+  const strippedNightRef = low.replace(/(dün\s+gece|geçen\s+gece|önceki\s+gece|last\s+night|previous\s+night|yesterday\s+night)/gi, ' ');
+  if (/(night|midnight|moon|lantern|gece|ay ışığı|fener|karanlık)/i.test(strippedNightRef)) return 'night_lantern';
   const m = String(mood || '').toLowerCase();
   if (m === 'golden' || m === 'sunset' || m === 'golden_hour') return 'golden_sunset';
   if (m === 'night' || m === 'starry_night') return 'night_lantern';
@@ -1622,6 +1624,78 @@ function inferIndirectSpeechDialogueWindow(scene, sceneText = '', shotWords = []
   }
   return scene;
 }
+
+/**
+ * Progresses story locations dynamically across scenes so outdoor/village stories
+ * naturally cut between bazaar streets, courtyard gates, cozy interiors, and hillside vistas.
+ */
+function diversifyStorySettingsAcrossScenes(bp = {}, timedScenes = [], isHistorical = false, isLakesideStory = false) {
+  if (!bp || !Array.isArray(bp.scenes) || !bp.scenes.length) return bp;
+  const scenes = bp.scenes;
+  let prevVillageVariant = -1;
+
+  for (let i = 0; i < scenes.length; i++) {
+    const sc = scenes[i];
+    if (!sc || typeof sc !== 'object') continue;
+    const rawSetting = String(sc.setting || '').toLowerCase();
+    if (/airplane|cabin|uçak|ucak/.test(rawSetting) || isLakesideStory || rawSetting === 'lake_shore') {
+      continue;
+    }
+    const text = String((timedScenes[i] && (timedScenes[i].text || timedScenes[i].narration)) || sc.narration || sc.summaryTr || '').toLowerCase();
+    const isVillageFamily = /^(village_path_exterior_3d|cottage_fireplace_3d|medieval_courtyard_3d|market_square_3d)$/i.test(rawSetting) || (isHistorical && /village|cottage|town|bazaar/i.test(rawSetting));
+
+    // Indoor transition cues (e.g. "koşa koşa içeri taşır", "eve girer", "odada")
+    if (/(içeri taş|içeri götür|içeri gir|eve gir|evine götür|odada|mutfakta|ocağın|şömine|salonda|evinde otur|ran inside|carried inside|took.*inside|inside the house)/i.test(text)) {
+      sc.setting = isHistorical ? 'cottage_fireplace_3d' : 'cozy_living_room_3d';
+      sc.mood = 'warm_indoor';
+      sc.setDressing = isHistorical ? [] : ['bookshelf_study_wall'];
+      sc.envVariant = 0;
+      prevVillageVariant = -1;
+      continue;
+    }
+
+    if (!isVillageFamily && !/^(apartment_curb_3d|city_street_park_3d|outdoor_park_3d)$/i.test(rawSetting)) {
+      continue;
+    }
+
+    let chosenVariant = -1;
+    // Doorstep / courtyard gate cues (e.g. "kapıya dayanıp ... bağırır", "geri götürür")
+    if (/(kapıya dayan|kapısını çal|kapıyı çal|kapıyı aç|kapıda|eşikte|komşuya git|geri götür|at the door|knocked|doorstep)/i.test(text)) {
+      sc.setting = isHistorical ? 'village_path_exterior_3d' : 'apartment_curb_3d';
+      chosenVariant = 1;
+      sc.setDressing = isHistorical ? ['mountain_peaks_vista'] : ['neighborhood_street_houses'];
+    } else if (/(bir hafta sonra|günler geç|ertesi gün|haftalar sonra|aradan.*geç|tekrar ödünç|pazarda|meydanda|a week later|days passed|next day)/i.test(text)) {
+      // Time-jump / return / hillside vista beat
+      chosenVariant = 2;
+      if (/(akşam|gün batımı|sunset|dusk)/i.test(text)) sc.mood = 'golden_hour';
+      else if (sc.mood === 'warm_indoor' || !sc.mood) sc.mood = 'bright_day';
+      sc.setDressing = isHistorical ? ['mountain_peaks_vista'] : ['city_skyline_lit'];
+    }
+
+    if (String(sc.setting || '').toLowerCase() === 'village_path_exterior_3d') {
+      if (chosenVariant < 0) {
+        const preferred = i === 0 ? 0 : ((prevVillageVariant + 1) % 3);
+        chosenVariant = preferred;
+      } else if (chosenVariant === prevVillageVariant) {
+        chosenVariant = (chosenVariant + 1) % 3;
+      }
+      sc.envVariant = chosenVariant;
+      prevVillageVariant = chosenVariant;
+      if (sc.mood === 'warm_indoor') sc.mood = 'bright_day';
+      if (chosenVariant === 1 || chosenVariant === 2) {
+        sc.setDressing = (Array.isArray(sc.setDressing) ? sc.setDressing : [])
+          .filter((m) => m !== 'market_stalls_awnings' && m !== 'neighborhood_street_houses');
+        if (!sc.setDressing.length) sc.setDressing = ['mountain_peaks_vista'];
+      }
+    } else {
+      sc.envVariant = chosenVariant >= 0 ? chosenVariant : 0;
+      prevVillageVariant = -1;
+    }
+  }
+  return bp;
+}
+
+  diversifyStorySettingsAcrossScenes(bp, timedScenes, isHistorical, isLakesideStory);
 
   if (opts.theaterMode === true) {
     theaterPresets.applyTheaterBlockingToBlueprint(bp, {

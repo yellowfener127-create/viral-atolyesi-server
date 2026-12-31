@@ -90,11 +90,12 @@ function buildBackdropPrompt({ settingId = 'village_path_exterior_3d', weather =
   return [base, atmosphereHints.join(', '), eraHint].filter(Boolean).join(', ');
 }
 
-function makeCacheKey({ settingId, weather, mood }) {
+function makeCacheKey({ settingId, weather, mood, variant = 'base' }) {
   const family = normalizeSettingFamily(settingId);
   const timeBucket = normalizeTimeOfDayBucket(weather, mood, family);
-  const hash = crypto.createHash('sha1').update(`${family}|${timeBucket}`).digest('hex').slice(0, 12);
-  return `${family}_${timeBucket}_${hash}`.replace(/[^a-z0-9_-]/g, '_');
+  const v = String(variant || 'base');
+  const hash = crypto.createHash('sha1').update(`${family}|${timeBucket}|${v}`).digest('hex').slice(0, 12);
+  return `${family}_${timeBucket}_${v}_${hash}`.replace(/[^a-z0-9_-]/g, '_');
 }
 
 function resetBackdropCache() {
@@ -504,7 +505,162 @@ function buildCityExteriorSvg(pal) {
   </svg>`;
 }
 
-function buildRichScenicBackdropSvgDataUri({ settingId = 'village_path_exterior_3d', weather = 'sunny', mood = 'bright_day' } = {}) {
+/** Horizon haze + ground contact shading so flat SVG layers read as deep space. */
+function depthOverlaySvg({ horizonY = 1120, haze = '#FFFFFF', hazeOpacity = 0.30, groundDark = 0.20 } = {}) {
+  return `
+    <defs>
+      <linearGradient id="hzG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${haze}" stop-opacity="0"/>
+        <stop offset="100%" stop-color="${haze}" stop-opacity="${hazeOpacity}"/>
+      </linearGradient>
+      <linearGradient id="grdG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#020617" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#020617" stop-opacity="${groundDark}"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="${horizonY - 360}" width="1080" height="360" fill="url(#hzG)"/>
+    <rect x="0" y="${horizonY}" width="1080" height="${1920 - horizonY}" fill="url(#grdG)"/>`;
+}
+
+function buildVillageCourtyardSvg(pal) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+    <defs>
+      <linearGradient id="skyY" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${pal.top}"/><stop offset="100%" stop-color="${pal.bot}"/></linearGradient>
+      <linearGradient id="wallY" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#E7D3AE"/><stop offset="100%" stop-color="#C9A877"/></linearGradient>
+      <linearGradient id="gndY" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#D8B88A"/><stop offset="100%" stop-color="#9A7449"/></linearGradient>
+    </defs>
+    <rect width="1080" height="1920" fill="url(#skyY)"/>
+    <circle cx="190" cy="300" r="78" fill="${pal.sun}" opacity="0.95"/>
+    <g fill="${pal.cloud}" opacity="0.9"><ellipse cx="720" cy="330" rx="150" ry="44"/><ellipse cx="660" cy="312" rx="72" ry="40"/><ellipse cx="790" cy="310" rx="80" ry="42"/></g>
+    <!-- Distant rooftops & minaret behind the wall -->
+    <g opacity="0.78">
+      <polygon points="60,880 190,770 320,880" fill="#B45309"/><rect x="85" y="880" width="215" height="120" fill="#FEF3C7"/>
+      <polygon points="640,860 790,745 940,860" fill="#9A3412"/><rect x="665" y="860" width="250" height="140" fill="#FFFBEB"/>
+      <rect x="470" y="690" width="30" height="300" fill="#F8FAFC"/><polygon points="462,690 485,610 508,690" fill="#475569"/>
+    </g>
+    <!-- Old stone courtyard wall with arched wooden gate -->
+    <rect x="0" y="960" width="1080" height="360" fill="url(#wallY)"/>
+    <g stroke="#A8845A" stroke-width="4" opacity="0.55">
+      <line x1="0" y1="1020" x2="1080" y2="1020"/><line x1="0" y1="1085" x2="1080" y2="1085"/><line x1="0" y1="1150" x2="1080" y2="1150"/><line x1="0" y1="1215" x2="1080" y2="1215"/><line x1="0" y1="1280" x2="1080" y2="1280"/>
+      <line x1="120" y1="960" x2="120" y2="1020"/><line x1="330" y1="1020" x2="330" y2="1085"/><line x1="780" y1="960" x2="780" y2="1020"/><line x1="930" y1="1085" x2="930" y2="1150"/>
+    </g>
+    <rect x="0" y="940" width="1080" height="34" fill="#8B6A43"/>
+    <path d="M360,1320 L360,1090 Q360,980 470,980 Q580,980 580,1090 L580,1320 Z" fill="#5B3416" stroke="#3B2210" stroke-width="10"/>
+    <path d="M395,1320 L395,1100 Q395,1015 470,1015 Q545,1015 545,1100 L545,1320 Z" fill="#7C4A21"/>
+    <line x1="470" y1="1015" x2="470" y2="1320" stroke="#3B2210" stroke-width="8"/>
+    <circle cx="442" cy="1180" r="9" fill="#FACC15"/><circle cx="498" cy="1180" r="9" fill="#FACC15"/>
+    <!-- vines & lanterns -->
+    <path d="M650,950 Q700,1050 660,1160 Q640,1230 700,1290" fill="none" stroke="#15803D" stroke-width="16" stroke-linecap="round"/>
+    <g fill="#22C55E"><circle cx="668" cy="1020" r="22"/><circle cx="690" cy="1110" r="26"/><circle cx="660" cy="1190" r="22"/><circle cx="702" cy="1260" r="24"/></g>
+    <g><line x1="300" y1="960" x2="300" y2="1030" stroke="#1E293B" stroke-width="5"/><rect x="284" y="1030" width="32" height="48" rx="8" fill="#FDE68A" stroke="#92400E" stroke-width="5"/><circle cx="300" cy="1054" r="40" fill="#FDE68A" opacity="0.28"/></g>
+    <!-- Stone well on the right -->
+    <g><ellipse cx="880" cy="1330" rx="118" ry="30" fill="#8B7355"/><rect x="772" y="1230" width="216" height="100" fill="#A8946F" stroke="#6B5A3C" stroke-width="6"/><ellipse cx="880" cy="1232" rx="108" ry="26" fill="#334155"/><rect x="778" y="1100" width="14" height="136" fill="#5B3416"/><rect x="968" y="1100" width="14" height="136" fill="#5B3416"/><polygon points="760,1100 880,1030 1000,1100" fill="#9A3412"/></g>
+    <!-- Big leafy tree left -->
+    <rect x="70" y="1020" width="38" height="320" fill="#5B3416"/><circle cx="90" cy="930" r="150" fill="#166534"/><circle cx="20" cy="990" r="110" fill="#15803D"/><circle cx="170" cy="980" r="100" fill="#22C55E" opacity="0.8"/>
+    <!-- Cobblestone yard -->
+    <rect x="0" y="1320" width="1080" height="600" fill="url(#gndY)"/>
+    <g fill="#7A5A35" opacity="0.28">
+      ${Array.from({ length: 22 }, (_, i) => `<ellipse cx="${(i * 197) % 1040 + 40}" cy="${1350 + ((i * 83) % 520)}" rx="${42 + (i % 4) * 14}" ry="${13 + (i % 3) * 4}"/>`).join('')}
+    </g>
+    ${depthOverlaySvg({ horizonY: 1320, haze: '#FFF7E6', hazeOpacity: 0.34, groundDark: 0.24 })}
+  </svg>`;
+}
+
+function buildVillageHillsideSvg(pal) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+    <defs>
+      <linearGradient id="skyH" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${pal.top}"/><stop offset="62%" stop-color="${pal.mid}"/><stop offset="100%" stop-color="${pal.bot}"/></linearGradient>
+      <linearGradient id="hl1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#84CC16"/><stop offset="100%" stop-color="#4D7C0F"/></linearGradient>
+      <linearGradient id="hl2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#65A30D"/><stop offset="100%" stop-color="#365314"/></linearGradient>
+      <linearGradient id="dirtH" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#D9A566"/><stop offset="100%" stop-color="#8B5E34"/></linearGradient>
+    </defs>
+    <rect width="1080" height="1920" fill="url(#skyH)"/>
+    <circle cx="860" cy="280" r="92" fill="${pal.sun}" opacity="0.96"/><circle cx="860" cy="280" r="190" fill="${pal.sun}" opacity="0.2"/>
+    <g fill="${pal.cloud}" opacity="0.92"><ellipse cx="250" cy="360" rx="170" ry="48"/><ellipse cx="190" cy="338" rx="80" ry="44"/><ellipse cx="330" cy="336" rx="90" ry="46"/><ellipse cx="640" cy="520" rx="120" ry="34"/></g>
+    <!-- far blue mountains -->
+    <polygon points="-40,980 180,720 380,930 600,690 860,940 1120,760 1120,1100 -40,1100" fill="#7C93B5" opacity="0.55"/>
+    <!-- terraced hills -->
+    <path d="M-40,1060 Q300,900 640,1010 T1120,960 L1120,1920 L-40,1920 Z" fill="url(#hl1)"/>
+    <path d="M-40,1180 Q320,1060 700,1150 T1120,1110 L1120,1920 L-40,1920 Z" fill="url(#hl2)"/>
+    <g stroke="#3F6212" stroke-width="5" fill="none" opacity="0.5"><path d="M0,1100 Q400,1000 1080,1070"/><path d="M0,1230 Q420,1130 1080,1200"/></g>
+    <!-- windmill on the right hill -->
+    <g transform="translate(790 930)">
+      <polygon points="-52,200 -30,0 30,0 52,200" fill="#F5E6C8" stroke="#8B6A43" stroke-width="6"/>
+      <polygon points="-42,0 0,-62 42,0" fill="#9A3412" stroke="#7C2D12" stroke-width="5"/>
+      <rect x="-14" y="120" width="28" height="80" rx="8" fill="#5B3416"/>
+      <g stroke="#5B3416" stroke-width="10" stroke-linecap="round"><line x1="0" y1="-8" x2="-120" y2="-120"/><line x1="0" y1="-8" x2="120" y2="120"/><line x1="0" y1="-8" x2="120" y2="-120"/><line x1="0" y1="-8" x2="-120" y2="120"/></g>
+      <g fill="#F8FAFC" stroke="#8B6A43" stroke-width="4" opacity="0.95"><polygon points="-120,-120 -86,-136 -60,-86 -94,-70"/><polygon points="120,120 86,136 60,86 94,70"/><polygon points="120,-120 136,-86 86,-60 70,-94"/><polygon points="-120,120 -136,86 -86,60 -70,94"/></g>
+    </g>
+    <!-- small hillside houses -->
+    <g><rect x="120" y="1070" width="120" height="86" fill="#FEF3C7" stroke="#92400E" stroke-width="4"/><polygon points="108,1070 180,1010 252,1070" fill="#B45309"/><rect x="164" y="1106" width="30" height="50" fill="#78350F"/></g>
+    <g><rect x="330" y="1100" width="96" height="70" fill="#FFFBEB" stroke="#92400E" stroke-width="4"/><polygon points="320,1100 378,1052 436,1100" fill="#C2410C"/></g>
+    <!-- olive trees -->
+    <g><rect x="520" y="1130" width="14" height="70" fill="#5B3416"/><circle cx="527" cy="1100" r="58" fill="#6B8E23"/><circle cx="500" cy="1112" r="40" fill="#7BA428"/></g>
+    <g><rect x="960" y="1200" width="14" height="70" fill="#5B3416"/><circle cx="967" cy="1170" r="58" fill="#6B8E23"/></g>
+    <!-- dirt path with steps -->
+    <path d="M430,1190 Q540,1320 330,1500 T90,1920 L1010,1920 Q790,1660 700,1480 T650,1190 Z" fill="url(#dirtH)" stroke="#7C4A21" stroke-width="4" opacity="0.97"/>
+    <g fill="#6B4423" opacity="0.28"><ellipse cx="480" cy="1470" rx="52" ry="16"/><ellipse cx="610" cy="1540" rx="58" ry="17"/><ellipse cx="420" cy="1650" rx="66" ry="19"/><ellipse cx="590" cy="1720" rx="72" ry="21"/><ellipse cx="470" cy="1830" rx="80" ry="22"/></g>
+    ${depthOverlaySvg({ horizonY: 1180, haze: '#E0F2FE', hazeOpacity: 0.36, groundDark: 0.22 })}
+  </svg>`;
+}
+
+/** Transparent foreground layer (blurred for depth-of-field) rendered IN FRONT of the 3D actors at the frame edges. */
+function buildNearLayerSvgDataUri(family, weather = 'sunny', mood = 'bright_day') {
+  const night = /night|lantern/.test(`${weather} ${mood}`);
+  const leaf = night ? '#14532D' : '#15803D';
+  const leaf2 = night ? '#166534' : '#22C55E';
+  let inner = '';
+  if (family === 'airplane_cabin_3d') {
+    inner = `
+      <g filter="url(#nb)">
+        <rect x="-30" y="1700" width="210" height="260" rx="56" fill="#1E3A8A"/><rect x="-6" y="1722" width="160" height="40" rx="18" fill="#E2E8F0" opacity="0.9"/>
+        <rect x="900" y="1700" width="210" height="260" rx="56" fill="#1E3A8A"/><rect x="926" y="1722" width="160" height="40" rx="18" fill="#E2E8F0" opacity="0.9"/>
+      </g>`;
+  } else if (family === 'indoor_room') {
+    inner = `
+      <g filter="url(#nb)"><ellipse cx="20" cy="1780" rx="150" ry="210" fill="${leaf}"/><ellipse cx="120" cy="1840" rx="120" ry="150" fill="${leaf2}"/><ellipse cx="1070" cy="1800" rx="130" ry="190" fill="${leaf}"/></g>`;
+  } else if (family === 'football_stadium_3d') {
+    inner = `
+      <g filter="url(#nb)">${Array.from({ length: 16 }, (_, i) => `<path d="M${i * 72},1920 q${(i % 3) * 5 - 4},-${70 + (i % 4) * 26} ${14},-${96 + (i % 3) * 20} q4,40 ${16},${96}" fill="${leaf2}"/>`).join('')}</g>`;
+  } else if (family === 'city_exterior') {
+    inner = `
+      <g filter="url(#nb)"><ellipse cx="10" cy="1760" rx="170" ry="220" fill="${leaf}"/><ellipse cx="1080" cy="1790" rx="150" ry="200" fill="${leaf2}"/></g>`;
+  } else {
+    inner = `
+      <g filter="url(#nb)">
+        <ellipse cx="0" cy="1770" rx="190" ry="230" fill="${leaf}"/><ellipse cx="110" cy="1860" rx="150" ry="130" fill="${leaf2}"/>
+        <ellipse cx="1080" cy="1790" rx="170" ry="220" fill="${leaf}"/><ellipse cx="980" cy="1870" rx="140" ry="120" fill="${leaf2}"/>
+        ${Array.from({ length: 26 }, (_, i) => `<path d="M${(i * 43) % 1080},1920 q${(i % 3) * 6 - 6},-${56 + (i % 5) * 22} 10,-${84 + (i % 4) * 18}" stroke="${i % 2 ? leaf : leaf2}" stroke-width="9" fill="none" stroke-linecap="round"/>`).join('')}
+        <circle cx="210" cy="1715" r="9" fill="#FACC15"/><circle cx="262" cy="1760" r="7" fill="#FB7185"/><circle cx="860" cy="1725" r="9" fill="#FFFFFF"/><circle cx="812" cy="1775" r="7" fill="#FACC15"/>
+      </g>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920"><defs><filter id="nb" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter></defs>${inner}</svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+}
+
+const FAMILY_VARIANTS = Object.freeze({
+  village_path_exterior_3d: ['path', 'courtyard', 'hillside'],
+  airplane_cabin_3d: ['base'],
+  lake_shore: ['base'],
+  football_stadium_3d: ['base'],
+  indoor_room: ['base'],
+  city_exterior: ['base']
+});
+
+/** Scene run index -> structural variant + camera-side view (mirror/zoom) so consecutive scenes never look identical. */
+function pickVariantForRun(family, runIdx = 0) {
+  const names = FAMILY_VARIANTS[family] || ['base'];
+  const name = names[Math.floor(runIdx / 2) % names.length];
+  const zooms = [1.0, 1.1, 1.18, 1.05];
+  return {
+    name,
+    mirror: runIdx % 2 === 1,
+    zoom: zooms[runIdx % zooms.length],
+    panX: [0, 18, -22, 10][runIdx % 4]
+  };
+}
+
+function buildRichScenicBackdropSvgDataUri({ settingId = 'village_path_exterior_3d', weather = 'sunny', mood = 'bright_day', variant = 'base' } = {}) {
   const family = normalizeSettingFamily(settingId);
   const pal = buildSkyPalette(weather, mood);
   let svg;
@@ -513,6 +669,8 @@ function buildRichScenicBackdropSvgDataUri({ settingId = 'village_path_exterior_
   else if (family === 'football_stadium_3d') svg = buildStadiumSvg(pal);
   else if (family === 'indoor_room') svg = buildIndoorRoomSvg(pal);
   else if (family === 'city_exterior') svg = buildCityExteriorSvg(pal);
+  else if (variant === 'courtyard') svg = buildVillageCourtyardSvg(pal);
+  else if (variant === 'hillside') svg = buildVillageHillsideSvg(pal);
   else svg = buildVillagePathSvg(pal);
   return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 }
@@ -586,24 +744,30 @@ async function generateSettingBackdropDataUri(opts = {}) {
     fetchImpl = null,
     cacheDir = BACKDROP_CACHE_DIR,
     hfTimeoutMs = 8000,
-    hfQuotaState = null
+    hfQuotaState = null,
+    variant = 'base'
   } = opts;
 
   const family = normalizeSettingFamily(settingId);
   const timeBucket = normalizeTimeOfDayBucket(weather, mood, family);
-  const key = makeCacheKey({ settingId: family, weather: timeBucket, mood: timeBucket });
+  const key = makeCacheKey({ settingId: family, weather: timeBucket, mood: timeBucket, variant });
+  const nearUri = buildNearLayerSvgDataUri(family, timeBucket, timeBucket);
+  const firstVariant = (FAMILY_VARIANTS[family] || ['base'])[0];
+  const allowAi = variant === 'base' || variant === firstVariant;
   if (MEMORY_CACHE.has(key)) {
     return { ...MEMORY_CACHE.get(key), cacheHit: true };
   }
 
   const diskPath = path.join(cacheDir, `${key}.jpg`);
   try {
-    if (!skipNetwork && fs.existsSync(diskPath) && fs.statSync(diskPath).size > 12000) {
+    if (allowAi && !skipNetwork && fs.existsSync(diskPath) && fs.statSync(diskPath).size > 12000) {
       const entry = {
         dataUri: `data:image/jpeg;base64,${fs.readFileSync(diskPath).toString('base64')}`,
+        nearUri,
         provider: 'disk_cache',
         settingFamily: family,
         timeBucket,
+        variant,
         cacheKey: key
       };
       MEMORY_CACHE.set(key, entry);
@@ -611,7 +775,7 @@ async function generateSettingBackdropDataUri(opts = {}) {
     }
   } catch {}
 
-  if (!skipNetwork && !(hfQuotaState && hfQuotaState.exhausted)) {
+  if (allowAi && !skipNetwork && !(hfQuotaState && hfQuotaState.exhausted)) {
     const fetchFn = fetchImpl || globalThis.fetch;
     if (typeof fetchFn === 'function') {
       const prompt = buildBackdropPrompt({ settingId: family, weather: timeBucket, mood: timeBucket, topic });
@@ -627,7 +791,7 @@ async function generateSettingBackdropDataUri(opts = {}) {
             fs.mkdirSync(cacheDir, { recursive: true });
             fs.writeFileSync(diskPath, Buffer.from(processed.split(',')[1], 'base64'));
           } catch {}
-          const entry = { dataUri: processed, provider: space.id, settingFamily: family, timeBucket, cacheKey: key };
+          const entry = { dataUri: processed, nearUri, provider: space.id, settingFamily: family, timeBucket, variant, cacheKey: key };
           MEMORY_CACHE.set(key, entry);
           return { ...entry, cacheHit: false };
         }
@@ -637,10 +801,12 @@ async function generateSettingBackdropDataUri(opts = {}) {
 
   // Deterministic high-craft 1080×1920 diorama fallback (zero Pollinations SANA blur, zero mid-video splits!)
   const fallbackEntry = {
-    dataUri: buildRichScenicBackdropSvgDataUri({ settingId: family, weather: timeBucket, mood: timeBucket }),
+    dataUri: buildRichScenicBackdropSvgDataUri({ settingId: family, weather: timeBucket, mood: timeBucket, variant }),
+    nearUri,
     provider: 'scenic_svg_diorama',
     settingFamily: family,
     timeBucket,
+    variant,
     cacheKey: key
   };
   if (!skipNetwork) {
@@ -658,19 +824,26 @@ async function attachHybridBackdropsToBlueprint(blueprint = {}, opts = {}) {
   const providerCounts = {};
   const hfQuotaState = { exhausted: false };
   let attached = 0;
+  let prevFamily = '';
+  let runIdx = 0;
 
   for (const sc of scenes) {
     if (!sc || typeof sc !== 'object') continue;
     const settingId = String(sc.setting || 'village_path_exterior_3d');
     const weather = String(sc.weather || (sc.effects && sc.effects.weather) || 'sunny');
     const mood = String(sc.mood || 'bright_day');
-    const k = makeCacheKey({ settingId, weather, mood });
+    const family = normalizeSettingFamily(settingId);
+    runIdx = family === prevFamily ? runIdx + 1 : 0;
+    prevFamily = family;
+    const view = pickVariantForRun(family, runIdx);
+    const k = makeCacheKey({ settingId, weather, mood, variant: view.name });
     let result = uniqueKeys.get(k);
     if (!result) {
       result = await generateSettingBackdropDataUri({
         settingId,
         weather,
         mood,
+        variant: view.name,
         topic: opts.topic || blueprint.topic || '',
         skipNetwork: Boolean(opts.skipNetwork),
         ffmpegBin: opts.ffmpegBin || 'ffmpeg',
@@ -683,6 +856,8 @@ async function attachHybridBackdropsToBlueprint(blueprint = {}, opts = {}) {
     }
     if (result && result.dataUri) {
       sc.hybridBackdropUri = result.dataUri;
+      sc.hybridNearUri = result.nearUri || '';
+      sc.hybridBackdropView = { mirror: view.mirror, zoom: view.zoom, panX: view.panX, variant: view.name };
       sc.hybridBackdropProvider = result.provider;
       sc.hybridBackdropFamily = result.settingFamily;
       sc.hybridBackdropTimeBucket = result.timeBucket;
@@ -699,9 +874,12 @@ async function attachHybridBackdropsToBlueprint(blueprint = {}, opts = {}) {
 
 module.exports = {
   BACKDROP_CACHE_DIR,
+  FAMILY_VARIANTS,
   normalizeSettingFamily,
   normalizeTimeOfDayBucket,
   makeCacheKey,
+  pickVariantForRun,
+  buildNearLayerSvgDataUri,
   buildBackdropPrompt,
   buildRichScenicBackdropSvgDataUri,
   generateSettingBackdropDataUri,

@@ -220,6 +220,47 @@ function buildHighCraftPropSvgDataUri(canonicalId, labelTr = '', contextText = '
 }
 
 /**
+ * Verifies that a chroma-keyed RGBA PNG actually has a transparent outer border
+ * (rejecting opaque grey/brown/white backgrounds) and still contains visible prop pixels.
+ */
+function verifyKeyedPngTransparency(pngBuffer, ffmpegBin) {
+  if (!Buffer.isBuffer(pngBuffer) || pngBuffer.length < 128) return false;
+  let ff = ffmpegBin || 'ffmpeg';
+  if (ff === 'ffmpeg') {
+    try { ff = require('ffmpeg-static') || 'ffmpeg'; } catch {}
+  }
+  const probe = cp.spawnSync(ff, [
+    '-v', 'error',
+    '-i', 'pipe:0',
+    '-vf', 'scale=16:16:flags=neighbor',
+    '-frames:v', '1',
+    '-f', 'rawvideo',
+    '-pix_fmt', 'rgba',
+    'pipe:1'
+  ], { input: pngBuffer, maxBuffer: 64 * 1024, windowsHide: true });
+  if (probe.status !== 0 || !probe.stdout || probe.stdout.length < 16 * 16 * 4) {
+    return false;
+  }
+  const buf = probe.stdout;
+  const borderCoords = [
+    [0, 0], [15, 0], [0, 15], [15, 15],
+    [7, 0], [7, 15], [0, 7], [15, 7]
+  ];
+  let transparentBorders = 0;
+  for (const [x, y] of borderCoords) {
+    const a = buf[(y * 16 + x) * 4 + 3];
+    if (a < 40) transparentBorders += 1;
+  }
+  if (transparentBorders < 6) return false;
+
+  let opaquePixels = 0;
+  for (let i = 0; i < 256; i++) {
+    if (buf[i * 4 + 3] > 180) opaquePixels += 1;
+  }
+  return opaquePixels >= 4;
+}
+
+/**
  * Keys out a flat #FF00FF magenta background cleanly via ffmpeg colorkey -> true RGBA PNG.
  */
 function keyOutMagentaWithFfmpeg(inputBuffer, opts = {}) {
@@ -241,6 +282,7 @@ function keyOutMagentaWithFfmpeg(inputBuffer, opts = {}) {
     'pipe:1'
   ], { input: inputBuffer, maxBuffer: 12 * 1024 * 1024, windowsHide: true });
   if (res.status === 0 && res.stdout && res.stdout.length > 512) {
+    if (!verifyKeyedPngTransparency(res.stdout, ff)) return null;
     return res.stdout;
   }
   return null;
@@ -417,6 +459,7 @@ function resetSpriteCache() {
 module.exports = {
   isVerified3DProp,
   buildHighCraftPropSvgDataUri,
+  verifyKeyedPngTransparency,
   keyOutMagentaWithFfmpeg,
   generate25DSpriteDataUri,
   attach25DSpritesToBlueprint,

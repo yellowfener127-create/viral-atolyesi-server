@@ -852,8 +852,15 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
                 ? (scene.mood === 'golden' || scene.mood === 'sunset' ? '#FCD34D' : (scene.mood === 'night' ? '#0F172A' : '#7DD3FC'))
                 : '#0B1120'))))));
 
-  const isEnclosedInterior = /^(airplane_cabin_3d|cafe_interior_3d|dining_room_3d|cozy_living_room_3d|indoor_room)$/i.test(String(scene.setting || ''));
-  const hasHybridBackdrop = Boolean(scene.hybridBackdropUri && typeof scene.hybridBackdropUri === 'string');
+  const isEnclosedInterior = /^(airplane_cabin_3d|cafe_interior_3d|dining_room_3d|cozy_living_room_3d|cottage_fireplace_3d|office_boardroom_3d|indoor_room)$/i.test(String(scene.setting || ''));
+  const isPlaneCabinSetting = /airplane|cabin|uçak|ucak/i.test(String(scene.setting || ''));
+  const isRealAiBackdrop = Boolean(
+    scene.hybridBackdropUri
+    && typeof scene.hybridBackdropUri === 'string'
+    && scene.hybridBackdropProvider
+    && scene.hybridBackdropProvider !== 'scenic_svg_diorama'
+  );
+  const hasHybridBackdrop = isRealAiBackdrop || (isPlaneCabinSetting && Boolean(scene.hybridBackdropUri));
   const effCameraShake = Number(scene.cameraShake) || 0;
   const activeCutaway = (Array.isArray(scene.insertCutaways) ? scene.insertCutaways : []).find((cw) => {
     if (!cw || !cw.type) return false;
@@ -876,6 +883,12 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
     return '';
   })();
 
+  const hbView = (scene.hybridBackdropView && typeof scene.hybridBackdropView === 'object') ? scene.hybridBackdropView : {};
+  const hbMirror = hbView.mirror ? -1 : 1;
+  const hbZoom = (Number(hbView.zoom) || 1.0) * (1 + scenePct * 0.055);
+  const hbPanX = (Number(hbView.panX) || 0) + bgParallaxX;
+  const nearShiftX = -bgParallaxX * 2.6 + (hbMirror < 0 ? 10 : -10) * scenePct;
+  const isOutdoorHybrid = hasHybridBackdrop && !isEnclosedInterior;
   return (
     <AbsoluteFill style={{ backgroundColor: bgHex, overflow: 'hidden' }}>
       {hasHybridBackdrop ? (
@@ -884,16 +897,44 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
           alt={scene.setting || 'backdrop'}
           style={{
             position: 'absolute',
-            left: -40,
-            top: -32,
-            width: width + 80,
-            height: height + 64,
+            left: -60,
+            top: -48,
+            width: width + 120,
+            height: height + 96,
             objectFit: 'cover',
-            transform: `translate(${bgParallaxX.toFixed(1)}px, ${bgParallaxY.toFixed(1)}px) scale(1.03)`,
+            transform: `translate(${hbPanX.toFixed(1)}px, ${bgParallaxY.toFixed(1)}px) scale(${(hbZoom * hbMirror).toFixed(4)}, ${hbZoom.toFixed(4)})`,
+            transformOrigin: '50% 58%',
             pointerEvents: 'none',
             zIndex: 0
           }}
         />
+      ) : null}
+      {isOutdoorHybrid ? (
+        <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 1 }}>
+          {[0, 1, 2].map((ci) => {
+            const speed = 14 + ci * 9;
+            const cx = ((ci * 410 + localTime * speed + (activeShot.index || 0) * 90) % (width + 520)) - 260;
+            const cy = 120 + ci * 118 + Math.sin(localTime * 0.6 + ci) * 6;
+            const cw = 220 + ci * 40;
+            return (
+              <div key={`amb-c-${ci}`} style={{
+                position: 'absolute', left: cx, top: cy, width: cw, height: cw * 0.34,
+                background: 'radial-gradient(ellipse at 50% 55%, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.55) 55%, rgba(255,255,255,0) 100%)',
+                borderRadius: '50%', opacity: 0.78
+              }} />
+            );
+          })}
+          {[0, 1].map((bi) => {
+            const bx = ((localTime * (90 + bi * 40) + bi * 520 + (activeShot.index || 0) * 160) % (width + 300)) - 150;
+            const by = 300 + bi * 130 + Math.sin(localTime * 3 + bi * 2) * 18;
+            const flap = Math.sin(localTime * 14 + bi) * 7;
+            return (
+              <svg key={`amb-b-${bi}`} viewBox="0 0 40 20" style={{ position: 'absolute', left: bx, top: by, width: 44, height: 22 }}>
+                <path d={`M2 12 Q 10 ${6 - flap} 20 12 Q 30 ${6 - flap} 38 12`} fill="none" stroke="#1E293B" strokeWidth="2.6" strokeLinecap="round" />
+              </svg>
+            );
+          })}
+        </div>
       ) : null}
       {hasHybridBackdrop && moodTintBg ? (
         <div style={{
@@ -971,6 +1012,7 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
               <group>
                 <World3DEnvironment
                   worldId={scene.setting || 'custom_stage_3d'}
+                  envVariant={Number(scene.envVariant) || 0}
                   customEnv={scene.customEnv || null}
                   skyMood={effWeather && effWeather !== 'sunny' ? effWeather : (scene.mood || null)}
                   vfx={effects.vfx || 'floating_dust'}
@@ -1139,6 +1181,24 @@ export const DirectedFilm3D = ({ timeline = {}, blueprint = {} }) => {
           fps={fps}
         />
       </ThreeCanvas>
+
+      {hasHybridBackdrop && scene.hybridNearUri ? (
+        <img
+          src={scene.hybridNearUri}
+          alt="foreground"
+          style={{
+            position: 'absolute',
+            left: -90,
+            top: -20,
+            width: width + 180,
+            height: height + 40,
+            objectFit: 'cover',
+            transform: `translate(${nearShiftX.toFixed(1)}px, ${(Math.sin(localTime * 1.3) * 3).toFixed(1)}px) scale(${(1.05 * hbMirror).toFixed(3)}, 1.05)`,
+            pointerEvents: 'none',
+            zIndex: 4
+          }}
+        />
+      ) : null}
 
       <div style={{
         position: 'absolute',
